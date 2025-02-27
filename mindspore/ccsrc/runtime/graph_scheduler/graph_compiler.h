@@ -104,6 +104,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         enable_graph_pipeline_(false),
         exist_flatten_concat_(false),
         strategy_(strategy),
+        is_pynative_mode_(false),
         compile_func_(std::move(compile_func)),
         graph_phase_(graph_phase) {}
   ~GraphCompilerInfo();
@@ -128,8 +129,10 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   mutable bool enable_graph_pipeline_;
   mutable bool exist_flatten_concat_;
   mutable GraphExecutionStrategy strategy_;
+  bool is_pynative_mode_;
   CompileFunc compile_func_;
   std::string graph_phase_;
+  std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
 
   static uint32_t backend_graph_id_;
 };

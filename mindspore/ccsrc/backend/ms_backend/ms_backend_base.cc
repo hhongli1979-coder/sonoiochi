@@ -1465,7 +1465,7 @@ void MSBackendBase::ParseControlNodes(const GraphCompilerInfo &graph_compile_inf
   MS_EXCEPTION_IF_NULL(graph_compile_info.control_node_parser_);
 
   FuncGraphToKernelGraphGroup func_graph_to_kernel_graphs;
-  for (const auto &func_graph_to_kernel_graph_ids : func_graph_to_kernel_graph_ids_) {
+  for (const auto &func_graph_to_kernel_graph_ids : graph_compile_info.func_graph_to_kernel_graph_ids_) {
     const auto &func_graph = func_graph_to_kernel_graph_ids.first;
     for (const auto &sub_kernel_graphs_ids : func_graph_to_kernel_graph_ids.second) {
       std::vector<KernelGraphPtr> kernel_graphs;
@@ -1478,9 +1478,9 @@ void MSBackendBase::ParseControlNodes(const GraphCompilerInfo &graph_compile_inf
     }
   }
 
-  graph_compile_info.control_node_parser_->Parse(control_nodes_, graph_compile_info.graphs_,
-                                                 graph_compile_info.device_contexts_, root_graph_,
-                                                 func_graph_to_kernel_graphs);
+  graph_compile_info.control_node_parser_->Parse(graph_compile_info.control_nodes_, graph_compile_info.graphs_,
+                                                 graph_compile_info.device_contexts_,
+                                                 graph_compile_info.root_func_graph_, func_graph_to_kernel_graphs);
 }
 
 bool MSBackendBase::CheckEnableGraphPipeline(const std::shared_ptr<GraphCompilerInfo> &graph_compiler_info) {
@@ -1880,7 +1880,7 @@ void MSBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *ou
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(root_graph);
-  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_gpu_recovery() &&
                                 distributed::recovery::RecoveryContext::GetInstance()->need_reset());
   if (need_contruct_output) {
     MS_EXCEPTION_IF_NULL(actor_set->output_actor_);
@@ -2058,14 +2058,16 @@ BackendGraphId MSBackendBase::Build(const FuncGraphPtr &func_graph, const Backen
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   graph_compiler_info->root_func_graph_ = root_graph_;
   graph_compiler_info->enable_graph_pipeline_ = CheckEnableGraphPipeline(graph_compiler_info);
+  graph_compiler_info->func_graph_to_kernel_graph_ids_ = func_graph_to_kernel_graph_ids_;
   // Use kernel graph, which output maybe change by backed pass, so backup output
   graph_compiler_info->output_node_ = root_graph_->output();
+  graph_compiler_info->is_pynative_mode_ = true;
 
-  // TODO(pynative)
   if ((ms_execution_mode == kGraphMode ||
        (ms_execution_mode == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
       ((!graph_compiler_info->graphs_.empty()) || graph_compiler_info->control_nodes_.size() > 1)) {
     MS_LOG(DEBUG) << "Start transform";
+    graph_compiler_info->is_pynative_mode_ = false;
     PROF_START(GraphScheduler);
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
@@ -2129,8 +2131,7 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-      !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph)) {
+  if (graph_compiler_info.is_pynative_mode_) {
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     RunGraphByCondition(graph_id, graph_compiler_info, inputs, outputs);

@@ -1916,6 +1916,12 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   }
   ProcessVmArg(args, phase, &execute_info->arg_list);
   // Start to run phase.
+  ResourcePtr resource = GetResource(phase);
+  MS_EXCEPTION_IF_NULL(resource);
+  if (resource->HasResult(kNoBackend)) {
+    MS_LOG(INFO) << "No backend.";
+    return py::none();
+  }
   compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
   if (run == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
@@ -1960,8 +1966,7 @@ void GraphExecutorPy::BuildGraph(const py::dict &init_params, const std::string 
 
   std::map<std::string, std::shared_ptr<Tensor>> init_tensors{};
   ConvertObjectToTensors(init_params, &init_tensors, info_.at(phase)->func_graph);
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
+  if (UseNewBackend()) {
     backend::BackendManager::GetInstance().ConvertIR(info_.at(phase)->func_graph, init_tensors,
                                                      backend::IRFormat::kAir);
     return;
@@ -2182,9 +2187,7 @@ bool InitExecDatasetVm(const std::string &queue_name, int64_t size, int64_t batc
   }
 #endif
 
-  // The env MS_NEW_BACKEND and old backend will delete when new backend switch.
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
+  if (UseNewBackend()) {
     VectorRef args;
     if (need_run) {
       VectorRef outputs;
@@ -2333,8 +2336,7 @@ void GraphExecutorPy::ExportGraph(const std::string &file_name, const std::strin
   MS_EXCEPTION_IF_NULL(func_graph);
 
   string save_str;
-  std::string new_backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!new_backend_env.empty()) {
+  if (UseNewBackend()) {
     save_str =
       backend::BackendManager::GetInstance().ExportIR(func_graph, file_name, is_save_to_file, backend::IRFormat::kAir);
   } else {

@@ -24,6 +24,7 @@
 #include "backend/backend_manager/visible.h"
 #include "backend/backend_manager/backend_jit_config.h"
 #include "ir/tensor.h"
+#include "include/common/pynative/op_runner_info.h"
 
 namespace mindspore {
 namespace backend {
@@ -38,6 +39,9 @@ enum RunningStatus {
 enum IRFormat {
   kAir = 0,
 };
+
+using IsPyBoostRegisteredFunc = std::function<bool(const std::string &device_target, const std::string &op_name)>;
+using RunPyBoostCallFunc = std::function<void(runtime::OpRunnerInfo *, VectorRef *)>;
 
 // The base class of all supported backend.
 class BACKEND_MANAGER_EXPORT BackendBase {
@@ -60,6 +64,8 @@ class BACKEND_MANAGER_EXPORT BackendBase {
                                IRFormat ir_format) {
     return "";
   }
+
+  virtual void SetPyBoostRegistered(const IsPyBoostRegisteredFunc &func, const RunPyBoostCallFunc &call_func) {}
 };
 
 using BackendBasePtr = std::shared_ptr<BackendBase>;
