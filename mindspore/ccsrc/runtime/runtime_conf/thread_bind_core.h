@@ -24,6 +24,7 @@
 #include <set>
 #include <iostream>
 
+#include "include/backend/visible.h"
 #include "mindapi/base/macros.h"
 #include "utils/log_adapter.h"
 
@@ -32,7 +33,7 @@ namespace runtime {
 using BindCorePolicy = std::map<int, std::map<std::string, std::vector<int>>>;
 enum kBindCoreModule : int { kMAIN = 0, kRUNTIME, kPYNATIVE, kMINDDATA };
 
-class ThreadBindCore {
+class BACKEND_EXPORT ThreadBindCore {
  public:
   static ThreadBindCore &GetInstance() {
     static ThreadBindCore instance;
