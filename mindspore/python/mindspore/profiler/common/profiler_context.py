@@ -30,7 +30,8 @@ from mindspore.profiler.common.constant import (
     DeviceTarget,
     ProfilerLevel,
     ProfilerActivity,
-    AicoreMetrics
+    AicoreMetrics,
+    ExportType
 )
 from mindspore.profiler.common.profiler_output_path import ProfilerOutputPath
 from mindspore.profiler.common.profiler_parameters import ProfilerParameters
@@ -139,6 +140,8 @@ class ProfilerContext:
                     value = AicoreMetrics(profiler_parameters[param])
                 elif param == "activities":
                     value = [ProfilerActivity(activity) for activity in profiler_parameters[param]]
+                elif param == "export_type":
+                    value = [ExportType(export_type) for export_type in profiler_parameters[param]]
                 elif param == "schedule":
                     continue
                 else:
