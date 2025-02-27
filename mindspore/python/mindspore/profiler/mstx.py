@@ -17,6 +17,7 @@ import mindspore
 import mindspore._c_expression as c_expression
 
 from mindspore import log as logging
+from mindspore import context
 from mindspore.runtime import Stream
 from mindspore.profiler.common.constant import DeviceTarget
 
@@ -87,6 +88,8 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
+        if context.get_context('device_target') != DeviceTarget.NPU.value:
+            return
         if not Mstx.NPU_PROFILER:
             logging.warning("Invalid npu profiler for mstx, please check.")
             return
@@ -164,6 +167,8 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
+        if context.get_context('device_target') != DeviceTarget.NPU.value:
+            return 0
         if not Mstx.NPU_PROFILER:
             logging.warning("Invalid npu profiler for mstx, please check.")
             return 0
@@ -197,6 +202,8 @@ class Mstx:
             >>> # model.train(1, data)
             >>> # mstx.range_end(range_id)
         """
+        if context.get_context('device_target') != DeviceTarget.NPU.value:
+            return
         if not Mstx.NPU_PROFILER:
             logging.warning("Invalid npu profiler for mstx, please check.")
             return

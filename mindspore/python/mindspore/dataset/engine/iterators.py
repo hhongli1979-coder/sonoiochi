@@ -356,7 +356,7 @@ class Iterator:
             raise RuntimeError("Iterator does not have a running C++ pipeline.")
 
         from mindspore.profiler import mstx
-        range_id = mstx.range_start('dataset', None)
+        range_id = mstx.range_start('dataloader', None)
         if self.parallel_convert:
             out = self._parallel_transformation_iteration()
         else:
