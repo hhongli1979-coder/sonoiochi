@@ -72,7 +72,7 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
             'auto res = mindspore::tensor::ToPython('
             '${pyboost_base_func_name}_OP(${prim_name}, parse_args.src_types_, ${convert_args}));\n'
-            'trace::Capture(parse_args.arg_list_, &res, "${class_name}");\n'
+            'trace::Capture(parse_args.arg_list_, "${class_name}", &res);\n'
             'return res;\n'
         )
         self.callback_python_template = Template(
