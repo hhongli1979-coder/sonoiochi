@@ -36,4 +36,4 @@ mindspore.amp.DynamicLossScaleManager
         根据溢出状态更新梯度放大系数。如果发生溢出，减小梯度放大系数，否则增大梯度放大系数。
 
         参数：
-            - **overflow** (bool) - 表示是否溢出
+            - **overflow** (bool) - 表示是否溢出。
