@@ -308,8 +308,8 @@ void AbstractActor::IncreaseNewRefCount(const OpData<KernelTensor> *op_data) con
   MS_EXCEPTION_IF_NULL(op_data->data_);
   MS_EXCEPTION_IF_NULL(op_data->data_->device_address());
   op_data->data_->device_address()->IncreaseNewRefCount();
-  MS_LOG(DEBUG) << "Actor:" << GetAID() << " increase new ref count for:" << op_data->data_
-                << " count:" << op_data->data_->new_ref_count();
+  MS_LOG(WARNING) << "Actor:" << GetAID() << " increase new ref count for:" << op_data->data_
+                  << " count:" << op_data->data_->new_ref_count();
 }
 
 AbstractActor *AbstractActor::FetchSubActorInFusionActor(const std::string &sub_actor_name) const {
