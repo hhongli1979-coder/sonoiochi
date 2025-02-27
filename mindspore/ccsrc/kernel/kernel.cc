@@ -615,6 +615,7 @@ bool KernelTensor::SetKernelTensorValue() const {
 }
 
 bool KernelTensor::IsDynamicShape() const {
+  MS_LOG(DEBUG)<<"test";
   const auto &shape = this->GetShapeVector();
   return std::any_of(shape.cbegin(), shape.cend(), [](auto i) { return i < 0; });
 }
