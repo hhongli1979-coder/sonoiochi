@@ -78,7 +78,6 @@ class _ExperimentalConfig:
         >>> import mindspore
         >>> from mindspore import nn, context
         >>> import mindspore.dataset as ds
-        >>> from mindspore.Profiler import _ExperimentalConfig
         >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, AicoreMetrics, ExportType
         >>>
         >>> class Net(nn.Cell):
