@@ -331,7 +331,7 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
 
     def _get_convert_args_str(self, op_proto):
         op_parser = OpTemplateParser(op_proto)
-        return op_parser.get_convert_args_str(op_proto)
+        return op_parser.get_convert_args_str(op_proto, is_tensor_api=False)
 
     def _get_mint_func_reg_list(self, single_mint_func_data, overload_mint_func_data, cpp_class_names):
         """
