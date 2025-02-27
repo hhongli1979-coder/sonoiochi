@@ -25,6 +25,10 @@
 
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "include/backend/mem_reuse/mem_pool_util.h"
+#include "mindspore/ccsrc/include/common/utils/anfalgo.h"
+#include "mindspore/ccsrc/include/backend/anf_runtime_algorithm.h"
+#include "mindspore/ccsrc/include/backend/distributed/collective/collective_manager.h"
+#include "mindspore/ops/op_def/framework_op_name.h"
 #include "ir/dtype.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -230,9 +234,6 @@ void MultiStreamDependency::WaitEvent(size_t stream_id, const std::string &event
 }
 
 void GraphTracker::Dump(const std::string &graph_path) {
-  if (!IsPyNative()) {
-    return;
-  }
   MS_LOG(WARNING) << "Dump graph to file: " << graph_path;
   ChangeFileMode(graph_path, S_IWUSR | S_IRUSR);
   std::ofstream graph_file(graph_path);
@@ -324,6 +325,83 @@ TrackerOperatorPtr GraphTracker::GetOperator(TaskInfoPtr task_info) {
   }
   return iter->second;
 }
+
+void GraphTracker::AddNodeToGraphTracker(const CNodePtr cnode, const std::string &actor_name,
+                                         const std::string &file_name, size_t line_num) {
+  auto type = common::AnfAlgo::GetCNodeName(cnode);
+  auto stream_id = std::to_string(AnfAlgo::GetStreamId(cnode));
+  if (type == kStreamSendOpName || type == kStreamRecvOpName) {
+    auto node_name = type == kStreamSendOpName ? "RecordEvent" : "WaitEvent";
+    std::string event_id;
+    if (common::AnfAlgo::HasNodeAttr(kAttrEventId, cnode)) {
+      event_id = std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId));
+    } else {
+      MS_LOG(EXCEPTION) << "StreamSend or StreamRecv ops does not have attribute kAttrEventId, file_name: " << file_name
+                        << ", line_num: " << line_num;
+    }
+    tracker::MemTrackerManager::GetInstance().AddTask(node_name, node_name, "", true, file_name, line_num);
+    tracker::MemTrackerManager::GetInstance().UpdateTask(
+      node_name, {{device::tracker::kStreamId, stream_id}, {device::tracker::kEvent, event_id}});
+  } else {
+    tracker::MemTrackerManager::GetInstance().AddTask(actor_name, cnode->fullname_with_scope(),
+                                                      cnode->func_graph()->ToString(), true, file_name, line_num);
+    tracker::MemTrackerManager::GetInstance().UpdateTask(actor_name, {{device::tracker::kStreamId, stream_id}});
+
+    if (!(common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode))) {
+      return;
+    }
+
+    auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+    std::vector<uint32_t> comm_ranks;
+    if (group_name == "hccl_world_group") {
+      uint32_t rank_size = 1;
+#if !defined(BUILD_LITE)
+      rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+#endif
+      comm_ranks.resize(rank_size);
+      std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
+    } else {
+#if !defined(BUILD_LITE)
+      comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
+#else
+      comm_ranks = {0};
+#endif
+    }
+    std::string comm_ranks_str = std::accumulate(
+      comm_ranks.begin(), comm_ranks.end(), std::string(),
+      [](const std::string &a, uint32_t b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
+    std::unordered_map<std::string, std::string> attrs = {{device::tracker::kGroup, group_name},
+                                                          {device::tracker::kCommRank, comm_ranks_str}};
+
+    auto get_rank = [&](const std::string &attr_name) -> uint32_t {
+      uint32_t rank_value = std::numeric_limits<uint32_t>::max();
+      if (common::AnfAlgo::HasNodeAttr(attr_name, cnode)) {
+        int64_t rank_attr = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, attr_name);
+        if (rank_attr >= 0 && static_cast<size_t>(rank_attr) < comm_ranks.size()) {
+          rank_value = comm_ranks[static_cast<size_t>(rank_attr)];
+        } else {
+          MS_LOG(EXCEPTION) << "Invalid rank_attr value: " << rank_attr << ", or out of range for comm_ranks with size "
+                            << comm_ranks.size() << ", file_name: " << file_name << ", line_num: " << line_num;
+        }
+      }
+      return rank_value;
+    };
+    auto src_rank = get_rank(kSrcRank);
+    if (src_rank != std::numeric_limits<uint32_t>::max()) {
+      attrs[kSrcRank] = std::to_string(src_rank);
+    }
+    auto dst_rank = get_rank(kDstRank);
+    if (dst_rank != std::numeric_limits<uint32_t>::max()) {
+      attrs[kDstRank] = std::to_string(dst_rank);
+    }
+    auto root_rank = get_rank(kRootRank);
+    if (root_rank != std::numeric_limits<uint32_t>::max()) {
+      attrs[kRootRank] = std::to_string(root_rank);
+    }
+    tracker::MemTrackerManager::GetInstance().UpdateTask(actor_name, attrs);
+  }
+  return;
+}
 }  // namespace graph
 
 std::tuple<std::string, std::string, std::string> MemoryTrackerEnabled::GetPath(size_t rank_id) {
@@ -334,7 +412,8 @@ std::tuple<std::string, std::string, std::string> MemoryTrackerEnabled::GetPath(
 }
 
 void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::string &node_name,
-                                   const std::string &graph_name, const std::string &file_name, size_t line_num) {
+                                   const std::string &graph_name, const bool to_graph, const std::string &file_name,
+                                   size_t line_num) {
   std::string python_stack;
   if (IsPyNative()) {
     python_stack = GetPythonStackStr();
@@ -349,7 +428,6 @@ void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::stri
     is_init_enable_hccl_ = true;
   }
 
-  time_stamp_++;
   auto task_info = std::make_shared<TaskInfo>();
   MS_EXCEPTION_IF_NULL(task_info);
   task_info->task_name = task_name;
@@ -361,8 +439,15 @@ void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::stri
   task_info->python_stack = python_stack;
   task_info->attrs[kStreamId] = "0";
   task_map_[task_name] = task_info;
-  task_list_.push_back(task_info);
-  graph::GraphTracker::getInstance().AddOperator(task_info);
+  if (to_graph) {
+    time_stamp_++;
+    task_list_.push_back(task_info);
+    graph::GraphTracker::getInstance().AddOperator(task_info);
+  }
+}
+void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::string &node_name,
+                                   const std::string &graph_name, const std::string &file_name, size_t line_num) {
+  AddTask(task_name, node_name, graph_name, true, file_name, line_num);
 }
 
 void MemoryTrackerEnabled::UpdateTask(const std::string &task_name,
