@@ -758,10 +758,15 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
   return py::array(np_dtype, info.shape, info.strides, info.ptr, owner);
 }
 
-void TensorPybind::Offload(const Tensor &tensor) {
+void TensorPybind::Offload(const Tensor &tensor, bool release) {
   py::gil_scoped_release gil_release;
   tensor.data_sync();
-
+  if (release) {
+    const auto &device_address = tensor.device_address();
+    if (device_address != nullptr) {
+      device_address->ClearDeviceMemory();
+    }
+  }
   // Release device address of graph output tensor.
   const_cast<Tensor &>(tensor).set_device_address(nullptr);
 }
@@ -1020,9 +1025,9 @@ TensorPyPtr TensorPyImpl::ConvertBytesToTensor(const py::bytes &bytes_obj, const
   return std::make_shared<TensorPy>(tensor);
 }
 
-void TensorPyImpl::SetOffload(const TensorPyPtr &tensorpy) {
+void TensorPyImpl::SetOffload(const TensorPyPtr &tensorpy, bool release) {
   auto tensor = tensorpy->GetTensor().get();
-  TensorPybind::Offload(*tensor);
+  TensorPybind::Offload(*tensor, release);
 }
 
 py::bytes TensorPyImpl::GetBytes(const TensorPyPtr &tensorpy) {
@@ -1404,7 +1409,7 @@ void RegTensorPyFunction(py::class_<TensorPy, std::shared_ptr<TensorPy>> *tensor
   tensor_class->def("remove_hook", TensorPyImpl::RemoveTensorBackwardHook);
   tensor_class->def("__str__", &TensorPy::ToString);
   tensor_class->def("__repr__", &TensorPy::ToStringRepr);
-  tensor_class->def("_offload", TensorPyImpl::SetOffload);
+  tensor_class->def("_offload", TensorPyImpl::SetOffload, py::arg("release"));
   tensor_class->def("set_device_address", TensorPyImpl::SetDeviceAddress, py::arg("addr"), py::arg("shape"),
                     py::arg("type_ptr"));
   tensor_class->def("__getitem__", TensorPybind::TensorGetItem);
