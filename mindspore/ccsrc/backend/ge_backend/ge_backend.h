@@ -20,6 +20,7 @@
 #include <map>
 #include <vector>
 #include <string>
+#include <set>
 #include <unordered_set>
 #include "backend/backend_manager/backend_manager.h"
 #include "backend/backend_manager/backend_jit_config.h"
@@ -115,16 +116,16 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   // for acl dump
   bool DebugOnStepBegin(const KernelGraphPtr &func_graph);
   bool ACLDump(uint32_t device_id, const KernelGraphPtr &graph);
-  void DebugOnStepEnd(const KernelGraphPtr &graph, const device::DeviceContext *device_context, bool dump_flag);
+  void DebugOnStepEnd(const KernelGraphPtr &graph, bool dump_flag);
 
   // for profiling
-  bool ProfilerOnStepBegin(const KernelGraphPtr &graph, const device::DeviceContext *device_context);
-  void ProfilerOnStepEnd(const device::DeviceContext *device_context, bool profile_started);
+  bool ProfilerOnStepBegin(const KernelGraphPtr &graph);
+  void ProfilerOnStepEnd(bool profile_started);
 
   // The temp members for backend graph building and will be reset at the end of graph building, can't be used in the
   // backend graph running. Do not allow adding new temporary members.
   std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
-  std::map<GraphId, DeviceContext *> graph_id_to_device_context_;
+  std::set<GraphId> graph_ids_;
   std::vector<AnfNodePtr> control_nodes_;
 
   // All the backend graphs shared the members and status in the graph building and running. Need clear the object when
