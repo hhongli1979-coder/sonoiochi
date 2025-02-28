@@ -28,6 +28,33 @@
 
 namespace mindspore {
 namespace runtime {
+
+class BACKEND_EXPORT PyboostOpTaskContext {
+ public:
+  PyboostOpTaskContext(GraphId graph_id, KernelGraphPtr graph, session::PyboostBackendOpRunInfoPtr op_run_info,
+                OpCompilerInfoPtr op_compiler_info, bool is_pynative_infer)
+      : graph_id_(graph_id),
+        graph_(std::move(graph)),
+        op_run_info_(std::move(op_run_info)),
+        op_compiler_info_(std::move(op_compiler_info)),
+        is_pyantive_infer_(is_pynative_infer) {}
+  ~PyboostOpTaskContext() = default;
+
+  GraphId graph_id() const { return graph_id_; }
+  const KernelGraphPtr &graph() const { return graph_; }
+  const session::PyboostBackendOpRunInfoPtr &op_run_info() const { return op_run_info_; }
+  const device::DeviceContext *device_context() const { return op_compiler_info_->device_context_; }
+  bool is_pynative_infer() const { return is_pyantive_infer_; }
+  const OpCompilerInfoPtr &op_compiler_info() const { return op_compiler_info_; }
+
+ private:
+  GraphId graph_id_;
+  KernelGraphPtr graph_;
+  session::PyboostBackendOpRunInfoPtr op_run_info_;
+  OpCompilerInfoPtr op_compiler_info_;
+  bool is_pyantive_infer_;
+};
+
 class BACKEND_EXPORT OpTaskContext {
  public:
   OpTaskContext(GraphId graph_id, KernelGraphPtr graph, session::BackendOpRunInfoPtr op_run_info,
@@ -66,6 +93,18 @@ class BACKEND_EXPORT DeviceOpTask : public AsyncTask {
 
  protected:
   std::shared_ptr<OpTaskContext> context_;
+};
+
+
+class BACKEND_EXPORT PyboostDeviceOpRunTask : public DeviceOpTask {
+ public:
+  PyboostDeviceOpRunTask(std::shared_ptr<PyboostOpTaskContext> context,
+                  std::function<void(const std::shared_ptr<PyboostOpTaskContext> &context)> run_func);
+  ~PyboostDeviceOpRunTask() override;
+  void Run() override;
+
+ private:
+  std::function<void(const std::shared_ptr<PyboostOpTaskContext> &context)> run_func_;
 };
 
 class BACKEND_EXPORT DeviceOpRunTask : public DeviceOpTask {

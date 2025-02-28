@@ -32,9 +32,11 @@ class InferOperation {
     prim_abs_list_.reserve(kDefaultContainerSize);
   }
   ~InferOperation() = default;
+  void DoInfer(const PyboostOpRunInfoPtr &op_run_info);
   void DoInfer(const FrontendOpRunInfoPtr &op_run_info);
   // Manage node abs cache.
   inline void ClearNodeAbsCache() { node_abs_cache_.clear(); }
+  void SetNodeAbsCacheByValue(const PyboostOpRunInfoPtr &op_run_info);
   void SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info);
   void SetNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs);
   void UpdateNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs);
@@ -46,18 +48,27 @@ class InferOperation {
   py::object CallConstantFolding(const py::args &args) const;
 
  private:
+  void PynativeInfer(const PyboostOpRunInfoPtr &op_run_info) const;
   void PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) const;
   void SetNodeAbsById(const std::string &id, const abstract::AbstractBasePtr &abs);
   // Set abstract for each input value.
+  void SetInputAbstract(const PyboostOpRunInfoPtr &op_run_info);
   void SetInputAbstract(const FrontendOpRunInfoPtr &op_run_info);
+  AbstractBasePtr GetInputValueAbs(const PyboostOpRunInfoPtr &op_run_info, const ValuePtr &input_value,
+                                   size_t input_index);
   AbstractBasePtr GetInputValueAbs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &input_value,
                                    size_t input_index);
+  AbstractBasePtr GetInputTupleValueAbstract(const PyboostOpRunInfoPtr &op_run_info,
+                                             const ValueSequencePtr &tuple_value, size_t input_index);
   AbstractBasePtr GetInputTupleValueAbstract(const FrontendOpRunInfoPtr &op_run_info,
                                              const ValueSequencePtr &tuple_value, size_t input_index);
   AbstractBasePtr GetAbstractByValue(const ValuePtr &value, size_t input_index, const std::string &input_id);
   // Infer output abstract.
+  void InferOutputAbstract(const PyboostOpRunInfoPtr &op_run_info);
   void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info);
+  bool GetOutputAbstractByCache(const PyboostOpRunInfoPtr &op_run_info) const;
   bool GetOutputAbstractByCache(const FrontendOpRunInfoPtr &op_run_info) const;
+  void SaveOutputAbstractToCache(const PyboostOpRunInfoPtr &op_run_info);
   void SaveOutputAbstractToCache(const FrontendOpRunInfoPtr &op_run_info);
   void SaveSpecifiedOutputToCache(const std::string &op_name, const ValuePtrList &value_list,
                                   const AbstractBasePtrList &abs_list);

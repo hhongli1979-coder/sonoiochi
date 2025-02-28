@@ -28,9 +28,13 @@
 
 namespace mindspore::compile {
 using BackendOpRunInfoPtr = session::BackendOpRunInfoPtr;
+using PyboostBackendOpRunInfoPtr = session::PyboostBackendOpRunInfoPtr;
 
 class BACKEND_EXPORT ViewBackend {
  public:
+  void RunViewKernelTask(const pynative::PyboostBaseOpRunInfo &base_op_run_info, const runtime::KernelTaskType &task_type,
+                         bool enable_async) const;
+
   void RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_info, const runtime::KernelTaskType &task_type,
                          bool enable_async) const;
 
@@ -44,6 +48,7 @@ class BACKEND_EXPORT ViewBackend {
   void AllocateMemForTensor(const tensor::BaseTensorPtr &tensor, DeviceContext *device_context,
                             bool is_cpu_address_exist) const;
 
+  static void ContiguousInputByRunInfo(const PyboostBackendOpRunInfoPtr &op_run_info);
   static void ContiguousInputByRunInfo(const BackendOpRunInfoPtr &op_run_info);
 
   using ContiguousFunc = std::function<void(const BackendOpRunInfoPtr &)>;
@@ -67,8 +72,11 @@ class BACKEND_EXPORT PostRunOp {
 
   void ClearOpInputOutput(const OpCompilerInfoPtr &op_compiler_info) const;
 
+  void UpdateOutputAbstract(const VectorRef &outputs, const session::PyboostBackendOpRunInfoPtr &op_run_info) const;
   void UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunInfoPtr &op_run_info) const;
 
+  void UpdateOutputDynamic(const session::PyboostBackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,
+                           const vector<device::DeviceAddressPtr> &device_address_list, VectorRef *outputs) const;
   void UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,
                            const vector<device::DeviceAddressPtr> &device_address_list, VectorRef *outputs) const;
 
@@ -93,12 +101,17 @@ class BACKEND_EXPORT OpBackend {
   OpBackend() = default;
   ~OpBackend() = default;
   // Run op on device.
+  void Run(const PyboostBackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
+           VectorRef *outputs);
   void Run(const BackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
            VectorRef *outputs);
 
   void set_forward_tensor_ref_count(const std::map<std::string, size_t> &forward_tensor_ref_count) {
     post_run_.set_forward_tensor_ref_count(forward_tensor_ref_count);
   }
+
+  void RunViewKernelTask(const pynative::PyboostBaseOpRunInfo &base_op_run_info, const runtime::KernelTaskType &task_type,
+                         bool enable_async) const;
 
   void RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_info, const runtime::KernelTaskType &task_type,
                          bool enable_async) const;
@@ -107,27 +120,42 @@ class BACKEND_EXPORT OpBackend {
                        bool is_cpu_address_exist) const;
 
  protected:
+  void RunInner(const PyboostBackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
+                VectorRef *outputs);
   void RunInner(const BackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
                 VectorRef *outputs);
 
   void RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
+                 const session::PyboostBackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
+  void RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
                  const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
 
+  void OpRunCallback(const std::shared_ptr<runtime::PyboostOpTaskContext> &context);
   void OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &context);
 
   void DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
+                      const session::PyboostBackendOpRunInfoPtr &op_run_info);
+  void DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
                       const session::BackendOpRunInfoPtr &op_run_info);
 
+  void RunInnerDynamic(const PyboostBackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
+                       VectorRef *outputs);
   void RunInnerDynamic(const BackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
                        VectorRef *outputs);
 
   void RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
+                        const session::PyboostBackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
+  void RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
                         const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs);
 
+  void DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
+                             const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                             const vector<device::DeviceAddressPtr> &device_address_list);
   void DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
                              const session::BackendOpRunInfoPtr &op_run_info,
                              const vector<device::DeviceAddressPtr> &device_address_list);
 
+  void OpRunCallbackDynamic(const std::shared_ptr<runtime::PyboostOpTaskContext> &context);
   void OpRunCallbackDynamic(const std::shared_ptr<runtime::OpTaskContext> &context);
 
   device::DeviceAddressPtrList GetOutputDeviceAddress(const OpCompilerInfoPtr &op_compiler_info) const;

@@ -35,6 +35,13 @@ void OpExecutor::Reset() {
   runtime::Pipeline::Get().launch_stage()->Reset();
 }
 
+void OpExecutor::PushOpRunTask(const std::shared_ptr<PyboostDeviceOpRunTask> &op_run_task) {
+  FlushLazyFusion();
+  MS_EXCEPTION_IF_NULL(op_run_task);
+  MS_EXCEPTION_IF_NULL(op_run_task->context());
+  runtime::Pipeline::Get().backend_stage()->Push(op_run_task);
+}
+
 void OpExecutor::PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task) {
   MS_EXCEPTION_IF_NULL(op_run_task);
   MS_EXCEPTION_IF_NULL(op_run_task->context());

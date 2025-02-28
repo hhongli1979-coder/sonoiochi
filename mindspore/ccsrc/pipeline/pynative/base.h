@@ -39,6 +39,30 @@ namespace py = pybind11;
 constexpr size_t kDefaultContainerSize = 5000;
 enum class SensType { kNormal = 0, kTuple = 1, kDict = 2 };
 
+
+struct PyboostBaseOpRunInfo {
+  uint64_t py_prim_id_{0};
+  bool has_dynamic_output = false;
+  bool is_mixed_precision_cast = false;
+  bool use_dynamic_shape_process = false;
+  bool need_earse_cache = false;
+  size_t stream_id{kDefaultStreamIndex};
+  std::string op_name;
+  std::string next_op_name;
+  std::string device_target = "Unknown";
+#if defined(__APPLE__)
+  int next_input_index = 0;
+#else
+  size_t next_input_index = 0;
+#endif
+  std::vector<ValuePtr> expanded_input_values;
+  std::vector<InputType> input_types;
+  AbstractBasePtr abstract;
+  std::vector<size_t> output_indexes;
+  std::vector<int64_t> dyn_input_sizes;
+  std::vector<tensor::BaseTensorPtr> output_tensors;
+};
+
 struct BaseOpRunInfo {
   uint64_t py_prim_id_{0};
   bool has_dynamic_output = false;
@@ -145,6 +169,31 @@ struct GradParam {
 };
 
 using GradParamPtr = std::shared_ptr<GradParam>;
+
+struct PyboostOpRunInfo {
+  PyboostOpRunInfo() { op_grad_info = std::make_shared<OpGradInfo>(); }
+  OpGradInfoPtr op_grad_info;
+
+  PyboostBaseOpRunInfo base_op_run_info;
+  bool requires_grad = false;
+  bool output_get_by_infer_value = false;
+  bool should_be_cache = false;
+  int mix_type{0};
+  TypePtr mix_precision_type{nullptr};
+  size_t input_size = 0;
+  // none_intit_inputs is the inputs those not defined in Primitive's __init__ function
+  size_t none_init_inputs_num = 0;
+  // real_out return to python; out_value in OpGradInfo may be fake value;
+  ValuePtr real_out{nullptr};
+  std::string out_value_id;
+  std::vector<std::string> input_value_id{};
+  stub::StubNodePtr stub_output{nullptr};
+  std::vector<Signature> signatures{};
+  std::vector<ops::OP_DTYPE> source_type{};
+  AsyncStatus async_status;
+  mindspore::HashSet<size_t> input_to_attr{};
+};
+using PyboostOpRunInfoPtr = std::shared_ptr<PyboostOpRunInfo>;
 
 struct FrontendOpRunInfo {
   FrontendOpRunInfo() { op_grad_info = std::make_shared<OpGradInfo>(); }

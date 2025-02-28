@@ -48,14 +48,20 @@ class ME_EXPORT ForwardExecutor {
   ~ForwardExecutor() = default;
 
   void Init();
+  std::function<void(const PyboostOpRunInfoPtr &)> RunOpS_pyboost = [this](auto &&PH1) {
+    RunOpFrontend(std::forward<decltype(PH1)>(PH1));
+  };
   std::function<void(const FrontendOpRunInfoPtr &)> RunOpS = [this](auto &&PH1) {
     RunOpFrontend(std::forward<decltype(PH1)>(PH1));
   };
 
+  void DispatchFrontendTask(const PyboostOpRunInfoPtr &op_run_info);
   void DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_info);
+  void RunOpFrontend(const PyboostOpRunInfoPtr &op_run_info);
   void RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info);
   // If sub is true, this function will not convert StubTensor to Tensor.
   // Used to reduce the overhead of StubTensor WaitValue.
+  PyboostOpRunInfoPtr GenerateOpRunInfo_pyboost(const py::args &args, bool stub = false);
   FrontendOpRunInfoPtr GenerateOpRunInfo(const py::args &args, bool stub = false);
   ValuePtr RunSliceOpFrontend(const std::vector<ValuePtr> &input_values,
                               const std::vector<SliceOpInfoPtr> &slice_op_infos, bool requires_grad,
@@ -67,6 +73,7 @@ class ME_EXPORT ForwardExecutor {
   void set_grad_executor(const GradExecutorPtr &grad_executor) { grad_executor_ = GradExecutorWeakPtr(grad_executor); }
   void RefreshForwardCallback();
   void ClearNodeAbsMap() const;
+  void SetNodeAbsMapByValue(const PyboostOpRunInfoPtr &op_run_info) const;
   void SetNodeAbsMapByValue(const FrontendOpRunInfoPtr &op_run_info) const;
   void SetNodeAbsMapById(const std::string &id, const abstract::AbstractBasePtr &abs) const;
   AbstractBasePtr GetNodeAbsById(const std::string &id) const;
@@ -81,6 +88,7 @@ class ME_EXPORT ForwardExecutor {
   void ExecuteLazyTask() const;
   void Sync(const bool &);
   std::function<void(const bool &)> SyncData = [this](auto &&PH1) { return Sync(std::forward<decltype(PH1)>(PH1)); };
+  bool CellNotSetMixedPrecision(const PyboostOpRunInfoPtr &op_run_info);
   bool CellNotSetMixedPrecision(const FrontendOpRunInfoPtr &op_run_info);
   inline InferOperationPtr infer_operation() const {
     MS_EXCEPTION_IF_NULL(infer_operation_);
@@ -94,8 +102,10 @@ class ME_EXPORT ForwardExecutor {
   void ReInit();
   void ForwardOpGradImpl(const OpGradInfoPtr &grad_info, const AsyncStatus &async_status) const;
   GradExecutorPtr grad() const;
+  void InitOpRunInfo(const PyboostOpRunInfoPtr &op_run_info);
   void InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info);
   // Mix precision and Implicit transform
+  void SetCastForInputs(const PyboostOpRunInfoPtr &op_run_info) const;
   void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info) const;
   inline const PyBoostCastOperationPtr &pyboost_cast_operation() const {
     MS_EXCEPTION_IF_NULL(pyboost_cast_operation_);
@@ -108,29 +118,48 @@ class ME_EXPORT ForwardExecutor {
     MS_EXCEPTION_IF_NULL(cast_operation_);
     return cast_operation_;
   }
+  ValuePtr RunOpInVM(const PyboostOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
+  ValuePtr RunOpInMs(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  ValuePtr RunOpInMsInner(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  ValuePtr RunOpWithBackendPolicy(const PyboostOpRunInfoPtr &op_run_info,
+                                  const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info,
                                   const BackendOpRunInfoPtr &backend_op_run_info);
+  void RunOpBackend(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   void RunOpBackend(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
+  void RunOpBackendSync(const PyboostOpRunInfoPtr &op_run_info);
   void RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info);
 
+  VectorRef RunOpBackendInner(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info);
   VectorRef RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_info, const BackendOpRunInfoPtr &backend_op_run_info);
   // Infer output abstract
+  void InferOutputAbstract(const PyboostOpRunInfoPtr &op_run_info) const;
   void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const;
+  void PrepareOpInputs(const PyboostOpRunInfoPtr &op_run_info);
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
+  void OpRunInfoUsePrimC(const PyboostOpRunInfoPtr &op_run_info) const;
   void OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const;
+  void CreateInputAddressForViewOp(const tensor::BaseTensorPtr &input_tensor, const PyboostOpRunInfoPtr &op_run_info);
   void CreateInputAddressForViewOp(const tensor::BaseTensorPtr &input_tensor, const FrontendOpRunInfoPtr &op_run_info);
   void DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const runtime::KernelTaskType &task_type);
+  void ForwardRunViewKernelTask(const PyboostOpRunInfoPtr &op_run_info, const runtime::KernelTaskType &task_type,
+                                bool enable_async);
   void ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const runtime::KernelTaskType &task_type,
                                 bool enable_async);
 
+  bool ProcessViewOp(const PyboostOpRunInfoPtr &op_run_info, const ops::StridesCalcFunc &func_info,
+                     bool is_tuple_output);
   bool ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info, const ops::StridesCalcFunc &func_info,
                      bool is_tuple_output);
   device::DeviceAddressPtr TensorContiguousCallback(const DeviceSyncPtr &device_address,
                                                     const TensorStorageInfoPtr &storage_info);
 
+  void CreateViewOutputTensor(const PyboostOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &input_tensor,
+                              const TensorStorageInfoPtr &storage_info, runtime::KernelTaskType task_type,
+                              bool is_multi_output);
   void CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &input_tensor,
                               const TensorStorageInfoPtr &storage_info, runtime::KernelTaskType task_type,
                               bool is_multi_output);
@@ -140,6 +169,9 @@ class ME_EXPORT ForwardExecutor {
   PrimitivePtr GetSlicePrimFromCache(const std::string &op_name);
   FrontendOpRunInfoPtr GenerateSliceOpRunInfo(const std::string &op_name, bool requires_grad,
                                               const stub::StubNodePtr &stub_output, size_t stream_id);
+  void CreateViewOpOutputs(const PyboostOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &view_input_tensor,
+                           runtime::KernelTaskType task_type, const TensorStorageInfoPtrList &storage_infos,
+                           bool is_tuple_output);
   void CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &view_input_tensor,
                            runtime::KernelTaskType task_type, const TensorStorageInfoPtrList &storage_infos,
                            bool is_tuple_output);

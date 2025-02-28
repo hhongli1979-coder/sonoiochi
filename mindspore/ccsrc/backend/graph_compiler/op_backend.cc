@@ -37,6 +37,19 @@ bool EnablePyNativeSyncRunning() {
 }
 #endif
 
+bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session::PyboostBackendOpRunInfoPtr &op_run_info) {
+#if defined(__APPLE__)
+  return true;
+#else
+  return op_run_info->base_op_run_info.has_dynamic_output ||  // Infer output is dynamic.
+         op_compiler_info->need_refresh_abstract_ ||          // Graph output is dynamic after IR Pass. (e.g. Dropout)
+         op_compiler_info->need_erase_ ||                     // Random op cache need to be erased.
+         runtime::OpExecutor::NeedSync() ||                   // Cannot find a wait point before compile graph.
+         EnablePyNativeSyncRunning();                         // context.set_context(pynative_synchronize=True)
+#endif
+}
+
+
 bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session::BackendOpRunInfoPtr &op_run_info) {
 #if defined(__APPLE__)
   return true;
@@ -59,6 +72,17 @@ void WaitTasksFinish() {
 
 }  // namespace
 
+void OpBackend::Run(const PyboostBackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
+                    VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  ViewBackend::ContiguousInputByRunInfo(op_run_info);
+  if (op_run_info->base_op_run_info.use_dynamic_shape_process) {
+    RunInnerDynamic(op_run_info, device_name, device_id, outputs);
+  } else {
+    RunInner(op_run_info, device_name, device_id, outputs);
+  }
+}
+
 void OpBackend::Run(const BackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
                     VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -69,6 +93,21 @@ void OpBackend::Run(const BackendOpRunInfoPtr &op_run_info, const std::string &d
     RunInner(op_run_info, device_name, device_id, outputs);
   }
 }
+
+void OpBackend::RunInner(const PyboostBackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
+                         VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "RunOp name " << op_run_info->base_op_run_info.op_name << " device " << device_name << " id "
+                << device_id << " with static shape";
+
+  bool single_op_cache_hit = true;
+  auto op_compiler_info =
+    pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_name, device_id);
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  op_compiler_info->WaitReady();
+  RunOpImpl(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
+}
+
 
 void OpBackend::RunInner(const BackendOpRunInfoPtr &op_run_info, const std::string &device_name, uint32_t device_id,
                          VectorRef *outputs) {
@@ -84,6 +123,21 @@ void OpBackend::RunInner(const BackendOpRunInfoPtr &op_run_info, const std::stri
   RunOpImpl(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
 }
 
+void OpBackend::RunInnerDynamic(const PyboostBackendOpRunInfoPtr &op_run_info, const std::string &device_name,
+                                uint32_t device_id, VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "RunOp name " << op_run_info->base_op_run_info.op_name << " device " << device_name << " id "
+                << device_id << " with dynamic shape";
+
+  // Single op graph compile
+  bool single_op_cache_hit = true;
+  auto op_compiler_info =
+    pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_name, device_id);
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  op_compiler_info->WaitReady();
+  RunOpImplDynamic(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
+}
+
 void OpBackend::RunInnerDynamic(const BackendOpRunInfoPtr &op_run_info, const std::string &device_name,
                                 uint32_t device_id, VectorRef *outputs) {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -97,6 +151,53 @@ void OpBackend::RunInnerDynamic(const BackendOpRunInfoPtr &op_run_info, const st
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   op_compiler_info->WaitReady();
   RunOpImplDynamic(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
+}
+
+void OpBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
+                          const session::PyboostBackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  // Fetch outputs.
+  const auto &graph = op_compiler_info->graph_;
+  MS_EXCEPTION_IF_NULL(graph);
+  const auto &output_nodes = op_compiler_info->graph_output_nodes_;
+  MS_EXCEPTION_IF_NULL(outputs);
+
+  auto device_context = op_compiler_info->device_context_;
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  if (!DisableRunOpAsync(op_compiler_info, op_run_info)) {
+    MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
+    DispatchOpTask(single_op_cache_hit, outputs, op_compiler_info, op_run_info);
+    return;
+  }
+
+  MS_LOG(DEBUG) << "Async exec disabled, op: " << op_run_info->base_op_run_info.op_name;
+  if (!op_executor.RunQueueEmpty()) {
+    WaitTasksFinish();
+  }
+  if (!single_op_cache_hit) {
+    pynative::OpCompiler::GetInstance().KernelBuild(op_compiler_info, device_context, false);
+  }
+  const auto &tensors_without_value_mask = runtime::OpRunner::GetTensorWithoutValueMask(op_run_info);
+  runtime::OpRunner::UpdateDeviceAddress(graph, tensors_without_value_mask, device_context, true);
+
+  runtime::OpRunner::RunSingleOpGraph(op_run_info, op_compiler_info, tensors_without_value_mask);
+
+  if (!op_run_info->is_infer) {
+    post_run_.ReleaseForwardOpOutput(op_run_info->base_op_run_info.expanded_input_values);
+  }
+  post_run_.UpdateOutput(output_nodes, outputs);
+
+  post_run_.ClearGraphDeviceAddress(graph, device_context, op_run_info->is_gradient_out);
+  post_run_.ClearInputDeviceAddress(graph, device_context);
+  post_run_.ClearOpInputOutput(op_compiler_info);
+
+  if (op_run_info->base_op_run_info.has_dynamic_output || op_compiler_info->need_refresh_abstract_) {
+    post_run_.UpdateOutputAbstract(*outputs, op_run_info);
+  }
+  if (op_compiler_info->need_erase_) {
+    pynative::OpCompiler::GetInstance().ClearOpCache(op_compiler_info->graph_info_);
+  }
 }
 
 void OpBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
@@ -141,6 +242,54 @@ void OpBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_
   if (op_run_info->base_op_run_info.has_dynamic_output || op_compiler_info->need_refresh_abstract_) {
     post_run_.UpdateOutputAbstract(*outputs, op_run_info);
   }
+  if (op_compiler_info->need_erase_) {
+    pynative::OpCompiler::GetInstance().ClearOpCache(op_compiler_info->graph_info_);
+  }
+}
+
+void OpBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
+                                 const session::PyboostBackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  MS_LOG(DEBUG) << "RunOpImplDynamic " << op_run_info->base_op_run_info.op_name;
+  // Fetch outputs.
+  const auto &graph = op_compiler_info->graph_;
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(outputs);
+
+  auto device_context = op_compiler_info->device_context_;
+  if (!single_op_cache_hit) {
+    pynative::OpCompiler::GetInstance().KernelBuild(op_compiler_info, device_context, true);
+  }
+  if (!DisableRunOpAsync(op_compiler_info, op_run_info)) {
+    MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
+    auto input_tensors = runtime::OpRunner::GetTensorWithoutValueMask(op_run_info);
+    runtime::DynamicOpRunner::UpdateInputDeviceAddress(op_compiler_info, input_tensors, false);
+    auto device_address_list = runtime::DeviceAddressUtils::CreateGraphOutputDeviceAddress(
+      op_compiler_info, op_run_info->base_op_run_info.abstract, op_run_info->base_op_run_info.stream_id);
+    // Create output tensor
+    post_run_.UpdateOutputDynamic(op_run_info, op_compiler_info, device_address_list, outputs);
+    DispatchOpTaskDynamic(outputs, op_compiler_info, op_run_info, device_address_list);
+    return;
+  }
+  MS_LOG(DEBUG) << "Async exec disabled, op: " << op_run_info->base_op_run_info.op_name;
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  if (!op_executor.RunQueueEmpty()) {
+    WaitTasksFinish();
+  }
+  auto input_tensors = runtime::OpRunner::GetTensorWithoutValueMask(op_run_info);
+  runtime::DynamicOpRunner::UpdateInputDeviceAddress(op_compiler_info, input_tensors, true);
+  runtime::DynamicOpRunner::RunSingleOpGraph(op_run_info, op_compiler_info, input_tensors);
+
+  if (!op_run_info->is_infer) {
+    post_run_.ReleaseForwardOpOutput(op_run_info->base_op_run_info.expanded_input_values);
+  }
+
+  const auto &device_address_list = GetOutputDeviceAddress(op_compiler_info);
+  // Create output tensor
+  post_run_.UpdateOutputDynamic(op_run_info, op_compiler_info, device_address_list, outputs);
+  post_run_.UpdateOutputAbstract(*outputs, op_run_info);
+  post_run_.ClearOpInputOutput(op_compiler_info);
   if (op_compiler_info->need_erase_) {
     pynative::OpCompiler::GetInstance().ClearOpCache(op_compiler_info->graph_info_);
   }
@@ -195,6 +344,35 @@ void OpBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerInfoP
 }
 
 void OpBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
+                               const session::PyboostBackendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  const auto &graph = op_compiler_info->graph_;
+  MS_EXCEPTION_IF_NULL(graph);
+
+  runtime::OpRunner::UpdateDeviceAddress(graph, runtime::OpRunner::GetTensorWithoutValueMask(op_run_info),
+                                         op_compiler_info->device_context_, false);
+  // Create output tensor
+  post_run_.UpdateOutput(op_compiler_info->graph_output_nodes_, outputs);
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+  auto run_op_context =
+    std::make_shared<runtime::PyboostOpTaskContext>(graph->graph_id(), graph, op_run_info, op_compiler_info, infer_flag);
+
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  if (!single_op_cache_hit) {
+    pynative::OpCompiler::GetInstance().KernelBuild(op_compiler_info, op_compiler_info->device_context_, false);
+  }
+
+  auto run_task = std::make_shared<runtime::PyboostDeviceOpRunTask>(
+    run_op_context, [this](const std::shared_ptr<runtime::PyboostOpTaskContext> &ctx) { OpRunCallback(ctx); });
+  runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(run_task->task_id());
+  op_executor.PushOpRunTask(run_task);
+}
+
+
+void OpBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
                                const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   const auto &graph = op_compiler_info->graph_;
@@ -220,6 +398,31 @@ void OpBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs, con
     run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallback(ctx); });
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(run_task->task_id());
   op_executor.PushOpRunTask(run_task);
+}
+
+void OpBackend::OpRunCallback(const std::shared_ptr<runtime::PyboostOpTaskContext> &context) {
+  MS_LOG(DEBUG) << "OpRunCallback start";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+  MS_EXCEPTION_IF_NULL(context);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
+  runtime::OpRunner::RunSingleOpGraph(context->op_run_info(), context->op_compiler_info(),
+                                      runtime::OpRunner::GetTensorWithoutValueMask(context->op_run_info()));
+
+  MS_EXCEPTION_IF_NULL(context->op_run_info());
+  if (!context->op_run_info()->is_infer) {
+    post_run_.ReleaseForwardOpOutput(context->op_run_info()->base_op_run_info.expanded_input_values);
+  }
+
+  post_run_.ClearGraphDeviceAddress(context->graph(), context->device_context(),
+                                    context->op_run_info()->is_gradient_out);
+  post_run_.ClearInputDeviceAddress(context->graph(), context->device_context());
+  post_run_.ClearOpInputOutput(context->op_compiler_info());
+
+  // Reset PyNative infer flag.
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
+  MS_LOG(DEBUG) << "OpRunCallback end";
 }
 
 void OpBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &context) {
@@ -248,6 +451,26 @@ void OpBackend::OpRunCallback(const std::shared_ptr<runtime::OpTaskContext> &con
 }
 
 void OpBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
+                                      const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                                      const vector<device::DeviceAddressPtr> &device_address_list) {
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  const auto &graph = op_compiler_info->graph_;
+  MS_EXCEPTION_IF_NULL(graph);
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+  auto run_op_context =
+    std::make_shared<runtime::PyboostOpTaskContext>(graph->graph_id(), graph, op_run_info, op_compiler_info, infer_flag);
+
+  auto &op_executor = runtime::OpExecutor::GetInstance();
+  auto task = std::make_shared<runtime::PyboostDeviceOpRunTask>(
+    run_op_context, [this](const std::shared_ptr<runtime::PyboostOpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); });
+  runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
+  op_executor.PushOpRunTask(task);
+}
+
+void OpBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerInfoPtr &op_compiler_info,
                                       const session::BackendOpRunInfoPtr &op_run_info,
                                       const vector<device::DeviceAddressPtr> &device_address_list) {
   MS_EXCEPTION_IF_NULL(op_compiler_info);
@@ -265,6 +488,27 @@ void OpBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerInfoPt
     run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); });
   runtime::ProfilerAnalyzer::GetInstance().RecordFlowData(task->task_id());
   op_executor.PushOpRunTask(task);
+}
+
+void OpBackend::OpRunCallbackDynamic(const std::shared_ptr<runtime::PyboostOpTaskContext> &context) {
+  MS_LOG(DEBUG) << "OpRunCallback start";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  MS_EXCEPTION_IF_NULL(context);
+  auto infer_flag = ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, context->is_pynative_infer());
+
+  runtime::DynamicOpRunner::RunSingleOpGraph(context->op_run_info(), context->op_compiler_info(),
+                                             runtime::OpRunner::GetTensorWithoutValueMask(context->op_run_info()));
+  MS_EXCEPTION_IF_NULL(context->op_run_info());
+  if (!context->op_run_info()->is_infer) {
+    post_run_.ReleaseForwardOpOutput(context->op_run_info()->base_op_run_info.expanded_input_values);
+  }
+
+  post_run_.ClearOpInputOutput(context->op_compiler_info());
+  // Reset PyNative infer flag.
+  ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, infer_flag);
+  MS_LOG(DEBUG) << "OpRunCallback end";
 }
 
 void OpBackend::OpRunCallbackDynamic(const std::shared_ptr<runtime::OpTaskContext> &context) {
@@ -296,6 +540,11 @@ device::DeviceAddressPtrList OpBackend::GetOutputDeviceAddress(const OpCompilerI
   std::transform(output_edges.begin(), output_edges.end(), std::back_inserter(output_address),
                  [](const pynative::EdgePtr &edge) { return edge->address_; });
   return output_address;
+}
+
+void OpBackend::RunViewKernelTask(const pynative::PyboostBaseOpRunInfo &base_op_run_info,
+                                  const runtime::KernelTaskType &task_type, bool enable_async) const {
+  view_backend_.RunViewKernelTask(base_op_run_info, task_type, enable_async);
 }
 
 void OpBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_info,
@@ -452,6 +701,27 @@ void PostRunOp::ClearOpInputOutput(const OpCompilerInfoPtr &op_compiler_info) co
   }
 }
 
+void PostRunOp::UpdateOutputAbstract(const VectorRef &outputs, const session::PyboostBackendOpRunInfoPtr &op_run_info) const {
+  auto output_size = outputs.size();
+  if (output_size == 1 && op_run_info->base_op_run_info.op_name != kGetNextOpName) {
+    auto output_tensor = utils::cast<tensor::BaseTensorPtr>(outputs[0]);
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    op_run_info->base_op_run_info.abstract = output_tensor->ToAbstract();
+    MS_LOG(DEBUG) << "Update output abstract of " << op_run_info->base_op_run_info.op_name << " to "
+                  << op_run_info->base_op_run_info.abstract->ToString();
+    return;
+  }
+  AbstractBasePtrList elements;
+  for (size_t i = 0; i < output_size; ++i) {
+    auto output_tensor = utils::cast<tensor::BaseTensorPtr>(outputs[i]);
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    (void)elements.emplace_back(output_tensor->ToAbstract());
+  }
+  op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(elements);
+  MS_LOG(DEBUG) << "Update output abstract of " << op_run_info->base_op_run_info.op_name << " to "
+                << op_run_info->base_op_run_info.abstract->ToString();
+}
+
 void PostRunOp::UpdateOutputAbstract(const VectorRef &outputs, const session::BackendOpRunInfoPtr &op_run_info) const {
   auto output_size = outputs.size();
   if (output_size == 1 && op_run_info->base_op_run_info.op_name != kGetNextOpName) {
@@ -471,6 +741,41 @@ void PostRunOp::UpdateOutputAbstract(const VectorRef &outputs, const session::Ba
   op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(elements);
   MS_LOG(DEBUG) << "Update output abstract of " << op_run_info->base_op_run_info.op_name << " to "
                 << op_run_info->base_op_run_info.abstract->ToString();
+}
+
+void PostRunOp::UpdateOutputDynamic(const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                                    const OpCompilerInfoPtr &op_compiler_info,
+                                    const vector<device::DeviceAddressPtr> &device_address_list,
+                                    VectorRef *outputs) const {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_LOG(DEBUG) << "No promise, just create tensor and address, op " << op_run_info->base_op_run_info.op_name;
+  MS_EXCEPTION_IF_NULL(op_compiler_info);
+  auto output_nodes = op_compiler_info->graph_output_nodes_;
+  auto outputs_size = output_nodes.size();
+  if (op_compiler_info->graph_outputs_tensor_num_.size() != outputs_size) {
+    MS_LOG(EXCEPTION) << "The size of graph_outputs_tensor_num_:" << op_compiler_info->graph_outputs_tensor_num_.size()
+                      << " is not equal to outputs_size:" << outputs_size;
+  }
+
+  if (device_address_list.size() != outputs_size) {
+    MS_LOG(EXCEPTION) << "The size of device_address_list:" << device_address_list.size()
+                      << " is not equal to outputs_size:" << outputs_size;
+  }
+
+  for (size_t i = 0; i < outputs_size; ++i) {
+    auto item_with_index = output_nodes[i];
+    MS_EXCEPTION_IF_NULL(item_with_index.first);
+    if (op_compiler_info->graph_outputs_tensor_num_[i] == 0) {
+      continue;
+    }
+    auto output_address = device_address_list[i];
+    MS_EXCEPTION_IF_NULL(output_address);
+    auto output_tensor =
+      CreateOutputTensorDynamicImpl(op_compiler_info, item_with_index.first, item_with_index.second, output_address, i);
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    output_tensor->set_need_pipeline_sync(true);
+    outputs->emplace_back(output_tensor);
+  }
 }
 
 void PostRunOp::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_run_info,
@@ -545,9 +850,81 @@ tensor::BaseTensorPtr PostRunOp::CreateOutputTensorDynamicImpl(const OpCompilerI
   return tensor;
 }
 
+void ViewBackend::ContiguousInputByRunInfo(const PyboostBackendOpRunInfoPtr &op_run_info) {
+  auto &inputs = op_run_info->base_op_run_info.expanded_input_values;
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    const auto &input = inputs[i];
+    if (!input->isa<tensor::BaseTensor>()) {
+      continue;
+    }
+    auto tensor = input->cast<tensor::BaseTensorPtr>();
+    if (tensor->storage_info() == nullptr) {
+      continue;
+    }
+
+    auto contiguous_tensor = runtime::DeviceAddressUtils::TensorContiguous(tensor);
+    inputs[i] = contiguous_tensor;
+  }
+}
+
 void ViewBackend::ContiguousInputByRunInfo(const BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(contiguous_func_);
   contiguous_func_(op_run_info);
+}
+
+void ViewBackend::RunViewKernelTask(const pynative::PyboostBaseOpRunInfo &base_op_run_info,
+                                    const runtime::KernelTaskType &task_type, bool enable_async) const {
+  device::DeviceAddressPtrList input_addr_list;
+  device::DeviceAddressPtrList output_addr_list;
+
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  for (size_t idx = 0; idx < base_op_run_info.expanded_input_values.size(); idx++) {
+    auto input_tensor = base_op_run_info.expanded_input_values[idx]->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(input_tensor);
+    if (input_tensor->device_address() == nullptr) {
+      if (idx == 0) {
+        MS_LOG(EXCEPTION) << "First tensor can not be nullptr, op name:" << base_op_run_info.op_name;
+      }
+      auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
+
+      auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
+        nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
+        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
+      kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));
+      kernel_tensor->set_stream_id(base_op_run_info.stream_id);
+      auto input_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+
+      input_tensor->set_device_address(input_addr);
+      RunAllocMemTask(device_context, input_tensor, enable_async, false);
+      (void)input_addr_list.emplace_back(input_addr);
+    } else {
+      auto input_addr = std::static_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
+      MS_EXCEPTION_IF_NULL(input_addr);
+      if (input_addr->GetDeviceType() == device::DeviceType::kCPU) {
+        RunAllocMemTask(device_context, input_tensor, enable_async, true);
+      }
+
+      (void)input_addr_list.emplace_back(input_addr);
+    }
+  }
+
+  std::transform(base_op_run_info.output_tensors.begin(), base_op_run_info.output_tensors.end(),
+                 std::back_inserter(output_addr_list), [](const auto &tensor) {
+                   return std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+                 });
+
+  if (enable_async) {
+    RunViewKernelTaskAsyncImpl(task_type, device_context, input_addr_list, output_addr_list,
+                               base_op_run_info.stream_id);
+  } else {
+    WaitTasksFinish();
+    runtime::OpRunner::LaunchKernelTask(task_type, device_context, input_addr_list, output_addr_list,
+                                        base_op_run_info.stream_id);
+  }
 }
 
 void ViewBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run_info,

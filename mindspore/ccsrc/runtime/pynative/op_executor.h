@@ -38,6 +38,7 @@ class BACKEND_EXPORT OpExecutor {
  public:
   static OpExecutor &GetInstance();
 
+  void PushOpRunTask(const std::shared_ptr<PyboostDeviceOpRunTask> &op_run_task);
   void PushOpRunTask(const std::shared_ptr<DeviceOpRunTask> &op_run_task);
 
   void PushOpRunTask(const std::shared_ptr<PyBoostDeviceTask> &op_run_task);

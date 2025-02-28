@@ -305,6 +305,7 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
 
 TypePtr PredictOutTypeByName(const std::string &op_name);
 
+TypePtr PredictOutType(const PyboostOpRunInfoPtr &op_run_info);
 TypePtr PredictOutType(const FrontendOpRunInfoPtr &op_run_info);
 }  // namespace pynative
 }  // namespace mindspore

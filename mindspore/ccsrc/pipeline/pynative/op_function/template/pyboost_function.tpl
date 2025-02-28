@@ -1,7 +1,7 @@
 py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
   #ifndef ENABLE_TEST
     MS_LOG(DEBUG) << "Run ${func_name} start";
-    auto op_run_info = PyNativeAlgo::PyBoost::Init(prim, args);
+    auto op_run_info = PyNativeAlgo::PyBoost::Init_pyboost(prim, args);
     op_run_info->signatures = ops::${op_def_name}.signatures_;
     static Converter converter(&ops::${op_def_name});
     converter.Parse(args);
@@ -14,8 +14,8 @@ py::object ME_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list 
       op_run_info->stub_output = node.second;
       op_run_info->source_type = converter.source_type();
       DispatchOp(
-        std::make_shared<FrontendTask>(
-          [${op_args}, prim](const FrontendOpRunInfoPtr &op_run_info) {
+        std::make_shared<PyboostTask>(
+          [${op_args}, prim](const PyboostOpRunInfoPtr &op_run_info) {
             MS_LOG(DEBUG) << "Run frontend task ${func_name} start";
             auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
             kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);

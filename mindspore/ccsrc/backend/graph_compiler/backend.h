@@ -145,6 +145,7 @@ class BACKEND_EXPORT PyBoostAdapter {
 };
 using MindRTBackendPtr = std::shared_ptr<compile::MindRTBackend>;
 }  // namespace compile
+using PyboostBackendOpRunInfoPtr = std::shared_ptr<session::PyboostBackendOpRunInfo>;
 using BackendOpRunInfoPtr = std::shared_ptr<session::BackendOpRunInfo>;
 }  // namespace mindspore
 #endif

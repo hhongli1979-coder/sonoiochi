@@ -40,6 +40,19 @@ class FrontendTask : public runtime::AsyncTask {
   FrontendOpRunInfoPtr op_run_info_;
 };
 
+class PyboostTask : public runtime::AsyncTask {
+ public:
+  PyboostTask(std::function<void(const PyboostOpRunInfoPtr &op_run_info)> run_func, PyboostOpRunInfoPtr op_run_info)
+      : AsyncTask(runtime::kPyBoostOpTask), run_func_(std::move(run_func)), op_run_info_(std::move(op_run_info)) {}
+  ~PyboostTask() override = default;
+  void Run() override;
+  void SetException(const std::exception_ptr &e) override;
+
+ private:
+  std::function<void(const PyboostOpRunInfoPtr &op_run_info)> run_func_;
+  PyboostOpRunInfoPtr op_run_info_;
+};
+
 class PassthroughFrontendTask : public runtime::AsyncTask {
  public:
   explicit PassthroughFrontendTask(std::function<void(void)> run_func)
@@ -83,6 +96,28 @@ class SliceOpFrontendTask : public runtime::AsyncTask {
   bool requires_grad_{false};
   stub::StubNodePtr stub_output_;
   size_t stream_id_{kDefaultStreamIndex};
+};
+
+
+using PyboostBackendOpRunInfoPtr = session::PyboostBackendOpRunInfoPtr;
+class PyboostBackendTask : public runtime::AsyncTask {
+ public:
+  PyboostBackendTask(
+    std::function<void(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info)>
+      run_func,
+    PyboostOpRunInfoPtr op_run_info, PyboostBackendOpRunInfoPtr backend_op_run_info)
+      : AsyncTask(runtime::kBackendTask),
+        run_func_(std::move(run_func)),
+        op_run_info_(std::move(op_run_info)),
+        backend_op_run_info_(std::move(backend_op_run_info)) {}
+  ~PyboostBackendTask() override = default;
+  void Run() override;
+
+ private:
+  std::function<void(const PyboostOpRunInfoPtr &op_run_info, const PyboostBackendOpRunInfoPtr &backend_op_run_info)>
+    run_func_;
+  PyboostOpRunInfoPtr op_run_info_;
+  PyboostBackendOpRunInfoPtr backend_op_run_info_;
 };
 
 using BackendOpRunInfoPtr = session::BackendOpRunInfoPtr;

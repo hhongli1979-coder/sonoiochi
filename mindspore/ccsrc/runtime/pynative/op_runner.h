@@ -41,10 +41,14 @@ class OpRunner {
                                   const std::vector<tensor::BaseTensorPtr> &tensors_without_value_mask,
                                   const device::DeviceContext *device_context, bool is_sync);
 
+  static void RunSingleOpGraph(const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                               const OpCompilerInfoPtr &op_compiler_info,
+                               const std::vector<tensor::BaseTensorPtr> &input_tensors);
   static void RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                const OpCompilerInfoPtr &op_compiler_info,
                                const std::vector<tensor::BaseTensorPtr> &input_tensors);
 
+  static std::vector<tensor::BaseTensorPtr> GetTensorWithoutValueMask(const session::PyboostBackendOpRunInfoPtr &op_run_info);
   static std::vector<tensor::BaseTensorPtr> GetTensorWithoutValueMask(const session::BackendOpRunInfoPtr &op_run_info);
   static void LaunchKernelTask(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
                                const device::DeviceAddressPtrList &input_addr_list,
@@ -57,6 +61,9 @@ class DynamicOpRunner {
  public:
   static void UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compiler_info,
                                        const std::vector<tensor::BaseTensorPtr> &input_tensors, bool is_sync);
+  static void RunSingleOpGraph(const session::PyboostBackendOpRunInfoPtr &op_run_info,
+                               const OpCompilerInfoPtr &op_compiler_info,
+                               const std::vector<tensor::BaseTensorPtr> &input_tensors);
   static void RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                const OpCompilerInfoPtr &op_compiler_info,
                                const std::vector<tensor::BaseTensorPtr> &input_tensors);

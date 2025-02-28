@@ -88,6 +88,13 @@ void SetCallbackForInputTensor(const std::vector<ValuePtr> &input_values) {
 }
 }  // namespace
 
+void PyNativeExecutor::StoreAsyncStatus(const PyboostOpRunInfoPtr &op_run_info) const {
+  // Pure function running or cell not set mix precision
+  op_run_info->async_status.disable_mix_precision = forward_executor()->CellNotSetMixedPrecision(op_run_info);
+  op_run_info->async_status.is_jit_compiling = forward_executor()->is_jit_compiling();
+  op_run_info->async_status.custom_bprop_cell_count = grad_executor()->custom_bprop_cell_count();
+}
+
 void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const {
   // Pure function running or cell not set mix precision
   op_run_info->async_status.disable_mix_precision = forward_executor()->CellNotSetMixedPrecision(op_run_info);
@@ -96,7 +103,7 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
 }
 
 py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
-  FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
+  PyboostOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo_pyboost(args, true);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                      op_run_info->base_op_run_info.op_name, false, true);
   SetCallbackForInputTensor(op_run_info->op_grad_info->input_value);
@@ -110,7 +117,7 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
     // Wait for async task finish
     forward_executor()->WaitForwardTask();
     // RunOp sync
-    PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
+    PyNativeExecutorTry(forward_executor()->RunOpS_pyboost, op_run_info);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->real_out);
   }
   // 3. create top stub node
