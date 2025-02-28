@@ -1911,7 +1911,6 @@ void MSBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInf
     if (utils::isa<tensor::BaseTensorPtr>(arg)) {
       auto value = utils::cast<tensor::BaseTensorPtr>(arg);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
-      runtime::DeviceAddressUtils::CreateKernelTensor(value);
     } else if (utils::isa<stub::TensorNode>(arg)) {
       auto tensor_stub = utils::cast<std::shared_ptr<stub::TensorNode>>(arg);
       MS_EXCEPTION_IF_NULL(tensor_stub);
@@ -1920,7 +1919,6 @@ void MSBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInf
       auto tensor = value->cast<tensor::BaseTensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-      runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -1936,7 +1934,6 @@ void MSBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInf
         }
         auto t = v->cast<tensor::BaseTensorPtr>();
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
-        runtime::DeviceAddressUtils::CreateKernelTensor(t);
       }
     }
   }
@@ -2143,7 +2140,6 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
     (void)std::for_each(input_tensors.begin(), input_tensors.end(), [this](const auto &tensor_vec) {
       (void)std::for_each(tensor_vec.begin(), tensor_vec.end(), [](const tensor::TensorPtr &t) {
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
-        runtime::DeviceAddressUtils::CreateKernelTensor(t);
       });
     });
   }
