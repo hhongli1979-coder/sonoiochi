@@ -56,6 +56,7 @@
 #include "backend/ge_backend/runtime/control_node_parser.h"
 #include "include/common/utils/parallel_context.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace backend {
