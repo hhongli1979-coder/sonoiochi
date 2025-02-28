@@ -30,6 +30,20 @@ struct ResKey {
   DeviceTargetType device_name_;
   uint32_t device_id_{0};
   std::string ToString() const { return DeviceTypeToString(device_name_) + "_" + std::to_string(device_id_); }
+
+  std::string DeviceName() const {
+    switch (device_name_) {
+      case DeviceTargetType::kCPU:
+        return "CPU";
+      case DeviceTargetType::kAscend:
+        return "Ascend";
+      case DeviceTargetType::kGPU:
+        return "GPU";
+      case DeviceTargetType::kUnknown:
+      default:
+        return "kUnknown";
+    }
+  }
 };
 }  // namespace device
 }  // namespace mindspore
