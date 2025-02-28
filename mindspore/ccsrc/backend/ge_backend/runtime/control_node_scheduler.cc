@@ -1811,10 +1811,6 @@ void ControlNodeScheduler::LinkDataArrowForOutputActor(ActorSet *const actor_set
     MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, return_node)
       << "#dmsg#Runtime error info:#dmsg#Failed to find device contexts for node:" << return_node->DebugString();
   }
-  if (iter->second.size() != to_actor->device_contexts().size()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid context size, need:"
-                               << to_actor->device_contexts().size() << " current:" << iter->second.size();
-  }
 }
 
 void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *actor_set,

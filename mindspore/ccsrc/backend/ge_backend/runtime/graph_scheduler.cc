@@ -752,20 +752,10 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
         // data source actor.
         if (front_node_position_temp_map.count(front_node_with_index) > 0) {
           auto front_node_index = front_node_position_temp_map[front_node_with_index];
-          if (!IsDeviceTypeNotSame(device_context, host_queue_ds_actor->device_contexts_[front_node_index])) {
-            (void)host_queue_ds_actor->data_node_position_map_.emplace(KernelWithIndex(input_node, 0),
-                                                                       front_node_index);
-            continue;
-          } else {
-            MS_LOG(DEBUG) << "Add heter ref node:" << input_node->DebugString() << " index:" << data_node_position
-                          << " to node:"
-                          << host_queue_ds_actor->data_node_with_indexs_[front_node_index].first->DebugString()
-                          << " index:" << front_node_index
-                          << " front node:" << front_node_with_index.first->DebugString() << " to data source actor.";
-          }
+          (void)host_queue_ds_actor->data_node_position_map_.emplace(KernelWithIndex(input_node, 0), front_node_index);
+          continue;
         }
         (void)host_queue_ds_actor->data_node_with_indexs_.emplace_back(input_node, 0);
-        (void)host_queue_ds_actor->device_contexts_.emplace_back(device_context);
         (void)host_queue_ds_actor->data_node_position_map_.emplace(KernelWithIndex(input_node, 0), data_node_position);
         // In control flow, need to rely on the front node to find the location of the corresponding real parameter.
         (void)host_queue_ds_actor->data_node_position_map_.emplace(front_node_with_index, data_node_position);
