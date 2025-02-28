@@ -181,7 +181,7 @@ mindspore.nn.Cell
             Tuple类型，编译计算图所设置的输入。
 
         .. warning::
-            这是一个实验性API，后续可能修改或删除，不建议使用。
+            这是一个实验性API，后续可能修改或删除。
 
     .. py:method:: get_parameters(expand=True)
 
@@ -396,7 +396,7 @@ mindspore.nn.Cell
             - PyNative模式下，如果在Cell对象的 `construct` 函数中调用 `register_forward_hook(hook_fn)` ，那么Cell对象每次运行都将增加一个 `hook_fn` 。
 
         参数：
-            - **hook_fn** (function) - 捕获Cell对象信息和正向输入、输出数据的 `hook_fn` 函数。
+            - **hook_fn** (function) - 捕获Cell对象信息和正向输入，输出数据的 `hook_fn` 函数。
 
         返回：
             返回与 `hook_fn` 函数对应的 `handle` 对象。可通过调用 `handle.remove()` 来删除添加的 `hook_fn` 函数。
@@ -513,7 +513,7 @@ mindspore.nn.Cell
             - **kwargs** (dict) - 增量配置模式的参数。可设置的key值为 `self.construct` 中定义的参数名。
 
         .. warning::
-            这是一个实验性API，后续可能修改或删除，不建议使用。
+            这是一个实验性API，后续可能修改或删除。
 
     .. py:method:: set_jit_config(jit_config)
 
