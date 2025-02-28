@@ -42,4 +42,4 @@ mindspore.dataset.text.JiebaTokenizer
 
         参数：
             - **word** (str) - 待添加到Vocab中的词。
-            - **freq** (int，可选) - 待添加词的词频。词频越高，单词被分词的机会就越大。默认值： ``None`` ，使用默认词频。
+            - **freq** (int, 可选) - 待添加词的词频。词频越高，单词被分词的机会就越大。默认值： ``None`` ，使用默认词频。
