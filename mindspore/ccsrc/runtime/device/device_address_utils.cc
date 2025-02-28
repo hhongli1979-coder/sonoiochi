@@ -134,7 +134,6 @@ bool DeviceAddressUtils::NodeDeviceAddressExist(const DeviceContext *device_cont
   if (AnfAlgo::OutputAddrExist(node, index)) {
     const auto address = AnfAlgo::GetMutableOutputAddr(node, index, false);
     MS_EXCEPTION_IF_NULL(address);
-    CreateKernelTensor(address, session::AnfRuntimeAlgorithm::GetNodeAbstractByIndex(node, index));
     return address->GetDeviceType() == device_context->GetDeviceType();
   }
   return false;
@@ -307,7 +306,6 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
 void DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,
                                                            size_t output_idx) {
   MS_EXCEPTION_IF_NULL(addr);
-  CreateKernelTensor(addr, session::AnfRuntimeAlgorithm::GetNodeAbstractByIndex(node, output_idx));
 }
 
 device::DeviceAddressPtrList DeviceAddressUtils::CreateDeviceAddressForTensorValue(const DeviceContext *device_context,
@@ -915,10 +913,6 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   auto addr = tensor->device_address();
   if (addr != nullptr) {
     auto device_address = std::static_pointer_cast<device::DeviceAddress>(addr);
-    if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
-      // CPU or GPU View CreateDeviceAddress without KernelTensor
-      CreateKernelTensor(device_address, tensor.get());
-    }
     if (device_address->GetDeviceType() == device_context->GetDeviceType()) {
       MS_LOG(DEBUG) << "Already have device address of tensor " << tensor->id();
       return;
@@ -933,10 +927,6 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
-  if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
-    // CPU or GPU need KernelTensor to LaunchKernel
-    CreateKernelTensor(device_address, tensor.get());
-  }
 
   MS_EXCEPTION_IF_NULL(device_address);
   device_address->set_from_persistent_mem(tensor->is_parameter());
@@ -945,11 +935,6 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   MS_LOG(DEBUG) << "Create input tensor device address " << device_address << " for " << index
                 << "th input, Shape: " << tensor->shape() << ", Type: " << TypeIdToType(tensor->data_type())->ToString()
                 << ", Size:" << tensor_size;
-
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
-      !runtime::OpExecutor::GetInstance().async_for_graph()) {
-    CreateKernelTensor(device_address, tensor.get());
-  }
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor,
@@ -1024,46 +1009,6 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
     return;
   }
   CreateInputTensorAddress(device_context, stream_id, index, val.value());
-}
-
-KernelTensorPtr DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
-                                                       const tensor::BaseTensor *tensor) {
-  {
-    GilReleaseWithCheck no_gil;
-    // DeviceAddress is used by backebd queue.
-    runtime::Pipeline::Get().backend_stage()->Wait();
-  }
-  return nullptr;
-}
-
-void DeviceAddressUtils::CreateKernelTensor(const ValuePtr &input_value) {
-  MS_EXCEPTION_IF_NULL(input_value);
-  if (input_value->isa<tensor::BaseTensor>()) {
-    auto tensor = input_value->cast<tensor::BaseTensorPtr>();
-    if (tensor->device_address() != nullptr) {
-      auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
-      MS_EXCEPTION_IF_NULL(device_address);
-      CreateKernelTensor(device_address, tensor.get());
-    }
-  }
-}
-
-void DeviceAddressUtils::CreateKernelTensor(const tensor::TensorPtr &input_tensor) {
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  if (input_tensor->device_address() != nullptr) {
-    auto device_address = std::static_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
-    MS_EXCEPTION_IF_NULL(device_address);
-    CreateKernelTensor(device_address, input_tensor.get());
-  }
-}
-
-void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
-                                            const AbstractBasePtr &abs) {
-  {
-    GilReleaseWithCheck no_gil;
-    // DeviceAddress is used by backebd queue.
-    runtime::Pipeline::Get().backend_stage()->Wait();
-  }
 }
 
 KernelTensorPtr DeviceAddressUtils::CreateInputKernelTensor(const DeviceContext *device_context, size_t stream_id,
@@ -1216,10 +1161,6 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
       nullptr, tensor_size, tensor->shape(), format, tensor->data_type(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
-    if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
-      // CPU or GPU need KernelTensor to LaunchKernel
-      CreateKernelTensor(device_address, tensor.get());
-    }
     MS_EXCEPTION_IF_NULL(device_address);
     tensor->set_device_address(device_address);
     device_address->set_new_ref_count(SIZE_MAX);
@@ -1237,10 +1178,6 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, size, output_tensor->shape(), format, output_tensor->data_type(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
-  if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
-    // CPU or GPU need KernelTensor to LaunchKernel
-    CreateKernelTensor(device_address, output_tensor.get());
-  }
   MS_EXCEPTION_IF_NULL(device_address);
   output_tensor->set_device_address(device_address);
   MS_LOG(DEBUG) << "Create output tensor device address " << device_address << "the output, Shape: "

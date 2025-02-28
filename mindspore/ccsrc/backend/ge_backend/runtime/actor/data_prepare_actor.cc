@@ -405,7 +405,6 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
     DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-    DeviceAddressUtils::CreateKernelTensor(tensor);
     return tensor;
   }
 
@@ -444,7 +443,6 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
   DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-  DeviceAddressUtils::CreateKernelTensor(tensor);
   return tensor;
 }
 
@@ -616,7 +614,6 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
         continue;
       }
       // Single ops(run in pynative mode) output to net(context is graph mode) input.
-      DeviceAddressUtils::CreateKernelTensor(input_tensor);
       auto tensor_position = host_data_source_actor_->FetchNodePosition(origin_to_backend_pair.second);
       if (tensor_position >= host_tensors.size()) {
         std::string error_info = "The position of tensor is out of range: " + std::to_string(tensor_position);

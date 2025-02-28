@@ -329,7 +329,7 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
 }
 
 std::vector<kernel::KernelTensor *> PyBoostUtils::GetRawKernelTensor(
-  std::vector<kernel::KernelTensorPtr> &input_kernel_tensor) {
+  const std::vector<kernel::KernelTensorPtr> &input_kernel_tensor) {
   std::vector<kernel::KernelTensor *> input_kernel_tensors;
   std::transform(input_kernel_tensor.begin(), input_kernel_tensor.end(), std::back_inserter(input_kernel_tensors),
                  [](const auto &item) { return item.get(); });

@@ -191,7 +191,7 @@ class PYBOOST_API PyBoostUtils {
   }
 
   static std::vector<kernel::KernelTensor *> GetRawKernelTensor(
-    std::vector<kernel::KernelTensorPtr> &input_kernel_tensor);
+    const std::vector<kernel::KernelTensorPtr> &input_kernel_tensor);
 
   // Check kernel mod is reg
   static bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name);
