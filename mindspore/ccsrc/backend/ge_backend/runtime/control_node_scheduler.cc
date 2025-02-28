@@ -21,6 +21,7 @@
 #include "backend/ge_backend/runtime/scheduler_helper.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "backend/ge_backend/runtime/actor/actor_dump.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
