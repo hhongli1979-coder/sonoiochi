@@ -30,7 +30,6 @@ from mindformers import build_context, MindFormerConfig, LlamaConfig, LlamaForCa
 from research.qwen2.qwen2_tokenizer import Qwen2Tokenizer
 from similarity import compare_distance
 
-
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_qwen2_0_5b_predict_standalone():
     """
