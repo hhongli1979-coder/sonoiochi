@@ -140,8 +140,7 @@ class BACKEND_EXPORT ControlNodeParser {
 
   // Parse the control node and put the results of the parsing into member variables.
   void Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
-             const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph,
-             const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs);
+             const FuncGraphPtr &root_graph, const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs);
 
   bool IsInited() const { return is_inited_; }
   // Check whether there is a call node in the front input nodes of the kernel graph.

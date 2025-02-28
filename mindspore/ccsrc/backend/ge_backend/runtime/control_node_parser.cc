@@ -201,54 +201,6 @@ void FetchRealParameterByNode(const KernelWithIndex &node, std::set<KernelWithIn
   }
 }
 
-// Topologically sort all funcgraphs according to the function call relationship.
-std::vector<FuncGraphPtr> TopoSortForFuncGraph(const FuncGraphPtr &root, FuncGraphCallRelation *const edges) {
-  MS_EXCEPTION_IF_NULL(root);
-  MS_EXCEPTION_IF_NULL(edges);
-  MS_EXCEPTION_IF_NULL(root->manager());
-  std::set<FuncGraphPtr> nodes;
-  (void)nodes.emplace(root);
-
-  FuncGraphSet subs = root->manager()->func_graphs();
-  for (auto sub : subs) {
-    if (sub != root) {
-      (void)nodes.emplace(sub);
-    }
-  }
-
-  std::queue<FuncGraphPtr> que;
-  for (const auto &node : nodes) {
-    if (edges->find(node) == edges->end()) {
-      que.push(node);
-    }
-  }
-
-  std::vector<FuncGraphPtr> result;
-  while (!que.empty()) {
-    const auto node = que.front();
-    que.pop();
-    (void)result.emplace_back(node);
-    for (auto iter = edges->begin(); iter != edges->end();) {
-      auto &sub_edges = iter->second;
-      for (auto sub_iter = sub_edges.begin(); sub_iter != sub_edges.end();) {
-        if (sub_iter->find(node) != sub_iter->end()) {
-          sub_iter = sub_edges.erase(sub_iter);
-        } else {
-          ++sub_iter;
-        }
-      }
-      if (sub_edges.empty()) {
-        que.push(iter->first);
-        iter = edges->erase(iter);
-      } else {
-        ++iter;
-      }
-    }
-  }
-
-  return result;
-}
-
 TypeId FetchTypeIdByNode(const AnfNodePtr &node, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
   TypeId type_id = kTypeUnknown;
@@ -1002,7 +954,7 @@ std::vector<AnfNodePtr> FetchAllMonadNodeByNode(const AnfNodePtr &node) {
 }
 
 void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
-                              const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph,
+                              const FuncGraphPtr &root_graph,
                               const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs) {
   if (control_nodes.size() <= 1) {
     MS_LOG(DEBUG) << "Control node parser is not inited.";

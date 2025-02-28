@@ -1794,8 +1794,7 @@ void GEBackend::ParseControlNodes(const mindspore::ge_backend::runtime::GraphCom
     }
   }
 
-  graph_compile_info.control_node_parser_->Parse(control_nodes_, graph_compile_info.graphs_,
-                                                 graph_compile_info.device_contexts_, root_graph,
+  graph_compile_info.control_node_parser_->Parse(control_nodes_, graph_compile_info.graphs_, root_graph,
                                                  func_graph_to_kernel_graphs);
 }
 
