@@ -361,8 +361,6 @@ void GEBackend::Init() {
   }
 
   // kernel_runtime的init() 待迁移
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
