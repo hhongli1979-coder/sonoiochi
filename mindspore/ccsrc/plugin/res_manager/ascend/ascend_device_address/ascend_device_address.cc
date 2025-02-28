@@ -216,13 +216,17 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithCopySrc(void *dst, const voi
     MS_LOG(EXCEPTION) << "MemcpyAsync failed!";
   }
 
-  device::CallbackFunc callback_func = [buffer]() {
+  std::function<void(void)> callback_func = [buffer]() {
     // Clear buffer automatically.
     MS_LOG(DEBUG) << "callback_func exec, buffer cnt:" << buffer.use_count();
   };
-  auto device_context = GetDeviceContext();
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  ResKey res_key{DeviceTargetType::kAscend, device_id};
+  auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(ascend_res_manager);
+  auto callback_ret = ascend_res_manager->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "LaunchCallback failed";
   }
@@ -261,13 +265,17 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
   if (!ret) {
     MS_LOG(EXCEPTION) << "MemcpyAsync failed!";
   }
-  device::CallbackFunc callback_func = [tensor_data]() {
+  std::function<void(void)> callback_func = [tensor_data]() {
     // Clear tensor_data automatically.
     MS_LOG(DEBUG) << "callback_func exec, tensor_data cnt:" << tensor_data.use_count();
   };
-  auto device_context = GetDeviceContext();
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  ResKey res_key{DeviceTargetType::kAscend, device_id};
+  auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(ascend_res_manager);
+  auto callback_ret = ascend_res_manager->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "LaunchCallback failed";
   }

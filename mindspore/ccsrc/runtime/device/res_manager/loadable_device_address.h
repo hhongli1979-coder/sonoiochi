@@ -20,8 +20,7 @@
 #include <memory>
 #include <string>
 #include "include/backend/device_address.h"
-#include "runtime/hardware/device_context.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/device/res_manager/utils/io_handle.h"
 
 namespace mindspore {
 namespace device {
@@ -86,12 +85,6 @@ class BACKEND_EXPORT LoadableDeviceAddress : public DeviceAddress {
   }
 
  protected:
-  DeviceContext *GetDeviceContext() const {
-    DeviceContext *device_context = nullptr;
-    device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name(), device_id()});
-    return device_context;
-  }
-
   bool MoveToDevice(bool async, size_t stream_id = kDefaultStreamIndex) const;
   bool MoveToHost(bool async, size_t stream_id = kDefaultStreamIndex) const;
   bool MoveToFile(bool async, size_t stream_id = kDefaultStreamIndex) const;
