@@ -83,7 +83,7 @@ class ME_EXPORT ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                         "${class_name}", false, true);
      auto res = ${func_name}_Base(prim::kPrim${class_name}, args);
-     trace::Capture(args, &res, "${class_name}");
+     trace::Capture(args, "${class_name}", &res);
      return res;
    }
 };

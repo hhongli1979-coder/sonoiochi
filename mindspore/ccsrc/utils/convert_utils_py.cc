@@ -909,7 +909,7 @@ py::object MakeCOOTensor(const VectorRef &value_list) {
 
 bool IsStubTensor(const py::handle &obj) {
   static PyObject *attr_stub = PyUnicode_FromString(stub::PY_ATTR_STUB);
-  return py::hasattr(obj.ptr(), attr_stub);
+  return PyObject_HasAttr(obj.ptr(), attr_stub);
 }
 
 tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
