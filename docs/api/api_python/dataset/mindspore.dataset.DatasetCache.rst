@@ -18,4 +18,4 @@ mindspore.dataset.DatasetCache
 
     .. py:method:: get_stat()
 
-        获取缓存实例的统计信息。在数据管道结束后，可获取三类统计信息，包括平均缓存命中数（avg_cache_sz），内存中的缓存数（num_mem_cached）和磁盘中的缓存数（num_disk_cached）。
+        获取缓存实例的统计信息。在数据管道结束后，可获取三类统计信息，包括平均缓存命中数（avg_cache_sz）、内存中的缓存数（num_mem_cached）和磁盘中的缓存数（num_disk_cached）。

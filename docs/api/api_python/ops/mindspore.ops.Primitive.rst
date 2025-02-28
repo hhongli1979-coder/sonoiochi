@@ -18,7 +18,7 @@ mindspore.ops.Primitive
 
     .. py:method:: check_elim(*args)
 
-        检查是否能在编译阶段计算Primitive，如果能，则可以消除。有需要的子类可以重写该方法。
+        检查是否能在编译阶段计算Primitive。如果能，则可以消除。有需要的子类可以重写该方法。
 
         参数：
             - **args** (Primitive args) - 与当前Primitive的参数相同。
@@ -44,7 +44,7 @@ mindspore.ops.Primitive
     .. py:method:: place(role, rank_id)
         
         设置Primitive算子标签。让此算子在对应进程上执行。
-        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成，因此对算子设置标签，代表着算子在哪个进程执行，从而执行分布式训练等任务。
+        每个进程的标签都由进程角色 `role` 和 `rank_id` 组成。因此，对算子设置标签代表着算子在哪个进程执行，从而执行分布式训练等任务。
 
         .. note::
             - 此接口只在成功调用 `mindspore.communication.init()` 完成动态组网后才能生效。

@@ -1,4 +1,4 @@
-﻿mindspore.ops.TBERegOp
+mindspore.ops.TBERegOp
 ========================
 
 .. py:class:: mindspore.ops.TBERegOp(op_name)
@@ -54,7 +54,7 @@
 
         参数：
             - **dynamic_rank_support** (bool) - 表示算子是否支持 DynamicRank（动态维度）。
-              ``True``：表示支持 DynamicRank，算子支持Shape（-2），用于判断是否进行动态。
+              ``True``：表示支持 DynamicRank，算子支持Shape（-2），用于判断是否进行动态维度处理。
               ``False``：表示算子不支持DynamicRank。
               默认值： ``False`` 。
 
@@ -87,10 +87,10 @@
 
     .. py:method:: is_dynamic_format(is_dynamic_format=False)
 
-        表示算子是否需要op_select_format函数来动态选择合适的数据格式和数据类型。
+        表示算子是否需要op_select_format函数，来动态选择合适的数据格式和数据类型。
 
         参数：
-            - **is_dynamic_format** (bool) - 表示否需要op_select_format函数来动态选择合适的数据格式和数据类型的标识。默认值： ``False`` 。
+            - **is_dynamic_format** (bool) - 表示否需要op_select_format函数，来动态选择合适的数据格式和数据类型的标识。默认值： ``False`` 。
 
     .. py:method:: kernel_name(kernel_name)
 
@@ -148,7 +148,7 @@
 
     .. py:method:: unknown_shape_formats(unknown_shape_formats)
 
-        动态Shape场景下算子输入/输出Tensor的数据排布。
+        动态Shape场景下，算子输入/输出Tensor的数据排布。
 
         参数：
-            - **unknown_shape_formats** (list) - 表示动态Shape场景下算子输入/输出Tensor的数据排布。
+            - **unknown_shape_formats** (list) - 表示动态Shape场景下，算子输入/输出Tensor的数据排布。

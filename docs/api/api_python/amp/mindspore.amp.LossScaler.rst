@@ -26,7 +26,7 @@ mindspore.amp.LossScaler
         对inputs进行scale，`inputs \*= scale_value`。
 
         参数：
-            - **inputs** (Union(Tensor, tuple(Tensor))) - 损失值或梯度。
+            - **inputs** (Union[Tensor, tuple[Tensor]]) - 损失值或梯度。
 
     .. py:method:: unscale(inputs)
         :abstractmethod:
@@ -34,4 +34,4 @@ mindspore.amp.LossScaler
         对inputs进行unscale，`inputs /= scale_value`。
 
         参数：
-            - **inputs** (Union(Tensor, tuple(Tensor))) - 损失值或梯度。
+            - **inputs** (Union[Tensor, tuple[Tensor]]) - 损失值或梯度。
