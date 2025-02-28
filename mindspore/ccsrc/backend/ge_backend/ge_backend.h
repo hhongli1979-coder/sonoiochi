@@ -22,6 +22,7 @@
 #include <string>
 #include <unordered_set>
 #include "backend/backend_manager/backend_manager.h"
+#include "backend/backend_manager/backend_jit_config.h"
 #include "include/backend/visible.h"
 #include "ir/tensor.h"
 #include "backend/common/session/kernel_graph_mgr.h"
@@ -43,7 +44,7 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   ~GEBackend() = default;
 
   // The backend graph Build interface, the return value is the built graph id.
-  BackendGraphId Build(const FuncGraphPtr &func_graph) override;
+  BackendGraphId Build(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) override;
 
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) override;
@@ -66,7 +67,7 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   mindspore::HashMap<FuncGraphPtr, uint32_t> graph_run_iter_;
   // <BackendGraphId, compile_type> : comile&run in whole or sub graph
   mindspore::HashMap<BackendGraphId, CompileType> graph_compile_type_;
-  session::JitSetting jit_setting_;
+  BackendJitConfig backend_jit_config_;
 
   // for subgraph
   std::shared_ptr<mindspore::ge_backend::runtime::GraphCompiler> graph_compiler_;
@@ -82,8 +83,8 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void Init();
 
   // for Build
-  BackendGraphId CompileWholeGraph(const FuncGraphPtr &func_graph);
-  BackendGraphId CompileSubGraph(const FuncGraphPtr &func_graph);
+  BackendGraphId CompileWholeGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
+  BackendGraphId CompileSubGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
   // 0: not support; 1: subgraph; 2: whole graph
   CompileType CheckGraph(const FuncGraphPtr &func_graph) const;
   FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph);
@@ -96,10 +97,10 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void InitCommGroup(const FuncGraphPtr &root_graph);
   void UnifyMindIR(const FuncGraphPtr &root_graph) const;
   // for compile subgraph
-  void CompileGraph(const FuncGraphPtr &func_graph);
-  void CompileGraphFromSegment(const GraphSegmentPtr &segment);
+  void CompileGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
+  void CompileGraphFromSegment(const GraphSegmentPtr &segment, const BackendJitConfig &backend_jit_config);
   std::shared_ptr<mindspore::ge_backend::runtime::GraphCompilerInfo> ConstructGraphCompilerInfo(
-    const FuncGraphPtr &root_graph);
+    const FuncGraphPtr &root_graph, const BackendJitConfig &backend_jit_config);
   void ParseControlNodes(const mindspore::ge_backend::runtime::GraphCompilerInfo &graph_compile_info,
                          const FuncGraphPtr &root_graph);
 
