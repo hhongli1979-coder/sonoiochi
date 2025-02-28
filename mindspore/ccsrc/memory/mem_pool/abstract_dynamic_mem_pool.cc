@@ -434,8 +434,8 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocTinyMemBuf(s
 //                    If the expansion fails, try to malloc from persistent pool.
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
                                                                            uint32_t stream_id) {
-  static bool enable_tiny_pool = common::GetEnv("MS_ENABLE_TINY_POOL") == "1";
-  static bool enable_full_pool = common::GetEnv("MS_ENABLE_FULL_POOL") == "1";
+  static bool enable_tiny_pool = !(common::GetEnv("MS_DISABLE_TINY_POOL") == "1");
+  static bool enable_full_pool = !(common::GetEnv("MS_DISABLE_FULL_POOL") == "1");
   if (enable_tiny_pool) {
     if (enable_full_pool) {
       if (align_size < kMBToByte) {
@@ -1043,6 +1043,12 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
   size_t total_real_free_size = 0;
   for (auto &stream_id_allocator : stream_id_allocators_) {
     const auto [eager_free_size, real_free_size] = stream_id_allocator.second->FreeIdleMemsByEagerFree();
+    total_eager_free_size += eager_free_size;
+    total_real_free_size += real_free_size;
+  }
+
+  if (tiny_allocator_) {
+    const auto [eager_free_size, real_free_size] = tiny_allocator_->FreeIdleMemsByEagerFree();
     total_eager_free_size += eager_free_size;
     total_real_free_size += real_free_size;
   }
