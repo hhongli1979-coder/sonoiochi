@@ -33,7 +33,6 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::device::DeviceContext;
 using mindspore::session::KernelGraph;
 using mindspore::session::KernelWithIndex;
 
@@ -69,18 +68,10 @@ constexpr size_t kMakeTensorInputStartPos = 1;
 constexpr size_t kMakeCSRTensorInputNum = 4;
 constexpr size_t kMakeCOOTensorInputNum = 3;
 
-using NodeWithIndexToContext = std::pair<KernelWithIndex, DeviceContext *>;
-struct NodeWithContextCmp {
-  bool operator()(const NodeWithIndexToContext &node1, const NodeWithIndexToContext &node2) const {
-    return node1.second->GetDeviceType() < node2.second->GetDeviceType();
-  }
-};
 
-using FrontToBackendNodeWithContext = std::map<KernelWithIndex, std::set<NodeWithIndexToContext, NodeWithContextCmp>>;
-using FrontToBackendKernelWithContext = std::map<KernelWithIndex, std::pair<KernelWithIndex, DeviceContext *>>;
+
 using FuncGraphToKernelGraphGroup = mindspore::HashMap<FuncGraphPtr, std::vector<std::vector<KernelGraphPtr>>>;
 using HostParameterToWeight = std::map<AnfNodePtr, std::set<AnfNodePtr>>;
-using NodeWithDeviceContext = std::set<std::pair<KernelWithIndex, const DeviceContext *>>;
 using RealToFormalNode = mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>>;
 using FormalToRealParameter = std::map<KernelWithIndex, std::set<KernelWithIndex>>;
 using RealToFormalParameter = std::map<KernelWithIndex, std::set<KernelWithIndex>>;
@@ -89,7 +80,6 @@ using FrontNodeToKernelGraph = mindspore::HashMap<AnfNodePtr, KernelGraphPtr>;
 using FuncGraphCallRelation = mindspore::HashMap<FuncGraphPtr, std::vector<std::set<FuncGraphPtr>>>;
 using FuncGraphToCallNode = mindspore::HashMap<FuncGraphPtr, std::set<AnfNodePtr>>;
 using CallNodeToFuncGraph = mindspore::HashMap<AnfNodePtr, std::set<FuncGraphPtr>>;
-using KernelGraphToDeviceContext = mindspore::HashMap<KernelGraphPtr, DeviceContext *>;
 using GroupNameToCommuNodes =
   mindspore::HashMap<std::string, std::pair<std::vector<CNodePtr>, std::vector<KernelGraphPtr>>>;
 using ReturnDynamicLenArgIndex =
