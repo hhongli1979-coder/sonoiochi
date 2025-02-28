@@ -13,6 +13,6 @@ add_library(mindspore_pyboost SHARED ${_PYBOOST_SRC_LIST})
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_compile_definitions(mindspore_pyboost PRIVATE PYBOOST_DLL)
 endif()
-target_link_libraries(mindspore_pyboost PRIVATE mindspore_core mindspore_ops mindspore_common mindspore_backend
-                      mindspore::pybind11_module mindspore_profiler)
+target_link_libraries(mindspore_pyboost PRIVATE mindspore_core mindspore_ops mindspore_common mindspore_backend_common
+                      mindspore::pybind11_module mindspore_runtime_pipeline mindspore_profiler)
 add_dependencies(mindspore_pyboost generated_code)

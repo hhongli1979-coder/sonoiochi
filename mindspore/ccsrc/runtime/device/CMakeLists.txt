@@ -3,9 +3,11 @@ file(GLOB_RECURSE DEVICE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "common/*
     "memory_manager.cc" "kernel_runtime_manager.cc" "convert_tensor_utils.cc" "memory_scheduler.cc"
     "memory_offload_strategy.cc" "launch_kernel.cc" "launch_mul.cc" "tensor_array.cc"
     "context_extends.cc" "multi_stream_controller.cc" "stream_synchronizer.cc" "tensors_queue.cc"
-    "auto_mem_offload.cc" "common_somas_allocator.cc" "device_address_utils.cc"
-    "loadable_device_address.cc" "move_to.cc" "pre_launch_comm.cc"
+    "auto_mem_offload.cc" "common_somas_allocator.cc" "loadable_device_address.cc" "move_to.cc"
 )
+
+# TODO device_address_utils.cc will move to backend_common
+set(DEVICE_SRC_LIST_TMP "${CMAKE_CURRENT_SOURCE_DIR}/device_address_utils.cc" PARENT_SCOPE)
 
 list(REMOVE_ITEM DEVICE_SRC_LIST "gsm/aio_plugin.cc")
 add_subdirectory(gsm)
