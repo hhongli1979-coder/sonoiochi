@@ -47,11 +47,8 @@ using mindspore::session::KernelWithIndex;
 using tensor::TensorPtr;
 using DeviceTensor = mindspore::device::DeviceAddress;
 using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
-using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::runtime::DeviceAddressUtils;
-using CompileFunc = std::function<KernelGraphPtr(
-  const GraphSegmentPtr &, const std::pair<AnfNodePtrList, AnfNodePtrList> &, const DeviceContext *, device::RunMode)>;
 
 // The execution result of actor.
 constexpr int kSuccess = 0;
@@ -125,26 +122,26 @@ enum class KernelTransformType {
     return;                                                                          \
   } while (0);
 
-#define SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, op_context, kernel_name, alloc_size)                 \
-  do {                                                                                                             \
-    std::string message = "#umsg#Memory not enough:#umsg#";                                                        \
-    auto ms_context = MsContext::GetInstance();                                                                    \
-    MS_EXCEPTION_IF_NULL(ms_context);                                                                              \
-    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);                                            \
-    message += "Device(id:" + std::to_string(device_id) +                                                          \
-               ") memory isn't enough and alloc failed, kernel name: " + (kernel_name) +                           \
-               ", alloc size: " + std::to_string(alloc_size) + "B.";                                               \
-                                                                                                                   \
-    if ((strategy) == GraphExecutionStrategy::kStep) {                                                             \
-      MS_LOG(EXCEPTION) << message;                                                                                \
-    } else {                                                                                                       \
-      MS_LOG(ERROR) << message;                                                                                    \
-    }                                                                                                              \
-    if ((op_context).error_info_.empty()) {                                                                        \
-      (op_context).error_info_ = message;                                                                          \
-    }                                                                                                              \
-    (op_context).SetFailed(kFailure);                                                                              \
-    return;                                                                                                        \
+#define SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, op_context, kernel_name, alloc_size) \
+  do {                                                                                             \
+    std::string message = "#umsg#Memory not enough:#umsg#";                                        \
+    auto ms_context = MsContext::GetInstance();                                                    \
+    MS_EXCEPTION_IF_NULL(ms_context);                                                              \
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);                            \
+    message += "Device(id:" + std::to_string(device_id) +                                          \
+               ") memory isn't enough and alloc failed, kernel name: " + (kernel_name) +           \
+               ", alloc size: " + std::to_string(alloc_size) + "B.";                               \
+                                                                                                   \
+    if ((strategy) == GraphExecutionStrategy::kStep) {                                             \
+      MS_LOG(EXCEPTION) << message;                                                                \
+    } else {                                                                                       \
+      MS_LOG(ERROR) << message;                                                                    \
+    }                                                                                              \
+    if ((op_context).error_info_.empty()) {                                                        \
+      (op_context).error_info_ = message;                                                          \
+    }                                                                                              \
+    (op_context).SetFailed(kFailure);                                                              \
+    return;                                                                                        \
   } while (0);
 
 // Encapsulate the actor APIs associated with execution.
@@ -166,7 +163,7 @@ class ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void Send(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+  static void Send(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
     if (is_multi_thread_execution_) {
       auto tuple = std::make_tuple(std::forward<Args1>(args)...);
       Async(aid, method, std::move(tuple));
@@ -192,7 +189,7 @@ class ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+  static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
     auto actor_manager = ActorMgr::GetActorMgrRef();
     auto base_actor = actor_manager->GetActor(aid);
     T *actor = static_cast<T *>(base_actor.get());
@@ -201,7 +198,7 @@ class ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void SendSync(OpActor<DeviceTensor> *to_actor, void (T::*method)(Args0...), Args1 &&... args) {
+  static void SendSync(OpActor<DeviceTensor> *to_actor, void (T::*method)(Args0...), Args1 &&...args) {
     T *actor = static_cast<T *>(to_actor);
     MS_EXCEPTION_IF_NULL(actor);
     (actor->*method)(std::forward<Args1>(args)...);

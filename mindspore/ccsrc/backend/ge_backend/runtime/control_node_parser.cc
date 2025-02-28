@@ -1546,31 +1546,6 @@ bool ControlNodeParser::IsSameKernelGraphGroup(const AnfNodePtr &node, const Ker
          iter1->second == iter2->second;
 }
 
-void CollectDeviceContextByDynamicLen(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
-                                      const std::vector<const DeviceContext *> &parameter_contexts,
-                                      std::vector<const DeviceContext *> *arg_context) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(arg_context);
-  size_t para_num = func_graph->parameters().size();
-  size_t arg_num = cnode->size() - 1;
-  if (arg_num > para_num) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Invalid arg size:" << arg_num << " parameter size:" << para_num
-                                       << "for call node:" << cnode->DebugString()
-                                       << " funcgraph:" << func_graph->ToString();
-  }
-  if (para_num != parameter_contexts.size()) {
-    MS_LOG(EXCEPTION) << "Invalid parameter context size:" << parameter_contexts.size()
-                      << " parameter size:" << para_num;
-  }
-  for (size_t i = para_num - arg_num; i < para_num; ++i) {
-    size_t output_num = common::AnfAlgo::GetOutputNumByAbstract(cnode->input(i + 1)->abstract());
-    for (size_t j = 0; j < output_num; ++j) {
-      arg_context->emplace_back(parameter_contexts[0]);
-    }
-  }
-}
-
 void ControlNodeParser::ParseFrontNodeToKernelGraph(const std::vector<KernelGraphPtr> &graphs) {
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
