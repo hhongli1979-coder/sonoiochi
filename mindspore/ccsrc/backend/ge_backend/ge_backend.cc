@@ -330,19 +330,64 @@ GEBackend::GEBackend() {
 }
 
 void GEBackend::Init() {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
-  MS_EXCEPTION_IF_NULL(device_context);
-  device_context->Initialize();
+  GilReleaseWithCheck gil_release;
+  std::lock_guard<std::mutex> lock(init_mutex_);
   graph_executor_ = std::make_shared<GeGraphExecutor>();
-  // copy from   device_context->Initialize(), to think
+
+  MS_LOG(INFO) << "Start initializing device context.";
+  if (UseSimulationApi()) {
+    device::ascend::LoadSimulationApiSymbols();
+  }
+
+  // set overflow mode
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto &soc_version = ms_context->ascend_soc_version();
+  if (soc_version == "ascend910b" || soc_version == "ascend910_93") {
+    bool is_sat = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "SATURATION_MODE");
+    auto mode = (is_sat) ? aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_SATURATION
+                         : aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
+    auto overflow_mode = (is_sat) ? kSaturationMode : kINFNANMode;
+    MS_LOG(INFO) << "The current overflow detection mode is " << overflow_mode << ".";
+    auto ret = CALL_ASCEND_API(aclrtSetDeviceSatMode, mode);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Set " << overflow_mode << " mode failed.";
+    }
+  }
+
+  // kernel_runtime的init() 待迁移
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  res_manager->Initialize();
+
+  // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
+  ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   if (!UseSimulationApi()) {
     graph_executor_->Initialize();
   }
+
+  // InitializeAcl();
+
+  auto op_tuning_conf = OpTuningConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(op_tuning_conf);
+  if (op_tuning_conf->EnableAoeOnline()) {
+    backend::ge_backend::InitializeAoeUtil();
+  }
+  if (op_tuning_conf->EnableAoeOffline()) {
+    backend::ge_backend::EnableAoeOffline();
+  }
+  // open tsd
+  if (!common::UseDynamicCluster()) {
+    if (!GetDeprecatedInterface()->OpenTsd(ms_context)) {
+      MS_LOG(EXCEPTION) << "Open tsd failed";
+    }
+  }
+  MS_LOG(INFO) << "End initializing device context.";
 }
 
 BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) {
