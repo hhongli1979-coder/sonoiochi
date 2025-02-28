@@ -79,8 +79,7 @@ using KernelMapPosition = std::map<KernelWithIndex, std::vector<size_t>, session
 // The origin outputs order is used to correspond to the output args.
 // The need_erase means need erase this GraphCompilerInfo object after run actor set.
 struct BACKEND_EXPORT GraphCompilerInfo {
-  GraphCompilerInfo(const std::vector<KernelGraphPtr> &graphs, const std::vector<DeviceContext *> &device_contexts,
-                    const std::vector<std::vector<int64_t> *> &tensors_mask,
+  GraphCompilerInfo(const std::vector<KernelGraphPtr> &graphs, const std::vector<std::vector<int64_t> *> &tensors_mask,
                     const std::vector<std::vector<TensorPtr> *> &input_tensors,
                     const std::vector<AnfNodePtr> &control_nodes,
                     const std::vector<AnfNodePtr> &origin_parameters_order, const ControlNodeParserPtr &parser,
@@ -89,7 +88,6 @@ struct BACKEND_EXPORT GraphCompilerInfo {
                     const std::string &graph_phase, const FuncGraphPtr &root_graph,
                     const std::shared_ptr<backend::ge_backend::GeGraphExecutor> &graph_executor)
       : graphs_(graphs),
-        device_contexts_(device_contexts),
         tensors_mask_(tensors_mask),
         input_tensors_(input_tensors),
         control_nodes_(control_nodes),
@@ -108,7 +106,6 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         graph_executor_(graph_executor) {}
   ~GraphCompilerInfo();
   std::vector<KernelGraphPtr> graphs_;
-  std::vector<DeviceContext *> device_contexts_;
   std::vector<std::vector<int64_t> *> tensors_mask_;
   std::vector<std::vector<TensorPtr> *> input_tensors_;
   std::vector<AnfNodePtr> control_nodes_;

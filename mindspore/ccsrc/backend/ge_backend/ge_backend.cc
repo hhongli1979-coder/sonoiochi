@@ -1770,7 +1770,7 @@ std::shared_ptr<mindspore::ge_backend::runtime::GraphCompilerInfo> GEBackend::Co
   };
 
   return std::make_shared<mindspore::ge_backend::runtime::GraphCompilerInfo>(
-    graphs, device_contexts, tensors_mask, input_tensors, control_nodes_, root_graph->parameters(), parser,
+    graphs, tensors_mask, input_tensors, control_nodes_, root_graph->parameters(), parser,
     outputs_order, outputs_num, root_graph->GetPositionalArgsCount(), name, false, strategy, compile_func,
     root_graph->phase(), root_graph, graph_executor_);
 }
