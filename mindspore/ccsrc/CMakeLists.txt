@@ -7,6 +7,8 @@ include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/device/res_manag
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CMAKE_BINARY_DIR})
 
+message("test")
+
 set(MS_OPS_KERNEL_DIR "${CMAKE_SOURCE_DIR}/mindspore/ops/kernel")
 
 if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
