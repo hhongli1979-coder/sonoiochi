@@ -605,34 +605,27 @@ ShapeArray ConcatOffsetCal(const ShapeArray &input_shapes, size_t axis_s) {
 }
 
 NodePtrList ConcatBpropStatic(BpropBuilder *ib, const NodePtr &dout, const ShapeArray &input_shapes, int64_t axis) {
+  auto x = ib->GetInput(kIndex0);
   auto rank = input_shapes[0].size();
-  auto axis_s = LongToSize(NormalizeAxis(axis, rank));
-
-  bool is_uniform = true;
   auto input_nums = input_shapes.size();
-  for (size_t i = 0; i < input_nums; ++i) {
-    if (input_shapes[i].size() != rank) {
-      MS_EXCEPTION(ValueError) << "For gradient of 'Concat', input shapes [" << i
-                               << "] and input shapes [0] must have same rank, but got: " << input_shapes[i].size()
-                               << " vs " << rank;
-    }
-    if (input_shapes[i][axis_s] != input_shapes[0][axis_s]) {
-      is_uniform = false;
-    }
-  }
-
-  if (is_uniform) {
-    auto long_nums = SizeToLong(input_nums);
-    auto dx = ib->Emit(kSplitOpName, {dout, ib->EmitValue(MakeValue(axis)), ib->EmitValue(MakeValue(long_nums))},
-                       {{"num_split", MakeValue(long_nums)}});
-    return {dx};
-  }
-
+  auto axis_s = LongToSize(NormalizeAxis(axis, rank));
+  auto dout_dtype = ib->GetDtypeId(dout);
   NodePtrList res;
   auto offsets = ConcatOffsetCal(input_shapes, axis_s);
   for (size_t i = 0; i < input_nums; ++i) {
+    auto x_i = ib->TupleGetItem(x, i);
+    auto x_i_dtype = ib->GetDtype(x_i);
+    if (!NeedComputeGradForType(x_i_dtype)) {
+      auto slice_out = ib->OutZeros(x_i);
+      res.push_back(slice_out);
+      continue;
+    }
+
     auto offset_value = ib->Value(offsets[i]);
     auto slice_out = ib->Slice(dout, offset_value, ib->Value(input_shapes[i]));
+    if (x_i_dtype->type_id() != dout_dtype) {
+      slice_out = ib->Cast(slice_out, x_i_dtype);
+    }
     res.push_back(slice_out);
   }
   return {ib->MakeTuple(res)};
@@ -1566,7 +1559,6 @@ DEF_PURE_SHAPE_CALC(g_concat)
 REG_BPROP_BUILDER("Concat").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex3);
-
   auto axis_node = ib->GetInput(kIndex1);
 
   auto x_abs = x->abstract();
@@ -1598,8 +1590,17 @@ REG_BPROP_BUILDER("Concat").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
 
     NodePtrList tuple_out;
     for (size_t i = 0; i < input_nums; ++i) {
-      auto input = ib->Shape(ib->TupleGetItem(x, i));
-      auto slice_out = ib->Slice(dout, concat_offset[i], input);
+      auto input = ib->TupleGetItem(x, i);
+      auto input_dtype = ib->GetDtype(input);
+      if (!NeedComputeGradForType(input_dtype)) {
+        auto slice_out = ib->OutZeros(input);
+        tuple_out.push_back(slice_out);
+        continue;
+      }
+      auto slice_out = ib->Slice(dout, concat_offset[i], ib->Shape(input));
+      if (ib->GetDtypeId(input) != ib->GetDtypeId(slice_out)) {
+        slice_out = ib->Cast(slice_out, ib->GetDtypeId(input));
+      }
       tuple_out.push_back(slice_out);
     }
     auto res = ib->MakeTuple(tuple_out);
