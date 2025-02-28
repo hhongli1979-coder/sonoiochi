@@ -1071,11 +1071,11 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
 
   ParseFormalToRealParameter(control_nodes);
 
-  ParseFrontToBackendParameter(graphs, device_contexts);
+  ParseFrontToBackendParameter(graphs);
 
-  CreateDeviceTensorForRootGraphParameter(default_context);
+  CreateDeviceTensorForRootGraphParameter();
 
-  ParseFrontToBackendKernel(graphs, device_contexts);
+  ParseFrontToBackendKernel(graphs);
 
   ParseDeviceContext(control_nodes, graphs, device_contexts, default_context, func_graph_to_kernel_graphs);
 
@@ -2288,16 +2288,10 @@ void ControlNodeParser::CreateBranchIDForCallNode(const std::vector<AnfNodePtr> 
   }
 }
 
-void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGraphPtr> &graphs,
-                                                     const std::vector<DeviceContext *> &device_contexts) {
-  if (graphs.size() != device_contexts.size()) {
-    MS_LOG(EXCEPTION) << "Graph num is not equal to device context num.";
-  }
-
+void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGraphPtr> &graphs) {
   // Fetch the mapping relationship between front parameters and backend parameters in the kernel graphs.
   for (size_t i = 0; i < graphs.size(); ++i) {
     const auto &graph = graphs[i];
-    auto device_context = device_contexts[i];
     MS_EXCEPTION_IF_NULL(graph);
     MS_EXCEPTION_IF_NULL(device_context);
     for (const auto &parameter : graph->input_nodes()) {
@@ -2395,11 +2389,9 @@ const std::set<FuncGraphPtr> &ControlNodeParser::FetchFuncGraphbyCallNode(const 
   return iter->second;
 }
 
-void ControlNodeParser::ParseFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs,
-                                                  const std::vector<DeviceContext *> &device_contexts) {
+void ControlNodeParser::ParseFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs) {
   for (size_t i = 0; i < graphs.size(); ++i) {
     const auto &graph = graphs[i];
-    const auto &device_context = device_contexts[i];
     MS_EXCEPTION_IF_NULL(graph);
     auto execution_order = graph->execution_order();
     for (auto &kernel : execution_order) {
@@ -2949,8 +2941,7 @@ bool ControlNodeParser::IsInputInSameLevel(const AnfNodePtr &node) {
   return true;
 }
 
-void ControlNodeParser::CreateDeviceTensorForRootGraphParameter(DeviceContext *const default_context) {
-  MS_EXCEPTION_IF_NULL(default_context);
+void ControlNodeParser::CreateDeviceTensorForRootGraphParameter() {
   for (const auto &parameter : root_graph_parameters_) {
     MS_EXCEPTION_IF_NULL(parameter);
     const auto &abstract = parameter->abstract();

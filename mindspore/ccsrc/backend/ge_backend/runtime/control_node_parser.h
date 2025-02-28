@@ -208,8 +208,7 @@ class BACKEND_EXPORT ControlNodeParser {
   // include two parts:
   // 1. The parameter from kernel graph.
   // 2. The parameter from control nodes.
-  void ParseFrontToBackendParameter(const std::vector<KernelGraphPtr> &graphs,
-                                    const std::vector<DeviceContext *> &device_contexts);
+  void ParseFrontToBackendParameter(const std::vector<KernelGraphPtr> &graphs);
   // The relationship between front parameters indicates that the parameter is directly used as the input of the
   // funcgraph. There are two situations:
   // 1. The parameter is used as the input of the call node,
@@ -252,8 +251,7 @@ class BACKEND_EXPORT ControlNodeParser {
   void ParseCallNodeToFuncGraph(const std::vector<AnfNodePtr> &control_nodes);
 
   // Get the relationship between the front and backend of the executable kernel in all kernel graphs.
-  void ParseFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs,
-                                 const std::vector<DeviceContext *> &device_contexts);
+  void ParseFrontToBackendKernel(const std::vector<KernelGraphPtr> &graphs);
   void ParseFrontNodeToKernelGraph(const std::vector<KernelGraphPtr> &graphs);
   // nodes and call nodes of the root funcgraph.
   void ParseControlNodeParameter(const std::vector<AnfNodePtr> &control_nodes);
@@ -272,7 +270,7 @@ class BACKEND_EXPORT ControlNodeParser {
   void InsertDependForParallelCall(const std::vector<AnfNodePtr> &control_nodes);
   // When the parameter is directly used as the condition of the switch, there will be no back-end node, and a device
   // tensor needs to be created for it.
-  void CreateDeviceTensorForRootGraphParameter(DeviceContext *const default_context);
+  void CreateDeviceTensorForRootGraphParameter();
   void ParseDynamicLenFormalParameter(const std::vector<AnfNodePtr> &control_nodes);
   void ParseDynamicLenFormalParameterByCallNode(const AnfNodePtr &node);
   void ParseDynamicLenFormalParameterByPartial(const AnfNodePtr &node);
