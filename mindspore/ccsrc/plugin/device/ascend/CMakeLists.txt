@@ -41,11 +41,9 @@ foreach(a_comp ${ASCEND_SUB_COMP})
     string(REPLACE "/" "_" sub ${a_comp})
     if(TARGET _mindspore_plugin_device_ascend_${sub}_obj)
         list(APPEND ASCEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_obj proto_input)
     endif()
     if(TARGET _mindspore_plugin_device_ascend_${sub}_910b_obj)
         list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_910b_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_910b_obj proto_input)
     endif()
 endforeach()
 
@@ -61,9 +59,33 @@ foreach(a_comp ${ASCEND_COMMON_SUB})
     string(REPLACE "/" "_" sub ${a_comp})
     if(TARGET _mindspore_plugin_device_ascend_${sub}_obj)
         list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_obj proto_input)
     endif()
 endforeach()
+
+file(GLOB_RECURSE PROFILER_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+        "hal/profiler/memory_profiling.proto")
+ms_protobuf_generate_py(PROFILER_MEM_PROTO_PY PROFILER_MEM_PROTO_HDRS_PY PROFILER_MEM_PROTO_PYS
+        ${PROFILER_PROTO_LIST})
+list(APPEND ASCEND_COMMON_OBJECTS_SRC ${PROFILER_MEM_PROTO_PY})
+
+if(ENABLE_DEBUGGER)
+    # debugger: compile proto files
+    file(GLOB_RECURSE DUMP_DATA_PROTO_LIST FOLLOW_SYMLINKS "${ASCEND_PATH}/latest/include/proto/dump_data.proto")
+    list(LENGTH DUMP_DATA_PROTO_LIST PROTO_LEN)
+    if(PROTO_LEN EQUAL 0)
+        message("Can't find dump_data.proto in path: ${ASCEND_PATH}/latest/include/proto, use proto in mindspore path.")
+        file(GLOB_RECURSE DUMP_DATA_PROTO_LIST RELATIVE ${CMAKE_SOURCE_DIR}/mindspore/ccsrc
+            "debug/debugger/dump_data.proto")
+    endif()
+    ms_protobuf_generate(DUMP_DATA_PROTO_SRCS DUMP_DATA_PROTO_HDRS ${DUMP_DATA_PROTO_LIST})
+    list(APPEND ASCEND_COMMON_OBJECTS_SRC ${DUMP_DATA_PROTO_SRCS})
+endif()
+
+if(ENABLE_DUMP_PROTO)
+    file(GLOB_RECURSE PRINT_PROTO_PY RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "../../../utils/print.proto")
+    ms_protobuf_generate_py(PRINT_PY_SRCS PRINT_PY_HDRS PRINT_PY_PYS ${PRINT_PROTO_PY})
+    list(APPEND ASCEND_COMMON_OBJECTS_SRC ${PRINT_PY_SRCS})
+endif()
 
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ascend_acl_ir_obj>)
@@ -82,7 +104,10 @@ list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ge_pass_obj>)
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ge_executor_obj>)
 
 list(APPEND ASCEND_910B_OBJ_SRC ${ASCEND_COMMON_OBJECTS_SRC})
+
+add_custom_target(gen_ascend_proto_src ALL DEPENDS ${PROFILER_MEM_PROTO_PY} ${DUMP_DATA_PROTO_SRCS} ${PRINT_PY_SRCS})
 add_library(mindspore_ascend SHARED ${ASCEND_910B_OBJ_SRC})
+add_dependencies(mindspore_ascend gen_ascend_proto_src)
 set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
 
 set(MS_KERNELS_INTERNAL_LIB_PATH
@@ -91,7 +116,7 @@ set(MS_KERNELS_INTERNAL_LIB_PATH
 target_link_libraries(mindspore_ascend PRIVATE mindspore_backend mindspore_core mindspore_ops mindspore_common)
 target_link_libraries(mindspore_ascend PRIVATE -Wl,--no-as-needed mindspore_pyboost -Wl,--as-needed)
 target_link_libraries(mindspore_ascend PRIVATE -Wl,--whole-archive mindspore_ops_ascend -Wl,--no-whole-archive)
-target_link_libraries(mindspore_ascend PRIVATE proto_input mindspore::protobuf)
+target_link_libraries(mindspore_ascend PRIVATE mindspore::protobuf)
 target_link_libraries(mindspore_ascend PRIVATE securec d_collective)
 target_link_libraries(mindspore_ascend PRIVATE multi_ascend_collective)
 target_link_libraries(mindspore_ascend PRIVATE mindspore::ssl mindspore::crypto)

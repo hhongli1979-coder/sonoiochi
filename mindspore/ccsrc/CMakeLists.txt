@@ -31,8 +31,6 @@ if(NOT CMAKE_SYSTEM_NAME MATCHES "Windows")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-fast-math")
 endif()
 
-include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/proto_compile_config.cmake)
-
 ## make sub objects
 set(SUB_COMP
         transform/express_ir
@@ -58,7 +56,7 @@ foreach(_comp ${SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core mindspore_ops)
+        add_dependencies(_mindspore_${sub}_obj mindspore_core mindspore_ops)
     endif()
 endforeach()
 
@@ -80,7 +78,7 @@ foreach(_comp ${COMMON_SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND COMMON_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core)
+        add_dependencies(_mindspore_${sub}_obj mindspore_core)
         if(CMAKE_SYSTEM_NAME MATCHES "Windows")
             target_compile_definitions(_mindspore_${sub}_obj PRIVATE COMMON_DLL)
         endif()
@@ -89,7 +87,7 @@ endforeach()
 
 
 add_library(mindspore_common SHARED ${COMMON_SUB_OBJECTS_SRC})
-target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input)
+target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops)
 set_target_properties(mindspore_common PROPERTIES INSTALL_RPATH $ORIGIN)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
@@ -138,7 +136,6 @@ foreach(_comp ${BACKEND_SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input)
         if(CMAKE_SYSTEM_NAME MATCHES "Windows")
             target_compile_definitions(_mindspore_${sub}_obj PRIVATE BACKEND_DLL)
         endif()
@@ -154,7 +151,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
 endif()
 
 target_link_libraries(mindspore_backend PRIVATE mindspore_core mindspore_ops
-        mindspore_common mindspore_backend_manager proto_input mindspore_res_manager)
+        mindspore_common mindspore_backend_manager mindspore_res_manager)
 target_link_libraries(mindspore_backend PRIVATE securec)
 
 
@@ -192,15 +189,15 @@ endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     if(MSVC)
-        target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::sentencepiece)
+        target_link_libraries(mindspore PUBLIC mindspore::protobuf mindspore::sentencepiece)
     else()
-        target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf
+        target_link_libraries(mindspore PUBLIC -Wl,--start-group mindspore::protobuf
                 mindspore::sentencepiece -Wl,--end-group)
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore PUBLIC -Wl proto_input mindspore::protobuf mindspore::sentencepiece -Wl)
+    target_link_libraries(mindspore PUBLIC -Wl mindspore::protobuf mindspore::sentencepiece -Wl)
 else()
-    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
+    target_link_libraries(mindspore PUBLIC -Wl,--start-group mindspore::protobuf -Wl,--end-group)
 endif()
 
 # set c_expression building
@@ -237,17 +234,17 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         target_link_options(_c_expression PRIVATE "/WHOLEARCHIVE:mindspore_ops_grad.lib")
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
-    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore mindspore_ops_grad proto_input -Wl,-noall_load
+    target_link_libraries(mindspore PUBLIC mindspore::protobuf mindspore::eigen mindspore::json)
+    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore mindspore_ops_grad -Wl,-noall_load
         mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
         mindspore_res_manager)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
-        target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
+        target_link_libraries(mindspore PUBLIC mindspore::protobuf mindspore::eigen mindspore::json)
     endif()
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
-            proto_input -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend
+            -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend
             mindspore_pyboost mindspore_backend_manager mindspore_res_manager)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()

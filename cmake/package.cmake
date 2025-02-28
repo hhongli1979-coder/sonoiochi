@@ -58,13 +58,6 @@ install(
     COMPONENT mindspore
 )
 
-if(ENABLE_TESTCASES)
-    install(
-        TARGETS proto_input
-        DESTINATION ${INSTALL_LIB_DIR}
-        COMPONENT mindspore)
-endif()
-
 if(ENABLE_D)
     install(
         TARGETS mindspore_ge_backend
