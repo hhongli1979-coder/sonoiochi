@@ -75,6 +75,8 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {ROT_FOUR, &GraphBuilder::DoStackOp},
   {DUP_TOP, &GraphBuilder::DoStackOp},
   {DUP_TOP_TWO, &GraphBuilder::DoStackOp},
+  {SWAP, &GraphBuilder::DoStackOp},
+  {COPY, &GraphBuilder::DoStackOp},
   {NOP, &GraphBuilder::DoNop},
   {EXTENDED_ARG, &GraphBuilder::DoNop},
   {GEN_START, &GraphBuilder::DoNop},
@@ -96,6 +98,7 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {BINARY_AND, &GraphBuilder::DoBinary},
   {BINARY_XOR, &GraphBuilder::DoBinary},
   {BINARY_OR, &GraphBuilder::DoBinary},
+  {BINARY_OP, &GraphBuilder::DoBinaryOp},
   {INPLACE_MATRIX_MULTIPLY, &GraphBuilder::DoBinary},
   {INPLACE_MULTIPLY, &GraphBuilder::DoBinary},
   {INPLACE_MODULO, &GraphBuilder::DoBinary},
@@ -137,6 +140,8 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {CALL_FUNCTION_KW, &GraphBuilder::DoCall},
   {CALL_FUNCTION_EX, &GraphBuilder::DoCall},
   {CALL_METHOD, &GraphBuilder::DoCall},
+  {CALL, &GraphBuilder::DoCall},
+  {KW_NAMES, &GraphBuilder::DoKwNames},
   {UNPACK_SEQUENCE, &GraphBuilder::DoUnpack},
   {UNPACK_EX, &GraphBuilder::DoUnpack},
   {BINARY_SUBSCR, &GraphBuilder::DoItemAccess},
@@ -164,6 +169,15 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {JUMP_IF_TRUE_OR_POP, &GraphBuilder::TraceRunControl},
   {JUMP_FORWARD, &GraphBuilder::TraceRunControl},
   {JUMP_ABSOLUTE, &GraphBuilder::TraceRunControl},
+  {JUMP_BACKWARD, &GraphBuilder::TraceRunControl},
+  {POP_JUMP_BACKWARD_IF_FALSE, &GraphBuilder::TraceRunControl},
+  {POP_JUMP_BACKWARD_IF_NONE, &GraphBuilder::TraceRunControl},
+  {POP_JUMP_BACKWARD_IF_NOT_NONE, &GraphBuilder::TraceRunControl},
+  {POP_JUMP_BACKWARD_IF_TRUE, &GraphBuilder::TraceRunControl},
+  {POP_JUMP_FORWARD_IF_FALSE, &GraphBuilder::TraceRunControl},
+  {POP_JUMP_FORWARD_IF_NONE, &GraphBuilder::TraceRunControl},
+  {POP_JUMP_FORWARD_IF_NOT_NONE, &GraphBuilder::TraceRunControl},
+  {POP_JUMP_FORWARD_IF_TRUE, &GraphBuilder::TraceRunControl},
   {YIELD_VALUE, &GraphBuilder::DoYieldValue},
   {YIELD_FROM, &GraphBuilder::DoYieldFrom},
   {GET_YIELD_FROM_ITER, &GraphBuilder::DoGetYieldFromIter},
@@ -179,6 +193,7 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {RERAISE, &GraphBuilder::DoRaise},
   {RAISE_VARARGS, &GraphBuilder::DoRaiseVarags},
   {JUMP_IF_NOT_EXC_MATCH, &GraphBuilder::DoExcMatch},
+  {CHECK_EXC_MATCH, &GraphBuilder::DoCheckExcMatch},
   {BEGIN_FINALLY, &GraphBuilder::DoBeginFinally},
   {POP_FINALLY, &GraphBuilder::DoPopFinally},
   {CALL_FINALLY, &GraphBuilder::DoCallFinally},
@@ -189,6 +204,10 @@ const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> GraphBuilde
   {BUILD_MAP_UNPACK, &GraphBuilder::DoBuildMapWithUnpack},
   {BUILD_MAP_UNPACK_WITH_CALL, &GraphBuilder::DoBuildMapWithUnpack},
   {LOAD_NAME, &GraphBuilder::DoLoadName},
+  {RESUME, &GraphBuilder::DoNop},
+  {PRECALL, &GraphBuilder::DoNop},
+  {PUSH_NULL, &GraphBuilder::DoNop},
+  {CACHE, &GraphBuilder::DoNop},
 };
 
 bool GraphBuilder::DoOtherBytecode(const Instr &instr) {
@@ -294,6 +313,20 @@ int CondIsTrue(ValueNode *cond) {
   py::object value = cond_value->GetPyObject();
   if (CheckValueValid(cond_value)) {
     ret = PyObject_IsTrue(value.ptr());
+    PyErr_Clear();
+  }
+  return ret;
+}
+
+int CondIsNotNone(ValueNode *cond) {
+  AObject *cond_value = cond->GetVobj();
+  int ret = -1;
+  if (cond_value == nullptr || cond_value->GetPyObject().ptr() == nullptr) {
+    return ret;
+  }
+  py::object value = cond_value->GetPyObject();
+  if (CheckValueValid(cond_value)) {
+    ret = value != Py_None;
     PyErr_Clear();
   }
   return ret;
@@ -554,6 +587,7 @@ bool GraphBuilder::DoCall(const Instr &instr) {
       DoCall({CALL_FUNCTION_EX, 0});
     }
     Py_XDECREF(kwargs);
+    this->cur_kw_names_ = nullptr;
     return true;
   } else {
     push(NewValueNode(nullptr, opcode, oparg, params));
@@ -568,8 +602,10 @@ bool GraphBuilder::DoCall(const Instr &instr) {
   StopTraceReason r = HandleCall(0);
   if (r != StopTraceReason::kNonStopTrace) {
     graph_->StopTraceAt(cur_bci_, r);
+    this->cur_kw_names_ = nullptr;
     return false;
   }
+  this->cur_kw_names_ = nullptr;
   return true;
 }
 
@@ -640,7 +676,11 @@ ValueNode *GraphBuilder::MakePrimCastNode(ValueNode *node, const py::handle &dst
   DoLoadConst({LOAD_CONST, -1, prim_cast});
   push(node);
   DoLoadConst({LOAD_CONST, -1, py::reinterpret_borrow<py::object>(dst_dtype)});
+#if IS_PYTHON_3_11_PLUS
+  DoCall({CALL, 2});
+#else
   DoCall({CALL_FUNCTION, 2});
+#endif
   return pop();
 }
 
@@ -860,6 +900,28 @@ bool GraphBuilder::DoExcMatch(const mindspore::pijit::Instr &instr) {
     // 匹配到对应类型，fallthrough
     cur_bci_++;
   }
+  return true;
+}
+
+bool GraphBuilder::DoCheckExcMatch(const mindspore::pijit::Instr &instr) {
+  auto expectedExcType = pop();
+  auto gotExcInstance = pop();
+
+  auto expectedErrs = expectedExcType->GetVobj()->GetPyObject().ptr();
+  auto gotErr = gotExcInstance->GetVobj()->GetPyObject().ptr();
+  if (!PyTuple_Check(expectedErrs) && !PyExceptionClass_Check(expectedErrs)) {
+    MS_LOG(ERROR) << "unsupported except types: " << Py_TYPE(expectedErrs);
+    return false;
+  }
+
+  auto res = PyErr_GivenExceptionMatches(gotErr, expectedErrs);
+  auto v = NewValueNode(AObject::Convert(res ? Py_True : Py_False), instr, {gotExcInstance, expectedExcType});
+  push(v);
+  return true;
+}
+
+bool GraphBuilder::DoKwNames(const mindspore::pijit::Instr &instr) {
+  this->cur_kw_names_ = instr.cnst().ptr();
   return true;
 }
 
@@ -1477,13 +1539,17 @@ bool GraphBuilder::DoStackOp(const Instr &instr) {
     frame_.Rot(2);
   } else if (opcode == ROT_FOUR) {
     frame_.Rot(3);
-  } else if (opcode == ROT_N) {
+  } else if (opcode == ROT_N || opcode == SWAP) {
     frame_.Rot(oparg - 1);
   } else if (opcode == DUP_TOP_TWO) {
     push(seek(1));
     push(seek(1));
   } else if (opcode == DUP_TOP) {
     push(seek(0));
+  } else if (opcode == COPY) {
+    for (int i = 0; i < oparg - 1; i++) {
+      push(seek(oparg - 1));
+    }
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "parser got an error instruction " << instr.ToString();
   }
@@ -1592,6 +1658,43 @@ bool GraphBuilder::DoBinary(const Instr &instr) {
   }
   push(v);
   return true;
+}
+
+bool GraphBuilder::DoBinaryOp(const Instr &instr) {
+  switch (instr.arg()) {
+    case NB_ADD:
+      return DoBinaryAdd(instr);
+    case NB_INPLACE_ADD:
+      return DoInplaceAdd(instr);
+    case NB_POWER:
+    case NB_MULTIPLY:
+    case NB_REMAINDER:
+    case NB_SUBTRACT:
+    case NB_FLOOR_DIVIDE:
+    case NB_TRUE_DIVIDE:
+    case NB_MATRIX_MULTIPLY:
+    case NB_LSHIFT:
+    case NB_RSHIFT:
+    case NB_AND:
+    case NB_XOR:
+    case NB_OR:
+    case NB_INPLACE_MATRIX_MULTIPLY:
+    case NB_INPLACE_FLOOR_DIVIDE:
+    case NB_INPLACE_TRUE_DIVIDE:
+    case NB_INPLACE_SUBTRACT:
+    case NB_INPLACE_MULTIPLY:
+    case NB_INPLACE_POWER:
+    case NB_INPLACE_REMAINDER:
+    case NB_INPLACE_LSHIFT:
+    case NB_INPLACE_RSHIFT:
+    case NB_INPLACE_AND:
+    case NB_INPLACE_XOR:
+    case NB_INPLACE_OR:
+      return DoBinary(instr);
+    default:
+      return false;
+  }
+  return false;
 }
 
 static bool CheckTupleListAdd(ValueNode *left, ValueNode *right) {
@@ -1907,7 +2010,7 @@ bool GraphBuilder::DoByteCode(const Instr &instr) {
     return false;
   }
 
-  if (instr.extra_jump() == nullptr) {
+  if (instr.extra_jump() == nullptr || instr.op() == PRECALL) {
     ++cur_bci_;
   } else {
     bool valid = (cur_bci_ == instr.bci() + 1) || cur_bci_ == instr.extra_jump()->bci();
@@ -2835,9 +2938,16 @@ bool GraphBuilder::UnpackDynamicLengthTupleByBytecode(std::vector<ValueNode *> *
 bool GraphBuilder::PackKwParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
                                 std::vector<ValueNode *> *kwvargs) {
   PyCodeWrapper co(PyFunction_GET_CODE(func.ptr()));
-  AObject *keys_info = params->back()->GetVobj();
-  if (params->back()->GetOpcode() != LOAD_CONST || keys_info->GetType() != AObject::kTypeTuple) {
-    return false;  // other case
+  AObject *keys_info = nullptr;
+  if (params->size() > 0) {
+    keys_info = params->back()->GetVobj();
+    if (params->back()->GetOpcode() != LOAD_CONST || keys_info->GetType() != AObject::kTypeTuple) {
+      return false;  // other case
+    }
+  } else if (this->cur_kw_names_ != nullptr) {
+    keys_info = AObject::Convert(this->cur_kw_names_);
+  } else {
+    return false;
   }
 
   const int posonlyargcount = co.PositionOnlyArgCount();
@@ -2984,7 +3094,7 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
 
   std::vector<ValueNode *> params(call_node->getInputs().begin() + 1, call_node->getInputs().end());
   int op = call_node->GetOpcode();
-  bool has_kw = (op == CALL_FUNCTION_KW);
+  bool has_kw = (op == CALL_FUNCTION_KW || this->cur_kw_names_ != nullptr);
   if (op == CALL_FUNCTION_EX && !UnpackCallExParams(&params, co->co_nlocals, &has_kw, call_node)) {
     return false;  // ex_dict infer failed or user-defined sequence and map arguments
   }
@@ -3838,7 +3948,7 @@ bool GraphBuilder::TraceRunControl(const Instr &instr) {
   ValueNode *cond_node = nullptr;
   int cond = -1;
   int jump_to = -1;
-  if (opcode == JUMP_FORWARD || opcode == JUMP_ABSOLUTE) {
+  if (opcode == JUMP_FORWARD || opcode == JUMP_ABSOLUTE || opcode == JUMP_BACKWARD) {
     cur_bci_ = instr.extra_jump()->bci();
     return true;
   } else if (opcode == FOR_ITER) {
@@ -3853,6 +3963,19 @@ bool GraphBuilder::TraceRunControl(const Instr &instr) {
     bool jump = (cond == 0) ^ (opcode == JUMP_IF_TRUE_OR_POP);
     cond_node = jump ? seek(0) : pop();
     jump_to = jump ? instr.extra_jump()->bci() : cur_bci_ + 1;
+  } else if (opcode == POP_JUMP_BACKWARD_IF_FALSE || opcode == POP_JUMP_BACKWARD_IF_TRUE ||
+             opcode == POP_JUMP_FORWARD_IF_FALSE || opcode == POP_JUMP_FORWARD_IF_TRUE) {
+    cond_node = pop();
+    cond = CondIsTrue(cond_node);
+    auto is_jump_is_true = (opcode == POP_JUMP_FORWARD_IF_TRUE || opcode == POP_JUMP_BACKWARD_IF_TRUE) ? true : false;
+    jump_to = ((cond == 0) ^ is_jump_is_true) ? instr.extra_jump()->bci() : cur_bci_ + 1;
+  } else if (opcode == POP_JUMP_BACKWARD_IF_NONE || opcode == POP_JUMP_BACKWARD_IF_NOT_NONE ||
+             opcode == POP_JUMP_FORWARD_IF_NONE || opcode == POP_JUMP_FORWARD_IF_NOT_NONE) {
+    cond_node = pop();
+    cond = CondIsNotNone(cond_node);
+    auto is_jump_is_not_none =
+      (opcode == POP_JUMP_BACKWARD_IF_NOT_NONE || opcode == POP_JUMP_FORWARD_IF_NOT_NONE) ? true : false;
+    jump_to = ((cond == 0) ^ is_jump_is_not_none) ? instr.extra_jump()->bci() : cur_bci_ + 1;
   } else {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceByteCode_Unsupported);
     return false;
@@ -3883,6 +4006,10 @@ StopTraceReason GraphBuilder::TraceRun() {
     this->graph_->SetFrame(cur_bci_, frame_);
     MS_EXCEPTION_IF_CHECK_FAIL(static_cast<size_t>(cur_bci_) < instrs.size(), "error control flow");
     MS_EXCEPTION_IF_CHECK_FAIL(instrs[cur_bci_]->bci() == cur_bci_, "check instruction bci");
+    if (instrs[cur_bci_]->op() == ILLEGAL_OPCODE) {
+      ++cur_bci_;
+      continue;
+    }
     if (!DoByteCode(*instrs[cur_bci_])) {
       break;
     }
@@ -4820,7 +4947,7 @@ py::object TensorDTypeObjectByData(ValueNode *data_node) {
 }
 
 bool GraphBuilder::HandleCallTensorClass(CallNode *call_node) {
-  if (call_node->GetOpcode() != CALL_FUNCTION || call_node->GetOparg() == 0) {
+  if ((call_node->GetOpcode() != CALL_FUNCTION && call_node->GetOpcode() != CALL) || call_node->GetOparg() == 0) {
     return false;  // maybe constant
   }
   ValueNode *data_node = call_node->input(1);
@@ -4858,7 +4985,11 @@ bool GraphBuilder::HandleCallTensorClass(CallNode *call_node) {
   DoLoadConst({LOAD_CONST, 0, prim_object});
   push(data_node);
   push(dtype_node);
+#if IS_PYTHON_3_11_PLUS
+  DoCall({CALL, 2});
+#else
   DoCall({CALL_FUNCTION, 2});
+#endif
   ValueNode *res = pop();
   call_node->SetVobj(res->GetVobj());
   call_node->set_abstract_wrapper(res->abstract_wrapper());
@@ -5188,6 +5319,8 @@ AbstractWrapperPtr GraphBuilder::HandleMultiOp(const Instr &instr, const std::ve
     op_name = GraphUtils::OpCompareArgToGraphName(oparg);
   } else if (opcode == CONTAINS_OP) {
     op_name = GraphUtils::ContainsOpToGraphName(oparg);
+  } else if (opcode == BINARY_OP) {
+    op_name = GraphUtils::BinaryOpToGraphName(oparg);
   } else {
     op_name = GraphUtils::OpCodeToGraphName(opcode);
   }

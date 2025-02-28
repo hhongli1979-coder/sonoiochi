@@ -21,7 +21,7 @@ namespace mindspore {
 namespace pijit {
 
 Opcode Opcode::opmap[Opcode::kMaxCode];
-const Opcode Opcode::k_ILLEGAL_OPCODE = {"ILLEGAL_OPCODE", ILLEGAL_OPCODE, Opcode::Class::kOther, 0};
+const Opcode Opcode::k_ILLEGAL_OPCODE = {"ILLEGAL_OPCODE", ILLEGAL_OPCODE, Opcode::Class::kNop, 0};
 
 enum OpcodeFlag {
   kJRel = 1 << 0,      // is jump relative
