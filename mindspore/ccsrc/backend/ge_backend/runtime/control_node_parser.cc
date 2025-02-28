@@ -2293,7 +2293,6 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
   for (size_t i = 0; i < graphs.size(); ++i) {
     const auto &graph = graphs[i];
     MS_EXCEPTION_IF_NULL(graph);
-    MS_EXCEPTION_IF_NULL(device_context);
     for (const auto &parameter : graph->input_nodes()) {
       MS_EXCEPTION_IF_NULL(parameter);
       const auto &front_node = graph->GetFrontAnfByBackendAnf(parameter);
