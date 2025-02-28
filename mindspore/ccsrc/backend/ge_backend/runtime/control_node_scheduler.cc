@@ -488,7 +488,6 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
     MS_LOG(DEBUG) << "Build stack actor for control node:" << need_stack_control_node->DebugString();
     const auto &stack_actor_name = GetActorName(need_stack_control_node) + kStackActorNameSuffix;
     std::vector<KernelWithIndex> formal_parameters;
-    std::vector<const DeviceContext *> device_contexts;
     size_t input_parameter_data_num = 0;
     size_t input_parameter_partials_num = 0;
 
@@ -543,12 +542,10 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
         MS_LOG(DEBUG) << "Add normal parameter:" << parameter.first->DebugString()
                       << " for stack actor:" << stack_actor_name;
         (void)formal_parameters.emplace_back(parameter);
-        (void)device_contexts.emplace_back(device_context);
       } else {
         MS_LOG(DEBUG) << "Add stack parameter:" << parameter.first->DebugString()
                       << " for stack actor:" << stack_actor_name;
         (void)formal_parameters.insert(formal_parameters.begin(), parameter);
-        (void)device_contexts.insert(device_contexts.begin(), device_context);
 
         const auto &abstract = parameter.first->abstract();
         MS_EXCEPTION_IF_NULL(abstract);
