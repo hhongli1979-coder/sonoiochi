@@ -2007,7 +2007,7 @@ FuncGraphPtr ControlNodeParser::FetchFuncGraphByKernelGraph(const KernelGraph *c
   return nullptr;
 }
 
-NodeWithIndexToContext ControlNodeParser::FetchBackendParameterWithContextByFrontParameter(
+KernelWithIndex ControlNodeParser::FetchBackendParameterWithContextByFrontParameter(
   const KernelWithIndex &front_parameter_with_index) {
   MS_EXCEPTION_IF_NULL(front_parameter_with_index.first);
   const auto &iter = front_to_backend_parameters_.find(front_parameter_with_index);
@@ -2015,16 +2015,16 @@ NodeWithIndexToContext ControlNodeParser::FetchBackendParameterWithContextByFron
     return {};
   }
 
-  for (const auto &node_with_index_to_context : iter->second) {
-    const auto &node = node_with_index_to_context.first.first;
+  for (const auto &node_with_index : iter->second) {
+    const auto &node = node_with_index.first;
     MS_EXCEPTION_IF_NULL(node);
-    if (AnfAlgo::GetOutputTensorMemSize(node, node_with_index_to_context.first.second) != 0) {
-      return node_with_index_to_context;
+    if (AnfAlgo::GetOutputTensorMemSize(node, node_with_index.second) != 0) {
+      return node_with_index;
     }
     const auto &abstract =
       AnfAlgo::GetNodeAbstractByIndex(front_parameter_with_index.first, front_parameter_with_index.second);
     if (abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>()) {
-      return node_with_index_to_context;
+      return node_with_index;
     }
     MS_LOG(DEBUG) << "Backend node:" << node->DebugString()
                   << " for front node:" << front_parameter_with_index.first->DebugString()
@@ -2069,8 +2069,8 @@ void ControlNodeParser::CreateDeviceTensors(const std::vector<AnfNodePtr> &contr
         MS_EXCEPTION_IF_NULL(input_with_index.first);
         MS_LOG(DEBUG) << "Create device tensor for value node:" << input_with_index.first->DebugString()
                       << " index:" << i << " in control node:" << control_node->DebugString();
-        const auto &node_with_index_with_context = FetchBackendParameterWithContextByFrontParameter(input_with_index);
-        const auto &backend_node = node_with_index_with_context.first.first;
+        const auto &node_with_index = FetchBackendParameterWithContextByFrontParameter(input_with_index);
+        const auto &backend_node = node_with_index.first;
         if (IsValidBackendParameter(backend_node)) {
           CreateDeviceTensorForValueNode(input_with_index, backend_node);
           (void)front_value_nodes_.emplace(input_with_index);
@@ -2093,9 +2093,8 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr> &contr
         continue;
       }
 
-      const auto &node_with_index_to_context =
-        FetchBackendParameterWithContextByFrontParameter(real_parameter_with_index);
-      const auto &backend_node = node_with_index_to_context.first.first;
+      const auto &node_with_index = FetchBackendParameterWithContextByFrontParameter(real_parameter_with_index);
+      const auto &backend_node = node_with_index.first;
       if (IsValidBackendParameter(backend_node)) {
         (void)front_value_nodes_.emplace(real_parameter_with_index);
         CreateDeviceTensorForValueNode(real_parameter_with_index, backend_node);
@@ -2320,17 +2319,16 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
         for (const auto &real_parameter : real_parameters) {
           MS_EXCEPTION_IF_NULL(real_parameter.first);
           if (real_parameter.first->isa<Parameter>() || real_parameter.first->isa<ValueNode>()) {
-            (void)front_to_backend_parameters_[real_parameter].emplace(KernelWithIndex(parameter, 0), device_context);
+            (void)front_to_backend_parameters_[real_parameter].emplace(KernelWithIndex(parameter, 0));
             MS_LOG(DEBUG) << "Add front node:" << real_parameter.first->DebugString()
                           << " index:" << real_parameter.second
                           << " for backend parameter:" << parameter->DebugString();
           }
         }
       } else if (front_tuple_parameter_with_index.first != nullptr) {
-        (void)front_to_backend_parameters_[front_tuple_parameter_with_index].emplace(KernelWithIndex(parameter, 0),
-                                                                                     device_context);
+        (void)front_to_backend_parameters_[front_tuple_parameter_with_index].emplace(KernelWithIndex(parameter, 0));
       } else {
-        (void)front_to_backend_parameters_[{front_node, 0}].emplace(KernelWithIndex(parameter, 0), device_context);
+        (void)front_to_backend_parameters_[{front_node, 0}].emplace(KernelWithIndex(parameter, 0));
       }
     }
   }
@@ -2355,12 +2353,12 @@ void ControlNodeParser::ParseFrontToBackendParameter(const std::vector<KernelGra
   for (const auto &front_to_backend_parameters : front_to_backend_parameters_) {
     for (const auto &backend_parameter : front_to_backend_parameters.second) {
       MS_EXCEPTION_IF_NULL(front_to_backend_parameters.first.first);
-      MS_EXCEPTION_IF_NULL(backend_parameter.first.first);
+      MS_EXCEPTION_IF_NULL(backend_parameter.first);
       MS_LOG(DEBUG) << "Print front to backend parameter, front:"
                     << front_to_backend_parameters.first.first->DebugString()
                     << " index:" << front_to_backend_parameters.first.second
-                    << " backend:" << backend_parameter.first.first->DebugString()
-                    << " index:" << backend_parameter.first.second << " node addr:" << backend_parameter.first.first;
+                    << " backend:" << backend_parameter.first->DebugString() << " index:" << backend_parameter.second
+                    << " node addr:" << backend_parameter.first;
     }
   }
 }
@@ -2963,7 +2961,7 @@ void ControlNodeParser::CreateDeviceTensorForRootGraphParameter(DeviceContext *c
       if (front_to_backend_parameters_.find(parameter_with_index) == front_to_backend_parameters_.end()) {
         MS_LOG(DEBUG) << "Create device tensor for root graph parameter:" << parameter->DebugString();
         CreateDeviceTensorForFrontNode(parameter_with_index);
-        (void)front_to_backend_parameters_[parameter_with_index].emplace(parameter_with_index, default_context);
+        (void)front_to_backend_parameters_[parameter_with_index].emplace(parameter_with_index);
       }
     }
   }

@@ -1586,15 +1586,15 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
     // graph using the different root graph parameters. So can not use the device tensor of sub kernel graph parameter
     // directly and choose the first backend parameter in sub kernel graphs to create new device tensor to make sure
     // that the device tensor of root graph parameters are different.
-    const auto &node_with_index_with_context =
+    const auto &node_with_index =
       parser->FetchBackendParameterWithContextByFrontParameter({root_graph_parameter, 0});
-    if (node_with_index_with_context.first.first == nullptr) {
+    if (node_with_index.first == nullptr) {
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, root_graph_parameter)
         << "#dmsg#Runtime error info:#dmsg#Can't find backend node for weight parameter:"
         << root_graph_parameter->DebugString();
     }
-    const auto &backend_node = node_with_index_with_context.first.first;
-    const auto &index = node_with_index_with_context.first.second;
+    const auto &backend_node = node_with_index.first;
+    const auto &index = node_with_index.second;
     MS_EXCEPTION_IF_NULL(backend_node);
     if (index != 0) {
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, backend_node)

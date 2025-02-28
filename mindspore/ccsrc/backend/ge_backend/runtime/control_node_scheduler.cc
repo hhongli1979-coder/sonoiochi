@@ -191,9 +191,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
     graph_compiler_info.origin_parameters_to_backend_parameters_[parameter_with_index.first].emplace_back(
       std::make_pair(parameter_with_index, parameter_with_index));
 
-    const auto &node_with_index_with_context =
-      parser->FetchBackendParameterWithContextByFrontParameter(parameter_with_index);
-    const auto &node_with_index = node_with_index_with_context.first;
+    const auto &node_with_index = parser->FetchBackendParameterWithContextByFrontParameter(parameter_with_index);
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);

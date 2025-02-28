@@ -166,7 +166,9 @@ class BACKEND_EXPORT ControlNodeParser {
   bool IsParallelCallRecursionGraph(const AnfNodePtr &call_node1, const AnfNodePtr &call_node2,
                                     const FuncGraphToCallNode &func_graph_to_call_node);
   const std::vector<KernelWithIndex> &control_node_parameters() const { return control_node_parameters_; }
-  const FrontToBackendNodeWithContext &front_to_backend_parameters() const { return front_to_backend_parameters_; }
+  const std::map<KernelWithIndex, std::set<KernelWithIndex>> &front_to_backend_parameters() const {
+    return front_to_backend_parameters_;
+  }
   const std::set<KernelWithIndex> &front_value_nodes() const { return front_value_nodes_; }
   const std::unordered_map<FuncGraphPtr, AnfNodePtr> &func_graph_to_partial_node() {
     return func_graph_to_partial_node_;
@@ -184,8 +186,7 @@ class BACKEND_EXPORT ControlNodeParser {
   KernelWithIndex FetchBackendNodeByFrontNode(const KernelWithIndex &node_with_index);
   FuncGraphPtr FetchFuncGraphByKernelGraph(const KernelGraph *const graph);
   std::string FetchGroupNameByKernelGraph(const KernelGraphPtr &graph);
-  NodeWithIndexToContext FetchBackendParameterWithContextByFrontParameter(
-    const KernelWithIndex &front_parameter_with_index);
+  KernelWithIndex FetchBackendParameterWithContextByFrontParameter(const KernelWithIndex &front_parameter_with_index);
   // Create tensor for value like scalar or monad U.
   tensor::TensorPtr CreateTensorForValue(const ValuePtr &value);
   void AddControlNodeTensor(const tensor::TensorPtr &tensor) { (void)control_node_tensors_.emplace_back(tensor); }
@@ -283,7 +284,7 @@ class BACKEND_EXPORT ControlNodeParser {
   FrontNodeToKernelGraph front_node_to_kernel_graph_;
 
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
-  FrontToBackendNodeWithContext front_to_backend_parameters_;
+  std::map<KernelWithIndex, std::set<KernelWithIndex>> front_to_backend_parameters_;
   // Relationship between the front and backend of the executable kernel in all kernel graphs.
   FrontToBackendKernelWithContext front_to_backend_kernels_;
 
