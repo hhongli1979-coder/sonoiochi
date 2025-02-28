@@ -181,7 +181,7 @@ mindspore.nn.Cell
             Tuple类型，编译计算图所设置的输入。
 
         .. warning::
-            这是一个实验性API，后续可能修改或删除，不建议使用。
+            这是一个实验性API，后续可能修改或删除。
 
     .. py:method:: get_parameters(expand=True)
 
@@ -513,7 +513,7 @@ mindspore.nn.Cell
             - **kwargs** (dict) - 增量配置模式的参数。可设置的key值为 `self.construct` 中定义的参数名。
 
         .. warning::
-            这是一个实验性API，后续可能修改或删除，不建议使用。
+            这是一个实验性API，后续可能修改或删除。
 
     .. py:method:: set_jit_config(jit_config)
 
