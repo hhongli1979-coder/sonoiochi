@@ -28,7 +28,6 @@
 #include <algorithm>
 #include <unordered_map>
 #include "utils/hash_map.h"
-#include "runtime/hardware/device_context_manager.h"
 #include "include/backend/kernel_graph.h"
 
 namespace mindspore {
