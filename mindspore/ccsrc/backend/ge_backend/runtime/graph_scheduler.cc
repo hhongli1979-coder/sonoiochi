@@ -123,17 +123,6 @@ int64_t GetLoopCount(const GraphCompilerInfo &graph_compiler_info) {
   return loop_count;
 }
 
-bool IsDeviceTypeNotSame(const DeviceContext *from_device_context, const DeviceContext *to_device_context) {
-  MS_EXCEPTION_IF_NULL(from_device_context);
-  MS_EXCEPTION_IF_NULL(to_device_context);
-
-  if (from_device_context->GetDeviceType() == to_device_context->GetDeviceType()) {
-    return false;
-  } else {
-    return true;
-  }
-}
-
 bool IsTakenOverByControlFlow(const AnfNodePtr &front_node, const KernelGraphPtr &graph,
                               const ControlNodeParserPtr &parser) {
   MS_EXCEPTION_IF_NULL(front_node);
