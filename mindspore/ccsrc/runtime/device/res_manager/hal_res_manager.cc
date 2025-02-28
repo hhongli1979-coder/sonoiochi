@@ -23,7 +23,7 @@ HalResManager &HalResManager::GetInstance() {
   return instance;
 }
 
-void HalResManager::Register(const DeviceTargetType device, HalResManagerCreator &&hal_res_manager_creator) {
+void HalResManager::Register(const DeviceType device, HalResManagerCreator &&hal_res_manager_creator) {
   if (hal_res_manager_creators_.find(device) == hal_res_manager_creators_.end()) {
     (void)hal_res_manager_creators_.emplace(device, hal_res_manager_creator);
   }

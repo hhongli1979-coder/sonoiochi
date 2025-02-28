@@ -159,6 +159,7 @@ set(BACKEND_SUB_COMP
         plugin/res_manager/cpu
         plugin/res_manager/cpu/cpu_device_address
         plugin/res_manager/cpu/cpu_mem_manager
+        plugin/res_manager/gpu
         )
 
 foreach(_comp ${BACKEND_SUB_COMP})
