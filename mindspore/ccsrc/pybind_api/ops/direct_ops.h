@@ -14,14 +14,20 @@
  * limitations under the License.
  */
 
+#include <optional>
+#include <vector>
 #include "pybind11/pybind11.h"
+#include "mindspore/core/include/ops/op_def.h"
 #include "mindspore/core/include/ir/anf.h"
+#include "mindspore/core/include/ir/value.h"
 
 namespace py = pybind11;
 namespace mindspore::pynative {
-
 py::object Empty(const py::list &args);
 py::object EmptyLike(const py::list &args);
 py::object NewEmpty(const py::list &args);
 py::object Pyboost_Empty_Base(const PrimitivePtr &prim, const py::list &args);
+py::object Pyboost_Empty_OP(const PrimitivePtr &prim, const std::vector<mindspore::ops::OP_DTYPE> &source_type,
+                            const ValueTuplePtr &shape, const std::optional<Int64ImmPtr> &dtype,
+                            const std::optional<StringImmPtr> &device);
 }  // namespace mindspore::pynative
