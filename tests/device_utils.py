@@ -12,4 +12,5 @@ def set_device():
 
 def get_device():
     devcie_target = os.getenv("DEVICE_TARGET")
+    print(" ")
     return devcie_target
