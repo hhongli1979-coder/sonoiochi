@@ -25,6 +25,7 @@
 #include <unistd.h>
 #endif
 #include <string>
+#include <cstring>
 
 constexpr int EXPECT_FALSE = 0;
 constexpr int EXPECT_TRUE = 1;
@@ -34,7 +35,6 @@ constexpr int EXPECT_TRUE = 1;
 
 namespace mindspore {
 namespace profiler {
-namespace ascend {
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
 class Utils {
@@ -55,6 +55,23 @@ class Utils {
       return false;
     }
     return (access(path.c_str(), W_OK) == 0) ? true : false;
+  }
+
+  static int SafeStringCopy(char *dest, const char *src, size_t destSize) {
+    const char kNullChar = '\0';
+    if (dest == nullptr || src == nullptr || destSize == 0) {
+      return -1;
+    }
+    size_t i = 0;
+    for (; i < destSize - 1 && src[i] != kNullChar; ++i) {
+      dest[i] = src[i];
+    }
+    dest[i] = kNullChar;
+    if (src[i] != kNullChar) {
+      dest[0] = kNullChar;
+      return -1;
+    }
+    return 0;
   }
 
   static bool IsDir(const std::string &path) {
@@ -168,6 +185,7 @@ class Utils {
  public:
   static bool IsFileExist(const std::string &path) { return true; }
   static bool IsFileWritable(const std::string &path) { return true; }
+  static int SafeStringCopy(char *dest, const char *src, size_t destSize) { return -1; }
   static bool IsDir(const std::string &path) { return true; }
   static bool CreateDir(const std::string &path) { return true; }
   static std::string RealPath(const std::string &path) { return ""; }
@@ -178,7 +196,6 @@ class Utils {
   static bool CreateFile(const std::string &path) { return true; }
 };
 #endif
-}  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_COMMON_DEBUG_PROFILER_UTILS_H
