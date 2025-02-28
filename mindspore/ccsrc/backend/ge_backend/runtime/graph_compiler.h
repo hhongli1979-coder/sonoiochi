@@ -37,7 +37,6 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using device::DeviceContext;
 using session::CallBackFunc;
 using session::GraphOutputInfo;
 using session::InputInfo;
@@ -84,7 +83,7 @@ struct BACKEND_EXPORT GraphCompilerInfo {
                     const std::vector<AnfNodePtr> &control_nodes,
                     const std::vector<AnfNodePtr> &origin_parameters_order, const ControlNodeParserPtr &parser,
                     const KernelMapPosition &origin_outputs_order, size_t outputs_num, size_t inputs_num,
-                    const std::string &name, bool need_erase, GraphExecutionStrategy strategy, CompileFunc compile_func,
+                    const std::string &name, bool need_erase, GraphExecutionStrategy strategy,
                     const std::string &graph_phase, const FuncGraphPtr &root_graph,
                     const std::shared_ptr<backend::ge_backend::GeGraphExecutor> &graph_executor)
       : graphs_(graphs),
@@ -100,7 +99,6 @@ struct BACKEND_EXPORT GraphCompilerInfo {
         need_erase_(need_erase),
         exist_flatten_concat_(false),
         strategy_(strategy),
-        compile_func_(std::move(compile_func)),
         graph_phase_(graph_phase),
         root_graph_(root_graph),
         graph_executor_(graph_executor) {}
@@ -120,7 +118,6 @@ struct BACKEND_EXPORT GraphCompilerInfo {
   bool need_erase_;
   mutable bool exist_flatten_concat_;
   mutable GraphExecutionStrategy strategy_;
-  CompileFunc compile_func_;
   std::string graph_phase_;
   FuncGraphPtr root_graph_;
   std::shared_ptr<backend::ge_backend::GeGraphExecutor> graph_executor_;

@@ -63,13 +63,21 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
 void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const, const AID *, int total_running_count, int sink_size) {
   MS_LOG(INFO) << "Debug on step end. total_running_count is: " << total_running_count;
   step_count_ = total_running_count;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+
   auto &hookDebugger = hooker::HookDebugger::GetInstance();
   if (hookDebugger.IsHookerEnabled()) {
     MS_LOG(INFO) << "On step end, hookdebugger is enable.";
-    device_ctx_->device_res_manager_->SyncAllStreams();
+    res_manager->SyncAllStreams();
     hookDebugger.HookOnStepEnd();
   }
-  device_ctx_->device_res_manager_->SyncAllStreams();
+  res_manager->SyncAllStreams();
 }
 void DebugActor::Finalize() {}
 }  // namespace runtime

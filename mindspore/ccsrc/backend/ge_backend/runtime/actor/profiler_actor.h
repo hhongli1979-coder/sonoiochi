@@ -27,7 +27,6 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::device::DeviceContext;
 using mindspore::kernel::KernelLaunchAddr;
 
 // The debug actor is used to debug and dump kernel info, it gets the kernel real time execution info in the device, so

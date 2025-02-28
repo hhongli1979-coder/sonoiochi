@@ -33,7 +33,6 @@ namespace mindspore {
 namespace ge_backend {
 namespace runtime {
 using mindspore::device::DeviceAddress;
-using mindspore::device::DeviceContext;
 
 struct OutputMemoryInfo {
   size_t size;

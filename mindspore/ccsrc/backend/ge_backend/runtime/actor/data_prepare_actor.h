@@ -34,7 +34,6 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::device::DeviceContext;
 
 // The data prepare actor is used to prepare data for device tensor store and host tensor queue to represent the begin
 // of one step.

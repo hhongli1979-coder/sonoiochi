@@ -36,7 +36,6 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::device::DeviceContext;
 using mindspore::session::KernelWithIndex;
 using mindspore::tensor::TensorPtr;
 

@@ -1762,17 +1762,10 @@ std::shared_ptr<mindspore::ge_backend::runtime::GraphCompilerInfo> GEBackend::Co
       context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     strategy = mindspore::ge_backend::runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
-  auto compile_func = [graph_compiler = this->graph_compiler_, backend_jit_config](
-                        const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                        const DeviceContext *device_context, device::RunMode run_mode) -> KernelGraphPtr {
-    auto graph_id = graph_compiler->CompileGraph(segment, io_nodes, backend_jit_config, run_mode, false);
-    return graph_compiler->Fetch(graph_id);
-  };
 
   return std::make_shared<mindspore::ge_backend::runtime::GraphCompilerInfo>(
-    graphs, tensors_mask, input_tensors, control_nodes_, root_graph->parameters(), parser,
-    outputs_order, outputs_num, root_graph->GetPositionalArgsCount(), name, false, strategy, compile_func,
-    root_graph->phase(), root_graph, graph_executor_);
+    graphs, tensors_mask, input_tensors, control_nodes_, root_graph->parameters(), parser, outputs_order, outputs_num,
+    root_graph->GetPositionalArgsCount(), name, false, strategy, root_graph->phase(), root_graph, graph_executor_);
 }
 
 void GEBackend::ParseControlNodes(const mindspore::ge_backend::runtime::GraphCompilerInfo &graph_compile_info,

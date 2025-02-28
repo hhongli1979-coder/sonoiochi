@@ -33,7 +33,6 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::device::DeviceContext;
 using mindspore::kernel::KernelTensor;
 using mindspore::runtime::ProfilerEvent;
 using mindspore::runtime::ProfilerModule;

@@ -24,7 +24,6 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::device::DeviceContext;
 
 // The debug actor is used to debug and dump kernel info, it gets the kernel real time execution info in the device, so
 // it is synchronous and blocked.
@@ -51,8 +50,6 @@ class DebugActor : public ActorBase {
  private:
   void Finalize() override;
   int step_count_ = 0;
-
-  DeviceContext *device_ctx_ = nullptr;
 };
 }  // namespace runtime
 }  // namespace ge_backend

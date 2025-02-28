@@ -33,7 +33,6 @@
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::kernel::KernelLaunchAddr;
 
