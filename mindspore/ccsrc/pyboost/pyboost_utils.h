@@ -49,9 +49,9 @@ class PYBOOST_API PyBoostUtils {
   static DeviceSyncPtr ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync);
 
   // Create kernel tensors
-  static std::vector<kernel::KernelTensor *> CreateWorkSpaceKernelTensors(const KernelModPtr &kernel_mod,
-                                                                          const device::DeviceContext *device_context,
-                                                                          const std::string &op_name);
+  static std::vector<kernel::KernelTensorPtr> CreateWorkSpaceKernelTensors(const KernelModPtr &kernel_mod,
+                                                                           const device::DeviceContext *device_context,
+                                                                           const std::string &op_name);
 
   // Create output tensors
   static void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::BaseTensorPtr> *outputs);
@@ -189,6 +189,9 @@ class PYBOOST_API PyBoostUtils {
                                        runtime::ProfilerRecorder::kNoName, false);
     runtime::DeviceAddressUtils::MallocForOutputs(device_context, outputs);
   }
+
+  static std::vector<kernel::KernelTensor *> GetRawKernelTensor(
+    std::vector<kernel::KernelTensorPtr> &input_kernel_tensor);
 
   // Check kernel mod is reg
   static bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name);
