@@ -324,6 +324,9 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
   auto repeat_output_index = GetRepeatDeviceAddressIndexPair(input_kernel_tensors_);
   std::vector<KernelTensorPtr> new_kernel_tensors;
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
+    if (input_kernel_tensors_[i] == nullptr) {
+      input_kernel_tensors_[i] = std::make_shared<kernel::KernelTensor>(nullptr);
+    }
     auto input_device_tensor = input_kernel_tensors_[i]->device_address().get();
     if (!IsNeedCopyDeviceAddress(input_device_tensor, i)) {
       (void)new_kernel_tensors.emplace_back(input_kernel_tensors_[i]);

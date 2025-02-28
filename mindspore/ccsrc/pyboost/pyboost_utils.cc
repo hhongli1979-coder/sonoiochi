@@ -328,6 +328,14 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
 }
 
+std::vector<kernel::KernelTensor *> PyBoostUtils::GetRawKernelTensor(
+  const std::vector<kernel::KernelTensorPtr> &input_kernel_tensor) {
+  std::vector<kernel::KernelTensor *> input_kernel_tensors;
+  std::transform(input_kernel_tensor.begin(), input_kernel_tensor.end(), std::back_inserter(input_kernel_tensors),
+                 [](const auto &item) { return item.get(); });
+  return input_kernel_tensors;
+}
+
 void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t stream_id,
                                    const abstract::AbstractBasePtr &input_abs, size_t index,
                                    std::vector<kernel::KernelTensor *> *kernel_tensor_list,
@@ -339,19 +347,19 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   }
 }
 
-std::vector<kernel::KernelTensor *> PyBoostUtils::CreateWorkSpaceKernelTensors(
+std::vector<kernel::KernelTensorPtr> PyBoostUtils::CreateWorkSpaceKernelTensors(
   const KernelModPtr &kernel_mod, const device::DeviceContext *device_context, const std::string &op_name) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
   const auto &workspace_sizes = kernel_mod->GetWorkspaceSizeList();
-  std::vector<kernel::KernelTensor *> workspaces_kernel_tensors;
+  std::vector<kernel::KernelTensorPtr> workspaces_kernel_tensors;
   for (const auto workspace_size : workspace_sizes) {
     auto kernel_tensor = std::make_shared<KernelTensor>(
       nullptr, workspace_size, Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-    (void)workspaces_kernel_tensors.emplace_back(kernel_tensor.get());
+    (void)workspaces_kernel_tensors.emplace_back(kernel_tensor);
   }
 
   for (size_t i = 0; i < workspace_sizes.size(); ++i) {
@@ -391,12 +399,13 @@ void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, const DeviceConte
   const auto &workspace_kernel_tensors =
     PyBoostUtils::CreateWorkSpaceKernelTensors(kernel_mod, device_context, primitive->name());
 
+  auto workspaces = PyBoostUtils::GetRawKernelTensor(workspace_kernel_tensors);
+
   auto launch_kernel_func = [&]() {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
                                        real_name, false);
     void *stream_ptr = device_context->device_res_manager_->GetStream(stream_id);
-    if (!kernel_mod->Launch(input_address_info.first, workspace_kernel_tensors, output_address_info.first,
-                            stream_ptr)) {
+    if (!kernel_mod->Launch(input_address_info.first, workspaces, output_address_info.first, stream_ptr)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name: " << real_name;
     }
     static bool sync_stream = runtime::RuntimeConf::GetInstance()->launch_blocking();
