@@ -58,6 +58,7 @@ bool MatMulAllReduceAddRmsNormFusion::IsSupport(const AnfNodePtr &node, const Fu
     MS_LOG(INFO) << "for MatMulAllReduceAddRmsNormFusion ops, infer_boost must be enabled.";
     return false;
   }
+  return false;
 
   bool is_enable_lccl = device::ascend::EnableLccl();
   if (is_enable_lccl) {
