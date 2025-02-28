@@ -28,7 +28,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"

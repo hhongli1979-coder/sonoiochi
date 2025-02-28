@@ -66,14 +66,14 @@
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/cpu/hal/device/cpu_kernel_task.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "kernel/oplib/oplib.h"
 #include "runtime/device/move_to.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "runtime/device/tensor_array.h"
 #include "runtime/runtime_conf/runtime_conf.h"
 
