@@ -45,6 +45,7 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     if (!common::AnfAlgo::IsCommunicationOp(node)) {
       continue;
     }
+
     auto comm_prim = common::AnfAlgo::GetCNodePrimitive(node);
     std::string group_name = "";
     if (comm_prim->HasAttr(parallel::GROUP)) {
