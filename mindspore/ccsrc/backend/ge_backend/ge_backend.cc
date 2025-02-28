@@ -59,6 +59,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
 
 namespace mindspore {
 namespace backend {
@@ -376,7 +377,7 @@ void GEBackend::Init() {
 
   // InitializeAcl();
 
-  auto op_tuning_conf = OpTuningConf::GetInstance();
+  auto op_tuning_conf = device::ascend::OpTuningConf::GetInstance();
   MS_EXCEPTION_IF_NULL(op_tuning_conf);
   if (op_tuning_conf->EnableAoeOnline()) {
     backend::ge_backend::InitializeAoeUtil();
