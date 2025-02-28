@@ -57,6 +57,8 @@
 #include "include/common/utils/parallel_context.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
 namespace mindspore {
 namespace backend {
@@ -76,6 +78,8 @@ using TypedPrimitiveAbstractClosurePtr = std::shared_ptr<abstract::TypedPrimitiv
 const char kModelNameRuntime[] = "Runtime";
 const char kEventCompileGraph[] = "CompileGraph";
 const char kStageCompileGraphs[] = "CompileGraphs";
+constexpr auto kSaturationMode = "Saturation";
+constexpr auto kINFNANMode = "INFNAN";
 
 void CheckNodeValid(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
