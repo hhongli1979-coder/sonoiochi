@@ -884,6 +884,8 @@ bool AscendResManager::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream
   return mem_manager_->WaitEvent(task_id_on_stream, user_stream_id);
 }
 
+bool AscendResManager::SyncAllEvents() { return mem_manager_->SyncAllEvents(); }
+
 MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceTargetType::kAscend, AscendResManager);
 }  // namespace ascend
 }  // namespace device

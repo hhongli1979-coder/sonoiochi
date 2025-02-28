@@ -273,6 +273,8 @@ class RES_EXPORT HalResBase {
 
   virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) { return false; }
 
+  virtual bool SyncAllEvents() { return false; }
+
  protected:
   std::mutex device_events_mutex_;
 

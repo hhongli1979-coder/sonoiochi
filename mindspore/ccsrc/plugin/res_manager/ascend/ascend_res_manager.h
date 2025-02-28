@@ -148,6 +148,8 @@ class AscendResManager : public HalResBase {
 
   bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) override;
 
+  bool SyncAllEvents() override;
+
  private:
   bool is_use_cpu_memory_ = false;
   MemUceInfo mem_uce_info_;
