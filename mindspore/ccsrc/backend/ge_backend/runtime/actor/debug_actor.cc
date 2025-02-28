@@ -38,10 +38,8 @@ void DebugActor::DebugPreLaunch(const AnfNodePtr &node, const std::vector<Device
 
 void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<DeviceTensor *> &input_device_tensors,
                                  const std::vector<DeviceTensor *> &output_device_tensors,
-                                 const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
-                                 const AID *) {
+                                 OpContext<DeviceTensor> *const op_context, const AID *) {
   MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
 }
 
@@ -51,7 +49,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   MS_LOG(INFO) << "Debug on step begin.";
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  device_ctx_ = device_contexts[0];
   auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
   if (profiler == nullptr || !profiler->IsInitialized()) {
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
