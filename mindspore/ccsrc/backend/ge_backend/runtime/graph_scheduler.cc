@@ -24,7 +24,6 @@
 #include "backend/ge_backend/runtime/actor/profiler_actor.h"
 #include "backend/ge_backend/runtime/actor/recorder_actor.h"
 #include "backend/ge_backend/runtime/graph_scheduler.h"
-#include "runtime/hardware/device_context_manager.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "include/common/runtime_conf/thread_bind_core.h"
 #include "debug/profiler/profiler.h"
@@ -67,6 +66,7 @@
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "utils/numa_interface.h"
 #endif
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -414,10 +414,6 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   if (graph_compiler_info.graphs_.size() == 0 && graph_compiler_info.control_nodes_.size() <= 1) {
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The number of graphs is zero.";
   }
-  if (graph_compiler_info.graphs_.size() != graph_compiler_info.device_contexts_.size()) {
-    MS_LOG(INTERNAL_EXCEPTION)
-      << "#dmsg#Runtime error info:#dmsg#The number of graphs is not equal to the number of device contexts.";
-  }
 
   PersistDeviceTensor(graph_compiler_info);
   uint64_t start_time_1 = profiler::GetClockSyscnt();
@@ -689,7 +685,6 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
 
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
-    const auto &graph_device_context = graph_compiler_info.device_contexts_[i];
     MS_EXCEPTION_IF_NULL(graph);
     // Build host queue data source actor.
     const std::vector<AnfNodePtr> &input_nodes = graph->input_nodes();
@@ -697,8 +692,6 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
     for (size_t j = 0; j < input_nodes.size(); j++) {
       const auto &input_node = input_nodes[j];
       MS_EXCEPTION_IF_NULL(input_node);
-      const auto &device_context = graph_device_context;
-      MS_EXCEPTION_IF_NULL(device_context);
 
       if (IsHostQueueDSActor(input_node, graph, root_parameters, graph_compiler_info.strategy_)) {
         // In control flow, parameters from subgraph need not init in data source actor.
@@ -1434,15 +1427,12 @@ void GraphScheduler::CorrectControlArrowForAutoMonadActor(AbstractActor *const a
 void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler_info) const {
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
-    const auto &device_context = graph_compiler_info.device_contexts_[i];
     for (auto &value_node : graph->graph_value_nodes()) {
-      PersistDeviceTensorForValueNode(value_node, graph, device_context);
+      PersistDeviceTensorForValueNode(value_node, graph);
     }
 
     for (auto &input_node : graph->input_nodes()) {
-      const auto &real_device_context = device_context;
-      MS_EXCEPTION_IF_NULL(real_device_context);
-      PersistDeviceTensorForParameter(input_node, graph, graph_compiler_info, real_device_context);
+      PersistDeviceTensorForParameter(input_node, graph, graph_compiler_info);
     }
 
     // The device tensor store used by backoff kernel need update with the real device context.
@@ -1450,17 +1440,15 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
       if (!AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
         continue;
       }
-      const auto &real_device_context = device_context;
-      MS_EXCEPTION_IF_NULL(real_device_context);
       for (size_t j = 0; j < common::AnfAlgo::GetInputTensorNum(kernel); ++j) {
         const auto &input_node = common::AnfAlgo::GetInputNode(kernel, j);
         const auto &real_input_node = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false).first;
         MS_EXCEPTION_IF_NULL(real_input_node);
         if (real_input_node->isa<ValueNode>()) {
-          PersistDeviceTensorForValueNode(real_input_node, graph, real_device_context);
+          PersistDeviceTensorForValueNode(real_input_node, graph);
         }
         if (real_input_node->isa<Parameter>()) {
-          PersistDeviceTensorForParameter(real_input_node, graph, graph_compiler_info, real_device_context);
+          PersistDeviceTensorForParameter(real_input_node, graph, graph_compiler_info);
         }
       }
     }
@@ -1469,11 +1457,9 @@ void GraphScheduler::PersistDeviceTensor(const GraphCompilerInfo &graph_compiler
   PersistDeviceTensorForRootGraphControlNode(graph_compiler_info);
 }
 
-void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_node, const KernelGraphPtr &graph,
-                                                     const DeviceContext *device_context) const {
+void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_node, const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(value_node);
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(device_context);
   if (!AnfAlgo::OutputAddrExist(value_node, 0)) {
     MS_LOG(INFO) << "The device address is not exist: " << value_node->ToString();
     return;
@@ -1484,18 +1470,25 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
   device_tensor->SetNodeIndex(value_node, 0);
   SchedulerHelper::AddDeviceTensorStore(front_node, device_tensor);
 
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+
   // If the device tensor store of this device type is not exist, then create the new device tensor of this type.
-  if (DeviceTensorStore::GetInstance().Fetch(front_node.get(), device_context->GetDeviceType()) == nullptr) {
-    MS_LOG(INFO) << "Fetch no device tensor store by:" << front_node->fullname_with_scope()
-                 << ", type:" << device_context->GetDeviceType() << " dtype:" << device_tensor->type_id()
-                 << " current device address:" << device_tensor << " in value node:" << value_node->DebugString();
+  if (DeviceTensorStore::GetInstance().Fetch(front_node.get(), device::GetDeviceTypeByName(device_name)) == nullptr) {
+    MS_LOG(INFO) << "Fetch no device tensor store by:" << front_node->fullname_with_scope() << ", type:" << device_name
+                 << " dtype:" << device_tensor->type_id() << " current device address:" << device_tensor
+                 << " in value node:" << value_node->DebugString();
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      device_tensor->host_shape(), device_context->device_context_key().device_name_,
-      device_context->device_context_key().device_id_);
+      device_tensor->host_shape(), device_name, device_id);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
-    auto other_type_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    auto other_type_device_tensor = res_manager->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(other_type_device_tensor);
     other_type_device_tensor->SetNodeIndex(value_node, 0);
     other_type_device_tensor->set_from_persistent_mem(true);
@@ -1506,11 +1499,9 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
 }
 
 void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter, const KernelGraphPtr &graph,
-                                                     const GraphCompilerInfo &graph_compiler_info,
-                                                     const DeviceContext *device_context) const {
+                                                     const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(parameter);
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(device_context);
 
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
@@ -1534,17 +1525,23 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
     SchedulerHelper::AddDeviceTensorStore(front_node, device_tensor);
   }
 
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+
   // If the device tensor store of this device type is not exist, then create the new device tensor of this type.
-  if (DeviceTensorStore::GetInstance().Fetch(front_node.get(), device_context->GetDeviceType()) == nullptr) {
-    MS_LOG(INFO) << "Fetch no device tensor store by:" << front_node->fullname_with_scope()
-                 << ", type:" << device_context->GetDeviceType();
+  if (DeviceTensorStore::GetInstance().Fetch(front_node.get(), device::GetDeviceTypeByName(device_name)) == nullptr) {
+    MS_LOG(INFO) << "Fetch no device tensor store by:" << front_node->fullname_with_scope() << ", type:" << device_name;
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      device_tensor->host_shape(), device_context->device_context_key().device_name_,
-      device_context->device_context_key().device_id_);
+      device_tensor->host_shape(), device_name, device_id);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
-    auto other_type_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    auto other_type_device_tensor = res_manager->CreateDeviceAddress(kernel_tensor);
     if (front_node->isa<ValueNode>()) {
       const auto &value_node = front_node->cast<ValueNodePtr>();
       MS_EXCEPTION_IF_NULL(value_node);
@@ -1565,6 +1562,14 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
   if (parser == nullptr || (!parser->IsInited())) {
     return;
   }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
 
   for (auto &root_graph_parameter : graph_compiler_info.origin_parameters_order_) {
     MS_EXCEPTION_IF_NULL(root_graph_parameter);
@@ -1590,9 +1595,7 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
     }
     const auto &backend_node = node_with_index_with_context.first.first;
     const auto &index = node_with_index_with_context.first.second;
-    const auto &device_context = node_with_index_with_context.second;
     MS_EXCEPTION_IF_NULL(backend_node);
-    MS_EXCEPTION_IF_NULL(device_context);
     if (index != 0) {
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, backend_node)
         << "#dmsg#Runtime error info:#dmsg#Device tensor store does not support tuple type, node:"
@@ -1603,11 +1606,9 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, index}, nullptr, sub_device_tensor->GetSize(), sub_device_tensor->format(),
-      sub_device_tensor->type_id(), sub_device_tensor->host_shape(), device_context->device_context_key().device_name_,
-      device_context->device_context_key().device_id_);
-    MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+      sub_device_tensor->type_id(), sub_device_tensor->host_shape(), device_name, device_id);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
-    auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    auto new_device_tensor = res_manager->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     new_device_tensor->SetNodeIndex(backend_node, index);
     new_device_tensor->set_is_ptr_persisted(sub_device_tensor->is_ptr_persisted());
@@ -1616,8 +1617,8 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
 
     SchedulerHelper::AddDeviceTensorStore(root_graph_parameter, new_device_tensor);
     MS_LOG(INFO) << "Add device tensor store by root graph parameter:" << root_graph_parameter->fullname_with_scope()
-                 << ", backend node:" << backend_node->DebugString() << ", type:" << device_context->GetDeviceType()
-                 << " device_tensor:" << new_device_tensor;
+                 << ", backend node:" << backend_node->DebugString()
+                 << ", type:" << device::GetDeviceTypeByName(device_name) << " device_tensor:" << new_device_tensor;
   }
 }
 
