@@ -26,6 +26,8 @@ else()
     list(REMOVE_ITEM _DISTRIBUTED_SRC_FILES "rpc/rdma/rdma_server.cc")
 endif()
 
+list(APPEND _DISTRIBUTED_SRC_FILES ${CMAKE_BINARY_DIR}/proto/topology.pb.cc)
+
 set_property(SOURCE ${_DISTRIBUTED_SRC_FILES} PROPERTY COMPILE_DEFINITIONS
             SUBMODULE_ID=mindspore::SubModuleId::SM_DISTRIBUTED)
 add_library(_mindspore_distributed_obj OBJECT ${_DISTRIBUTED_SRC_FILES})
