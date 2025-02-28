@@ -172,17 +172,22 @@ size_t AbstractAscendMemoryPoolSupport::AllocDeviceMemByEagerFree(size_t size, D
 }
 
 size_t AbstractAscendMemoryPoolSupport::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) {
-  if (IsEnableVmm()) {
-    return AscendVmmAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
-  } else if (IsEnableEagerFree()) {
-    return AscendGmemAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
-  } else {
-    MS_LOG(EXCEPTION) << "Eager free and VMM are both disabled.";
-  }
+  return AscendVmmAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
 }
 
+size_t AbstractAscendMemoryPoolSupport::EmptyCache() { return AscendVmmAdapter::GetInstance().EmptyCache(); }
+
 size_t AbstractAscendMemoryPoolSupport::MmapDeviceMem(const size_t size, const DeviceMemPtr addr) {
-  return AscendVmmAdapter::GetInstance().MmapDeviceMem(size, addr, total_mem_size());
+  if (IsEnableVmm()) {
+    return AscendVmmAdapter::GetInstance().MmapDeviceMem(size, addr, total_mem_size());
+  } else if (IsEnableEagerFree()) {
+    auto ret = AscendGmemAdapter::GetInstance().MmapMemory(size, addr);
+    if (ret == nullptr) {
+      MS_LOG(EXCEPTION) << "Mmap memory failed.";
+    }
+    return size;
+  }
+  MS_LOG(EXCEPTION) << "Eager free and VMM are both disabled.";
 }
 
 bool AbstractAscendMemoryPoolSupport::FreeDeviceMem(const DeviceMemPtr &addr) {
@@ -193,6 +198,9 @@ bool AbstractAscendMemoryPoolSupport::FreeDeviceMem(const DeviceMemPtr &addr) {
   int64_t max_peak = UsedMemPeakStatistics();
   MS_LOG(INFO) << "Max peak used memory size is " << max_peak;
   AscendMemAdapter::GetInstance()->UpdateUsedPeakMemory(max_peak);
+  if (!IsEnableVmm() && !IsEnableEagerFree()) {
+    return AscendMemAdapter::GetInstance()->FreeStaticDevMem(addr);
+  }
   return true;
 }
 
