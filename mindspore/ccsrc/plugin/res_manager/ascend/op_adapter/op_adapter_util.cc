@@ -28,6 +28,9 @@
 #include "ops_utils/op_utils.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace {

@@ -28,7 +28,7 @@
 #include "common/format_utils.h"
 #include "common/debug/common.h"
 #include "mindapi/base/type_id.h"
-#include "utils/anf_utils.h"
+#include "utils/anf_utils.h"/cpu/fftfreq_cpu_kernel.cc
 
 namespace mindspore {
 namespace kernel {

@@ -139,3 +139,6 @@ mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/x86_64/*ms_kernels
 
 # tools
 .cursorignore
+
+# dfx
+mindspore/ccsrc/debug/hooker/hook_dynamic_loader.*

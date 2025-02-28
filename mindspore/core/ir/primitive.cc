@@ -20,6 +20,7 @@
 #include "abstract/abstract_function.h"
 #include "utils/ms_utils.h"
 #include "ops/op_def.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 static uint64_t MakeId() {

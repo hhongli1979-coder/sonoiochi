@@ -146,6 +146,7 @@
   },
   "Compile_Lite_Windows_AVX": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       "build.bat",
       ".gitignore",
       "mindspore/core/mindrt/CMakeLists.txt",
@@ -908,6 +909,7 @@
   },
   "Compile_Lite_X86_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       "graphengine",
       ".gitignore",
       "cmake",
@@ -1005,6 +1007,7 @@
   },
   "Compile_Lite_ARM64_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       "graphengine",
       ".gitignore",
       "cmake",
@@ -1098,6 +1101,7 @@
   },
   "Compile_Lite_Java": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1134,6 +1138,7 @@
   },
   "Compile_Lite_ARM64": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1180,6 +1185,7 @@
   },
   "Compile_Lite_ARM64_SD3403": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1212,6 +1218,7 @@
   },
   "Compile_Lite_ARM64_CROP": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1250,6 +1257,7 @@
   },
   "Compile_Lite_ARM64_Linux": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1313,6 +1321,7 @@
   },
   "Compile_Lite_X86": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1405,6 +1414,7 @@
   },
   "Compile_Lite_X86_SSE": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1451,6 +1461,7 @@
   },
   "Compile_Lite_X86_AVX": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1530,6 +1541,7 @@
   },
   "Compile_Lite_X86_AVX512": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1573,6 +1585,7 @@
   },
   "Compile_Lite_X86_ASAN": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1637,6 +1650,7 @@
   },
   "Compile_Lite_X86_SD3403": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1703,6 +1717,7 @@
   },
   "Compile_Lite_X86_KERNEL_EXECUTOR": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1764,6 +1779,7 @@
   },
   "Compile_Lite_ARM32_3516D": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1800,6 +1816,7 @@
   },
   "Compile_Lite_X86_3516D": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",

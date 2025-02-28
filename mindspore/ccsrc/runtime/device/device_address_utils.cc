@@ -42,6 +42,7 @@
 #include "include/backend/device_type.h"
 #endif
 #include "runtime/pipeline/pipeline.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 using tensor::TensorPtr;

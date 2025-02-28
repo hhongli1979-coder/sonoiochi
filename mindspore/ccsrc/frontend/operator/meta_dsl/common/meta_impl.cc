@@ -24,6 +24,8 @@
 #include "include/common/utils/python_adapter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/cc_implementations.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 
 namespace mindspore::prim {
 namespace {

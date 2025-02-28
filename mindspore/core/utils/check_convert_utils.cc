@@ -40,6 +40,7 @@
 #include "utils/ms_context.h"
 #include "utils/value_utils.h"
 #include "ir/kernel_tensor_value.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 
 namespace mindspore {
 static std::map<std::string, int64_t> DataFormatToEnumMap = {
