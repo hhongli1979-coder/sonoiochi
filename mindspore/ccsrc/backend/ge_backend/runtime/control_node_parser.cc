@@ -2092,7 +2092,7 @@ void ControlNodeParser::ParseFrontToBackendKernel(const std::vector<KernelGraphP
         }
       }
       if (real_node->isa<CNode>()) {
-        front_to_backend_kernels_[output_pair.first] = output_pair.second
+        front_to_backend_kernels_[output_pair.first] = output_pair.second;
       }
     }
   }
