@@ -33,9 +33,7 @@ class GPUResManager : public HalResBase {
   void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const override { return nullptr; }
   void FreeMemory(void *ptr) const override {}
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
-                       const std::vector<size_t> &keep_addr_sizes) override {
-    return;
-  }
+                       const std::vector<size_t> &keep_addr_sizes) const override {}
 };
 }  // namespace gpu
 }  // namespace device
