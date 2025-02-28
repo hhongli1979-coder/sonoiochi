@@ -331,7 +331,13 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
 
     auto device_address = HandleAddressForHeterogeneous(tensor, value_node, device_context);
     device_address = runtime::DeviceAddressUtils::ConvertContiguousDeviceAddress(nullptr, device_address, true);
-    const auto &kernel_tensor = runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
+    auto abs = tensor->ToAbstract()->Broaden();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto shape = abs->GetShape();
+    auto type = abs->GetType();
+    auto value = abs->GetValue();
+    const auto &kernel_tensor =
+      std::make_shared<kernel::KernelTensor>(device_address, shape, type, value, ShapeVector{});
     tensor->set_device_address(device_address);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     MS_EXCEPTION_IF_NULL(front_node);

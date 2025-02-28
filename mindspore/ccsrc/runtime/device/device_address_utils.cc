@@ -1028,18 +1028,12 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
 
 KernelTensorPtr DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
                                                        const tensor::BaseTensor *tensor) {
-  MS_EXCEPTION_IF_NULL(device_address);
-  MS_EXCEPTION_IF_NULL(tensor);
   {
     GilReleaseWithCheck no_gil;
     // DeviceAddress is used by backebd queue.
     runtime::Pipeline::Get().backend_stage()->Wait();
   }
-  auto real_kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    device_address, std::make_shared<abstract::TensorShape>(tensor->shape()),
-    std::make_shared<TensorType>(TypeIdToType(tensor->data_type())), nullptr, tensor->shape());
-  real_kernel_tensor->set_device_synchronizer(device_address->NewDeviceSynchronizer());
-  return real_kernel_tensor;
+  return nullptr;
 }
 
 void DeviceAddressUtils::CreateKernelTensor(const ValuePtr &input_value) {
@@ -1065,19 +1059,11 @@ void DeviceAddressUtils::CreateKernelTensor(const tensor::TensorPtr &input_tenso
 
 void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
                                             const AbstractBasePtr &abs) {
-  // MS_EXCEPTION_IF_NULL(device_address);
-
   {
     GilReleaseWithCheck no_gil;
     // DeviceAddress is used by backebd queue.
     runtime::Pipeline::Get().backend_stage()->Wait();
   }
-  // MS_EXCEPTION_IF_NULL(abs);
-  // const auto &shape = abs->GetShape();
-  // const auto &type = abs->GetType();
-  // auto real_kernel_tensor =
-  //   std::make_shared<kernel::KernelTensor>(device_address, shape, type, nullptr, shape->GetShapeVector());
-  // real_kernel_tensor->set_device_synchronizer(device_address->NewDeviceSynchronizer());
 }
 
 KernelTensorPtr DeviceAddressUtils::CreateInputKernelTensor(const DeviceContext *device_context, size_t stream_id,
