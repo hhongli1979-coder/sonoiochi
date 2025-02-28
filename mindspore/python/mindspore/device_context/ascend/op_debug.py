@@ -110,9 +110,9 @@ def aclinit_config(config):
               model, and then load the latest mapping information and the corresponding single-operator model.
               If the maximum length of the mapping queue is not configured, the default maximum length is 20,000.
             - ``"err_msg_mode"``: This parameter is used to control the level at which error information is retrieved,
-              either by process or by thread. The default level is by thread. "0" is the default value, indicating
-              that error information is retrieved at the thread level.
-              "1" indicates that error information is retrieved at the process level.
+              either by process or by thread. The default level is by process. "0" indicating that error information
+              is retrieved by thread.
+              "1" is the default value, indicates that error information is retrieved by process.
 
     Examples:
         >>> import mindspore as ms
