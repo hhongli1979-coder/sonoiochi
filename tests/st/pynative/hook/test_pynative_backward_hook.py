@@ -13,12 +13,10 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
-import pytest
 import mindspore.nn as nn
 from mindspore import ops, Tensor, jit, context
 from mindspore.ops import GradOperation
 from mindspore.common import ParameterTuple
-from mindspore.common.api import _pynative_executor
 from tests.mark_utils import arg_mark
 
 
@@ -350,6 +348,20 @@ class NetJit(nn.Cell):
         return x
 
 
+class NetWithoutJit(nn.Cell):
+    def __init__(self):
+        super(NetWithoutJit, self).__init__()
+        self.mul = nn.MatMul()
+        self.relu = nn.ReLU()
+        self.handle = self.mul.register_backward_hook(backward_hook_with_jit)
+
+    def construct(self, x, y):
+        x = self.mul(x, y)
+        x = self.relu(x)
+        x = x + y
+        return x
+
+
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
           card_mark='onecard',
@@ -363,11 +375,19 @@ def test_hook_backward_with_jit():
     context.set_context(mode=context.PYNATIVE_MODE, save_graphs=0)
     input_x = Tensor(np.array([1, 2, 3, 4]).astype(np.float32))
     input_y = Tensor(np.array([5, 6, 7, 8]).astype(np.float32))
-    net = NetJit()
-    with pytest.raises(RuntimeError):
-        _ = net(input_x, input_y)
-        _pynative_executor.sync()
+    net_with_jit = NetJit()
+    net_without_jit = NetWithoutJit()
+    grad_op = GradOperation(get_all=True)
 
+    grad_with_jit = grad_op(net_with_jit)(input_x, input_y)
+    grad_without_jit = grad_op(net_without_jit)(input_x, input_y)
+    assert not np.allclose(grad_with_jit[0].asnumpy(), grad_without_jit[0].asnumpy(), 0.000001, 0.000001)
+    assert not np.allclose(grad_with_jit[1].asnumpy(), grad_without_jit[1].asnumpy(), 0.000001, 0.000001)
+
+    net_without_jit.handle.remove()
+    grad_without_jit = grad_op(net_without_jit)(input_x, input_y)
+    assert np.allclose(grad_with_jit[0].asnumpy(), grad_without_jit[0].asnumpy(), 0.000001, 0.000001)
+    assert np.allclose(grad_with_jit[1].asnumpy(), grad_without_jit[1].asnumpy(), 0.000001, 0.000001)
 
 def test_pynative_backward_hook_with_modify_cell():
     """

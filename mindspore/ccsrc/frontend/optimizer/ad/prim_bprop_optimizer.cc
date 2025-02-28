@@ -17,6 +17,7 @@
 #include "ir/func_graph_cloner.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "pipeline/jit/ps/pass.h"
 

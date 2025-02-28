@@ -35,6 +35,7 @@
 "mindspore/mindspore/python/mindspore/ops/operations/array_ops.py"                                                       "unused-import"
 "mindspore/mindspore/python/mindspore/ops/operations/_inner_ops.py"                                                      "dangerous-default-value"
 "mindspore/mindspore/python/mindspore/ops/operations/_inner_ops.py"                                                      "unused-import"
+"mindspore/mindspore/python/mindspore/ops/operations/_inner_ops.py"                                                      "unidiomatic-typecheck"
 "mindspore/mindspore/python/mindspore/ops/operations/_thor_ops.py"                                                       "dangerous-default-value"
 "mindspore/mindspore/python/mindspore/ops/operations/_thor_ops.py"                                                       "redefined-outer-name"
 "mindspore/mindspore/python/mindspore/ops/operations/_thor_ops.py"                                                       "unused-import"
