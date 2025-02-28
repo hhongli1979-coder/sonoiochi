@@ -199,8 +199,8 @@ class BACKEND_EXPORT ControlNodeParser {
   // value nodes will not enter the kernel graph, so these nodes need to be saved separately, and space is allocated for
   // them separately during initialization.
   // The interface is initialized by finding the backend node in the kernel graph that the front node finally sends to.
-  void FetchFrontValueNode(const std::vector<AnfNodePtr> &control_nodes, const DeviceContext *const default_context);
-  void CreateDeviceTensors(const std::vector<AnfNodePtr> &control_nodes, const DeviceContext *const default_context);
+  void FetchFrontValueNode(const std::vector<AnfNodePtr> &control_nodes);
+  void CreateDeviceTensors(const std::vector<AnfNodePtr> &control_nodes);
   // Create branch id for all call node in the control flow.
   void CreateBranchIDForCallNode(const std::vector<AnfNodePtr> &control_nodes);
 
@@ -223,25 +223,6 @@ class BACKEND_EXPORT ControlNodeParser {
   // Get all the call nodes without a recursion call relation.
   void ParseUnRecursionCallNode();
 
-  // Parse the device context of the control node. In a heterogeneous scenario, different device contexts need to be
-  // copied between different device memories. The analysis steps:
-  // 1. Get the device context of the funcgraph parameter according to the device type of the kernel in the funcgraph.
-  // 2. Determine the type of device context output by funcgraph according to the call relationship of funcgrpah.
-  // 3. Determine the type of device context output for the real parameters on the partial nodes and call nodes.
-  void ParseDeviceContext(const std::vector<AnfNodePtr> &control_nodes,
-                          const std::vector<KernelGraphPtr> &kernel_graphs,
-                          const std::vector<DeviceContext *> &device_contexts, DeviceContext *default_context,
-                          const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs);
-  void ParseDeviceContextForFuncGraph(const std::vector<KernelGraphPtr> &kernel_graphs,
-                                      const std::vector<DeviceContext *> &device_contexts,
-                                      DeviceContext *default_context,
-                                      const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs);
-  void ParseDeviceContextForReturnNode(const DeviceContext *default_context);
-  void ParseDeviceContextForCallNode(const std::vector<AnfNodePtr> &control_nodes);
-  void ParseDeviceContextForPartialNode(const std::vector<AnfNodePtr> &control_nodes);
-  void FetchDeviceContextByNode(const std::vector<KernelWithIndex> &output_nodes,
-                                std::vector<const DeviceContext *> *return_device_contexts,
-                                const FuncGraphPtr &func_graph, const DeviceContext *default_context);
   // In the actor model, when the funcgraph comes to an end temporarily, the exit of the funcgraph needs to notify
   // the entrance actor so that it can process next parameters. This is used to obtain the nodes corresponding to all
   // actors in the funcgraph that need to send control messages to the entrance.
@@ -284,7 +265,7 @@ class BACKEND_EXPORT ControlNodeParser {
   // The front to backend parameters is used to build and link the host data source actor in the control flow scenario.
   std::map<KernelWithIndex, std::set<KernelWithIndex>> front_to_backend_parameters_;
   // Relationship between the front and backend of the executable kernel in all kernel graphs.
-  FrontToBackendKernelWithContext front_to_backend_kernels_;
+  std::map<KernelWithIndex, KernelWithIndex> front_to_backend_kernels_;
 
   // Relationship between formal parameters and real parameters.
   FormalToRealParameter formal_to_real_parameters_;
@@ -331,13 +312,6 @@ class BACKEND_EXPORT ControlNodeParser {
   // Those control nodes that need to create the corresponding stack actor, when there is a call node in the inputs
   // of the control node, the stack actor is needed to collect these inputs.
   std::set<AnfNodePtr> need_stack_control_nodes_;
-
-  // In heterogeneous scenario, each parameter has its own device context type, so the device context corresponding
-  // to the type needs to be parsed in advance so that it can add some copy operation in the scheduler.
-  // 1. The device context type of the formal parameters of funcgraph.
-  mindspore::HashMap<FuncGraphPtr, std::vector<const DeviceContext *>> func_graph_to_device_contexts_;
-  // 2. The device context type of the control node inputs.
-  mindspore::HashMap<AnfNodePtr, std::vector<const DeviceContext *>> control_node_to_device_contexts_;
 
   // Kernel graph to the group info it belongs.
   mindspore::HashMap<KernelGraphPtr, KernelGraphGroupInfoPtr> kernel_graphs_to_group_info_;
