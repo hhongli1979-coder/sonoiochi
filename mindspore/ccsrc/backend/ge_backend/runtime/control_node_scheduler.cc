@@ -268,13 +268,6 @@ std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCo
       if (common::AnfAlgo::IsCallNode(control_node)) {
         gather_actor->output_branch_id_ = parser->FetchBranchIDByCallNode(control_node);
       }
-
-      // Fetch device contexts for gather actor.
-      const auto &iter = parser->control_node_to_device_contexts_.find(control_node);
-      if (iter == parser->control_node_to_device_contexts_.end()) {
-        MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, control_node)
-          << "#dmsg#Runtime error info:#dmsg#Failed to get device contexts for node:" << control_node->DebugString();
-      }
     }
   }
   return gather_actors;
@@ -329,14 +322,6 @@ std::vector<EntranceActorPtr> ControlNodeScheduler::BuildEntranceActor(
       const auto &entrance_actor =
         std::make_shared<EntranceActor>(actor_name, memory_manager_aid_, formal_parameters, call_nodes, control_node);
       MS_EXCEPTION_IF_NULL(entrance_actor);
-      auto context_iter = parser->func_graph_to_device_contexts_.find(func_graph);
-      if (context_iter == parser->func_graph_to_device_contexts_.end() ||
-          context_iter->second.size() < formal_parameters.size()) {
-        MS_LOG(INTERNAL_EXCEPTION)
-          << "#dmsg#Runtime error info:#dmsg#Invalid device contexts for funcgraph:" << func_graph->ToString()
-          << " parameter num:" << formal_parameters.size() << " device contexts num:"
-          << (context_iter == parser->func_graph_to_device_contexts_.end() ? 0 : context_iter->second.size());
-      }
       (void)entrance_actors.emplace_back(entrance_actor);
       InsertActor(entrance_actor.get());
     }
@@ -367,12 +352,7 @@ std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompil
         MS_LOG(DEBUG) << "Print formal parameter for actor:" << actor_name
                       << " parameter:" << parameter.first->DebugString() << " index:" << parameter.second;
       }
-      auto context_iter = parser->control_node_to_device_contexts_.find(control_node);
-      if (context_iter == parser->control_node_to_device_contexts_.end() ||
-          context_iter->second.size() != parameters.size()) {
-        MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to get device contexts for funcgraph:"
-                                   << func_graph->ToString();
-      }
+
       (void)exit_actors.emplace_back(exit_actor);
       InsertActor(exit_actor.get());
     }
@@ -1801,13 +1781,6 @@ void ControlNodeScheduler::LinkDataArrowForOutputActor(ActorSet *const actor_set
   for (size_t i = 0; i < exit_actor->formal_parameters_.size(); ++i) {
     SchedulerHelper::AddDataArrowForExitActor(exit_actor, to_actor.get(), i, i, 0);
     to_actor->input_datas_num_++;
-  }
-
-  auto control_node_to_device_contexts = parser->control_node_to_device_contexts_;
-  auto iter = control_node_to_device_contexts.find(return_node);
-  if (iter == control_node_to_device_contexts.end()) {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, return_node)
-      << "#dmsg#Runtime error info:#dmsg#Failed to find device contexts for node:" << return_node->DebugString();
   }
 }
 
