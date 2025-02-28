@@ -232,7 +232,6 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
 
       (void)node_map.emplace(parameter_with_index, control_node_ds_actor->data_node_with_indexs_.size());
       (void)control_node_ds_actor->data_node_with_indexs_.emplace_back(parameter_with_index);
-      (void)control_node_ds_actor->device_contexts_.emplace_back(device_context);
     }
   }
 }
@@ -272,7 +271,6 @@ std::vector<GatherActorPtr> ControlNodeScheduler::BuildGatherActor(const GraphCo
         MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, control_node)
           << "#dmsg#Runtime error info:#dmsg#Failed to get device contexts for node:" << control_node->DebugString();
       }
-      gather_actor->device_contexts_ = iter->second;
     }
   }
   return gather_actors;
@@ -335,10 +333,6 @@ std::vector<EntranceActorPtr> ControlNodeScheduler::BuildEntranceActor(
           << " parameter num:" << formal_parameters.size() << " device contexts num:"
           << (context_iter == parser->func_graph_to_device_contexts_.end() ? 0 : context_iter->second.size());
       }
-      entrance_actor->device_contexts_.clear();
-      (void)entrance_actor->device_contexts_.insert(
-        entrance_actor->device_contexts_.begin(), context_iter->second.begin(),
-        context_iter->second.begin() + SizeToLong(formal_parameters.size()));
       (void)entrance_actors.emplace_back(entrance_actor);
       InsertActor(entrance_actor.get());
     }
@@ -375,7 +369,6 @@ std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompil
         MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Failed to get device contexts for funcgraph:"
                                    << func_graph->ToString();
       }
-      exit_actor->device_contexts_ = context_iter->second;
       (void)exit_actors.emplace_back(exit_actor);
       InsertActor(exit_actor.get());
     }
@@ -529,17 +522,10 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
     }
     auto control_actor = dynamic_cast<ControlActor *>(actor);
     MS_EXCEPTION_IF_NULL(control_actor);
-    if (control_actor->formal_parameters_.size() > control_actor->device_contexts_.size()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid device context size:"
-                                 << control_actor->device_contexts_.size()
-                                 << " and formal parameter size:" << control_actor->formal_parameters_.size()
-                                 << " for actor:" << control_actor->GetAID();
-    }
 
     // Collect formal parameters and device contexts, skip the value nodes.
     for (size_t i = 0; i < control_actor->formal_parameters_.size(); ++i) {
       const auto &parameter = control_actor->formal_parameters_[i];
-      auto device_context = control_actor->device_contexts_[i];
       MS_EXCEPTION_IF_NULL(parameter.first);
       if (parameter.first->isa<ValueNode>()) {
         continue;
@@ -578,7 +564,6 @@ void ControlNodeScheduler::BuildStackActorForControlNode(const GraphCompilerInfo
     // Create stack actor.
     const auto &stack_actor = std::make_shared<StackActor>(stack_actor_name, memory_manager_aid_, formal_parameters);
     MS_EXCEPTION_IF_NULL(stack_actor);
-    stack_actor->device_contexts_ = device_contexts;
     stack_actor->input_stack_data_num_ = input_parameter_data_num;
     stack_actor->input_stack_partials_num_ = input_parameter_partials_num;
     stack_actor->node_ = need_stack_control_node;
@@ -1833,7 +1818,6 @@ void ControlNodeScheduler::LinkDataArrowForOutputActor(ActorSet *const actor_set
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid context size, need:"
                                << to_actor->device_contexts().size() << " current:" << iter->second.size();
   }
-  to_actor->device_contexts_ = iter->second;
 }
 
 void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *actor_set,
