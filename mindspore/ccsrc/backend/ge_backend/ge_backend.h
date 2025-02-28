@@ -148,6 +148,7 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   BackendJitConfig backend_jit_config_;
   compile::GraphPartitionPtr graph_partition_;
   std::map<FuncGraphPtr, std::vector<std::vector<GraphId>>> func_graph_to_kernel_graph_ids_;
+  inline static std::mutex init_mutex_;
 
 };
 
