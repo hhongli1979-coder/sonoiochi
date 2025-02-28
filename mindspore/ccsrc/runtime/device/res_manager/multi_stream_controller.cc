@@ -238,12 +238,6 @@ bool MultiStreamController::RecordEvent(int64_t task_id_on_stream, uint32_t user
                                         const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
                                         const DeviceEventPtr &input_event) {
   LockGuard lock(lock_);
-  auto mem_manager = device_res_base_->mem_manager();
-  if (mem_manager == nullptr) {
-    MS_LOG(WARNING) << "mem_manager_ is nullptr.";
-    return false;
-  }
-
   DeviceEventPtr event = nullptr;
   if (input_event != nullptr) {
     event = input_event;
@@ -255,34 +249,22 @@ bool MultiStreamController::RecordEvent(int64_t task_id_on_stream, uint32_t user
     event->RecordEvent(user_stream_id);
   }
 
-  // Record event on mem buf.
-  return mem_manager->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, event);
+  return device_res_base_->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, event);
 }
 
 bool MultiStreamController::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
   LockGuard lock(lock_);
-  auto mem_manager = device_res_base_->mem_manager();
-  if (mem_manager == nullptr) {
-    MS_LOG(WARNING) << "mem_manager_ is nullptr.";
-    return false;
-  }
   // If update task id on stream failed, means task id on stream is elder one, no need to wait event on mem manager.
   if (!task_id_on_stream_manager_->Update(task_id_on_stream, user_stream_id, memory_stream_id)) {
     MS_LOG(DEBUG) << "Skip Wait Event.";
     return false;
   }
-  return mem_manager->WaitEvent(task_id_on_stream, user_stream_id, memory_stream_id);
+  return device_res_base_->WaitEvent(task_id_on_stream, user_stream_id, memory_stream_id);
 }
 
 bool MultiStreamController::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) {
   LockGuard lock(lock_);
-  auto mem_manager = device_res_base_->mem_manager();
-  if (mem_manager == nullptr) {
-    MS_LOG(WARNING) << "mem_manager_ is nullptr.";
-    return false;
-  }
-
-  return mem_manager->WaitEvent(task_id_on_stream, user_stream_id);
+  return device_res_base_->WaitEvent(task_id_on_stream, user_stream_id);
 }
 
 bool MultiStreamController::DispatchRecordWaitEvent(uint32_t user_stream_id, uint32_t memory_stream_id) {
@@ -297,34 +279,25 @@ bool MultiStreamController::DispatchRecordWaitEvent(uint32_t user_stream_id, uin
 bool MultiStreamController::SyncStream(size_t stream_id) {
   LockGuard lock(lock_);
   bool ret = device_res_base_->SyncStream(stream_id);
-  auto mem_manager = device_res_base_->mem_manager();
-  if (mem_manager != nullptr) {
-    auto task_id_on_stream = task_id_on_stream_manager_->Get(stream_id);
-    mem_manager->WaitEvent(task_id_on_stream, stream_id);
-  }
+  auto task_id_on_stream = task_id_on_stream_manager_->Get(stream_id);
+  device_res_base_->WaitEvent(task_id_on_stream, stream_id);
   return ret;
 }
 
 bool MultiStreamController::SyncAllStreams() {
   LockGuard lock(lock_);
   bool ret = device_res_base_->SyncAllStreams();
-  auto mem_manager = device_res_base_->mem_manager();
-  if (mem_manager != nullptr) {
-    mem_manager->SyncAllEvents();
-  }
+  device_res_base_->SyncAllEvents();
   return ret;
 }
 
 bool MultiStreamController::SyncNotDefaultStreams() {
   LockGuard lock(lock_);
   bool ret = device_res_base_->SyncNotDefaultStreams();
-  auto mem_manager = device_res_base_->mem_manager();
-  if (mem_manager != nullptr) {
-    auto stream_ids = device_res_base_->GetStreamIds();
-    for (auto stream_id : stream_ids) {
-      auto task_id_on_stream = task_id_on_stream_manager_->Get(stream_id);
-      mem_manager->WaitEvent(task_id_on_stream, stream_id);
-    }
+  const auto &stream_ids = device_res_base_->GetStreamIds();
+  for (auto stream_id : stream_ids) {
+    auto task_id_on_stream = task_id_on_stream_manager_->Get(stream_id);
+    device_res_base_->WaitEvent(task_id_on_stream, stream_id);
   }
   return ret;
 }
@@ -332,7 +305,7 @@ bool MultiStreamController::SyncNotDefaultStreams() {
 bool MultiStreamController::WaitMultiStream(size_t wait_stream_id) {
   LockGuard lock(lock_);
   MS_LOG(INFO) << "Wait multi stream on wait stream id : " << wait_stream_id << ".";
-  auto stream_ids = device_res_base_->GetStreamIds();
+  const auto &stream_ids = device_res_base_->GetStreamIds();
   auto event = event_pool_->Get();
   for (auto stream_id : stream_ids) {
     if (stream_id != wait_stream_id) {
