@@ -27,7 +27,6 @@
 #include "include/backend/visible.h"
 #include "ir/tensor.h"
 #include "backend/common/session/kernel_graph_mgr.h"
-#include "runtime/hardware/device_context.h"
 #include "abstract/abstract_value.h"
 // subgraph, todo::move code
 #include "backend/graph_compiler/graph_partition.h"
