@@ -339,6 +339,9 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
                               uint32_t stream_id = kDefaultStreamIndex) override;
 
   // Alloc mem buf from mem pool, return mem buf and its allocator
+  std::pair<MemBuf *, MemBufAllocator *> AllocTinyMemBuf(size_t align_size, bool from_persistent_mem = false,
+                                                         uint32_t stream_id = kDefaultStreamIndex);
+  // Alloc mem buf from mem pool, return mem buf and its allocator
   std::pair<MemBuf *, MemBufAllocator *> AllocMemBuf(size_t align_size, bool from_persistent_mem = false,
                                                      uint32_t stream_id = kDefaultStreamIndex);
 
@@ -429,6 +432,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
 
  public:
 #endif
+  MemBufAllocatorPtr tiny_allocator_;
   std::map<std::pair<bool, uint32_t>, MemBufAllocatorPtr> stream_id_allocators_;
   std::unordered_map<void *, std::pair<MemBuf *, MemBufAllocator *>> addr_mem_buf_allocators_;
   std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> stream_pair_mem_bufs_;

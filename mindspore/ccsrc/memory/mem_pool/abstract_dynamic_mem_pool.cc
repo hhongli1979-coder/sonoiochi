@@ -385,6 +385,7 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
     const auto &allocator = stream_id_allocator.second;
     allocator->ReleaseDeviceRes();
   }
+  if (tiny_allocator_) { tiny_allocator_->ReleaseDeviceRes(); }
   stream_id_allocators_.clear();
   stream_pair_mem_bufs_.clear();
   mem_stat_.Reset();
@@ -410,12 +411,48 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   return mem_buf_allocator.first->addr_;
 }
 
+// Alloc mem buf from mem pool, return mem buf and its allocator
+std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocTinyMemBuf(size_t align_size,
+                                                                               bool from_persistent_mem,
+                                                                               uint32_t stream_id) {
+  MS_LOG(INFO) << "Malloc from tiny allocator, size : " << align_size;
+  if (tiny_allocator_ == nullptr) {
+    tiny_allocator_ = GenerateAllocator(false, stream_id);
+  }
+  auto mem_buf = tiny_allocator_->Malloc(align_size);
+  if (MS_UNLIKELY(mem_buf == nullptr)) {
+    return std::make_pair(nullptr, nullptr);
+  }
+  mem_stat_.used_size_ += mem_buf->size_;
+  mem_stat_.UpdatePeakSize();
+  return std::make_pair(mem_buf, tiny_allocator_.get());
+}
+
 // Strategy when vmm is disable:
 //    Persistent memory:  First malloc form its own pool, if fails, try to malloc from common pool.
 //    Common memory:  First malloc from its own pool, if fails, it will try to expand the pool.
 //                    If the expansion fails, try to malloc from persistent pool.
 std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_t align_size, bool from_persistent_mem,
                                                                            uint32_t stream_id) {
+  static bool enable_tiny_pool = common::GetEnv("MS_ENABLE_TINY_POOL") == "1";
+  static bool enable_full_pool = common::GetEnv("MS_ENABLE_FULL_POOL") == "1";
+  if (enable_tiny_pool) {
+    if (enable_full_pool) {
+      if (align_size < kMBToByte) {
+        auto ans = AllocTinyMemBuf(align_size, from_persistent_mem, stream_id);
+        if (ans.first != nullptr) {
+          return ans;
+        }
+      }
+    } else {
+      if (!from_persistent_mem && align_size < kMBToByte) {
+        auto ans = AllocTinyMemBuf(align_size, from_persistent_mem, stream_id);
+        if (ans.first != nullptr) {
+          return ans;
+        }
+      }
+    }
+  }
   auto allocator = GetMemBufAllocator(align_size, from_persistent_mem, stream_id);
   auto mem_buf = allocator->Malloc(align_size);
   if (MS_UNLIKELY(mem_buf == nullptr)) {
@@ -935,6 +972,10 @@ std::string AbstractDynamicMemPool::DynamicMemPoolStateInfo() const {
     ss << stream_id_allocator.second->DumpStateInfo();
   }
 
+  if (tiny_allocator_) {
+    ss << "tiny allocator : \n" << tiny_allocator_->DumpStateInfo();
+  }
+
   size_t other_used_size = 0;
   int start = static_cast<int>(memory::mem_pool::MemType::kGraphOutput);
   int end = static_cast<int>(memory::mem_pool::MemType::kOther);
@@ -979,6 +1020,10 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
     ss << "stream id : " << stream_id_allocator.first.second << ", is persistent : " << stream_id_allocator.first.first
        << "\n";
     ss << stream_id_allocator.second->DumpDebugInfo();
+  }
+
+  if (tiny_allocator_) {
+    ss << "tiny allocator :\n" << tiny_allocator_->DumpDebugInfo();
   }
 
   // Write info file.
@@ -1043,6 +1088,12 @@ size_t AbstractDynamicMemPool::ActualPeakStatistics() const {
   size_t peak_size = 0;
   for (auto &stream_id_allocator : stream_id_allocators_) {
     peak_size += stream_id_allocator.second->ActualPeakSize();
+    MS_LOG(INFO) << "allocator : " << stream_id_allocator.second->BriefInfo() << " peak size : "
+                 << stream_id_allocator.second->ActualPeakSize();
+  }
+  if (tiny_allocator_) {
+    peak_size += tiny_allocator_->ActualPeakSize();
+    MS_LOG(INFO) << "tiny allocator peak size : " << tiny_allocator_->ActualPeakSize();
   }
   return peak_size;
 }
