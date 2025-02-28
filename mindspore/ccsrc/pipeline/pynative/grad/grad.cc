@@ -2204,14 +2204,14 @@ void GradExecutor::CallCustomBprop(const py::object &obj, const py::object out, 
   context.input_value_grad_type.reserve(args.size() + kSizeEight);
   py::list list_inputs;
   for (size_t i = 0; i < args.size(); ++i) {
-    auto input = PyNativeAlgo::Common::StubNodeToValue(PyNativeAlgo::DataConvert::PyObjToValue(args[i], true));
+    auto input = PyNativeAlgo::DataConvert::PyObjToValue(args[i], false);
     (void)context.input_value_grad_type.emplace_back(
       PyNativeAlgo::AutoGradUtil::SetValueGradInfo(input, InputType::kConstant));
     (void)context.inputs.emplace_back(std::move(input));
     list_inputs.append(args[i]);
   }
   context.original_inputs = list_inputs;
-  auto output = PyNativeAlgo::Common::StubNodeToValue(PyNativeAlgo::DataConvert::PyObjToValue(out, true));
+  auto output =PyNativeAlgo::DataConvert::PyObjToValue(out, false);
   if (context.is_recompute) {
     output = ConvertOutputValueToTensor(output, !top_cell()->jit_out_has_dict());
   }
