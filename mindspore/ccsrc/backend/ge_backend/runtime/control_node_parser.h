@@ -167,7 +167,7 @@ class BACKEND_EXPORT ControlNodeParser {
                                     const FuncGraphToCallNode &func_graph_to_call_node);
   const std::vector<KernelWithIndex> &control_node_parameters() const { return control_node_parameters_; }
   const FrontToBackendNodeWithContext &front_to_backend_parameters() const { return front_to_backend_parameters_; }
-  const NodeWithDeviceContext &front_value_nodes() const { return front_value_nodes_; }
+  const std::set<KernelWithIndex> &front_value_nodes() const { return front_value_nodes_; }
   const std::unordered_map<FuncGraphPtr, AnfNodePtr> &func_graph_to_partial_node() {
     return func_graph_to_partial_node_;
   }
@@ -260,7 +260,7 @@ class BACKEND_EXPORT ControlNodeParser {
   // When a control node or kernel graph has input that is a call node, you need to add a stack actor for it.
   void ParseNeedStackControlNode(const std::vector<AnfNodePtr> &control_nodes);
   bool IsCallNodeNeedStack(const AnfNodePtr &node);
-  void ParseKernelGraphGroup(const KernelGraphToDeviceContext &kernel_graph_to_device_contexts);
+  void ParseKernelGraphGroup();
   // Parse the level of inputs and outputs of graphs and all control nodes.
   void ParseNodeLevel(const std::vector<AnfNodePtr> &control_nodes);
   // Get the level of the control node, recursively traverse all the inputs of the node, and find the largest level
@@ -310,7 +310,7 @@ class BACKEND_EXPORT ControlNodeParser {
   FuncGraphToCallNode func_graph_to_call_nodes_;
   // The front value node saves all value nodes that are not in the kernel graph. These nodes are generally the
   // input of the control node.
-  NodeWithDeviceContext front_value_nodes_;
+  std::set<KernelWithIndex> front_value_nodes_;
 
   // Parameters of control node which come from the host actor.
   std::vector<KernelWithIndex> control_node_parameters_;

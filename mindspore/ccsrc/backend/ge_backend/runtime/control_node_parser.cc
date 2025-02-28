@@ -1004,11 +1004,6 @@ std::vector<AnfNodePtr> FetchAllMonadNodeByNode(const AnfNodePtr &node) {
 void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, const std::vector<KernelGraphPtr> &graphs,
                               const std::vector<DeviceContext *> &device_contexts, const FuncGraphPtr &root_graph,
                               const FuncGraphToKernelGraphGroup &func_graph_to_kernel_graphs) {
-  if (graphs.size() != device_contexts.size()) {
-    MS_LOG(EXCEPTION) << "Graph num is not equal to device context, graph:" << graphs.size()
-                      << " device context num:" << device_contexts.size();
-  }
-
   if (control_nodes.size() <= 1) {
     MS_LOG(DEBUG) << "Control node parser is not inited.";
     return;
@@ -1068,7 +1063,7 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
 
   InsertDependForParallelCall(control_nodes);
 
-  ParseKernelGraphGroup(kernel_graph_to_device_contexts);
+  ParseKernelGraphGroup();
 
   ParseNodeLevel(control_nodes);
 
@@ -2049,7 +2044,7 @@ void ControlNodeParser::CreateDeviceTensors(const std::vector<AnfNodePtr> &contr
         MS_EXCEPTION_IF_NULL(input_with_indexs[i].first);
         if (IsFrontValueNode(input_with_indexs[i])) {
           CreateDeviceTensorForFrontNode(input_with_indexs[i]);
-          (void)front_value_nodes_.emplace(input_with_indexs[i], default_context);
+          (void)front_value_nodes_.emplace(input_with_indexs[i]);
         }
       }
       continue;
@@ -2070,8 +2065,7 @@ void ControlNodeParser::CreateDeviceTensors(const std::vector<AnfNodePtr> &contr
     }
     for (size_t i = 0; i < input_with_indexs.size(); ++i) {
       const auto &input_with_index = input_with_indexs[i];
-      if (IsFrontValueNode(input_with_index) &&
-          front_value_nodes_.find({input_with_index, iter->second[i]}) == front_value_nodes_.end()) {
+      if (IsFrontValueNode(input_with_index) && front_value_nodes_.find(input_with_index) == front_value_nodes_.end()) {
         MS_EXCEPTION_IF_NULL(input_with_index.first);
         MS_LOG(DEBUG) << "Create device tensor for value node:" << input_with_index.first->DebugString()
                       << " index:" << i << " in control node:" << control_node->DebugString();
@@ -2079,10 +2073,10 @@ void ControlNodeParser::CreateDeviceTensors(const std::vector<AnfNodePtr> &contr
         const auto &backend_node = node_with_index_with_context.first.first;
         if (IsValidBackendParameter(backend_node)) {
           CreateDeviceTensorForValueNode(input_with_index, backend_node);
-          (void)front_value_nodes_.emplace(input_with_index, node_with_index_with_context.second);
+          (void)front_value_nodes_.emplace(input_with_index);
         } else {
           CreateDeviceTensorForFrontNode(input_with_index);
-          (void)front_value_nodes_.emplace(input_with_index, default_context);
+          (void)front_value_nodes_.emplace(input_with_index);
         }
       }
     }
@@ -2103,10 +2097,10 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr> &contr
         FetchBackendParameterWithContextByFrontParameter(real_parameter_with_index);
       const auto &backend_node = node_with_index_to_context.first.first;
       if (IsValidBackendParameter(backend_node)) {
-        (void)front_value_nodes_.emplace(real_parameter_with_index, node_with_index_to_context.second);
+        (void)front_value_nodes_.emplace(real_parameter_with_index);
         CreateDeviceTensorForValueNode(real_parameter_with_index, backend_node);
       } else {
-        (void)front_value_nodes_.emplace(real_parameter_with_index, default_context);
+        (void)front_value_nodes_.emplace(real_parameter_with_index);
         CreateDeviceTensorForFrontNode(real_parameter_with_index);
       }
     }
@@ -2115,9 +2109,9 @@ void ControlNodeParser::FetchFrontValueNode(const std::vector<AnfNodePtr> &contr
   // Create device tensors for those value nodes which direct return by a return node.
   CreateDeviceTensors(control_nodes, default_context);
   for (const auto &front_node : front_value_nodes_) {
-    MS_EXCEPTION_IF_NULL(front_node.first.first);
-    MS_LOG(DEBUG) << "Print front value node:" << front_node.first.first->DebugString()
-                  << " addr:" << front_node.first.first << " index:" << front_node.first.second;
+    MS_EXCEPTION_IF_NULL(front_node.first);
+    MS_LOG(DEBUG) << "Print front value node:" << front_node.first->DebugString() << " addr:" << front_node.first
+                  << " index:" << front_node.second;
   }
 }
 
@@ -2641,10 +2635,8 @@ void ControlNodeParser::ParseNeedStackControlNode(const std::vector<AnfNodePtr> 
   }
 }
 
-void CollectEffectiveInputByGraph(const KernelGraphPtr &graph, const DeviceContext *const device_context,
-                                  KernelGraphGroupInfo *const kernel_graph_group_info) {
+void CollectEffectiveInputByGraph(const KernelGraphPtr &graph, KernelGraphGroupInfo *const kernel_graph_group_info) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(kernel_graph_group_info);
 
   const auto &outputs = kernel_graph_group_info->front_output_nodes_;
@@ -2680,11 +2672,10 @@ void CollectEffectiveInputByGraph(const KernelGraphPtr &graph, const DeviceConte
   }
 }
 
-void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *const device_context,
+void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph,
                                    std::map<KernelWithIndex, KernelWithIndex> *const outputs,
                                    std::set<KernelWithIndex> *monad_outputs) {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(monad_outputs);
 
@@ -2741,7 +2732,7 @@ void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *c
   }
 }
 
-void ControlNodeParser::ParseKernelGraphGroup(const KernelGraphToDeviceContext &kernel_graph_to_device_contexts) {
+void ControlNodeParser::ParseKernelGraphGroup() {
   for (const auto &func_graph_to_kernel_graph_groups : func_graph_to_kernel_graph_groups_) {
     for (const auto &kernel_graph_group : func_graph_to_kernel_graph_groups.second) {
       if (kernel_graph_group.empty()) {
@@ -2755,18 +2746,15 @@ void ControlNodeParser::ParseKernelGraphGroup(const KernelGraphToDeviceContext &
         if (kernel_graph->execution_order().empty()) {
           continue;
         }
-        auto iter = kernel_graph_to_device_contexts.find(kernel_graph);
-        if (iter == kernel_graph_to_device_contexts.end()) {
-          MS_LOG(EXCEPTION) << "Failed to find device context for kernel graph:" << kernel_graph->ToString();
-        }
+
         // Collect kernel graphs in group.
         (void)kernel_graph_group_info->graphs_.emplace(kernel_graph);
 
         // Collect inputs in group.
-        CollectEffectiveInputByGraph(kernel_graph, iter->second, kernel_graph_group_info.get());
+        CollectEffectiveInputByGraph(kernel_graph, kernel_graph_group_info.get());
 
         // Collect outputs in group.
-        CollectEffectiveOutputByGraph(kernel_graph, iter->second, &(kernel_graph_group_info->front_output_nodes_),
+        CollectEffectiveOutputByGraph(kernel_graph, &(kernel_graph_group_info->front_output_nodes_),
                                       &(kernel_graph_group_info->monad_outputs_));
 
         kernel_graphs_to_group_info_[kernel_graph] = kernel_graph_group_info;

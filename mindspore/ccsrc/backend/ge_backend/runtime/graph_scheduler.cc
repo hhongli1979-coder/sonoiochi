@@ -225,8 +225,8 @@ void GraphScheduler::Clear(const ActorInfo &actor_info, const std::vector<Kernel
   if (parser != nullptr && parser->IsInited()) {
     const auto &front_value_nodes = parser->front_value_nodes();
     for (const auto &front_value_node : front_value_nodes) {
-      const auto &node = front_value_node.first.first;
-      size_t index = front_value_node.first.second;
+      const auto &node = front_value_node.first;
+      size_t index = front_value_node.second;
       if (AnfAlgo::OutputAddrExist(node, index)) {
         AnfAlgo::SetOutputAddr(nullptr, index, node.get());
       }

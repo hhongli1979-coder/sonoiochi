@@ -193,9 +193,15 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
     const auto &node_with_index_with_context =
       parser->FetchBackendParameterWithContextByFrontParameter(parameter_with_index);
     const auto &node_with_index = node_with_index_with_context.first;
-    const auto &device_context = node_with_index_with_context.second;
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+    MS_EXCEPTION_IF_NULL(res_manager);
+
     MS_EXCEPTION_IF_NULL(node_with_index.first);
-    MS_EXCEPTION_IF_NULL(device_context);
     MS_LOG(DEBUG) << "Control node parameter front node:" << parameter_with_index.first->DebugString()
                   << " index:" << parameter_with_index.second
                   << " backend node:" << node_with_index.first->DebugString() << " index:" << node_with_index.second;
@@ -215,11 +221,10 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
       MS_EXCEPTION_IF_NULL(sub_abstract);
       const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
         sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
-        device_address->format(), device_address->type_id(), device_address->host_shape(),
-        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+        device_address->format(), device_address->type_id(), device_address->host_shape(), device_name, device_id);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
-      auto new_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      auto new_address = res_manager->CreateDeviceAddress(kernel_tensor);
       MS_EXCEPTION_IF_NULL(new_address);
       MS_LOG(DEBUG) << "Create new address for node that has no corresponding backend node:"
                     << parameter_with_index.first->DebugString() << " index:" << parameter_with_index.second
@@ -372,12 +377,6 @@ std::vector<ExitActorPtr> ControlNodeScheduler::BuildExitActor(const GraphCompil
       (void)exit_actors.emplace_back(exit_actor);
       InsertActor(exit_actor.get());
     }
-  }
-
-  if (graph_compiler_info.graphs_.size() != graph_compiler_info.device_contexts_.size()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid graphs num:"
-                               << graph_compiler_info.graphs_.size()
-                               << " and contexts num:" << graph_compiler_info.device_contexts_.size();
   }
 
   // 2. Replace the device address in the kernel actor when calling funcgraph, that is to say in the data exchange

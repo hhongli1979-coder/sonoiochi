@@ -1034,10 +1034,10 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
   }
 
   for (const auto &value_node_with_context : control_node_parser->front_value_nodes()) {
-    MS_EXCEPTION_IF_NULL(value_node_with_context.first.first);
-    if (value_node_with_context.first.first->kernel_info() != nullptr &&
-        AnfAlgo::OutputAddrExist(value_node_with_context.first.first, 0)) {
-      PrepareDataForControlValueNode(value_node_with_context.first, context, control_node_parser);
+    MS_EXCEPTION_IF_NULL(value_node_with_context.first);
+    if (value_node_with_context.first->kernel_info() != nullptr &&
+        AnfAlgo::OutputAddrExist(value_node_with_context.first, 0)) {
+      PrepareDataForControlValueNode(value_node_with_context, context, control_node_parser);
     }
   }
 
