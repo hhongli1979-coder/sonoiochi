@@ -1621,8 +1621,8 @@ def infer_value_for_GatherD(input, dim, index):
     return Tensor(output, dtype=input.dtype)
 
 
-def infer_value_for_TransposeExt(input, dim0, dim1):
-    """Infer value for TransposeExt op."""
+def infer_value_for_TransposeExtView(input, dim0, dim1):
+    """Infer value for TransposeExtView op."""
     if input is None or dim0 is None or dim1 is None:
         return None
 
