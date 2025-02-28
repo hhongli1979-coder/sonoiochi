@@ -60,6 +60,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
+#include "plugin/device/ascend/hal/hardware/ascend_deprecated_interface.h"
 
 namespace mindspore {
 namespace backend {
@@ -387,7 +388,8 @@ void GEBackend::Init() {
   }
   // open tsd
   if (!common::UseDynamicCluster()) {
-    if (!GetDeprecatedInterface()->OpenTsd(ms_context)) {
+    auto deprecated_interface = std::make_unique<AscendDeprecatedInterface>();
+    if (!deprecated_interface->OpenTsd(ms_context)) {
       MS_LOG(EXCEPTION) << "Open tsd failed";
     }
   }
