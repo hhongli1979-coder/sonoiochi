@@ -902,7 +902,8 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
         } else {
           ActorDispatcher::set_enable_use_trace_memory(true);
           enable_ues_trace_counter++;
-          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
+          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel() &&
+                                                                                 enable_ues_trace_counter > 20);
           if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
             MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: "
                          << graph_compiler_info_->graph_phase_
