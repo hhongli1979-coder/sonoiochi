@@ -333,7 +333,7 @@ void CloneParameter(const AnfNodePtr &node, const KernelGraphPtr &new_graph) {
         new_param->debug_info()->set_name(param_name);
       }
     }
-    new_param->set_default_param(t);
+    new_param->set_default_param(old_param->default_param());
   }
   new_param->set_abstract(old_param->abstract());
   new_param->set_scope(old_param->scope());

@@ -334,6 +334,8 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsMonadType(const TypeId &type_id);
   // check if is ge backend
   static bool IsBackendGe();
+  static void SetDefaultParam(const ParameterPtr &parameter, const ValuePtr &value);
+  static ValuePtr GetDefaultParam(const ParameterPtr &parameter);
 };
 }  // namespace common
 }  // namespace mindspore

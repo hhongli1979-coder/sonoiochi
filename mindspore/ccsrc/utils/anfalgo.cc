@@ -43,6 +43,7 @@
 #include "utils/anf_utils.h"
 #include "utils/phase.h"
 #include "include/common/utils/parallel_context.h"
+#include "include/common/utils/tensor_py.h"
 #include "utils/ms_context.h"
 #include "frontend/ir/primitive_py.h"
 #include "kernel/kernel_build_info.h"
@@ -2832,6 +2833,27 @@ bool AnfAlgo::IsBackendGe() {
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->GetBackend();
   return backend == kBackendGE;
+}
+
+void AnfAlgo::SetDefaultParam(const ParameterPtr &parameter, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(parameter);
+  MS_EXCEPTION_IF_NULL(value);
+  const auto &default_param = parameter->default_param();
+  if (default_param != nullptr) {
+    if (default_param->isa<tensor::TensorPy>() && value->isa<tensor::BaseTensor>()) {
+      auto tensor_py = default_param->cast<tensor::TensorPyPtr>();
+      tensor_py->SetTensor(value->cast<tensor::BaseTensorPtr>());
+    }
+  }
+  parameter->set_default_param(value);
+}
+
+ValuePtr AnfAlgo::GetDefaultParam(const ParameterPtr &parameter) {
+  const auto &default_param = parameter->default_param();
+  if (default_param != nullptr &&default_param->isa<tensor::TensorPy>()) {
+    return default_param->cast<tensor::TensorPyPtr>()->GetBaseTensor();
+  }
+  return default_param;
 }
 }  // namespace common
 }  // namespace mindspore
