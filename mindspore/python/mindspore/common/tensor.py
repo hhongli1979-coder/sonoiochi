@@ -3808,7 +3808,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     def new_empty(self, size, *, dtype=None, device=None):
         r"""
         Returns an uninitialized Tensor of `size`. Its dtype is specified by `dtype` and its
-        device is specified by `device`.
+        device is specified by `device`. `device` specifies the memory source used by the tensor.
 
         .. warning::
             This is an experimental API that is subject to change or deletion.
