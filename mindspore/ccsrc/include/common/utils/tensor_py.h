@@ -434,12 +434,12 @@ class COMMON_EXPORT TensorPy {
   /// \brief Used for requires gradient.
   ///
   /// \return The requires gradient.
-  const py::object GetRequiresGrad() const;
+  const py::bool_ GetRequiresGrad() const;
 
   /// \brief Set the requires gradient to tensor.
   ///
   /// \param[in] requires_grad [py::object] The requires gradient.
-  void SetRequiresGrad(const py::object &requires_grad);
+  void SetRequiresGrad(const py::bool_ &requires_grad);
 
   /// \brief Used for retain gradient.
   ///
