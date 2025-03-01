@@ -403,7 +403,7 @@ py::list GetRegisterHookList(const py::object &obj) {
 }
 
 void SaveTensorRegisterHook(const py::object &obj, const AnfNodePtr &node) {
-  if (node->abstract() == nullptr) {
+  if (node == nullptr || node->abstract() == nullptr) {
     return;
   }
   auto hook_list = GetRegisterHookList(obj);
