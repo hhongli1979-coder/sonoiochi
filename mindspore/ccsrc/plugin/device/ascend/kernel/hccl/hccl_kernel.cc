@@ -118,6 +118,7 @@ bool isSupportLccl(const std::string &group_name, const std::string &kernel_name
 }
 
 bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  Reset();
   // set source/destination rank
   if (kernel_name_ == kSendOpName || kernel_name_ == kReduceOpName || kernel_name_ == kMuxSendOpName) {
     if (!HcomUtil::GetHcomAttr<uint32_t, int64_t>(primitive_, kAttrDestRank, &dest_rank_)) {

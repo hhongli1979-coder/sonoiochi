@@ -463,6 +463,23 @@ void TryEnableKbkSubGraphExecMode(const GraphCompilerInfo &graph_compiler_info, 
   }
 }
 
+// void TryEnableParallelDispatchKernel(const GraphCompilerInfo &graph_compiler_info, ActorSet *const actor_set) {
+//   MS_EXCEPTION_IF_NULL(actor_set);
+//   // Only enable parallel dispatch kernel for inference decode(increment) phase.
+//   if (!EnableParallelDispatchKernel()) {
+//     actor_set->enable_parallel_dispatch_kernel_ = false;
+//     return;
+//   }
+//   actor_set->enable_parallel_dispatch_kernel_ = actor_set->graph_phase_.find("increment") != std::string::npos;
+// }
+
+// void UpdateEnableParallelDispatchKernel(const ActorSet *actor_set) {
+//   // MS_EXCEPTION_IF_NULL(actor_set);
+//   //
+//   ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(actor_set->enable_parallel_dispatch_kernel_);
+//   ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_step(actor_set->enable_parallel_dispatch_kernel_);
+// }
+
 void InitGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
   auto enable_kbk_sub_graph_execute = CheckKbkSubGraphExecConditon(graph_compiler_info.graphs_);
   ActorDispatcher::set_enable_sub_graph_execute_for_cur_actor_set(enable_kbk_sub_graph_execute);
@@ -731,7 +748,10 @@ void GraphScheduler::Initialize() {
         << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
            "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
     } else {
-      numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+      static auto disable_runtime_bind_env = common::GetEnv("MS_DISABLE_RUNTIME_BIND_CORE");
+      if (disable_runtime_bind_env != "1") {
+        numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+      }
       is_bind_core_ = true;
     }
   }
@@ -1025,6 +1045,11 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
     MS_EXCEPTION_IF_NULL(actor);
     // The sub actors in the fusion actor do not participate in message interaction.
     if (actor->parent_fusion_actor_ == nullptr) {
+      if (actor->type() == KernelTransformType::kSuperKernelActor &&
+          actor_set->graph_phase_.find("increment") != std::string::npos) {
+        (void)actor_manager->Spawn(actor, false);
+        continue;
+      }
       (void)actor_manager->Spawn(actor);
     } else {
       actor->Init();
@@ -1242,6 +1267,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   UpdateEnableSubGraphExecForCurActorSet(actor_set);
   // Store step parameter input.
   UpdateInputOptimizeForCurActorSet(actor_set);
+  // UpdateEnableParallelDispatchKernel(actor_set);
   RefreshGraphParameterStore(actor_set, args);
   SpawnMultiPipelineActor(actor_set, thread_pool);
   RefreshContextAndThreadPool(actor_set, thread_pool);
@@ -1417,6 +1443,7 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   (void)actors_.emplace(actor_set->name_, actor_set);
 
   TryEnableKbkSubGraphExecMode(graph_compiler_info, actor_set.get());
+  // TryEnableParallelDispatchKernel(graph_compiler_info, actor_set.get());
   TryEnableInputOptimize(graph_compiler_info, actor_set.get());
 
   // Create the graph_parameter_store of the current graph
