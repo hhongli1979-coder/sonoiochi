@@ -36,6 +36,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "mindspore/ccsrc/pyboost/comm_handle.h"
 #include "runtime/pipeline/pipeline.h"
+#include "include/common/destruct_profiler.h"
 
 namespace mindspore {
 namespace tensor {
@@ -52,7 +53,40 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
  public:
   OpRunner(PrimitivePtr primitive, const DeviceContext *device_context)
       : primitive_(std::move(primitive)), device_context_(device_context) {}
-  virtual ~OpRunner() = default;
+  virtual ~OpRunner() {
+    if (primitive_) {
+      MS_LOG(INFO) << "destruct primitive_";
+      DestructProfileArgs(primitive_);
+    }
+    for (size_t i = 0; i < input_abs_.size(); i++) {
+      MS_LOG(INFO) << "destruct input_abs_:" << i;
+      DestructProfileArgs(input_abs_[i]);
+    }
+    if (output_abs_) {
+      MS_LOG(INFO) << "destruct output_abs_";
+      DestructProfileArgs(output_abs_);
+    }
+    if (comm_handle_) {
+      MS_LOG(INFO) << "destruct comm_handle_";
+      DestructProfileArgs(comm_handle_);
+    }
+    if (clone_tensor_) {
+      MS_LOG(INFO) << "destruct clone_tensor_";
+      DestructProfileArgs(clone_tensor_);
+    }
+    for (size_t i = 0; i < outputs_.size(); i++) {
+      MS_LOG(INFO) << "destruct outputs_:" << i;
+      DestructProfileArgs(outputs_[i]);
+    }
+    for (size_t i = 0; i < device_sync_promises_.size(); i++) {
+      MS_LOG(INFO) << "destruct device_sync_promises_:" << i;
+      DestructProfileArgs(device_sync_promises_[i]);
+    }
+    if (output_value_simple_info_) {
+      MS_LOG(INFO) << "destruct output_value_simple_info_";
+      DestructProfileArgs(output_value_simple_info_);
+    }
+  }
 
   // For users to implement custom call functions in the "customize" directory.
   std::shared_ptr<OpRunner> get_op() { return shared_from_this(); }

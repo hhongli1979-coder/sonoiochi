@@ -46,6 +46,8 @@ py::object PYNATIVE_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py:
             kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
             MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
+            DestructProfileArgs(op_run_info);
+            Mark("ExitFunc");
           },
           op_run_info
         )
