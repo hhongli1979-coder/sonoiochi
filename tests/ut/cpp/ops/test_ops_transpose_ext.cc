@@ -17,7 +17,7 @@
 #include "abstract/abstract_value.h"
 #include "ops/test_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
-#include "infer/ops_func_impl/transpose_ext.h"
+#include "infer/ops_func_impl/transpose_ext_view.h"
 #include "ops/test_ops_cmp_utils.h"
 #include "ops/test_value_utils.h"
 #include "ir/dtype/tensor_type.h"
@@ -53,8 +53,8 @@ TEST_P(TestTransposeExt, dyn_shape) {
 
   auto expect_shape = std::make_shared<abstract::TensorShape>(param.out_shape);
   auto expect_type = std::make_shared<TensorType>(param.x_type);
-  DoFuncImplInferAndCompare<TransposeExtFuncImpl>(kNameTransposeExt, {x, dim0_abs, dim1_abs}, expect_shape,
-                                                  expect_type);
+  DoFuncImplInferAndCompare<TransposeExtViewFuncImpl>(kNameTransposeExtView, {x, dim0_abs, dim1_abs}, expect_shape,
+                                                      expect_type);
 }
 
 INSTANTIATE_TEST_CASE_P(
@@ -91,14 +91,14 @@ TEST_P(TestTransposeExtInferValue, dyn_shape_infer_value) {
   ASSERT_NE(dim1, nullptr);
 
   auto input_args = abstract::AbstractBasePtrList{input, dim0, dim1};
-  auto value_opt = abstract::InferValueByFuncImpl(prim::kPrimTransposeExt, input_args);
+  auto value_opt = abstract::InferValueByFuncImpl(prim::kPrimTransposeExtView, input_args);
   if (!value_opt.has_value()) {
-    MS_LOG(ERROR) << "TransposeExt have no infer value implement!";
+    MS_LOG(ERROR) << "TransposeExtView have no infer value implement!";
     ASSERT_TRUE(false);
   }
   auto infer_out = value_opt.value();
   if (infer_out == nullptr) {
-    MS_LOG(ERROR) << "TransposeExt can not infer value with inputs: " << input_args;
+    MS_LOG(ERROR) << "TransposeExtView can not infer value with inputs: " << input_args;
     ASSERT_TRUE(false);
   }
   auto infer_tensor = infer_out->cast<tensor::TensorPtr>();
