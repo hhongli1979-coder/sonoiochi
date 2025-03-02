@@ -62,6 +62,7 @@ class ProfilerEvent(Enum):
     KERNEL_INFER_AND_RESIZE = "KernelInferAndResize"
     KERNEL_LAUNCH = "KernelLaunch"
     KERNEL_LAUNCH_CALLBACK = "KernelLaunckCallback"
+    KERNEL_PREPARE_DATA = "KernelPrepareData"
     KERNEL_UPDATE = "KernelUpdate"
     GRAPH_LAUNCH = "GraphLaunch"
     INPUT_PROCESS = "InputProcess"
