@@ -828,6 +828,7 @@ bool UseSimulationApi() {
   MS_EXCEPTION_IF_NULL(context_ptr);
   static auto kbyk = context_ptr->IsKByKExecutorMode();
   static bool use_simu_api = (simu_level == kSimulationLevel0 || (simu_level == kSimulationLevel1 && kbyk));
+  // ..
   return use_simu_api;
 }
 }  // namespace mindspore
