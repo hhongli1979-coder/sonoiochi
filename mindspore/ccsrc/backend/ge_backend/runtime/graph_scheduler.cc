@@ -54,12 +54,6 @@
 #endif
 #include "debug/profiler/profiling.h"
 #include "include/common/debug/common.h"
-#include "include/backend/distributed/collective/collective_manager.h"
-#if defined(__linux__) && defined(WITH_BACKEND)
-#include "include/backend/distributed/cluster/cluster_context.h"
-#else
-#include "include/backend/distributed/cluster/dummy_cluster_context.h"
-#endif
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/file_utils.h"
 
