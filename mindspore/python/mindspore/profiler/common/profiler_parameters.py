@@ -216,19 +216,16 @@ class ProfilerParameters:
         if isinstance(export_type, str):
             if export_type in [ExportType.Text.value, ExportType.Db.value]:
                 return [ExportType(export_type)]
-            logger.warning("Invalid parameter export_type, reset it to text.")
-            return [ExportType.Text]
 
         if isinstance(export_type, list):
             if all(isinstance(type, ExportType) for type in export_type):
                 return list(set(export_type))
-            logger.warning("Invalid parameter export_type, reset it to text.")
-            return [ExportType.Text]
 
         if isinstance(export_type, ExportType):
             return [export_type]
 
-        return export_type
+        logger.warning("Invalid parameter export_type, reset it to text.")
+        return [ExportType.Text]
 
     def __getattr__(self, name):
         """
