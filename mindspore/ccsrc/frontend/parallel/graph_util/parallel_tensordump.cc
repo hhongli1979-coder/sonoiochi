@@ -59,7 +59,7 @@ void ParallelTensorDumpHandler::HandleParallelTensorDump() {
     for (auto &node_pair : successors) {
       AnfNodePtr node = node_pair.first;
       CNodePtr cnode = node->cast<CNodePtr>();
-      size_t index = node_pair.second;
+      size_t index = IntToSize(node_pair.second);
       if (parent == cnode->input(index)) {
         MS_LOG(INFO) << "No Redistribution Operators Insert.";
       }
