@@ -13,7 +13,8 @@ from mindspore.communication._comm_helper import _get_size_helper, HCCL_WORLD_CO
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.communication.comm_func import all_gather_into_tensor as all_gather_into_tensor_dy
 from mindspore.ops import operations as P
-from mindspore import ops, mint
+from mindspore import mint
+from mindspore.ops.function.math_func import numel
 
 
 DEFAULT_WORLD_COMM_GROUP = HCCL_WORLD_COMM_GROUP
@@ -210,7 +211,7 @@ def construct_pynative(input, weight, bias, running_mean, running_var, eps, mome
         weight = weight.contiguous()
 
     input_shape = shape(input)
-    input_numel = ops.numel(input)
+    input_numel = numel(input)
     size = int(input_numel // input_shape[1])
     if size == 1 and world_size < 2:
         raise ValueError(
@@ -232,7 +233,7 @@ def construct_pynative(input, weight, bias, running_mean, running_var, eps, mome
     # all gathered mean, invstd and count.
     # world_size * (2C + 1)
     combined, _ = all_gather_into_tensor_dy(combined, process_group)
-    combined = ops.reshape(combined, [world_size, -1])
+    combined = mint.reshape(combined, [world_size, -1])
     # world_size * (2C + 1) -> world_size * C, world_size * C, world_size * 1
     mean_val_all, invstd_val_all, count_val_all = mint.split(
         combined, num_channels, dim=1)
@@ -254,7 +255,7 @@ def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum,
         weight = weight.contiguous()
 
     input_shape = shape(input)
-    input_numel = ops.numel(input)
+    input_numel = numel(input)
     size = int(input_numel // input_shape[1])
     if size == 1 and world_size < 2:
         raise ValueError(
@@ -276,7 +277,7 @@ def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum,
     # all gathered mean, invstd and count.
     # world_size * (2C + 1)
     combined = all_gather_into_tensor(combined, process_group)
-    combined = ops.reshape(combined, [world_size, -1])
+    combined = mint.reshape(combined, [world_size, -1])
     # world_size * (2C + 1) -> world_size * C, world_size * C, world_size * 1
     mean_all, invstd_all, count_all = mint.split(
         combined, num_channels, dim=1)
