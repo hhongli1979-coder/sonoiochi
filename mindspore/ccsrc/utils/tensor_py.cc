@@ -353,15 +353,25 @@ bool IsTensorPy(const py::handle &obj) {
   return PyObject_IsInstance(raw_ptr, str_type);
 }
 
-const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }
+const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    // 将 raw_ptr 转换为 C++ TensorPy 对象
+    PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)raw_ptr;
+    TensorPyPtr tensor_ptr = tensor->value;
+    return tensor_ptr;
+  }
+  return nullptr;
+}
 
 const TensorPtr ConvertToTensor(const py::handle &obj) {
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
   if (PyObject_IsInstance(raw_ptr, str_type)) {
     // 将 raw_ptr 转换为 C++ TensorPy 对象
-    PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
-    TensorPtr tensor_ptr = tensor->value.GetTensor();
+    PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)raw_ptr;
+    TensorPtr tensor_ptr = tensor->value->GetTensor();
     return tensor_ptr;
   }
 
@@ -441,9 +451,9 @@ const MetaTensorPtr GetMetaTensorFromValue(const ValuePtr &value) {
 
 /* =========================================== Common Function ================================================= */
 
-PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj) {
+PyType<TensorPyPtr> *ConvertPyObject2TensorPyType(const py::object obj) {
   // 获取 Python 类型指针
-  PyType<TensorPy> *tensor_type = reinterpret_cast<PyType<TensorPy> *>(obj.ptr());
+  PyType<TensorPyPtr> *tensor_type = reinterpret_cast<PyType<TensorPyPtr> *>(obj.ptr());
 
   return tensor_type;
 }
@@ -470,23 +480,21 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
   }
-  auto result = (PyType<TensorPy> *)obj;
+  auto result = (PyType<TensorPyPtr> *)obj;
   // 将 shared_ptr 中的对象解引用并赋值给 result->value
   if (tensor == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
   }
 
-  new (&result->value) TensorPy(tensor->GetTensor());
-  // set to adapt python __repr__
-  result->value.SetInitFinished(true);
+  result->value = tensor;
   // 返回封装好的 PyObject*
 
   return reinterpret_cast<PyObject *>(result);
 }
 
 PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
-  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPy_Type->tp_alloc(TensorPy_Type, 0);
+  PyType<TensorPyPtr> *result = (PyType<TensorPyPtr> *)TensorPy_Type->tp_alloc(TensorPy_Type, 0);
   if (result == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
@@ -496,9 +504,7 @@ PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
     return nullptr;
   }
 
-  new (&result->value) TensorPy(tensor);
-  // set to adapt python __repr__
-  result->value.SetInitFinished(true);
+  result->value = std::make_shared<TensorPy>(tensor);
   // 返回封装好的 PyObject*
 
   return reinterpret_cast<PyObject *>(result);

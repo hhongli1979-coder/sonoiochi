@@ -590,10 +590,10 @@ class TensorIndex final {
   // This is the c++ version of get_stride_info_from_tuple in
   // "mindspore/python/mindspore/ops/composite/multitype_ops/_constexpr_utils.py"
   // Get stride info from a tuple
-  static py::tuple GenerateNonZeroIndex(const ShapeVector &data_shape, const PyType<TensorPy> *tensor_index,
+  static py::tuple GenerateNonZeroIndex(const ShapeVector &data_shape, const PyType<TensorPyPtr> *tensor_index,
                                         bool check_align);
   static std::vector<py::object> GenerateNonZeroIndexTensorList(const ShapeVector &data_shape,
-                                                                const PyType<TensorPy> *tensor_index, bool check_align);
+                                                                const PyType<TensorPyPtr> *tensor_index, bool check_align);
   static std::tuple<std::vector<std::vector<int64_t>>, std::vector<int64_t>> GetStrideInfoFromTuple(
     const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index);
   static bool TensorGetitemByTupleParseTensorIndex(const ShapeVector &data_shape, py::object tensor_index,
@@ -676,7 +676,7 @@ class TensorIndex final {
                                              std::vector<py::object> *value_transfer_args, const ValuePtr &data_value,
                                              const TypePtr &data_type);
 
-  static py::array SetItemByTensorByBool(const ShapeVector &data_shape, const PyType<TensorPy> *index,
+  static py::array SetItemByTensorByBool(const ShapeVector &data_shape, const PyType<TensorPyPtr> *index,
                                          int64_t data_dims, std::vector<int64_t> *value_transfer_types,
                                          std::vector<py::object> *value_transfer_args,
                                          ValueTransferType *tensor_update_type);

@@ -51,7 +51,9 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
         }
         new_param = ParamInit(params_init[param_name]);
       } else {
-        new_param = ParamInit(std::make_shared<tensor::TensorPy>(old_value));
+        PyObject *tmp = TensorPythonInit(std::make_shared<mindspore::tensor::TensorPy>(old_value));
+        py::object tensorpyObject = py::reinterpret_borrow<py::object>(tmp);
+        new_param = ParamInit(tensorpyObject);
       }
       py::setattr(new_param, "param_info", ParamInfoInit(old_value->param_info()));
       param_node->set_default_param(tensor::ConvertToTensorPyOld(new_param));

@@ -534,7 +534,7 @@ struct PyType {
 /// \param[in] obj [py::handle] The python object.
 ///
 /// \return A pointer address of C++ TensorPy.
-COMMON_EXPORT PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj);
+COMMON_EXPORT PyType<TensorPyPtr> *ConvertPyObject2TensorPyType(const py::object obj);
 /// \brief get TensorPy Type.
 ///
 /// \param[in] none.

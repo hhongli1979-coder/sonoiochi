@@ -420,19 +420,19 @@ void RegTensorPy(const py::module *m) {
 
 // add for tensorpy
 static PyObject *TensorPython_get_shape(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::tuple shape_tuple = obj->value.GetPyTupleShape();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::tuple shape_tuple = obj->value->GetPyTupleShape();
   return shape_tuple.release().ptr();  // change to PyObject*
 }
 
 static PyObject *TensorPython_getShape(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  ShapeVector shape_tuple = obj->value.GetShape();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  ShapeVector shape_tuple = obj->value->GetShape();
   return py::cast(shape_tuple).release().ptr();  // change to PyObject*
 }
 
 static int TensorPython_set_shape(PyObject *self, PyObject *list_obj, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   std::vector<int64_t> shape;
   if (!PyList_Check(list_obj)) {
     PyErr_SetString(PyExc_TypeError, "Expected a Python list.");
@@ -455,254 +455,254 @@ static int TensorPython_set_shape(PyObject *self, PyObject *list_obj, void *) {
     shape.push_back(value);
   }
 
-  obj->value.GetBaseTensor()->set_shape(shape);
+  obj->value->GetBaseTensor()->set_shape(shape);
   return 0;
 }
 
 // setter
 static PyObject *TensorPython_get_InitFinish(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  return PyBool_FromLong(obj->value.IsInitFinished() ? 1 : 0);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  return PyBool_FromLong(obj->value->IsInitFinished() ? 1 : 0);
 }
 
 static PyObject *TensorPython_get_ConstArg(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  return py::bool_(obj->value.IsConstArg()).release().ptr();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  return py::bool_(obj->value->IsConstArg()).release().ptr();
 }
 
 static PyObject *TensorPython_get_init(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object init_obj = obj->value.GetInitializer();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object init_obj = obj->value->GetInitializer();
   return init_obj.release().ptr();
 }
 
 static PyObject *TensorPython_get_device(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  std::string deviceString = obj->value.GetDevice();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  std::string deviceString = obj->value->GetDevice();
   return PyUnicode_FromString(deviceString.c_str());
 }
 
 static PyObject *TensorPython_get_ParentTensor(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object parentTensor_obj = obj->value.GetParentTensor();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object parentTensor_obj = obj->value->GetParentTensor();
   return parentTensor_obj.release().ptr();
 }
 
 static PyObject *TensorPython_get_IndexOfParent(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object indexOfParent_obj = obj->value.GetIndexOfParent();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object indexOfParent_obj = obj->value->GetIndexOfParent();
   return indexOfParent_obj.release().ptr();
 }
 
 static PyObject *TensorPython_get_init_flag(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  return PyBool_FromLong(obj->value.GetTensor()->is_init() ? 1 : 0);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  return PyBool_FromLong(obj->value->GetTensor()->is_init() ? 1 : 0);
 }
 
 static PyObject *TensorPython_get_adapter_flag(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  return PyBool_FromLong(obj->value.GetTensor()->is_adapter() ? 1 : 0);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  return PyBool_FromLong(obj->value->GetTensor()->is_adapter() ? 1 : 0);
 }
 
 static PyObject *TensorPython_get_dtype(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  TypePtr type_ptr = obj->value.GetBaseTensor()->Dtype();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  TypePtr type_ptr = obj->value->GetBaseTensor()->Dtype();
   return py::cast(type_ptr).release().ptr();
 }
 
 static PyObject *TensorPython_get_size(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  size_t size = obj->value.GetBaseTensor()->DataSize();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  size_t size = obj->value->GetBaseTensor()->DataSize();
   return PyLong_FromSize_t(size);
 }
 
 static PyObject *TensorPython_get_itemsize(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  size_t itemsize = obj->value.GetBaseTensor()->data().itemsize();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  size_t itemsize = obj->value->GetBaseTensor()->data().itemsize();
   return PyLong_FromSize_t(itemsize);
 }
 
 static PyObject *TensorPython_get_nbytes(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  size_t nbytes = obj->value.GetBaseTensor()->data().nbytes();  // use data().nbytes()
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  size_t nbytes = obj->value->GetBaseTensor()->data().nbytes();  // use data().nbytes()
   return PyLong_FromSize_t(nbytes);
 }
 
 static PyObject *TensorPython_get_strides(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  auto py_strides = TensorPybind::GetPyTupleStrides(*(obj->value.GetTensor()));
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  auto py_strides = TensorPybind::GetPyTupleStrides(*(obj->value->GetTensor()));
   return py_strides.release().ptr();
 }
 
 static PyObject *TensorPython_get_paramInfo(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
 
-  return py::cast(obj->value.GetParamInfo()).release().ptr();
+  return py::cast(obj->value->GetParamInfo()).release().ptr();
 }
 
 static PyObject *TensorPython_get_Virtual(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  return py::bool_(obj->value.IsVirtual()).release().ptr();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  return py::bool_(obj->value->IsVirtual()).release().ptr();
 }
 
 static PyObject *TensorPython_get_SymbolicShape(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object symbolicShape = obj->value.GetSymbolicShape();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object symbolicShape = obj->value->GetSymbolicShape();
   return symbolicShape.release().ptr();
 }
 
 static int TensorPython_set_ConstArg(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   if (!PyBool_Check(value)) {
     PyErr_SetString(PyExc_TypeError, "The init_flag property value must be a boolean.");
     return -1;
   }
-  obj->value.SetConstArg(value == Py_True);
+  obj->value->SetConstArg(value == Py_True);
   return 0;
 }
 
 static int TensorPython_set_init(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   py::object initializer_object = py::reinterpret_borrow<py::object>(value);
   Py_INCREF(value);
-  obj->value.SetInitializer(initializer_object);
+  obj->value->SetInitializer(initializer_object);
   return 0;
 }
 
 static int TensorPython_set_device(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   const char *deviceString = PyUnicode_AsUTF8(value);
-  obj->value.SetDevice(std::string(deviceString));
+  obj->value->SetDevice(std::string(deviceString));
   return 0;
 }
 
 static int TensorPython_set_ParentTensor(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   Py_INCREF(value);
-  obj->value.SetParentTensor(py::reinterpret_borrow<py::object>(value));
+  obj->value->SetParentTensor(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
 
 static int TensorPython_set_IndexOfParent(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   Py_INCREF(value);
-  obj->value.SetIndexOfParent(py::reinterpret_borrow<py::object>(value));
+  obj->value->SetIndexOfParent(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
 
 static int TensorPython_set_init_flag(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   if (!PyBool_Check(value)) {
     PyErr_SetString(PyExc_TypeError, "The init_flag property value must be a boolean.");
     return -1;
   }
-  obj->value.GetTensor()->set_init_flag(value == Py_True);
+  obj->value->GetTensor()->set_init_flag(value == Py_True);
   return 0;
 }
 
 static int TensorPython_set_adapter_flag(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   if (!PyBool_Check(value)) {
     PyErr_SetString(PyExc_TypeError, "The adapter_flag property value must be a boolean.");
     return -1;
   }
-  obj->value.GetTensor()->set_adapter_flag(value == Py_True);
+  obj->value->GetTensor()->set_adapter_flag(value == Py_True);
   return 0;
 }
 
 static int TensorPython_set_paramInfo(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   ParamInfoPtr paramInfo_object = py::cast<ParamInfoPtr>(value);
-  obj->value.SetParamInfo(paramInfo_object);
+  obj->value->SetParamInfo(paramInfo_object);
   return 0;
 }
 
 static int TensorPython_set_dtypeObj(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   TypePtr dtype_object = py::cast<TypePtr>(value);
-  obj->value.SetDtype(dtype_object);
+  obj->value->SetDtype(dtype_object);
   return 0;
 }
 
 static int TensorPython_set_VirtualFlag(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   if (!PyBool_Check(value)) {
     PyErr_SetString(PyExc_TypeError, "The init_flag property value must be a boolean.");
     return -1;
   }
-  obj->value.SetVirtualFlag(value == Py_True);
+  obj->value->SetVirtualFlag(value == Py_True);
   return 0;
 }
 
 static PyObject *TensorPython_get_slice_num_of_persistent_data_(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object sliceNumOfPersistentData = obj->value.GetSliceNumOfPersistentData();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object sliceNumOfPersistentData = obj->value->GetSliceNumOfPersistentData();
   return sliceNumOfPersistentData.release().ptr();
 }
 
 static int TensorPython_set_slice_num_of_persistent_data_(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  obj->value.SetSliceNumOfPersistentData(py::reinterpret_borrow<py::object>(value));
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  obj->value->SetSliceNumOfPersistentData(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
 
 static PyObject *TensorPython_get_slice_shape_of_persistent_data_(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object sliceNumOfPersistentData = obj->value.GetSliceShapeOfPersistentData();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object sliceNumOfPersistentData = obj->value->GetSliceShapeOfPersistentData();
   return sliceNumOfPersistentData.release().ptr();
 }
 
 static int TensorPython_set_slice_shape_of_persistent_data_(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  obj->value.SetSliceShapeOfPersistentData(py::reinterpret_borrow<py::object>(value));
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  obj->value->SetSliceShapeOfPersistentData(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
 
 static PyObject *TensorPython_get_grad(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object sliceNumOfPersistentData = obj->value.GetGrad();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object sliceNumOfPersistentData = obj->value->GetGrad();
   return sliceNumOfPersistentData.release().ptr();
 }
 
 static int TensorPython_set_grad(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  obj->value.SetGrad(py::reinterpret_borrow<py::object>(value));
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  obj->value->SetGrad(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
 
 static PyObject *TensorPython_get_grad_fn(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object sliceNumOfPersistentData = obj->value.GetGradFn();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object sliceNumOfPersistentData = obj->value->GetGradFn();
   return sliceNumOfPersistentData.release().ptr();
 }
 
 static int TensorPython_set_grad_fn(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  obj->value.SetGradFn(py::reinterpret_borrow<py::object>(value));
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  obj->value->SetGradFn(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
 
 static PyObject *TensorPython_get_requires_grad(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object sliceNumOfPersistentData = obj->value.GetRequiresGrad();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object sliceNumOfPersistentData = obj->value->GetRequiresGrad();
   return sliceNumOfPersistentData.release().ptr();
 }
 
 static int TensorPython_set_requires_grad(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  obj->value.SetRequiresGrad(py::reinterpret_borrow<py::object>(value));
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  obj->value->SetRequiresGrad(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
 
 static PyObject *TensorPython_get_retain_grad(PyObject *self, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object sliceNumOfPersistentData = obj->value.GetRetainGrad();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  py::object sliceNumOfPersistentData = obj->value->GetRetainGrad();
   return sliceNumOfPersistentData.release().ptr();
 }
 
 static int TensorPython_set_retain_grad(PyObject *self, PyObject *value, void *) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  obj->value.SetRetainGrad(py::reinterpret_borrow<py::object>(value));
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  obj->value->SetRetainGrad(py::reinterpret_borrow<py::object>(value));
   return 0;
 }
 
@@ -804,17 +804,17 @@ static PyGetSetDef PyTensorPython_getseters[] = {
 };
 
 PyObject *TensorPy_pynew(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  PyType<TensorPy> *self;
+  PyType<TensorPyPtr> *self;
 
   // alloc memory
-  self = (PyType<TensorPy> *)type->tp_alloc(type, 0);
+  self = (PyType<TensorPyPtr> *)type->tp_alloc(type, 0);
   return reinterpret_cast<PyObject *>(self);
 }
 
 static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
-  PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
+  PyType<TensorPyPtr> *self = reinterpret_cast<PyType<TensorPyPtr> *>(obj);
   // parameter need to stop
-  if (self->value.IsInitFinished()) {
+  if (self->value != nullptr) {
     return 0;
   }
   struct TensorInitialization {
@@ -844,13 +844,7 @@ static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
     return -1;
   }
   try {
-    TensorPtr tensor = TensorPyImpl::InitTensor(p);
-    new (&self->value) TensorPy(tensor);
-    self->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
-    self->value.SetConstArg(TensorPyImpl::GetConstArgFromPython(p));
-    self->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
-    self->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
-    self->value.SetInitFinished(true);
+    self->value = TensorPyImpl::InitTensorPy(p);
   } catch (const std::exception &e) {
     PyErr_SetString(PyExc_TypeError, e.what());
     return -1;
@@ -865,24 +859,24 @@ static PyObject *TensorPython_set_paramInfo_(PyObject *, PyObject *args) {
   if (!PyArg_ParseTuple(args, "OO", &self, &value)) {
     return nullptr;
   }
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   Py_INCREF(value);
   ParamInfoPtr paramInfo_object = py::cast<ParamInfoPtr>(value);
-  obj->value.SetParamInfo(paramInfo_object);
+  obj->value->SetParamInfo(paramInfo_object);
   Py_RETURN_NONE;
 }
 
 static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *py_tensor;
+  PyType<TensorPyPtr> *py_tensor;
   pybind11::array np_array;
   if (self == NULL) {
     PyObject *oriTensor;
     if (!PyArg_ParseTuple(args, "O", &oriTensor)) {
       return nullptr;
     }
-    py_tensor = (PyType<TensorPy> *)oriTensor;
+    py_tensor = (PyType<TensorPyPtr> *)oriTensor;
   } else {
-    py_tensor = (PyType<TensorPy> *)self;
+    py_tensor = (PyType<TensorPyPtr> *)self;
   }
   TensorPy &tensorPy = py_tensor->value;
   auto tensor = tensorPy.GetTensor().get();
@@ -907,10 +901,10 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *py_tensor;
+  PyType<TensorPyPtr> *py_tensor;
   bool need_wait;
   if (self != NULL) {
-    py_tensor = (PyType<TensorPy> *)self;
+    py_tensor = (PyType<TensorPyPtr> *)self;
     TensorPy &tensor = py_tensor->value;
     if (!PyArg_ParseTuple(args, "p", &need_wait)) {
       return NULL;
@@ -921,7 +915,7 @@ static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "Op", &oriTensor, &need_wait)) {
       return NULL;
     }
-    py_tensor = (PyType<TensorPy> *)oriTensor;
+    py_tensor = (PyType<TensorPyPtr> *)oriTensor;
     TensorPy &tensor = py_tensor->value;
     tensor.DataSync(need_wait);
   }
@@ -929,8 +923,8 @@ static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_repr(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)self;
-  std::string repr = py_tensor->value.ToStringRepr();
+  PyType<TensorPyPtr> *py_tensor = (PyType<TensorPyPtr> *)self;
+  std::string repr = py_tensor->value->ToStringRepr();
   return PyUnicode_FromString(repr.c_str());
 }
 
@@ -945,12 +939,12 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
   }
   py::array input = py::cast<py::array>(numpy_array);
   TensorPyPtr tensor = TensorPyImpl::MakeTensorOfNumpy(input);
-  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
+  PyType<TensorPyPtr> *result = (PyType<TensorPyPtr> *)TensorPyType->tp_alloc(TensorPyType, 0);
   if (result == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
   }
-  new (&result->value) TensorPy(tensor->GetTensor());
+  result->value = tensor;
   return reinterpret_cast<PyObject *>(result);
 }
 
@@ -1017,8 +1011,8 @@ static PyObject *TensorIndex_is_flattened(PyObject *self, PyObject *args) {
   TensorPtrList tensors;
   for (Py_ssize_t i = 0; i < PyList_Size(tensor_list); i++) {
     PyObject *item = PyList_GetItem(tensor_list, i);
-    PyType<TensorPy> *tensor_py_type = reinterpret_cast<PyType<TensorPy> *>(item);
-    tensors.emplace_back(tensor_py_type->value.GetTensor());
+    PyType<TensorPyPtr> *tensor_py_type = reinterpret_cast<PyType<TensorPyPtr> *>(item);
+    tensors.emplace_back(tensor_py_type->value->GetTensor());
   }
   bool result = Tensor::IsFlattened(tensors);
   return PyBool_FromLong(result);
@@ -1038,18 +1032,18 @@ static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *
   py::array input = py::reinterpret_borrow<py::array>(py_input);
   py::int_ slice_num = py::reinterpret_borrow<py::int_>(py_slice_num);
   TensorPtr tensor = TensorPybind::MakePersistentDataTensorOfNumpy(input, slice_num);
-  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
+  PyType<TensorPyPtr> *result = (PyType<TensorPyPtr> *)TensorPyType->tp_alloc(TensorPyType, 0);
   if (result == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
   }
-  new (&result->value) TensorPy(tensor);
+  result->value = std::make_shared<TensorPy>(tensor);
   return reinterpret_cast<PyObject *>(result);
 }
 
 static PyObject *TensorPython_get_bytes(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  auto tensor = obj->value.GetTensor().get();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  auto tensor = obj->value->GetTensor().get();
   py::bytes bytes = TensorPybind::GetBytes(*tensor);
   return bytes.release().ptr();
 }
@@ -1065,25 +1059,25 @@ static PyObject *TensorPy_convert_bytes_to_tensor(PyObject *self, PyObject *args
   py::tuple dims = py::reinterpret_borrow<py::tuple>(dims_obj);
   TypePtr type_ptr = py::cast<TypePtr>(py::handle(type_ptr_obj));
   TensorPyPtr tensor = TensorPyImpl::ConvertBytesToTensor(bytes, dims, type_ptr);
-  PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
+  PyType<TensorPyPtr> *py_tensor = (PyType<TensorPyPtr> *)TensorPyType->tp_alloc(TensorPyType, 0);
   if (py_tensor == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
   }
-  new (&py_tensor->value) TensorPy(tensor->GetTensor());
+  py_tensor->value = tensor;
   return reinterpret_cast<PyObject *>(py_tensor);
 }
 
 static PyObject *TensorPython_flush_from_cache(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  auto tensor = obj->value.GetTensor().get();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  auto tensor = obj->value->GetTensor().get();
   TensorPybind::FlushFromCache(*tensor);
   Py_RETURN_NONE;
 }
 
 static PyObject *TensorPython_is_persistent_data(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  bool result = obj->value.IsPersistentData();
+  PyType<TensorPyPtr> *obj = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  bool result = obj->value->IsPersistentData();
   return PyBool_FromLong(result);
 }
 
@@ -1093,31 +1087,31 @@ static PyObject *TensorPython_asnumpy_of_slice_persistent_data(PyObject *self, P
   if (!PyArg_ParseTuple(args, "ii", &param_key, &slice_index)) {
     return nullptr;
   }
-  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  auto tensorTmp = tensor->value->GetTensor().get();
   py::array np_array = TensorPybind::AsNumpyOfSlice(*tensorTmp, param_key, slice_index);
   return np_array.release().ptr();
 }
 
 static PyObject *TensorPython_is_init(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
-  bool result = tensor->value.IsInit();
+  PyType<TensorPyPtr> *tensor = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  bool result = tensor->value->IsInit();
   return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_set_initFlag(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
+  PyType<TensorPyPtr> *tensor = reinterpret_cast<PyType<TensorPyPtr> *>(self);
   int flag;
   if (!PyArg_ParseTuple(args, "i", &flag)) {
     return nullptr;
   }
-  tensor->value.SetInitFlag(static_cast<bool>(flag));
+  tensor->value->SetInitFlag(static_cast<bool>(flag));
   Py_RETURN_NONE;
 }
 
 static PyObject *TensorPython_data_dim(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
-  int dim = tensor->value.DataDim();
+  PyType<TensorPyPtr> *tensor = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  int dim = tensor->value->DataDim();
   return PyLong_FromLong(dim);
 }
 
@@ -1126,16 +1120,18 @@ static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
   if (!PyArg_ParseTuple(args, "O", &py_tensor)) {
     return nullptr;
   }
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
   if (PyObject_TypeCheck(py_tensor, TensorPyType)) {
-    PyType<TensorPy> *tensorpy = (PyType<TensorPy> *)(py_tensor);
-    tensor->value.AssignValue(tensorpy->value);
+    PyType<TensorPyPtr> *tensorpy = (PyType<TensorPyPtr> *)(py_tensor);
+    auto tensor = tensor->value->GetTensor();
+    tensorpy->value->GetTensor()->AssignValue(*tensor);
   } else if (py::isinstance<mindspore::tensor::BaseTensor>(py_tensor) || py::isinstance<Tensor>(py_tensor)) {
     Tensor *tensor_data = reinterpret_cast<Tensor *>(py_tensor);
-    tensor->value.GetTensor()->AssignValue(*tensor_data);
+    tensor->value->GetTensor()->AssignValue(*tensor_data);
   } else {
-    PyType<TensorPy> *tensorpy = (PyType<TensorPy> *)(py_tensor);
-    tensor->value.AssignValue(tensorpy->value);
+    PyType<TensorPyPtr> *tensorpy = (PyType<TensorPyPtr> *)(py_tensor);
+    auto tensor = tensor->value->GetTensor();
+    tensorpy->value->GetTensor()->AssignValue(*tensor);
   }
   Py_INCREF(self);
   return self;
@@ -1148,8 +1144,8 @@ static PyObject *TensorPython_set_dtype(PyObject *self, PyObject *args) {
     return nullptr;
   }
   TypePtr type_ptr = py::cast<TypePtr>(py::handle(py_type));
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  TypePtr result = tensor->value.SetDtype(type_ptr);
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  TypePtr result = tensor->value->SetDtype(type_ptr);
 
   return py::cast(result).release().ptr();
 }
@@ -1159,14 +1155,14 @@ static PyObject *TensorPython_offload(PyObject *self, PyObject *args) {
   if (!PyArg_ParseTuple(args, "s", &file_path)) {
     return nullptr;
   }
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  bool success = tensor->value.Offload(file_path);
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  bool success = tensor->value->Offload(file_path);
   return PyBool_FromLong(success);
 }
 
 static PyObject *TensorPython_get_offload_file_path(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  const std::string &file_path = tensor->value.GetOffloadFilePath();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  const std::string &file_path = tensor->value->GetOffloadFilePath();
   return PyUnicode_FromString(file_path.c_str());
 }
 
@@ -1176,35 +1172,35 @@ static PyObject *TensorPython_move_to(PyObject *self, PyObject *args) {
   if (!PyArg_ParseTuple(args, "si", &to, &blocking)) {
     return nullptr;
   }
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  auto tensorTmp = tensor->value->GetTensor().get();
   TensorPtr result = TensorPybind::MoveTo(*tensorTmp, std::string(to), blocking);
   TensorPyPtr tmpTensor = std::make_shared<TensorPy>(result);
-  PyType<TensorPy> *resultTensor = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
-  new (&resultTensor->value) TensorPy(tmpTensor->GetTensor());
+  PyType<TensorPyPtr> *resultTensor = (PyType<TensorPyPtr> *)TensorPyType->tp_alloc(TensorPyType, 0);
+  resultTensor->value = tmpTensor;
   return reinterpret_cast<PyObject *>(resultTensor);
 }
 
 static PyObject *TensorPy_set_user_data(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
   const char *key;
   PyObject *value_obj;
   if (!PyArg_ParseTuple(args, "sO", &key, &value_obj)) {
     return nullptr;
   }
   Py_INCREF(value_obj);
-  TensorPybind::SetUserData(*(tensor->value.GetTensor().get()), py::str(key),
+  TensorPybind::SetUserData(*(tensor->value->GetTensor().get()), py::str(key),
                             py::reinterpret_borrow<py::object>(value_obj));
   Py_RETURN_NONE;
 }
 
 static PyObject *TensorPy_get_user_data(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
   const char *key;
   if (!PyArg_ParseTuple(args, "s", &key)) {
     return nullptr;
   }
-  py::object result = TensorPybind::GetUserData(*(tensor->value.GetTensor().get()), py::str(key));
+  py::object result = TensorPybind::GetUserData(*(tensor->value->GetTensor().get()), py::str(key));
   return result.release().ptr();
 }
 
@@ -1213,30 +1209,30 @@ static PyObject *TensorPython_set_cast_dtype(PyObject *self, PyObject *args, PyO
   if (!PyArg_ParseTuple(args, "|O", &dtype_obj)) {
     return nullptr;
   }
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
   TypePtr dtype = nullptr;
   if (dtype_obj != nullptr) {
     dtype = py::cast<TypePtr>(py::handle(dtype_obj));
   }
-  tensor->value.SetCastDtype(dtype);
+  tensor->value->SetCastDtype(dtype);
   Py_RETURN_NONE;
 }
 
 static PyObject *TensorPython_execute_lazy_task(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = reinterpret_cast<PyType<TensorPy> *>(self);
-  tensor->value.ExecuteLazyTask();
+  PyType<TensorPyPtr> *tensor = reinterpret_cast<PyType<TensorPyPtr> *>(self);
+  tensor->value->ExecuteLazyTask();
   Py_RETURN_NONE;
 }
 
 static PyObject *TensorPython_is_contiguous(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  bool result = tensor->value.IsContiguous();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  bool result = tensor->value->IsContiguous();
   return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_get_stride(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  std::vector<int64_t> stride = tensor->value.GetStride();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  std::vector<int64_t> stride = tensor->value->GetStride();
   PyObject *py_stride = PyList_New(stride.size());
   for (size_t i = 0; i < stride.size(); ++i) {
     PyList_SetItem(py_stride, i, PyLong_FromLongLong(stride[i]));
@@ -1246,8 +1242,8 @@ static PyObject *TensorPython_get_stride(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_get_storage_offset(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  int64_t offset = tensor->value.GetStorageOffset();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  int64_t offset = tensor->value->GetStorageOffset();
   return PyLong_FromLongLong(offset);
 }
 
@@ -1257,9 +1253,9 @@ static PyObject *RegisterTensorBackwardHook(PyObject *self, PyObject *args) {
   if (!PyArg_ParseTuple(args, "OO", &tensor_obj, &hook_func)) {
     return nullptr;
   }
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)tensor_obj;
   py::function hook = py::cast<py::function>(hook_func);
-  uint64_t hook_id = pynative::HookAdapter::RegisterTensorBackwardHook(*(tensor->value.GetTensor().get()), hook);
+  uint64_t hook_id = pynative::HookAdapter::RegisterTensorBackwardHook(*(tensor->value->GetTensor().get()), hook);
   return PyLong_FromUnsignedLongLong(hook_id);
 }
 
@@ -1273,14 +1269,14 @@ static PyObject *RemoveTensorBackwardHook(PyObject *self, PyObject *args) {
 }
 
 static PyObject *TensorPython_ToString(PyObject *self, PyObject *) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  std::string result = tensor->value.ToString();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  std::string result = tensor->value->ToString();
   return PyUnicode_FromString(result.c_str());
 }
 
 static PyObject *TensorPython_SetOffload(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  auto tensorTmp = tensor->value->GetTensor().get();
   bool release;
   if (!PyArg_ParseTuple(args, "p", &release)) {
     return NULL;
@@ -1303,8 +1299,8 @@ static PyObject *TensorPython_set_device_address(PyObject *self, PyObject *args)
     shape.push_back(PyLong_AsLong(item));
   }
   TypePtr type_ptr = py::cast<TypePtr>(py::handle(type_ptr_obj));
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  auto tensorTmp = tensor->value->GetTensor().get();
   TensorPybind::SetDeviceAddress(*tensorTmp, addr, shape, type_ptr);
 
   Py_RETURN_NONE;
@@ -1377,12 +1373,12 @@ static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, 
   }
 
   TensorPtrList tensors;
-  std::vector<TensorPy> tensorpys;
+  std::vector<TensorPyPtr> tensorpys;
   Py_ssize_t len = PyList_Size(py_tensor_list);
   for (Py_ssize_t i = 0; i < len; ++i) {
     PyObject *item = PyList_GetItem(py_tensor_list, i);
-    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
-    tensors.push_back(tensor->value.GetTensor());
+    PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)item;
+    tensors.push_back(tensor->value->GetTensor());
     tensorpys.push_back(tensor->value);
   }
   TensorPtrList out_tensors = Tensor::GetFlattenedTensors(tensors);
@@ -1425,12 +1421,12 @@ static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyO
     fusion_size = (size_t)PyLong_AsUnsignedLongLong(fusion_size_ori);
   }
   TensorPtrList tensors;
-  std::vector<TensorPy> tensorpys;
+  std::vector<TensorPyPtr> tensorpys;
   Py_ssize_t len = PyList_Size(py_tensor_list);
   for (Py_ssize_t i = 0; i < len; ++i) {
     PyObject *item = PyList_GetItem(py_tensor_list, i);
-    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
-    tensors.push_back(tensor->value.GetTensor());
+    PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)item;
+    tensors.push_back(tensor->value->GetTensor());
     tensorpys.push_back(tensor->value);
   }
   TensorPtrList out_tensors = Tensor::FlattenTensors(tensors, fusion_size);
@@ -1438,17 +1434,17 @@ static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyO
   int index = 0;
   for (auto &tensor : out_tensors) {
     TensorPyPtr tmpTensor = std::make_shared<TensorPy>(tensor);
-    PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
-    new (&result->value) TensorPy(tmpTensor->GetTensor());
+    PyType<TensorPyPtr> *result = (PyType<TensorPyPtr> *)TensorPyType->tp_alloc(TensorPyType, 0);
+    result->value = tmpTensor;
     PyObject *outTensor = reinterpret_cast<PyObject *>(result);
     for (Py_ssize_t i = 0; i < len; ++i) {
       PyObject *item = PyList_GetItem(py_tensor_list, i);
-      PyType<TensorPy> *tensorPython = (PyType<TensorPy> *)item;
-      auto flatten = Tensor::GetFlattenedTensor(tensorPython->value.GetTensor());
+      PyType<TensorPyPtr> *tensorPython = (PyType<TensorPyPtr> *)item;
+      auto flatten = Tensor::GetFlattenedTensor(tensorPython->value->GetTensor());
       if (tensor == flatten) {
         // need to store falttened python tensor
         Py_INCREF(outTensor);
-        tensorPython->value.SetFlattenTensor(outTensor);
+        tensorPython->value->SetFlattenTensor(outTensor);
       }
     }
     PyList_SetItem(resultList, index++, outTensor);
@@ -1467,16 +1463,16 @@ static PyObject *TensorPython_GetFusionSize(PyObject *self, PyObject *args, PyOb
   Py_ssize_t len = PyList_Size(py_tensor_list);
   for (Py_ssize_t i = 0; i < len; ++i) {
     PyObject *item = PyList_GetItem(py_tensor_list, i);
-    PyType<TensorPy> *tensor = (PyType<TensorPy> *)item;
-    tensorpys.push_back(tensor->value.GetTensor());
+    PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)item;
+    tensorpys.push_back(tensor->value->GetTensor());
   }
   size_t out = Tensor::GetFusionSize(tensorpys);
   return PyLong_FromSize_t(out);
 }
 
 static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObject *kwargs) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  auto tensorTmp = tensor->value->GetTensor().get();
   py::object result;
   try {
     result = TensorPybind::Item(*tensorTmp);
@@ -1499,36 +1495,36 @@ static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObjec
 }
 
 static PyObject *TensorPython_ToList(PyObject *self, PyObject *args) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  auto tensorTmp = tensor->value->GetTensor().get();
   py::object result = TensorPybind::ToList(*tensorTmp);
   return result.release().ptr();
 }
 
 static PyObject *TensorPython_HasAutoGrad(PyObject *self, PyObject *args, PyObject *kwargs) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  bool result = tensor->value.HasAutoGrad();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  bool result = tensor->value->HasAutoGrad();
   return PyBool_FromLong(result);
 }
 
 static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject *kwargs) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  auto tensorTmp = tensor->value->GetTensor().get();
   py::list result = pynative::HookAdapter::GetHooks(*tensorTmp);
   return result.release().ptr();
 }
 
 static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObject *kwargs) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  auto tensorTmp = tensor->value->GetTensor().get();
   uintptr_t dataPtr = TensorPybind::DataPtr(*tensorTmp);
   Py_INCREF(dataPtr);
   return reinterpret_cast<PyObject *>(dataPtr);
 }
 
 static PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyObject *kwargs) {
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  bool result = tensor->value.NeedContiguous();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
+  bool result = tensor->value->NeedContiguous();
   return PyBool_FromLong(result);
 }
 
@@ -1542,8 +1538,8 @@ static PyObject *TensorPython_getstate(PyObject *self, PyObject *args) {
     }
   }
 
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)state;
-  auto tensorTmp = tensor->value.GetTensor().get();
+  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)state;
+  auto tensorTmp = tensor->value->GetTensor().get();
   py::array numpy_array = TensorPybind::SyncAsNumpy(*tensorTmp);
 
   if (numpy_array == NULL) {
@@ -1566,18 +1562,12 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
   py::tuple t = py::reinterpret_borrow<py::tuple>(state);
   py::dict p;
   p["input_data"] = t[0].cast<py::array>();
-  PyType<TensorPy> *resultTensor = (PyType<TensorPy> *)tensor;
+  PyType<TensorPyPtr> *resultTensor = (PyType<TensorPyPtr> *)tensor;
   if (resultTensor == nullptr) {
     PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
     return nullptr;
   }
-  TensorPtr tensorPy = TensorPyImpl::InitTensor(p);
-  new (&resultTensor->value) TensorPy(tensorPy);
-  resultTensor->value.SetInitializer(TensorPyImpl::GetInitializerFromPython(p));
-  resultTensor->value.SetConstArg(TensorPyImpl::GetConstArgFromPython(p));
-  resultTensor->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
-  resultTensor->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
-  resultTensor->value.SetInitFinished(true);
+  resultTensor->value = TensorPyImpl::InitTensorPy(p);
   Py_INCREF(resultTensor);
   return reinterpret_cast<PyObject *>(resultTensor);
 }
@@ -1850,9 +1840,9 @@ static PyMethodDef Tensor_methods[] = {
   {NULL, NULL, 0, NULL}};
 
 static void TensorPy_pydealloc(PyObject *obj) {
-  PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
-  if (self->value.GetTensor() != NULL) {
-    self->value.~TensorPy();
+  PyType<TensorPyPtr> *self = reinterpret_cast<PyType<TensorPyPtr> *>(obj);
+  if (self->value->GetTensor() != NULL) {
+    self->value->~TensorPy();
   }
   // release Python self
   Py_TYPE(obj)->tp_free(obj);
@@ -1890,7 +1880,7 @@ void RegPyTensor(py::module *m) {
   heap_type->ht_qualname = qualname.release();
   TensorPyType = &heap_type->ht_type;
   TensorPyType->tp_name = type_name;
-  TensorPyType->tp_basicsize = sizeof(PyType<TensorPy>);
+  TensorPyType->tp_basicsize = sizeof(PyType<TensorPyPtr>);
   TensorPyType->tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE | Py_TPFLAGS_HEAPTYPE;
   TensorPyType->tp_new = TensorPy_pynew;
   TensorPyType->tp_init = TensorPy_pyinit;

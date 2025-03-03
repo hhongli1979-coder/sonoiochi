@@ -203,10 +203,8 @@ py::object TensorToPyData(const tensor::BaseTensorPtr &tensor, const AbstractBas
   PyObject *tmp = tensor::TensorPythonInit(tensorpy);
   // use steal to transfer the lifetime to Python
   py::object tensorpyObject = py::reinterpret_steal<py::object>(tmp);
-  py::tuple v(1);
-  v[0] = tensorpyObject;
-  v[0] = SetAdaptedAttrToTensor(v[0], abs);
-  return v[0];
+  tensorpyObject = SetAdaptedAttrToTensor(tensorpyObject, abs);
+  return tensorpyObject;
 }
 
 py::object TensorPyToPyData(const tensor::TensorPyPtr &tensorpy, const AbstractBasePtr &abs) {
@@ -215,9 +213,11 @@ py::object TensorPyToPyData(const tensor::TensorPyPtr &tensorpy, const AbstractB
   if (!py::isinstance<py::none>(scalar_obj)) {
     return scalar_obj;
   }
-  auto py_tensorpy = tensor::GetPythonTensor().attr("Tensor")(tensorpy);
-  py_tensorpy = SetAdaptedAttrToTensor(py_tensorpy, abs);
-  return py_tensorpy;
+  PyObject *tmp = tensor::TensorPythonInit(tensorpy);
+  // use steal to transfer the lifetime to Python
+  py::object tensorpyObject = py::reinterpret_steal<py::object>(tmp);
+  tensorpyObject = SetAdaptedAttrToTensor(tensorpyObject, abs);
+  return tensorpyObject;
 }
 
 py::object ScalarPtrToPyData(const ScalarPtr &value) {
