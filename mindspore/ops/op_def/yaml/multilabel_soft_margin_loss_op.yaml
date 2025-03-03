@@ -1,0 +1,24 @@
+#operator multilabel_soft_margin_loss
+multilabel_soft_margin_loss:
+  args:
+    input:
+      dtype: tensor
+    target:
+      dtype: tensor
+    weight:
+      dtype: tensor
+      default: None
+    reduction:
+      dtype: int
+      default: "'mean'"
+      arg_handler: str_to_enum
+  returns:
+    output:
+      dtype: tensor
+  function:
+    name: multilabel_soft_margin_loss
+  class:
+    name: MultiLabelSoftMarginLoss
+  dispatch:
+    enable: True
+    Ascend: MultiLabelSoftMarginLossAscend

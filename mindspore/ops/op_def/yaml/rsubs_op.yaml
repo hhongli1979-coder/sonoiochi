@@ -1,0 +1,17 @@
+#operator rsubs
+rsubs:
+  args:
+    input:
+      dtype: tensor
+    other:
+      dtype: number
+    alpha:
+      dtype: number
+      default: 1
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Rsubs
+  dispatch:
+    enable: True

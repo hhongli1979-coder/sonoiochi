@@ -86,7 +86,7 @@ from mindspore.nn.layer import PReLUExt as PReLU
 # 26
 
 # 27
-
+from mindspore.ops.auto_generate import multilabel_soft_margin_loss
 # 28
 
 # 29
@@ -1038,6 +1038,37 @@ class KLDivLoss(Cell):
         return kl_div_ext(input, target, self.reduction, self.log_target)
 
 
+class MultiLabelSoftMarginLoss(Cell):
+    r"""
+    Computes the multi-label soft-margin loss.
+    Refer to :func:`mindspore.mint.nn.functional.multilabel_soft_margin_loss` for more details.
+   
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Supported Platforms:
+        ``Ascend``
+    
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import Tensor
+        >>> import numpy as np
+        >>> x = Tensor(np.array([[0.1, 0.2, 0.3], [0.2, 0.3, 0.4]]), dtype=ms.float32)
+        >>> y = Tensor(np.array([[0, 0, 1], [0, 1, 0]]), dtype=ms.float32)
+        >>> loss_func = mint.nn.MultiLabelSoftMarginLoss()
+        >>> output = loss_func(x, y)
+        >>> print(output)
+        0.32685043
+    """
+    def __init__(self, weight=None, reduction='mean'):
+        super(MultiLabelSoftMarginLoss, self).__init__()
+        self.weight = weight
+        self.reduction = reduction
+
+    def construct(self, input, target):
+        return multilabel_soft_margin_loss(input, target, self.weight, self.reduction)
+
+
 class UpsamplingNearest2d(Cell):
     r"""
     Performs nearest neighbor upsampling operation.
@@ -1270,7 +1301,7 @@ __all__ = [
     # 26
 
     # 27
-
+    'MultiLabelSoftMarginLoss',
     # 28
 
     # 29
