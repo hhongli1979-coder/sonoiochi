@@ -453,7 +453,7 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
     graph_compile_type_[graph_id] = compile_type;
 
     // Clear the temp members.
-    graph_id_to_device_context_.clear();
+    graph_ids_.clear();
     func_graph_to_kernel_graph_ids_.clear();
     control_nodes_.clear();
 
