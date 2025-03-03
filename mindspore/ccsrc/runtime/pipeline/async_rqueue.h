@@ -49,8 +49,8 @@ enum kThreadWaitLevel : int {
 // Create a new thread to execute the tasks in the queue sequentially.
 class BACKEND_EXPORT AsyncRQueue {
  public:
-  explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level)
-      : name_(std::move(name)), wait_level_(wait_level) {}
+  explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level, bool enable)
+      : name_(std::move(name)), wait_level_(wait_level), enable_(enable) {}
   virtual ~AsyncRQueue();
 
   // Add task to the end of the queue.
@@ -94,6 +94,7 @@ class BACKEND_EXPORT AsyncRQueue {
  private:
   void ClearTaskWithException();
 
+  bool enable_;
   RingQueue<AsyncTaskPtr, kQueueCapacity> tasks_queue_;
 };
 }  // namespace runtime

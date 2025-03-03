@@ -20,17 +20,33 @@
 
 namespace mindspore {
 namespace runtime {
+namespace {
+constexpr auto kFrontendQueueDisable = "MS_PYNATIVE_FRONTEND_QUEUE_DISABLE";
+constexpr auto kBackendQueueDisable = "MS_PYNATIVE_BACKEND_QUEUE_DISABLE";
+constexpr auto kBpropQueueDisable = "MS_PYNATIVE_BPROP_QUEUE_DISABLE";
+constexpr auto kLaunchQueueDisable = "MS_PYNATIVE_LAUNCH_QUEUE_DISABLE";
+bool AsyncQueueEnable(const std::string &env_str) {
+  auto disable = common::GetEnv(env_str);
+  return disable.empty() || disable != "1";
+}
+}  // namespace
+
 Pipeline &Pipeline::Get() {
   static Pipeline instance;
   return instance;
 }
 
 Pipeline::Pipeline()
-    : frontend_stage_(std::make_unique<AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
-      bprop_stage_(std::make_unique<AsyncRQueue>("bprop_queue", kThreadWaitLevel::kLevelGrad)),
-      backend_stage_(std::make_unique<AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend)),
-      launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice)),
-      stress_detect_(std::make_unique<AsyncRQueue>("stress_detect_queue", kThreadWaitLevel::kLevelStressDetect)) {}
+    : frontend_stage_(std::make_unique<AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend,
+                                                    AsyncQueueEnable(kFrontendQueueDisable))),
+      bprop_stage_(std::make_unique<AsyncRQueue>("bprop_queue", kThreadWaitLevel::kLevelGrad,
+                                                 AsyncQueueEnable(kBpropQueueDisable))),
+      backend_stage_(std::make_unique<AsyncRQueue>("backend_queue", kThreadWaitLevel::kLevelBackend,
+                                                   AsyncQueueEnable(kBackendQueueDisable))),
+      launch_stage_(std::make_unique<AsyncRQueue>("launch_queue", kThreadWaitLevel::kLevelDevice,
+                                                  AsyncQueueEnable(kLaunchQueueDisable))),
+      stress_detect_(std::make_unique<AsyncRQueue>("stress_detect_queue", kThreadWaitLevel::kLevelStressDetect,
+                                                   AsyncQueueEnable(kLaunchQueueDisable))) {}
 
 void Pipeline::WaitAll() {
   GilReleaseWithCheck gil_release;

@@ -103,6 +103,10 @@ void AsyncRQueue::WorkerLoop() {
 }
 
 void AsyncRQueue::Push(const AsyncTaskPtr &task) {
+  if (!enable_) {
+    task->Run();
+    return;
+  }
   if (worker_ == nullptr) {
     worker_ = std::make_unique<std::thread>(&AsyncRQueue::WorkerLoop, this);
   }
