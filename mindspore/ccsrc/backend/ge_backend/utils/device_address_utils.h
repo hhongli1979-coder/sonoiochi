@@ -25,6 +25,7 @@
 #include "mindapi/base/type_traits.h"
 #include "utils/device_type.h"
 #include "include/backend/device_address.h"
+#include "include/backend/kernel_graph.h"
 
 namespace mindspore {
 namespace runtime {
