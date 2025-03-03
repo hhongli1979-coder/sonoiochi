@@ -572,7 +572,7 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
   device_address->DeviceSynchronizerInit();
 }
 
-void DeviceAddressUtils::IsContiguousTensor(const tensor::BaseTensorPtr &tensor) {
+bool DeviceAddressUtils::IsContiguousTensor(const tensor::BaseTensorPtr &tensor) {
   if (tensor == nullptr || tensor->storage_info() == nullptr) {
     MS_LOG(ERROR) << "It is a contiguous tensor, tensor: " << tensor;
     return true;
