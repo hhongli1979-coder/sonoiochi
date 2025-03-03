@@ -203,7 +203,6 @@ void InternalKernelMod::GetOrGenerateTiling(const std::vector<KernelTensor *> &i
       }
       MS_LOG(INFO) << "The tiling memory pool is full, comb out not used items: " << erased_items.size();
     }
-    (void)InternalTilingCache::GetInstance().Insert(key, tiling_info_ptr);
     last_item_ = tiling_info_ptr;
   } else {
     internal_op_->SetTilingInfo(tiling_cache_item->tiling_info_);
