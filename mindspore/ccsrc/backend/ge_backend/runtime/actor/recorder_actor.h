@@ -23,7 +23,6 @@
 #include "backend/ge_backend/runtime/actor/actor_common.h"
 #include "backend/ge_backend/runtime/device_tensor_store.h"
 #include "debug/profiler/profiling.h"
-#include "include/backend/debug/profiler/profiling.h"
 #include "kernel/kernel.h"
 
 namespace mindspore {
