@@ -35,7 +35,7 @@ from mindspore import ops
 from mindspore.ops.primitive import _primexpr
 from mindspore import _checkparam as validator
 from mindspore.ops.auto_generate.gen_ops_prim import select_ext_view_op, slice_ext_view_op, expand_dims_view_op, \
-    inplace_copy_op, index_op, inplace_index_put_op
+    inplace_copy_op, index_op, inplace_index_put_op, expand_dims_op
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
@@ -165,7 +165,7 @@ def data_update_by_ops(transfer_type, arg, data, new_index, origin_data, value=N
     elif transfer_type == ValueTransferType.kGather:
         data = F.gather(data, new_index, 0)
     elif transfer_type == ValueTransferType.kExpandDims:
-        data = F.expand_dims(data, 0)
+        data = expand_dims_op(data, 0)
     elif transfer_type == ValueTransferType.kUnsqueeze:
         data = F.unsqueeze(data, arg)
     elif transfer_type == ValueTransferType.kStrideSlice:
@@ -189,7 +189,7 @@ def value_update(transfer_types, args, data, value):
             value = _generate_updates_from_sequence(
                 data, index, value, op_type)
         elif transfer_type == ValueTransferType.kExpandDims:
-            value = F.expand_dims(value, arg)
+            value = expand_dims_op(value, arg)
         elif transfer_type == ValueTransferType.kBroadCast:
             value = _broadcast(arg, value.astype(F.dtype(data)))
         elif transfer_type == ValueTransferType.kCast:
@@ -730,7 +730,7 @@ def _expand_data_dims(data, tuple_index):
             tuple_index_new += (index,)
 
     for dim in expand_positions:
-        data = F.expand_dims(data, dim)
+        data = expand_dims_op(data, dim)
 
     return data, tuple_index_new
 
@@ -816,7 +816,7 @@ def _tensor_index_by_bool(data, bool_value):
     const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
     output = data
     if bool_value:
-        output = F.expand_dims(data, 0)
+        output = expand_dims_op(data, 0)
     elif not F.is_sequence_value_unknown(F.shape(data)):
         return const_utils.raise_index_error("When tensor is indexed by a bool object, the value only support 'True'.")
     return output
@@ -1170,7 +1170,7 @@ def tensor_setitem_by_ellipsis(self, index, value):
 def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     """Set a tensor item by an int tensor with a tensor."""
     if F.rank(index) == 0:
-        index = F.expand_dims(index, -1)
+        index = expand_dims_op(index, -1)
 
     data_shape = F.shape(data)
     updates_shape = index.shape + data_shape[1:]
@@ -1178,7 +1178,7 @@ def _tensor_setitem_by_int_tensor_with_tensor(data, index, value):
     updates = ops.broadcast_to(value, updates_shape)
     first_val = data_shape[0]
     index = F.select(index < 0, index + first_val, index)
-    index = F.expand_dims(index, -1)
+    index = expand_dims_op(index, -1)
     if is_parameter(data):
         F.scatter_nd_update(data, index, updates)
         return data
