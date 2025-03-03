@@ -323,6 +323,12 @@ void AcmeKernelMod::UpdateAddr(const std::vector<KernelTensor *> &inputs, const 
 
 bool AcmeKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                            const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  for (auto iter = inputs.begin(); iter != inputs.end(); ++iter) {
+    if (kernel_name_ == "ReshapeAndCache") {
+      MS_LOG(ERROR) << "InternalKernelMod::Launch, ReshapeAndCache, para address is " << (*iter)->device_ptr()
+                    << "para shape is " << (*iter)->GetShapeVector();
+    }
+  }
   UpdateAddr(inputs, outputs, workspace);
   acme::AcmeStatus status =
     acme_op_->Launch(acme_inputs_addr_, acme_outputs_addr_, acme_wss_addr_, stream_ptr, fullname_);
