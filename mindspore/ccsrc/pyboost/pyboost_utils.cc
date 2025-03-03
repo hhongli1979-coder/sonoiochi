@@ -18,8 +18,8 @@
 #include <algorithm>
 #include <utility>
 #include <unordered_map>
-#include "kernel/common_utils.h"
-#include "kernel/kernel_mod_cache.h"
+#include "common/common_utils.h"
+#include "common/kernel_mod_cache.h"
 #include "mindapi/base/type_id.h"
 #include "runtime/device/device_address_utils.h"
 #include "ops/ops_frontend_func_impl.h"
@@ -32,6 +32,7 @@
 #include "mindspore/ccsrc/pyboost/auto_generate/cast.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "runtime/runtime_conf/runtime_conf.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore {
 namespace kernel {

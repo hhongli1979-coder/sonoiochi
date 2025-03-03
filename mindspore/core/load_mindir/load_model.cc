@@ -47,6 +47,9 @@
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "utils/ms_context.h"
 #include "ops/scalar_graph_holder.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 
 using std::string;
 using std::vector;

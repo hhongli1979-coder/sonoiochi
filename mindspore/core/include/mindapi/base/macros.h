@@ -49,6 +49,8 @@
 #define OPS_VAR_DEF(type, name, value) OPS_API inline const type name = value;
 #endif
 
+#define AUTOGEN_PRIM_DEF(type, name, value) inline const type name = value;
+
 #if (defined(_WIN32) || defined(__WIN32__) || defined(WIN32) || defined(__CYGWIN__))
 #ifdef PYBOOST_DLL
 #define PYBOOST_API __declspec(dllexport)

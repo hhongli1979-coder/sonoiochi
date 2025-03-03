@@ -24,6 +24,7 @@
 #include "ops_utils/op_utils.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/pynative/common_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 namespace pynative {

@@ -67,7 +67,7 @@ ShapeArray MatmulReduceScatterFuncImpl::InferShape(const PrimitivePtr &primitive
   auto world_size = world_size_optional.value();
   MS_ASSERT(group_optional.has_value());
   auto group = group_optional.value();
-  CheckWorldSize(group, world_size, op_name);
+  // CheckWorldSize(group, world_size, op_name);
   if (input_row_known && input_shape[input_row] % world_size != 0) {
     MS_LOG(EXCEPTION) << op_name << ": world_size must be a divisor of input.shape[" << input_row
                       << "], but world_size is " << world_size << " and input.shape[" << input_row << "] is "

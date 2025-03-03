@@ -21,6 +21,7 @@
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
 #include "abstract/abstract_function.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 
 namespace mindspore {
 namespace abstract {

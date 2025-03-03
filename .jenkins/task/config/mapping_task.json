@@ -120,7 +120,8 @@
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ccsrc/pyboost",
-      "mindspore/ops/kernel/common/pyboost",
+      "mindspore/ops/kernel/common",
+      "mindspore/ops/kernel/include",
       "mindspore/ops/kernel/functions",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
@@ -145,6 +146,7 @@
   },
   "Compile_Lite_Windows_AVX": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       "build.bat",
       ".gitignore",
       "mindspore/core/mindrt/CMakeLists.txt",
@@ -285,7 +287,8 @@
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ccsrc/pyboost",
-      "mindspore/ops/kernel/common/pyboost",
+      "mindspore/ops/kernel/common",
+      "mindspore/ops/kernel/include",
       "mindspore/ops/kernel/functions",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
@@ -365,7 +368,6 @@
       "mindspore/ccsrc/plugin/device/ascend/hal/hccl_adapter",
       "mindspore/ccsrc/plugin/device/ascend/hal/profiler",
       "mindspore/ccsrc/plugin/device/ascend/hal/special",
-      "mindspore/ccsrc/plugin/device/ascend/acl_ir",
       "mindspore/ccsrc/plugin/device/ascend/kernel/acl",
       "mindspore/ccsrc/plugin/device/ascend/kernel/akg",
       "mindspore/ccsrc/plugin/device/ascend/kernel/dvm",
@@ -378,6 +380,7 @@
       "mindspore/ccsrc/plugin/device/ascend/kernel/rts",
       "mindspore/ccsrc/plugin/device/ascend/llm_boost",
       "mindspore/ccsrc/plugin/device/ascend/optimizer",
+      "mindspore/ccsrc/plugin/device/ascend/acl_ir",
       "mindspore/ccsrc/plugin/device/cpu/hal/device",
       "mindspore/ccsrc/plugin/device/cpu/hal/hardware",
       "mindspore/ccsrc/plugin/device/cpu/hal/profiler",
@@ -396,7 +399,6 @@
       "mindspore/ccsrc/transform/express_ir",
       "mindspore/ccsrc/backend/ge_backend",
       "mindspore/ccsrc/plugin/res_manager/ascend/",
-      "mindspore/ccsrc/transform/acl_ir",
       "mindspore/ccsrc/transform/graph_ir",
       "mindspore/ccsrc/utils",
       "mindspore/core/include",
@@ -420,7 +422,8 @@
       "mindspore/ops/kernel/CMakeLists.txt",
       "mindspore/ops/kernel/ascend",
       "mindspore/ccsrc/pyboost",
-      "mindspore/ops/kernel/common/pyboost",
+      "mindspore/ops/kernel/common",
+      "mindspore/ops/kernel/include",
       "mindspore/ops/kernel/functions",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
@@ -535,7 +538,8 @@
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ccsrc/pyboost",
-      "mindspore/ops/kernel/common/pyboost",
+      "mindspore/ops/kernel/common",
+      "mindspore/ops/kernel/include",
       "mindspore/ops/kernel/functions",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/kernel/gpu",
@@ -646,10 +650,11 @@
       "mindspore/ops/cmake/ops_host.cmake",
       "mindspore/ops/CMakeLists.txt",
       "mindspore/ops/kernel/CMakeLists.txt",
+      "mindspore/ops/kernel/common",
+      "mindspore/ops/kernel/include",
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ccsrc/pyboost",
-      "mindspore/ops/kernel/common/pyboost",
       "mindspore/ops/kernel/functions",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/kernel/gpu",
@@ -751,7 +756,8 @@
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ccsrc/pyboost",
-      "mindspore/ops/kernel/common/pyboost",
+      "mindspore/ops/kernel/common",
+      "mindspore/ops/kernel/include",
       "mindspore/ops/kernel/functions",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
@@ -868,7 +874,8 @@
       "mindspore/ops/grad",
       "mindspore/ops/infer",
       "mindspore/ccsrc/pyboost",
-      "mindspore/ops/kernel/common/pyboost",
+      "mindspore/ops/kernel/common",
+      "mindspore/ops/kernel/include",
       "mindspore/ops/kernel/functions",
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
@@ -902,6 +909,7 @@
   },
   "Compile_Lite_X86_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       "graphengine",
       ".gitignore",
       "cmake",
@@ -999,6 +1007,7 @@
   },
   "Compile_Lite_ARM64_CLOUD_FUSION_TRITON": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       "graphengine",
       ".gitignore",
       "cmake",
@@ -1092,6 +1101,7 @@
   },
   "Compile_Lite_Java": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1128,6 +1138,7 @@
   },
   "Compile_Lite_ARM64": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1174,6 +1185,7 @@
   },
   "Compile_Lite_ARM64_SD3403": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1206,6 +1218,7 @@
   },
   "Compile_Lite_ARM64_CROP": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1244,6 +1257,7 @@
   },
   "Compile_Lite_ARM64_Linux": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1307,6 +1321,7 @@
   },
   "Compile_Lite_X86": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1399,6 +1414,7 @@
   },
   "Compile_Lite_X86_SSE": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1445,6 +1461,7 @@
   },
   "Compile_Lite_X86_AVX": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1524,6 +1541,7 @@
   },
   "Compile_Lite_X86_AVX512": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1567,6 +1585,7 @@
   },
   "Compile_Lite_X86_ASAN": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1631,6 +1650,7 @@
   },
   "Compile_Lite_X86_SD3403": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1697,6 +1717,7 @@
   },
   "Compile_Lite_X86_KERNEL_EXECUTOR": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1758,6 +1779,7 @@
   },
   "Compile_Lite_ARM32_3516D": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",
@@ -1794,6 +1816,7 @@
   },
   "Compile_Lite_X86_3516D": {
     "DIR_ARRAY": [
+      "mindspore/lite/build_lite.sh",
       ".gitignore",
       "cmake",
       "third_party",

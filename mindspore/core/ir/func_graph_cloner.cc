@@ -27,6 +27,7 @@
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "utils/trace_base.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 
 // namespace to support intermediate representation definition
 namespace mindspore {
