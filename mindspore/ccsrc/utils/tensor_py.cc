@@ -478,7 +478,8 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
   }
 
   new (&result->value) TensorPy(tensor->GetTensor());
-
+  // set to adapt python __repr__
+  result->value.SetInitFinished(true);
   // 返回封装好的 PyObject*
 
   return reinterpret_cast<PyObject *>(result);
@@ -496,7 +497,8 @@ PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
   }
 
   new (&result->value) TensorPy(tensor);
-
+  // set to adapt python __repr__
+  result->value.SetInitFinished(true);
   // 返回封装好的 PyObject*
 
   return reinterpret_cast<PyObject *>(result);
