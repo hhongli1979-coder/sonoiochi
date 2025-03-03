@@ -5,6 +5,7 @@ floor_divide:
     Divides the self tensor by the other input tensor element-wise and round down to the closest integer.
 
     `self` and `other` comply with the implicit type conversion rules to make the data types consistent.
+    Inputs must be two tensors or one tensor and one scalar.
     When the `self` and `other` are two tensors,
     dtypes of them cannot be bool at the same time, and the shapes of them could be broadcast.
     When the `self` and `other` are one tensor and one scalar,
