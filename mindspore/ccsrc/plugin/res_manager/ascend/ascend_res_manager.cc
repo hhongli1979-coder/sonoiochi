@@ -121,10 +121,21 @@ void AclrtLaunchCallback(void *user_data) {
 
 void AscendResManager::Initialize() {
   if (initialized_) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    AscendHalManager::GetInstance().SetContextForce(device_id);
     return;
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
+
+  // init error_manager
+  if (!ErrorManagerAdapter::Init()) {
+    MS_LOG(WARNING) << "Init ErrorManager failed.";
+  }
+
+  // init device
+  AscendHalManager::GetInstance().InitDevice(device_id);
+  AscendStreamMng::GetInstance().CreateDefaultStream();
 
   if (!(IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK))) {
     mem_manager_ = std::make_shared<AscendMemoryManager>();

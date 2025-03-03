@@ -80,8 +80,7 @@ using TypedPrimitiveAbstractClosurePtr = std::shared_ptr<abstract::TypedPrimitiv
 const char kModelNameRuntime[] = "Runtime";
 const char kEventCompileGraph[] = "CompileGraph";
 const char kStageCompileGraphs[] = "CompileGraphs";
-constexpr auto kSaturationMode = "Saturation";
-constexpr auto kINFNANMode = "INFNAN";
+constexpr uint32_t kDefaultHcclExecTimeout = 1800;
 
 void CheckNodeValid(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -354,21 +353,46 @@ void GEBackend::Init() {
     bool is_sat = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "SATURATION_MODE");
     auto mode = (is_sat) ? aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_SATURATION
                          : aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
-    auto overflow_mode = (is_sat) ? kSaturationMode : kINFNANMode;
-    MS_LOG(INFO) << "The current overflow detection mode is " << overflow_mode << ".";
-    auto ret = CALL_ASCEND_API(aclrtSetDeviceSatMode, mode);
-    if (ret != ACL_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Set " << overflow_mode << " mode failed.";
-    }
+    device::ascend::AscendHalManager::GetInstance().SetDeviceSatMode(mode);
   }
 
-  // kernel_runtime的init() 待迁移
+  // ascend_res_manager init
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
   auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
   MS_EXCEPTION_IF_NULL(res_manager);
   res_manager->Initialize();
+
+  // set timeout
+  auto op_debug_conf = OpDebugConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(op_debug_conf);
+  uint32_t op_execute_timeout = op_debug_conf->execute_timeout();
+  std::string hccl_exec_timeout = common::GetEnv("HCCL_EXEC_TIMEOUT");
+  uint32_t notify_wait_timeout;
+  if (hccl_exec_timeout.empty()) {
+    notify_wait_timeout = kDefaultHcclExecTimeout;
+  } else {
+    try {
+      notify_wait_timeout = std::stoi(hccl_exec_timeout);
+    } catch (const std::exception &e) {
+      MS_LOG(EXCEPTION) << "Parse environment variable HCCL_EXEC_TIMEOUT failed, value" << hccl_exec_timeout
+                        << ", msg: " << e.what();
+    }
+  }
+  if (op_execute_timeout >= notify_wait_timeout) {
+    MS_LOG(INFO) << "OpExecuteTimeout should be less than NotifyWaitTimeout, but got OpExecuteTimeout "
+                 << op_execute_timeout << ", notify_wait_timeout " << notify_wait_timeout << "."
+                 << "1. You can set OpExecuteTimeout via mindspore.set_context(op_timeout=int)."
+                 << "2. You can set NotifyWaitTimeout via environment variable HCCL_EXEC_TIMEOUT. ";
+  }
+  // 310P does not contain the following interfaces
+  if (ms_context->ascend_soc_version() != "ascend310p" && ms_context->ascend_soc_version() != "ascend310b") {
+    const uint32_t reserve_time = 180;
+    uint32_t op_wait_timeout = notify_wait_timeout + reserve_time;
+    device::ascend::AscendHalManager::GetInstance().SetOpWaitTimeout(op_wait_timeout);
+    device::ascend::AscendHalManager::GetInstance().SetOpExecuteTimeOut(op_execute_timeout);
+  }
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
