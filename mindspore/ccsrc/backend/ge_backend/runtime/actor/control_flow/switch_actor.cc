@@ -20,7 +20,6 @@
 #include "abstract/utils.h"
 #include "backend/ge_backend/runtime/actor/output_actor.h"
 #include "utils/log_adapter.h"
-#include "include/common/utils/python_adapter.h"
 
 namespace mindspore {
 namespace ge_backend {
