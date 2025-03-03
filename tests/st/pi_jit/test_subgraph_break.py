@@ -30,6 +30,7 @@ SKIP_PY37 = pytest.mark.skipif(sys.version_info[:2] == (3, 7), reason="Not suppo
 
 context.set_context(mode=context.PYNATIVE_MODE)
 
+
 jit_cfg = {'compile_with_try': False, 'subgraph_break_opt': True}
 
 
