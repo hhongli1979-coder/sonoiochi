@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "include/backend/device_type.h"
+#include "common/device_type.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {

@@ -21,7 +21,7 @@
 #include <queue>
 #include <utility>
 #include "backend/common/mem_reuse/mem_copy_manager.h"
-#include "include/backend/device_address.h"
+#include "common/device_address.h"
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
 #include "common/kernel.h"
 
