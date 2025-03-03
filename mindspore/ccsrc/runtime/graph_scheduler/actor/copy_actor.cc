@@ -186,12 +186,7 @@ void CopyActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
         !common::AnfAlgo::IsParameterWeight(parameter_indexs_[0].second.first.first->cast<ParameterPtr>())) {
       // Get non-weight parameter addr.
       MS_EXCEPTION_IF_NULL(output_);
-      if (output_kernel_tensors_[0] == nullptr) {
-        auto kernel_tensor = std::make_shared<kernel::KernelTensor>(output_);
-        output_kernel_tensors_[0] = kernel_tensor;
-      } else {
-        output_kernel_tensors_[0]->set_device_address(output_);
-      }
+      output_kernel_tensors_[0] = output_;
     } else {
       // Get weight parameter addr.
       output_kernel_tensors_[0] =
@@ -250,12 +245,7 @@ void CopyActor::FetchKernelTensor(OpContext<KernelTensor> *const context) {
       input_kernel_tensors_[0] = input_data->data_;
 
       MS_EXCEPTION_IF_NULL(output_);
-      if (output_kernel_tensors_[0] == nullptr) {
-        auto kernel_tensor = std::make_shared<kernel::KernelTensor>(output_);
-        output_kernel_tensors_[0] = kernel_tensor;
-      } else {
-        output_kernel_tensors_[0]->set_device_address(output_);
-      }
+      output_kernel_tensors_[0] = output_;
     }
   }
 

@@ -25,7 +25,7 @@
 #include <unordered_set>
 #include "utils/log_adapter.h"
 #include "include/backend/visible.h"
-#include "common/device_address.h"
+#include "kernel/kernel.h"
 #include "ir/device_event.h"
 #include "include/common/utils/anfalgo.h"
 
@@ -41,6 +41,8 @@ namespace mindspore {
 namespace device {
 constexpr auto kDefaultStreamIndex = 0;
 constexpr auto kWorldGroupStreamIndex = 1;
+
+using KernelTensor = kernel::KernelTensor;
 
 class RES_EXPORT HalResBase {
  public:
@@ -81,6 +83,12 @@ class RES_EXPORT HalResBase {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
     return false;
   }
+
+  virtual bool AllocateMemory(KernelTensor *const &kernel_tensor, uint32_t stream_id = UINT32_MAX) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+    return false;
+  }
+
   virtual void FreeMemory(DeviceAddress *const &address) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
     return;

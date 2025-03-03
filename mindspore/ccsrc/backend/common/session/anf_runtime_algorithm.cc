@@ -1070,7 +1070,7 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
   ValuePtr value;
   TensorStorageInfoPtr info = nullptr;
   if (AnfAlgo::ExistOutputKernelTensor(node_with_index.first, node_with_index.second)) {
-    const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(node_with_index.first, node_with_index.second);
+    const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(node_with_index.first, node_with_index.second, false);
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     MS_EXCEPTION_IF_NULL(kernel_tensor->GetShape());
     MS_EXCEPTION_IF_NULL(kernel_tensor->GetType());
@@ -1094,7 +1094,6 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
 
   auto out_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value, device_ptr, size, format, dtype_id,
                                                            host_shape, device_name, device_id, user_data);
-  SetOutputKernelTensor(out_tensor, node_with_index.second, node_with_index.first.get());
   if (info) {
     out_tensor->set_tensor_storage_info(info);
   }
@@ -1128,6 +1127,8 @@ void AnfRuntimeAlgorithm::SetOutputAddr(const DeviceAddressPtr &addr, size_t out
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
   MS_EXCEPTION_IF_NULL(kernel_info);
   if (!kernel_info->OutputKernelTensorExist(output_idx)) {
+    MS_LOG(DEBUG) << "There is no kernel tensor for node: " << node->DebugString() << ", with index: " << output_idx
+                  << ", new a kernel tensor.";
     abstract::BaseShapePtr shape;
     TypePtr type;
     ValuePtr value;
@@ -1139,8 +1140,9 @@ void AnfRuntimeAlgorithm::SetOutputAddr(const DeviceAddressPtr &addr, size_t out
 
     MS_EXCEPTION_IF_NULL(shape);
     MS_EXCEPTION_IF_NULL(type);
-    auto out_tensor =
-      std::make_shared<kernel::KernelTensor>(addr, shape, type, value, addr->host_shape(), addr->user_data());
+    auto out_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value);
+    out_tensor->set_device_address(addr);
+    out_tensor->set_device_synchronizer(addr->NewDeviceSynchronizer());
     SetOutputKernelTensor(out_tensor, output_idx, node.get());
   }
   if (!kernel_info->SetOutputAddr(addr, output_idx)) {

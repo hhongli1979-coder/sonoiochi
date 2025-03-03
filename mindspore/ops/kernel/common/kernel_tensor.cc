@@ -110,29 +110,23 @@ KernelTensor::KernelTensor(void *device_ptr, size_t size, Format format, TypeId 
 KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
                            void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
                            const ShapeVector &host_shape, const string &device_name, uint32_t device_id,
-                           const UserDataPtr &user_data) {
+                           const UserDataPtr &user_data)
+    : KernelTensor(shape, type, value) {
   auto device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   device_address_ = device_context->device_res_manager_->CreateDeviceAddress(
-    device_ptr, size, host_shape, kernel::GetFormatFromStrToEnum(format), dtype_id, device_name, device_id, 0,
-    user_data);
-  address_common_ = device_address_->address_common();
+    device_ptr, size, host_shape, GetFormatFromStrToEnum(format), dtype_id, device_name, device_id, 0, user_data);
+  address_common_->pointer_ref_count_->set_ptr(device_ptr);
+  address_common_->size_ = size;
+  address_common_->format_ = GetFormatFromStrToEnum(format);
+  address_common_->dtype_id_ = dtype_id;
+  address_common_->device_name_ = device_name;
+  address_common_->device_id_ = device_id;
+  device_address_->set_address_common(address_common_);
   device_address_->set_user_data(user_data);
   device_address_->set_host_shape(host_shape);
   set_device_synchronizer(device_address_->NewDeviceSynchronizer());
-
-  host_info_ = std::make_unique<KernelHostInfo>();
-  if (type) {
-    SetType(type);
-  }
-  if (shape) {
-    // Note: for performance, the function `SetShape` uses host_info_->type_id_, so need to SetType first.
-    SetShape(shape);
-  }
-  if (value) {
-    SetValue(value);
-  }
 }
 
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,

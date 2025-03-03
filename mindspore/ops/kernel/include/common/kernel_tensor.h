@@ -544,6 +544,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     device_address_ = device_address;
     if (device_address_ != nullptr) {
       address_common_ = device_address_->address_common();
+      if (device_synchronizer_ == nullptr) {
+        device_synchronizer_ = device_address_->NewDeviceSynchronizer();
+      }
     }
   }
   const AddressCommonPtr address_common() const { return address_common_; }

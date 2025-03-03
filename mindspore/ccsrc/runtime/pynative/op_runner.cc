@@ -465,7 +465,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
   return workspaces;
 }
 
-std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
+std::vector<kernel::KernelTensorPtr> GetWorkspaceKernelTensorsDynamic(
   const device::DeviceContext *device_context, const CNodePtr &kernel,
   std::vector<device::DeviceAddressPtr> *workspace_device_address) {
   MS_EXCEPTION_IF_NULL(device_context);
@@ -474,7 +474,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto workspace_sizes = kernel_mod->GetWorkspaceSizeList();
 
-  std::vector<kernel::KernelTensor *> workspaces;
+  std::vector<kernel::KernelTensorPtr> workspaces;
   workspaces.reserve(workspace_sizes.size());
   for (size_t i = 0; i < workspace_sizes.size(); ++i) {
     auto kernel_tensor = std::make_shared<KernelTensor>(
@@ -490,7 +490,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
     }
     MS_EXCEPTION_IF_NULL(workspace_device_address);
     (void)workspace_device_address->emplace_back(device_address);
-    (void)workspaces.emplace_back(kernel_tensor.get());
+    (void)workspaces.emplace_back(kernel_tensor);
     MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->device_ptr()
                   << " size:" << workspaces.back()->size();
   }
@@ -961,9 +961,14 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     const size_t stream_id = op_run_info->base_op_run_info.stream_id;
     auto stream = device_context->device_res_manager_->GetStream(stream_id);
     TrackerACLMemory(input_kernel_tensors, output_kernel_tensors);
+    std::vector<kernel::KernelTensor *> workspace_raw_kernel_tensors;
+    workspace_raw_kernel_tensors.resize(workspace_kernel_tensors.size());
+    std::transform(workspace_kernel_tensors.begin(), workspace_kernel_tensors.end(),
+                   workspace_raw_kernel_tensors.begin(), [](const KernelTensorPtr &ptr) { return ptr.get(); });
+
     if (no_simu &&
-        !device_context->GetKernelExecutor(true)->LaunchKernel(kernel, input_kernel_tensors, workspace_kernel_tensors,
-                                                               output_kernel_tensors, kernel_mod, stream)) {
+        !device_context->GetKernelExecutor(true)->LaunchKernel(
+          kernel, input_kernel_tensors, workspace_raw_kernel_tensors, output_kernel_tensors, kernel_mod, stream)) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, name:" << kernel->fullname_with_scope();
     }
 
@@ -1014,8 +1019,8 @@ void DynamicOpRunner::UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compi
         // Always use tensor address as kernel address.
         auto abs = input_tensor->ToAbstract()->Broaden();
         MS_EXCEPTION_IF_NULL(abs);
-        auto kernel_tensor = std::make_shared<kernel::KernelTensor>(device_address, abs->GetShape(), abs->GetType(),
-                                                                    abs->GetValue(), ShapeVector{});
+        auto kernel_tensor = std::make_shared<kernel::KernelTensor>(abs->GetShape(), abs->GetType(), abs->GetValue());
+        kernel_tensor->set_device_address(device_address);
         input_edge->kernel_tensor_ = kernel_tensor;
       }
     } else {

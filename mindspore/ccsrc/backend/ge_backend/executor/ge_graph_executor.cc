@@ -264,7 +264,7 @@ void ClearForwardOutputAddress(const KernelGraphPtr &graph, const DeviceContext 
     auto parameter = input->cast<ParameterPtr>();
     if (parameter != nullptr) {
       if (parameter->has_user_data(kForwardOutput)) {
-        auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(parameter, 0);
+        auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(parameter, 0, false);
         MS_EXCEPTION_IF_NULL(kernel_tensor);
         auto device_address = kernel_tensor->device_address();
         MS_EXCEPTION_IF_NULL(device_address);
@@ -376,7 +376,7 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
     ascend_addr->SyncHostToDevice(size, ge_data);
   }
   // Update shape in kernel tensor.
-  const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx);
+  const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx, false);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   kernel_tensor->SetShapeVector(actual_shapes);
   MS_LOG(INFO) << "[ZeroCopy] Update output " << output_node->DebugString() << " address to "
@@ -536,7 +536,6 @@ void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph
     auto real_index = output_node->isa<ValueNode>() ? 0 : index;
     auto kernel_tensor =
       kernel_graph->has_flag(kFlagGeKernel) ? nullptr : AnfAlgo::GetOutputKernelTensor(output_node, real_index, false);
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
     (void)kernel_tensors.emplace_back(kernel_tensor.get());
     auto shapes = trans::GetRuntimePaddingShape(output_node, real_index);
     auto host_type = common::AnfAlgo::GetOutputInferDataType(output_node, real_index);

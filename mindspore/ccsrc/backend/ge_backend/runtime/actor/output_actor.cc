@@ -287,7 +287,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   MS_EXCEPTION_IF_NULL(output_node);
   bool is_dynamic_shape_output =
     common::AnfAlgo::IsDynamicShape(output_node) || common::AnfAlgo::IsDynamicSequence(output_node);
-  auto output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_index);
+  auto output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_index, false);
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
   MS_LOG(DEBUG) << "Create output tensor, output node: " << output_node->fullname_with_scope()
                 << " debug string:" << output_node->DebugString() << ", output index: " << output_index

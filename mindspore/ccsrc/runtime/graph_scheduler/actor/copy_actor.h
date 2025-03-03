@@ -51,7 +51,7 @@ class CopyActor : public MemoryAwareActor {
   // The copy processing after memory alloc finished.
   void OnMemoryAllocFinish(OpContext<KernelTensor> *const context) override;
 
-  const DeviceTensorPtr &output() const { return output_; }
+  const KernelTensorPtr &output() const { return output_; }
   bool is_need_update_output_size() const { return is_need_update_output_size_; }
 
  protected:
@@ -80,7 +80,7 @@ class CopyActor : public MemoryAwareActor {
   // The output device tensor is saved from the output or fetched by device_tensor_store_keys_.
   std::vector<KernelTensorPtr> output_kernel_tensors_;
 
-  DeviceTensorPtr output_;
+  KernelTensorPtr output_;
   // If to actor does not need the output the address, such as "only shape depend" of kernel actor or "is not used" of
   // super kernel actor, the output ref count needs to be released when sending output.
   size_t output_free_size_{0};

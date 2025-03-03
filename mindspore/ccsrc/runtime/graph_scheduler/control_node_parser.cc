@@ -396,6 +396,7 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, 0}, nullptr, tensor_size, output_format, output_type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, front_node.get());
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
     address = kernel_tensor->device_address();
   }
@@ -495,6 +496,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
         sub_abstract->BuildShape(), sub_abstract->BuildType(), sub_abstract->BuildValue(), nullptr, size,
         kOpFormat_DEFAULT, type_id, ShapeVector(), device_context->device_context_key().device_name_,
         device_context->device_context_key().device_id_);
+      AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, node.get());
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
       address = kernel_tensor->device_address();
     }
@@ -505,6 +507,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {node, front_node_with_index.second}, nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, node.get());
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
     address = kernel_tensor->device_address();
   }

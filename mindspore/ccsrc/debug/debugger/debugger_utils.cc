@@ -474,7 +474,9 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
   device::DeviceAddressPtr overflow_result;
 
   if (overflow_flag) {
-    overflow_result = HandleOverflow(tensor_info_list, device_context, stream_id, tensor_info_comm, set_overflow_num)->device_address();
+    auto overflow_kernel_tensor =
+      HandleOverflow(tensor_info_list, device_context, stream_id, tensor_info_comm, set_overflow_num);
+    overflow_result = overflow_kernel_tensor == nullptr ? nullptr : overflow_kernel_tensor->device_address();
   }
 
   bool dump_host_stat =

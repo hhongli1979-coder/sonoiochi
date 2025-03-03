@@ -88,7 +88,7 @@ void ExitActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const context) {
     return;
   }
 
-  last_step_created_device_tensors_.clear();
+  last_step_created_kernel_tensors_.clear();
   // 1.Send output in base class.
   ControlActor::SendOutput(context);
 
@@ -193,7 +193,7 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<KernelTensor> *const cont
   }
   auto real_indexes = output_branch_dynamic_len_index_[output_branch_id_];
   std::vector<OpPartialPtr> new_partials;
-  std::vector<DeviceTensorPtr> new_device_tensors;
+  std::vector<KernelTensorPtr> new_kernel_tensors;
   // Collect the new output of actor, merge the device address for dynamic len.
   for (size_t i = 0; i < real_indexes.size(); ++i) {
     const auto &indexes = real_indexes[i].first;
@@ -214,10 +214,10 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<KernelTensor> *const cont
         }
         addr_list.emplace_back(input_kernel_tensors_[index].get());
       }
-      KernelTensor *new_kernel_tensor = nullptr;
+      KernelTensorPtr new_kernel_tensor = nullptr;
       MergeDeviceAddress(context, addr_list, &new_kernel_tensor);
       MS_EXCEPTION_IF_NULL(new_kernel_tensor);
-      new_device_tensors.emplace_back(new_kernel_tensor->device_address());
+      new_kernel_tensors.emplace_back(new_kernel_tensor);
       new_partials.emplace_back(nullptr);
     } else if (indexes.empty() || indexes[0] >= input_partials_.size()) {
       std::string error_info = "Invalid index num:" + std::to_string(indexes.size()) +
@@ -225,11 +225,11 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<KernelTensor> *const cont
       MS_LOG(WARNING) << error_info;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     } else if (input_partials_[indexes[0]] != nullptr) {
-      new_device_tensors.emplace_back(nullptr);
+      new_kernel_tensors.emplace_back(nullptr);
       new_partials.emplace_back(input_partials_[indexes[0]]);
     } else if (input_kernel_tensors_[indexes[0]] != nullptr &&
                input_kernel_tensors_[indexes[0]]->device_address() != nullptr) {
-      new_device_tensors.emplace_back(input_kernel_tensors_[indexes[0]]->device_address());
+      new_kernel_tensors.emplace_back(input_kernel_tensors_[indexes[0]]);
       new_partials.emplace_back(nullptr);
     } else {
       std::string error_info = "Failed to get input for real index:" + std::to_string(indexes[0]) +
@@ -242,13 +242,13 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<KernelTensor> *const cont
   if (data_iter != output_branch_data_.end()) {
     for (auto &output_data : data_iter->second) {
       MS_EXCEPTION_IF_NULL(output_data.second);
-      if (output_data.first >= new_device_tensors.size()) {
+      if (output_data.first >= new_kernel_tensors.size()) {
         MS_EXCEPTION_IF_NULL(output_data.second);
         MS_LOG(EXCEPTION) << "Invalid from index:" << output_data.first << " for actor:" << GetAID()
                           << " to actor:" << output_data.second->op_id_ << " to index:" << output_data.second->index_;
       }
-      MS_EXCEPTION_IF_NULL(new_device_tensors[output_data.first]);
-      output_data.second->data_->set_device_address(new_device_tensors[output_data.first]);
+      MS_EXCEPTION_IF_NULL(new_kernel_tensors[output_data.first]);
+      output_data.second->data_ = new_kernel_tensors[output_data.first];
     }
   }
   for (size_t i = 0; i < new_partials.size() && i < input_partials_.size(); ++i) {
@@ -324,7 +324,8 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
   auto repeat_output_index = GetRepeatDeviceAddressIndexPair(input_kernel_tensors_);
   std::vector<KernelTensorPtr> new_kernel_tensors;
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
-    auto input_device_tensor = input_kernel_tensors_[i]->device_address().get();
+    auto input_device_tensor =
+      input_kernel_tensors_[i] == nullptr ? nullptr : input_kernel_tensors_[i]->device_address().get();
     if (!IsNeedCopyDeviceAddress(input_device_tensor, i)) {
       (void)new_kernel_tensors.emplace_back(input_kernel_tensors_[i]);
       continue;
@@ -364,7 +365,7 @@ void ExitActor::CopyDeviceAddress(OpContext<KernelTensor> *const context) {
                   << " shape:"
                   << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString())
                   << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString());
-    (void)created_device_tensors_.emplace_back(new_device_tensor);
+    (void)created_kernel_tensors_.emplace_back(new_kernel_tensor);
     (void)new_kernel_tensors.emplace_back(new_kernel_tensor);
     new_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
     new_device_tensor->SetNodeIndex(node_with_index.first, node_with_index.second);

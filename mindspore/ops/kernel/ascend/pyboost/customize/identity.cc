@@ -38,7 +38,7 @@ void IdentityCustomizeCallWithoutContigous(const std::shared_ptr<OpRunner> &op, 
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, x_tensor);
     // Malloc for output tensors
-    auto output_kernel_tensor =  runtime::DeviceAddressUtils::CreateKernelTensor(
+    auto output_kernel_tensor = runtime::DeviceAddressUtils::CreateKernelTensor(
       op->device_context(), outputs[0], x_tensor->storage_info()->ori_shape, op->stream_id());
     MS_EXCEPTION_IF_NULL(output_kernel_tensor);
     auto launch_device_address = output_kernel_tensor->device_address();
@@ -53,8 +53,8 @@ void IdentityCustomizeCallWithoutContigous(const std::shared_ptr<OpRunner> &op, 
     auto input_x_address = std::dynamic_pointer_cast<device::DeviceAddress>(x_tensor->device_address());
     auto abs = x_tensor->ToAbstract()->Broaden();
     MS_EXCEPTION_IF_NULL(abs);
-    auto input_kernel_tensor =
-      std::make_shared<KernelTensor>(input_x_address, abs->GetShape(), abs->GetType(), abs->GetValue(), ShapeVector{});
+    auto input_kernel_tensor = std::make_shared<KernelTensor>(abs->GetShape(), abs->GetType(), nullptr);
+    input_kernel_tensor->set_device_address(input_x_address);
     if (!input_kernel_tensor->host_info_exist()) {
       input_kernel_tensor->SetHostInfo(std::make_shared<abstract::TensorShape>(x_tensor->shape()),
                                        std::make_shared<TensorType>(x_tensor->Dtype()), nullptr);
@@ -82,7 +82,9 @@ void IdentityCustomizeCallWithoutContigous(const std::shared_ptr<OpRunner> &op, 
     }
     auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());
 
-    auto workspaces = PyBoostUtils::CreateWorkSpaceKernelTensors(identity_kernel, device_context, "Identity");
+    auto workspace_kernel_tensors =
+      PyBoostUtils::CreateWorkSpaceKernelTensors(identity_kernel, device_context, "Identity");
+    auto workspaces = PyBoostUtils::GetRawKernelTensor(workspace_kernel_tensors);
     if (!identity_kernel->Launch(input_kernel_tensors, workspaces, output_kernel_tensors, stream_ptr)) {
       MS_LOG(EXCEPTION) << "Launch kernel identity failed";
     }
@@ -113,16 +115,16 @@ void IdentityCustomizeCall(const std::shared_ptr<OpRunner> &op, const BaseTensor
     auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(outputs[0]->device_address());
     auto x_abs = x_tensor->ToAbstract()->Broaden();
     MS_EXCEPTION_IF_NULL(x_abs);
-    auto input_kernel_tensor = std::make_shared<KernelTensor>(input_x_address, x_abs->GetShape(), x_abs->GetType(),
-                                                              x_abs->GetValue(), ShapeVector{});
+    auto input_kernel_tensor = std::make_shared<KernelTensor>(x_abs->GetShape(), x_abs->GetType(), nullptr);
+    input_kernel_tensor->set_device_address(input_x_address);
     if (!input_kernel_tensor->host_info_exist()) {
       input_kernel_tensor->SetHostInfo(std::make_shared<abstract::TensorShape>(x_tensor->shape()),
                                        std::make_shared<TensorType>(x_tensor->Dtype()), nullptr);
     }
     auto out_abs = outputs[0]->ToAbstract()->Broaden();
     MS_EXCEPTION_IF_NULL(out_abs);
-    auto output_kernel_tensor = std::make_shared<KernelTensor>(output_address, out_abs->GetShape(), out_abs->GetType(),
-                                                               out_abs->GetValue(), ShapeVector{});
+    auto output_kernel_tensor = std::make_shared<KernelTensor>(out_abs->GetShape(), out_abs->GetType(), nullptr);
+    output_kernel_tensor->set_device_address(output_address);
     if (!output_kernel_tensor->host_info_exist()) {
       output_kernel_tensor->SetHostInfo(std::make_shared<abstract::TensorShape>(outputs[0]->shape()),
                                         std::make_shared<TensorType>(outputs[0]->Dtype()), nullptr);
@@ -146,7 +148,9 @@ void IdentityCustomizeCall(const std::shared_ptr<OpRunner> &op, const BaseTensor
     }
     auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());
 
-    auto workspaces = PyBoostUtils::CreateWorkSpaceKernelTensors(identity_kernel, device_context, "Identity");
+    auto workspace_kernel_tensors =
+      PyBoostUtils::CreateWorkSpaceKernelTensors(identity_kernel, device_context, "Identity");
+    auto workspaces = PyBoostUtils::GetRawKernelTensor(workspace_kernel_tensors);
     if (!identity_kernel->Launch(input_kernel_tensors, workspaces, output_kernel_tensors, stream_ptr)) {
       MS_LOG(EXCEPTION) << "Launch kernel identity failed";
     }

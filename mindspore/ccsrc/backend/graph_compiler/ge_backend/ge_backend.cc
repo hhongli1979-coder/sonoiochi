@@ -99,8 +99,42 @@ void GEBackend::SetTensorUpdateCallback(const tensor::TensorPtr &update_tensor) 
   }
 }
 
-void GEBackend::UpdateInputsShapeAndSize(const ParameterPtr &input_node,
-                                         const kernel::KernelTensorPtr &kernel_tensor,
+void GEBackend::ConstructInputsUnRefMode(const KernelGraphPtr &func_graph, const VectorRef &args,
+                                         std::vector<tensor::TensorPtr> *inputs_tensor) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto inputs = func_graph->inputs();
+  MS_EXCEPTION_IF_CHECK_FAIL(inputs.size() == args.size(), "The args size is not equal to graph inputs size.");
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(inputs[i]);
+    std::vector<tensor::TensorPtr> flatten_tensors;
+    auto params = common::AnfAlgo::GetAllOutput(inputs[i]);
+    for (size_t j = 0; j < params.size(); ++j) {
+      auto device_tensor = AnfAlgo::GetMutableOutputAddr(params[j], 0, false);
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      // skip const input
+      if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+        MS_LOG(INFO) << "The input[" << i << "] is convert to const op, skip.";
+        continue;
+      }
+      // for unrefmode, param init in a dependent graph, and no need to put it into inputs
+      if (common::AnfAlgo::IsParameterWeight(params[j]->cast<ParameterPtr>())) {
+        continue;
+      }
+      // get host tensor
+      if (flatten_tensors.empty()) {
+        const auto &front_node = AnfAlgo::FetchFrontNodeByBackendNode(inputs[i], *func_graph);
+        AnfAlgo::FlattenInputArg(args[i], front_node, &flatten_tensors);
+        if (flatten_tensors.size() != params.size()) {
+          MS_LOG(EXCEPTION) << "The args[" << i << "] tensor number is not equal to inputs[" << i << "] number.";
+        }
+      }
+      // unrefmode, just the host input tensor exclude weight
+      inputs_tensor->emplace_back(flatten_tensors[j]);
+    }
+  }
+}
+
+void GEBackend::UpdateInputsShapeAndSize(const ParameterPtr &input_node, const kernel::KernelTensorPtr &kernel_tensor,
                                          const tensor::TensorPtr &input_tensor,
                                          const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(input_node);
@@ -115,7 +149,7 @@ void GEBackend::UpdateInputsShapeAndSize(const ParameterPtr &input_node,
 
   // update shape
   MS_LOG(DEBUG) << "Update dynamic shape for parameter:" << input_node->DebugString();
-  const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0);
+  const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0, false);
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
   if (input_tensor->base_shape_ptr() == nullptr || (!input_tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
     output_kernel_tensor->SetShape(input_tensor->ToAbstract()->GetShape());
@@ -347,7 +381,8 @@ void GEBackend::SyncTensorData(const tensor::TensorPtr &host_tensor,
 }
 
 void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
-                                 const device::DeviceContext *device_context) {
+                                 const device::DeviceContext *device_context,
+                                 std::vector<kernel::KernelTensorPtr> *output_kernel_tensors) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(outputs);
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
@@ -369,8 +404,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
       continue;
     }
 
-    auto out_tensor =
-      std::make_shared<tensor::Tensor>(output_addr->type_id(), output_kernel_tensor->GetShapeVector());
+    auto out_tensor = std::make_shared<tensor::Tensor>(output_addr->type_id(), output_kernel_tensor->GetShapeVector());
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       nullptr, output_addr->GetSize(), kernel::GetFormatFromStrToEnum(output_addr->format()), output_addr->type_id(),
@@ -410,14 +444,24 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     out_tensor->set_device_address(tensor_device_address);
     out_tensor->set_need_release_device_mem(true);
     outputs->emplace_back(out_tensor);
+    output_kernel_tensors->emplace_back(kernel_tensor);
   }
 }
 
 void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceContext *device_context,
-                         const VectorRef &args, std::vector<tensor::TensorPtr> *outputs) {
+                         const VectorRef &args, std::vector<tensor::TensorPtr> *outputs,
+                         std::vector<kernel::KernelTensorPtr> *output_kernel_tensors) {
   MS_LOG(INFO) << "Status record: start run graph: " << graph_info;
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(outputs);
+  MS_EXCEPTION_IF_NULL(output_kernel_tensors);
+  // is_run_save_graph
+  std::string graph_name = graph_info;
+  bool is_run_save_graph = false;
+  if (graph_info.substr(0, kGraphInfoSavePrefixLen) == "save.") {
+    graph_name.erase(0, kGraphInfoSavePrefixLen);
+    is_run_save_graph = true;
+  }
 
   if (graph_map_.find(graph_info) == graph_map_.end()) {
     MS_LOG(EXCEPTION) << "The graph is not found, graph: " << graph_info;
@@ -463,7 +507,7 @@ void GEBackend::RunGraph(const std::string &graph_info, const device::DeviceCont
   }
 
   // output ->VectorRef *outputs
-  ConstructOutputs(func_graph, outputs, device_context);
+  ConstructOutputs(func_graph, outputs, device_context, output_kernel_tensors);
 
 // for data_dump
 #ifndef ENABLE_SECURITY

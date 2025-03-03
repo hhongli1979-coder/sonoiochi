@@ -176,7 +176,7 @@ void GatherActor::GatherInput(OpContext<KernelTensor> *const context) {
         }
         addr_list.emplace_back(input_kernel_tensors_[index].get());
       }
-      KernelTensor *new_kernel_tensor = nullptr;
+      KernelTensorPtr new_kernel_tensor = nullptr;
       MergeDeviceAddress(context, addr_list, &new_kernel_tensor);
       (void)gather_input_->kernel_tensors_.emplace_back(offset++, new_kernel_tensor);
     } else if (indexes.empty() || indexes[0] >= input_partials_.size()) {

@@ -153,6 +153,8 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
 
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {output_node, real_index}, mem, tensor_size, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
+  // Set kernel tensor with output_with_index.second.
+  AnfAlgo::SetOutputKernelTensor(kernel_tensor, output_with_index.second, output_node.get());
   auto output_device_addr = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(output_device_addr);
   if (ref_map.find(output_with_index) != ref_map.end()) {
@@ -383,7 +385,7 @@ void GEMemoryAllocator::AllocInputHostMemory(const KernelGraphPtr &kernel_graph,
     auto device_address_ptr = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_address_ptr);
     device_address_ptr->set_is_ptr_persisted(false);
-    AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node);
+    AnfAlgo::SetOutputKernelTensor(kernel_tensor, 0, input_node.get());
   }
 }
 
@@ -409,7 +411,7 @@ void GEMemoryAllocator::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph
       output_with_index, nullptr, 0, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
     auto output_device_addr = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(output_device_addr);
-    AnfAlgo::SetOutputAddr(output_device_addr, i, output_node);
+    AnfAlgo::SetOutputKernelTensor(kernel_tensor, i, output_node.get());
 
     if (common::AnfAlgo::IsNopNode(output_node)) {
       auto [real_node, real_idx] = common::AnfAlgo::GetPrevNodeOutput(output_node, i, true);

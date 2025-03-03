@@ -84,10 +84,11 @@ class BACKEND_EXPORT GraphParameterStore {
     if (kernel_tensor == nullptr && heter_kernel_tensor == nullptr) {
       return false;
     }
-    if (kernel_tensor != nullptr && kernel_tensor->GetDeviceType() != value_type) {
+    if (kernel_tensor != nullptr && device::GetDeviceTypeByName(kernel_tensor->device_name()) != value_type) {
       return true;
     }
-    if (heter_kernel_tensor != nullptr && heter_kernel_tensor->GetDeviceType() == value_type) {
+    if (heter_kernel_tensor != nullptr &&
+        device::GetDeviceTypeByName(heter_kernel_tensor->device_name()) == value_type) {
       return true;
     }
     return false;
@@ -249,6 +250,7 @@ class BACKEND_EXPORT GraphParameterStore {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_kernel_tensors_.clear();
     heter_kernel_tensors_.clear();
+    release_data_info_.clear();
     front_node_to_index_.clear();
     node_to_real_front_node_.clear();
     index_to_front_node_.clear();
@@ -271,6 +273,9 @@ class BACKEND_EXPORT GraphParameterStore {
 
   void FillBuffer(size_t idx, const std::vector<TensorPtr> &tensors);
 
+  std::pair<TypePtr, KernelWithIndex> GetReleasePositionInfo(const std::pair<size_t, size_t> &position,
+                                                             DeviceTensorType type);
+
  private:
   // The input args refresh in every step.
   VectorRef *input_args_;
@@ -282,6 +287,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::vector<std::vector<std::pair<KernelTensorPtr, size_t>>> heter_kernel_tensors_;
   // Record non-weight ref max input, so that do not tranverse the store when releasing data.
   std::set<std::pair<size_t, size_t>> non_weight_ref_max_inputs_;
+  std::map<DeviceTensorPosition, std::pair<TypePtr, KernelWithIndex>> release_data_info_;
 
   std::map<AnfNode *, size_t> front_node_to_index_;
 

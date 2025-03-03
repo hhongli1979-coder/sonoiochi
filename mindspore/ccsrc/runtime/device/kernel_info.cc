@@ -95,7 +95,7 @@ const DeviceAddress *KernelInfo::GetOutputAddr(size_t index) const {
   }
   const auto &output_kernel_tensor = output_kernel_tensor_list_[index];
   if (output_kernel_tensor == nullptr) {
-    MS_LOG(ERROR) << "Index [" << index << "] has no kernel tensor.";
+    MS_LOG(INFO) << "Index [" << index << "] has no kernel tensor.";
     return nullptr;
   }
   return output_kernel_tensor->device_address().get();
@@ -108,7 +108,7 @@ DeviceAddressPtr KernelInfo::GetMutableOutputAddr(size_t index) const {
   }
   const auto &output_kernel_tensor = output_kernel_tensor_list_[index];
   if (output_kernel_tensor == nullptr) {
-    MS_LOG(ERROR) << "Index [" << index << "] has no kernel tensor.";
+    MS_LOG(INFO) << "Index [" << index << "] has no kernel tensor.";
     return nullptr;
   }
   return output_kernel_tensor->device_address();
@@ -116,11 +116,12 @@ DeviceAddressPtr KernelInfo::GetMutableOutputAddr(size_t index) const {
 
 bool KernelInfo::OutputAddrExist(size_t index) const {
   if (index >= output_kernel_tensor_list_.size()) {
+    MS_LOG(DEBUG) << "Index [" << index << "] out of range";
     return false;
   }
   const auto &output_kernel_tensor = output_kernel_tensor_list_[index];
   if (output_kernel_tensor == nullptr) {
-    MS_LOG(ERROR) << "Index [" << index << "] has no kernel tensor.";
+    MS_LOG(INFO) << "Index [" << index << "] has no kernel tensor.";
     return false;
   }
   return output_kernel_tensor->device_address() != nullptr;

@@ -65,7 +65,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
       }
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
-        success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+        success = device_context->device_res_manager_->AllocateMemory(kernel_tensor.get(), kDefaultStreamIndex);
       } else {
         if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "", false);
@@ -243,7 +243,7 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfoForKernelTensor, from_aid.Name(),
                                                      device::tracker::MemType::kBatchMemory, device_tensor->GetSize(),
                                                      kernel_tensor.get());
-      if (!device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex)) {
+      if (!device_context->device_res_manager_->AllocateMemory(kernel_tensor.get(), kDefaultStreamIndex)) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
       }

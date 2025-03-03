@@ -504,8 +504,16 @@ void HostQueueDataSourceActor::ReleaseData() {
     }
     // If the address from input tensor and the address is not used by runtime.
     if (old_address->original_ref_count() == SIZE_MAX && !old_address->is_ptr_persisted()) {
-      // Runtime do not keep device address from others, so just set nullptr, memory will be free by other process.
-      old_address->set_ptr(nullptr);
+      auto new_address = old_address->CloneDeviceAddress();
+      MS_EXCEPTION_IF_NULL(new_address);
+      MS_LOG(DEBUG) << "Create device tensor:" << new_address << " type:" << new_address->type_id();
+      new_address->set_original_ref_count(old_address->original_ref_count());
+      new_address->set_new_ref_count(old_address->new_ref_count());
+      new_address->ResetRefCount();
+      new_address->set_flag(old_address->flag());
+      auto [node, index] = old_address->GetNodeIndex();
+      new_address->SetNodeIndex(node, index);
+      AnfAlgo::SetOutputAddr(new_address, data_node_with_index.second, data_node_with_index.first);
     }
   }
 }

@@ -78,6 +78,7 @@ class OutputActor : public AbstractActor {
   size_t loop_count() const { return loop_count_; }
   size_t outputs_num() const { return outputs_num_; }
   const std::vector<TensorPtr> &outputs() const { return outputs_; }
+  const std::vector<KernelTensorPtr> &output_kernel_tensors() const { return output_kernel_tensors_; }
 
   void ResetState() {
     current_outputs_num_ = 0;

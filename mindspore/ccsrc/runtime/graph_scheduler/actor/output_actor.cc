@@ -405,7 +405,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   }
 
   auto output_kernel_tensor =
-    old_kernel_tensor == nullptr ? AnfAlgo::GetOutputKernelTensor(output_node, output_index) : old_kernel_tensor;
+    old_kernel_tensor == nullptr ? AnfAlgo::GetOutputKernelTensor(output_node, output_index, false) : old_kernel_tensor;
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
   MS_LOG(DEBUG) << "Create output tensor, output node: " << output_node->fullname_with_scope()
                 << " debug string:" << output_node->DebugString() << ", output index: " << output_index
@@ -658,8 +658,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
   output_node_to_tensor_device_address_.clear();
   output_nodes_.clear();
   output_nodes_.resize(outputs_num_);
-  output_kernel_tensors_.clear();
-  output_kernel_tensors_.resize(outputs_num_);
+  // output_kernel_tensors_.clear();
+  // output_kernel_tensors_.resize(outputs_num_);
   if (!flatten_stub_nodes_.empty()) {
     flatten_stub_nodes_.clear();
   }

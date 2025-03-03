@@ -2797,7 +2797,7 @@ CopyActor *GraphScheduler::CreateCopyActor(AbstractActor *const from_actor, Abst
     if (!EnableKbkSubGraphExecute() && (to_actor->type_ == KernelTransformType::kSuperKernelActor ||
                                         to_actor->type_ == KernelTransformType::kAnyTypeKernelActor)) {
       // Use address of to_kernel directly to avoid data copy in the subgraph sink.
-      copy_actor->output_ = AnfAlgo::GetMutableOutputAddr(to_kernel_with_input_idx.first, 0, false);
+      copy_actor->output_ = AnfAlgo::GetOutputKernelTensor(to_kernel_with_input_idx.first, 0, false);
     } else {
       const auto &pre_kernel_tensor = !to_kernel_with_input_idx.first->isa<CNode>()
                                         ? AnfAlgo::GetOutputKernelTensor(to_kernel_with_input_idx.first, 0, false)
@@ -2810,8 +2810,8 @@ CopyActor *GraphScheduler::CreateCopyActor(AbstractActor *const from_actor, Abst
       MS_EXCEPTION_IF_NULL(new_kernel_tensor);
       new_kernel_tensor->set_device_ptr(nullptr);
 
-      copy_actor->output_ = new_kernel_tensor->device_address();
-      MS_LOG(DEBUG) << "Create device tensor:" << copy_actor->output_;
+      copy_actor->output_ = new_kernel_tensor;
+      MS_LOG(DEBUG) << "Create kernel tensor:" << copy_actor->output_;
     }
     MS_EXCEPTION_IF_NULL(copy_actor->output_);
     if (copy_actor->output_->GetDeviceType() != to_device_context->GetDeviceType()) {
@@ -2890,14 +2890,17 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
     }
 
     SchedulerHelper::AddDataArrow(copy_actor, to_actor, 0, to_kernel_with_input_idx.second, nullptr);
-    copy_actor->output_->ClearFlag(device::kDeviceAddressFlagNotUsed);
+    MS_EXCEPTION_IF_NULL(copy_actor->output_);
+    auto copy_output_device_address = copy_actor->output_->device_address();
+    MS_EXCEPTION_IF_NULL(copy_output_device_address);
+    copy_output_device_address->ClearFlag(device::kDeviceAddressFlagNotUsed);
     if (!EnableKbkSubGraphExecute() && (to_actor->type_ == KernelTransformType::kSuperKernelActor ||
                                         to_actor->type_ == KernelTransformType::kAnyTypeKernelActor)) {
-      UpdateRefCount(copy_actor->output_.get(), true);
+      UpdateRefCount(copy_output_device_address.get(), true);
     } else if (IsRefNode(real_from_kernel_with_idx, to_kernel_with_input_idx)) {
       MS_LOG(DEBUG) << "Set ref count to max for ref output of kernel:"
                     << real_from_kernel_with_idx.first->DebugString() << " index:" << real_from_kernel_with_idx.second;
-      UpdateRefCount(copy_actor->output_.get(), true);
+      UpdateRefCount(copy_output_device_address.get(), true);
       const auto &pre_device_tensor = !to_kernel_with_input_idx.first->isa<CNode>()
                                         ? AnfAlgo::GetMutableOutputAddr(to_kernel_with_input_idx.first, 0, false)
                                         : AnfAlgo::GetPrevNodeMutableOutputAddr(to_kernel_with_input_idx.first,
@@ -2907,7 +2910,7 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
       MS_LOG(DEBUG) << "Add ref parameter device address:" << pre_device_tensor
                     << " for actor:" << copy_actor->GetAID();
     } else {
-      UpdateRefCount(copy_actor->output_.get(), false);
+      UpdateRefCount(copy_output_device_address.get(), false);
     }
     return;
   }
@@ -3001,14 +3004,17 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
 
   // If the copy actor already exists, only need link between copy actor and to actor.
   SchedulerHelper::AddDataArrow(copy_actor, to_actor, 0, to_kernel_with_input_idx.second, nullptr);
-  copy_actor->output_->ClearFlag(device::kDeviceAddressFlagNotUsed);
+  MS_EXCEPTION_IF_NULL(copy_actor->output_);
+  auto copy_output_device_address = copy_actor->output_->device_address();
+  MS_EXCEPTION_IF_NULL(copy_output_device_address);
+  copy_output_device_address->ClearFlag(device::kDeviceAddressFlagNotUsed);
   if (!EnableKbkSubGraphExecute() && (to_actor->type_ == KernelTransformType::kSuperKernelActor ||
                                       to_actor->type_ == KernelTransformType::kAnyTypeKernelActor)) {
-    UpdateRefCount(copy_actor->output_.get(), true);
+    UpdateRefCount(copy_output_device_address.get(), true);
   } else if (IsRefNode(from_kernel_with_output_idx, to_kernel_with_input_idx)) {
     MS_LOG(DEBUG) << "Set ref count to max for ref output of kernel:" << from_kernel->DebugString()
                   << " index:" << from_kernel_with_output_idx.second;
-    UpdateRefCount(copy_actor->output_.get(), true);
+    UpdateRefCount(copy_output_device_address.get(), true);
     const auto &pre_device_tensor =
       !to_kernel_with_input_idx.first->isa<CNode>()
         ? AnfAlgo::GetMutableOutputAddr(to_kernel_with_input_idx.first, 0, false)
@@ -3017,7 +3023,7 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
     copy_actor->ref_parameter_device_tensors_.emplace(pre_device_tensor);
     MS_LOG(DEBUG) << "Add ref parameter device address:" << pre_device_tensor << " for actor:" << copy_actor->GetAID();
   } else {
-    UpdateRefCount(copy_actor->output_.get(), false);
+    UpdateRefCount(copy_output_device_address.get(), false);
   }
 }
 
