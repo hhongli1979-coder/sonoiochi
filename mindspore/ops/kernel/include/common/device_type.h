@@ -19,7 +19,7 @@
 
 #include <string>
 #include <map>
-#include "include/backend/visible.h"
+#include "common/visible.h"
 
 namespace mindspore {
 namespace device {
@@ -41,8 +41,8 @@ const std::map<std::string, DeviceType> device_name_to_type_map = {{"Unknown", D
                                                                    {"CPU", DeviceType::kCPU},
                                                                    {"GPU", DeviceType::kGPU}};
 
-BACKEND_EXPORT const std::string &GetDeviceNameByType(const DeviceType &type);
-BACKEND_EXPORT DeviceType GetDeviceTypeByName(const std::string &name);
+OPS_KERNEL_COMMON_API const std::string &GetDeviceNameByType(const DeviceType &type);
+OPS_KERNEL_COMMON_API DeviceType GetDeviceTypeByName(const std::string &name);
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_TYPE_H_
