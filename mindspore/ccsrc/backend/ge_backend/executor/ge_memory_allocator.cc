@@ -43,7 +43,7 @@ namespace backend {
 namespace ge_backend {
 namespace {
 constexpr size_t kNeedRecycleOutput = 5;
-using KernelWithIndex = std::pair<AnfNodePtr, size_t>;
+using mindspore::session::KernelWithIndex;
 
 void UpdateTracker(const std::string &task_name, const std::string &node_name, const std::string &graph_str,
                    size_t size, void *device_ptr, device::tracker::MemType mem_type) {
