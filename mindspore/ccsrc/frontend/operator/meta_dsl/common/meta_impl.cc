@@ -96,7 +96,7 @@ MetaImplPtr CreateMetaImpl(const std::string &name) {
 
 FuncGraphPtr MetaImpl::GenerateFuncGraph(const AbstractBasePtrList &input_args) {
   CheckInputs(input_args);
-  BeginFunc(input_args.size(), "total");
+  BeginFunc("total");
   GenerateFunction();
   return EndFunc();
 }
@@ -126,9 +126,9 @@ void MetaImpl::CheckInputs(const AbstractBasePtrList &input_args) const {
   }
 }
 
-void MetaImpl::BeginFunc(size_t params_size, const std::string &func_name) {
+void MetaImpl::BeginFunc(const std::string &func_name) {
   auto builder = std::make_shared<MetaFuncBuilder>(name_ + "_" + func_name);
-  builder->BeginFunc(params_size);
+  builder->BeginFunc();
   func_builder_stack_.push(builder);
 }
 
@@ -188,22 +188,65 @@ NodePtr MetaImpl::NewParam(const std::string &name) { return func_builder_stack_
 
 NodePtr MetaImpl::NewNode(const NodePtrList &nodes) { return func_builder_stack_.top()->CreateNode(nodes); }
 
-FuncGraphPtr MetaImpl::BuildSubFunction(const std::string &func_name, const BlockFunc &sub_func, size_t n_args) {
-  BeginFunc(n_args, func_name);
+FuncGraphPtr MetaImpl::BuildSubFunction(const std::string &func_name, const BlockFunc &sub_func) {
+  BeginFunc(func_name);
   sub_func();
   return EndFunc();
 }
 
 NodePtr MetaImpl::IfCond(const NodePtr &condition, const BlockFunc &true_branch, const BlockFunc &false_branch,
                          const NodePtrList &args) {
-  size_t n_args = args.size();
-  auto true_branch_graph = BuildSubFunction("true_branch", true_branch, n_args);
-  auto false_branch_graph = BuildSubFunction("false_branch", false_branch, n_args);
+  auto true_branch_graph = BuildSubFunction("true_branch", true_branch);
+  auto false_branch_graph = BuildSubFunction("false_branch", false_branch);
   auto bool_condition = NewNode({{NewValueNode(prim::kPrimCond), condition, NewValueNode(MakeValue(false))}});
   auto switch_node = NewNode({NewValueNode(prim::kPrimSwitch), bool_condition, NewValueNode(true_branch_graph),
                               NewValueNode(false_branch_graph)});
   NodePtrList node_list{switch_node};
   (void)std::copy(args.begin(), args.end(), std::back_inserter(node_list));
+  return NewNode(node_list);
+}
+
+NodePtr MetaImpl::For(const NodePtr &lower, const NodePtr &upper,
+                      const std::function<void(const NodePtr &, const NodePtr &)> &loop_func, const NodePtr &init_val) {
+  // Build graph for loop body.
+  BeginFunc("for_loop");
+  auto param_index = NewParam("index");
+  auto param_value = NewParam("value");
+  loop_func(param_index, param_value);
+  auto loop_graph = EndFunc();
+  // Create node with ForiLoop.
+  NodePtrList node_list{NewValueNode(prim::kPrimForiLoop), lower, upper, NewValueNode(loop_graph), init_val};
+  return NewNode(node_list);
+}
+
+NodePtr MetaImpl::While(const std::function<void(const NodePtr &)> &cond_func,
+                        const std::function<void(const NodePtr &)> &loop_func, const NodePtr &init_val) {
+  // Build graph for condition.
+  BeginFunc("while_cond");
+  auto param_cond = NewParam("cond");
+  cond_func(param_cond);
+  auto cond_graph = EndFunc();
+  // Build graph for loop body.
+  BeginFunc("while_loop");
+  auto param_loop = NewParam("loop");
+  loop_func(param_loop);
+  auto loop_graph = EndFunc();
+  // Create node with WhileLoop.
+  NodePtrList node_list{NewValueNode(prim::kPrimWhileLoop), NewValueNode(cond_graph), NewValueNode(loop_graph),
+                        init_val};
+  return NewNode(node_list);
+}
+
+NodePtr MetaImpl::Scan(const std::function<void(const NodePtr &, const NodePtr &)> &loop_func, const NodePtr &init,
+                       const NodePtr &xs, const NodePtr &length) {
+  // Build graph for loop body.
+  BeginFunc("scan_loop");
+  auto param_result = NewParam("result");
+  auto param_elem = NewParam("elem");
+  loop_func(param_result, param_elem);
+  auto loop_graph = EndFunc();
+  // Create node with Scan.
+  NodePtrList node_list{NewValueNode(prim::kPrimScan), NewValueNode(loop_graph), init, xs, length};
   return NewNode(node_list);
 }
 

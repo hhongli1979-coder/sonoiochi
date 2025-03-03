@@ -68,4 +68,57 @@ BeginFunction(TestCustomBprop, x, y, out, dout) {
   Return(Tuple(dx, dy));
 }
 EndFunction(TestCustomBprop)
+
+/** Python code:
+ *  def for_func(x, lower, upper):
+ *    def cumsum(index, res):
+ *      return index + res
+ *
+ *    for i in range(lower, upper):
+ *      x = cumsum(i, x)
+ *    return x
+ */
+BeginFunction(TestFor, x, lower, upper) {
+  auto cumsum = [&](const NodePtr &index, const NodePtr &res) { Return(Call(Prim(Add), index, res)); };
+  auto out = For(lower, upper, cumsum, x);
+  Return(out);
+}
+EndFunction(TestFor)
+
+/** Python code:
+ *  def while_func(x):
+ *    while x < 100:
+ *      x = x + 1
+ *    return x
+ */
+BeginFunction(TestWhile, x) {
+  auto cond_func = [&](const NodePtr &x) { Return(Less(x, Value(100))); };
+  auto loop_func = [&](const NodePtr &x) { Return(Call(Prim(Add), x, Value(1))); };
+  auto out = While(cond_func, loop_func, x);
+  Return(out);
+}
+EndFunction(TestWhile)
+
+/** Python code:
+ *  def scan_func(init, xs):
+ *    def cumsum(res, elem):
+ *      res = res + elem
+ *      return res, res
+ *
+ *    res = init
+ *    ys = []
+ *    for x in xs:
+ *      res, y = cumsum(res, x)
+ *      ys.append(y)
+ *    return res, ys
+ */
+BeginFunction(TestScan, init, xs) {
+  auto cumsum = [&](const NodePtr &x, const NodePtr &elem) {
+    auto res = Call(Prim(Add), x, elem);
+    Return(Tuple(res, res));
+  };
+  auto out = Scan(cumsum, init, xs);
+  Return(out);
+}
+EndFunction(TestScan)
 }  // namespace mindspore::prim
