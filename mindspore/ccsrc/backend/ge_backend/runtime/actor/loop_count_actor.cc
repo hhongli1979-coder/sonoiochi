@@ -25,6 +25,7 @@
 #include "backend/ge_backend/runtime/actor/control_flow/entrance_actor.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace ge_backend {
