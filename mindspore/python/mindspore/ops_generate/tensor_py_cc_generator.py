@@ -26,7 +26,8 @@ from common.base_generator import BaseGenerator
 
 class TensorPyCppGenerator(BaseGenerator):
     """
-    This class is responsible for generating mindspore/ccsrc/pybind_api/ir/tensor_py_gen.cc
+    This class is responsible for generating mindspore/ccsrc/pybind_api/ir/tensor_register/
+    auto_generate/tensor_py_gen.cc
     """
     def __init__(self):
         self.TENSOR_PY_CC_TEMPLATE = template.TENSOR_PY_CC_TEMPLATE

@@ -26,7 +26,7 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "pybind_api/ir/tensor_register/tensor_func_reg.h"
-#include "pybind_api/ir/tensor_py_gen.h"
+#include "pybind_api/ir/tensor_register/auto_generate/tensor_py_gen.h"
 #include "include/common/pynative/adapter.h"
 
 namespace mindspore {
