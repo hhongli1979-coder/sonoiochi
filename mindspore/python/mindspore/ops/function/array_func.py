@@ -34,7 +34,7 @@ from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_util
 from mindspore.ops.operations._sequence_ops import TensorToList
 # 1
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
-    Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
+    Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros, EmptyLike, Empty, NewEmpty
 # 2
 
 # 3
@@ -110,10 +110,6 @@ from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, tril_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
-from mindspore._c_expression import pyboost_empty
-from mindspore._c_expression import pyboost_empty_like
-from mindspore._c_expression import pyboost_new_empty
-from mindspore.common._stub_tensor import _convert_stub
 
 arg_max_with_value_ = ArgMaxWithValue()
 arg_min_with_value_ = ArgMinWithValue()
@@ -178,6 +174,9 @@ ones_like_ext_ = OnesLikeExt()
 zeros_like_ext_ = ZerosLikeExt()
 new_ones_ = NewOnes()
 new_zeros_ = NewZeros()
+empty_like_ = EmptyLike()
+empty_ = Empty()
+new_empty_ = NewEmpty()
 fill_scalar_ = FillScalar()
 fill_tensor_ = FillTensor()
 sort_ext_ = SortExt()
@@ -567,7 +566,7 @@ def empty(*size, dtype=None, device=None):
             `device = None`, the value set by :func:`mindspore.set_device` will be used. Default ``None``.
 
     Returns:
-        Tensor, whose dtype and size are defined by input.
+        Tensor, whose dtype, size and device are defined by input.
 
     Raises:
         TypeError: If `size` is neither an int nor a tuple or list of int.
@@ -584,7 +583,7 @@ def empty(*size, dtype=None, device=None):
          [0. 0. 0.]]
     """
 
-    return _convert_stub(pyboost_empty([size, dtype, device]))
+    return empty_(size, dtype, device)
 
 def empty_like(input, *, dtype=None, device=None):
     r"""
@@ -601,8 +600,7 @@ def empty_like(input, *, dtype=None, device=None):
         dtype (:class:`mindspore.dtype`, optional): The specified dtype of the output tensor. If `dtype = None`, the
             tensor will have the same dtype as input `input`. Default ``None``.
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
-            `device = None`, the tensor will have the same device as input `input` and if the device of the input
-            tensor is not defined, the value set by :func:`mindspore.set_device` will be used. Default ``None``.
+            `device = None`, the value set by :func:`mindspore.set_device` will be used. Default ``None``.
 
     Returns:
         Tensor, has the same shape, type and device as `input` but with uninitialized data (May be a random value).
@@ -627,11 +625,11 @@ def empty_like(input, *, dtype=None, device=None):
          [0. 0. 0.]]
     """
 
-    return _convert_stub(pyboost_empty_like([input, dtype, device]))
+    return empty_like_(input, dtype, device)
 
 
 def new_empty(input, size, dtype, device):
-    return _convert_stub(pyboost_new_empty([input, size, dtype, device]))
+    return new_empty_(input, size, dtype, device)
 
 
 def ravel(input):

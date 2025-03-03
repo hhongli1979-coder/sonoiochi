@@ -1255,6 +1255,21 @@ REG_BPROP_BUILDER("Select").SetUnusedInputs({i1, i2, i3}).SetBody(BODYFUNC(ib) {
   return {ib->OutZeros(cond), ret[kIndex1], ret[kIndex2]};
 });
 
+REG_BPROP_BUILDER("EmptyLike").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto dtype = ib->GetInput(kIndex1);
+  return {ib->OutZeros(input_x), ib->OutZeros(dtype), ib->Tensor(0)};
+});
+
+REG_BPROP_BUILDER("Empty").SetUnusedInputs({i0, i1, i2, i3, i4}).SetBody(ReturnZeros);
+
+REG_BPROP_BUILDER("NewEmpty").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto size = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  return {ib->OutZeros(input_x), ib->OutZeros(size), ib->OutZeros(dtype), ib->Tensor(0)};
+});
+
 REG_BPROP_BUILDER("FullLike").SetUnusedInputs({i0, i1, i2, i3, i4}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("OnesLike").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
