@@ -23,12 +23,12 @@
 #include <unordered_map>
 #include <algorithm>
 #include <array>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "utils/log_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/backend/device_type.h"
+#include "common/device_type.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"

@@ -22,14 +22,14 @@
 #include <map>
 #include <utility>
 #include <unordered_set>
-#include "include/backend/device_address.h"
+#include "common/device_address.h"
 #include "ir/tensor.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/memory_scheduler.h"
 #include "include/backend/visible.h"
