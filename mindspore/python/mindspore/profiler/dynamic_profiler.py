@@ -30,7 +30,12 @@ from mindspore.communication import get_rank
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.ascend_analysis.path_manager import PathManager
 from mindspore.profiler.profiler_interface import ProfilerInterface
-from mindspore.profiler.common.constant import ProfilerActivity, ProfilerLevel, AicoreMetrics
+from mindspore.profiler.common.constant import (
+    ProfilerActivity,
+    ProfilerLevel,
+    AicoreMetrics,
+    ExportType,
+)
 from mindspore.profiler.common.util import no_exception_func
 
 
@@ -51,7 +56,7 @@ class DynamicProfilerArgs:
     """
     Data class for dynamic profile config.
     """
-    FMT = "i" * 6 + "?" * 6
+    FMT = "i" * 7 + "?" * 6
     SIZE = struct.calcsize(FMT)
 
     def __init__(self,
@@ -61,6 +66,7 @@ class DynamicProfilerArgs:
                  profiler_level: int = 0,
                  analyse_mode: int = -1,
                  activities: int = 0,
+                 export_type: int = 0,
                  profile_memory: bool = False,
                  mstx: bool = False,
                  parallel_strategy: bool = False,
@@ -74,6 +80,7 @@ class DynamicProfilerArgs:
         self._profiler_level = profiler_level
         self._analyse_mode = analyse_mode
         self._activities = activities
+        self._export_type = export_type
         self._profile_memory = profile_memory
         self._mstx = mstx
         self._parallel_strategy = parallel_strategy
@@ -107,6 +114,10 @@ class DynamicProfilerArgs:
         if not isinstance(self._activities, int):
             logger.warning("activities should be int type, activities will be reset to 0.")
             self._activities = 0
+
+        if type(self._export_type) != int: # pylint: disable=C0123
+            logger.warning("export_type should be int type, export_type will be reset to 0.")
+            self._export_type = 0
 
         if not isinstance(self._profile_memory, bool):
             logger.warning("profile_memory should be bool type, profile_memory will be reset to False.")
@@ -173,6 +184,7 @@ class DynamicProfilerArgs:
         self._profiler_level = self._convert_profiler_level(self._profiler_level)
         self._activities = self._convert_activities(self._activities)
         self._aic_metrics = self._convert_aic_metrics(self._aic_metrics)
+        self._export_type = self._convert_export_type(self._export_type)
         not_supported_args = ['_start_step', '_stop_step', '_analyse_mode', '_is_valid']
         res = {}
         for key, value in self.__dict__.items():
@@ -245,6 +257,15 @@ class DynamicProfilerArgs:
             return AicoreMetrics.MemoryAccess
         return AicoreMetrics.AiCoreNone
 
+    def _convert_export_type(self, export_type: int) -> ExportType:
+        """ convert export_type to real args in Profiler."""
+        if export_type == 0:
+            return [ExportType.Text]
+        if export_type == 1:
+            return [ExportType.Db]
+        if export_type == 2:
+            return [ExportType.Text, ExportType.Db]
+        return [ExportType.Text]
 
 class DynamicProfilerMonitorBase(Callback):
     """

@@ -216,8 +216,6 @@ class AscendOpMemoryViewer:
         """
         Save step trace time data to csv file
         """
-        if self._export_type == [ExportType.Db.value]:
-            return
         self._logger.info("AscendOpMemoryViewer start")
 
         # No frame work data is collected when no CPU is passed in activities
