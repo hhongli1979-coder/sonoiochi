@@ -50,6 +50,7 @@ bool GPUPinMemPool::FreeDeviceMem(const DeviceMemPtr &addr) {
     CudaDriver::CudaHostUnregister(addr);
   }
   free(addr);
+  // yes
   return true;
 }
 
