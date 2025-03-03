@@ -769,10 +769,7 @@ def _save_parameter_map_json(split_list, choice_func, split_dst_file, dst_dir, p
             save_param_name = name
             if choice_func is not None:
                 choice_out = choice_func(name)
-                if isinstance(choice_out, bool):
-                    if not choice_out:
-                        continue
-                elif isinstance(choice_out, str):
+                if isinstance(choice_out, str):
                     save_param_name = choice_out
             if save_param_name == -1:
                 break
@@ -869,13 +866,11 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
                                  "but it is missing.".format(needed_rank, rank))
     layout_map = _convert_to_list(src_strategy_dict)
 
-    total_size = 0
     actual_params = set()
     for _, file_name in all_safetensor_files_map.items():
-        total_size += os.path.getsize(file_name) / 1024 / 1024 / 1024
         with safe_open(file_name, framework="np") as f:
             actual_params.update(f.keys())
-    split_num = math.ceil(total_size / 3)
+
     params_to_store = actual_params & set(layout_map.keys())
 
     name_list = []
@@ -884,7 +879,6 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
             continue
         name_list.append(name)
 
-    split_num = min(split_num, len(name_list))
     param_size_dict = {}
     param_total_size = 0
     for _, file_name in all_safetensor_files_map.items():
@@ -896,10 +890,15 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
                     param_dst_shape = _get_dst_shape(k, py_slice.get_shape(), origin_src_strategy_list)
                     # Convert the shape of np.int32 type to int type to prevent overflow in subsequent calculations.
                     param_dst_shape = [int(item) for item in param_dst_shape]
+                    if choice_func is not None:
+                        choice_out = choice_func(k)
+                        if isinstance(choice_out, bool):
+                            if not choice_out:
+                                continue
                     if k not in param_size_dict:
                         param_size_dict[k] = _cal_param_size(param_dst_shape, py_slice.get_dtype())
-                    else:
-                        param_size_dict[k] += _cal_param_size(param_dst_shape, py_slice.get_dtype())
+    split_num = math.ceil(sum(param_size_dict.values()) / 1024 / 1024 / 1024 / 3)
+    split_num = min(split_num, len(name_list))
     split_list = _split_weight_dict(param_size_dict, split_num)
 
     if split_dst_file:
