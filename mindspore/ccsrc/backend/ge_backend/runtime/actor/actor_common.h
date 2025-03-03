@@ -34,7 +34,7 @@
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
-#include "runtime/device/device_address_utils.h"
+#include "backend/ge_backend/utils/device_address_utils.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "debug/profiler/profiler.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
