@@ -200,8 +200,10 @@ void ParallelTensorDumpHandler::InsertNewTensorDump(const CNodePtr &dump_cnode,
   tensordump_need_remove_.insert(dump_cnode);
   CNodePtr new_dump_node;
   if (is_side_effect_tensordump) {
-    new_dump_node = func_graph->NewCNode({NewValueNode(prim::kPrimTensorDump->Clone()), name_value,
-                                          last_insert_redistribution_op, NewValueNode(kIOMonad)});
+    auto io = NewValueNode(kIOMonad);
+    io->set_abstract(kIOMonad->ToAbstract());
+    new_dump_node = func_graph->NewCNode(
+      {NewValueNode(prim::kPrimTensorDump->Clone()), name_value, last_insert_redistribution_op, io});
   } else {
     new_dump_node =
       func_graph->NewCNode({NewValueNode(prim::kPrimTensorDump->Clone()), name_value, last_insert_redistribution_op});
