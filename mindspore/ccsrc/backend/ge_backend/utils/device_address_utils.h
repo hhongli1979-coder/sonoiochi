@@ -47,14 +47,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
                                                                         const ValueNodePtr &value_node);
   static void CreateValueNodeDeviceAddress(const KernelGraphPtr &graph);
 
-  // static std::vector<device::DeviceAddressPtr> CreateGraphOutputDeviceAddress(
-  //   const OpCompilerInfoPtr &op_compiler_info, const abstract::AbstractBasePtr &out_abstract, size_t stream_id);
-
   static void CreateDeviceAddressByMapTensorNode(const AnfNodePtr &node, size_t index);
-  // static void UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph);
-  // static void UpdateDeviceAddress(const session::AnfWithOutIndex &cur_pair,
-  //                                 const session::AnfWithOutIndex &origin_pair);
-  // static void UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph);
+
   static device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr &old_device_address);
 
   static void UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,

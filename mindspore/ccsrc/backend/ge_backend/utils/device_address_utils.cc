@@ -128,6 +128,70 @@ void SetHeteInfoForParamDeviceAddress(const ParameterPtr &parameter, const Kerne
     kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedDiskFile;
   }
 }
+
+mindspore::HashSet<mindspore::AnfNodePtr> FetchValueNodesNeedDevicePtr(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  mindspore::HashSet<mindspore::AnfNodePtr> nodes;
+  auto topo_nodes = TopoSort(graph->get_return());
+  for (auto const &n : topo_nodes) {
+    if (!n->isa<CNode>()) {
+      continue;
+    }
+    auto node = n->cast<CNodePtr>();
+    auto op_name = common::AnfAlgo::GetCNodeName(node);
+    auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+    mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
+    if (op_def == nullptr) {
+      MS_LOG(DEBUG) << op_name << " is not found in OpDef.";
+      for (size_t i = 0; i < input_num; i++) {
+        auto input = common::AnfAlgo::GetInputNode(node, i);
+        (void)nodes.insert(input);
+      }
+      continue;
+    }
+    auto args = op_def->args_;
+    if (input_num != args.size()) {
+      int input_with_init_args = std::count_if(args.begin(), args.end(), [](auto arg) { return arg.as_init_arg_; });
+      size_t total = input_num - IntToSize(input_with_init_args);
+      for (size_t i = 0; i < total; i++) {
+        (void)nodes.insert(common::AnfAlgo::GetInputNode(node, i));
+      }
+      MS_LOG(DEBUG) << "Node " << op_name << ", has " << input_num << " inputs, but has " << args.size()
+                    << " inputs in op_def, it means allsame input, input with init args number: "
+                    << input_with_init_args;
+      continue;
+    }
+    for (size_t i = 0; i < input_num; i++) {
+      if (args[i].as_init_arg_ == 0) {
+        auto input = common::AnfAlgo::GetInputNode(node, i);
+        (void)nodes.insert(input);
+      }
+    }
+  }
+  return nodes;
+}
+
+device::DeviceAddressPtr CreateDeviceAddressForTypeValue(const ValueNodePtr &value_node) {
+  MS_EXCEPTION_IF_NULL(value_node);
+  const auto &ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(value_node->func_graph());
+  auto node_target = AnfAlgo::FetchDeviceTarget(value_node, kernel_graph.get());
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  device::ResKey res_key{device::GetDeviceTypeByName(node_target), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+
+  const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
+    {value_node, 0}, nullptr, 0, kOpFormat_DEFAULT, kMetaTypeTypeType, {}, node_target, device_id);
+  kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
+  device::DeviceAddressPtr address = res_manager->CreateDeviceAddress(kernel_tensor);
+  MS_LOG(DEBUG) << "Create addr for node:" << value_node->DebugString() << " addr:" << address;
+  MS_EXCEPTION_IF_NULL(address);
+  address->set_from_persistent_mem(true);
+  AnfAlgo::SetOutputAddr(address, 0, value_node.get());
+  return address;
+}
 }  // namespace
 
 bool DeviceAddressUtils::NodeDeviceAddressExist(const device::DeviceType &node_device_type, const AnfNodePtr &node,
@@ -350,70 +414,6 @@ device::DeviceAddressPtrList DeviceAddressUtils::CreateDeviceAddressForTensorVal
   return address_list;
 }
 
-mindspore::HashSet<mindspore::AnfNodePtr> FetchValueNodesNeedDevicePtr(const KernelGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  mindspore::HashSet<mindspore::AnfNodePtr> nodes;
-  auto topo_nodes = TopoSort(graph->get_return());
-  for (auto const &n : topo_nodes) {
-    if (!n->isa<CNode>()) {
-      continue;
-    }
-    auto node = n->cast<CNodePtr>();
-    auto op_name = common::AnfAlgo::GetCNodeName(node);
-    auto input_num = common::AnfAlgo::GetInputTensorNum(node);
-    mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
-    if (op_def == nullptr) {
-      MS_LOG(DEBUG) << op_name << " is not found in OpDef.";
-      for (size_t i = 0; i < input_num; i++) {
-        auto input = common::AnfAlgo::GetInputNode(node, i);
-        (void)nodes.insert(input);
-      }
-      continue;
-    }
-    auto args = op_def->args_;
-    if (input_num != args.size()) {
-      int input_with_init_args = std::count_if(args.begin(), args.end(), [](auto arg) { return arg.as_init_arg_; });
-      size_t total = input_num - IntToSize(input_with_init_args);
-      for (size_t i = 0; i < total; i++) {
-        (void)nodes.insert(common::AnfAlgo::GetInputNode(node, i));
-      }
-      MS_LOG(DEBUG) << "Node " << op_name << ", has " << input_num << " inputs, but has " << args.size()
-                    << " inputs in op_def, it means allsame input, input with init args number: "
-                    << input_with_init_args;
-      continue;
-    }
-    for (size_t i = 0; i < input_num; i++) {
-      if (args[i].as_init_arg_ == 0) {
-        auto input = common::AnfAlgo::GetInputNode(node, i);
-        (void)nodes.insert(input);
-      }
-    }
-  }
-  return nodes;
-}
-
-device::DeviceAddressPtr CreateDeviceAddressForTypeValue(const ValueNodePtr &value_node) {
-  MS_EXCEPTION_IF_NULL(value_node);
-  const auto &ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(value_node->func_graph());
-  auto node_target = AnfAlgo::FetchDeviceTarget(value_node, kernel_graph.get());
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::ResKey res_key{device::GetDeviceTypeByName(node_target), device_id};
-  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager);
-
-  const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-    {value_node, 0}, nullptr, 0, kOpFormat_DEFAULT, kMetaTypeTypeType, {}, node_target, device_id);
-  kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
-  device::DeviceAddressPtr address = res_manager->CreateDeviceAddress(kernel_tensor);
-  MS_LOG(DEBUG) << "Create addr for node:" << value_node->DebugString() << " addr:" << address;
-  MS_EXCEPTION_IF_NULL(address);
-  address->set_from_persistent_mem(true);
-  AnfAlgo::SetOutputAddr(address, 0, value_node.get());
-  return address;
-}
-
 void DeviceAddressUtils::CreateValueNodeDeviceAddress(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
 #ifdef ENABLE_DEBUGGER
@@ -479,154 +479,6 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const KernelGraphPtr &grap
     }
   }
 }
-
-// void DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph) {
-//   MS_EXCEPTION_IF_NULL(graph);
-
-//   if (graph->memory_managed_by_ge()) {
-//     return;
-//   }
-
-//   // Collect the inplace groups.
-//   std::map<uint32_t, std::vector<CNodePtr>> inplace_groups;
-//   const std::vector<CNodePtr> &kernels = graph->execution_order();
-//   for (const auto &kernel : kernels) {
-//     if (!common::AnfAlgo::IsInplaceNode(kernel, "inplace_algo")) {
-//       continue;
-//     }
-//     auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel);
-//     MS_EXCEPTION_IF_NULL(primitive);
-//     auto inplace_group_attr = primitive->GetAttr("inplace_group");
-//     MS_EXCEPTION_IF_NULL(inplace_group_attr);
-//     auto group_id = GetValue<uint32_t>(inplace_group_attr);
-//     (void)inplace_groups[group_id].emplace_back(kernel);
-//   }
-
-//   constexpr size_t kMinInplaceGroupSize = 2;
-//   for (const auto &inplace_group : inplace_groups) {
-//     auto &group_nodes = inplace_group.second;
-//     if (group_nodes.size() < kMinInplaceGroupSize) {
-//       continue;
-//     }
-//     // Get the device address of the first node in the inplace group.
-//     auto node_primitive = common::AnfAlgo::GetCNodePrimitive(group_nodes[0]);
-//     MS_EXCEPTION_IF_NULL(node_primitive);
-//     auto output_index = GetValue<uint32_t>(node_primitive->GetAttr("inplace_output_index"));
-//     auto device_address = AnfAlgo::GetMutableOutputAddr(group_nodes[0], output_index, false);
-//     MS_EXCEPTION_IF_NULL(device_address);
-
-//     // Update the device address of other nodes using device address of the first node in the inplace group.
-//     for (size_t i = 1; i < group_nodes.size(); ++i) {
-//       auto &group_node = group_nodes[i];
-//       auto prim = common::AnfAlgo::GetCNodePrimitive(group_node);
-//       MS_EXCEPTION_IF_NULL(prim);
-//       auto index = GetValue<uint32_t>(prim->GetAttr("inplace_output_index"));
-//       auto group_node_device_address = AnfAlgo::GetMutableOutputAddr(group_node, index, false);
-//       MS_EXCEPTION_IF_NULL(group_node_device_address);
-//       // Update the reference count of device address.
-//       device_address->IncreaseOriginalRefCount();
-//       MS_LOG(DEBUG) << "After increase ref count for device address:" << device_address
-//                     << " ref count:" << device_address->original_ref_count();
-//       device_address->ResetRefCount();
-//       group_node_device_address->set_pointer_ref_count(device_address->pointer_ref_count());
-//     }
-//   }
-// }
-
-// void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur_pair,
-//                                              const session::AnfWithOutIndex &origin_pair) {
-//   MS_EXCEPTION_IF_NULL(cur_pair.first);
-//   MS_EXCEPTION_IF_NULL(origin_pair.first);
-//   MS_LOG(INFO) << "Ref node pair: origin kernel is " << origin_pair.first->fullname_with_scope() << ", index is "
-//                << origin_pair.second << "; cur kernel is " << cur_pair.first->fullname_with_scope() << ", index is "
-//                << cur_pair.second;
-//   // If the output of ref node is parameter, need add the monad attr(for example Transdata/Cast node to ref
-//   // parameter).
-//   if (!common::AnfAlgo::HasMonadInput(cur_pair.first) && origin_pair.first->isa<Parameter>()) {
-//     MS_LOG(INFO) << cur_pair.first->fullname_with_scope() << "with index " << cur_pair.second
-//                  << " ref node to parameter " << origin_pair.first->fullname_with_scope() << " and add the monad
-//                  attr.";
-//     common::AnfAlgo::SetNodeAttr(kAttrRefNodeMonadOutputIdx, MakeValue(cur_pair.second), cur_pair.first);
-//   }
-
-//   auto origin_node_output_addr = AnfAlgo::GetMutableOutputAddr(origin_pair.first, origin_pair.second, false);
-//   MS_EXCEPTION_IF_NULL(origin_node_output_addr);
-//   auto cur_node_output_addr = AnfAlgo::GetMutableOutputAddr(cur_pair.first, cur_pair.second, false);
-//   MS_EXCEPTION_IF_NULL(cur_node_output_addr);
-//   auto origin_stream_id = origin_node_output_addr->stream_id();
-//   auto cur_stream_id = cur_node_output_addr->stream_id();
-//   if (origin_stream_id != cur_stream_id) {
-//     MS_LOG(DEBUG) << "Origin node output addr : " << origin_node_output_addr << " stream id : " << origin_stream_id
-//                   << " is not equal to cur node output addr stream id : " << cur_stream_id << ".";
-//   }
-
-//   // Update the device address flag.
-//   origin_node_output_addr->UpdateFlag(device::kDeviceAddressFlagRefNode);
-
-//   if (origin_node_output_addr->pointer_ref_count() != cur_node_output_addr->pointer_ref_count()) {
-//     // Check the device target whether consistent.
-//     if (origin_node_output_addr->GetDeviceType() != cur_node_output_addr->GetDeviceType()) {
-//       MS_LOG(INFO) << "Device target is not consistent: ref origin device address " << origin_node_output_addr
-//                    << "kernel is " << origin_pair.first->fullname_with_scope() << ", index is "
-//                    << std::to_string(origin_pair.second) << ", device target is "
-//                    << device::GetDeviceNameByType(origin_node_output_addr->GetDeviceType()) << "; cur device address
-//                    "
-//                    << cur_node_output_addr << "kernel is " << cur_pair.first->fullname_with_scope() << ", index is "
-//                    << std::to_string(cur_pair.second) << ", device target is "
-//                    << device::GetDeviceNameByType(cur_node_output_addr->GetDeviceType());
-//       return;
-//     }
-//     MS_LOG(INFO) << "Update device address: ref origin device address:" << origin_node_output_addr << "kernel is "
-//                  << origin_pair.first->fullname_with_scope() << ", index is " << origin_pair.second
-//                  << "; cur device address " << cur_node_output_addr << " kernel is "
-//                  << cur_pair.first->fullname_with_scope() << ", index is " << cur_pair.second;
-//     // Update the reference count of device address.
-//     cur_node_output_addr->DecreaseOriginalRefCount();
-//     cur_node_output_addr->ResetRefCount();
-//     origin_node_output_addr->IncreaseOriginalRefCount();
-//     MS_LOG(DEBUG) << "After increase ref count for device address:" << origin_node_output_addr
-//                   << " ref count:" << origin_node_output_addr->original_ref_count();
-//     origin_node_output_addr->ResetRefCount();
-//     cur_node_output_addr->set_pointer_ref_count(origin_node_output_addr->pointer_ref_count());
-//     cur_node_output_addr->UpdateFlag(device::kDeviceAddressFlagRefNode);
-//   } else {
-//     MS_LOG(DEBUG) << "No need update device address: ref origin kernel is " <<
-//     origin_pair.first->fullname_with_scope()
-//                   << ", index is " << origin_pair.second << "; cur kernel is " <<
-//                   cur_pair.first->fullname_with_scope()
-//                   << ", index is " << cur_pair.second;
-//   }
-// }
-
-// void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph) {
-//   MS_EXCEPTION_IF_NULL(graph);
-
-//   if (graph->memory_managed_by_ge()) {
-//     return;
-//   }
-
-//   AnfAlgo::UpdateGraphValidRefPair(graph);
-//   for (const auto &pair : graph->GetRefMap()) {
-//     MS_LOG(DEBUG) << "Ref node pair for node:" << pair.first.first->DebugString() << " index:" << pair.first.second
-//                   << " and node:" << pair.second.first->DebugString() << " index:" << pair.second.second;
-//   }
-//   for (const auto &ref_pair : graph->GetRefMap()) {
-//     const auto &out_pair = ref_pair.first;
-//     const auto &origin_pair = ref_pair.second;
-//     const auto &recursive_origin_pair = graph->GetRefNodeRecursive(out_pair);
-//     UpdateDeviceAddress(out_pair, recursive_origin_pair);
-//     // Update ref map in kernel info which will be used in kernel actor on swap scenario.
-//     for (size_t input_index = 0; input_index < common::AnfAlgo::GetInputTensorNum(out_pair.first); ++input_index) {
-//       const auto &prev_node_output = common::AnfAlgo::GetPrevNodeOutput(out_pair.first, input_index, false);
-//       if (prev_node_output == origin_pair) {
-//         auto kernel_info = dynamic_cast<device::KernelInfo *>(out_pair.first->kernel_info());
-//         MS_EXCEPTION_IF_NULL(kernel_info);
-//         kernel_info->AddRefMap(out_pair.second, input_index);
-//         break;
-//       }
-//     }
-//   }
-// }
 
 device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(
   const device::DeviceAddressPtr &old_device_address) {
