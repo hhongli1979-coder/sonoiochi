@@ -134,7 +134,7 @@ void HostQueueDataSourceActor::AddCopyDataCallBack(bool enable_async_copy,
     return;
   }
 
-  device::CallbackFunc callback_func = [host_tensors]() {
+  std::function<void(void)> callback_func = [host_tensors]() {
     // Clear buffer automatically.
   };
 
