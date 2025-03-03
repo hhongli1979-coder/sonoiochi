@@ -2022,7 +2022,7 @@ REG_BPROP_BUILDER("BroadcastTo").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(
   auto reduction_axes = broadcast_axes[kIndex1];
   NodePtr reduced_grad = nullptr;
 
-  reduced_grad = ib->SumExt(dout, reduction_axes, ib->Value(true));
+  reduced_grad = ib->ReduceSum(dout, reduction_axes, true, true);
   auto dx = ib->Reshape(reduced_grad, x_shape_node);
 
   return {dx, ib->OutZeros(ib->GetInput(kIndex1))};
