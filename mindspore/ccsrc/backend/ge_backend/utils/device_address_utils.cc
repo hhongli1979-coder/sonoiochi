@@ -22,19 +22,14 @@
 #include <vector>
 #include <memory>
 #include "ops/op_def.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
 #include "ir/tensor.h"
 #include "include/backend/device_address.h"
 #include "include/backend/kernel_info.h"
-#include "include/backend/py_execute_utils.h"
-#include "runtime/device/hash_table.h"
+// #include "runtime/device/hash_table.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runner.h"
 #include "runtime/pynative/op_executor.h"
-#include "pybind_api/gil_scoped_long_running.h"
 #include "pybind_api/ir/tensor_py.h"
-#include "include/backend/mem_reuse/mem_tracker.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
