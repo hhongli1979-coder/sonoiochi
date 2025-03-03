@@ -23,6 +23,7 @@
 #include "utils/file_utils.h"
 #include "debug/profiler/profiling.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ge_backend {

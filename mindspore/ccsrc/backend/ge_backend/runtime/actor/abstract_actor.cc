@@ -17,6 +17,7 @@
 #include "backend/ge_backend/runtime/actor/abstract_actor.h"
 #include "backend/ge_backend/runtime/actor/output_actor.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ge_backend {
