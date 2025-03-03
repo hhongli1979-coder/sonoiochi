@@ -579,7 +579,7 @@ bool DeviceAddressUtils::IsContiguousTensor(const tensor::BaseTensorPtr &tensor)
   }
 
   auto device_address = tensor->device_address();
-  const auto &old_storage_info = old_device_address->GetTensorStorageInfo();
+  const auto &old_storage_info = device_address->GetTensorStorageInfo();
   if (old_storage_info == nullptr) {
     MS_LOG(ERROR) << "It is a contiguous tensor, tensor: " << tensor;
     return true;
