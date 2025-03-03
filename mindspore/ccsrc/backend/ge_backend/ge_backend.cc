@@ -388,7 +388,7 @@ void GEBackend::Init() {
   }
   // open tsd
   if (!common::UseDynamicCluster()) {
-    auto deprecated_interface = std::make_unique<device::Ascend::AscendDeprecatedInterface>();
+    auto deprecated_interface = std::make_unique<device::ascend::AscendDeprecatedInterface>();
     if (!deprecated_interface->OpenTsd(ms_context)) {
       MS_LOG(EXCEPTION) << "Open tsd failed";
     }
