@@ -61,6 +61,8 @@
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
 #include "plugin/device/ascend/hal/hardware/ascend_deprecated_interface.h"
+#include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 
 namespace mindspore {
 namespace backend {
@@ -365,7 +367,7 @@ void GEBackend::Init() {
   res_manager->Initialize();
 
   // set timeout
-  auto op_debug_conf = OpDebugConf::GetInstance();
+  auto op_debug_conf = device::ascend::OpDebugConf::GetInstance();
   MS_EXCEPTION_IF_NULL(op_debug_conf);
   uint32_t op_execute_timeout = op_debug_conf->execute_timeout();
   std::string hccl_exec_timeout = common::GetEnv("HCCL_EXEC_TIMEOUT");
