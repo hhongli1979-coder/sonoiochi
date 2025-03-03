@@ -340,8 +340,10 @@ AnfNodePtr KPrim::BuildOutput(const FuncGraphPtr &bprop_fg, const FuncGraphPtr &
       // Notes: if the implementation of zeros_like changes, here too.
       if (HasAbstractUMonad(primal_node)) {
         extra_node = NewValueNode(kUMonad);
+        extra_node->set_abstract(kUMonad->ToAbstract());
       } else if (HasAbstractIOMonad(primal_node)) {
         extra_node = NewValueNode(kIOMonad);
+        extra_node->set_abstract(kIOMonad->ToAbstract());
       } else {
         MS_EXCEPTION_WITH_NODE(TypeError, bprop_fg->return_node())
           << "The params of function 'bprop' of Primitive or Cell requires the forward inputs as well "
