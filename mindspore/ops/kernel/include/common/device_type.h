@@ -14,12 +14,21 @@
  * limitations under the License.
  */
 
+<<<<<<< HEAD:mindspore/ccsrc/include/backend/device_type.h
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_TYPE_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_TYPE_H_
 
 #include <string>
 #include <map>
 #include "include/backend/visible.h"
+=======
+#ifndef MINDSPORE_OPS_KERNEL_INCLUDE_COMMON_DEVICE_TYPE_H_
+#define MINDSPORE_OPS_KERNEL_INCLUDE_COMMON_DEVICE_TYPE_H_
+
+#include <string>
+#include <map>
+#include "common/kernel_visible.h"
+>>>>>>> 70d79449133... refactor device address:mindspore/ops/kernel/include/common/device_type.h
 
 namespace mindspore {
 namespace device {
@@ -41,8 +50,16 @@ const std::map<std::string, DeviceType> device_name_to_type_map = {{"Unknown", D
                                                                    {"CPU", DeviceType::kCPU},
                                                                    {"GPU", DeviceType::kGPU}};
 
+<<<<<<< HEAD:mindspore/ccsrc/include/backend/device_type.h
 BACKEND_EXPORT const std::string &GetDeviceNameByType(const DeviceType &type);
 BACKEND_EXPORT DeviceType GetDeviceTypeByName(const std::string &name);
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_TYPE_H_
+=======
+OPS_KERNEL_COMMON_API const std::string &GetDeviceNameByType(const DeviceType &type);
+OPS_KERNEL_COMMON_API DeviceType GetDeviceTypeByName(const std::string &name);
+}  // namespace device
+}  // namespace mindspore
+#endif  // MINDSPORE_OPS_KERNEL_INCLUDE_COMMON_DEVICE_TYPE_H_
+>>>>>>> 70d79449133... refactor device address:mindspore/ops/kernel/include/common/device_type.h

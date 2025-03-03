@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
+<<<<<<< HEAD:mindspore/ccsrc/runtime/hardware/device_type.cc
 #include "include/backend/device_type.h"
+=======
+#include "common/device_type.h"
+>>>>>>> 70d79449133... refactor device address:mindspore/ops/kernel/common/device_type.cc
 #include "utils/log_adapter.h"
 
 namespace mindspore {
