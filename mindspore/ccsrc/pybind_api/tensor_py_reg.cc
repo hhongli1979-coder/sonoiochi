@@ -1498,6 +1498,13 @@ static PyObject *TensorPython_GetNewItem(PyObject *self, PyObject *args, PyObjec
   return result.release().ptr();
 }
 
+static PyObject *TensorPython_ToList(PyObject *self, PyObject *args) {
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  auto tensorTmp = tensor->value.GetTensor().get();
+  py::object result = TensorPybind::ToList(*tensorTmp);
+  return result.release().ptr();
+}
+
 static PyObject *TensorPython_HasAutoGrad(PyObject *self, PyObject *args, PyObject *kwargs) {
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
   bool result = tensor->value.HasAutoGrad();
@@ -1821,6 +1828,21 @@ static PyMethodDef Tensor_methods[] = {
                                    >>> t.item()
                                    1
                                )mydelimiter"},
+  {"_tolist", (PyCFunction)TensorPython_ToList, METH_VARARGS, R"mydelimiter(
+                                Convert a Tensor to List. If the input is Tensor scalar, a Python scalar will be returned.
+    
+                                Returns:
+                                    List or Python scalar.
+    
+                                Examples:
+                                    >>> x = ms.Tensor([[1, 2, 3], [4, 5, 6]])
+                                    >>> out1 = x.tolist()
+                                    >>> print(out1)
+                                    [[1, 2, 3], [4, 5, 6]]
+                                    >>> out2 = x[0][0].tolist()
+                                    >>> print(out2)
+                                    1
+                                )mydelimiter"},
   {"_has_auto_grad", (PyCFunction)TensorPython_HasAutoGrad, METH_VARARGS | METH_KEYWORDS, "HasAutoGrad."},
   {"hooks", (PyCFunction)TensorPython_GetHooks, METH_VARARGS | METH_KEYWORDS, "get hooks."},
   {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS | METH_KEYWORDS, "get Data ptr."},

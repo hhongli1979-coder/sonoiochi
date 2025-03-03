@@ -477,7 +477,7 @@ PyObject *TensorPythonInit(TensorPyPtr tensor) {
     return nullptr;
   }
 
-  new (&result->value) TensorPy(tensor);
+  new (&result->value) TensorPy(tensor->GetTensor());
 
   // 返回封装好的 PyObject*
 
