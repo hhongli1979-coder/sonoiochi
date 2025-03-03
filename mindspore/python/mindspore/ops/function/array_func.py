@@ -104,16 +104,12 @@ from mindspore.ops._utils.utils import ms_arrange
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, \
-    expand_as, unstack_ext_op, full_like_op, \
+    expand_as, unstack_ext_op, full_like_op, empty_op, empty_like_op, new_empty_op, \
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, tril_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
-from mindspore._c_expression import pyboost_empty
-from mindspore._c_expression import pyboost_empty_like
-from mindspore._c_expression import pyboost_new_empty
-from mindspore.common._stub_tensor import _convert_stub
 
 arg_max_with_value_ = ArgMaxWithValue()
 arg_min_with_value_ = ArgMinWithValue()
@@ -584,7 +580,7 @@ def empty(*size, dtype=None, device=None):
          [0. 0. 0.]]
     """
 
-    return _convert_stub(pyboost_empty([size, dtype, device]))
+    return empty_op(size, dtype, device)
 
 def empty_like(input, *, dtype=None, device=None):
     r"""
@@ -601,8 +597,7 @@ def empty_like(input, *, dtype=None, device=None):
         dtype (:class:`mindspore.dtype`, optional): The specified dtype of the output tensor. If `dtype = None`, the
             tensor will have the same dtype as input `input`. Default ``None``.
         device (string, optional): The specified device of the output tensor. Support ``CPU`` and ``Ascend``. If
-            `device = None`, the tensor will have the same device as input `input` and if the device of the input
-            tensor is not defined, the value set by :func:`mindspore.set_device` will be used. Default ``None``.
+            `device = None`, the value set by :func:`mindspore.set_device` will be used. Default ``None``.
 
     Returns:
         Tensor, has the same shape, type and device as `input` but with uninitialized data (May be a random value).
@@ -627,11 +622,11 @@ def empty_like(input, *, dtype=None, device=None):
          [0. 0. 0.]]
     """
 
-    return _convert_stub(pyboost_empty_like([input, dtype, device]))
+    return empty_like_op(input, dtype, device)
 
 
 def new_empty(input, size, dtype, device):
-    return _convert_stub(pyboost_new_empty([input, size, dtype, device]))
+    return new_empty_op(input, size, dtype, device)
 
 
 def ravel(input):
