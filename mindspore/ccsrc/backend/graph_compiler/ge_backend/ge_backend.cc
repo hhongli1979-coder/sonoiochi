@@ -26,7 +26,7 @@
 #include "include/common/utils/config_manager.h"
 #include "debug/profiler/profiling.h"
 #include "debug/profiler/profiler.h"
-#include "include/backend/device_address.h"
+#include "common/device_address.h"
 #include "utils/file_utils.h"
 #include "debug/data_dump/data_dumper.h"
 #ifndef ENABLE_SECURITY
