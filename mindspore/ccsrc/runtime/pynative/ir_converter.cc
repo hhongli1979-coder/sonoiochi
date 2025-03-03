@@ -110,7 +110,7 @@ std::vector<EdgePtr> ConvertGraphInputs(const KernelGraphPtr &graph, const devic
   for (size_t i = 0; i < inputs.size(); ++i) {
     const auto &input = inputs[i];
     MS_EXCEPTION_IF_NULL(input);
-    auto node_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input, 0);
+    auto node_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input, 0, false);
     MS_EXCEPTION_IF_NULL(node_kernel_tensor);
     auto node_address = node_kernel_tensor->device_address();
 

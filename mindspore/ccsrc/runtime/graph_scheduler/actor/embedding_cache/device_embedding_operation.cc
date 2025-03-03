@@ -283,7 +283,7 @@ ValueNodePtr DeviceEmbeddingOperation::NewValueNode(int64_t value, const DeviceC
   MS_EXCEPTION_IF_CHECK_FAIL(device_context->device_res_manager_->SyncStream(stream_id), "Synchronize stream failed.");
 
   address->set_from_persistent_mem(true);
-  AnfAlgo::SetOutputAddr(address, output_idx, value_node);
+  AnfAlgo::SetOutputKernelTensor(kernel_tensor, output_idx, value_node.get());
 
   return value_node;
 }

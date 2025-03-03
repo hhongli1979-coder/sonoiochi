@@ -107,11 +107,11 @@ KernelTensorPtr GraphParameterStore::FetchWithFreshRefMap(size_t outer_index, si
     }
   }
 
-  if (kernel_tensor != nullptr && kernel_tensor->GetDeviceType() == value_type) {
+  if (kernel_tensor != nullptr && device::GetDeviceTypeByName(kernel_tensor->device_name()) == value_type) {
     return kernel_tensor;
   }
 
-  if (heter_kernel_tensor != nullptr && heter_kernel_tensor->GetDeviceType() == value_type) {
+  if (heter_kernel_tensor != nullptr && device::GetDeviceTypeByName(heter_kernel_tensor->device_name()) == value_type) {
     return heter_kernel_tensor;
   }
 
@@ -127,13 +127,13 @@ KernelTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_inde
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
   const auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
   const auto &kernel_tensor = kernel_tensor_with_info.first;
-  if (kernel_tensor != nullptr && kernel_tensor->GetDeviceType() == value_type) {
+  if (kernel_tensor != nullptr && device::GetDeviceTypeByName(kernel_tensor->device_name()) == value_type) {
     return kernel_tensor;
   }
 
   const auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[outer_index][inner_index];
   const auto &heter_kernel_tensor = heter_kernel_tensor_with_info.first;
-  if (heter_kernel_tensor != nullptr && heter_kernel_tensor->GetDeviceType() == value_type) {
+  if (heter_kernel_tensor != nullptr && device::GetDeviceTypeByName(heter_kernel_tensor->device_name()) == value_type) {
     return heter_kernel_tensor;
   }
 
@@ -275,7 +275,9 @@ void GraphParameterStore::ReleaseData() {
           !device_tensor->is_ptr_persisted()) {
         MS_LOG(DEBUG) << "Set store device tensor: " << device_tensor.get() << " ptr null, outer idx: " << index.first
                       << ", inner idx: " << index.second << ", info: " << device_tensor->PrintInfo();
-        device_tensor->set_ptr(nullptr);
+        release_data_info_[{position, device_tensor->GetDeviceType()}] = {kernel_tensor->GetType(),
+                                                                          device_tensor->GetNodeIndex()};
+        kernel_tensor->set_device_address(nullptr);
       }
     }
 
@@ -288,7 +290,9 @@ void GraphParameterStore::ReleaseData() {
         MS_LOG(DEBUG) << "Set store heter device tensor: " << heter_device_tensor.get()
                       << " ptr null, outer idx: " << index.first << ", inner idx: " << index.second
                       << ", info: " << heter_device_tensor->PrintInfo();
-        heter_device_tensor->set_ptr(nullptr);
+        release_data_info_[{position, heter_device_tensor->GetDeviceType()}] = {heter_kernel_tensor->GetType(),
+                                                                                heter_device_tensor->GetNodeIndex()};
+        heter_kernel_tensor->set_device_address(nullptr);
       }
     }
   }
@@ -318,6 +322,16 @@ void GraphParameterStore::InsertRefDeviceTensors(const DeviceTensorPosition &key
     return;
   }
   ref_device_tensors_[key].insert(value);
+}
+
+std::pair<TypePtr, KernelWithIndex> GraphParameterStore::GetReleasePositionInfo(
+  const std::pair<size_t, size_t> &position, DeviceTensorType type) {
+  const auto &iter = release_data_info_.find({position, type});
+  if (iter == release_data_info_.end()) {
+    MS_LOG(EXCEPTION) << "Can not find type in store, where outer index: " << position.first
+                      << ", inner index: " << position.second << ", type: " << type;
+  }
+  return iter->second;
 }
 }  // namespace runtime
 }  // namespace mindspore

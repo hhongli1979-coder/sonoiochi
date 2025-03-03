@@ -1759,10 +1759,12 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
 
     // Fetch outputs.
     auto &output_tensors = actor_set->output_actor_->outputs();
+    auto &output_kernel_tensors = actor_set->output_actor_->output_kernel_tensors();
     if (!output_tensors.empty()) {
       size_t output_position = 0;
       std::vector<tensor::TensorPtr> tuple_tensors;
-      ConstructOutputs(root_graph->output(), output_tensors, &output_position, outputs, &tuple_tensors);
+      ConstructOutputs(root_graph->output(), output_tensors, &output_position, outputs, &tuple_tensors,
+                       output_kernel_tensors);
 
       // The tensor may be repeated, so it needs to be set null last.
       for (auto &tuple_tensor : tuple_tensors) {
@@ -1870,7 +1872,8 @@ void StrictCheckForDeviceAddress(const runtime::ActorSet *actor_set) {
 
   for (const auto &copy_actor : actor_set->copy_actors_) {
     MS_EXCEPTION_IF_NULL(copy_actor);
-    if (IsMemoryLeak(copy_actor->output().get())) {
+    MS_EXCEPTION_IF_NULL(copy_actor->output()->device_address());
+    if (IsMemoryLeak(copy_actor->output()->device_address().get())) {
       MS_LOG(EXCEPTION) << "Memory leak detected in actor:" << copy_actor->GetAID()
                         << " output device tensor:" << copy_actor->output()->PrintInfo();
     }
@@ -1956,13 +1959,15 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
     mindspore::ScopedLongRunning long_running;
 
     std::vector<tensor::TensorPtr> output_tensors;
-    ge_backend_->RunGraph(actor_info, device_context, args, &output_tensors);
+    std::vector<kernel::KernelTensorPtr> output_kernel_tensors;
+    ge_backend_->RunGraph(actor_info, device_context, args, &output_tensors, &output_kernel_tensors);
     if (output_tensors.empty()) {
       return;
     }
     size_t output_position = 0;
     std::vector<tensor::TensorPtr> tuple_tensors;
-    ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs, &tuple_tensors);
+    ConstructOutputs(root_graph_->output(), output_tensors, &output_position, outputs, &tuple_tensors,
+                     output_kernel_tensors);
     return;
   }
 
@@ -2076,7 +2081,8 @@ bool IsTupleOutputOfAnyType(const abstract::AbstractBasePtr &abstract, const ten
 BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
                                                      const std::vector<tensor::TensorPtr> &output_tensors,
                                                      size_t *output_position,
-                                                     std::vector<tensor::TensorPtr> *tuple_tensors) {
+                                                     std::vector<tensor::TensorPtr> *tuple_tensors,
+                                                     const std::vector<KernelTensorPtr> &output_kernel_tensors) {
   MS_EXCEPTION_IF_NULL(abstract);
   MS_EXCEPTION_IF_NULL(output_position);
   MS_EXCEPTION_IF_NULL(tuple_tensors);
@@ -2096,7 +2102,7 @@ BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBas
       auto base_shape = output_tensors[*output_position]->base_shape_ptr();
       MS_EXCEPTION_IF_NULL(base_shape);
       ConstructOutputByTupleTensor(output_tensors[*output_position], base_shape->cast<abstract::SequenceShapePtr>(),
-                                   &outputs, tuple_tensors);
+                                   &outputs, tuple_tensors, output_kernel_tensors[*output_position]);
       (*output_position)++;
       std::vector<ValuePtr> values;
 
@@ -2115,12 +2121,12 @@ BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBas
   // Dynamic len tuple.
   if (tuple_abstract->dynamic_len()) {
     auto &output_tensor = output_tensors[*output_position];
-    MS_EXCEPTION_IF_NULL(output_tensor);
+    auto &output_kernel_tensor = output_kernel_tensors[*output_position];
     auto &tensor_shape = output_tensor->base_shape_ptr();
     // Restore the tuple output by the tensor of tuple.
     if ((tensor_shape != nullptr) && tensor_shape->isa<abstract::SequenceShape>()) {
       ConstructOutputByTupleTensor(output_tensor, tensor_shape->cast<abstract::SequenceShapePtr>(), &outputs,
-                                   tuple_tensors);
+                                   tuple_tensors, output_kernel_tensor);
       (*output_position)++;
       return outputs;
     }
@@ -2129,14 +2135,16 @@ BaseRef MindRTBackendBase::ConstructOutputByAbstract(const abstract::AbstractBas
   const auto &sub_abstracts = tuple_abstract->elements();
   for (const auto &sub_abstract : sub_abstracts) {
     MS_EXCEPTION_IF_NULL(sub_abstract);
-    outputs.emplace_back(ConstructOutputByAbstract(sub_abstract, output_tensors, output_position, tuple_tensors));
+    outputs.emplace_back(
+      ConstructOutputByAbstract(sub_abstract, output_tensors, output_position, tuple_tensors, output_kernel_tensors));
   }
   return outputs;
 }
 
 void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
                                                      const abstract::SequenceShapePtr &tensor_shape, VectorRef *outputs,
-                                                     std::vector<tensor::TensorPtr> *tuple_tensors) const {
+                                                     std::vector<tensor::TensorPtr> *tuple_tensors,
+                                                     kernel::KernelTensorPtr output_kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(output_tensor);
   MS_EXCEPTION_IF_NULL(tensor_shape);
   MS_EXCEPTION_IF_NULL(outputs);
@@ -2168,7 +2176,7 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
-  TypePtr output_type = output_tensor->Dtype();
+  TypePtr output_type = output_kernel_tensor->GetType();
   MS_EXCEPTION_IF_NULL(output_type);
   TuplePtr output_tuple_type = output_type->cast<TuplePtr>();
   MS_EXCEPTION_IF_NULL(output_tuple_type);
@@ -2260,7 +2268,8 @@ bool IsEmptySequence(const AnfNodePtr &output_node, const std::vector<tensor::Te
 
 void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
                                          const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position,
-                                         VectorRef *outputs, std::vector<tensor::TensorPtr> *tuple_tensors) {
+                                         VectorRef *outputs, std::vector<tensor::TensorPtr> *tuple_tensors,
+                                         const std::vector<KernelTensorPtr> &output_kernel_tensors) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(output_position);
@@ -2289,7 +2298,8 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
     MS_EXCEPTION_IF_NULL(make_tuple);
     VectorRef make_tuple_output;
     for (size_t i = 1; i < make_tuple->size(); i++) {
-      ConstructOutputs(make_tuple->input(i), output_tensors, output_position, &make_tuple_output, tuple_tensors);
+      ConstructOutputs(make_tuple->input(i), output_tensors, output_position, &make_tuple_output, tuple_tensors,
+                       output_kernel_tensors);
     }
     outputs->emplace_back(std::move(make_tuple_output));
     return;
@@ -2300,7 +2310,7 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
     auto depend_node = output_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(depend_node);
     ConstructOutputs(depend_node->input(kRealInputIndexInDepend), output_tensors, output_position, outputs,
-                     tuple_tensors);
+                     tuple_tensors, output_kernel_tensors);
     return;
   }
 
@@ -2324,7 +2334,8 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
       (output_node->abstract() != nullptr && output_node->abstract()->isa<abstract::AbstractSequence>())) {
     auto abstract = output_node->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
-    outputs->emplace_back(ConstructOutputByAbstract(abstract, output_tensors, output_position, tuple_tensors));
+    outputs->emplace_back(
+      ConstructOutputByAbstract(abstract, output_tensors, output_position, tuple_tensors, output_kernel_tensors));
     return;
   }
 
@@ -2342,11 +2353,13 @@ void MindRTBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
       }
       auto &output_tensor = output_tensors[*output_position];
       MS_EXCEPTION_IF_NULL(output_tensor);
+      auto &output_kernel_tensor = output_kernel_tensors[*output_position];
+      MS_EXCEPTION_IF_NULL(output_kernel_tensor);
       auto &tensor_shape = output_tensor->base_shape_ptr();
       // Restore the tuple output by the tensor of tuple.
       if ((tensor_shape != nullptr) && tensor_shape->isa<abstract::SequenceShape>()) {
         ConstructOutputByTupleTensor(output_tensor, tensor_shape->cast<abstract::SequenceShapePtr>(), &output_tuple,
-                                     tuple_tensors);
+                                     tuple_tensors, output_kernel_tensor);
       } else {
         output_tuple.emplace_back(output_tensor);
       }

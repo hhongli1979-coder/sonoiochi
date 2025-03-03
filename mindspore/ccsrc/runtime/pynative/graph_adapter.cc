@@ -104,6 +104,7 @@ device::DeviceAddressPtr CreateValueNodeAddress(const ValueNodePtr &value_node,
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {value_node, 0}, nullptr, tensor_size, output_format, data_type, trans::GetRuntimePaddingShape(value_node, 0),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  AnfAlgo::SetOutputKernelTensor(kernel_tensor, 0, value_node.get());
   return kernel_tensor->device_address();
 }
 
@@ -202,7 +203,7 @@ void GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(const KernelGraphPtr
         MS_LOG(DEBUG) << "Output addr is not exist for ValueNode " << value_node->ToString();
         continue;
       }
-      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(value_node, 0);
+      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(value_node, 0, false);
       auto new_kernel_tensor = runtime::DeviceAddressUtils::CloneEmptyKernelTensor(kernel_tensor, device_context);
       AnfAlgo::SetOutputAddr(new_kernel_tensor->device_address(), 0, value_node);
     }
@@ -336,8 +337,8 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     auto shape = abs->GetShape();
     auto type = abs->GetType();
     auto value = abs->GetValue();
-    const auto &kernel_tensor =
-      std::make_shared<kernel::KernelTensor>(device_address, shape, type, value, ShapeVector{});
+    const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value);
+    kernel_tensor->set_device_address(device_address);
     tensor->set_device_address(device_address);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     MS_EXCEPTION_IF_NULL(front_node);

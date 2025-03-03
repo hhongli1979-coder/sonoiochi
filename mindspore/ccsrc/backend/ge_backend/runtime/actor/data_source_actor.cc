@@ -284,7 +284,8 @@ void HostQueueDataSourceActor::ReleaseData() {
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
         {old_address->device_name(), old_address->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
-      auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(data_node_with_index.first, data_node_with_index.second);
+      auto kernel_tensor =
+        AnfAlgo::GetOutputKernelTensor(data_node_with_index.first, data_node_with_index.second, false);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();

@@ -77,6 +77,7 @@ class OutputActor : public AbstractActor {
   size_t loop_count() const { return loop_count_; }
   size_t outputs_num() const { return outputs_num_; }
   const std::vector<TensorPtr> &outputs() const { return outputs_; }
+  const std::vector<kernel::KernelTensorPtr> &output_kernel_tensors() const { return output_kernel_tensors_; }
 
   // Set the stub output node and flatten them to vector by output position.
   void SetStubOutput(const stub::StubNodePtr &stub_output);

@@ -305,7 +305,6 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
                     << " shape:"
                     << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString());
       AnfAlgo::SetOutputKernelTensor(kernel_tensor, parameter_with_index.second, parameter_with_index.first.get());
-      AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first);
 
       (void)node_map.emplace(parameter_with_index, control_node_ds_actor->data_node_with_indexs_.size());
       (void)control_node_ds_actor->data_node_with_indexs_.emplace_back(parameter_with_index);
@@ -896,27 +895,27 @@ void ControlNodeScheduler::ClearActorData(const ControlActorSet *control_actor_s
   for (auto &gather_actor : control_actor_set->gather_actors_) {
     MS_EXCEPTION_IF_NULL(gather_actor);
     gather_actor->memory_free_lists_ = std::queue<std::vector<KernelTensorPtr>>();
-    gather_actor->created_device_tensors_.clear();
+    gather_actor->created_kernel_tensors_.clear();
     gather_actor->created_new_graphs_.clear();
     gather_actor->created_new_nodes_.clear();
   }
 
   for (auto &entrance_actor : control_actor_set->entrance_actors_) {
     MS_EXCEPTION_IF_NULL(entrance_actor);
-    entrance_actor->created_device_tensors_.clear();
+    entrance_actor->created_kernel_tensors_.clear();
     entrance_actor->memory_free_lists_ = std::queue<std::vector<KernelTensorPtr>>();
   }
 
   for (auto &stack_actor : control_actor_set->stack_actors_) {
     MS_EXCEPTION_IF_NULL(stack_actor);
-    stack_actor->created_device_tensors_.clear();
+    stack_actor->created_kernel_tensors_.clear();
     stack_actor->memory_free_lists_ = std::queue<std::vector<KernelTensorPtr>>();
   }
 
   for (auto &exit_actor : control_actor_set->exit_actors_) {
     MS_EXCEPTION_IF_NULL(exit_actor);
     exit_actor->memory_free_lists_ = std::queue<std::vector<KernelTensorPtr>>();
-    exit_actor->last_step_created_device_tensors_.swap(exit_actor->created_device_tensors_);
+    exit_actor->last_step_created_kernel_tensors_.swap(exit_actor->created_kernel_tensors_);
     exit_actor->created_new_graphs_.clear();
     exit_actor->created_new_nodes_.clear();
   }

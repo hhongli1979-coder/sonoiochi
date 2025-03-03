@@ -1274,8 +1274,10 @@ void CheckControlActorValid(const ActorSet *actor_set) {
     for (auto &ref_node_formal_parameter_kernel_tensor : control_actor->ref_node_formal_parameter_kernel_tensors()) {
       auto &kernel_tensors = ref_node_formal_parameter_kernel_tensor.second;
       for (auto iter = kernel_tensors.begin(); iter != kernel_tensors.end(); ++iter) {
-        if (((*kernel_tensors.begin())->format() != (*iter)->format()) ||
-            ((*kernel_tensors.begin())->type_id() != (*iter)->type_id())) {
+        MS_EXCEPTION_IF_NULL((*kernel_tensors.begin())->device_address());
+        MS_EXCEPTION_IF_NULL((*iter)->device_address());
+        if (((*kernel_tensors.begin())->device_address()->format() != (*iter)->device_address()->format()) ||
+            ((*kernel_tensors.begin())->device_address()->type_id() != (*iter)->device_address()->type_id())) {
           MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << control_actor->GetAID().Name()
                                      << " does not support the ref node formal parameters with different format.";
         }
@@ -1285,6 +1287,8 @@ void CheckControlActorValid(const ActorSet *actor_set) {
     for (auto &ref_formal_parameter_kernel_tensor : control_actor->ref_formal_parameter_kernel_tensors()) {
       auto &kernel_tensors = ref_formal_parameter_kernel_tensor.second;
       for (auto iter = kernel_tensors.begin(); iter != kernel_tensors.end(); ++iter) {
+        MS_EXCEPTION_IF_NULL((*kernel_tensors.begin())->device_address());
+        MS_EXCEPTION_IF_NULL((*iter)->device_address());
         if ((*kernel_tensors.begin())->device_address()->type_id() != (*iter)->device_address()->type_id()) {
           MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << control_actor->GetAID().Name()
                                      << " does not support the ref formal parameters with different type.";
@@ -1477,6 +1481,7 @@ KernelTensorPtr SchedulerHelper::CloneKernelTensorWithDeviceInfo(const KernelTen
   new_device_address->set_host_shape(kernel_tensor->host_shape());
   auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();
   new_kernel_tensor->set_device_address(new_device_address);
+  new_kernel_tensor->set_device_synchronizer(new_device_address->NewDeviceSynchronizer());
   return new_kernel_tensor;
 }
 }  // namespace runtime

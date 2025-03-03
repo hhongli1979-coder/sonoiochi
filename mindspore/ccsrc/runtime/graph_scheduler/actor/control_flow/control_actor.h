@@ -125,9 +125,9 @@ class ControlActor : public MemoryAwareActor {
   virtual void IncreaseDynamicRefCounts(OpContext<KernelTensor> *const context);
   void IncreaseNewRefCounts(OpContext<KernelTensor> *const context) override;
   void MergeDeviceAddress(OpContext<KernelTensor> *const context, const std::vector<KernelTensor *> &addr_list,
-                          KernelTensor **kernel_tensor);
+                          KernelTensorPtr *kernel_tensor);
   void MergeEmptyAddressDeviceAddress(OpContext<KernelTensor> *const context,
-                                      const std::vector<KernelTensor *> &addr_list, KernelTensor **kernel_tensor);
+                                      const std::vector<KernelTensor *> &addr_list, KernelTensorPtr *kernel_tensor);
 
   // Input data.
   // 1.Input partial.
@@ -151,9 +151,9 @@ class ControlActor : public MemoryAwareActor {
 
   // The exit actor needs to create a new device address and take out the ptr from the device tensor come from
   // the kernel actor. These new created device tensors are stored in the created device tensors.
-  std::vector<DeviceTensorPtr> created_device_tensors_;
-  std::map<std::pair<int, device::DeviceType>, DeviceTensorPtr> created_heter_device_tensors_;
-  std::vector<DeviceTensorPtr> last_step_created_device_tensors_;
+  std::vector<KernelTensorPtr> created_kernel_tensors_;
+  std::map<std::pair<int, device::DeviceType>, KernelTensorPtr> created_heter_kernel_tensors_;
+  std::vector<KernelTensorPtr> last_step_created_kernel_tensors_;
   // In control flow, when the argument is not a dynamic len tuple but the parameter is, need create a new
   // real make tuple node for it.
   std::vector<FuncGraphPtr> created_new_graphs_;

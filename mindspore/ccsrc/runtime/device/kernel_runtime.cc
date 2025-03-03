@@ -730,11 +730,12 @@ void KernelRuntime::UpdateSingleRefNodeMem(const CNodePtr &kernel, const session
     if (graph.IsInRefOutputMap(out_pair)) {
       auto origin_pair = graph.GetRefCorrespondOutput(out_pair);
       MS_EXCEPTION_IF_NULL(origin_pair.first);
-      auto origin_node_output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(origin_pair.first, origin_pair.second);
+      auto origin_node_output_kernel_tensor =
+        AnfAlgo::GetOutputKernelTensor(origin_pair.first, origin_pair.second, false);
       MS_EXCEPTION_IF_NULL(origin_node_output_kernel_tensor);
       auto origin_node_output_addr = origin_node_output_kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(origin_node_output_addr);
-      auto cur_node_output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(kernel, i);
+      auto cur_node_output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(kernel, i, false);
       MS_EXCEPTION_IF_NULL(cur_node_output_kernel_tensor);
       auto cur_node_output_addr = cur_node_output_kernel_tensor->device_address();
       if (!reverse && origin_node_output_addr->GetPtr() == nullptr) {

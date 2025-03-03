@@ -229,8 +229,10 @@ void InferParameterAbstractForModelGraph(const KernelGraphPtr &graph, const std:
     MS_EXCEPTION_IF_NULL(abstract);
     MS_LOG(DEBUG) << "Infer parameter by abstract:" << abstract->ToString();
     if (!abstract->isa<abstract::AbstractSequence>()) {
+      MS_EXCEPTION_IF_NULL(kernel_tensor->device_address());
       MS_LOG(DEBUG) << "Set abstract:" << abstract->ToString() << " for input node:" << input_node->DebugString()
-                    << " device tensor:" << kernel_tensor->device_address() << " type id:" << kernel_tensor->type_id();
+                    << " device tensor:" << kernel_tensor->device_address()
+                    << " type id:" << kernel_tensor->device_address()->type_id();
       input_node->set_abstract(abstract);
       continue;
     }
@@ -244,8 +246,9 @@ void InferParameterAbstractForModelGraph(const KernelGraphPtr &graph, const std:
     if (!seq_abstract->elements().empty() && seq_abstract->elements()[0] != nullptr) {
       seq_abstract->set_dynamic_len_element_abs(seq_abstract->elements()[0]->Clone());
     }
+    MS_EXCEPTION_IF_NULL(kernel_tensor->device_address());
     MS_LOG(DEBUG) << "Set abstract:" << seq_abstract->ToString() << " for input node:" << input_node->DebugString()
-                  << kernel_tensor->device_address() << " type id:" << kernel_tensor->type_id();
+                  << kernel_tensor->device_address() << " type id:" << kernel_tensor->device_address()->type_id();
     input_node->set_abstract(seq_abstract);
   }
 }
@@ -978,7 +981,7 @@ void AnyTypeKernelActor::FetchGraphOutput(OpContext<KernelTensor> *const context
                                                                          node_with_index.second);
       MS_LOG(DEBUG) << "Actor:" << GetAID() << "src kernel tensor:" << graph_output_data->data_
                     << " shape:" << graph_output_data->data_->host_shape()
-                    << " type:" << graph_output_data->data_->type_id()
+                    << " type:" << graph_output_data->data_->device_address()->type_id()
                     << "dst kernel tensor:" << graph_ouput_kernel_tensors_[index]
                     << " shape:" << graph_ouput_kernel_tensors_[index]->host_shape()
                     << " type:" << graph_ouput_kernel_tensors_[index]->dtype_id();
