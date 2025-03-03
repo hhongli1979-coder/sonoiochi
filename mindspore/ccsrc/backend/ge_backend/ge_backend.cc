@@ -1327,7 +1327,9 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
             flatten_tensors[j]->data_sync();
             is_need_sync = true;
           } else {
-            runtime::DeviceAddressUtils::ConvertContiguousTensorSync(flatten_tensors[j]);
+            if(runtime::DeviceAddressUtils::IsContiguousTensor(flatten_tensors[j])){
+              MS_LOG(EXCEPTION) << "The ge backend only support contiguous inputs, please check.";
+            }
             host_tensor_address =
               std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(flatten_tensors[j]->device_address());
             // other not same: device copy

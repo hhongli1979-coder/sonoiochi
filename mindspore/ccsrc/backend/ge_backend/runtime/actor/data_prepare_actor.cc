@@ -405,7 +405,9 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
     auto tensor = tensors[tensor_index];
     // The tensor needs to be converted to contiguous before being given to the actors.
     // After the view feature is supported in the graph mode, the following code will be deleted.
-    DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+    if(runtime::DeviceAddressUtils::IsContiguousTensor(tensor)){
+      MS_LOG(EXCEPTION) << "The ge backend only support contiguous inputs, please check.";
+    }
     DeviceAddressUtils::CreateKernelTensor(tensor);
     return tensor;
   }
@@ -444,7 +446,9 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
 
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
-  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  if(runtime::DeviceAddressUtils::IsContiguousTensor(tensor)){
+    MS_LOG(EXCEPTION) << "The ge backend only support contiguous inputs, please check.";
+  }
   DeviceAddressUtils::CreateKernelTensor(tensor);
   return tensor;
 }

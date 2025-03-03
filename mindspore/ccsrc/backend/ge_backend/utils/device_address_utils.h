@@ -47,13 +47,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,
                                                 size_t output_idx);
 
-  // Convert tensor to contiguous tensor.
-  static void ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor);
-
-  // Convert old_device_address to contiguous device address.
-  static device::DeviceAddressPtr ConvertContiguousDeviceAddress(const DeviceContext *device_context,
-                                                                 const device::DeviceAddressPtr &old_device_address,
-                                                                 bool is_sync);
+  static bool IsContiguousTensor(const tensor::BaseTensorPtr &tensor);
 
  private:
   // Whether device address of anf node is valid and device address type
