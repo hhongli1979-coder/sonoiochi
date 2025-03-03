@@ -23,7 +23,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "backend/ge_backend/dump/hook_debugger.h"
 #endif
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
