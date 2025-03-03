@@ -38,6 +38,7 @@
 #include "runtime/pipeline/pipeline.h"
 #include "runtime/device/res_manager/utils/utils.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
