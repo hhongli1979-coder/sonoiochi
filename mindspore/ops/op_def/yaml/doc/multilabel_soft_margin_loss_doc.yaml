@@ -1,0 +1,30 @@
+multilabel_soft_margin_loss:
+    description: |
+        Creates a criterion that optimizes a multi-label one-versus-all loss based on max-entropy, between input x and target y of size (N, C). For each sample in the batch,
+        it computes the loss as:
+        .. math::
+            loss(x, y) = -\frac{1}{C} * \sum_{i}^C y_i * \log((1 + exp(-x[i]^-1))) + (1 - y[i]) * \log(\frac{exp(-x[i])}{1 + exp(-x[i])})
+            where :math:`C` is the number of classes, :math:`x[i]` is the i-th element in :math:`x`, :math:`y[i]` is the i-th element in :math:`y`.
+        Args:
+            input(Tensor): The input tensor of shape (N, C).
+            target(Tensor): The target tensor of shape (N, C).
+            weight(Tensor, optional): A rescaling weight given to each class. Default: None. If given, has to be a Tensor of size `C`. Otherwise, it is treated as if having all ones.
+            reduction(str, optional): Specifies the reduction to apply to the output: 'none' | 'mean' | 'sum'.
+                'none': no reduction will be applied.
+                'mean': the sum of the output will be divided by the number of elements in the output.
+                'sum': the output will be summed. Default: 'mean'.
+        Returns:
+            Tensor of size (1) if `reduction` is 'none'; otherwise, tensor of size (N).
+
+        Supported Platforms:
+            ``Ascend``
+        
+        Examples:
+            >>> import mindspore as ms
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[0.1, 0.2, 0.3], [0.2, 0.3, 0.4]]), dtype=ms.float32)
+            >>> y = Tensor(np.array([[0, 0, 1], [0, 1, 0]]), dtype=ms.float32)
+            >>> output = mint.nn.functional.multilabel_soft_margin_loss(x, y)
+            >>> print(output)
+            0.32685043
