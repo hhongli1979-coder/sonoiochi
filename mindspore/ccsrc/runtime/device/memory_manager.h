@@ -24,7 +24,7 @@
 #include <string>
 #include <unordered_map>
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
-#include "runtime/device/common_somas_allocator.h"
+// #include "runtime/device/common_somas_allocator.h"
 
 namespace mindspore {
 namespace device {
@@ -32,7 +32,7 @@ enum MemType { kStaticMem, kDynamicMem, kSomasReuseDynamicMem };
 constexpr int kGetAllOuts = -1;
 constexpr uint64_t kMemAlignSize = 512;
 constexpr uint64_t kTwiceMemAlignSize = kMemAlignSize << 1;
-using SomasAllocatorPtr = mindspore::device::CommonSomasAllocatorPtr;
+// using SomasAllocatorPtr = mindspore::device::CommonSomasAllocatorPtr;
 
 class BACKEND_EXPORT MemoryManager {
  public:
@@ -139,7 +139,7 @@ class BACKEND_EXPORT MemoryManager {
     return MallocStaticMem(size, communication_mem, kInvalidGraphId);
   }
   virtual uint8_t *MallocDynamicMem(size_t size, bool communication_mem);
-  SomasAllocatorPtr somas_allocator_ptr_{nullptr};
+  // SomasAllocatorPtr somas_allocator_ptr_{nullptr};
 
   // Hold memory pool for common operations on memory.
   DynamicMemPool *memory_pool_{nullptr};
