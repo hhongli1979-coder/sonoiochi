@@ -70,7 +70,7 @@ class AutoParallel(Cell):
         self._loss_repeated_mean = True
 
         self._memory_offload_config = dict()
-        self._transformer_opt_config = ""
+        self._transformer_opt_config = None
 
     def no_init_parameters_in_compile(self):
         """
@@ -287,7 +287,7 @@ class AutoParallel(Cell):
         Set fusion method for auto parallel.
 
         Args:
-            comm_fusion (dict): A dict contains the types and configurations for setting the communication fusion. each
+            config (dict): A dict contains the types and configurations for setting the communication fusion. each
                 communication fusion config has two keys: "mode" and "config".
                 It supports following communication fusion types and configurations:
 
@@ -370,13 +370,13 @@ class AutoParallel(Cell):
         """
         self._loss_repeated_mean = False
 
-    def transformer_opt(self, file_path=None):
+    def transformer_opt(self, file_path):
         r"""
         Check and set speedup config for auto parallel.
 
         Args:
-            parallel_speed_up_json_path(str): The path to the parallel speed up json file, configuration
-            can refer to `parallel_speed_up.json
+            file_path(Union[str, None]): The path to the parallel speed up json file, configuration can refer to
+            `parallel_speed_up.json
             <https://gitee.com/mindspore/mindspore/blob/master/config/parallel_speed_up.json>`_ .
             If its value is None or '', it does not take effect. Default None.
 
