@@ -24,14 +24,9 @@
 #include "kernel/kernel.h"
 #include "mindapi/base/type_traits.h"
 #include "utils/device_type.h"
-
-template <typename T>
-struct is_optional : public std::false_type {};
-template <typename T>
-struct is_optional<std::optional<T>> : public std::true_type {};
+#include "include/backend/device_address.h"
 
 namespace mindspore {
-using device::DeviceContext;
 namespace runtime {
 // Extract the methods related to DeviceAddress in GraphCompiler to the DeviceAddressUtils class.
 class BACKEND_EXPORT DeviceAddressUtils {
