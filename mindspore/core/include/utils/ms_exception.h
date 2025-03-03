@@ -156,14 +156,7 @@ class MS_CORE_API UCEException {
   bool is_arf() const { return is_arf_; }
   bool enable_arf() { return arf_env_; }
 
-  void CheckUceARFEnv() {
-    const auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
-    constexpr std::string_view optARF = "ARF:1";
-    if (!tftEnv.empty() && (tftEnv.find(optARF) != std::string::npos)) {
-      arf_env_ = true;
-      MS_LOG(WARNING) << "ARF enabled.";
-    }
-  }
+  void CheckUceARFEnv();
   void set_uce_occur_time(uint64_t time) { uce_occur_time_ = time; }
   uint64_t get_uce_occur_time() { return uce_occur_time_; }
 
