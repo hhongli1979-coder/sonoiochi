@@ -37,7 +37,7 @@ void LoadMstxApiSymbol(const std::string &ascend_path) {
   }
   auto handler = mindspore::device::ascend::GetLibHandler(mstx_plugin_path);
   if (handler == nullptr) {
-    MS_LOG(WARNING) << "Dlopen " << mstx_plugin_path << " failed! " << dlerror();
+    MS_LOG(WARNING) << "Dlopen libms_tools_ext.so failed! Ignore this log if you don't use mstx.";
     return;
   }
   mstxMarkA_ = DlsymAscendFuncObj(mstxMarkA, handler);
