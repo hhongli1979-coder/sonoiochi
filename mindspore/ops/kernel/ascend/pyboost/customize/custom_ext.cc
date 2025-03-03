@@ -58,6 +58,7 @@ void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRu
                                                            output_tensors[0]);
   }
 
+  
   MS_LOG(DEBUG) << "Run device task custom " << aclnn_name << " end";
   MS_VLOG(VL_CUSTOM_OP) << "Run device task custom " << aclnn_name << " end";
 }
