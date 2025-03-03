@@ -115,6 +115,7 @@ const char kFuncGraphFlagReAutoMonad[] = "re_auto_monad";
 const char kFuncGraphFlagRecursive[] = "recursive";
 const char kFuncGraphFlagMetaFuncGraphBprop[] = "meta_fg_bprop";
 const char kFuncGraphFlagAddedForwardU[] = "added_forward_u";
+const char kFuncGraphFlagNotUniqueUse[] = "not_unique_use";
 
 class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
  public:
