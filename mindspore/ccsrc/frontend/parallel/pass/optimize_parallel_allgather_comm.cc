@@ -70,7 +70,12 @@ void MoveCastBehindAllGather(const FuncGraphPtr &func_graph, const CNodePtr &all
   auto all_gather_input_node = all_gather_cnode->input(kIndex1);
   manager->SetEdge(cast_cnode, kIndex1, all_gather_input_node);
   manager->SetEdge(all_gather_cnode, kIndex1, cast_cnode);
-
+  MS_LOG(ERROR) << "==all_gather_cnode:" << all_gather_cnode->DebugString();
+  if (GetCNodePrimitive(all_gather_cnode)->HasAttr(RECOMPUTE)) {
+    MS_LOG(ERROR) << "==all_gather_cnode has attr recompute:" << GetValue<bool>(GetCNodePrimitive(all_gather_cnode)->GetAttr(RECOMPUTE));
+    GetCNodePrimitive(cast_cnode)->AddAttr(RECOMPUTE, GetCNodePrimitive(all_gather_cnode)->GetAttr(RECOMPUTE));
+    MS_LOG(ERROR) << "==cast_cnode set recompute attr:" << GetValue<bool>(GetCNodePrimitive(cast_cnode)->GetAttr(RECOMPUTE));
+  }
   // Update abstract from cast to all_gather
   auto new_cast_abs = std::make_shared<abstract::AbstractTensor>(TypeIdToType(cast_dtype),
                                                                  cast_cnode->input(kIndex1)->abstract()->GetShape());
