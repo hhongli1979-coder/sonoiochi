@@ -1229,33 +1229,53 @@ bool IsCreatedByViewOp(const AnfNodePtr &node) {
   return false;
 }
 
-void SetViewInplaceGradFlag(const ResourcePtr &resource) {
-  AnfNodePtr j_node = nullptr;
-  for (const auto &node : resource->manager()->all_nodes()) {
-    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
-      j_node = node;
-      break;
+bool IsViewInplaceNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->isa<CNode>() && IsInplaceOpNode(node)) {
+    auto inplace_node = node->cast_ptr<CNode>();
+    const AnfNodePtrList &input_nodes = inplace_node->inputs();
+    auto it = std::find_if(input_nodes.begin() + 1, input_nodes.end(), IsCreatedByViewOp);
+    if (it != input_nodes.end()) {
+      MS_LOG(DEBUG) << "Found a view+inplace node. Inplace node: " << inplace_node->DebugString()
+                    << ", and one of its input is created by view op: " << (*it)->DebugString();
+      return true;
     }
   }
-  if (j_node == nullptr) {
+  return false;
+}
+
+void SetViewInplaceGradFlag(const ResourcePtr &resource) {
+  if (!MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
+      pynative::Jit::RequireJitGrad(PhaseManager::GetInstance().phase())) {
+    const auto &all_nodes = resource->manager()->all_nodes();
+    bool is_view_inplace = std::any_of(all_nodes.begin(), all_nodes.end(), [](const auto &node) {
+      return IsViewInplaceNode(node);
+    });
+    if (is_view_inplace) {
+      MS_LOG(DEBUG) << "Found a view+inplace node. Grad run new pass.";
+      resource->set_is_pynative_grad_view_inplace(true);
+    }
+    return;
+  }
+  AnfNodePtrList j_nodes;
+  for (const auto &node : resource->manager()->all_nodes()) {
+    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
+      j_nodes.push_back(node);
+    }
+  }
+  if (j_nodes.empty()) {
     MS_LOG(DEBUG) << "No J node is found, so no need to scan for view+inplace op";
     return;
   }
 
-  auto forward_graph = GetValueNode<FuncGraphPtr>(j_node->cast<CNodePtr>()->input(1));
-  const AnfNodePtrList &all_nodes = mindspore::TopoSort(forward_graph->get_return(), SuccDeeperSimple);
-  for (const auto &node : all_nodes) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (node->isa<CNode>() && IsInplaceOpNode(node)) {
-      auto inplace_node = node->cast_ptr<CNode>();
-      const AnfNodePtrList &input_nodes = inplace_node->inputs();
-      auto it = std::find_if(input_nodes.begin() + 1, input_nodes.end(), IsCreatedByViewOp);
-      if (it != input_nodes.end()) {
-        MS_LOG(DEBUG) << "Found a view+inplace node. Inplace node: " << inplace_node->DebugString()
-                      << ", and one of its input is created by view op: " << (*it)->DebugString();
-        j_node->set_user_data("has_view_inplace_grad", std::make_shared<bool>(true));
-        break;
-      }
+  for (const auto &j_node : j_nodes) {
+    auto forward_graph = GetValueNode<FuncGraphPtr>(j_node->cast<CNodePtr>()->input(1));
+    const AnfNodePtrList &all_nodes = mindspore::TopoSort(forward_graph->get_return(), SuccDeeperSimple);
+    bool is_view_inplace = std::any_of(all_nodes.begin(), all_nodes.end(), [](const auto &node) {
+      return IsViewInplaceNode(node);
+    });
+    if (is_view_inplace) {
+      j_node->set_user_data("has_view_inplace_grad", std::make_shared<bool>(true));
     }
   }
 }

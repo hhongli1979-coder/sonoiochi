@@ -186,6 +186,10 @@ class Resource : public ResourceBase {
 
   PiplineLevel pipeline_level() const { return pipeline_level_; }
   void set_pipeline_level(PiplineLevel pipeline_level) { pipeline_level_ = pipeline_level; }
+  void set_is_pynative_grad_view_inplace(bool is_pynative_grad_view_inplace) {
+    is_pynative_grad_view_inplace_ = is_pynative_grad_view_inplace;
+  }
+  bool is_pynative_grad_view_inplace() const { return is_pynative_grad_view_inplace_; }
 
  private:
   abstract::AnalysisEnginePtr engine_;
@@ -209,7 +213,11 @@ class Resource : public ResourceBase {
   mutable std::future<compile::BackendPtr> backend_future_;
   // Mutex to ensure backend creating task is running exclusively.
   static std::mutex backend_init_mutex_;
+<<<<<<< HEAD
   PiplineLevel pipeline_level_{kLevelNone};
+=======
+  bool is_pynative_grad_view_inplace_{false};
+>>>>>>> 200c7c14ff8 (Enable view_inplace_grad in grad jit)
 };
 
 using ResourcePtr = std::shared_ptr<pipeline::Resource>;
