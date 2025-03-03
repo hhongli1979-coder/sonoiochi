@@ -67,6 +67,12 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static device::DeviceAddressPtr ConvertContiguousDeviceAddress(const DeviceContext *device_context,
                                                                  const device::DeviceAddressPtr &old_device_address,
                                                                  bool is_sync);
+
+ private:
+  // Whether device address of anf node is valid and device address type
+  // is consistent with device type, for example, device address type
+  // DeviceType::kGPU should be used on GPU device
+  static bool NodeDeviceAddressExist(const device::DeviceType &node_device_type, const AnfNodePtr &node, size_t index);
 };
 }  // namespace runtime
 }  // namespace mindspore
