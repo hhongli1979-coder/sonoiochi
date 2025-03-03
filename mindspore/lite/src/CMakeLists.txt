@@ -541,6 +541,8 @@ if(PLATFORM_ARM)
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    message("=== enable runtime convert ===")
+    target_link_libraries(mindspore-lite-train mslite_converter_plugin)
     target_link_libraries(mindspore-lite
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
