@@ -24,7 +24,7 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/pynative/op_compiler.h"
 #include "runtime/device/multi_stream_controller.h"
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "mindapi/base/type_traits.h"
 
 template <typename T>
