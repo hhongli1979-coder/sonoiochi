@@ -12,9 +12,15 @@ new_empty:
             default: None
         device:
             dtype: str
+            arg_handler: str_to_enum
             default: None
     returns:
         y:
             dtype: tensor
     function:
         disable: True
+    dispatch:
+        enable: True
+        Ascend: NewEmptyAscend
+        CPU: NewEmptyCPU
+        GPU: None
