@@ -67,6 +67,7 @@ enum KernelType : int {
   OPAPI_KERNEL,
   INTERNAL_KERNEL,
   GE_KERNEL,
+  ATB_KERNEL,
 };
 
 // PointerRefCount encapsulates pointer and reference count-related operations, and supports custom deleter to free
