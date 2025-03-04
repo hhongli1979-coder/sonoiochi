@@ -57,6 +57,15 @@ AscendTimeEvent::AscendTimeEvent() {
   }
 }
 
+AscendTimeEvent::AscendTimeEvent(uint32_t flag) {
+  auto ret = CALL_ASCEND_API(aclrtCreateEventWithFlag, &event_, flag);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "aclrtCreateEvent failed, ret:" << ret;
+    event_ = nullptr;
+  }
+  MS_LOG(DEBUG) << "Create ascend time event success, flag : " << flag << ".";
+}
+
 AscendEvent::~AscendEvent() {
   if (!event_destroyed_) {
     auto ret = CALL_ASCEND_API(aclrtDestroyEvent, event_);

@@ -334,6 +334,9 @@ class BACKEND_EXPORT DeviceResManager {
   // Create device event with flag.
   virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) { return nullptr; };
 
+  // Create device event for api.
+  virtual DeviceEventPtr CreateEvent(bool enable_timing, bool blocking) { return nullptr; }
+
   // Destroy specified device event.
   virtual bool DestroyEvent(const DeviceEventPtr &event);
 

@@ -46,7 +46,7 @@ void EventPy::CreateEvent(const StreamPyPtr &stream) {
   MS_EXCEPTION_IF_NULL(stream);
   creator_stream_ = stream;
   MS_LOG(DEBUG) << "enable_timing:" << enable_timing_ << ", blocking:" << blocking_;
-  event_ = creator_stream_->device_ctx()->device_res_manager_->CreateEventWithFlag(enable_timing_, blocking_);
+  event_ = creator_stream_->device_ctx()->device_res_manager_->CreateEvent(enable_timing_, blocking_);
   is_created_ = true;
 }
 

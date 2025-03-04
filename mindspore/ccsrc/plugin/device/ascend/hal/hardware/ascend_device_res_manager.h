@@ -126,8 +126,9 @@ class AscendDeviceResManager : public DeviceResManager {
   int ResetParams(const std::vector<tensor::TensorPtr> &params) const override;
   int CleanTdtChannel() const override;
 
-  DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
+  DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) override;
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
+  DeviceEventPtr CreateEvent(bool enable_timing, bool blocking) override;
 
   bool single_op_multi_stream_enable() const override;
   void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) override;
