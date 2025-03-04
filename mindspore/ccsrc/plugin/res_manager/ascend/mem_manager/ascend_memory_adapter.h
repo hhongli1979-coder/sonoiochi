@@ -70,10 +70,11 @@ class AscendMemAdapter {
   static size_t GetRoundUpAlignSize(size_t input_size);
   static size_t GetRoundDownAlignSize(size_t input_size);
 
- protected:
-  AscendMemAdapter() = default;
   uint8_t *MallocFromRts(size_t size) const;
   bool FreeToRts(void *devPtr, const size_t size) const;
+
+ protected:
+  AscendMemAdapter() = default;
 
   bool initialized_{false};
   // Support multi-thread.

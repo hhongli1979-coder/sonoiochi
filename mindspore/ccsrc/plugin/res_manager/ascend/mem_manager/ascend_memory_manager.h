@@ -36,6 +36,8 @@ class BACKEND_EXPORT AscendMemoryManager : public MemoryManager {
   void Finalize() override;
   void ResetDynamicMemory() override;
   void ClearGlobalIdleMem() override;
+  void *MallocDirect(size_t size) override;
+  bool FreeDirect(void *address, size_t size) override;
   void *MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle = false,
                              uint32_t stream_id = kDefaultStreamIndex) override;
   void FreeMemFromMemPool(void *device_ptr) override;
