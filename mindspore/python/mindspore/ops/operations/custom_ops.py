@@ -1122,8 +1122,6 @@ class CustomOpBuilder:
     """
     _mindspore_path = None
     _loaded_ops = {}
-    # this is a temporary solution to support mindspore module interface before fully decoupled.
-    # user should download mindspore code and set environ 'MINDSPORE_HOME' to the path of mindspore.
     _ms_code_base = None
 
     def __init__(self, name, sources, backend=None, include_paths=None, cflags=None, ldflags=None):
@@ -1135,7 +1133,7 @@ class CustomOpBuilder:
         self.ldflags = ldflags
         if CustomOpBuilder._mindspore_path is None:
             CustomOpBuilder._mindspore_path = os.path.dirname(os.path.abspath(ms.__file__))
-            CustomOpBuilder._ms_code_base = os.getenv("MINDSPORE_HOME", CustomOpBuilder._mindspore_path)
+            CustomOpBuilder._ms_code_base = os.path.join(CustomOpBuilder._mindspore_path, "include")
         if self.backend == "Ascend":
             self.ascend_cann_path = os.getenv("ASCEND_OPP_PATH").split('opp')[0]
 
@@ -1146,30 +1144,27 @@ class CustomOpBuilder:
     def get_include_paths(self):
         """include paths"""
         include_list = self.include_paths if self.include_paths is not None else []
+        include_list.append(CustomOpBuilder._mindspore_path)
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include"))
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include/third_party"))
         include_list.append(os.path.join(CustomOpBuilder._mindspore_path, "include/third_party/robin_hood_hashing"))
 
         if self.backend == "Ascend":
             include_list.append(os.path.join(self.ascend_cann_path, "include"))
-            include_list.append(
-                os.path.join(CustomOpBuilder._mindspore_path, "lib/plugin/ascend/include/transform/acl_ir/"))
-            include_list.append(
-                os.path.join(CustomOpBuilder._mindspore_path, "lib/plugin/ascend/include/"))
         include_list += self._get_ms_inner_includes()
         return include_list
 
     def _get_ms_inner_includes(self):
         """include paths for inner module interface."""
-        include_list = [CustomOpBuilder._ms_code_base]
-        include_list.append(CustomOpBuilder._ms_code_base + "/mindspore/core/include")
-        include_list.append(CustomOpBuilder._ms_code_base + "/mindspore/core/mindrt/include")
-        include_list.append(CustomOpBuilder._ms_code_base + "/mindspore/core/mindrt")
-        include_list.append(CustomOpBuilder._ms_code_base + "/mindspore/ops")
-        include_list.append(CustomOpBuilder._ms_code_base + "/mindspore/ccsrc")
-        include_list.append(CustomOpBuilder._ms_code_base + "/mindspore/ccsrc/include")
-        include_list.append(CustomOpBuilder._ms_code_base + "/mindspore/ccsrc/minddata/mindrecord/include")
-        include_list.append(CustomOpBuilder._ms_code_base + "/third_party")
+        ms_inner_code_base = os.path.join(CustomOpBuilder._mindspore_path, "include", "mindspore")
+        include_list = []
+        include_list.append(ms_inner_code_base + "/core/include")
+        include_list.append(ms_inner_code_base + "/core/mindrt/include")
+        include_list.append(ms_inner_code_base + "/core/mindrt")
+        include_list.append(ms_inner_code_base + "/ops")
+        include_list.append(ms_inner_code_base + "/ccsrc")
+        include_list.append(ms_inner_code_base + "/ccsrc/include")
+        include_list.append(ms_inner_code_base + "/ccsrc/minddata/mindrecord/include")
         return include_list
 
     def get_cflags(self):
