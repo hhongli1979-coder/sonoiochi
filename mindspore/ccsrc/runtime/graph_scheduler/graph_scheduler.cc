@@ -2705,10 +2705,12 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
   auto real_from_kernel_with_output_idx = from_kernel_with_output_idx;
   AbstractActor *real_from_actor = nullptr;
   KernelTransformType kernel_type;
-  if (IsInternalParameterInParameterStore(front_output_node)) {
-    kernel_type = KernelTransformType::kGraphParameterStore;
-  } else if (IsPersistentDeviceTensor(front_output_node)) {
-    kernel_type = KernelTransformType::kDeviceTensorStore;
+  if (IsPersistentDeviceTensor(front_output_node)) {
+    if (front_output_node->isa<Parameter>()) {
+      kernel_type = KernelTransformType::kGraphParameterStore;
+    } else {
+      kernel_type = KernelTransformType::kDeviceTensorStore;
+    }
   } else {
     // front node ---> actor.
     if (graph_output_to_actor_.count(front_output_with_index) == 0) {
@@ -2730,7 +2732,22 @@ void GraphScheduler::LinkDataArrowForInternalParameter(AbstractActor *const, Abs
     real_from_actor = actor_pair.first;
     // The data arrow need skip the monad node.
     real_from_kernel_with_output_idx = common::AnfAlgo::FetchRealNodeSkipMonadControl(actor_pair.second);
-    kernel_type = actor_pair.first->type_;
+    if (IsInternalParameterInParameterStore(front_output_node)) {
+      kernel_type = KernelTransformType::kGraphParameterStore;
+      auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+      if (graph_parameter_store->IsFrontNodeInStore(front_output_with_index.first.get())) {
+        auto index = graph_parameter_store->GetFrontNodeToIndex(front_output_with_index.first.get());
+        graph_parameter_store->SetFrontNodeToIndex(real_from_kernel_with_output_idx.first.get(), index);
+        MS_LOG(INFO) << "Cache backend node into graph parameter store, internal node: "
+                     << internal_parameter->DebugString() << ", index: " << from_kernel_with_output_idx.second
+                     << ", real backend node: " << real_from_kernel_with_output_idx.first->DebugString()
+                     << ", index: " << real_from_kernel_with_output_idx.second
+                     << ", front node: " << front_output_with_index.first->DebugString()
+                     << ", index: " << front_output_with_index.second << ", real index in store: " << index;
+      }
+    } else {
+      kernel_type = actor_pair.first->type_;
+    }
 
     // The format of internal parameter need update in the heterogeneous scene.
     auto parameter_device_address = AnfAlgo::GetMutableOutputAddr(internal_parameter, 0);
