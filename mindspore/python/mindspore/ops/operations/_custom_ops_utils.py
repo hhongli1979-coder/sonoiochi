@@ -19,7 +19,6 @@ import importlib
 import os
 import shlex
 import subprocess
-import sys
 import sysconfig
 from mindspore import log as logger
 
@@ -194,12 +193,18 @@ class ExtensionLoader:
         env = os.environ.copy()
 
         try:
-            subprocess.run(cmd, stderr=subprocess.STDOUT, cwd=build_dir, check=True, env=env)
+            subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=build_dir, check=True, env=env)
+            # If the build succeeds, do nothing with the output (silent)
         except subprocess.CalledProcessError as e:
-            _, exc_value, _ = sys.exc_info()
+            # Capture the error details
+            stderr_output = e.stderr.decode() if e.stderr else ""
+            stdout_output = e.stdout.decode() if e.stdout else ""
+            full_output = stderr_output + stdout_output
+
+            # Format the error message
             msg = error_prefix
-            if hasattr(exc_value, 'output') and exc_value.output:
-                msg = msg + ":" + exc_value.output.decode()
+            if full_output:
+                msg = f"{msg}:\n{full_output}"
             raise RuntimeError(msg) from e
 
     def load(self, module_name, sources, extra_cflags=None, extra_ldflags=None, extra_include_paths=None):
