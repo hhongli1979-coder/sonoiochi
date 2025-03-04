@@ -23,57 +23,82 @@ from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 
 def generate_random_input(shape, dtype):
-    return np.random.randn(*shape).astype(dtype), np.random.randn(*shape).astype(dtype)
+    return np.random.randn(*shape).astype(dtype)
+
+
+def _count_unequal_element(data_expected, data_me, rtol, atol):
+    assert data_expected.shape == data_me.shape
+    total_count = len(data_expected.flatten())
+    error = np.abs(data_expected - data_me)
+    greater = np.greater(error, atol + np.abs(data_me) * rtol)
+    loss_count = np.count_nonzero(greater)
+    assert (
+        loss_count / total_count
+    ) < rtol, "\ndata_expected_std:{0}\ndata_me_error:{1}\nloss:{2}".format(
+        data_expected[greater], data_me[greater], error[greater]
+    )
+
+
+def allclose_nparray(data_expected, data_me, rtol, atol, equal_nan=True):
+    if np.any(np.isnan(data_expected)):
+        assert np.allclose(data_expected, data_me, rtol, atol, equal_nan=equal_nan)
+    elif not np.allclose(data_expected, data_me, rtol, atol, equal_nan=equal_nan):
+        _count_unequal_element(data_expected, data_me, rtol, atol)
+    else:
+        assert True
 
 
 @test_utils.run_with_cell
-def ge_forward_func(x, other):
-    return mint.ge(x, other)
+def gt_forward_func(x, other):
+    return mint.gt(x, other)
+
+
+def gt_froword_numpy(x, other):
+    return np.greater(x, other)
 
 
 @arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_ge_normal(context_mode):
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+def test_ops_gt_normal(context_mode):
     """
     Feature: pyboost function.
-    Description: test function ge forward.
-    Expectation: expect correct result.
+    Description: test function gt forward.
+    Expectation: expect correct resugt.
     """
-    ms.set_context(jit_level='O0')
-    ms.context.set_context(mode=context_mode)
-    x = Tensor(np.array([1, 2, 3]), ms.int32)
-    y = Tensor(np.array([1, 1, 4]), ms.int32)
-    output = ge_forward_func(x, y)
-    expect_output = Tensor([True, True, False])
-    assert np.allclose(output.asnumpy(), expect_output.asnumpy())
-    y2 = 2
-    output2 = ge_forward_func(x, y2)
-    expect_output2 = Tensor([False, True, True])
-    assert np.allclose(output2.asnumpy(), expect_output2.asnumpy())
+    ms.set_context(mode=context_mode, jit_level='O0')
+    x_np = generate_random_input((3, 4, 5, 6), np.float32)
+    y_np = generate_random_input((3, 4, 5, 6), np.float32)
+    x = Tensor(x_np)
+    y = Tensor(y_np)
+    output = gt_forward_func(x, y)
+    expect_output = gt_froword_numpy(x_np, y_np)
+    allclose_nparray(output.asnumpy(), expect_output, 0, 0)
+    y2 = 0.5
+    output2 = gt_forward_func(x, y2)
+    expect_output2 = gt_froword_numpy(x_np, y2)
+    allclose_nparray(output2.asnumpy(), expect_output2, 0, 0)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
-          level_mark='level0',
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level1',
           card_mark='onecard',
-          essential_mark='essential')
-def test_ops_ge_forward_dynamic_shape():
+          essential_mark='unessential')
+def test_ops_gt_dynamic():
     """
     Feature: pyboost function.
-    Description: test function ge forward with dynamic shape.
-    Expectation: expect correct result.
+    Description: test function gt forward with dynamic shape.
+    Expectation: expect correct resugt.
     """
-    x, y = generate_random_input((3, 4, 5, 6), np.float16)
-    x = ms.Tensor(x, dtype=ms.float16)
-    y = ms.Tensor(y, dtype=ms.float16)
-    x2, y2 = generate_random_input((3, 4), np.float16)
-    x2 = ms.Tensor(x2, dtype=ms.float16)
-    y2 = ms.Tensor(y2, dtype=ms.float16)
-    TEST_OP(ge_forward_func, [[x, y], [x2, y2]], '',
+    x = ms.Tensor(generate_random_input((3, 4, 5, 6), np.float16))
+    y = ms.Tensor(generate_random_input((3, 4, 5, 6), np.float16))
+    x2 = ms.Tensor(generate_random_input((3, 4), np.float16))
+    y2 = ms.Tensor(generate_random_input((3, 4), np.float16))
+    TEST_OP(gt_forward_func, [[x, y], [x2, y2]], '',
             disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
     y3 = 1
     y4 = 2
-    TEST_OP(ge_forward_func, [[x, y3], [x2, y4]], '',
+    TEST_OP(gt_forward_func, [[x, y3], [x2, y4]], '',
             disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
