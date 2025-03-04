@@ -96,6 +96,7 @@ void KernelActor::Init() {
   launch_ignored_inputs_ = kernel_executor->GetLaunchIgnoredInputAddressIdx(kernel_);
 
   stream_ = device_contexts_[0]->device_res_manager_->GetStream(kernel_info_->stream_id());
+  MS_LOG(ERROR) << "** KernelActor init.";
   // Init the device tensors and kernel launch info.
   InitInputInfo();
   InitOutputInfo();
@@ -1095,11 +1096,24 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
 }
 
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) {
-  MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  MS_LOG(ERROR) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    if (input_device_tensors_[i] != nullptr) {
+      MS_LOG(WARNING) << "Actor:" << GetAID() << " input " << i
+                      << " device address:" << input_device_tensors_[i]->PrintInfo()
+                      << " value:" << AnfAlgo::GetValueByDeviceAddress(input_device_tensors_[i], 100);
+    }
+  }
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
-  MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
-
+  for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
+    if (output_device_tensors_[i] != nullptr) {
+      MS_LOG(WARNING) << "Actor:" << GetAID() << " output " << i
+                      << " device address:" << output_device_tensors_[i]->PrintInfo()
+                      << " value:" << AnfAlgo::GetValueByDeviceAddress(output_device_tensors_[i], 100);
+    }
+  }
+  MS_LOG(ERROR) << "End launch kernel: " << kernel_->fullname_with_scope();
   DispatchDebugActor(context);
   return ret;
 }
@@ -1418,8 +1432,17 @@ void KernelActor::SendRecorderInfo(OpContext<DeviceTensor> *const context) const
 void KernelActor::SetInputDeviceTensor(DeviceTensor *input_device_tensor, size_t input_index) {
   MS_EXCEPTION_IF_NULL(input_device_tensor);
   input_device_tensors_[input_index] = input_device_tensor;
-  input_kernel_tensors_[input_index] = input_device_tensor->kernel_tensor().get();
-  input_kernel_tensors_for_infer_[input_index] = input_device_tensor->kernel_tensor();
+  MS_LOG(ERROR) << "SetInputDeviceTensor input_device_tensor:" << input_device_tensor->GetPtr()
+                << " input_kernel_tensors_ num:" << input_kernel_tensors_.size();
+  if (input_device_tensor->kernel_tensor() != nullptr) {
+    input_kernel_tensors_[input_index] = input_device_tensor->kernel_tensor().get();
+    MS_LOG(ERROR) << "input_device_tensor kernel tensor ptr:" << input_device_tensor->kernel_tensor().get()
+                  << " input_index:" << input_index;
+    input_kernel_tensors_for_infer_[input_index] = input_device_tensor->kernel_tensor();
+  } else {
+    MS_LOG(ERROR) << "input_device_tensor:" << input_device_tensor->PrintInfo()
+                  << " has no kernel tensor at index:" << input_index;
+  }
 }
 
 void KernelActor::ResetState() {

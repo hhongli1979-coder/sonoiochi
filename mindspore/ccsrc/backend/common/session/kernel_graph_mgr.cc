@@ -2231,7 +2231,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
   graph->set_backend_jit_config(backend_jit_config);
   for (const auto &node : lst) {
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "Start create new cnode, node = " << node->DebugString();
+    MS_LOG(ERROR) << "Start create new cnode, node = " << node->DebugString();
     if (!node->isa<CNode>()) {
       MS_LOG_WITH_NODE(EXCEPTION, node) << "Node " << node->DebugString() << " is not CNode";
     }

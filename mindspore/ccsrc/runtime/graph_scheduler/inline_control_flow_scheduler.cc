@@ -312,7 +312,7 @@ void InlineControlFlowScheduler::InitOutputControlBranchInfoForConditionSwitchAc
                         << to_kernel_actor->kernel()->fullname_with_scope()
                         << " in actor:" << condition_switch_actor->GetAID();
     }
-    MS_LOG(DEBUG) << "Sub graph kernel:" << to_kernel_actor->kernel()->fullname_with_scope()
+    MS_LOG(ERROR) << "Sub graph kernel:" << to_kernel_actor->kernel()->fullname_with_scope()
                   << " belong graph:" << inline_sub_graph_kernels.at(to_kernel_actor->kernel())
                   << " in actor:" << condition_switch_actor->GetAID() << " to actor:" << arrow->to_op_id_;
     const auto &current_branch_name = inline_sub_graph_kernels.at(to_kernel_actor->kernel());
@@ -325,6 +325,10 @@ void InlineControlFlowScheduler::InitOutputControlBranchInfoForConditionSwitchAc
     }
     size_t branch_index = LongToSize(iter - condition_switch_actor->branch_names_.begin());
     condition_switch_actor->output_control_branch_indexes_[i] = branch_index;
+    MS_LOG(ERROR) << "*** Sub graph kernel:" << to_kernel_actor->kernel()->fullname_with_scope()
+                  << " belong graph:" << inline_sub_graph_kernels.at(to_kernel_actor->kernel())
+                  << " in actor:" << condition_switch_actor->GetAID() << " to actor:" << arrow->to_op_id_
+                  << " branch_index:" << branch_index << " i:" << i;
   }
 }
 
@@ -337,7 +341,7 @@ void InlineControlFlowScheduler::InitOutputBranchInfoForConditionSwitchActor(
   }
   InitOutputDataBranchInfoForConditionSwitchActor(condition_switch_actor, kernel_graph);
   InitOutputControlBranchInfoForConditionSwitchActor(condition_switch_actor, kernel_graph);
-  MS_LOG(DEBUG) << "Branch origin ref count:" << condition_switch_actor->branch_origin_ref_count_
+  MS_LOG(ERROR) << "Branch origin ref count:" << condition_switch_actor->branch_origin_ref_count_
                 << " output data branch index:" << condition_switch_actor->output_data_branch_indexes_
                 << " output control branch index:" << condition_switch_actor->output_control_branch_indexes_
                 << " for actor:" << condition_switch_actor->GetAID();

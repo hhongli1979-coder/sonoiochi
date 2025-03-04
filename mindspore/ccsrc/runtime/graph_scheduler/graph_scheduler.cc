@@ -395,6 +395,7 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsKByKExecutorMode()) {
+    MS_LOG(ERROR) << "not IsKByKExecutorMode";
     return false;
   }
 
@@ -402,9 +403,12 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     // Note: Kbk sub graph mode doesn't support 'SwitchInline' and Fallback feature currently.
     if (!graph->enable_kbk_sub_graph_execute() || graph->RunMode() != device::RunMode::kKernelMode) {
+      MS_LOG(ERROR) << "graph->enable_kbk_sub_graph_execute? " << !graph->enable_kbk_sub_graph_execute()
+                    << " kKernelMode? " << (graph->RunMode() != device::RunMode::kKernelMode);
       return false;
     }
   }
+  MS_LOG(ERROR) << "*** CheckKbkSubGraphExecConditon enable_kbk_sub_graph_execute and GraphMode";
 
   auto IsFallBackKernel = [](const CNodePtr &kernel) {
     MS_EXCEPTION_IF_NULL(kernel);
@@ -414,13 +418,14 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   // Note: Kbk sub graph mode doesn't support 'RpcSend, RpcRecv, ConditionSwitch, ConditionGather, PyExecute' currently.
   auto IsKernelNotSupportKbkSubGraphMode = [&](const CNodePtr &kernel) {
     MS_EXCEPTION_IF_NULL(kernel);
-    return (IsRpcActor(kernel) || IsInnerControlFlowActor(kernel) || IsFallBackKernel(kernel));
+    return (IsRpcActor(kernel) || IsFallBackKernel(kernel));
   };
 
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     if (std::any_of(graph->execution_order().begin(), graph->execution_order().end(),
                     [&](const CNodePtr &kernel) { return IsKernelNotSupportKbkSubGraphMode(kernel); })) {
+      MS_LOG(ERROR) << "IsKernelNotSupportKbkSubGraphMode";
       return false;
     }
   }
@@ -435,16 +440,18 @@ void UpdateEnableSubGraphExecForCurActorSet(const ActorSet *actor_set) {
 
 void ChangeGraphMode(const GraphCompilerInfo &graph_compiler_info) {
   if (EnableKbkSubGraphExecute()) {
+    MS_LOG(ERROR) << "Enable kbk subgraph execute and set run mode to GraphMode.";
     for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
       const auto &graph = graph_compiler_info.graphs_[i];
-      MS_LOG(DEBUG) << "Enable kbk subgraph execute and set run mode for graph: " << graph->graph_id()
-                    << " to GraphMode.";
       if (graph->RunMode() == device::RunMode::kGraphMode) {
-        MS_LOG(WARNING) << "Can not set graph sink when execute sub graph kernel by kernel mode.";
+        MS_LOG(ERROR) << "Can not set graph sink when execute sub graph kernel by kernel mode.";
+        MS_LOG(ERROR) << "*** graph:" << graph->ToString() << " graph->RunMode:" << graph->RunMode();
       } else {
         graph->set_run_mode(device::RunMode::kGraphMode);
+        MS_LOG(ERROR) << "*** graph:" << graph->ToString() << " set run mode to" << graph->RunMode();
       }
     }
+    MS_LOG(ERROR) << "*** END ChangeGraphMode ";
   }
 }
 
@@ -453,11 +460,12 @@ void TryEnableKbkSubGraphExecMode(const GraphCompilerInfo &graph_compiler_info, 
   MS_EXCEPTION_IF_NULL(actor_set);
 
   actor_set->enable_kbk_sub_graph_execute_ = CheckKbkSubGraphExecConditon(graph_compiler_info.graphs_);
+  MS_LOG(ERROR) << "*** enable_kbk_sub_graph_execute_:" << actor_set->enable_kbk_sub_graph_execute_;
   UpdateEnableSubGraphExecForCurActorSet(actor_set);
   // Adaptive operator direct Launch mode (no message mechanism).
   ChangeGraphMode(graph_compiler_info);
   if (EnableKbkSubGraphExecute()) {
-    MS_LOG(INFO) << "Enable kbk subgraph execute mode for actor set: " << actor_set->name_;
+    MS_LOG(ERROR) << "Enable kbk subgraph execute mode for actor set: " << actor_set->name_;
   }
 }
 
@@ -881,6 +889,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   PersistDeviceTensor(graph_compiler_info);
   uint64_t start_time_1 = profiler::GetClockSyscnt();
   const auto &actor_set = Build(graph_compiler_info);
+  MS_LOG(ERROR) << "*** end Build";
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageBuild, start_time_1,
                                   profiler::GetClockSyscnt(), 1);
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -889,6 +898,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   start_time_1 = profiler::GetClockSyscnt();
   PROF_START(GraphSchedulerLink);
   Link(actor_set.get(), graph_compiler_info);
+  MS_LOG(ERROR) << "*** end Link";
   PROF_END(GraphSchedulerLink);
 
   // Process continuous memory and set flag for data prepare actor.
@@ -1422,7 +1432,9 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   (void)actors_.emplace(actor_set->name_, actor_set);
 
   TryEnableKbkSubGraphExecMode(graph_compiler_info, actor_set.get());
+  MS_LOG(ERROR) << "*** end TryEnableKbkSubGraphExecMode";
   TryEnableInputOptimize(graph_compiler_info, actor_set.get());
+  MS_LOG(ERROR) << "*** end TryEnableInputOptimize";
 
   // Create the graph_parameter_store of the current graph
   if (EnableInputOptimize()) {
@@ -1436,8 +1448,11 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   }
 
   actor_set->custom_actors_ = BuildCustomActor(graph_compiler_info);
+  MS_LOG(ERROR) << "*** end BuildCustomActor";
   actor_set->kernel_actors_ = BuildKernelActor(graph_compiler_info);
+  MS_LOG(ERROR) << "*** end BuildKernelActor";
   actor_set->super_kernel_actors_ = BuildSuperKernelActor(graph_compiler_info);
+  MS_LOG(ERROR) << "*** end BuildSuperKernelActor";
   actor_set->any_type_kernel_actors_ =
     any_type_graph_scheduler_.Build(graph_compiler_info, memory_manager_aid_, debug_aid_);
   actor_set->loop_count_actor_ = BuildLoopCountActor(graph_compiler_info);
@@ -1721,6 +1736,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       PROF_START(GraphSchedulerLinkSinkMode);
       LinkDataArrowInSinkMode(graph, graph_compiler_info, &auto_monad_actors);
       PROF_END(GraphSchedulerLinkSinkMode);
+      MS_LOG(ERROR) << "*** end LinkDataArrowInSinkMode";
     } else {
       // In the control flow, the communication nodes need to be guaranteed to be executed in order. The order
       // within the kernel graph group needs to add control arrows between the communication nodes, and the order
@@ -1732,6 +1748,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
       LinkDataArrowInNonSinkMode(graph, graph_compiler_info, &auto_monad_actors, &communication_nodes,
                                  is_include_rpc(graph_compiler_info));
       PROF_END(GraphSchedulerLinkNoSinkMode);
+      MS_LOG(ERROR) << "*** end LinkDataArrowInNonSinkMode";
       (void)group_name_to_communication_nodes[group_name].first.insert(
         group_name_to_communication_nodes[group_name].first.end(), communication_nodes.begin(),
         communication_nodes.end());
@@ -1741,6 +1758,7 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
 
   LinkGlobalControlArrow(actor_set, group_name_to_communication_nodes, auto_monad_actors, graph_compiler_info);
   LinkOutputResultArrowForOutputActor(actor_set->output_actor_.get(), graph_compiler_info);
+  MS_LOG(ERROR) << "*** end LinkGlobalControlArrow LinkOutputResultArrowForOutputActor";
 
   // The copy actors are built in the link, so need push into the actor set after link.
   actor_set->copy_actors_ = copy_actors_;
@@ -1748,25 +1766,22 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   if (graph_compiler_info.strategy_ == GraphExecutionStrategy::kPipeline &&
       graph_compiler_info.control_node_parser_ != nullptr && graph_compiler_info.control_node_parser_->IsInited()) {
     control_node_scheduler_.Link(actor_set, graph_compiler_info);
+    MS_LOG(ERROR) << "*** Link the arrow in the control flow scene end";
   }
   swap_node_scheduler_.Link(graph_compiler_info, actor_set);
+  MS_LOG(ERROR) << "*** Link the arrow in NO control flow scene end";
 
 #ifdef ENABLE_RPC_ACTOR
   // Link inter-process arrows for rpc actors.
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Link(actor_set);
 #endif
-  inline_control_flow_scheduler_.Link(
-    actor_set, graph_compiler_info,
-    execution_order_running_ || std::find_if(group_name_to_communication_nodes.begin(),
-                                             group_name_to_communication_nodes.end(), [](const auto &pair) {
-                                               return !pair.second.first.empty();
-                                             }) != group_name_to_communication_nodes.end());
-
   // Need to call after all link task finish, because all kernel actor of super kernel actor will be initialized and
   // need to known the graph output(ref count: SIZE_MAX)
   LinkKernelActorsForSubGraphExecute(actor_set);
+  MS_LOG(ERROR) << "*** end LinkKernelActorsForSubGraphExecute";
   LinkControlArrowForNoInputArrowActor(actor_set);
+  MS_LOG(ERROR) << "*** end LinkControlArrowForNoInputArrowActor";
 }
 
 void GraphScheduler::ProcessContinuousMemoryInfo(const ActorSetPtr &actor_set,
@@ -2148,10 +2163,12 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
         } else if (IsInnerControlFlowActor(kernel)) {
           kernel_actor =
             GenerateInnerControlFlowActor(kernel, real_device_context, strategy, ref_input_indexes, ref_output_indexes);
+          MS_LOG(ERROR) << "*** build ControlFlowActor:" << kernel_actor->GetAID().Name();
         } else {
           kernel_actor = std::make_shared<KernelActor>(GenerateActorIdByKernel(kernel), kernel, real_device_context,
                                                        memory_manager_aid_, debug_aid_, recorder_aid_, strategy,
                                                        ref_input_indexes, ref_output_indexes);
+          MS_LOG(ERROR) << "*** build normal Actor:" << kernel_actor->GetAID().Name();
         }
         MS_EXCEPTION_IF_NULL(kernel_actor);
         // Set the member of kernel actor.
@@ -2201,10 +2218,12 @@ std::vector<SuperKernelActorPtr> GraphScheduler::BuildSuperKernelActor(const Gra
     const auto &device_context = graph_compiler_info.device_contexts_[i];
     MS_EXCEPTION_IF_NULL(graph);
     if ((!graph->is_graph_run_mode() && !EnableKbkSubGraphExecute()) || graph->is_any_type_input()) {
+      MS_LOG(ERROR) << "*** BuildSuperKernelActor continue1";
       continue;
     }
 
     if (graph->execution_order().empty()) {
+      MS_LOG(ERROR) << "*** BuildSuperKernelActor execution_order empty";
       MS_LOG(INFO) << "The graph " << graph->graph_id() << " is an empty graph and skips building.";
       continue;
     }
@@ -2215,7 +2234,9 @@ std::vector<SuperKernelActorPtr> GraphScheduler::BuildSuperKernelActor(const Gra
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
     InsertActor(super_kernel_actor.get());
     (void)super_kernel_actors.emplace_back(super_kernel_actor);
+    MS_LOG(ERROR) << "*** build super_kernel_actor:" << super_kernel_actor->GetAID().Name();
   }
+  MS_LOG(ERROR) << "*** end BuildSuperKernelActor";
   return super_kernel_actors;
 }
 
@@ -3829,6 +3850,7 @@ void GraphScheduler::LinkKernelActorsForSubGraphExecute(const ActorSet *actor_se
     for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
       MS_EXCEPTION_IF_NULL(super_kernel_actor);
       super_kernel_actor->BuildAndLinkKernelActors();
+      MS_LOG(ERROR) << "*** end BuildAndLinkKernelActors";
     }
   }
 }

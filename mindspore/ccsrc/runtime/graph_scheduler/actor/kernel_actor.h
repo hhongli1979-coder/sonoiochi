@@ -146,7 +146,7 @@ class KernelActor : public DebugAwareActor {
     skip_launch_shape_related_op_ = skip_launch_shape_related_op;
   }
 
-  const std::map<size_t, std::pair<DeviceTensorPtr, std::pair<const DeviceContext *, std::vector<DeviceTensor *>>>>
+  const std::map<size_t, std::pair<DeviceTensorPtr, std::pair<const DeviceContext *, std::vector<DeviceTensor *>>>> 
     &copy_output_device_tensors() const {
     return copy_output_device_tensors_;
   }
@@ -190,6 +190,11 @@ class KernelActor : public DebugAwareActor {
 
   // Update input_device_tensors by input op data.
   void UpdateInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
+  // Updata current output device address for condition gather actor
+  virtual void UpdateOutputDeviceTensorForCurrentBranch(std::vector<DeviceTensor *> *const input_device_tensors,
+                                                        std::vector<DeviceTensor *> *output_device_tensors) {};
+  // Verify current branch name for condition_switch_actor
+  virtual void CheckCurrentBranchName(std::vector<DeviceTensor *> *const input_device_tensors) {};
 
   // Record the output and workspace memory pointer and size to optimize memory allocate/free performance in next step.
   // Note: only use in inference case.
@@ -255,6 +260,8 @@ class KernelActor : public DebugAwareActor {
   bool is_stream_recv_actor_{false};
   // Flag for indicating if current actor is multi-thread safe, which was generate at compile time.
   bool is_multi_stream_safe_{false};
+  // Record which kernel actor can run for current branch by condition switch nodes.
+  bool *execute_by_current_branch;
 
  private:
   friend class GraphScheduler;
@@ -265,6 +272,8 @@ class KernelActor : public DebugAwareActor {
   friend class RpcNodeScheduler;
 #endif
   friend class SuperKernelActor;
+  friend class ConditionSwitchActor;
+  friend class ConditionGatherActor;
 
   // Init the device tensors and kernel launch info.
   void InitInputInfo();

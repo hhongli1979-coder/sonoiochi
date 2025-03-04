@@ -48,8 +48,11 @@ class ConditionGatherActor : public KernelActor {
 
  private:
   void FetchParameterInput(size_t start_index, OpContext<DeviceTensor> *const context);
+  void UpdateOutputDeviceTensorForCurrentBranch(std::vector<DeviceTensor *> *const input_device_tensors,
+                                                std::vector<DeviceTensor *> *output_device_tensors) override;
 
   friend class InlineControlFlowScheduler;
+  friend class SuperKernelActor;
   // Output num of each branch.
   size_t branch_output_num_{0};
   // The order of each branch name.

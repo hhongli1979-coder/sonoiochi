@@ -18,6 +18,8 @@
 #include <algorithm>
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
+#include "runtime/graph_scheduler/actor/control_flow/condition_gather_actor.h"
+#include "runtime/graph_scheduler/actor/control_flow/condition_switch_actor.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
@@ -336,6 +338,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
 
   if (enable_kbk_sub_graph_execute_) {
     try {
+      MS_LOG(ERROR) << "*** start RunGraphKernelByKernel";
       return RunGraphKernelByKernel(context);
     } catch (const std::exception &e) {
       if (context->error_info_.empty()) {
@@ -746,6 +749,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
         kernel_actor->CopyInputDeviceTensor(input_device_tensors_[item.second], item.first, context);
       }
     }
+
     // 1.3. Prepare const value.
     if (!kernel_actor->device_tensor_store_keys_.empty()) {
       // Collect the inputs from device tensor store.
@@ -806,8 +810,48 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
         // Infer shape and resize for dynamic shape or dynamice value case when disable runtime multi pipeline.
         kernel_actor->InferAndUpdateDeviceTensorSize(context);
       }
-
       Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
+      MS_LOG(ERROR) << "Kernel_actor:" << kernel_actor->GetAID().Name() << " kernel:" << kernel->DebugString()
+                    << " Async LaunchKernel end.";
+    }
+    // Check branch name and wait runtime pipeline finish for condition switch actor.
+    if (common::AnfAlgo::GetCNodeName(kernel) == "ConditionSwitch") {
+      kernel_actor->CheckCurrentBranchName(&kernel_actor->input_device_tensors_);
+      MS_LOG(ERROR) << "Finish checking current branch name for kernel_actor:" << kernel_actor->GetAID().Name()
+                    << " Kernel:" << kernel->DebugString() << ".";
+      if (!WaitRuntimePipelineFinish(context)) {
+        MS_LOG(ERROR) << "Kernel:" << kernel->DebugString() << " kernel_actor:" << kernel_actor->GetAID().Name()
+                      << "WaitRuntimePipelineFinish failed.";
+        return false;
+      }
+      SetEnableRunBranchForAllBranch();
+      MS_LOG(ERROR) << "Finish checking current branch name and waiting runtime pipeline for kernel_actor:"
+                    << kernel_actor->GetAID().Name() << " Kernel:" << kernel->DebugString() << ".";
+    }
+    // updata output device tensor for gather
+    if (common::AnfAlgo::GetCNodeName(kernel) == "ConditionGather") {
+      MS_LOG(WARNING) << "*** Before Actor:" << kernel_actor->GetAID().Name()
+                      << " input num:" << kernel_actor->input_device_tensors_.size()
+                      << " output num:" << kernel_actor->output_device_tensors_.size();
+      kernel_actor->UpdateOutputDeviceTensorForCurrentBranch(&kernel_actor->input_device_tensors_,
+                                                             &kernel_actor->output_device_tensors_);
+      MS_LOG(WARNING) << "*** After ***";
+      for (size_t i = 0; i < kernel_actor->input_device_tensors_.size(); ++i) {
+        if (kernel_actor->input_device_tensors_[i] != nullptr) {
+          MS_LOG(WARNING) << "*** Input " << i
+                          << " device address:" << kernel_actor->input_device_tensors_[i]->PrintInfo()
+                          << " value:" << AnfAlgo::GetValueByDeviceAddress(kernel_actor->input_device_tensors_[i], 100);
+        }
+      }
+      for (size_t i = 0; i < kernel_actor->output_device_tensors_.size(); ++i) {
+        if (kernel_actor->output_device_tensors_[i] != nullptr) {
+          MS_LOG(WARNING) << "*** Output " << i
+                          << " device address:" << kernel_actor->output_device_tensors_[i]->PrintInfo() << " value:"
+                          << AnfAlgo::GetValueByDeviceAddress(kernel_actor->output_device_tensors_[i], 100);
+        }
+      }
+      MS_LOG(ERROR) << "Update output device tensor for Kernel_actor:" << kernel_actor->GetAID().Name()
+                    << " kernel:" << kernel->DebugString() << " end.";
     }
 
     // 4. Copy for heterogeneous output device address if need.
@@ -842,7 +886,9 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
 
   // 1. Fetch input data for this kernel graph and correct current ref count for input device address.
   FetchInputDeviceTensor(context);
+  MS_LOG(ERROR) << "*** end FetchInputDeviceTensor";
   FreeInputParamWithoutUser(context);
+  MS_LOG(ERROR) << "*** end FreeInputParamWithoutUser";
 
   // 2. Allocate somas memory for graph
   if ((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) {
@@ -863,6 +909,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   if (!LaunchAllKernels(context)) {
     MS_INTERNAL_EXCEPTION(RuntimeError) << "Launch kernels by execution order failed for graph: " << graph_->ToString();
   }
+  MS_LOG(ERROR) << "*** end LaunchAllKernels";
 
   if (((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) ||
       ActorDispatcher::enable_trace_dynamic_memory() || ActorDispatcher::enable_use_trace_memory()) {
@@ -873,6 +920,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   if ((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) {
     MemoryManagerActor::GetInstance()->FreeSomasMemory(somas_info_, device_contexts_[0], context, GetAID());
   }
+  MS_LOG(ERROR) << "*** end Free somas or cached memory for graph.";
 
   if (ActorDispatcher::enable_trace_dynamic_memory()) {
     // Record and analyse the memory trace of this step, use to optimize the memory manage performance.
@@ -886,6 +934,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
 
   // Free input data for use trace memory (run by static shape) step.
   PostRun(context);
+  MS_LOG(ERROR) << "*** end PostRun";
 }
 
 void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
@@ -1159,7 +1208,9 @@ void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context)
 void SuperKernelActor::BuildAndLinkKernelActors() {
   if (enable_kbk_sub_graph_execute_) {
     BuildKernelActors();
+    MS_LOG(ERROR) << "*** end BuildKernelActors";
     LinkKernelActors();
+    MS_LOG(ERROR) << "*** end LinkKernelActors";
   }
 }
 
@@ -1191,16 +1242,11 @@ void SuperKernelActor::BuildKernelActors() {
     MS_EXCEPTION_IF_NULL(real_device_context);
     if (IsRpcActor(kernel)) {
       MS_LOG(EXCEPTION) << "Can not launch a sub graph which contains rpc kernel by kbk.";
-    } else if (IsInnerControlFlowActor(kernel)) {
-      MS_LOG(EXCEPTION) << "Can not launch a sub graph which contains ConditionSwitch or ConditionSwitch by kbk.";
     }
-
-    KernelActorPtr kernel_actor = std::make_shared<KernelActor>(
-      GenerateActorIdByKernel(kernel), kernel, real_device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
-      GraphExecutionStrategy::kPipeline, ref_input_indexes, ref_output_indexes);
+    KernelActorPtr kernel_actor =
+      GenerateKernelActorForSuperKernelActor(kernel, real_device_context, ref_input_indexes, ref_output_indexes);
     MS_EXCEPTION_IF_NULL(kernel_actor);
     kernel_actors_[i] = kernel_actor;
-
     // Set the member of kernel actor.
     kernel_actor->is_launch_skipped_ =
       common::AnfAlgo::IsNopNode(kernel) && graph_->IsInRefOutputMap(std::make_pair(kernel, 0));
@@ -1221,6 +1267,9 @@ void SuperKernelActor::BuildKernelActors() {
     SchedulerHelper::AddSomasInfo(kernel_actor.get());
 
     cnode_to_kernel_actor_[kernel] = kernel_actor.get();
+    MS_LOG(ERROR) << "*** BuildKernelActors kernel_actor:" << kernel_actor->GetAID().Name()
+                  << " ptr:" << kernel_actor.get() << " type:" << kernel_actor->type_
+                  << " kernel:" << kernel->DebugString();
   }
   for (auto &[event_pair_id, send_recv_actor] : send_recv_nodes) {
     auto [send_actor, recv_actor] = send_recv_actor;
@@ -1266,9 +1315,117 @@ void SuperKernelActor::BuildKernelActors() {
   // max or not to optimize free performance for somas case, need not try to free the output which has a max ref count.
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel_actor = kernel_actors_[i];
-    if (kernel_actor) {
-      kernel_actor->Init();
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    kernel_actor->KernelActor::Init();
+    MS_LOG(ERROR) << "Init kernel_actor:" << kernel_actor->GetAID().Name() << " type:" << kernel_actor->type_
+                  << " kernel:" << kernel_actor->kernel_->ToString();
+  }
+}
+
+KernelActorPtr SuperKernelActor::GenerateKernelActorForSuperKernelActor(const CNodePtr &kernel,
+                                                                        const DeviceContext *device_context,
+                                                                        const std::set<size_t> &ref_input_indexes,
+                                                                        const std::set<size_t> &ref_output_indexes) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  if (common::IsDisableRuntimeConfig("ALLTEST")) {
+    MS_LOG(ERROR) << "All build kernel actor";
+    return std::make_shared<KernelActor>(GenerateActorIdByKernel(kernel), kernel, device_context, memory_manager_aid_,
+                                         debug_aid_, recorder_aid_, GraphExecutionStrategy::kPipeline,
+                                         ref_input_indexes, ref_output_indexes);
+  }
+  if (common::AnfAlgo::GetCNodeName(kernel) == "ConditionSwitch") {
+    MS_LOG(ERROR) << "Build ConditionSwitchActor";
+    return std::make_shared<ConditionSwitchActor>(
+      GenerateActorIdByKernel(kernel), kernel, device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
+      GraphExecutionStrategy::kPipeline, ref_input_indexes, ref_output_indexes);
+  } else if (common::AnfAlgo::GetCNodeName(kernel) == "ConditionGather") {
+    MS_LOG(ERROR) << "Build ConditionGatherActor";
+    return std::make_shared<ConditionGatherActor>(
+      GenerateActorIdByKernel(kernel), kernel, device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
+      GraphExecutionStrategy::kPipeline, ref_input_indexes, ref_output_indexes);
+  }
+  MS_LOG(ERROR) << "Build kernel actor";
+  return std::make_shared<KernelActor>(GenerateActorIdByKernel(kernel), kernel, device_context, memory_manager_aid_,
+                                       debug_aid_, recorder_aid_, GraphExecutionStrategy::kPipeline, ref_input_indexes,
+                                       ref_output_indexes);
+}
+
+void SuperKernelActor::GenerateBranchNameForConditionActor() {
+  auto gather_to_switch_node_map = graph_->condition_gather_to_switch();
+  MS_LOG(ERROR) << "*** gather_to_switch_node_map.size()" << gather_to_switch_node_map.size();
+  for (auto pair : gather_to_switch_node_map) {
+    MS_LOG(ERROR) << "*** switch pair.second:" << pair.second->DebugString()
+                  << " gather pair.first:" << pair.first->DebugString();
+    auto switch_iter = cnode_to_kernel_actor_.find(pair.second);
+    auto gather_iter = cnode_to_kernel_actor_.find(pair.first);
+    if (switch_iter == cnode_to_kernel_actor_.end() || gather_iter == cnode_to_kernel_actor_.end()) {
+      MS_LOG(EXCEPTION) << "Fail to find switch_actor or gather_actor in cnode_to_kernel_actor_ by switch node:"
+                        << pair.second->DebugString() << " , gather node:" << pair.first->DebugString();
     }
+    auto switch_actor = switch_iter->second;
+    auto gather_actor = gather_iter->second;
+    MS_EXCEPTION_IF_NULL(switch_actor);
+    MS_EXCEPTION_IF_NULL(gather_actor);
+    auto condition_switch_actor = static_cast<ConditionSwitchActor *>(switch_actor);
+    auto condition_gather_actor = static_cast<ConditionGatherActor *>(gather_actor);
+    // auto condition_switch_actor = dynamic_cast<ConditionSwitchActor *>(switch_actor);
+    // auto condition_gather_actor = dynamic_cast<ConditionGatherActor *>(gather_actor);
+    if (condition_switch_actor == nullptr || condition_gather_actor == nullptr) {
+      MS_LOG(EXCEPTION) << "From switch node:" << switch_iter->first->DebugString() << " get condition_switch_actor:"
+                        << (condition_switch_actor == nullptr ? " null" : condition_switch_actor->GetAID().Name())
+                        << " and from gather node:" << gather_iter->first->DebugString()
+                        << " get condition_gather_actor: "
+                        << (condition_switch_actor == nullptr ? " null" : condition_switch_actor->GetAID().Name())
+                        << " failed.";
+    }
+    // bind current branch name for switch and gather pair.
+    condition_switch_actor->current_branch_name_ = &(condition_gather_actor->current_branch_name_);
+    MS_LOG(ERROR) << "*** Succeed to update branch name in graph:" << graph_->ToString()
+                  << " from switch node:" << switch_iter->first->DebugString()
+                  << " condition_switch_actor:" << condition_switch_actor->GetAID().Name()
+                  << " to gather node:" << gather_iter->first->DebugString()
+                  << " condition_gather_actor:" << condition_gather_actor->GetAID().Name();
+  }
+}
+
+void SuperKernelActor::SetEnableRunBranchForAllBranch() {
+  size_t kernel_num = kernel_actors_.size();
+  std::map<std::string, bool *> branch_to_execute_map;
+  // Record each branch and execute flag for Condition Switch Actor.
+  for (size_t i = 0; i < kernel_num; ++i) {
+    const auto &kernel_actor = kernel_actors_[i];
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    const auto &kernel = kernel_actor->kernel_;
+    MS_EXCEPTION_IF_NULL(kernel);
+    if (common::AnfAlgo::GetCNodeName(kernel) == "ConditionSwitch") {
+      auto condition_switch_actor = dynamic_cast<ConditionSwitchActor *>(kernel_actor.get());
+      MS_LOG(ERROR) << "kernel_actor:" << kernel_actor->GetAID().Name() << " kernel:" << kernel->DebugString();
+      for (size_t j = 0; j < condition_switch_actor->branch_names_.size(); ++j) {
+        branch_to_execute_map[condition_switch_actor->branch_names_[i]] =
+          condition_switch_actor->real_execute_branch_[i];
+      }
+    }
+  }
+  // Update real execute flag for Condition Switch Actor current branch.
+  const auto &branch_to_kernel = graph_->inline_sub_graph_kernels();
+  for (size_t i = 0; i < kernel_num; ++i) {
+    MS_EXCEPTION_IF_NULL(kernel_actors_[i]);
+    const auto &kernel = kernel_actors_[i]->kernel_;
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto branch_iter = branch_to_kernel.find(kernel);
+    if (branch_iter == branch_to_kernel.end()) {
+      MS_LOG(ERROR) << "Kernel:" << kernel->DebugString() << " is in root graph:" << kernel->func_graph()->ToString()
+                    << ", kernel_actor : " << kernel_actors_[i]->GetAID().Name();
+      continue;
+    }
+    auto branch_to_execute_iter = branch_to_execute_map.find(branch_iter->second);
+    if (branch_to_execute_iter == branch_to_execute_map.end()) {
+      MS_LOG(EXCEPTION) << "Fail to find branch:" << branch_iter->second << " by kernel:" << kernel->DebugString();
+    }
+    kernel_actors_[i]->execute_by_current_branch = branch_to_execute_iter->second;
+    MS_LOG(ERROR) << "*** Succeed to update branch name for kernel:" << kernel->DebugString()
+                  << " branch name:" << branch_to_execute_iter->second
+                  << " enable run:" << branch_to_execute_iter->first;
   }
 }
 
@@ -1281,6 +1438,7 @@ void SuperKernelActor::LinkKernelActors() {
   for (size_t i = 0; i < input_num; i++) {
     param_node_to_input_idx_[input_nodes[i].get()] = i;
   }
+  GenerateBranchNameForConditionActor();
   input_params_use_cnt_.resize(input_num, 0);
 
   // 1. Record input index -> device tensor store key (AnfNodePtr), use to check
@@ -1289,6 +1447,8 @@ void SuperKernelActor::LinkKernelActors() {
   device_tensor_store_keys_map.reserve(device_tensor_store_keys_.size());
   std::for_each(device_tensor_store_keys_.begin(), device_tensor_store_keys_.end(),
                 [&device_tensor_store_keys_map](const std::pair<size_t, AnfNodePtr> &item) {
+                  MS_LOG(ERROR) << "*** device_tensor_store_keys_map input index:" << item.first
+                                << " node:" << item.second->DebugString();
                   device_tensor_store_keys_map.emplace(item.first, item.second);
                 });
 
@@ -1296,6 +1456,9 @@ void SuperKernelActor::LinkKernelActors() {
   parameter_indexs_map.reserve(parameter_indexs_.size());
   for (const auto &iter : parameter_indexs_) {
     parameter_indexs_map.emplace(iter.first, iter.second);
+    MS_LOG(ERROR) << "*** parameter_indexs_map parameter index:" << iter.first
+                  << " parameter inner index:" << iter.second.first
+                  << " front node:" << iter.second.first.first->DebugString();
   }
 
   // 2. Record output node -> output index, use to quickly find all output indices of the same output node.
@@ -1307,11 +1470,13 @@ void SuperKernelActor::LinkKernelActors() {
     MS_EXCEPTION_IF_NULL(output_data_nodes_[i]);
     if (output_data_nodes_[i]->isa<Parameter>()) {
       output_node_to_actor_output_index[output_data_nodes_[i]].push_back(i);
+      MS_LOG(ERROR) << "*** output_node_to_actor_output_index output index:" << i
+                    << " node:" << output_data_nodes_[i]->DebugString();
     }
   }
 
-  // 3. Check input parameter(not persist tensor) as graph output case, need increase the parameter use count for output
-  // parameter.
+  // 3. Check input parameter(not persist tensor) as graph output case, need increase the parameter use count for
+  // output parameter.
   for (const auto &item : output_node_to_actor_output_index) {
     const auto &output_param = item.first;
     MS_EXCEPTION_IF_NULL(output_param);
@@ -1332,11 +1497,12 @@ void SuperKernelActor::LinkKernelActors() {
 
   if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
     for (size_t i = 0; i < input_num; i++) {
-      MS_LOG(DEBUG) << "SuperKernelActor: " << GetAID().Name() << " Parameter[" << input_nodes[i]->fullname_with_scope()
+      MS_LOG(ERROR) << "SuperKernelActor: " << GetAID().Name() << " Parameter[" << input_nodes[i]->fullname_with_scope()
                     << "] debug_name: " << input_nodes[i]->DebugString()
                     << " use count is: " << input_params_use_cnt_[i];
     }
   }
+  MS_LOG(ERROR) << "*** LinkKernelActors end";
 }
 
 void SuperKernelActor::AnalyseNodesDependence(
@@ -1347,6 +1513,7 @@ void SuperKernelActor::AnalyseNodesDependence(
   const auto &execution_order = graph_->execution_order();
   mindspore::HashMap<size_t, mindspore::HashMap<size_t, KernelActorPtr>> param_first_used_actors_on_stream;
   size_t kernel_num = execution_order.size();
+  MS_LOG(ERROR) << "*** AnalyseNodesDependence kernel_num:" << kernel_num;
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel = execution_order[i];
     MS_EXCEPTION_IF_NULL(kernel);
@@ -1355,10 +1522,11 @@ void SuperKernelActor::AnalyseNodesDependence(
     }
 
     auto kernel_input_num = common::AnfAlgo::GetInputTensorNum(kernel);
+    MS_LOG(ERROR) << "*** kernel:" << kernel->ToString() << " kernel_input_num:" << kernel_input_num;
     for (size_t j = 0; j < kernel_input_num; j++) {
       auto input_node_with_idx = common::AnfAlgo::GetPrevNodeOutput(kernel, j, false);
       MS_EXCEPTION_IF_NULL(input_node_with_idx.first);
-
+      MS_LOG(ERROR) << "*** the " << j << " input for kernel:" << kernel->ToString();
       if (input_node_with_idx.first->isa<CNode>()) {
         if (IsSkippedKernelActor(input_node_with_idx.first)) {
           auto real_input_node_with_idx = common::AnfAlgo::GetPrevNodeOutput(input_node_with_idx.first, 0, false);
@@ -1369,13 +1537,21 @@ void SuperKernelActor::AnalyseNodesDependence(
           }
           input_node_with_idx = real_input_node_with_idx;
         }
+        MS_LOG(ERROR) << "the " << j << " input is CNode:" << input_node_with_idx.first->DebugString()
+                      << " index:" << input_node_with_idx.second;
         LinkKernelActor(kernel, j, input_node_with_idx.first, input_node_with_idx.second);
+        MS_LOG(ERROR) << "the " << j << " input is CNode:" << input_node_with_idx.first->ToString()
+                      << " LinkKernelActor done. the index:" << input_node_with_idx.second;
       } else if (input_node_with_idx.first->isa<ValueNode>()) {
+        MS_LOG(ERROR) << "the " << j << " input is ValueNode:" << input_node_with_idx.first->DebugString();
         auto device_tensor_store_key = AnfAlgo::FetchFrontNodeByBackendNode(input_node_with_idx.first, *graph_);
         MS_EXCEPTION_IF_NULL(device_tensor_store_key);
         auto &kernel_actor = kernel_actors_[i];
         MS_EXCEPTION_IF_NULL(kernel_actor);
         (void)kernel_actor->device_tensor_store_keys_.emplace_back(j, device_tensor_store_key);
+        MS_LOG(ERROR) << "the " << j << " input is ValueNode:" << input_node_with_idx.first->ToString()
+                      << " set to device_tensor_store_keys_ device_tensor_store_key:" << device_tensor_store_key
+                      << " index:" << j;
       } else if (input_node_with_idx.first->isa<Parameter>()) {
         auto input_idx_iter = param_node_to_input_idx_.find(input_node_with_idx.first.get());
         if (input_idx_iter == param_node_to_input_idx_.end()) {
@@ -1383,6 +1559,8 @@ void SuperKernelActor::AnalyseNodesDependence(
             << "Can not find index for input node: " << input_node_with_idx.first->fullname_with_scope();
         }
         size_t input_node_idx = input_idx_iter->second;
+        MS_LOG(ERROR) << "the " << j << " input is Parameter:" << input_node_with_idx.first->DebugString()
+                      << " input_node_idx:" << input_node_idx;
         if (!IsOnlyDependShape(kernel, j)) {
           ++(input_params_use_cnt_.at(input_node_idx));
         }
@@ -1392,6 +1570,9 @@ void SuperKernelActor::AnalyseNodesDependence(
           auto &kernel_actor = kernel_actors_[i];
           MS_EXCEPTION_IF_NULL(kernel_actor);
           (void)kernel_actor->device_tensor_store_keys_.emplace_back(j, device_tensor_store_key_iter->second);
+          MS_LOG(ERROR) << "the " << j << " input is Parameter:" << input_node_with_idx.first->ToString()
+                        << " set to device_tensor_store_keys_ device_tensor_store_key:"
+                        << device_tensor_store_key_iter->second << " index:" << j;
         }
 
         const auto &parameter_index_iter = parameter_indexs_map.find(input_node_idx);
@@ -1411,6 +1592,9 @@ void SuperKernelActor::AnalyseNodesDependence(
         } else {
           if (device_tensor_store_key_iter == device_tensor_store_keys_map.end()) {
             kernel_input_to_graph_input_indices_[kernel.get()].emplace_back(j, input_node_idx);
+            MS_LOG(ERROR) << "the " << j << " input is Parameter:" << kernel->ToString()
+                          << " set to kernel_input_to_graph_input_indices_ index first:" << j
+                          << " index second:" << input_node_idx;
           }
         }
 
@@ -1423,7 +1607,9 @@ void SuperKernelActor::AnalyseNodesDependence(
   }
   CollectStreamFirstUsedParamKernelActors(&param_first_used_actors_on_stream, &kernel_actors_insert_event_);
   ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors, &kernel_actor_to_graph_parameters_map_);
+  MS_LOG(ERROR) << "*** ParamFirstUsedKernelActorsToMap end";
   RecordInputParamsWithoutUser(graph_, parameter_indexs_map, input_params_use_cnt_, &input_params_no_user_);
+  MS_LOG(ERROR) << "*** RecordInputParamsWithoutUser end";
 }
 
 void SuperKernelActor::LinkKernelActor(const CNodePtr &kernel, size_t input_index, const AnfNodePtr &input_kernel,
@@ -1440,8 +1626,13 @@ void SuperKernelActor::LinkKernelActor(const CNodePtr &kernel, size_t input_inde
     kernel_actor->memory_free_list_[input_index] = device_tensor.get();
     return;
   }
-
+  MS_LOG(ERROR) << "Ther kernel is CNode and begin LinkKernelActorByDeviceType. kernel:" << kernel->ToString()
+                << ", input kernel:" << input_kernel->ToString() << " input_index:" << input_index
+                << " output_index:" << output_index;
   LinkKernelActorByDeviceType(kernel, input_index, input_kernel, output_index);
+  MS_LOG(ERROR) << "After LinkKernelActorByDeviceType. kernel:" << kernel->ToString()
+                << ", input kernel:" << input_kernel->ToString() << " input_index:" << input_index
+                << " output_index:" << output_index;
 }
 
 void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_t input_index,
@@ -1459,18 +1650,27 @@ void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_
   }
   const auto *input_device_context = input_kernel_actor->device_contexts().front();
   MS_EXCEPTION_IF_NULL(input_device_context);
-
   const auto &input_device_tensor = AnfAlgo::GetMutableOutputAddr(input_kernel, output_index, false);
   MS_EXCEPTION_IF_NULL(input_device_tensor);
-
   bool need_not_copy_output_device_addr = (device_context->GetDeviceType() == input_device_context->GetDeviceType()) ||
                                           SchedulerHelper::IsIgnoredInputAddress(kernel_actor, input_index);
   MS_LOG(DEBUG) << "Kernel:" << kernel->fullname_with_scope() << " input kernel:" << input_kernel->fullname_with_scope()
                 << " need copy:" << need_not_copy_output_device_addr << " for actor:" << GetAID();
+  MS_LOG(ERROR) << "Kernel:" << kernel->ToString() << " Kernel actor:" << GetAID()
+                << " input_kernel:" << input_kernel->ToString()
+                << " input_kernel_actor:" << input_kernel_actor->GetAID().Name()
+                << " input_device_tensor:" << input_device_tensor.get()
+                << " need copy:" << need_not_copy_output_device_addr;
   if (need_not_copy_output_device_addr) {
+    MS_LOG(ERROR) << "CNode Kernel:" << kernel->ToString() << " UpdateRefCount begin."
+                  << " input_device_tensor:" << input_device_tensor.get();
     UpdateRefCount(input_device_tensor.get(), false);
+    MS_LOG(ERROR) << "UpdateRefCount done. input_device_tensor:" << input_device_tensor.get();
     kernel_actor->SetInputDeviceTensor(input_device_tensor.get(), input_index);
+    MS_LOG(ERROR) << "SetInputDeviceTensor done. input_device_tensor:" << input_device_tensor.get();
     kernel_actor->memory_free_list_[input_index] = input_device_tensor.get();
+    MS_LOG(ERROR) << "memory_free_list_ done. input_device_tensor:" << input_device_tensor.get()
+                  << " index:" << input_index;
     return;
   }
 
