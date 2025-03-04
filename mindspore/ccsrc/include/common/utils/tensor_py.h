@@ -549,10 +549,10 @@ COMMON_EXPORT PyTypeObject *getTensorPyType();
 COMMON_EXPORT void setTensorPyType(PyTypeObject *TensorPyType);
 /// \brief alloc Python Tensor from C++ TensorPy.
 ///
-/// \param[in] tensor [BaseTensorPtr] C++ TensorPy.
+/// \param[in] tensor [TensorPyPtr] C++ TensorPy.
 ///
 /// \return A PyObject address of Python Tensor.
-COMMON_EXPORT PyObject *TensorPythonInit(BaseTensorPtr tensor);
+COMMON_EXPORT PyObject *TensorPythonInit(TensorPyPtr tensor);
 COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
 
 /// \brief Get the Python Tensor Object.
