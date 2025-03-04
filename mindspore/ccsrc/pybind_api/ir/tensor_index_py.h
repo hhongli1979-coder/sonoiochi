@@ -593,7 +593,8 @@ class TensorIndex final {
   static py::tuple GenerateNonZeroIndex(const ShapeVector &data_shape, const PyType<TensorPyPtr> *tensor_index,
                                         bool check_align);
   static std::vector<py::object> GenerateNonZeroIndexTensorList(const ShapeVector &data_shape,
-                                                                const PyType<TensorPyPtr> *tensor_index, bool check_align);
+                                                                const PyType<TensorPyPtr> *tensor_index,
+                                                                bool check_align);
   static std::tuple<std::vector<std::vector<int64_t>>, std::vector<int64_t>> GetStrideInfoFromTuple(
     const ShapeVector &data_shape, const std::vector<TensorIndex> &tuple_index);
   static bool TensorGetitemByTupleParseTensorIndex(const ShapeVector &data_shape, py::object tensor_index,
