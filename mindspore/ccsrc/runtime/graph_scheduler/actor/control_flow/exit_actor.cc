@@ -45,6 +45,31 @@ void ExitActor::Init() {
   if (device_contexts_.size() != input_device_tensors_.size()) {
     MS_LOG(EXCEPTION) << "The device contexts number is wrong.";
   }
+  MS_LOG(DEBUG) << "Exit actor:" << GetAID() << " init, is need copy:" << is_need_copy_device_tensors_
+                << " is dynamic check:" << is_need_dynamic_checks_;
+}
+
+void ClearDeviceTensorCopyStore(const std::map<KernelWithIndex, KernelWithIndex> &ref_out_in_map,
+                                const std::string &actor_name) {
+  for (const auto &pair : ref_out_in_map) {
+    if (pair.first.first == nullptr || pair.second.first == nullptr) {
+      continue;
+    }
+    if (pair.first.first->isa<CNode>() && AnfAlgo::OutputAddrExist(pair.first.first, pair.first.second, false)) {
+      DeviceTensorCopyStore::GetInstance().Clear(
+        AnfAlgo::GetMutableOutputAddr(pair.first.first, pair.first.second, false).get());
+      MS_LOG(DEBUG) << "Device tensor copy store clear device address:"
+                    << AnfAlgo::GetMutableOutputAddr(pair.first.first, pair.first.second, false)
+                    << " node:" << pair.first.first->fullname_with_scope() << " in actor:" << actor_name;
+    }
+    if (pair.second.first->isa<CNode>() && AnfAlgo::OutputAddrExist(pair.second.first, pair.second.second, false)) {
+      DeviceTensorCopyStore::GetInstance().Clear(
+        AnfAlgo::GetMutableOutputAddr(pair.second.first, pair.second.second, false).get());
+      MS_LOG(DEBUG) << "Device tensor copy store clear device address:"
+                    << AnfAlgo::GetMutableOutputAddr(pair.second.first, pair.second.second, false)
+                    << " node:" << pair.second.first->fullname_with_scope() << " in actor:" << actor_name;
+    }
+  }
 }
 
 void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
@@ -57,6 +82,7 @@ void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
 
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
   CopyDeviceAddress(context);
+  ClearDeviceTensorCopyStore(ref_out_in_map_, GetAID().Name());
   if (output_branch_dynamic_len_index_.find(output_branch_id_) == output_branch_dynamic_len_index_.end()) {
     auto data_iter = output_branch_data_.find(output_branch_id_);
     if (data_iter != output_branch_data_.end()) {
@@ -376,6 +402,8 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,
                                                     GetAID().Name(), new_device_tensor->GetSize());
       }
+      MS_LOG(DEBUG) << "Sync device address from:" << input_device_tensor->PrintInfo()
+                    << " to:" << new_device_tensor->PrintInfo() << " in actor:" << GetAID();
       if (!new_device_tensor->SyncDeviceToDevice(input_device_tensor)) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Sync device to device failed.");
       }
@@ -395,6 +423,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
       }
       // Move the device ptr from input_device_tensor to new_device_tensor.
       input_device_tensor->Swap(new_device_tensor.get());
+      DeviceTensorCopyStore::GetInstance().Replace(input_device_tensor, new_device_tensor.get());
       if (new_device_tensor->deleter() == nullptr) {
         new_device_tensor->set_from_mem_pool(true);
       }

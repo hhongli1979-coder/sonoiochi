@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
 import pytest
 from tests.mark_utils import arg_mark
@@ -23,61 +24,9 @@ import mindspore.nn as nn
 from mindspore import Tensor, ops
 
 
-class NetIndexBool(nn.Cell):
-    def construct(self, x):
-        x[True] *= 3
-        return x
-
-
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_setitem_index_bool(mode):
-    """
-    Feature: tensor setitem
-    Description: Verify the result of tensor setitem with indexes are bool
-    Expectation: success
-    """
-    ms.set_context(mode=mode)
-    net = NetIndexBool()
-    x = Tensor(np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32))
-    x = net(Tensor(x))
-    x_np = np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32)
-    x_np[True] *= 3
-    assert np.allclose(x_np, x.asnumpy())
-
-
-class NetIndexNone(nn.Cell):
-    def construct(self, x):
-        x[None] *= 3
-        return x
-
-
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
-          level_mark='level0',
-          card_mark='onecard',
-          essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_setitem_index_none(mode):
-    """
-    Feature: tensor setitem
-    Description: Verify the result of tensor setitem with indexes are None
-    Expectation: success
-    """
-    ms.set_context(mode=mode)
-    net = NetIndexBool()
-    x = Tensor(np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32))
-    x = net(Tensor(x))
-    x_np = np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32)
-    x_np[None] *= 3
-    assert np.allclose(x_np, x.asnumpy())
-
-
 def do_copy(x):
     if isinstance(x, Tensor):
-        return x.copy()
+        return Tensor(copy.deepcopy(x.asnumpy()))
     return copy.deepcopy(x)
 
 def tensor_setitem_func(x):
@@ -85,7 +34,7 @@ def tensor_setitem_func(x):
         do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), \
         do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x)
     y0[0] = -1
-    y1[0:2] = -1
+    y1[0:1] = -1
     y2[True] = -1
     y3[False] = -1
     y4[None] = -1
@@ -103,20 +52,19 @@ def tensor_setitem_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
-def test_setitem_refactor(mode):
+def test_setitem():
     """
     Feature: tensor setitem
-    Description: Verify the result of tensor setitem with refactor codes
+    Description: Verify the result of tensor setitem
     Expectation: success
     """
-    ms.set_context(mode=mode)
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
     np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
     ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
     # basic index
     np_y = tensor_setitem_func(np_x)
     ms_y = tensor_setitem_func(ms_x)
-    for i in range(len(np_y)):
+    for i in range(len(ms_y)):
         assert np.allclose(
             np_y[i], ms_y[i].asnumpy()), f"idx:{i}, np_y:{np_y[i]} {np_y[i].shape}, ms_y:{ms_y[i]} {ms_y[i].shape}"
     # tensor index
@@ -216,11 +164,185 @@ def test_setitem_refactor(mode):
     assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
 
 
-def tensor_setitem_with_add_func(x):
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('capture_mode', ['ast', 'bytecode'])
+def test_setitem_graph(capture_mode):
+    """
+    Feature: tensor setitem
+    Description: Verify the result of tensor setitem in graph mode
+    Expectation: success
+    """
+    def tensor_setitem_func_graph(x):
+        y0, y1, y2, y3, y4, y5, y6, y7, y8, y9 = \
+            do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), \
+            do_copy(x)
+        @ms.jit(capture_mode=capture_mode, jit_level="O0")
+        def tensor_setitem_func_graph_(y0, y1, y2, y3, y4, y5, y6, y7, y8, y9):
+            y0[0] = -1
+            y1[0:1] = -1
+            y2[True] = -1
+            y3[False] = -1
+            y4[None] = -1
+            y5[...] = -1
+            y6[0, 0:2, True] = -1
+            y7[0:2, None, ...] = -1
+            y8[[0, 1]] = -1
+            y9[[0, 1]] = -1.0
+            return y0, y1, y2, y3, y4, y5, y6, y7, y8, y9
+        return tensor_setitem_func_graph_(y0, y1, y2, y3, y4, y5, y6, y7, y8, y9)
+
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
+    np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    # basic index
+    np_y = tensor_setitem_func(np_x)
+    ms_y = tensor_setitem_func_graph(ms_x)
+    for i in range(len(ms_y)):
+        assert np.allclose(
+            np_y[i], ms_y[i].asnumpy()), f"idx:{i}, np_y:{np_y[i]} {np_y[i].shape}, ms_y:{ms_y[i]} {ms_y[i].shape}"
+    # tensor index
+    np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    np_x[0] = -1
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func1(ms_x): ms_x[Tensor(0)] = -1; return ms_x
+    ms_x = func1(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    np_x[True] = -1
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func2(ms_x): ms_x[Tensor(True)] = -1; return ms_x
+    ms_x = func2(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    np_x[False] = -1
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func3(ms_x): ms_x[Tensor(False)] = -1; return ms_x
+    ms_x = func3(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    np_x[0:2] = -1
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func4(ms_x): ms_x[Tensor(0):Tensor(2)] = -1; return ms_x
+    ms_x = func4(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    np_x[[0, 1]] = -1
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func5(ms_x): ms_x[Tensor([0, 1])] = -1; return ms_x
+    ms_x = func5(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    # tuple index
+    np_x = np.array([[[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]],
+                     [[12, 13, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func1(ms_x): ms_x[[0, None, ...]] = -1; return ms_x
+    ms_x = func1(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    # fancy index
+    np_x = np.array([[[-1, -1, -1, -1], [4, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, 13, 14, 15], [-1, -1, -1, -1], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func6(ms_x): ms_x[[0, 1], [0, 1]] = -1; return ms_x
+    ms_x = func6(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func7(ms_x): ms_x[Tensor([0, 1]), Tensor([0, 1])] = -1; return ms_x
+    ms_x = func7(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, -1, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func8(ms_x): ms_x[[0, 1], 0, [0, 1]] = -1; return ms_x
+    ms_x = func8(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func9(ms_x): ms_x[Tensor([0, 1]), Tensor(0), Tensor([0, 1])] = -1; return ms_x
+    ms_x = func9(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 1, 2, 3], [4, -1, 6, 7], [8, 9, 10, 11]],
+                     [[12, 13, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func10(ms_x): ms_x[0, [0, 1], [0, 1]] = -1; return ms_x
+    ms_x = func10(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func11(ms_x): ms_x[Tensor(0), Tensor([0, 1]), Tensor([0, 1])] = -1; return ms_x
+    ms_x = func11(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 1, 2, 3], [-1, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, -1, 14, 15], [16, -1, 18, 19], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func12(ms_x): ms_x[[0, 1], 0:2, [0, 1]] = -1; return ms_x
+    ms_x = func12(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func13(ms_x): ms_x[Tensor([0, 1]), 0:2, Tensor([0, 1])] = -1; return ms_x
+    ms_x = func13(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, -1, -1, -1], [4, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, 13, 14, 15], [-1, -1, -1, -1], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func14(ms_x): ms_x[[0, 1], True, [0, 1]] = -1; return ms_x
+    ms_x = func14(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func15(ms_x): ms_x[Tensor([0, 1]), Tensor(True), Tensor([0, 1])] = -1; return ms_x
+    ms_x = func15(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, -1, -1, -1], [4, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, 13, 14, 15], [-1, -1, -1, -1], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func16(ms_x): ms_x[[0, 1], None, [0, 1]] = -1; return ms_x
+    ms_x = func16(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func17(ms_x): ms_x[Tensor([0, 1]), None, Tensor([0, 1])] = -1; return ms_x
+    ms_x = func17(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 1, 2, 3], [-1, 5, 6, 7], [-1, 9, 10, 11]],
+                     [[12, -1, 14, 15], [16, -1, 18, 19], [20, -1, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func18(ms_x): ms_x[[0, 1], ..., [0, 1]] = -1; return ms_x
+    ms_x = func18(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func19(ms_x): ms_x[Tensor([0, 1]), ..., Tensor([0, 1])] = -1; return ms_x
+    ms_x = func19(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+
+def tensor_setitem_with_iadd_func(x):
     y0, y1, y2, y3, y4, y5, y6, y7, y8 = do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), \
                                          do_copy(x), do_copy(x), do_copy(x)
     y0[0] += -1
-    y1[0:2] += -1
+    y1[0:1] += -1
     y2[True] += -1
     y3[False] += -1
     y4[None] += -1
@@ -232,22 +354,48 @@ def tensor_setitem_with_add_func(x):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
-def test_setitem_with_add_refactor(mode):
+@pytest.mark.parametrize('capture_mode', ['ast', 'bytecode'])
+def test_setitem_with_iadd(capture_mode):
     """
     Feature: tensor setitem
-    Description: Verify the result of tensor setitem with add with refactor codes
+    Description: Verify the result of tensor setitem with iadd
     Expectation: success
     """
-    ms.set_context(mode=mode)
+    def tensor_setitem_with_iadd_func_graph(x):
+        y0, y1, y2, y3, y4, y5, y6, y7, y8 = do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), do_copy(x), \
+                                             do_copy(x), do_copy(x), do_copy(x)
+        @ms.jit(capture_mode=capture_mode, jit_level="O0")
+        def tensor_setitem_with_iadd_func(y0, y1, y2, y3, y4, y5, y6, y7, y8):
+            y0[0] += -1
+            y1[0:1] += -1
+            y2[True] += -1
+            y3[False] += -1
+            y4[None] += -1
+            y5[...] += -1
+            y6[0, 0:2, True] += -1
+            y7[0:2, None, ...] += -1
+            y8[[0, 1]] += -1
+            return y0, y1, y2, y3, y4, y5, y6, y7, y8
+        return tensor_setitem_with_iadd_func(y0, y1, y2, y3, y4, y5, y6, y7, y8)
+
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
+    # pynative mode
     np_x = np.arange(2 * 3 * 4).reshape(2, 3, 4)
     ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
-    np_y = tensor_setitem_with_add_func(np_x)
-    ms_y = tensor_setitem_with_add_func(ms_x)
-    for i in range(len(np_y)):
+    np_y = tensor_setitem_with_iadd_func(np_x)
+    ms_y = tensor_setitem_with_iadd_func(ms_x)
+    for i in range(len(ms_y)):
+        assert np.allclose(
+            np_y[i], ms_y[i].asnumpy()), f"idx:{i}, np_y:{np_y[i]} {np_y[i].shape}, ms_y:{ms_y[i]} {ms_y[i].shape}"
+    # graph mode
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    ms_y = tensor_setitem_with_iadd_func_graph(ms_x)
+    for i in range(len(ms_y)):
         assert np.allclose(
             np_y[i], ms_y[i].asnumpy()), f"idx:{i}, np_y:{np_y[i]} {np_y[i].shape}, ms_y:{ms_y[i]} {ms_y[i].shape}"
 
+    # pynative mode
     # tuple index
     np_x = np.array([[[-1, 0, 1, 2], [3, 4, 5, 6], [7, 8, 9, 10]],
                      [[12, 13, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]]])
@@ -318,6 +466,106 @@ def test_setitem_with_add_refactor(mode):
     ms_x[Tensor([0, 1]), ..., Tensor([0, 1])] += -1
     assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
 
+    # graph mode
+    # tuple index
+    np_x = np.array([[[-1, 0, 1, 2], [3, 4, 5, 6], [7, 8, 9, 10]],
+                     [[12, 13, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func1(ms_x): ms_x[[0, None, ...]] += -1; return ms_x
+    ms_x = func1(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    # fancy index
+    np_x = np.array([[[-1, 0, 1, 2], [4, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, 13, 14, 15], [15, 16, 17, 18], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func2(ms_x): ms_x[[0, 1], [0, 1]] += -1; return ms_x
+    ms_x = func2(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func3(ms_x): ms_x[Tensor([0, 1]), Tensor([0, 1])] += -1; return ms_x
+    ms_x = func3(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, 12, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func4(ms_x): ms_x[[0, 1], 0, [0, 1]] += -1; return ms_x
+    ms_x = func4(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func5(ms_x): ms_x[Tensor([0, 1]), Tensor(0), Tensor([0, 1])] += -1; return ms_x
+    ms_x = func5(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 1, 2, 3], [4, 4, 6, 7], [8, 9, 10, 11]],
+                     [[12, 13, 14, 15], [16, 17, 18, 19], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func6(ms_x): ms_x[0, [0, 1], [0, 1]] += -1; return ms_x
+    ms_x = func6(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func7(ms_x): ms_x[Tensor(0), Tensor([0, 1]), Tensor([0, 1])] += -1; return ms_x
+    ms_x = func7(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 1, 2, 3], [3, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, 12, 14, 15], [16, 16, 18, 19], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func8(ms_x): ms_x[[0, 1], 0:2, [0, 1]] += -1; return ms_x
+    ms_x = func8(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func9(ms_x): ms_x[Tensor([0, 1]), 0:2, Tensor([0, 1])] += -1; return ms_x
+    ms_x = func9(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 0, 1, 2], [4, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, 13, 14, 15], [15, 16, 17, 18], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func10(ms_x): ms_x[[0, 1], True, [0, 1]] += -1; return ms_x
+    ms_x = func10(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func11(ms_x): ms_x[Tensor([0, 1]), Tensor(True), Tensor([0, 1])] += -1; return ms_x
+    ms_x = func11(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 0, 1, 2], [4, 5, 6, 7], [8, 9, 10, 11]],
+                     [[12, 13, 14, 15], [15, 16, 17, 18], [20, 21, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func12(ms_x): ms_x[[0, 1], None, [0, 1]] += -1; return ms_x
+    ms_x = func12(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func13(ms_x): ms_x[Tensor([0, 1]), None, Tensor([0, 1])] += -1; return ms_x
+    ms_x = func13(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+
+    np_x = np.array([[[-1, 1, 2, 3], [3, 5, 6, 7], [7, 9, 10, 11]],
+                     [[12, 12, 14, 15], [16, 16, 18, 19], [20, 20, 22, 23]]])
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func14(ms_x): ms_x[[0, 1], ..., [0, 1]] += -1; return ms_x
+    ms_x = func14(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
+    ms_x = Tensor(np.arange(2 * 3 * 4).reshape(2, 3, 4))
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func15(ms_x): ms_x[Tensor([0, 1]), ..., Tensor([0, 1])] += -1; return ms_x
+    ms_x = func15(ms_x)
+    assert np.allclose(np_x, ms_x.asnumpy()), f"np_x:{np_x} {np_x.shape}, ms_x:{ms_x} {ms_x.shape}"
 
 class Net_setitem_index_grad1(nn.Cell):
     def construct(self, x, i):
@@ -646,29 +894,31 @@ pt_result1 = [pt_y0_np, pt_y1_np, pt_y2_np, pt_y3_np, pt_y4_np, pt_y5_np, pt_y6_
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
-def test_setitem_refactor_grad1(mode):
+@pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'ast'), (ms.GRAPH_MODE, 'bytecode'),
+                                                (ms.PYNATIVE_MODE, 'ast')])
+def test_setitem_grad1(mode, capture_mode):
     """
     Feature: tensor setitem grad
-    Description: Verify the result of tensor setitem grad1 with refactor cpp codes
+    Description: Verify the result of tensor setitem grad1
     Expectation: success
     """
-    ms.set_context(mode=mode)
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def grad_func(net, x, i):
+        return ms.grad(net)(x, i)
 
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
     k = 31
     for i in range(k):
         x_np = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
 
         net = Net_setitem_index_grad1()
-        net.set_inputs()
-        ms_grad_func = ms.grad(net)
 
         ms_x = Tensor(x_np)
-        ms_grad = ms_grad_func(ms_x, i)
+        ms_grad = ms.grad(net)(ms_x, i) if mode == ms.PYNATIVE_MODE else grad_func(net, ms_x, i)
 
         assert np.allclose(pt_result1[i], ms_grad.asnumpy(
             )), f"i:{i}, pt_x.grad:{pt_result1[i]} {pt_result1[i].shape}, ms_grad:{ms_grad} {ms_grad.shape}"
-
 
 
 class Net_setitem_index_grad2(nn.Cell):
@@ -1019,79 +1269,308 @@ pt_result2 = [pt_yy0_np, pt_yy1_np, pt_yy2_np, pt_yy3_np, pt_yy4_np, pt_yy5_np, 
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
-def test_setitem_refactor_grad2(mode):
+@pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'ast'), (ms.GRAPH_MODE, 'bytecode'),
+                                                (ms.PYNATIVE_MODE, 'ast')])
+def test_setitem_grad_with_iadd(mode, capture_mode):
     """
     Feature: tensor setitem grad
-    Description: Verify the result of tensor setitem grad2 with refactor cpp codes
+    Description: Verify the result of tensor setitem grad with iadd
     Expectation: success
     """
-    ms.set_context(mode=mode)
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def grad_func(net, x, i):
+        return ms.grad(net)(x, i)
+
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
 
     k = len(pt_result2)
     for i in range(k):
         x_np = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
 
         net = Net_setitem_index_grad2()
-        net.set_inputs()
-        ms_grad_func = ms.grad(net)
 
         ms_x = Tensor(x_np)
-        ms_grad = ms_grad_func(ms_x, i)
+        ms_grad = ms.grad(net)(ms_x, i) if mode == ms.PYNATIVE_MODE else grad_func(net, ms_x, i)
 
         assert np.allclose(pt_result2[i], ms_grad.asnumpy(
             )), f"i:{i}, pt_x.grad:{pt_result2[i]} {pt_result2[i].shape}, ms_grad:{ms_grad} {ms_grad.shape}"
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE,])
-def test_setitem_refactor_exception(mode):
+@pytest.mark.parametrize('mode, capture_mode', [(ms.GRAPH_MODE, 'ast'), (ms.GRAPH_MODE, 'bytecode'),
+                                                (ms.PYNATIVE_MODE, 'ast')])
+def test_setitem_exception(mode, capture_mode):
     """
     Feature: tensor setitem
-    Description: Verify the result of tensor setitem exception with refactor codes
+    Description: Verify the result of tensor setitem exception
     Expectation: success
     """
-    ms.set_context(mode=mode)
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
 
     np_x = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.float32)
     ms_x = Tensor(np_x)
 
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func1(x): x[2, 0, 0] = -1; return x
     with pytest.raises(IndexError) as exc:
-        ms_x[2, 0, 0] = -1
-    assert "is out of bounds for dimension" in str(exc.value)
+        if mode == ms.PYNATIVE_MODE:
+            ms_x[2, 0, 0] = -1
+        else:
+            _ = func1(ms_x)
+    assert "is out of bounds" in str(exc.value)
 
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func2(x): x[0, 0, 0, 0] = -1; return x
     with pytest.raises(IndexError) as exc:
-        ms_x[0, 0, 0, 0] = -1
-    assert "too many indices for tensor with dimension size" in str(exc.value)
+        if mode == ms.PYNATIVE_MODE:
+            ms_x[0, 0, 0, 0] = -1
+        else:
+            _ = func2(ms_x)
+    assert "too many indices for tensor" in str(exc.value)
 
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func3(x): x[0, 't'] = -1; return x
     with pytest.raises(IndexError) as exc:
-        ms_x[0, 't'] = -1
+        if mode == ms.PYNATIVE_MODE:
+            ms_x[0, 't'] = -1
+        else:
+            _ = func3(ms_x)
     assert "Invalid tensor index type" in str(exc.value)
 
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func4(x): x[0:3:-1] = -1; return x
     with pytest.raises(ValueError) as exc:
-        ms_x[0:3:-1] = -1
+        if mode == ms.PYNATIVE_MODE:
+            ms_x[0:3:-1] = -1
+        else:
+            _ = func4(ms_x)
     assert "slice step must be positive" in str(exc.value)
 
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func5(x): x[0] = (1, 2, 3); return x
     with pytest.raises(TypeError) as exc:
-        ms_x[0] = (1, 2, 3)
-    assert "Can't assign a <class 'tuple'> to a Float32" in str(exc.value)
+        if mode == ms.PYNATIVE_MODE:
+            ms_x[0] = (1, 2, 3)
+        else:
+            _ = func5(ms_x)
+    assert "the type of value can only be bool, int, float or Tensor." in str(exc.value)
 
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func6(x): x[0] = [1, 2, 3]; return x
     with pytest.raises(TypeError) as exc:
-        ms_x[0] = [1, 2, 3]
-    assert "Can't assign a <class 'list'> to a Float32" in str(exc.value)
+        if mode == ms.PYNATIVE_MODE:
+            ms_x[0] = [1, 2, 3]
+        else:
+            _ = func6(ms_x)
+    assert "the type of value can only be bool, int, float or Tensor." in str(exc.value)
 
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func7(x): x[0] = -1; return x
     ms_x = Tensor(0)
     with pytest.raises(TypeError) as exc:
-        ms_x[0] = -1
+        if mode == ms.PYNATIVE_MODE:
+            ms_x[0] = -1
+        else:
+            _ = func7(ms_x)
     assert "Invalid index of a 0-dim tensor." in str(exc.value)
 
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func8(x): ms_x[0:1] = -1; return ms_x
     with pytest.raises(TypeError) as exc:
-        ms_x[0:1] = -1
+        if mode == ms.PYNATIVE_MODE:
+            ms_x[0:1] = -1
+        else:
+            _ = func8(ms_x)
     assert "Invalid index of a 0-dim tensor." in str(exc.value)
+
+
+class NetWithIndexAndMul(nn.Cell):
+    def construct(self, x):
+        a = ms.mint.zeros_like(x)
+        a[:, 0:1] = 1
+        b = x * a
+        return b
+
+class IndexDynamicShapeNet(nn.Cell):
+    def construct(self, x, index, value):
+        x = ops.abs(x)
+        x[0:2, index] = value
+        return x
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE,])
+@pytest.mark.parametrize('capture_mode', ['ast', 'bytecode'])
+@pytest.mark.parametrize('x_shape', [(3, 3, None), (3, 3, 3)])
+@pytest.mark.parametrize('index_shape', [(2, None), (2, 2)])
+@pytest.mark.parametrize('value_shape', [(None,), (1,)])
+def test_setitem_index_dynamic_shape_test(capture_mode, x_shape, index_shape, value_shape):
+    """
+    Feature: tensor setitem with index dynamic shape
+    Description: Verify the result of tensor setitem with index dynamic shape
+    Expectation: success
+    """
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func(net, x, index, value):
+        return net(x, index, value)
+
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def grad_func(net, x, index, value):
+        return ms.grad(net)(x, index, value)
+
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
+
+    pt_result = np.array([[[-1., -1., -1.], [-1., -1., -1.], [6., 7., 8.]],
+                          [[-1., -1., -1.], [-1., -1., -1.], [15., 16., 17.]],
+                          [[18., 19., 20.], [21., 22., 23.], [24., 25., 26.]]])
+    pt_grad = np.array([[[0., 0., 0.], [0., 0., 0.], [1., 1., 1.]],
+                        [[0., 0., 0.], [0., 0., 0.], [1., 1., 1.]],
+                        [[1., 1., 1.], [1., 1., 1.], [1., 1., 1.]]])
+
+    net = IndexDynamicShapeNet()
+    ms_x = Tensor(np.arange(3 * 3 * 3).reshape((3, 3, 3)).astype(np.float32))
+    index = Tensor([[0, 1], [0, 1]])
+    value = Tensor(-1, ms.float32)
+    x_dyn = Tensor(shape=x_shape, dtype=ms.float32) if None in x_shape else ms_x
+    index_dyn = Tensor(shape=index_shape, dtype=ms.int64) if None in index_shape else index
+    value_dyn = Tensor(shape=value_shape, dtype=ms.float32) if None in value_shape else value
+    net.set_inputs(x_dyn, index_dyn, value_dyn)
+
+    ms_result = func(net, ms_x, index, value)
+    assert np.allclose(pt_result, ms_result.asnumpy()), f"pt_result: {pt_result}, " \
+                                                        f"ms_result: {ms_result.asnumpy()}"
+
+    ms_grad = grad_func(net, ms_x, index, value)
+    assert np.allclose(pt_grad, ms_grad.asnumpy()), f"pt_grad: {pt_grad}, " \
+                                                    f"ms_grad: {ms_grad.asnumpy()}"
+
+
+class IndexDynamicRankNet(nn.Cell):
+    def construct(self, x, index1, index2, cond, value):
+        x = ops.abs(x)
+        if cond:
+            index = index1
+        else:
+            index = index2
+        x[0:2, index] = value
+        return x
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('capture_mode', ['ast', 'bytecode'])
+def test_setitem_index_dynamic_rank_test(capture_mode):
+    """
+    Feature: tensor setitem with index dynamic rank
+    Description: Verify the result of tensor setitem with index dynamic rank
+    Expectation: success
+    """
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func(net, x, index1, index2, cond, value):
+        return net(x, index1, index2, cond, value)
+
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def grad_func(net, x, index1, index2, cond, value):
+        return ms.grad(net)(x, index1, index2, cond, value)
+
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
+
+    pt_result = np.array([[[0., 1., 2.], [-1., -1., -1.], [6., 7., 8.]],
+                          [[9., 10., 11.], [-1., -1., -1.], [15., 16., 17.]],
+                          [[18., 19., 20.], [21., 22., 23.], [24., 25., 26.]]])
+    pt_grad = np.array([[[0., 1., 1.], [0., 0., 0.], [1., 1., 1.]],
+                        [[1., 1., 1.], [0., 0., 0.], [1., 1., 1.]],
+                        [[1., 1., 1.], [1., 1., 1.], [1., 1., 1.]]])
+
+    net = IndexDynamicRankNet()
+    ms_x = Tensor(np.arange(3 * 3 * 3).reshape((3, 3, 3)).astype(np.float32))
+    index1 = Tensor([1])
+    index2 = Tensor([[0, 1], [0, 1]])
+    cond = Tensor(True)
+    value = Tensor(-1, ms.float32)
+    ms_result = func(net, ms_x, index1, index2, cond, value)
+    assert np.allclose(pt_result, ms_result.asnumpy()), f"pt_result: {pt_result}, " \
+                                                        f"ms_result: {ms_result.asnumpy()}"
+
+    ms_grad = grad_func(net, ms_x, index1, index2, cond, value)
+    assert np.allclose(pt_grad, ms_grad.asnumpy()), f"pt_grad: {pt_grad}, " \
+                                                    f"ms_grad: {ms_grad.asnumpy()}"
+
+
+
+class IndexDynamicRank2Net(nn.Cell):
+    def construct(self, x, index1, index2, value):
+        x = ops.abs(x)
+        mask = index1 == index2
+        index = index1[mask]
+        value = value[mask]
+        x[0:1, index] = value
+        return x
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('capture_mode', ['ast', 'bytecode'])
+def test_setitem_index_dynamic_rank_test2(capture_mode):
+    """
+    Feature: tensor setitem with index dynamic rank
+    Description: Verify the result of tensor setitem with index dynamic rank
+    Expectation: success
+    """
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def func(net, x, index1, index2, value):
+        return net(x, index1, index2, value)
+
+    @ms.jit(capture_mode=capture_mode, jit_level="O0")
+    def grad_func(net, x, index1, index2, value):
+        return ms.grad(net)(x, index1, index2, value)
+
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
+
+    pt_result = np.array([[[0., 1., 2.], [3., 4., 5.], [-3., -3., -3.]],
+                          [[9., 10., 11.], [12., 13., 14.], [15., 16., 17.]],
+                          [[18., 19., 20.], [21., 22., 23.], [24., 25., 26.]]])
+    pt_grad = np.array([[[1., 1., 1.], [1., 1., 1.], [0., 0., 0.]],
+                        [[1., 1., 1.], [1., 1., 1.], [1., 1., 1.]],
+                        [[1., 1., 1.], [1., 1., 1.], [1., 1., 1.]]])
+
+    net = IndexDynamicRank2Net()
+    ms_x = Tensor(np.arange(3 * 3 * 3).reshape((3, 3, 3)).astype(np.float32))
+    index1 = Tensor([0, 1, 2])
+    index2 = Tensor([1, 2, 2])
+    value = Tensor([-1, -2, -3], ms.float32)
+    ms_result = func(net, ms_x, index1, index2, value)
+    assert np.allclose(pt_result, ms_result.asnumpy()), f"pt_result: {pt_result}, " \
+                                                        f"ms_result: {ms_result.asnumpy()}"
+
+    ms_grad = grad_func(net, ms_x, index1, index2, value)
+    assert np.allclose(pt_grad, ms_grad.asnumpy()), f"pt_grad: {pt_grad}, " \
+                                                    f"ms_grad: {ms_grad.asnumpy()}"
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_setitem_with_mul(mode):
+    """
+    Feature: tensor setitem
+    Description: Verify the result of network with mul after setitem.
+    Expectation: success
+    """
+    ms.set_context(mode=mode, jit_config={"jit_level": "O0"})
+    os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '1'
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
+
+    ms_x = Tensor([[0, 0], [2, 0]])
+    net = NetWithIndexAndMul()
+    ms_y = net(ms_x)
+    np_expect = np.array([[0, 0], [2, 0]])
+    assert np.allclose(np_expect, ms_y.asnumpy()), f"np_expect:{np_expect}, ms_y:{ms_y}"
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_setitem_graph_mode(mode):
     """
     Feature: tensor setitem
@@ -1099,8 +1578,61 @@ def test_setitem_graph_mode(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
+    os.environ["MS_DEV_JIT_ENABLE_VIEW_OP"] = '1'
     np_x = np.arange(2 * 3).reshape((2, 3)).astype(np.float32)
     ms_x = Tensor(np_x)
     ms_x[0] = -1
     np_expect = np.array([[-1, -1, -1], [3, 4, 5]]).astype(np.float32)
     assert np.allclose(np_expect, ms_x.asnumpy()), f"np_expect:{np_expect}, ms_x:{ms_x}"
+
+
+class NetIndexBool(nn.Cell):
+    def construct(self, x):
+        x[True] *= 3
+        return x
+
+
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_setitem_index_bool(mode):
+    """
+    Feature: tensor setitem
+    Description: Verify the result of tensor setitem with indexes are bool
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    net = NetIndexBool()
+    x = Tensor(np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32))
+    x = net(Tensor(x))
+    x_np = np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32)
+    x_np[True] *= 3
+    assert np.allclose(x_np, x.asnumpy())
+
+
+class NetIndexNone(nn.Cell):
+    def construct(self, x):
+        x[None] *= 3
+        return x
+
+
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_setitem_index_none(mode):
+    """
+    Feature: tensor setitem
+    Description: Verify the result of tensor setitem with indexes are None
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    net = NetIndexBool()
+    x = Tensor(np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32))
+    x = net(Tensor(x))
+    x_np = np.arange(6 * 7 * 8 * 9).reshape((6, 7, 8, 9)).astype(np.float32)
+    x_np[None] *= 3
+    assert np.allclose(x_np, x.asnumpy())

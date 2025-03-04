@@ -64,9 +64,20 @@ class SpecializeTransform {
         (void)mng->Replace(params[i], NewReplaceValueNode(need_eliminate_args[i], func_graph->return_node()));
       }
       mng->SetParameters(new_fg, new_params);
+      if (NotUniqueUse(func_graph)) {
+        new_fg->set_flag(kFuncGraphFlagNotUniqueUse, true);
+      }
       cache[key] = new_fg;
     }
     return cache[key];
+  }
+
+  bool NotUniqueUse(const FuncGraphPtr &fg) {
+    const auto &users = fg->func_graph_cnodes_index();
+    int64_t n_use = std::accumulate(
+      users.begin(), users.end(), 0,
+      [](int64_t sum, const std::pair<const CNodeIndexPairPtr, int64_t> &item) { return sum + item.second; });
+    return n_use > 1;
   }
 
  private:

@@ -213,6 +213,20 @@ def _zeros_like_env_type(x):
     return F.environ_create()
 
 
+@zeros_like_leaf.register("Slice")
+def _zeros_like_env_type(x):
+    """
+    Env Type.
+
+    Args:
+        x (EnvType): the input
+
+    Returns:
+        a EnvType created by F.environ_create.
+    """
+    return x
+
+
 class _ZerosLike(base.ZerosLike_):
     def __init__(self, name, fn_leaf):
         """Initialize _ZerosLike."""

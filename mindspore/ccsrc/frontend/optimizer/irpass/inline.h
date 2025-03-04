@@ -158,13 +158,13 @@ class InlinerBase : public AnfVisitor {
     }
 
     if (IsForceInline(this, fg, node)) {
-      if (IsUniqueUse(nullptr, fg, nullptr)) {
+      if (IsUniqueUse(nullptr, fg, nullptr) && !fg->has_flag(kFuncGraphFlagNotUniqueUse)) {
         return InlineMove(node, fg, args, inputs);
       }
       return InlineClone(fg, node->func_graph(), args, cnode);
     }
 
-    if (IsUniqueUse(nullptr, fg, nullptr)) {
+    if (IsUniqueUse(nullptr, fg, nullptr) && !fg->has_flag(kFuncGraphFlagNotUniqueUse)) {
       // For the single used fg, including non-after and after not matched above,
       // we move the whole fg nodes.
       auto res_node = InlineForUniqueUse(node, fg, args, inputs);

@@ -301,6 +301,9 @@ bool IsTupleHasDynamicSequence(const abstract::AbstractBasePtr &abstract) {
   if (sequence_abs->dynamic_len() || sequence_abs->dynamic_len_element_abs() != nullptr) {
     return true;
   }
+  if (sequence_abs->elements().empty()) {
+    return true;
+  }
   if (std::any_of(sequence_abs->elements().begin(), sequence_abs->elements().end(),
                   [](const abstract::AbstractBasePtr &abs) { return IsTupleHasDynamicSequence(abs); })) {
     return true;
