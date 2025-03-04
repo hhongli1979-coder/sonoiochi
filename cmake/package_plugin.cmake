@@ -32,15 +32,6 @@ set(INSTALL_LIB_DIR "lib")
 set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
 set(CUSTOM_ASCENDC_PREBUILD_DIR "${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/ascend/ascendc/prebuild")
 
-if(ENABLE_CPU)
-    install(
-        TARGETS mindspore_ops_host LIBRARY
-        DESTINATION ${INSTALL_PLUGIN_DIR}
-        COMPONENT mindspore
-        NAMELINK_SKIP
-    )
-endif()
-
 if(ENABLE_D)
     install(
             TARGETS mindspore_ascend LIBRARY
