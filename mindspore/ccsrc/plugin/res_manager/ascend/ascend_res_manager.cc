@@ -61,9 +61,9 @@ namespace ascend {
 namespace {
 std::string GetCommName(const std::string &group) {
   if (!common::GetEnv(kSimulationLevel).empty()) {
-    return DummyAscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
+    return DummyAscendCollectiveCommLib::GetInstance().CommName(group);
   }
-  return AscendCollectiveCommLib::GetInstance().HcclInnerCommName(group);
+  return AscendCollectiveCommLib::GetInstance().CommName(group);
 }
 REGISTER_KERNEL_CALLBACK(GetCommName);
 
