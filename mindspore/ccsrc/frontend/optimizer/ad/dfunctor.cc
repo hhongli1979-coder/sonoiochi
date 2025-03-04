@@ -114,8 +114,18 @@ bool StopGradientForUpdateState(const CNodePtr &cnode) {
   if (!cnode->IsApply(prim::kPrimUpdateState)) {
     return false;
   }
-  static const bool close_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0");
-  return close_view_op;
+  auto check_tensor = false;
+  auto input_node = cnode->input(2);
+  if (input_node != nullptr) {
+    auto input_abs= input_node->abstract();
+    check_tensor = (input_abs != nullptr) &&
+                   (input_abs->isa<abstract::AbstractTensor>() || input_abs->isa<abstract::AbstractRefTensor>());
+  }
+  static const bool enable_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "1");
+  if (enable_view_op && check_tensor) {
+    return false;
+  }
+  return true;
 }
 
 bool IsUpdateStateUseOnlyTuple(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
