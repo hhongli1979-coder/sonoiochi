@@ -707,9 +707,13 @@ FuncGraphPtr PyExecuteGradient::GenerateFuncGraph(const AbstractBasePtrList &arg
   // Add gradients for extra monad.
   for (size_t i = py_execute_grad_input_count; i < args_abs_list.size(); ++i) {
     if (args_abs_list[i]->isa<abstract::AbstractUMonad>()) {
-      (void)grads.emplace_back(NewValueNode(kUMonad));
+      auto u = NewValueNode(kUMonad);
+      u->set_abstract(kUMonad->ToAbstract());
+      (void)grads.emplace_back(u);
     } else if (args_abs_list[i]->isa<abstract::AbstractIOMonad>()) {
-      (void)grads.emplace_back(NewValueNode(kIOMonad));
+      auto io = NewValueNode(kIOMonad);
+      io->set_abstract(kIOMonad->ToAbstract());
+      (void)grads.emplace_back(io);
     } else {
       (void)grads.emplace_back(NewValueNode(kValueAny));
     }
