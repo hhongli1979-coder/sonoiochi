@@ -16,6 +16,7 @@
 
 #include "frontend/parallel/ops_info/reshape_and_cache_info.h"
 #include "frontend/parallel/dynamic_creator.h"
+#include "mindspore/ccsrc/include/common/utils/utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -49,12 +50,6 @@ Status ReshapeAndCacheInfo::CheckStrategy(const StrategyPtr &strategy) {
   auto strategy_key_cache = input_strategies.at(2);
   auto strategy_value_cache = input_strategies.at(3);
   auto strategy_slot_mapping = input_strategies.at(4);
-
-  if (strategy_slot_mapping.at(0) != 1) {
-    MS_LOG(ERROR) << name_ << ": Invalid strategy: The slot_mapping can't be shard, but got"
-                  << " slot_mapping's strategy: " << strategy_slot_mapping;
-    return FAILED;
-  }
 
   if (strategy_key_update.at(1) != 1 || strategy_value_update.at(1) != 1) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy: The seq_len can't be shard, but got"
@@ -118,6 +113,13 @@ Status ReshapeAndCacheInfo::InferTensorMap() {
     cache_tensor_map.push_back(-1);
   }
   Shape slot_tensor_map{-1};
+  if (common::GetEnv("MS_STATIC_SHAPE") == "True") {
+    slot_tensor_map = Shape{4};
+    MS_LOG(WARNING) << "-----------static shape-----------";
+  } else {
+    slot_tensor_map = Shape{-1};
+    MS_LOG(WARNING) << "-----------dynamic shape-----------";
+  }
   inputs_tensor_map_.emplace_back(kv_update_tensor_map);
   inputs_tensor_map_.emplace_back(kv_update_tensor_map);
   inputs_tensor_map_.emplace_back(cache_tensor_map);

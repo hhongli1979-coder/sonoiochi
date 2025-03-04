@@ -2159,6 +2159,10 @@ OperatorInfoPtr CreateOperatorInfo(const CNodePtr &cnode) {
   if (IsForwardDynamicShape() && IsDynamicShapesList(shape_list)) {
     Shapes in_real_divisors;
     Shapes out_real_divisors;
+    MS_LOG(DEBUG) << (*op_info).name() << ": inputs-shape-list: " << ShapesToString(shape_list[INPUT_SYMBOLS_INDEX])
+                  << ", inputs_symbol_list: " << DivisorOfSymbolsToString(symbol_list[INPUT_SYMBOLS_INDEX]);
+    MS_LOG(DEBUG) << (*op_info).name() << ": outputs-shape-list: " << ShapesToString(shape_list[OUTPUT_SYMBOLS_INDEX])
+                  << ", outputs_symbol_list: " << DivisorOfSymbolsToString(symbol_list[OUTPUT_SYMBOLS_INDEX]);
     in_real_divisors = GetRealDivisorSymbols(shape_list[INPUT_SYMBOLS_INDEX], symbol_list[INPUT_SYMBOLS_INDEX]);
     out_real_divisors = GetRealDivisorSymbols(shape_list[OUTPUT_SYMBOLS_INDEX], symbol_list[OUTPUT_SYMBOLS_INDEX]);
     (*op_info).set_dynamic_shape_flag(True);
