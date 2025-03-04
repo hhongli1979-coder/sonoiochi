@@ -353,18 +353,6 @@ bool IsTensorPy(const py::handle &obj) {
   return PyObject_IsInstance(raw_ptr, str_type);
 }
 
-const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj) {
-  PyObject *raw_ptr = obj.ptr();
-  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
-  if (PyObject_IsInstance(raw_ptr, str_type)) {
-    // 将 raw_ptr 转换为 C++ TensorPy 对象
-    PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)raw_ptr;
-    TensorPyPtr tensor_ptr = tensor->value;
-    return tensor_ptr;
-  }
-  return nullptr;
-}
-
 const TensorPtr ConvertToTensor(const py::handle &obj) {
   PyObject *raw_ptr = obj.ptr();
   PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);  // 对应 Python 的 str 类型
@@ -410,24 +398,6 @@ const TensorPtr GetTensorFromValue(const ValuePtr &value) {
   }
 
   return value->cast<TensorPtr>();
-}
-
-const TensorPyPtr GetTensorPyFromValue(const ValuePtr &value) {
-  if (value == nullptr) {
-    return nullptr;
-  }
-
-  if (value->isa<Tensor>()) {
-    auto tensor = value->cast<TensorPtr>();
-    return std::make_shared<TensorPy>(tensor);
-  }
-
-  if (value->isa<BaseTensor>()) {
-    auto tensor = value->cast<BaseTensorPtr>();
-    return std::make_shared<TensorPy>(tensor);
-  }
-
-  return value->cast<TensorPyPtr>();
 }
 
 const MetaTensorPtr GetMetaTensorFromValue(const ValuePtr &value) {

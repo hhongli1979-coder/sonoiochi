@@ -814,7 +814,7 @@ PyObject *TensorPy_pynew(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
 static int TensorPy_pyinit(PyObject *obj, PyObject *args, PyObject *kwargs) {
   PyType<TensorPyPtr> *self = reinterpret_cast<PyType<TensorPyPtr> *>(obj);
   // parameter need to stop
-  if (self->value != nullptr) {
+  if (self->value.get() != nullptr) {
     return 0;
   }
   struct TensorInitialization {

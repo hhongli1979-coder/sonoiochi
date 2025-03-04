@@ -517,7 +517,6 @@ COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
 ///
 /// \return A pointer address of TensorPy.
 COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
-COMMON_EXPORT const TensorPyPtr ConvertToTensorPyOld(const py::handle &obj);
 
 /// \brief Convert the python object to C++ Tensor.
 ///
@@ -573,13 +572,6 @@ COMMON_EXPORT const BaseTensorPtr GetBaseTensorFromValue(const ValuePtr &value);
 ///
 /// \return A Tensor.
 COMMON_EXPORT const TensorPtr GetTensorFromValue(const ValuePtr &value);
-
-/// \brief Make default_parameter of Parameter to TensorPy, and return to Pybind.
-///
-/// \param[in] value [ValuePtr] The given input parameter.
-///
-/// \return A TensorPy.
-COMMON_EXPORT const TensorPyPtr GetTensorPyFromValue(const ValuePtr &value);
 
 /// \brief Make default_parameter of Parameter to MetaTensor.
 ///
