@@ -307,6 +307,26 @@ Value Range:
 GRAD_FOR_SCALAR = ''
 
 """
+Name: GRAD_FOR_VIEW_INPLACE_OP
+Function: Whether to enable a new mechanism for gradient computation, which supports gradient calculation for
+          view+inplace op.
+          If enabled, the new gradient computation process will be activated, ensuring correct handling of gradients for
+          view+inplace op.
+          If disabled, the original gradient computation process will be used. However, if the program contains
+          view+inplace op, gradient computation may produce incorrect results.
+          The default value for this configuration is an empty string, meaning it will automatically detect whether the
+          program contains view+inplace op. If such operations are detected, the new process will be used; otherwise,
+          the original process will be applied.
+          The primary purpose of this configuration is to prevent potential errors in the automatic detection of
+          view+inplace op, allowing users to manually specify which gradient computation process to use.
+Value Range:
+    0: Disable
+    1: Enable
+    Default: Automatically detect whether to enable the view+inplace op gradient computation process.
+"""
+GRAD_FOR_VIEW_INPLACE_OP = ''
+
+"""
 Name: DEBUG_LEVEL
 Function: Whether to record more debug information in compiling process. Used for debugging when errors occur.
 Value Range:
