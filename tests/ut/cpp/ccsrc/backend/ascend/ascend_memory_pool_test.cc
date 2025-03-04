@@ -247,28 +247,14 @@ class DefaultAscendMemoryPoolImpl : public DefaultAscendMemoryPool {
     return 0;
   }
 
-  ConstCounter block_counts_statistics_{0};
-  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override {
-    block_counts_statistics_++;
-    return {};
-  }
-
-  ConstCounter block_unit_size_statistics_{0};
-  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override {
-    block_unit_size_statistics_++;
-    return {};
-  }
-
   ConstCounter common_mem_blocks_info_statistics_{0};
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override {
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override {
     common_mem_blocks_info_statistics_++;
     return {};
   }
 
   ConstCounter persistent_mem_blocks_info_statistics_{0};
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override {
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override {
     persistent_mem_blocks_info_statistics_++;
     return {};
   }
@@ -355,9 +341,7 @@ class DefaultAscendMemoryPoolImpl : public DefaultAscendMemoryPool {
   std::string GetMemoryPoolType() const override { return "DefaultAscendMemoryPoolImpl"; }
 
   size_t gen_set_rank_id_getter_{0};
-  void SetRankIdGetter(const std::function<size_t()> &rank_id_getter) override {
-    gen_set_rank_id_getter_++;
-  }
+  void SetRankIdGetter(const std::function<size_t()> &rank_id_getter) override { gen_set_rank_id_getter_++; }
 };
 using DefaultAscendMemoryPoolImplPtr = std::shared_ptr<DefaultAscendMemoryPoolImpl>;
 
@@ -492,16 +476,10 @@ TEST_F(TestAscendMemoryPool, test_default_enhanced_ascend_memory_pool_proxy) {
   enhanced_pool->ActualPeakStatistics();
   EXPECT_EQ(pool->actual_peak_statistics_.Get(), 2);
 
-  enhanced_pool->BlockCountsStatistics();
-  EXPECT_EQ(pool->block_counts_statistics_.Get(), 1);
-
-  enhanced_pool->BlockUnitSizeStatistics();
-  EXPECT_EQ(pool->block_unit_size_statistics_.Get(), 1);
-
-  enhanced_pool->CommonMemBlocksInfoStatistics();
+  enhanced_pool->CommonMemBlockStatMap();
   EXPECT_EQ(pool->common_mem_blocks_info_statistics_.Get(), 1);
 
-  enhanced_pool->PersistentMemBlocksInfoStatistics();
+  enhanced_pool->PersistentMemBlockStatMap();
   EXPECT_EQ(pool->persistent_mem_blocks_info_statistics_.Get(), 1);
 
   enhanced_pool->ResetMaxMemReserved();

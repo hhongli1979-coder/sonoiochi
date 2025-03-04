@@ -164,27 +164,19 @@ class BACKEND_EXPORT DefaultEnhancedAscendMemoryPool : public DefaultAscendMemor
 
   size_t ActualPeakStatistics() const override { return instance_->ActualPeakStatistics(); }
 
-  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override {
-    return std::move(instance_->BlockCountsStatistics());
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override {
+    return std::move(instance_->CommonMemBlockStatMap());
   }
 
-  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override {
-    return std::move(instance_->BlockUnitSizeStatistics());
-  }
-
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override {
-    return std::move(instance_->CommonMemBlocksInfoStatistics());
-  }
-
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override {
-    return std::move(instance_->PersistentMemBlocksInfoStatistics());
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override {
+    return std::move(instance_->PersistentMemBlockStatMap());
   }
 
   void ResetMaxMemReserved() override { instance_->ResetMaxMemReserved(); }
 
   void ResetMaxMemAllocated() override { instance_->ResetMaxMemAllocated(); }
+
+  MemStatAPI MemoryStats() const override { return instance_->MemoryStats(); }
 
   const bool IsEnableEagerFree() const override { return instance_->IsEnableEagerFree(); }
 
