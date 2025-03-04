@@ -8,7 +8,9 @@ if(ENABLE_DEBUGGER)
     include_directories("${CMAKE_BINARY_DIR}/debug/debugger")
 endif()
 
-add_subdirectory(common)
+if(NOT BUILD_LITE)
+    add_subdirectory(common)
+endif()
 
 # ===== CPU
 add_subdirectory(cpu)
