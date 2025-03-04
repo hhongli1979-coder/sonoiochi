@@ -405,7 +405,7 @@ GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrLi
   MS_EXCEPTION_IF_NULL(backend_output);
   graph->CacheGraphOutputToFrontNodeWithIndex({backend_output}, outputs);
   graph->UpdateInternalParameter();
-  DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
+  DeviceAddressUtils::CreateParameterDeviceAddress(graph);
 
   auto output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
   for (const auto &output_with_index : output_with_indexs) {
@@ -437,7 +437,7 @@ GraphId CompileAnyTypeInputGraph(const KernelGraphPtr &graph, const AnfNodePtrLi
     MS_LOG(DEBUG) << "Set kernel build info for node:" << output->DebugString() << " output num:" << output_num;
   }
   CollectValueNodeForKernelGraph(graph);
-  DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
+  DeviceAddressUtils::CreateValueNodeDeviceAddress(graph);
   DeviceAddressUtils::CreateGraphOutputDeviceAddress(device_context, graph);
   return graph->graph_id();
 }
@@ -1154,8 +1154,8 @@ KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
 void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start create device address. graph id: " << graph->graph_id();
-  DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
-  DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
+  DeviceAddressUtils::CreateParameterDeviceAddress(graph);
+  DeviceAddressUtils::CreateValueNodeDeviceAddress(graph);
   DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, false);
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);

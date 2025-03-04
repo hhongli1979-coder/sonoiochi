@@ -401,7 +401,7 @@ void PostRunOp::ClearGraphDeviceAddress(const KernelGraphPtr &graph, const Devic
         continue;
       }
       MS_EXCEPTION_IF_NULL(device_context);
-      auto new_device_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address, device_context);
+      auto new_device_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address);
       if (is_gradient_out) {
         new_device_address->set_from_persistent_mem(true);
       }
@@ -417,7 +417,7 @@ void PostRunOp::ClearGraphDeviceAddress(const KernelGraphPtr &graph, const Devic
         continue;
       }
       const auto &device_address = AnfAlgo::GetMutableWorkspaceAddr(node, i);
-      auto new_device_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address, device_context);
+      auto new_device_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address);
       AnfAlgo::SetWorkspaceAddr(new_device_address, i, node.get());
     }
   }
@@ -433,7 +433,7 @@ void PostRunOp::ClearInputDeviceAddress(const KernelGraphPtr &graph, const Devic
       if (device_address == nullptr) {
         continue;
       }
-      auto new_device_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address, device_context);
+      auto new_device_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(device_address);
       AnfAlgo::SetOutputAddr(new_device_address, 0, node.get());
     }
   }

@@ -244,7 +244,7 @@ void DeviceDenseEmbeddingOperation::BuildEmbeddingCacheLookupKernel() {
   device_context_->GetKernelExecutor(false)->CreateKernel({embedding_cache_lookup_node_});
   AnfAlgo::SetStreamId(stream_id_, embedding_cache_lookup_node_.get());
 
-  DeviceAddressUtils::CreateParameterDeviceAddress(device_context_, graph);
+  DeviceAddressUtils::CreateParameterDeviceAddress(graph);
   DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context_, graph, false);
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context_, graph);
 }
@@ -277,7 +277,7 @@ void DeviceDenseEmbeddingOperation::BuildEmbeddingCacheUpdateKernel() {
   device_context_->GetKernelExecutor(false)->CreateKernel({embedding_cache_update_node_});
   AnfAlgo::SetStreamId(stream_id_, embedding_cache_update_node_.get());
 
-  DeviceAddressUtils::CreateParameterDeviceAddress(device_context_, graph);
+  DeviceAddressUtils::CreateParameterDeviceAddress(graph);
   DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context_, graph, false);
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context_, graph);
 }

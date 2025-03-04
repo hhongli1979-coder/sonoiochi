@@ -28,7 +28,7 @@
 #include "utils/log_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
@@ -773,7 +773,7 @@ std::vector<kernel::KernelTensor *> GetOutputKernelTensors(const std::vector<Edg
   for (const auto &edge : edges) {
     // For example, output is dynamic or the output is between two ops.
     if (edge->address_ == nullptr) {
-      edge->address_ = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(edge->origin_address_, device_context);
+      edge->address_ = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(edge->origin_address_);
     }
     const auto &output_address = edge->address_;
     MS_EXCEPTION_IF_NULL(output_address);

@@ -456,8 +456,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   const auto &abstract = AnfAlgo::GetNodeAbstractByIndex(front_node_with_index.first, front_node_with_index.second);
   bool is_map_parameter = abstract != nullptr && abstract->isa<abstract::AbstractMapTensor>();
   if (is_map_parameter) {
-    DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(device_context, front_node_with_index.first,
-                                                           front_node_with_index.second);
+    DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(front_node_with_index.first, front_node_with_index.second);
     UpdateRefCount(AnfAlgo::GetMutableOutputAddr(front_node_with_index.first, front_node_with_index.second).get(),
                    true);
     return;
