@@ -20,6 +20,7 @@ import os
 import shlex
 import subprocess
 import sysconfig
+import time
 from mindspore import log as logger
 
 
@@ -89,6 +90,35 @@ class VersionManager:
 version_manager = VersionManager()
 
 
+class FileLocker:
+    """FileLocker"""
+
+    def __init__(self, build_dir):
+        """FileLocker"""
+        self.lock_file_name = os.path.join(build_dir, 'build.lock')
+        self.lock_fd = None
+
+    def try_lock(self):
+        """Acquire a file-based lock."""
+        try:
+            self.lock_fd = os.open(self.lock_file_name, os.O_CREAT | os.O_EXCL)
+            return True
+        except FileExistsError:
+            return False
+
+    def release_lock(self):
+        """Release the file-based lock."""
+        if self.lock_fd is not None:
+            os.close(self.lock_fd)
+            self.lock_fd = None
+        os.remove(self.lock_file_name)
+
+    def wait(self):
+        """Wait until lock is released."""
+        while os.path.exists(self.lock_file_name):
+            time.sleep(0.5)
+
+
 class ExtensionLoader:
     """ExtensionLoader"""
 
@@ -110,8 +140,14 @@ class ExtensionLoader:
     def _compile(self, name, sources, cflags, ldflags, include_paths, build_dir):
         """Compile."""
         if version_manager.check_version(name, sources, cflags, ldflags, include_paths, build_dir):
-            self._write_ninja_file_and_build_library(name, sources, cflags, ldflags, include_paths, build_dir)
-
+            locker = FileLocker(build_dir)
+            if locker.try_lock():
+                try:
+                    self._write_ninja_file_and_build_library(name, sources, cflags, ldflags, include_paths, build_dir)
+                finally:
+                    locker.release_lock()
+            else:
+                locker.wait()
         logger.info(f'Loading extension module {name}...')
         return self._import_module(name, build_dir)
 
@@ -139,7 +175,7 @@ class ExtensionLoader:
         self._write_ninja_file(ninja_build_file, module_name, sources, cflags, ldflags, include_paths)
 
         logger.info(f'Building extension module {module_name}.')
-        self._run_ninja_build(build_dir, error_prefix=f"Error building extension '{module_name}'")
+        self._run_ninja_build(build_dir, module_name)
 
     def _write_ninja_file(self, fname, name, sources, extra_cflags, extra_ldflags, extra_include_paths):
         """Write ninja file."""
@@ -187,7 +223,7 @@ class ExtensionLoader:
         with open(fname, 'w') as source_file:
             source_file.write(content)
 
-    def _run_ninja_build(self, build_dir, error_prefix):
+    def _run_ninja_build(self, build_dir, module_name):
         """Run ninja build."""
         cmd = ['ninja', '-v']
         env = os.environ.copy()
@@ -202,9 +238,13 @@ class ExtensionLoader:
             full_output = stderr_output + stdout_output
 
             # Format the error message
-            msg = error_prefix
-            if full_output:
-                msg = f"{msg}:\n{full_output}"
+            msg = f"Error building extension '{module_name}': {full_output}"
+
+            # In multi-card situation, only one process build the library.
+            # When building failed, the old extension library should be removed.
+            so_file = os.path.join(build_dir, f"{module_name}.so")
+            if os.path.exists(so_file):
+                os.remove(so_file)
             raise RuntimeError(msg) from e
 
     def load(self, module_name, sources, extra_cflags=None, extra_ldflags=None, extra_include_paths=None):

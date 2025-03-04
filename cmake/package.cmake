@@ -436,6 +436,32 @@ install(
     DESTINATION ${INSTALL_BASE_DIR}/include/mindapi/base
     COMPONENT mindspore)
 
+## ms header files
+install(
+    DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/core
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindspore
+    COMPONENT mindspore
+    FILES_MATCHING
+    PATTERN "*.h"
+    PATTERN "*.hpp"
+)
+install(
+    DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/ops
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindspore
+    COMPONENT mindspore
+    FILES_MATCHING PATTERN "*.h"
+)
+install(
+    DIRECTORY ${CMAKE_SOURCE_DIR}/mindspore/ccsrc
+    DESTINATION ${INSTALL_BASE_DIR}/include/mindspore
+    COMPONENT mindspore
+    FILES_MATCHING PATTERN "*.h"
+)
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/third_party/securec
+    DESTINATION ${INSTALL_BASE_DIR}/include/third_party
+    COMPONENT mindspore
+    FILES_MATCHING PATTERN "*.h")
+
 ## msextension for custom ops
 install(FILES ${CMAKE_SOURCE_DIR}/mindspore/ops/ops_utils/ms_extension.h
     DESTINATION ${INSTALL_BASE_DIR}/include
