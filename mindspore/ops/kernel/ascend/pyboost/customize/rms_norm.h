@@ -31,7 +31,8 @@ namespace pyboost {
 std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> RmsNormAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                                                                 const BaseTensorPtr &x_tensor,
                                                                                 const BaseTensorPtr &gamma_tensor,
-                                                                                const FP32ImmPtr &epsilon);
+                                                                                const FP32ImmPtr &epsilon,
+                                                                                const Int64ImmPtr &precision_mode);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

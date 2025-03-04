@@ -989,8 +989,9 @@ NodePtr FuncBuilder::RmsNormGrad(const NodePtr &dy, const NodePtr &x, const Node
   return NativeFunc::RmsNormGrad(dy, x, rstd, gamma);
 }
 
-NodePtr FuncBuilder::RmsNorm(const NodePtr &x, const NodePtr &gamma, const NodePtr &epsilon) {
-  return NativeFunc::RmsNorm(x, gamma, epsilon);
+NodePtr FuncBuilder::RmsNorm(const NodePtr &x, const NodePtr &gamma, const NodePtr &epsilon,
+                             const NodePtr &precision_mode) {
+  return NativeFunc::RmsNorm(x, gamma, epsilon, precision_mode);
 }
 
 NodePtr FuncBuilder::Rsqrt(const NodePtr &input) { return NativeFunc::Rsqrt(input); }

@@ -28,6 +28,7 @@ class AddRmsNormQuantFusion : public PatternProcessPass {
     x1_ = std::make_shared<Var>();
     x2_ = std::make_shared<Var>();
     gamma_ = std::make_shared<Var>();
+    precision_mode_ = std::make_shared<Var>();
     scale_ = std::make_shared<Var>();
     offset_ = std::make_shared<Var>();
     eps_ = std::make_shared<Var>();
@@ -42,6 +43,7 @@ class AddRmsNormQuantFusion : public PatternProcessPass {
   VarPtr x1_;
   VarPtr x2_;
   VarPtr gamma_;
+  VarPtr precision_mode_;
   VarPtr scale_;
   VarPtr offset_;
   VarPtr eps_;
@@ -57,6 +59,7 @@ class AddRmsNormDynamicQuantFusion : public PatternProcessPass {
     x1_ = std::make_shared<Var>();
     x2_ = std::make_shared<Var>();
     gamma_ = std::make_shared<Var>();
+    precision_mode_ = std::make_shared<Var>();
     smooth_scale_ = std::make_shared<Var>();
     eps_ = std::make_shared<Var>();
     new_shape_ = std::make_shared<Var>();
@@ -69,6 +72,7 @@ class AddRmsNormDynamicQuantFusion : public PatternProcessPass {
   VarPtr x1_;
   VarPtr x2_;
   VarPtr gamma_;
+  VarPtr precision_mode_;
   VarPtr new_shape_;
   VarPtr smooth_scale_;
   VarPtr eps_;

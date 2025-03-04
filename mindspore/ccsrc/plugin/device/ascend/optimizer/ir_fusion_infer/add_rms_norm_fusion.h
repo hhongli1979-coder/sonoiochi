@@ -29,6 +29,7 @@ class AddRmsNormFusion : public PatternProcessPass {
     x1_ = std::make_shared<Var>();
     x2_ = std::make_shared<Var>();
     gamma_ = std::make_shared<Var>();
+    precision_mode_ = std::make_shared<Var>();
     eps_ = std::make_shared<Var>();
   }
   ~AddRmsNormFusion() override = default;
@@ -41,6 +42,7 @@ class AddRmsNormFusion : public PatternProcessPass {
   VarPtr x1_;
   VarPtr x2_;
   VarPtr gamma_;
+  VarPtr precision_mode_;
   VarPtr eps_;
 };
 }  // namespace opt

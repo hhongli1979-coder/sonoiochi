@@ -9,6 +9,10 @@ rms_norm:
       dtype: float
       default: 1e-6
       prim_init: True
+    precision_mode:
+      dtype: int
+      default: 0
+      prim_init: True
   returns:
     y:
       dtype: tensor

@@ -14,6 +14,9 @@ rms_norm:
             x (Tensor): Input data of RmsNorm. Support data type: float16, float32, bfloat16.
             gamma (Tensor): Learnable parameter :math:`\gamma` . Support data type: float16, float32, bfloat16.
             epsilon (float, optional): A float number ranged in (0, 1] to prevent division by 0. Default value is `1e-6`.
+            precision_mode (int, optional): `0` indicates computing with low precision and `1` indicates computing with
+                high precision. Default value is `0`. This arg takes effect only when `infer_boost=off` and the dtype of
+                x and gamma is `float16`.
 
         Returns:
             - Tensor, denotes the normalized result, has the same type and shape as `x`.
@@ -26,6 +29,7 @@ rms_norm:
             TypeError: If data type of `x` is not the same with the data type of `gamma`.
             ValueError: If `epsilon` is not a float between 0 and 1.
             ValueError: If the rank of `gamma` is lagger than the rank of `x`.
+            ValueError: If the value of 'precision_mode' is not `0` or `1`.
 
         Supported Platforms:
             ``Ascend``
