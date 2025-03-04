@@ -1841,12 +1841,11 @@ static PyMethodDef Tensor_methods[] = {
 
 static void TensorPy_pydealloc(PyObject *obj) {
   PyType<TensorPyPtr> *self = reinterpret_cast<PyType<TensorPyPtr> *>(obj);
-  if (self->value->GetTensor() != NULL) {
-    self->value->~TensorPy();
-  }
+  self->value->~TensorPy();
   // release Python self
   Py_TYPE(obj)->tp_free(obj);
 }
+
 void RegPyTensorMethods() {
   int total_size = 0;
   for (auto &arr : {Tensor_methods, TensorMethods}) {

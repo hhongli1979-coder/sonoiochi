@@ -469,7 +469,7 @@ const py::handle ConvertToTensorPy(const py::handle &obj) {
   return nullptr;
 }
 
-PyObject *TensorPythonInit(TensorPyPtr tensor) {
+PyObject *TensorPythonInit(BaseTensorPtr tensor) {
   if (tensorModule == nullptr) {
     tensorModule = PyImport_ImportModule("mindspore.common.tensor");
   }

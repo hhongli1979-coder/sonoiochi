@@ -199,12 +199,8 @@ py::object TensorToPyData(const tensor::BaseTensorPtr &tensor, const AbstractBas
   if (!py::isinstance<py::none>(scalar_obj)) {
     return scalar_obj;
   }
-  auto tensorpy = std::make_shared<tensor::TensorPy>(tensor);
-  PyObject *tmp = tensor::TensorPythonInit(tensorpy);
   // use steal to transfer the lifetime to Python
-  py::object tensorpyObject = py::reinterpret_steal<py::object>(tmp);
-  tensorpyObject = SetAdaptedAttrToTensor(tensorpyObject, abs);
-  return tensorpyObject;
+  return py::reinterpret_steal<py::object>(tensor::TensorPythonInit(tensor));
 }
 
 py::object TensorPyToPyData(const tensor::TensorPyPtr &tensorpy, const AbstractBasePtr &abs) {
@@ -213,11 +209,8 @@ py::object TensorPyToPyData(const tensor::TensorPyPtr &tensorpy, const AbstractB
   if (!py::isinstance<py::none>(scalar_obj)) {
     return scalar_obj;
   }
-  PyObject *tmp = tensor::TensorPythonInit(tensorpy);
   // use steal to transfer the lifetime to Python
-  py::object tensorpyObject = py::reinterpret_steal<py::object>(tmp);
-  tensorpyObject = SetAdaptedAttrToTensor(tensorpyObject, abs);
-  return tensorpyObject;
+  return py::reinterpret_steal<py::object>(tensor::TensorPythonInit(tensorpy));
 }
 
 py::object ScalarPtrToPyData(const ScalarPtr &value) {
