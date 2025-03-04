@@ -134,6 +134,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
                                                   device_tensor->GetSize());
     }
+    MS_LOG(WARNING) << "TEST - allocate addr : " << device_tensor->GetMutablePtr();
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsOutput, "SyncTensorData", device_tensor->device_name(), device_tensor->GetPtr(),
       device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
@@ -1334,6 +1335,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   }
 
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(backend_node, 0, false);
+  MS_LOG(WARNING) << "TEST - backend node device tensor ptr : " << device_tensor->GetMutablePtr();
   MS_EXCEPTION_IF_NULL(device_tensor);
   auto host_tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   // Use the device address of host tensor to set device tensor.
@@ -1348,7 +1350,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         kernel_tensor->set_stream_id(device_tensor->stream_id());
         host_tensor_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
         MS_EXCEPTION_IF_NULL(host_tensor_address);
-        MS_LOG(DEBUG) << "Create device tensor:" << host_tensor_address << " type:" << host_tensor_address->type_id();
+        MS_LOG(WARNING) << "TEST - Create device tensor:" << host_tensor_address << " type:" << host_tensor_address->type_id();
         host_tensor_address->set_from_persistent_mem(tensor->is_parameter());
       } else {
         host_tensor_address = device_tensor;
@@ -1379,6 +1381,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
           SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context,
                                                       backend_node->fullname_with_scope(), device_tensor->GetSize());
         }
+        MS_LOG(WARNING) << "TEST - allocate memory, return : " << device_tensor.get()->GetMutablePtr();
         if (!Copy(device_tensor.get(), host_tensor_address.get())) {
           std::string error_info = "Sync data error.";
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
@@ -1386,6 +1389,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         host_tensor_address = device_tensor;
         tensor->set_device_address(device_tensor);
       } else {
+        MS_LOG(WARNING) << "TEST - Update device address host info by node";
         (void)address_modified_input_nodes_.insert(backend_node.get());
         host_tensor_address->set_flag(device_tensor->flag());
         DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(host_tensor_address, backend_node, 0);
@@ -1403,6 +1407,14 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   if (is_need_sync || (!host_tensor_address->IsPtrValid())) {
     MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->DebugString()
                  << ", device type:" << host_tensor_address->GetDeviceType();
+    if (tensor->device_address() != nullptr) {
+      MS_LOG(WARNING) << "TEST - sync tensor data, tensor device_address ptr : "
+                      << tensor->device_address()->GetMutablePtr();
+    }
+    if (host_tensor_address != nullptr) {
+        MS_LOG(WARNING) << "TEST - sync tensor data, host_tensor_address device_address ptr : "
+                        << host_tensor_address->GetMutablePtr();
+    }
     SyncTensorData(tensor, host_tensor_address, backend_node, device_context, context, real_strategy_);
   }
 

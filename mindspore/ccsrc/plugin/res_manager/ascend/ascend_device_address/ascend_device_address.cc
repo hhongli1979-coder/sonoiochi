@@ -275,6 +275,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
 
 void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind,
                                      const tensor::TensorDataPtr &tensor_data) const {
+  MS_LOG(WARNING) << "TEST - Sync memory dst : " << dst << ", src : " << src << ", size : " << size;
   if (size == 0) {
     return;
   }
@@ -631,9 +632,9 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
 bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t size, mindspore::TypeId type,
                                                const void *host_ptr, const std::string &format,
                                                const tensor::TensorDataPtr &tensor_data) const {
-  MS_LOG(DEBUG) << "SyncHostToDevice, Device(format:" << DeviceAddress::format()
+  MS_LOG(WARNING) << "TEST - SyncHostToDevice, Device(format:" << DeviceAddress::format()
                 << ", type_id:" << TypeIdLabel(type_id()) << ", size:" << GetSize() << "), Host(format:" << format
-                << ", type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
+                << ", type_id:" << TypeIdLabel(type) << ", size:" << size << ")" << " host ptr : " << host_ptr;
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
@@ -649,6 +650,7 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (DeviceAddress::format() == format || basic_format.find(DeviceAddress::format()) != basic_format.end()) {
     if (type_id() == type) {
+      MS_LOG(WARNING) << "TEST - copy host to device";
       CopyHostToDevice(host_ptr, size, tensor_data);
       sync_ok = true;
     } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
@@ -662,10 +664,12 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
         MS_LOG(ERROR) << "Trans data type failed for device address:" << this;
         return false;
       }
+      MS_LOG(WARNING) << "TEST - copy host to device";
       CopyHostToDevice(host_tmp.data(), GetSize(), tensor_data);
     }
   } else {
     if (IsOpNeedTransFormat(DeviceAddress::format())) {
+      MS_LOG(WARNING) << "TEST - ConvertFormatAndSyncHostToDevice";
       sync_ok = ConvertFormatAndSyncHostToDevice(shape, size, type, host_ptr, tensor_data);
     } else {
       MS_LOG(INFO) << "Can not find format transfer function for :" << DeviceAddress::format();
@@ -968,6 +972,7 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
         MS_LOG(EXCEPTION) << "Illegal heterogeneous info: empty file name and host ptr.";
       }
     }
+    MS_LOG(WARNING) << "TEST - sync : " << hete_info->host_ptr_;
     SyncMemory(hete_info->host_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
@@ -985,8 +990,10 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
       }
       ge::StringHead head{.addr = sizeof(ge::StringHead), .len = static_cast<int64_t>(size) - 1};
       // sync string head info from device to host
+      MS_LOG(WARNING) << "TEST - sync, ptr : " << GetDevicePtr();
       SyncMemory(GetDevicePtr(), &head, sizeof(ge::StringHead), ACL_MEMCPY_HOST_TO_DEVICE, nullptr);
       // sync string body (real contents) from device to host
+      MS_LOG(WARNING) << "TEST - sync 2";
       SyncMemory(static_cast<void *>(static_cast<char *>(GetDevicePtr()) + sizeof(ge::StringHead)), src, size,
                  ACL_MEMCPY_HOST_TO_DEVICE, tensor_data);
       MS_LOG(DEBUG) << "Copy string info to device, ge::StringHead.len=" << head.len
