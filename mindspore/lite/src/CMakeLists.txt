@@ -3,6 +3,7 @@ add_compile_definitions(USE_ANDROID_LOG)
 set(LITE_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CORE_INC_DIR})
 include_directories(${OPS_DIR}/kernel/cpu)
+include_directories(${OPS_DIR}/kernel/include)
 
 set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../tools)
 if(NOT MSLITE_ENABLE_RUNTIME_CONVERT)
@@ -540,6 +541,8 @@ if(PLATFORM_ARM)
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
+    message("=== enable runtime convert ===")
+    target_link_libraries(mindspore-lite-train mslite_converter_plugin)
     target_link_libraries(mindspore-lite
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
