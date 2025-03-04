@@ -134,6 +134,9 @@ class KernelActor : public DebugAwareActor {
   // Really do launch kernel with memory allocate and free.
   void ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context);
 
+  // Really do launch kernel for infer.
+  void ExecuteLaunchKernelTaskInfer(OpContext<DeviceTensor> *const context);
+
   void set_stream_send_actor(KernelActor *stream_send_actor) { stream_send_actor_ = stream_send_actor; }
 
   void SetInputDeviceTensor(DeviceTensor *input_device_tensor, size_t input_index);
@@ -162,6 +165,8 @@ class KernelActor : public DebugAwareActor {
 
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch = false);
+  // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
+  virtual bool LaunchKernelInfer(OpContext<DeviceTensor> *const context);
   // Execute kernel actor multi stream produre to make sure safety of memory before kernel launch.
   virtual void ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *const context);
   // Execute kernel actor multi stream produre to make sure safety of memory after kernel launch.
@@ -286,6 +291,7 @@ class KernelActor : public DebugAwareActor {
   void PreLaunchKernel(OpContext<DeviceTensor> *const context);
   // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.
   void PostLaunchKernel(OpContext<DeviceTensor> *const context);
+  bool CheckSkipOps(OpContext<DeviceTensor> *const context);
   // Back refresh the dynamic device tensor stores that have been triggered copy.
   void RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context);
 

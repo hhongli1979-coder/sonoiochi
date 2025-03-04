@@ -910,6 +910,15 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
 }
 
 void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context) {
+  static auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool use_launch_for_infer = ms_context->IsEnableInferBoost() &&
+                                           !device::tracker::MemTrackerManager::GetInstance().IsEnabled() && 
+                                           debug_aid_ == nullptr;
+  if (use_launch_for_infer) {
+    ExecuteLaunchKernelTaskInfer(context);
+    return;
+  }
   if (IsRunningFailed(context)) {
     MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
@@ -966,6 +975,32 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
 
   if ((modifiable_ref_input_indexes_.size() != 0) || (modifiable_ref_output_indexes_.size() != 0)) {
     RefreshDeviceTensorCopyStore(context);
+  }
+
+  // 3. Free memory.
+  if (!ActorDispatcher::enable_use_trace_memory()) {
+    if (memory_free_list_.size() > 0) {
+      SendMemoryFreeReq(context);
+    }
+  }
+}
+
+void KernelActor::ExecuteLaunchKernelTaskInfer(OpContext<DeviceTensor> *const context) {
+  // 1. Allocate memory.
+  if (!ActorDispatcher::enable_use_trace_memory()) {
+    if (!memory_alloc_list_.empty()) {
+      SendMemoryAllocReq(context);
+    }
+  } else if (!max_ref_cnt_output_list_.empty()) {
+    // Allocate dynamic memory for graph output.
+    MemoryManagerActor::GetInstance()->AllocateMemory(&max_ref_cnt_output_list_, device_contexts_[0], context,
+                                                      GetAID());
+  }
+
+  if (!LaunchKernelInfer(context)) {
+    MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
+                                              kernel_->fullname_with_scope()
+                                         << trace::DumpSourceLines(kernel_);
   }
 
   // 3. Free memory.
@@ -1104,24 +1139,13 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context) 
   return ret;
 }
 
-bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch) {
-  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    TrackInputMemory(input_device_tensors_, output_device_tensors_, GetAID().Name(), depend_shape_input_list_);
-  }
-
-  if (EnableExecuteOrderDump()) {
-    auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
-    execute_order_tracker.ProcessNode(kernel_);
-  }
-
-  if (is_skip_launch) {
-    return true;
-  }
+bool KernelActor::CheckSkipOps(OpContext<DeviceTensor> *const context) {
   if (skip_launch_shape_related_op_) {
     MS_LOG(DEBUG) << "Skip launch real make tuple kernel: " << kernel_->fullname_with_scope()
                   << " input kernel tensor: " << input_kernel_tensors_;
     return true;
   }
+
   // Check the skipped launch condition.
   if (is_launch_skipped_) {
     MS_EXCEPTION_IF_CHECK_FAIL((input_device_tensors_.size() >= 1), "The inputs size is wrong.");
@@ -1138,6 +1162,35 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_s
                     << " are not equal of skipped launch actor: " << GetAID().Name();
       return false;
     }
+  }
+  return false;
+}
+
+bool KernelActor::LaunchKernelInfer(OpContext<DeviceTensor> *const context) {
+  if (CheckSkipOps(context)) {
+    return true;
+  }
+
+  return device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+    kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
+}
+
+bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context, bool is_skip_launch) {
+  if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
+    TrackInputMemory(input_device_tensors_, output_device_tensors_, GetAID().Name(), depend_shape_input_list_);
+  }
+
+  if (EnableExecuteOrderDump()) {
+    auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
+    execute_order_tracker.ProcessNode(kernel_);
+  }
+
+  if (is_skip_launch) {
+    return true;
+  }
+
+  if (CheckSkipOps(context)) {
+    return true;
   }
 
   // Cpu not support stream lock with LaunchKernel.

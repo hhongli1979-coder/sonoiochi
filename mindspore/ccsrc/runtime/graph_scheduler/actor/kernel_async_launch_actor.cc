@@ -27,6 +27,7 @@ std::shared_ptr<KernelAsyncLaunchActor> &KernelAsyncLaunchActor::GetInstance() {
 
 void KernelAsyncLaunchActor::Initialize() {
   Async(this->GetAID(), &KernelAsyncLaunchActor::GetThreadId);
+  Async(this->GetAID(), &KernelAsyncLaunchActor::SetDeviceContext);
   Wait();
 }
 
