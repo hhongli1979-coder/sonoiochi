@@ -1,5 +1,7 @@
 project(nnacl)
 
+message("=== start compile nnacl ===")
+
 set(NNACL_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${NNACL_DIR}/..)
 
