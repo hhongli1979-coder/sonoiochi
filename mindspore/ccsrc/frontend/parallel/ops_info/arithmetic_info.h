@@ -286,6 +286,7 @@ class OuterInfo : public ArithmeticBase {
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
+  std::shared_ptr<Strategies> GenerateBatchStrategies() override;
   Status CheckInputLayout() override;
   Status InferOutputTensorInfo() override;
 };
