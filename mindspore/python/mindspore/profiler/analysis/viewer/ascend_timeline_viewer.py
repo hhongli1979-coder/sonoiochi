@@ -18,7 +18,6 @@ from typing import List, Dict
 
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
 from mindspore.profiler.common.file_manager import FileManager
-from mindspore.profiler.common.constant import ExportType
 from mindspore.profiler.common.log import ProfilerLogger
 
 
@@ -35,14 +34,11 @@ class AscendTimelineViewer(BaseViewer):
             self._TRACE_VIEW_FILE_NAME
         )
         self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
-        self._export_type = kwargs.get("export_type")
         ProfilerLogger.init(self._ascend_ms_dir)
         self._logger = ProfilerLogger.get_instance()
 
     def save(self, data: Dict) -> None:
         """Get the input data and save the timeline data."""
-        if self._export_type == [ExportType.Db.value]:
-            return
         self._logger.info("AscendTimelineViewer start")
         try:
             trace_view_container = data.get("trace_view_container", None)

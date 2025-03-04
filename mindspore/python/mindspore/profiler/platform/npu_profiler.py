@@ -25,8 +25,12 @@ import mindspore._c_expression as c_expression
 
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.common.registry import PROFILERS
-from mindspore.profiler.common.constant import DeviceTarget, ProfilerActivity, AnalysisMode
-
+from mindspore.profiler.common.constant import (
+    DeviceTarget,
+    ProfilerActivity,
+    AnalysisMode,
+    ExportType,
+)
 from mindspore._c_expression import _framework_profiler_enable_mi, _framework_profiler_disable_mi
 from mindspore.profiler.common.profiler_context import ProfilerContext
 from mindspore.profiler.platform.base_profiler import BaseProfiler
@@ -262,10 +266,21 @@ class NPUProfilerAnalysis:
         """
         task_mgr = TaskManager()
         activities = kwargs.get("activities", [])
+        export_type = kwargs.get("export_type", [])
         enable_data_process = kwargs.get("data_process", False)
 
         # CANN flow parser
         cann_flow_parsers = []
+
+        if export_type == [ExportType.Db.value]:
+            cann_flow_parsers.append(
+                AscendMsprofParser(**kwargs)
+            )
+            task_mgr.create_flow(
+                *cann_flow_parsers, flow_name="cann_flow", show_process=True
+            )
+            return task_mgr
+
         if ProfilerActivity.NPU.value in activities:
             cann_flow_parsers.append(
                 AscendMsprofParser(**kwargs)
