@@ -878,8 +878,8 @@ static PyObject *TensorPython_asnumpy(PyObject *self, PyObject *args) {
   } else {
     py_tensor = (PyType<TensorPyPtr> *)self;
   }
-  TensorPy &tensorPy = py_tensor->value;
-  auto tensor = tensorPy.GetTensor().get();
+  TensorPyPtr tensorPy = py_tensor->value;
+  auto tensor = tensorPy->GetTensor();
   try {
     np_array = TensorPybind::SyncAsNumpy(*tensor);
   } catch (py::error_already_set &e) {
@@ -905,19 +905,19 @@ static PyObject *TensorPython_data_sync(PyObject *self, PyObject *args) {
   bool need_wait;
   if (self != NULL) {
     py_tensor = (PyType<TensorPyPtr> *)self;
-    TensorPy &tensor = py_tensor->value;
+    TensorPyPtr tensorpy = py_tensor->value;
     if (!PyArg_ParseTuple(args, "p", &need_wait)) {
       return NULL;
     }
-    tensor.DataSync(need_wait);
+    tensorpy->DataSync(need_wait);
   } else {
     PyObject *oriTensor;
     if (!PyArg_ParseTuple(args, "Op", &oriTensor, &need_wait)) {
       return NULL;
     }
     py_tensor = (PyType<TensorPyPtr> *)oriTensor;
-    TensorPy &tensor = py_tensor->value;
-    tensor.DataSync(need_wait);
+    TensorPyPtr tensorpy = py_tensor->value;
+    tensorpy->DataSync(need_wait);
   }
   Py_RETURN_NONE;
 }
@@ -1123,14 +1123,14 @@ static PyObject *TensorPython_assign_value(PyObject *self, PyObject *args) {
   PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)self;
   if (PyObject_TypeCheck(py_tensor, TensorPyType)) {
     PyType<TensorPyPtr> *tensorpy = (PyType<TensorPyPtr> *)(py_tensor);
-    auto tensor = tensor->value->GetTensor();
+    auto tensor = tensorpy->value->GetTensor();
     tensorpy->value->GetTensor()->AssignValue(*tensor);
   } else if (py::isinstance<mindspore::tensor::BaseTensor>(py_tensor) || py::isinstance<Tensor>(py_tensor)) {
     Tensor *tensor_data = reinterpret_cast<Tensor *>(py_tensor);
     tensor->value->GetTensor()->AssignValue(*tensor_data);
   } else {
     PyType<TensorPyPtr> *tensorpy = (PyType<TensorPyPtr> *)(py_tensor);
-    auto tensor = tensor->value->GetTensor();
+    auto tensor = tensorpy->value->GetTensor();
     tensorpy->value->GetTensor()->AssignValue(*tensor);
   }
   Py_INCREF(self);
@@ -1387,7 +1387,7 @@ static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, 
   }
   std::map<TypeId, OrderedSet<PyObject *>> chunk_map;
   for (auto &tensorpy : tensorpys) {
-    auto owner_tensorpy = tensorpy.GetFlattenTensor();
+    auto owner_tensorpy = tensorpy->GetFlattenTensor();
     auto get_normalize_type = [](TypeId id) {
       if (id == kNumberTypeFloat) {
         // kNumberTypeFloat is an alias of kNumberTypeFloat32.
@@ -1395,7 +1395,7 @@ static PyObject *TensorPython_GetFlattenTensors(PyObject *self, PyObject *args, 
       }
       return id;
     };
-    auto chunk_dtype = get_normalize_type(tensorpy.GetDataType());
+    auto chunk_dtype = get_normalize_type(tensorpy->GetDataType());
     chunk_map[chunk_dtype].add(owner_tensorpy);
   }
   py::list result_tensorpys;
