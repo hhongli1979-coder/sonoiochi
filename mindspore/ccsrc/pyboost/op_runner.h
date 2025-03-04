@@ -123,6 +123,7 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   }
 
   void ProfileTrackerTask() {
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(primitive_->name(), device::AllocatorType::kOther);
     static bool enable_trace_mem = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
     if (MS_LIKELY(!enable_trace_mem)) {
       return;
