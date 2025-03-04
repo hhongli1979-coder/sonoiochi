@@ -25,6 +25,7 @@
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "ir/anf.h"
 #include "utils/info.h"
 #include "ir/func_graph_cloner.h"
@@ -47,6 +48,15 @@ mindspore::HashMap<AnfNodePtr, AdjointPtr> DFunctor::anfnode_to_adjoin_definitio
 bool lift_fv_before_grad = true;
 
 namespace {
+
+bool UpdateStateUseOnly(const AnfNodePtr &node, const NodeUsersMap &node_user_map) {
+  auto node_users_iter = node_user_map.find(node);
+  if (node_users_iter == node_user_map.end()) {
+    return false;
+  }
+  return std::all_of(node_users_iter->second.begin(), node_users_iter->second.end(),
+                     [](const auto &pair) { return IsPrimitiveCNode(pair.first, prim::kPrimUpdateState); });
+}
 // Handle bprob of op which input dtype is real number and output dtype is complex number.
 // If the dtype of a gradient(din) is complex number and the input of that is real number,
 // only the real part of the gradient make sense in back propagate. We handle it by
@@ -153,8 +163,10 @@ bool ShouldBackPropagateFromUpdateState(const CNodePtr &cnode, size_t input_idx)
 }
 }  // namespace
 
-DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top)
-    : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(is_top) {
+DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top,
+                   bool is_view_inplace)
+    : primal_graph_(primal_graph), resources_(resources), need_cut_(false), is_top_(is_top),
+      is_view_inplace_(is_view_inplace) {
   {
     TraceGuard guard(MakeTraceInfo<TraceGradFprop>(primal_graph->debug_info()));
     k_graph_ = std::make_shared<FuncGraph>();
@@ -172,6 +184,13 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
   tape_->set_segment(primal_graph->segment());
 
   dout_ = tape_->add_parameter();
+  if (is_top_) {
+    auto generate_mask = std::make_shared<prim::GenerateMask>("generate_mask");
+    auto dout_mask = tape_->NewCNodeInOrder({NewValueNode(generate_mask), dout_});
+    auto ops_type = NewValueNode(int64_t(0));
+    dout_ = tape_->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), dout_,
+                                    tape_->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), dout_mask, ops_type})});
+  }
 }
 
 void DFunctor::Init(bool is_top) {
@@ -362,6 +381,97 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
   return node;
 }
 
+std::vector<int64_t> GetInplaceIndexes(const mindspore::ops::OpDefPtr &op_def) {
+  MS_EXCEPTION_IF_NULL(op_def);
+  size_t output_size = op_def->returns_.size();
+  std::vector<int64_t> indexes;
+  for (size_t index = 0; index < output_size; ++index) {
+    auto inplace_index = op_def->returns_[index].inplace_input_index_;
+    (void)indexes.emplace_back(inplace_index);
+  }
+  return indexes;
+}
+
+CNodePtr DFunctor::CalDoutTuple(const CNodePtr &cnode_morph, const CNodePtr &din_tuple, const AdjointPtr &node_adjoint,
+                                int index) {
+  bool single_tensor_view = false;
+  bool inplace_prim = false;
+  std::vector<int64_t> inplace_indexes;
+  auto prim = GetValueNode<PrimitivePtr>(cnode_morph->input(0));
+  if (prim != nullptr) {
+    const auto &prim_name = prim->name();
+    inplace_prim = prim->inplace_prim();
+    auto op_def = mindspore::ops::GetOpDef(prim_name);
+    if (op_def != nullptr) {
+      inplace_indexes = GetInplaceIndexes(op_def);
+      single_tensor_view =
+        op_def->is_graph_view_ && (op_def->returns_[0].arg_dtype_ == mindspore::ops::OP_DTYPE::DT_TENSOR);
+    }
+  }
+
+  auto caller = node_adjoint->caller();
+  // Get Din/dmask/ops_type from din_tuple: (din, (dmask, ops_tye));
+  auto din = caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), din_tuple, NewValueNode(int64_t(0))});
+  auto dmask_tuple =
+    caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), din_tuple, NewValueNode(int64_t(1))});
+  auto dmask = caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), dmask_tuple, NewValueNode(int64_t(0))});
+  auto ops_type =
+    caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), dmask_tuple, NewValueNode(int64_t(1))});
+
+  if (IsPrimitiveCNode(cnode_morph, prim::kPrimDepend)) {
+    auto fg_dmask_tuple =
+      caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), dout_, NewValueNode(int64_t(1))});
+    return caller->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), din, fg_dmask_tuple});
+  }
+
+  if (inplace_prim) {
+    // For inplace_prim, Change the ops_type when do backpropagate.
+    auto iter = std::find(inplace_indexes.begin(), inplace_indexes.end(), (index - 1));
+    if (iter != inplace_indexes.end()) {
+      auto dout_tuple = caller->NewCNodeInOrder(
+        {NewValueNode(prim::kPrimMakeTuple), din,
+         caller->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), dmask, NewValueNode(int64_t(2))})});
+      return dout_tuple;
+    }
+    return din_tuple;
+  }
+
+  if (single_tensor_view && index == 1) {
+    // For View_ops, Just record the first input.
+
+    // Get Din/dmask/ops_type from node_adjoint->dout(): (din, (dmask, ops_tye));
+    auto node_dout_tuple = caller->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimTupleGetItem), node_adjoint->real_dout(), NewValueNode(int64_t(1))});
+    auto node_mask =
+      caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), node_dout_tuple, NewValueNode(int64_t(0))});
+    auto node_ops_type =
+      caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), node_dout_tuple, NewValueNode(int64_t(1))});
+
+    // Firstly, Initialize a dout_mask whose values are all `false`
+    auto ori_mask =
+      caller->NewCNodeInOrder({NewValueNode(prim::kPrimZerosLikeExt), din, NewValueNode(int64_t(kBool->type_id()))});
+
+    constexpr size_t index = 2;
+    AnfNodePtrList viewed_mask_nodes{cnode_morph->input(0), ori_mask};
+    std::copy_if(cnode_morph->inputs().begin() + index, cnode_morph->inputs().end(),
+                 std::back_inserter(viewed_mask_nodes), [](const AnfNodePtr &node) { return !HasAbstractMonad(node); });
+    auto mask_viewed = caller->NewCNodeInOrder(viewed_mask_nodes);
+    auto mask_viewed_true = caller->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimOnesLikeExt), mask_viewed, NewValueNode(MakeValue<int64_t>(kBool->type_id()))});
+
+    // Get view part by the view_ops and set the value to `true'.
+    auto temp = caller->NewCNodeInOrder({NewValueNode(prim::kPrimInplaceCopy), mask_viewed, mask_viewed_true});
+    ori_mask = caller->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), ori_mask, temp});
+    // Finally, Do masked_scatter based on dout_mask and the postback dout_mask.
+    auto dout_mask = caller->NewCNodeInOrder({NewValueNode(prim::kPrimMaskedScatter), ori_mask, ori_mask, node_mask});
+    auto dout_tuple = caller->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimMakeTuple), din,
+       caller->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), dout_mask, node_ops_type})});
+    return dout_tuple;
+  }
+  return din_tuple;
+}
+
 void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint,
                              bool side_effect_bprop_app_propagate) {
   auto bprop =
@@ -397,13 +507,14 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
     return;
   }
   bool back_propagate_from_update_state = IsBackPropagateFromUpdateState(primal_graph_->manager(), cnode_morph);
+
   for (size_t i = 0; i < cnode_morph->size(); i++) {
     if (back_propagate_from_update_state && !ShouldBackPropagateFromUpdateState(cnode_morph, i)) {
       continue;
     }
-    auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
+    auto din_tuple = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
     auto input = SkipHookNodeInBackProp(cnode_morph->input(i));
-    ComplexPreprocess(input, din);
+    ComplexPreprocess(input, din_tuple);
     // Backprop sens wrt fvs.
     if (IsValueNode<FuncGraph>(input)) {
       auto func_graph = GetValueNode<FuncGraphPtr>(input);
@@ -414,12 +525,12 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
       }
       // Consider direct and indirect fvs.
       for (auto fv : func_graph->free_variables_nodes()) {
-        BackPropagateFv(fv, din);
+        BackPropagateFv(fv, din_tuple);
       }
       for (auto indirect_fv : functor->second->anfnode_to_adjoin_indirect_fv_) {
         MS_LOG(DEBUG) << "Backprop indirect fv " << func_graph->ToString() << ", " << indirect_fv.first->ToString()
                       << ".";
-        BackPropagateFv(indirect_fv.first, din);
+        BackPropagateFv(indirect_fv.first, din_tuple);
       }
       continue;
     }
@@ -430,7 +541,24 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
         << "The adjoint does not exist input[" << i << "] " << input->ToString()
         << ". primal_graph_: " << primal_graph_->ToString();
     }
-    input_adjoint->second->AccumulateDout(din);
+    auto node_input = cnode_morph->input(i);
+    if (node_input->isa<CNode>()) {
+      auto prim = GetValueNode<PrimitivePtr>(dyn_cast<CNode>(node_input)->input(0));
+      auto node_users_map = resources_->manager()->node_users();
+      if (prim != nullptr && prim->inplace_prim() && UpdateStateUseOnly(node_input, node_users_map)) {
+        // Initialize a dout for the cnode used only by updatestate.
+        auto caller = input_adjoint->second->caller();
+        auto din =
+          caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), din_tuple, NewValueNode(int64_t(0))});
+        auto dmask_tuple =
+          caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), din_tuple, NewValueNode(int64_t(1))});
+        auto din_ones = input_adjoint->second->caller()->NewCNodeInOrder({NewValueNode(prim::kPrimOnesLike), din});
+        auto din_ones_tuple = caller->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), din_ones, dmask_tuple});
+        input_adjoint->second->AccumulateDout(din_ones_tuple);
+      }
+    }
+    din_tuple = CalDoutTuple(cnode_morph, din_tuple, node_adjoint, i);
+    input_adjoint->second->AccumulateDout(din_tuple);
   }
 }
 
@@ -493,12 +621,12 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
       }
     }
   }
-
   // Run in pynative mode, when @jit is used.
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
       common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1") {
     pynative::PyNativeExecutor::GetInstance()->grad_executor()->jit()->ProcessCnodeFromAdGrad(k_app, cnode_morph);
   }
+
   for (size_t i = 0; i < param_adjoints.size(); ++i) {
     param_adjoints[i]->RegisterKUser(k_app, i);
   }
@@ -556,7 +684,6 @@ void DFunctor::MapFreeMorphism() {
     }
     MS_LOG(DEBUG) << "Map nonoutput cnode after MapMorphism " << node->ToString() << ".";
     (void)MapMorphism(node);
-  }
 }
 
 AnfNodePtr DFunctor::AttachFvDoutToTape(const AnfNodePtr &grad_fv) {
@@ -704,7 +831,7 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
     // Reset defer_inline to enable successive inlining
     primal->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
 
-    auto functor = std::make_shared<DFunctor>(primal, resources_, false);
+    auto functor = std::make_shared<DFunctor>(primal, resources_, false, is_view_inplace_);
     functor->Init();
     functor->k_graph_ = fg;
 
@@ -795,7 +922,7 @@ AnfNodePtr DFunctor::MapFuncGraphToK(const AnfNodePtr &primal) {
     MS_LOG(DEBUG) << "K graph functor user defined bprop " << func_graph->ToString() << ".";
     return NewValueNode(k_user_defined);
   }
-  auto functor = std::make_shared<DFunctor>(func_graph, resources_, false);
+  auto functor = std::make_shared<DFunctor>(func_graph, resources_, false, is_view_inplace_);
   functor->Init();
   functor->MapObject();
   functor->MapMorphism();
@@ -878,6 +1005,25 @@ void DFunctor::MapValueObject() {
     const auto &pynative_grad_executor = pynative::PyNativeExecutor::grad_executor();
     if (pynative_grad_executor->RequiresGrad() && common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") != "1") {
       CopyPrimitivePtrForFpropReplace(primal_graph_, manager);
+    }
+  }
+  auto value_nodes_origin = primal_graph_->value_nodes();
+  for (const auto &value_pair : value_nodes_origin) {
+    auto node = value_pair.first;
+    auto prim = GetValueNode<PrimitivePtr>(node);
+    if (prim == nullptr || !prim->HasAttr("side_effect_backprop_mem")) {
+      continue;
+    }
+    auto users = manager->node_users()[node];
+    if (users.size() <= 1) {
+      continue;
+    }
+    for (const auto &user : users) {
+      auto new_value_node = NewValueNode(prim);
+      auto cnode = user.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto index = user.second;
+      (void)manager->SetEdge(cnode, index, new_value_node);
     }
   }
   auto &value_nodes = primal_graph_->value_nodes();

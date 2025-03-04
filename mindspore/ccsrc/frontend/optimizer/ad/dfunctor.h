@@ -51,7 +51,8 @@ extern bool lift_fv_before_grad;
 // D Functor's rules to map closure object and morphisms.
 class DFunctor : public std::enable_shared_from_this<DFunctor> {
  public:
-  DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top);
+  DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top,
+           bool is_view_inplace);
   ~DFunctor() = default;
   // Map object in D category to K category.
   void MapObject();
@@ -79,7 +80,10 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   void BackPropagateFv(const AnfNodePtr &fv, const AnfNodePtr &din);
   void BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNodePtr &env);
   void BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app, const AdjointPtr &node_adjoint,
-                     bool side_effect_bprop_app_propagate = false);
+                     bool side_effect_bprop_app_propagate);
+  // Get dout_mask for view_ops when do BackPropagate.
+  CNodePtr CalDoutTuple(const CNodePtr &cnode_morph, const CNodePtr &din_tuple, const AdjointPtr &node_adjoint,
+                        int index);
   AnfNodePtr AttachFvDoutToTape(const AnfNodePtr &grad_fv);
   AnfNodePtr AttachIndirectFvDoutToTape(const AnfNodePtr &grad_fv);
   // Map CNode/Index of Primitive to K.
@@ -132,6 +136,7 @@ class DFunctor : public std::enable_shared_from_this<DFunctor> {
   bool is_top_;
   static mindspore::HashMap<FuncGraphPtr, std::shared_ptr<DFunctor>> func_graph_to_functor_;
   static mindspore::HashMap<AnfNodePtr, AdjointPtr> anfnode_to_adjoin_definition_;
+  bool is_view_inplace_;
 };
 
 // D Functor's rules to map primitive object.

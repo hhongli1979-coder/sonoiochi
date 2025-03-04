@@ -35,9 +35,11 @@ class Adjoint {
   void UpdateK(const AnfNodePtr &new_k);
   void RegisterKUser(const CNodePtr &user, size_t index);
   AnfNodePtr dout();
+  AnfNodePtr real_dout() { return dout_; }
   void AccumulateDout(const AnfNodePtr &dout_factor);
   void RegisterDoutUser(const CNodePtr &user, size_t index);
   void CallDoutHole();
+  FuncGraphPtr caller() { return caller_; }
 
  private:
   AnfNodePtr primal_;
