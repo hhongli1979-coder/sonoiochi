@@ -875,3 +875,33 @@ def test_export_stridedslice():
         os.remove(onnx_file)
     else:
         raise RuntimeError(f"Export operator StridedSlice to ONNX failed!")
+
+
+class SumExtNet(nn.Cell):
+    def construct(self, x):
+        return mint.sum(x, dim=2, keepdim=True)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_export_sumext():
+    """
+    Feature: Export mint.sum to onnx
+    Description: Export mint.sum to onnx
+    Expectation: success
+    """
+    np_x = np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
+                     [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
+                     [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]).astype(np.float32)
+    x = Tensor(np_x)
+    net = SumExtNet()
+    ms_output = net(x)
+    onnx_file = './sum_ext_onnx.onnx'
+    export(net, x, file_name=onnx_file, file_format='ONNX')
+    if os.path.isfile(onnx_file):
+        session = ort.InferenceSession(onnx_file)
+        inputs = {"x": np_x}
+        output = session.run(None, inputs)[0]
+        assert np.array_equal(ms_output.asnumpy(), output), f" ms:{ms_output}, onnx:{output}"
+        os.remove(onnx_file)
+    else:
+        raise RuntimeError(f"Export operator SumExt to ONNX failed!")
