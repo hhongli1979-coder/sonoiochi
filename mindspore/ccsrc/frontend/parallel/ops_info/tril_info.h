@@ -43,6 +43,7 @@ class TrilInfo : public ActivationBase {
   Status InferForwardCommunication() override { return SUCCESS; }
   Status GetAttrs() override;
   void ReplaceNodeInputOrAttrs() override;
+  Status CheckInputLayout() override;
 
   int64_t GetDiag();
   int64_t diagonal_ = 0;
