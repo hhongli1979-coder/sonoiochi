@@ -31,6 +31,7 @@ from mindspore._c_expression import send_recv, reset_params
 from mindspore._c_expression import CollectiveManager
 from mindspore._c_expression import _get_uce_process_strategy, _get_uce_mem_info
 from mindspore._c_expression import TensorPy as Tensor_
+from mindspore._c_expression import MSContext
 from mindspore.ops.operations.manually_defined._inner import TensorReport
 import mindspore
 import mindspore.common.dtype as mstype
@@ -329,6 +330,9 @@ class TrainFaultTolerance(Callback):
         if device_target != "Ascend" or mode != context.GRAPH_MODE:
             raise ValueError(f"MindIO adataper only support on Ascend device with GRAPH Mode!"
                              f"device:{device_target}, run mode: {mode}")
+        soc_version = MSContext.get_instance().get_ascend_soc_version()
+        if ("UCE:1" in tft_env or "ARF:1" in tft_env) and (soc_version == "ascend910"):
+            raise ValueError(f"MindIO adataper not support on devcice {soc_version}!")
 
     def _is_params_consistent(self):
         for key, param in self.cb_params.train_network.parameters_and_names():
