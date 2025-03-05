@@ -21,6 +21,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/device_address.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 
@@ -31,7 +32,7 @@ PreLaunchComm &PreLaunchComm::GetInstance() {
   return instance;
 }
 
-CommKernelInfo PreLaunchComm::GetKenrelInfo(const CNodePtr &kernel_node) {
+CommKernelInfo PreLaunchComm::GetKernelInfo(const CNodePtr &kernel_node) {
   CommKernelInfo hccl_kernel_info;
   hccl_kernel_info.name = common::AnfAlgo::GetCNodeName(kernel_node);
   if (common::AnfAlgo::HasNodeAttr(kAttrGroup, kernel_node)) {
@@ -42,7 +43,9 @@ CommKernelInfo PreLaunchComm::GetKenrelInfo(const CNodePtr &kernel_node) {
       ? common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(kernel_node, kAttrGroupRankIds)
       : std::vector<uint32_t>();
   if (group_rank_ids.empty()) {
-    MS_LOG(EXCEPTION) << "The group_rank_ids of kernel: " << kernel_node->fullname_with_scope() << " is empty.";
+    MS_LOG(DEBUG) << "The group_rank_ids of kernel: " << kernel_node->fullname_with_scope() << " is empty.";
+    std::string group = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrGroup);
+    group_rank_ids = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group);
   }
   if (common::AnfAlgo::HasNodeAttr(kAttrSrcRank, kernel_node)) {
     auto src_rank_id = common::AnfAlgo::GetNodeAttr<int64_t>(kernel_node, kAttrSrcRank);
@@ -81,9 +84,11 @@ void PreLaunchComm::Launch(std::vector<LaunchCommNode> &launch_hccl_nodes, Sorte
     auto &kernel_actor = std::get<kIndex0>(launch_hccl_node);
     MS_EXCEPTION_IF_NULL(kernel_actor);
     auto &kernel = std::get<kIndex1>(launch_hccl_node);
+    auto &hccl_comm_info = std::get<kIndex2>(launch_hccl_node);
     auto &hccl_kernel_launch_info = std::get<kIndex3>(launch_hccl_node);
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
+    MS_LOG(INFO) << "Pre launch kernel: " << kernel->fullname_with_scope() << ", group: " << hccl_comm_info.group;
 
     std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
     std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(kernel);
@@ -93,13 +98,13 @@ void PreLaunchComm::Launch(std::vector<LaunchCommNode> &launch_hccl_nodes, Sorte
     MS_EXCEPTION_IF_NULL(device_context);
     auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "AllocMemoryForPreLaunchComm", "ConstructInputAndOutput",
-                                                   "");
+                                                   "", false);
     for (const auto &input_kernel_tensor : input_kernel_tensors) {
       MS_EXCEPTION_IF_NULL(input_kernel_tensor);
       auto kernel_tensor = std::make_shared<KernelTensor>(*input_kernel_tensor);
       const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "AllocMemoryForPreLaunchComm",
-                                                     device::tracker::MemType::kOther, new_device_tensor->GetSize(),
+                                                     memory::mem_pool::MemType::kOther, new_device_tensor->GetSize(),
                                                      new_device_tensor.get());
       device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), stream_id);
       input_kernel_tensor->set_device_ptr(new_device_tensor->GetMutablePtr());
@@ -110,7 +115,7 @@ void PreLaunchComm::Launch(std::vector<LaunchCommNode> &launch_hccl_nodes, Sorte
       auto kernel_tensor = std::make_shared<KernelTensor>(*output_kernel_tensor);
       const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "AllocMemoryForPreLaunchComm",
-                                                     device::tracker::MemType::kOther, new_device_tensor->GetSize(),
+                                                     memory::mem_pool::MemType::kOther, new_device_tensor->GetSize(),
                                                      new_device_tensor.get());
       device_context->device_res_manager_->AllocateMemory(new_device_tensor.get(), stream_id);
       output_kernel_tensor->set_device_ptr(new_device_tensor->GetMutablePtr());
@@ -167,6 +172,12 @@ void PreLaunchComm::PreLaunchCommKernel(runtime::ActorSet *actor_set) {
   if (UseSimulationApi()) {
     return;
   }
+  if (is_pre_launch_comm_.count(actor_set->name_) > 0) {
+    return;
+  } else {
+    is_pre_launch_comm_.insert(actor_set->name_);
+  }
+
   const PrimitiveSet prim_set{prim::kPrimSend, prim::kPrimReceive};
   std::vector<LaunchCommNode> pre_build_hccl_kernels;
   for (const auto &kernel_actor : actor_set->kernel_actors_) {
@@ -175,7 +186,7 @@ void PreLaunchComm::PreLaunchCommKernel(runtime::ActorSet *actor_set) {
     }
     auto kernel = kernel_actor->kernel();
     if (IsOneOfPrimitiveCNode(kernel, prim_set)) {
-      const auto &kernel_info = GetKenrelInfo(kernel);
+      const auto &kernel_info = GetKernelInfo(kernel);
       pre_build_hccl_kernels.push_back(
         std::make_tuple(kernel_actor, kernel, kernel_info, kernel_actor->kernel_launch_info()));
     }
@@ -190,7 +201,7 @@ void PreLaunchComm::PreLaunchCommKernel(runtime::ActorSet *actor_set) {
       }
       auto kernel = kernel_actor->kernel();
       if (IsOneOfPrimitiveCNode(kernel, prim_set)) {
-        const auto &kernel_info = GetKenrelInfo(kernel);
+        const auto &kernel_info = GetKernelInfo(kernel);
         pre_build_hccl_kernels.push_back(
           std::make_tuple(kernel_actor, kernel, kernel_info, kernel_actor->kernel_launch_info()));
       }

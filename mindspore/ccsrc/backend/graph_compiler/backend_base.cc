@@ -40,8 +40,8 @@
 #include "mindspore/ops/op_def/sparse_tensor_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "runtime/device/device_address_utils.h"
-#include "runtime/device/multi_stream_controller.h"
 #include "runtime/device/pre_launch_comm.h"
+#include "runtime/device/res_manager/multi_stream_controller.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "runtime/pipeline/pipeline.h"
@@ -62,8 +62,8 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
 #include "include/common/utils/stub_tensor.h"
-#include "runtime/runtime_conf/runtime_conf.h"
-#include "runtime/runtime_conf/thread_bind_core.h"
+#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/thread_bind_core.h"
 
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/distributed/collective/collect_hccl_init_info.h"
@@ -1114,6 +1114,10 @@ std::unordered_set<std::string> MindRTBackendBase::GetInferParameterNames() {
 }
 
 const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph) {
+  if (UseNewBackend()) {
+    MS_LOG(EXCEPTION) << "Can not use the discard backend, please use the new backend.";
+  }
+
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -1138,10 +1142,7 @@ const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph)
   (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
   PROF_END(WaitAllCommInit);
 
-  bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
-  if (!pynative_with_jit_call_graph) {
-    UnifyMindIR(root_graph);
-  }
+  UnifyMindIR(root_graph);
   root_graph_ = root_graph;
   // Use kernel graph, which output maybe change by backed pass, so backup output
   if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
@@ -1175,7 +1176,7 @@ const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph)
     PROF_START(CompileSubGraph);
     if (all_support && run_mode == device::RunMode::kGraphMode &&
         pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
-      auto actor_info = ge_backend_->CompileGraph(func_graph, device_context, jit_setting_);
+      auto actor_info = ge_backend_->CompileGraph(func_graph, device_context, backend_jit_config_);
       is_ge_backend_ = true;
       MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString();
       PROF_END(CompileSubGraph);
@@ -1223,7 +1224,7 @@ const ActorInfo MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph)
 
   for (const auto &graph_id_to_context : graph_id_to_device_context_) {
     auto context = graph_id_to_context.second;
-    device::MultiStreamController::GetInstance()->Refresh(context);
+    device::HalResManager::GetInstance().GetMultiStreamController(context->DeviceName())->Refresh();
   }
 
   PROF_END(compile_backend_graph);
@@ -1478,6 +1479,10 @@ void AddGraphDynamicShapeAttr(const KernelGraphPtr &kernel_graph) {
 void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_EXCEPTION_IF_NULL(root_graph->manager());
+  if (root_graph->has_flag(kFlagPyNativeWithJitCallGraph)) {
+    return;
+  }
+
   // When the input is an empty sequence, the number of inputs will be recorded as 0, and the tensor cannot be
   // expressed, so the empty sequence is set to dynamic len.
   for (const auto &parameter : root_graph->parameters()) {
@@ -1648,10 +1653,10 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
 
     GraphId graph_id;
     if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
-      graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context, jit_setting_);
+      graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context, backend_jit_config_);
     } else {
-      graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, jit_setting_,
-                                               seg_run_mode, ms_execution_mode_ == kPynativeMode);
+      graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context,
+                                               backend_jit_config_, seg_run_mode, ms_execution_mode_ == kPynativeMode);
       auto new_fg = graph_compiler_->Fetch(graph_id);
       MS_EXCEPTION_IF_NULL(new_fg);
       if (new_fg->has_flag(kFlagEnableRunGraphBySingleOp)) {
@@ -1865,7 +1870,9 @@ void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_
   for (auto device_context : graph_compiler_info.device_contexts_) {
     MS_EXCEPTION_IF_NULL(device_context);
     if (device_context->device_res_manager_->single_op_multi_stream_enable()) {
-      device::MultiStreamController::GetInstance()->WaitMultiStream(device_context, kDefaultStreamIndex);
+      device::HalResManager::GetInstance()
+        .GetMultiStreamController(device_context->DeviceName())
+        ->WaitMultiStream(kDefaultStreamIndex);
     }
   }
 }
@@ -1885,8 +1892,8 @@ void MindRTBackendBase::BindCoreForMainThread() {
     MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Main thread.";
   } else {
     bind_core_manager.bind_thread_core(core_list);
-    is_bind_core_ = true;
   }
+  is_bind_core_ = true;
 }
 
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
@@ -1977,6 +1984,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   if (!disable_pre_build_comm && !has_pre_build_comm_) {
     PROF_START(PreLaunchCommKernel);
     has_pre_build_comm_ = true;
+    MS_LOG(INFO) << "Pre launch comm kernel.";
     runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
     PROF_END(PreLaunchCommKernel);
   }
@@ -2162,11 +2170,10 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
     auto split_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_LOG(DEBUG) << "Create device tensor:" << split_device_tensor << " type:" << device_tensor->type_id();
     // Copy data from origin tensor to the split tensor.
-    device::DynamicMemAllocatorDebugInfo::SetDebugInfo("Split tuple outputs", device::AllocatorType::kOther);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "ConstructOutputByTupleTensor",
-                                                   "ConstructOutputByTupleTensor", "");
+                                                   "ConstructOutputByTupleTensor", "", false);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "ConstructOutputByTupleTensor",
-                                                   device::tracker::MemType::kOther, split_device_tensor->GetSize(),
+                                                   memory::mem_pool::MemType::kOther, split_device_tensor->GetSize(),
                                                    split_device_tensor.get());
     if (!device_context->device_res_manager_->AllocateMemory(split_device_tensor.get())) {
       MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_context->device_context_key().device_id_
@@ -2372,10 +2379,11 @@ std::shared_ptr<GraphCompilerInfo> MindRTBackendBase::ConstructGraphCompilerInfo
       context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     strategy = runtime::GraphExecutionStrategy::kPipelineWithExecutionOrder;
   }
-  auto compile_func = [graph_compiler = this->graph_compiler_, jit_setting = this->jit_setting_](
+  auto compile_func = [graph_compiler = this->graph_compiler_, backend_jit_config = this->backend_jit_config_](
                         const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
                         const DeviceContext *device_context, device::RunMode run_mode) -> KernelGraphPtr {
-    auto graph_id = graph_compiler->CompileGraph(segment, io_nodes, device_context, jit_setting, run_mode, false);
+    auto graph_id =
+      graph_compiler->CompileGraph(segment, io_nodes, device_context, backend_jit_config, run_mode, false);
     return graph_compiler->Fetch(graph_id);
   };
 

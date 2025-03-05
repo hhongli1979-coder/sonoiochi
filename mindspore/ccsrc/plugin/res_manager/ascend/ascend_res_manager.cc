@@ -25,9 +25,9 @@
 #include <algorithm>
 #include <numeric>
 
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
-#include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_synchronizer.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
@@ -39,11 +39,11 @@
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "utils/file_utils.h"
+#include "utils/distributed_meta.h"
 #include "graph/def_types.h"
 #include "runtime/device/move_to.h"
 #include "runtime/device/tensor_array.h"
 #include "acl/acl_rt.h"
-#include "include/backend/distributed/cluster/cluster_context.h"
 #include "plugin/res_manager/ascend/collective/ccool_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
@@ -419,7 +419,7 @@ bool AscendResManager::LoadCollectiveCommLib() {
     collective_comm_lib_ = &DummyAscendCollectiveCommLib::GetInstance();
     return true;
   }
-  if (distributed::cluster::ClusterContext::instance()->enable_cross_cluster()) {
+  if (DistributedMeta::GetInstance()->enable_cross_cluster()) {
     collective_comm_lib_ = &CcoolCollectiveCommLib::GetInstance();
     MS_EXCEPTION_IF_NULL(collective_comm_lib_);
     MS_LOG(INFO) << "Loading CCOOL collective library successfully.";
@@ -588,7 +588,7 @@ size_t AscendResManager::DefaultStream() const {
   return AscendStreamMng::GetInstance().default_stream_id();
 }
 
-std::pair<vector<size_t>, vector<size_t>> AscendResManager::AllocDeviceMemoryForTensorList(
+std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDeviceMemoryForTensorList(
   const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   MS_LOG(INFO) << "Start AllocDeviceMemoryForTensorList";
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -599,7 +599,7 @@ std::pair<vector<size_t>, vector<size_t>> AscendResManager::AllocDeviceMemoryFor
     auto total_align_size = device::MemoryManager::GetCommonAlignSize(total_size);
     auto device_ptr = mem_manager_->MallocMemFromMemPool(total_align_size, false, false, stream_id);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", total_align_size, device_ptr,
-                                                   device::tracker::MemType::kContinuousMemory);
+                                                   memory::mem_pool::MemType::kContinuousMemory);
     if (!device_ptr) {
       MS_LOG(EXCEPTION) << "Alloc device memory failed!";
     }
@@ -674,7 +674,7 @@ std::pair<vector<size_t>, vector<size_t>> AscendResManager::AllocDeviceMemoryFor
     }
     tensor->set_device_address(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
-                                                   device::tracker::MemType::kContinuousMemory);
+                                                   memory::mem_pool::MemType::kContinuousMemory);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(), ptr,
                                                    tensor->data_type(), tensor->shape(), tensor->storage_info());
   }
@@ -780,9 +780,9 @@ DeviceEventPtr AscendResManager::CreateRuntimeEvent(bool enable_blocking, bool e
   return std::make_shared<AscendEvent>(flag);
 }
 
-DeviceEventPtr AscendResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
+DeviceEventPtr AscendResManager::CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) {
   auto flag = enable_timing ? (ACL_EVENT_TIME_LINE | ACL_EVENT_SYNC) : ACL_EVENT_SYNC;
-  auto event = std::make_shared<AscendEvent>(flag);
+  auto event = std::make_shared<AscendEvent>(flag, use_extensional_api);
   MS_EXCEPTION_IF_NULL(event);
   std::lock_guard<std::mutex> lock(device_events_mutex_);
   device_events_.push_back(event);
@@ -869,6 +869,22 @@ void *AscendResManager::GetCopyDataStream() const {
   }
   return copy_data_stream;
 }
+
+bool AscendResManager::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                                   const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                                   const DeviceEventPtr &input_event) {
+  return mem_manager_->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, input_event);
+}
+
+bool AscendResManager::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
+  return mem_manager_->WaitEvent(task_id_on_stream, user_stream_id, memory_stream_id);
+}
+
+bool AscendResManager::WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) {
+  return mem_manager_->WaitEvent(task_id_on_stream, user_stream_id);
+}
+
+bool AscendResManager::SyncAllEvents() { return mem_manager_->SyncAllEvents(); }
 
 MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceTargetType::kAscend, AscendResManager);
 }  // namespace ascend

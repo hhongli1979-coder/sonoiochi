@@ -41,7 +41,7 @@ struct MemUceInfo {
 using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
 class AscendResManager : public HalResBase {
  public:
-  explicit AscendResManager(const ResKey &res_key) : HalResBase(res_key) {}
+  explicit AscendResManager(const ResKey &res_key) : HalResBase(res_key) { Initialize(); }
   ~AscendResManager() override = default;
 
   void Initialize() override;
@@ -115,7 +115,7 @@ class AscendResManager : public HalResBase {
   bool SyncAllStreams() const override;
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
-  std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+  std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
   TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
                                             const std::vector<size_t> &before_padding_size,
@@ -125,7 +125,7 @@ class AscendResManager : public HalResBase {
   int ResetParams(const std::vector<tensor::TensorPtr> &params) const;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
-  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
+  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) override;
 
   bool single_op_multi_stream_enable() const override;
   void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) override;
@@ -138,6 +138,17 @@ class AscendResManager : public HalResBase {
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
   bool AllocateForHete(DeviceAddress *const &address, mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
   void FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
+
+  // Override interface for multi stream event control.
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                   const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                   const DeviceEventPtr &input_event) override;
+
+  bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) override;
+
+  bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) override;
+
+  bool SyncAllEvents() override;
 
  private:
   bool is_use_cpu_memory_ = false;

@@ -150,6 +150,8 @@ class DeviceContext {
     return initialized_;
   }
 
+  const std::string &DeviceName() const { return device_context_key_.device_name_; }
+
   DeviceContextKey device_context_key_;
   std::unique_ptr<DeviceResManager> device_res_manager_;
   std::unique_ptr<GraphExecutor> graph_executor_;
@@ -332,7 +334,9 @@ class BACKEND_EXPORT DeviceResManager {
   virtual DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) { return nullptr; }
 
   // Create device event with flag.
-  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) { return nullptr; };
+  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api = true) {
+    return nullptr;
+  };
 
   // Destroy specified device event.
   virtual bool DestroyEvent(const DeviceEventPtr &event);
@@ -367,7 +371,7 @@ class BACKEND_EXPORT DeviceResManager {
 
   virtual std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
 
-  virtual std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+  virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
@@ -437,7 +441,6 @@ class GraphExecutor {
   virtual void AllocGEInputOutputMemory(const KernelGraphPtr &graph) const { return; }
   virtual void AllocInputMemory(const DeviceAddressPtr &input_address) const { return; }
   virtual void AllocGEFixMemory() const { return; }
-  virtual void RunCheckpointGraph(const KernelGraphPtr &graph) { return; }
   virtual void AllocGERefreshableFeatureMemory(const KernelGraphPtr &graph) { return; }
   virtual void FreeGERefreshableFeatureMemory(const KernelGraphPtr &graph) { return; }
   virtual FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph,

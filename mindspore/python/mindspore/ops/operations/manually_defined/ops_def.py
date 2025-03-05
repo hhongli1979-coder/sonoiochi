@@ -571,13 +571,16 @@ class BatchNorm(Primitive):
         - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
 
     Args:
-        is_training (bool): If `is_training` is ``True`` , `mean` and `variance` are computed during training.
+        is_training (bool, optional): If `is_training` is ``True`` ,
+            `mean` and `variance` are computed during training.
             If `is_training` is ``False`` , they're loaded from checkpoint during inference. Default: ``False`` .
-        epsilon (float): A small value added for numerical stability. Default: ``1e-5``, value must be (0, 1] .
-        momentum (float): The hyper parameter to compute moving average for running_mean and running_var
+        epsilon (float, optional): A small value added for numerical stability.
+            Default: ``1e-5``, value must be (0, 1] .
+        momentum (float, optional): The hyper parameter to compute moving average for running_mean and running_var
             (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
             Momentum value must be [0, 1]. Default: ``0.1`` .
-        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``, and the ``'NHWC'`` format
+        data_format (str, optional): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``,
+            and the ``'NHWC'`` format
             is only supported in GPU target. Default: ``"NCHW"`` .
 
     Inputs:
@@ -1591,20 +1594,6 @@ def infer_value_for_Concat(tensors, axis):
     return Tensor(np.concatenate(tensor_to_concat, axis), dtype=tensors[0].dtype)
 
 
-def infer_value_for_SliceExt(input, dim, start, end, step):
-    """Infer value for SliceExt op."""
-    if input is None or dim is None or start is None or end is None or step is None:
-        return None
-
-    input_np = input.asnumpy()
-    condition = np.zeros(input_np.shape[dim])
-    if start < 0:
-        start += input_np.shape[dim]
-    condition[start:end:step] = 1
-    output = np.compress(condition, input_np, axis=dim)
-    return Tensor(output, dtype=input.dtype)
-
-
 def infer_value_for_GatherD(input, dim, index):
     """Infer value for GatherD op."""
     if input is None or dim is None or index is None:
@@ -1619,14 +1608,6 @@ def infer_value_for_GatherD(input, dim, index):
 
     output = input_np[tuple(multi_index)]
     return Tensor(output, dtype=input.dtype)
-
-
-def infer_value_for_TransposeExt(input, dim0, dim1):
-    """Infer value for TransposeExt op."""
-    if input is None or dim0 is None or dim1 is None:
-        return None
-
-    return Tensor(input.asnumpy().swapaxes(dim0, dim1), dtype=input.dtype)
 
 
 def infer_value_for_Softmax(input, axis):
@@ -2094,7 +2075,7 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
         keep_prob (double, optional): The keep probability of dropout. Value range is (0.0, 1.0]. When `keep_prob`
             is 1.0, `drop_mask` should be None.
             Default: ``1.0``.
-        scale_value (double, optional): The scale factor of score. Generally, the value is 1.0 / (D ** 0.5).
+        scalar_value (double, optional): The scale factor of score. Generally, the value is 1.0 / (D ** 0.5).
             Default: ``1.0``.
         pre_tokens (int, optional): Parameter for sparse computation, represents how many tokens are counted forward.
             When `sparse_mode` is set to 1, 2, 3, or 5, this parameter does not take effect.
@@ -2165,7 +2146,7 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
         TypeError: `query`, `key` and `value` don't have the same dtype.
         TypeError: Dtype of `attn_mask` is not bool or uint8.
         TypeError: Dtype of `real_shift` has a different dtype as `query`.
-        TypeError: `scale_value` or `keep_prob` is not a double number.
+        TypeError: `scalar_value` or `keep_prob` is not a double number.
         TypeError: `input_layout` is not a string.
         TypeError: `num_key_value_heads` is not an int.
         TypeError: `sparse_mode` is not an int.

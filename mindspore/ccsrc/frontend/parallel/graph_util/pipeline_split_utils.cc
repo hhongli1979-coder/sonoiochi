@@ -342,8 +342,14 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
     for (size_t j = 0; j < shape_list[0][i].size(); j++) {
       input_strategy.push_back(1);
     }
+    std::vector<std::vector<int64_t>> data_stra;
     static const auto skip_redis = (common::GetEnv("PIPELINE_SLICE_SKIP_REDISTRIBUTION") == "1");
-    auto data_stra = ParallelContext::GetInstance()->dataset_strategy();
+    if (!ParallelContext::GetInstance()->dataset_strategy_tensormap().empty() &&
+        !ParallelContext::GetInstance()->dataset_strategy_devmat().empty()) {
+      data_stra = ConvertDatasetLayoutToStrategy();
+    } else {
+      data_stra = ParallelContext::GetInstance()->dataset_strategy();
+    }
     if (skip_redis && !full_batch && input_strategy.size() > 0) {
       auto dim = shape_list[1][0][0];
       if (!data_stra.empty()) {
@@ -403,7 +409,7 @@ bool IsSourceUsedByMirror(const CNodePtr &node, const NodeUsersMap &node_user_ma
     return false;
   }
   auto parameter_node = node->input(1);
-  if (parameter_node->cast<ParameterPtr>()) {
+  if (parameter_node->cast<ParameterPtr>() || IsPrimitiveCNode(parameter_node, prim::kPrimMicroStepAllGather)) {
     for (auto &item : node_user_map.at(parameter_node)) {
       if (IsPrimitiveCNode(item.first, prim::kPrimMirrorMicroStep)) {
         return true;
@@ -1170,6 +1176,14 @@ AnfNodePtr GetActualOp(const AnfNodePtr &node) {
   return node;
 }
 
+bool static IsBorderNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
+      IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    return false;
+  }
+  return true;
+}
+
 void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePtr> *forward_end,
                    std::vector<AnfNodePtr> *backward_start, std::vector<AnfNodePtr> *backward_end,
                    std::vector<AnfNodePtr> *forward_params, std::vector<AnfNodePtr> *backward_params,
@@ -1178,8 +1192,7 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
   int64_t slice_index = 0;
   auto all_nodes = DeepScopedGraphSearch(root->get_return());
   for (auto &node : all_nodes) {
-    if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
-        IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    if (!IsBorderNode(node)) {
       continue;
     }
     auto prim = GetCNodePrimitive(node);
@@ -1190,6 +1203,12 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       backward_end->push_back(node);
     }
     if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      if (cnode->HasPrimalAttr(FREEZE)) {
+        auto freeze_v = cnode->GetPrimalAttr(FREEZE);
+        if (GetValue<bool>(freeze_v)) {
+          continue;
+        }
+      }
       auto forward_node_name = cnode->GetPrimalAttr(kPrimalAttrForwardNodeName);
       if (std::find(name_list.begin(), name_list.end(), forward_node_name) != name_list.end()) {
         continue;
