@@ -28,7 +28,7 @@ from mindspore.ops.auto_generate.gen_ops_prim import (
     inplace_copy_op
 )
 from mindspore.ops.auto_generate.gen_ops_prim import (
-    floor_div_op, floor_div_scalar_op
+    divmod_op, divmods_op
 )
 # 1 common import
 
@@ -1829,11 +1829,11 @@ def tensor_log_(input):
     return inplace_log_op(input)
 
 def tensor_floor_div(input, other):
-    return floor_div_op(input, other)
+    return divmod_op(input, other, '2')
 
 
 def tensor_floor_div_scalar(input, other):
-    return floor_div_scalar_op(input, other)
+    return divmods_op(input, other, '2')
 
 
 # 1029
