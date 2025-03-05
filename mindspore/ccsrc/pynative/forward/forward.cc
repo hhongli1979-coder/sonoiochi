@@ -45,6 +45,9 @@ using mindspore::profiler::ProfilerManager;
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "include/common/utils/tensor_py.h"
 
+#include "utils/profile.h"
+
+
 namespace mindspore {
 namespace pynative {
 enum class RunOpArgsEnum : size_t { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
@@ -317,7 +320,7 @@ bool GetMixprecisionTypeFromStrategy(const PyboostOpRunInfoPtr &op_run_info) {
   if (op_cast_strategy_info.strategy == amp::AutoPromote) {
     op_run_info->mix_type = kAutoPromote;
   }
-  op_run_info->mix_precision_type = op_cast_strategy_info.dtype;
+ op_run_info->mix_precision_type = op_cast_strategy_info.dtype;
   return true;
 }
 
@@ -386,9 +389,10 @@ GradExecutorPtr ForwardExecutor::grad() const {
 }
 
 void ForwardExecutor::InitOpRunInfo(const PyboostOpRunInfoPtr &op_run_info) {
+  auto start = GetTime();
   Init();
   // Used for async run
-  op_run_info->requires_grad = grad()->RequiresGrad();
+  op_run_info->requires_grad = GradState::Get().RequiresGrad();
   if (op_run_info->requires_grad) {
     op_run_info->use_dynamic_shape_process = grad()->use_dynamic_shape_process();
   } else {
@@ -398,6 +402,8 @@ void ForwardExecutor::InitOpRunInfo(const PyboostOpRunInfoPtr &op_run_info) {
   op_run_info->device_target = GetCurrentDeviceTarget(op_run_info->op_prim);
   auto device_context = runtime::OpRunner::GetDeviceContext(op_run_info->device_target);
   op_run_info->stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  auto end = GetTime();
+  MsProfile::StatTime("InitOpRunInfo: ", end-start);
 }
 
 void ForwardExecutor::InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
