@@ -54,6 +54,12 @@ if(ENABLE_D)
         COMPONENT mindspore
         NAMELINK_SKIP
     )
+    install(
+        TARGETS mindspore_ge_backend LIBRARY
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+        NAMELINK_SKIP
+    )
     if(ENABLE_MPI)
         install(
                 TARGETS ascend_collective
@@ -110,6 +116,12 @@ endif()
 if(ENABLE_GPU)
     install(
             TARGETS mindspore_gpu LIBRARY
+            DESTINATION ${INSTALL_PLUGIN_DIR}
+            COMPONENT mindspore
+            NAMELINK_SKIP
+    )
+    install(
+            TARGETS mindspore_gpu_res_manager LIBRARY
             DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
             NAMELINK_SKIP
