@@ -51,7 +51,7 @@ using ProcessCache = std::function<std::vector<ShapeVector>(const device::ascend
                                                             const std::vector<std::vector<void *>> &)>;
 using RunApiFunc = int (*)(void *, uint64_t, device::ascend::aclOpExecutor *, const aclrtStream);
 
-class OpApiDefaultResource {
+class BACKEND_EXPORT OpApiDefaultResource {
  public:
   static OpApiDefaultResource &GetInstance();
 
@@ -143,7 +143,7 @@ auto call(Function f, Tuple t) {
   return call(f, t, std::make_index_sequence<size>{});
 }
 
-void LoadOpApiLib();
+void BACKEND_EXPORT LoadOpApiLib();
 void AclnnInit();
 void AclnnFinalize();
 
