@@ -20,12 +20,12 @@
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "include/common/debug/anf_dump_utils.h"
-#include "plugin/device/gpu/hal/device/gpu_device_address.h"
-#include "plugin/device/gpu/hal/device/cuda_driver.h"
-#include "plugin/device/gpu/hal/device/gpu_event.h"
+#include "plugin/res_manager/gpu/device/gpu_device_address.h"
+#include "plugin/res_manager/gpu/device/cuda_driver.h"
+#include "plugin/res_manager/gpu/device/gpu_event.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
-#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
-#include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_device_manager.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
 #include "include/backend/distributed/init.h"
 #include "include/common/utils/convert_utils.h"
 #include "utils/ms_context.h"
@@ -33,10 +33,10 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "utils/ms_utils.h"
-#include "plugin/device/gpu/hal/device/gpu_memory_manager.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_manager.h"
 #include "kernel/framework_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_memory_copy_manager.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "ir/dtype.h"
 #include "include/backend/optimizer/helper.h"
 #include "plugin/device/gpu/hal/profiler/gpu_profiling.h"
@@ -314,26 +314,6 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
     free_mem_size = kValidMemoryRatio * free_mem_size;
     unit_size = std::min(unit_size, free_mem_size);
     GPUMemoryAllocator::GetInstance().SetMemAllocUintSize(unit_size);
-  }
-}
-
-void GPUKernelRuntime::AssignMemory(const session::KernelGraph &graph) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->ResetDynamicMemory();
-  AssignStaticMemoryInput(graph);
-  AssignStaticMemoryValueNode(graph);
-  bool is_enable_dynamic_mem = context_ptr->get_param<bool>(MS_CTX_ENABLE_DYNAMIC_MEM_POOL);
-  if (is_enable_dynamic_mem) {
-    // Use the dynamic memory pool.
-    InitKernelRefCount(&graph);
-    InitMemorySwapInfo(&graph);
-    InitKernelOutputAddress(&graph);
-    InitKernelWorkspaceAddress(&graph);
-    SaveGraphOutputNode(&graph);
-  } else {
-    AssignDynamicMemory(graph);
   }
 }
 

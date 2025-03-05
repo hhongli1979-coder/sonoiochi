@@ -40,12 +40,14 @@
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "kernel/common_utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "runtime/device/convert_tensor_utils.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
+#include "ir/tensor_py_base.h"
 
 namespace mindspore::session {
 using abstract::AbstractTensor;
@@ -617,6 +619,43 @@ bool AnfRuntimeAlgorithm::IsRealSquenceOutput(const AnfNodePtr &node) {
 
 bool AnfRuntimeAlgorithm::IsShapesDynamic(const std::vector<ShapeVector> &shapes) {
   return std::any_of(shapes.cbegin(), shapes.cend(), [](const auto &shape) { return IsDynamic(shape); });
+}
+
+ShapeVector AnfRuntimeAlgorithm::GetRuntimePaddingShape(const AnfNodePtr &node, size_t index) {
+  MS_EXCEPTION_IF_NULL(node);
+  ShapeVector host_shape;
+  if (node->isa<ValueNode>()) {
+    auto value_node = node->cast<ValueNodePtr>();
+    MS_EXCEPTION_IF_NULL(value_node);
+    auto node_value = value_node->value();
+    MS_EXCEPTION_IF_NULL(node_value);
+    // Scalar has no shape.
+    if (node_value->isa<Scalar>()) {
+      return {};
+    }
+    if (node_value->isa<StringImm>()) {
+      auto string_value = node_value->cast<StringImmPtr>();
+      MS_EXCEPTION_IF_NULL(string_value);
+      return {SizeToLong(string_value->ToString().size())};
+    }
+    if (node_value->isa<ValueSequence>()) {
+      MS_LOG(INFO) << "GetRuntimePaddingShape does not support the value sequence for value node:"
+                   << node->fullname_with_scope() << ", debug name:" << node->DebugString();
+      return {0};
+    }
+    auto tensor = node_value->cast<tensor::BaseTensorPtr>();
+    if (tensor == nullptr) {
+      MS_LOG(INTERNAL_EXCEPTION) << " The node[ " << node->DebugString() << "]'s cannot convert ";
+    }
+    host_shape = tensor->shape();
+  } else {
+    host_shape = common::AnfAlgo::GetOutputInferShape(node, index);
+  }
+  auto format = GetOutputFormat(node, index);
+  if (trans::IsNeedPadding(format, host_shape)) {
+    host_shape = trans::PaddingShape(host_shape, format, GetOutputReshapeType(node, index), node);
+  }
+  return host_shape;
 }
 
 ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShape(const AnfNodePtr &node, size_t output_idx) {
@@ -1577,9 +1616,9 @@ void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(const NotNull<KernelGraphPtr>
 std::string AnfAlgo::GetJitLevel(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (graph->cast<KernelGraphPtr>()) {
-    const auto &jit_setting = graph->cast<KernelGraphPtr>()->jit_setting();
-    if (!jit_setting.jit_level.empty()) {
-      return jit_setting.jit_level;
+    const auto &backend_jit_config = graph->cast<KernelGraphPtr>()->backend_jit_config();
+    if (!backend_jit_config.jit_level.empty()) {
+      return backend_jit_config.jit_level;
     }
   }
 
@@ -1592,9 +1631,9 @@ std::string AnfAlgo::GetJitLevel(const FuncGraphPtr &graph) {
 std::string AnfAlgo::GetBackend(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   if (graph->cast<KernelGraphPtr>()) {
-    const auto &jit_setting = graph->cast<KernelGraphPtr>()->jit_setting();
-    if (!jit_setting.backend.empty()) {
-      return jit_setting.backend;
+    const auto &backend_jit_config = graph->cast<KernelGraphPtr>()->backend_jit_config();
+    if (!backend_jit_config.backend.empty()) {
+      return backend_jit_config.backend;
     }
   }
 
@@ -1606,8 +1645,8 @@ std::string AnfAlgo::GetBackend(const FuncGraphPtr &graph) {
 
 bool AnfAlgo::GetDisableFormatTransform(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  const auto &jit_setting = graph->jit_setting();
-  auto disable_format_transform = jit_setting.disable_format_transform;
+  const auto &backend_jit_config = graph->backend_jit_config();
+  auto disable_format_transform = backend_jit_config.disable_format_transform;
   if (disable_format_transform == false) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
@@ -1618,8 +1657,8 @@ bool AnfAlgo::GetDisableFormatTransform(const KernelGraphPtr &graph) {
 
 std::string AnfAlgo::GetExecOrderAlgo(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  const auto &jit_setting = graph->jit_setting();
-  auto exec_order = jit_setting.exec_order;
+  const auto &backend_jit_config = graph->backend_jit_config();
+  auto exec_order = backend_jit_config.exec_order;
   if (exec_order.empty()) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
@@ -1630,15 +1669,15 @@ std::string AnfAlgo::GetExecOrderAlgo(const KernelGraphPtr &graph) {
 
 std::map<std::string, std::map<std::string, std::string>> AnfAlgo::GetGeOptions(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-  const auto &jit_setting = graph->jit_setting();
-  return jit_setting.ge_options;
+  const auto &backend_jit_config = graph->backend_jit_config();
+  return backend_jit_config.ge_options;
 }
 
 std::map<std::string, std::string> AnfAlgo::GetGeOptions(std::string option_level) {
   std::map<std::string, std::string> ret;
-  const auto &jit_setting = session::JitSetting::ParseJitSetting();
-  if (jit_setting.ge_options.find(option_level) != jit_setting.ge_options.end()) {
-    ret = jit_setting.ge_options.at(option_level);
+  const auto &backend_jit_config = backend::BackendJitConfig::ParseBackendJitConfig();
+  if (backend_jit_config.ge_options.find(option_level) != backend_jit_config.ge_options.end()) {
+    ret = backend_jit_config.ge_options.at(option_level);
   }
 
   if (ret.empty()) {
@@ -2375,7 +2414,14 @@ void AnfRuntimeAlgorithm::FlattenInputArg(const BaseRef &arg, const AnfNodePtr &
     return;
   }
 
-  if (utils::isa<tensor::Tensor>(arg)) {
+  if (utils::isa<tensor::TensorPyBase>(arg)) {
+    auto base_tensor = utils::cast<tensor::TensorPyBasePtr>(arg)->GetBaseTensor();
+    tensor::TensorPtr tensor = utils::cast<tensor::TensorPtr>(base_tensor);
+    if (tensor == nullptr) {
+      tensor = std::make_shared<tensor::Tensor>(*base_tensor);
+    }
+    (void)flatten_tensors->emplace_back(tensor);
+  } else if (utils::isa<tensor::Tensor>(arg)) {
     (void)flatten_tensors->emplace_back(utils::cast<tensor::TensorPtr>(arg));
   } else if (utils::isa<tensor::BaseTensor>(arg)) {
     (void)flatten_tensors->emplace_back(std::make_shared<tensor::Tensor>(*utils::cast<tensor::BaseTensorPtr>(arg)));

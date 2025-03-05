@@ -126,7 +126,7 @@ from mindspore.mint.nn.layer.normalization import SyncBatchNorm
 # 45
 
 # 46
-from mindspore.mint.nn.layer.activation import SiLU, LogSigmoid
+from mindspore.mint.nn.layer.activation import SiLU, LogSigmoid, Sigmoid
 
 # 47
 
@@ -315,7 +315,7 @@ class NLLLoss(Cell):
     :math:`N` is the batch size, :math:`c` belonging to :math:`[0, C-1]` is class index,
     where :math:`C` is the number of classes.
 
-    If `reduction` is not ``None`` (default ``'mean'``), then
+    If `reduction` is not ``'None'`` (default ``'mean'``), then
 
     .. math::
 
@@ -1444,6 +1444,7 @@ __all__ = [
     'KLDivLoss',
     # 556
     'LogSigmoid',
+    'Sigmoid',
     # 674
     'BatchNorm1d',
     # 675

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <queue>
+#include <vector>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
@@ -36,8 +37,8 @@
 #include "runtime/graph_scheduler/graph_parameter_store.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "runtime/runtime_conf/runtime_conf.h"
-#include "runtime/runtime_conf/thread_bind_core.h"
+#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/thread_bind_core.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/common/profiler.h"
 #include "actor/actormgr.h"
@@ -321,8 +322,7 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     return false;
   }
 
-  const auto &parser = graph_compiler_info.control_node_parser_;
-  if (parser != nullptr && (parser->IsInited())) {
+  if (EnableParallelDispatchKernel()) {
     return false;
   }
 
@@ -645,6 +645,9 @@ void GraphScheduler::Clear() {
   // Clear global maps.
   actors_.clear();
   ClearAllActors();
+
+  // Clear all cache memory info before process exits.
+  MemoryTraceManager::GetInstance().ClearAllCache();
 }
 
 void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
@@ -1086,33 +1089,23 @@ void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
   }
 }
 
+template <typename T>
+void ResetActorState(const std::vector<T> &actors) {
+  for (auto &actor : actors) {
+    if (actor != nullptr) {
+      actor->ResetState();
+    }
+  }
+}
+
 void ClearControlActorDataForUce(ActorSet *const actor_set) {
   MS_LOG(INFO) << "Start to clean control actors data.";
   if (actor_set->control_actors_ != nullptr) {
-    for (auto &entrance_actor : actor_set->control_actors_->entrance_actors_) {
-      if (entrance_actor == nullptr) {
-        continue;
-      }
-      entrance_actor->ResetState();
-    }
-    for (auto &gather_actor : actor_set->control_actors_->gather_actors_) {
-      if (gather_actor == nullptr) {
-        continue;
-      }
-      gather_actor->ResetState();
-    }
-    for (auto &switch_actor : actor_set->control_actors_->switch_actors_) {
-      if (switch_actor == nullptr) {
-        continue;
-      }
-      switch_actor->ResetState();
-    }
-    for (auto &stack_actor : actor_set->control_actors_->stack_actors_) {
-      if (stack_actor == nullptr) {
-        continue;
-      }
-      stack_actor->ResetState();
-    }
+    ResetActorState(actor_set->control_actors_->entrance_actors_);
+    ResetActorState(actor_set->control_actors_->gather_actors_);
+    ResetActorState(actor_set->control_actors_->switch_actors_);
+    ResetActorState(actor_set->control_actors_->stack_actors_);
+    ResetActorState(actor_set->control_actors_->exit_actors_);
   }
   MS_LOG(INFO) << "End to clean control actors data.";
 }
@@ -1427,6 +1420,7 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   auto actor_set = std::make_shared<ActorSet>(graph_compiler_info.name_);
   MS_EXCEPTION_IF_NULL(actor_set);
   actor_set->graph_phase_ = graph_compiler_info.graph_phase_;
+  actor_set->actor_id_ = graph_compiler_info.id_;
   (void)actors_.emplace(actor_set->name_, actor_set);
 
   TryEnableKbkSubGraphExecMode(graph_compiler_info, actor_set.get());
@@ -1895,7 +1889,8 @@ void CollectRefDeviceTensorForStore(const GraphCompilerInfo &graph_compiler_info
       MS_EXCEPTION_IF_NULL(front_node_with_index.first);
       if (origin_node_with_index.first->isa<Parameter>() && front_node_with_index.first->isa<Parameter>() &&
           AnfAlgo::OutputAddrExist(pair.first.first, pair.first.second) &&
-          AnfAlgo::OutputAddrExist(origin_node_with_index.first, origin_node_with_index.second)) {
+          AnfAlgo::OutputAddrExist(origin_node_with_index.first, origin_node_with_index.second) &&
+          graph_parameter_store->IsFrontNodeInStore(front_node_with_index.first.get())) {
         auto key = GetDeviceTensorPosition(front_node_with_index, origin_node_with_index, graph);
         auto value = AnfAlgo::GetMutableOutputAddr(pair.first.first, pair.first.second, false);
         graph_parameter_store->InsertRefDeviceTensors(key, value.get());
@@ -2313,23 +2308,6 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
   return data_prepare_actor;
 }
 
-bool CheckHasInputForInputOptimize(const AbstractActorPtr &actor) {
-  if (!EnableInputOptimize()) {
-    return false;
-  }
-
-  for (auto &parameter_index : actor->parameter_indexs()) {
-    auto node = parameter_index.second.first.first;
-    MS_EXCEPTION_IF_NULL(node);
-    auto parameter = node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(parameter);
-    if (!common::AnfAlgo::IsParameterWeight(parameter)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const ActorSet *actor_set,
                                                                       GraphExecutionStrategy strategy) const {
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -2337,9 +2315,6 @@ std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const Acto
 
   for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
-    if (CheckHasInputForInputOptimize(super_kernel_actor)) {
-      continue;
-    }
 
     if ((super_kernel_actor->input_datas_num_ == 0) && (super_kernel_actor->input_controls_num_ == 0)) {
       (void)no_input_kernel_actors.emplace_back(super_kernel_actor);
@@ -2354,10 +2329,6 @@ std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const Acto
       continue;
     }
 
-    if (CheckHasInputForInputOptimize(kernel_actor)) {
-      continue;
-    }
-
     if ((kernel_actor->input_datas_num_ == 0) && (kernel_actor->input_controls_num_ == 0)) {
       (void)no_input_kernel_actors.emplace_back(kernel_actor);
     }
@@ -2365,9 +2336,6 @@ std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const Acto
 
   for (auto &custom_actor : actor_set->custom_actors_) {
     MS_EXCEPTION_IF_NULL(custom_actor);
-    if (CheckHasInputForInputOptimize(custom_actor)) {
-      continue;
-    }
 
     if ((custom_actor->input_datas_num_ == 0) && (custom_actor->input_controls_num_ == 0)) {
       (void)no_input_kernel_actors.emplace_back(custom_actor);

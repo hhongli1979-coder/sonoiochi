@@ -18,6 +18,8 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_allocator_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 #include "utils/ms_utils.h"
 
 namespace mindspore::device::ascend {
@@ -27,15 +29,18 @@ void *AclAllocator::AllocFunc(void *obj, size_t size) {
   MS_EXCEPTION_IF_NULL(allocator);
   auto stream_ptr = allocator->stream();
   auto stream_id = device::ascend::AscendStreamMng::GetInstance().GetStreamId(stream_ptr);
-  MS_EXCEPTION_IF_NULL(allocator->device_context_);
-  MS_EXCEPTION_IF_NULL(allocator->device_context_->device_res_manager_);
-  auto block = allocator->device_context_->device_res_manager_->AllocateMemory(size, stream_id);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager({DeviceTargetType::kAscend, device_id});
+  MS_EXCEPTION_IF_NULL(ascend_res_manager);
+  auto block = ascend_res_manager->AllocateMemory(size, stream_id);
   if (block == nullptr) {
     MS_LOG(EXCEPTION) << "Malloc Mem From Mem Pool failed, size:" << size;
   }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "AclWorkspace", "AclWorkspace", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "AclWorkspace", size, block,
-                                                 device::tracker::MemType::kWorkSpace);
+                                                 memory::mem_pool::MemType::kWorkSpace);
   return block;
 }
 
@@ -48,11 +53,12 @@ void *AclAllocator::AllocAdviseFunc(void *obj, size_t size, void *addr) {
 
 void AclAllocator::FreeFunc(void *obj, void *block) {
   MS_EXCEPTION_IF_NULL(obj);
-  auto allocator = static_cast<AclAllocator *>(obj);
-  MS_EXCEPTION_IF_NULL(allocator);
-  MS_EXCEPTION_IF_NULL(allocator->device_context_);
-  MS_EXCEPTION_IF_NULL(allocator->device_context_->device_res_manager_);
-  allocator->device_context_->device_res_manager_->FreeMemory(block);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager({DeviceTargetType::kAscend, device_id});
+  MS_EXCEPTION_IF_NULL(ascend_res_manager);
+  ascend_res_manager->FreeMemory(block);
 }
 
 void *AclAllocator::GetAddrFromBlock(void *block) {
@@ -96,6 +102,15 @@ void AclAllocatorRegister::RegisterAllocator(void *stream) {
   if (is_disable_register) {
     return;
   }
+
+  // Parallel dispatch kernel need multi streams and multi threads, the allocator_map_ may experience read-write
+  // conflicts, and adding locks can impact execution performance. In scenarios requiring ultimate performance for
+  // parallel dispatch, it is necessary to disable the external allocator capability.
+  static bool enable_parallel_dispatch_kernel = runtime::RuntimeConf::GetInstance()->IsKernelLaunchGroupConfigured();
+  if (enable_parallel_dispatch_kernel) {
+    return;
+  }
+
   if (allocator_map_.find(stream) == allocator_map_.end()) {
     const auto &allocator_obj = NewAclAllocator(stream);
     (void)CALL_ASCEND_API(aclrtAllocatorRegister, stream, allocator_obj->allocator_desc());

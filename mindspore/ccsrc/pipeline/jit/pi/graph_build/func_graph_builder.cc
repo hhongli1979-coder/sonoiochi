@@ -33,7 +33,7 @@
 #include "ir/tensor.h"
 #include "ir/anf.h"
 #include "frontend/operator/composite/unpack_call.h"
-#include "pipeline/pynative/op_function/auto_generate/functional_map.h"
+#include "frontend/operator/composite/auto_generate/functional_map.h"
 #include "include/common/utils/tensor_py.h"
 #include "pipeline/jit/pi/graph_build/build_graph_utils.h"
 
@@ -1025,7 +1025,7 @@ AbstractBasePtr FuncGraphBuilder::GetAbstractOf(const AnfNodePtr &node) {
 }
 
 std::pair<AbstractBasePtr, bool> FuncGraphBuilder::DoInferAndCheck(const ValuePtr &callable_value,
-                                                                   const vector<AbstractBasePtr> &input_abs_list) {
+                                                                   const std::vector<AbstractBasePtr> &input_abs_list) {
   const auto &res = EvalValue(callable_value, input_abs_list);
   auto abs = res.first;
   if (abs == nullptr) {
@@ -1540,6 +1540,7 @@ void FuncGraphBuilder::AddPrevBuilder(const FuncGraphBuilderPtr &builder) { prev
 
 bool FuncGraphBuilder::ValidateCallableObject(const py::object &obj) {
   if (obj.ptr() == nullptr) {
+    MS_LOG(INFO) << "The callable object is null";
     return false;
   }
   // Check if object is invalid method for CellList/CellDict, which should not be converted to graph.

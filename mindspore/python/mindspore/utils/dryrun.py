@@ -84,7 +84,8 @@ def set_simulation():
     StubTensor.flush_from_cache = obj.inject(StubTensor.flush_from_cache)
     Tensor.__str__ = no_inject_traceback_for_print
     StubTensor.__str__ = no_inject_traceback_for_print
-
+    Tensor.tolist = obj.inject(Tensor.tolist)
+    Tensor.__int__ = obj.inject(Tensor.__int__)
 
 def mock(mock_val, *args):
     """

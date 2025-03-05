@@ -1080,9 +1080,9 @@ def inplace_update(x, v, indices):
         v (Tensor): A tensor with the same type as `x` and the same dimension size as `x` except
             the first dimension, which must be the same as the size of `indices`.
         indices (Union[int, tuple[int], Tensor]): Determines which rows of `x` to update with `v`,
-            should be several int. It is an int or tuple or tensor with one dimension,
-            whose value is in [-x.shape[0], x.shape[0]).
-            If it is a tuple or Tensor, the size of 'indices' should be the same as the first dimension of 'v'.
+            should be several int. It is an int or tuple or tensor with one dimension.
+            When it is a tuple or Tensor, the size is the same as the first dimension of `v`.
+            Takes values in the range [-N, N), where N is the size of the first dimension of `x`.
 
     Returns:
         Tensor, with the same type and shape as the input `x`.
@@ -5244,7 +5244,7 @@ def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): matrix to be added, the shape must be broadcastable with mat1 @ mat2.
+        input (Tensor): matrix to be added, the shape must be broadcastable with :math:`mat1 @ mat2`.
         mat1 (Tensor): the first matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
         mat2 (Tensor): the second matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
 
@@ -5253,7 +5253,7 @@ def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
         alpha (Union[float, int], optional): multiplier for :math:`mat1 @ mat2`. Default: ``1`` .
 
     Returns:
-        Tensor, with the same dtype as `input` and the same shape as mat1 @ mat2.
+        Tensor, with the same dtype as `input` and the same shape as :math:`mat1 @ mat2`.
 
     Raises:
         TypeError: If the type of `input`, `mat1` or `mat2` is not Tensor.
@@ -10234,7 +10234,7 @@ def iou(anchor_boxes, gt_boxes, mode='iou'):
         gt_boxes (Tensor): Ground truth boxes, tensor of shape :math:`(M, 4)` . :math:`M` indicates the number
             of ground truth boxes, and the value :math:`4` refers to four boundary coordinates of the truth
             area "x0", "y0", "x1", and "y1". Data type must be either float16, float32 or float64.
-        mode (string): The mode is used to specify the calculation method,
+        mode (str): The mode is used to specify the calculation method,
             now supporting 'iou' (intersection over union) or 'iof' (intersection over foreground) mode.
             Default: ``'iou'`` .
 

@@ -735,6 +735,7 @@ class SoftMarginLoss(LossBase):
         - **logits** (Tensor) - Predict data. Data type must be float16, float32,
           bfloat16 (Atlas training series products are not supported).
         - **labels** (Tensor) - Ground truth data, with the same shape as `logits`.
+          In GE mode, the data type should be the same as `logits`.
 
     Outputs:
         Tensor or Scalar, if `reduction` is ``"none"``, its shape is the same as `logits`.
@@ -1060,7 +1061,7 @@ class MultiClassDiceLoss(LossBase):
                 dice_loss = self.binarydiceloss(logits[:, i], label[:, i])
                 if self.weights is not None:
                     _check_weights(self.weights.shape[0], label.shape[1], self.cls_name)
-                    dice_loss *= self.weights[i]
+                    dice_loss = dice_loss * self.weights[i]
                 total_loss += dice_loss
 
         return total_loss / label.shape[1]

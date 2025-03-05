@@ -1001,7 +1001,8 @@ def set_auto_parallel_context(**kwargs):
                        equal to full_batch=True. For execution mode is 'GRAPH_MODE' and dataset load into net by model
                        parallel strategy likes ds_stra ((1, 8), (1, 8)), it requires using
                        set_auto_parallel_context(dataset_strategy=ds_stra). The dataset sharding strategy is not
-                       affected by the currently configured parallel mode.
+                       affected by the currently configured parallel mode. parallel strategy also supports tuple of
+                       Layout.
         enable_parallel_optimizer (bool): This is a developing feature, which shards the weight update computation for
                        data parallel training in the benefit of time and memory saving. Currently, auto and semi auto
                        parallel mode support all optimizers in both Ascend and GPU. Data parallel mode only supports
@@ -1025,7 +1026,8 @@ def set_auto_parallel_context(**kwargs):
 
                         - pipeline_interleave(bool): Indicates whether to enable the interleaved execution mode.
                         - pipeline_scheduler(str): Indicates the scheduling mode for pipeline parallelism. Only support
-                          ``gpipe/1f1b/seqpipe``.
+                          ``gpipe/1f1b/seqpipe/seqvpp/seqsmartvpp``. When applying seqsmartvpp, the pipeline parallel
+                          must be an even number.
         parallel_optimizer_config (dict): A dict contains the keys and values for setting the parallel optimizer
                         configure. The configure provides more detailed behavior control about parallel training
                         when parallel optimizer is enabled. The configure will be effective when we use
@@ -1043,7 +1045,8 @@ def set_auto_parallel_context(**kwargs):
 
                         - parallel_optimizer_threshold(int): Set the threshold of parallel optimizer. When parallel
                           optimizer is enabled, parameters with size smaller than this threshold will not be sharded
-                          across the devices. Parameter size = shape[0] \* ... \* shape[n] \* size(dtype). Non-negative.
+                          across the devices. Parameter size is calculated as:
+                          shape[0] \* ... \* shape[n] \* size(dtype). Non-negative.
                           Unit: KB. Default: ``64`` .
 
                         - optimizer_weight_shard_size(int): Set the optimizer weight shard group size, if you want to
@@ -2117,7 +2120,7 @@ def set_ps_context(**kwargs):
         enable_ps (bool): Whether to enable parameter server training mode.
                           Only after enable_ps is set True, the environment variables will be effective.
                           Default: ``False`` .
-        config_file_path (string): Configuration file path used by recovery, parameter server training mode only
+        config_file_path (str): Configuration file path used by recovery, parameter server training mode only
                                    supports Server disaster recovery currently. Default: ``''`` .
         scheduler_manage_port (int): Scheduler manage port used to scale out/in. Default: ``11202`` .
         enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: ``False`` .
@@ -2142,7 +2145,7 @@ def get_ps_context(attr_key):
         attr_key (str): The key of the attribute:
 
             - enable_ps (bool): Whether to enable parameter server training mode. Default: ``False`` .
-            - config_file_path (string): Configuration file path used by recovery, parameter server training mode only
+            - config_file_path (str): Configuration file path used by recovery, parameter server training mode only
               supports Server disaster recovery currently. Default: ``''`` .
             - scheduler_manage_port (int): Scheduler manage port used to scale out/in. Default: ``11202`` .
             - enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: ``False`` .

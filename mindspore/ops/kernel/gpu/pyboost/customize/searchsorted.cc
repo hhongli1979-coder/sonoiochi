@@ -17,8 +17,8 @@
 #include "kernel/gpu/pyboost/customize/searchsorted.h"
 #include <memory>
 #include <utility>
-#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "plugin/res_manager/gpu/device/gpu_device_manager.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 #include "mindspore/ccsrc/pyboost/customize/searchsorted.h"
 
 namespace mindspore {
