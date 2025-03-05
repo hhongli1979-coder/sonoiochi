@@ -77,6 +77,16 @@ auto GetKernelTuple(const std::vector<Ts> &... vecs) {
   return result;
 }
 
+inline void AclnnSplitString(const std::string &str, char delim, std::set<std::string> *output_list) {
+  std::stringstream ss(str);
+  std::string item;
+  while (std::getline(ss, item, delim)) {
+    if (!item.empty()) {
+      output_list->emplace(item);
+    }
+  }
+}
+
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_OPS_KERNEL_ASCEND_OPAPI_ACLNN_KERNEL_UTILS_H

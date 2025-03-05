@@ -87,7 +87,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   }                                                                                                                  \
                                                                                                                      \
   template <typename... Args>                                                                                        \
-  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor##FUNC_NAME(const Args &... args) {                   \
+  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor##FUNC_NAME(const Args &...args) {                    \
     auto iter = hash_map_.find(hash_id_##FUNC_NAME##_);                                                              \
     if (capacity_ == 0 || hash_id_##FUNC_NAME##_ == 0 || iter == hash_map_.end()) {                                  \
       aclOpExecutor *executor;                                                                                       \
@@ -103,7 +103,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   }                                                                                                                  \
                                                                                                                      \
   template <typename... Args>                                                                                        \
-  void RunOp##FUNC_NAME(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {      \
+  void RunOp##FUNC_NAME(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &...args) {       \
     auto [executor, release_func] = GetExecutor##FUNC_NAME(args...);                                                 \
     const auto &iter = ops_workspace_size_map_.find(#FUNC_NAME);                                                     \
     if (iter == ops_workspace_size_map_.end()) {                                                                     \
@@ -126,7 +126,22 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
 
 #define DEFINE_GET_WORKSPACE_FOR_RESIZE()                                                                       \
   template <typename... Args>                                                                                   \
-  void GetWorkspaceForResize(const Args &... args) {                                                            \
+  void GetWorkspaceForResize(const Args &...args) {                                                             \
+    if (common::GetEnv("MS_SKIP_ACLNN_RESIZE") == "1") {                                                        \
+      MS_LOG(ERROR) << "Aclnn skip resize " << kernel_name_;                                                    \
+      return;                                                                                                   \
+    }                                                                                                           \
+    hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                    \
+    std::set<std::string> aclnn_skip_resize_list;                                                               \
+    auto env = common::GetEnv("MS_ACLNN_SKIP_RESIZE_LIST");                                                     \
+    if (!env.empty()) {                                                                                         \
+      AclnnSplitString(env, ',', &aclnn_skip_resize_list);                                                      \
+    }                                                                                                           \
+    if (aclnn_skip_resize_list.find(kernel_name_) != aclnn_skip_resize_list.end()) {                            \
+      MS_LOG(DEBUG) << "Aclnn skip resize " << kernel_name_;                                                    \
+      return;                                                                                                   \
+    }                                                                                                           \
+    MS_LOG(DEBUG) << "Aclnn not skip resize " << kernel_name_;                                                  \
     hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                    \
     size_t cur_workspace = 0;                                                                                   \
     auto iter = hash_map_.find(hash_id_);                                                                       \
@@ -160,7 +175,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   }                                                                                                             \
                                                                                                                 \
   template <typename... Args>                                                                                   \
-  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor(const Args &... args) {                         \
+  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor(const Args &...args) {                          \
     auto iter = hash_map_.find(hash_id_);                                                                       \
     if (capacity_ == 0 || hash_id_ == 0 || iter == hash_map_.end()) {                                           \
       aclOpExecutor *executor;                                                                                  \
@@ -176,7 +191,11 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   }                                                                                                             \
                                                                                                                 \
   template <typename... Args>                                                                                   \
-  void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {            \
+  void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &...args) {             \
+    if (common::GetEnv("MS_SKIP_ACLNN_LAUNCH") == "1") {                                                        \
+      MS_LOG(ERROR) << "Aclnn skip launch " << kernel_name_;                                                    \
+      return;                                                                                                   \
+    }                                                                                                           \
     auto [executor, release_func] = GetExecutor(args...);                                                       \
     if (workspace_size_list_.empty()) {                                                                         \
       RUN_OP_API_ASYNC(op_type_, nullptr, 0, executor, stream_ptr, release_func);                               \
@@ -195,7 +214,7 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   }                                                                                                             \
                                                                                                                 \
   template <typename... Args>                                                                                   \
-  void RunOpSync(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {        \
+  void RunOpSync(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &...args) {         \
     aclOpExecutor *executor = executor_;                                                                        \
     if (executor == nullptr) {                                                                                  \
       std::tie(executor, std::ignore) = GetExecutor(args...);                                                   \
@@ -311,33 +330,33 @@ class AclnnKernelMod : public KernelMod {
 using AclnnKernelModPtr = std::shared_ptr<AclnnKernelMod>;
 using AclnnKernelModPtrList = std::vector<AclnnKernelModPtr>;
 
-#define REGISTER_ACLNN_CLASS(TYPE)                                                                                    \
-  template <size_t N>                                                                                                 \
-  class Aclnn##TYPE##KernelMod : public AclnnKernelMod {                                                              \
-   public:                                                                                                            \
-    explicit Aclnn##TYPE##KernelMod(std::string &&op_type) : AclnnKernelMod(std::move(op_type)) {}                    \
-    ~Aclnn##TYPE##KernelMod() = default;                                                                              \
-    void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,                                                  \
-                          const std::vector<KernelTensor *> &outputs) override {                                      \
-      const auto &res_tuple = GetKernelTuple<N>(inputs, outputs);                                                     \
-      std::apply([this](const auto &... args) { GetWorkspaceForResize(args...); }, res_tuple);                        \
-    }                                                                                                                 \
-    bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,              \
-                const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {                              \
-      CallRun(stream_ptr, workspace, inputs, outputs);                                                                \
-      return true;                                                                                                    \
-    }                                                                                                                 \
-                                                                                                                      \
-   private:                                                                                                           \
-    template <typename... Ts>                                                                                         \
-    void CallRun(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const std::vector<Ts> &... vecs) {   \
-      const auto &res_tuple = GetKernelTuple<N>(vecs...);                                                             \
-      std::apply(                                                                                                     \
-        [this, stream_ptr, &workspace](const auto &... args) { return this->RunOp(stream_ptr, workspace, args...); }, \
-        res_tuple);                                                                                                   \
-    }                                                                                                                 \
-                                                                                                                      \
-    DEFINE_GET_WORKSPACE_FOR_RESIZE()                                                                                 \
+#define REGISTER_ACLNN_CLASS(TYPE)                                                                                   \
+  template <size_t N>                                                                                                \
+  class Aclnn##TYPE##KernelMod : public AclnnKernelMod {                                                             \
+   public:                                                                                                           \
+    explicit Aclnn##TYPE##KernelMod(std::string &&op_type) : AclnnKernelMod(std::move(op_type)) {}                   \
+    ~Aclnn##TYPE##KernelMod() = default;                                                                             \
+    void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,                                                 \
+                          const std::vector<KernelTensor *> &outputs) override {                                     \
+      const auto &res_tuple = GetKernelTuple<N>(inputs, outputs);                                                    \
+      std::apply([this](const auto &...args) { GetWorkspaceForResize(args...); }, res_tuple);                        \
+    }                                                                                                                \
+    bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,             \
+                const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {                             \
+      CallRun(stream_ptr, workspace, inputs, outputs);                                                               \
+      return true;                                                                                                   \
+    }                                                                                                                \
+                                                                                                                     \
+   private:                                                                                                          \
+    template <typename... Ts>                                                                                        \
+    void CallRun(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const std::vector<Ts> &...vecs) {   \
+      const auto &res_tuple = GetKernelTuple<N>(vecs...);                                                            \
+      std::apply(                                                                                                    \
+        [this, stream_ptr, &workspace](const auto &...args) { return this->RunOp(stream_ptr, workspace, args...); }, \
+        res_tuple);                                                                                                  \
+    }                                                                                                                \
+                                                                                                                     \
+    DEFINE_GET_WORKSPACE_FOR_RESIZE()                                                                                \
   };
 
 #define MS_ACLNN_KERNEL_FACTORY_REG(NAME, DERIVE_CLASS) MS_KERNEL_FACTORY_REG(AclnnKernelMod, NAME, DERIVE_CLASS)
