@@ -16,11 +16,28 @@
 
 #include "utils/ms_exception.h"
 #include <string>
+#include "utils/ms_context.h"
 namespace mindspore {
 namespace {
 constexpr char kStrUceTimeBegin[] = "time us=";
 constexpr size_t kStrUceTimeBeginLen = sizeof(kStrUceTimeBegin) - 1;
 constexpr char kStrUceTimeEnd[] = ".[FUNC:ProcHBMRas]";
+
+void CheckUceAndArfSupport(bool is_arf) {
+  constexpr auto kAttrJitLevelO2 = "O2";
+  auto feature_name = (is_arf ? "ARF" : "UCE");
+  auto ctx = MsContext::GetInstance();
+  if (ctx->ascend_soc_version() == kAscendVersion910) {
+    MS_LOG(EXCEPTION) << "Platform " << ctx->ascend_soc_version() << " does not support " << feature_name
+                      << " feature.";
+  }
+  if (ctx->GetJitLevel() == kAttrJitLevelO2) {
+    MS_LOG(EXCEPTION) << "GE(jit_level=O2) mode does not support " << feature_name << " feature.";
+  }
+  if (ctx->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    MS_LOG(EXCEPTION) << "PyNative mode does not support " << feature_name << " feature.";
+  }
+}
 }  // namespace
 
 MsException &MsException::Instance() {
@@ -115,11 +132,22 @@ bool UCEException::IsEnableUCE() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
     constexpr std::string_view optUCE = "UCE:1";
     if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos)) {
+      CheckUceAndArfSupport(false);
       MS_LOG(WARNING) << "UCE enabled.";
       return true;
     }
     return false;
   }();
   return is_enable_uce;
+}
+
+void UCEException::CheckUceARFEnv() {
+  const auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
+  constexpr std::string_view optARF = "ARF:1";
+  if (!tftEnv.empty() && (tftEnv.find(optARF) != std::string::npos)) {
+    CheckUceAndArfSupport(true);
+    arf_env_ = true;
+    MS_LOG(WARNING) << "ARF enabled.";
+  }
 }
 }  // namespace mindspore
