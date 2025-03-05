@@ -21,6 +21,9 @@
 #include <vector>
 #include <functional>
 #include <string>
+
+#include "pybind11/pybind11.h"
+
 #include "ir/tensor_py_wrapperbase.h"
 #include "include/common/visible.h"
 

@@ -19,11 +19,6 @@
 
 #include <memory>
 
-#include "ir/base_tensor.h"
-#include "pybind11/pybind11.h"
-
-namespace py = pybind11;
-
 namespace mindspore {
 namespace tensor {
 // TensorPyWrapperBase: An abstract class
