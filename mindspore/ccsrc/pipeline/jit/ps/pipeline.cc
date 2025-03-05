@@ -2025,7 +2025,7 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
     MS_EXCEPTION_IF_NULL(param_cast);
     auto iter = params_value.find(param_cast->name());
     if (iter != params_value.end()) {
-      auto value_ptr = ConvertToTensorPyOld(iter->second);
+      auto value_ptr = tensor::ConvertToTensorPyOld(iter->second);
       param_cast->set_default_param(value_ptr);
     }
   }
