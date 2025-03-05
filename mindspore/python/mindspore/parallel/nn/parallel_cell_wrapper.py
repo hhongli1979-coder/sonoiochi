@@ -134,7 +134,7 @@ class Pipeline(PipelineCell):
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
-        >>> net = Pipeline(net, 4)
+        >>> net = Pipeline(net, 4, stage_config={"_backbone.cell1": 0, "_backbone.cell2": 1})
     """
 
 class MicroBatchInterleaved(Cell):
