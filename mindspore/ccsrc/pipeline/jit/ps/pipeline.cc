@@ -2013,7 +2013,7 @@ void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
 }
 
 void GraphExecutorPy::UpdataParamNodeDefaultInput(
-  const std::string &phase, const std::unordered_map<std::string, tensor::TensorPyPtr> &params_value) {
+  const std::string &phase, const std::unordered_map<std::string, py::object> &params_value) {
   FuncGraphPtr func_graph = info_[phase]->resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(DEBUG) << "UpdataParamNodeDefaultInput for func graph(" << func_graph->ToString() << ") phase(" << phase
@@ -2025,7 +2025,7 @@ void GraphExecutorPy::UpdataParamNodeDefaultInput(
     MS_EXCEPTION_IF_NULL(param_cast);
     auto iter = params_value.find(param_cast->name());
     if (iter != params_value.end()) {
-      auto value_ptr = iter->second;
+      auto value_ptr = ConvertToTensorPyOld(iter->second);
       param_cast->set_default_param(value_ptr);
     }
   }

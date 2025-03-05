@@ -165,7 +165,7 @@ class FRONTEND_EXPORT GraphExecutorPy : public ExecutorPy {
                    char *key = nullptr);
   py::bytes GetRandomStatus(const std::string &phase) const;
   void UpdataParamNodeDefaultInput(const std::string &phase,
-                                   const std::unordered_map<std::string, tensor::TensorPyPtr> &params_value);
+                                   const std::unordered_map<std::string, py::object> &params_value);
   void PyExePath(const py::object &py_exe_path) const;
   void KernelBuildServerDir(const py::object &kernel_build_server_dir) const;
   py::dict GetParameterLayout(const std::string &phase);
