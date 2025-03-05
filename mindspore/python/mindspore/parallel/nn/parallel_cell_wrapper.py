@@ -23,7 +23,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.nn.cell import Cell
 
-__all__ = ['PipelineCell', 'GradAccumulationCell', 'MicroBatchInterleaved']
+__all__ = ['Pipeline', 'GradAccumulationCell', 'MicroBatchInterleaved']
 
 
 @_primexpr
@@ -68,7 +68,7 @@ class _MicroBatch(Cell):
         return micro_inputs
 
 
-class PipelineCell(Cell):
+class Pipeline(Cell):
     """
     Slice MiniBatch into finer-grained MicroBatch for use in pipeline-parallel training.
 
@@ -87,22 +87,22 @@ class PipelineCell(Cell):
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
-        >>> net = nn.PipelineCell(net, 4)
+        >>> net = nn.Pipeline(net, 4)
     """
     def __init__(self, network, micro_size, stage_config=None):
-        super(PipelineCell, self).__init__(auto_prefix=False)
+        super(Pipeline, self).__init__(auto_prefix=False)
         self.network = network
         self.micro_inputs = nn.CellList()
         self.micro_size = micro_size
         self.add_list = []
         if not isinstance(network, Cell):
-            raise TypeError("For 'PipelineCell', the argument 'network' must cell type, "
+            raise TypeError("For 'Pipeline', the argument 'network' must cell type, "
                             "but got the type : {}.".format(type(network)))
         if not isinstance(micro_size, int):
-            raise TypeError("For 'PipelineCell', the argument 'micro_size' must be integer, "
+            raise TypeError("For 'Pipeline', the argument 'micro_size' must be integer, "
                             "but got the type : {}.".format(type(micro_size)))
         if micro_size <= 0:
-            raise ValueError("For 'PipelineCell', the argument 'micro_size' must be large than 0, "
+            raise ValueError("For 'Pipeline', the argument 'micro_size' must be large than 0, "
                              "but got {}.".format(micro_size))
         for i in range(micro_size):
             micro_input = _MicroBatch(micro_size)
@@ -143,7 +143,7 @@ class PipelineCell(Cell):
                 print("cell name available:")
                 for cell_name, cell in self.network.cells_and_names():
                     print(cell_name)
-                raise KeyError("For 'PipelineCell', the argument 'stage_config' : {} is not "
+                raise KeyError("For 'Pipeline', the argument 'stage_config' : {} is not "
                                "found in 'network' : {}".format(config_dict, network))
 
     def construct(self, *inputs):

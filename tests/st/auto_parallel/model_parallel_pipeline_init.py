@@ -29,7 +29,7 @@ from mindspore.train import Model, CheckpointConfig, ModelCheckpoint, load_check
 from mindspore.communication.management import init, get_rank, get_group_size
 from mindspore.parallel.auto_parallel import AutoParallel
 from mindspore.nn.utils import no_init_parameters
-from mindspore.nn import PipelineCell
+from mindspore.nn import Pipeline
 from mindspore.common import set_seed
 from mindspore.context import ParallelMode
 from .model_parallel_lazy_init import FakeData, FakeDataInitMode
@@ -195,9 +195,9 @@ def create_train_model(network, parallel_config):
     net_optim = nn.Momentum(network.trainable_params(), learning_rate=0.01, momentum=0.9)
     network = nn.WithLossCell(network, loss_fn)
     if parallel_config.get("stage_config", None) is not None:
-        network = PipelineCell(network, 4, stage_config=parallel_config["stage_config"])
+        network = Pipeline(network, 4, stage_config=parallel_config["stage_config"])
     else:
-        network = PipelineCell(network, 4)
+        network = Pipeline(network, 4)
     network = set_parallel_mode(network, parallel_config)
     model = Model(network, optimizer=net_optim)
     return model
@@ -351,8 +351,8 @@ def autoparallel_functional_programming_pp(strategy):
     loss_fn = nn.SoftmaxCrossEntropyWithLogits(sparse=False)
     optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     pp_net = WithLossCell(net, loss_fn)
-    pp_net = PipelineCell(pp_net, micro_size=2,
-                          stage_config={"_backbone.cell1": 0, "_backbone.cell2": 1, "_loss_fn": 1})
+    pp_net = Pipeline(pp_net, micro_size=2,
+                      stage_config={"_backbone.cell1": 0, "_backbone.cell2": 1, "_loss_fn": 1})
     pp_net = _TrainGradAccuStepCell(pp_net, optimizer).set_train()
 
     parallel_net = AutoParallel(pp_net, parallel_mode="semi_auto")
@@ -372,6 +372,7 @@ def autoparallel_functional_programming_pp(strategy):
 def context_functional_programming(strategy):
     dataset = FakeData(size=64, batch_size=8, image_size=(4, 4), num_classes=16,
                        fakedata_mode=FakeDataInitMode.UniqueInit)
+<<<<<<< Updated upstream
     ir_path = "model_parallel_functional_programming_ir/context_ir_" + str(strategy)
     context.set_context(mode=ms.GRAPH_MODE, device_target='Ascend', save_graphs=True, save_graphs_path=ir_path)
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL)
@@ -393,6 +394,20 @@ def context_functional_programming(strategy):
         loss_value, grads = grad_fn(inputs, targets)
         optimizer(grads)
         return loss_value
+=======
+    ir_path = "model_parallel_functional_programming_ir/parallel_ir_" + str(strategy)
+    context.set_context(mode=ms.GRAPH_MODE, device_target='Ascend', save_graphs=True,
+                        save_graphs_path=ir_path)
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, pipeline_stages=2)
+    # no init
+    net = ParallelPPNetworkFinal(strategy=strategy)
+    optimizer = nn.Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
+    loss_fn = nn.MSELoss(reduction='mean')
+    pp_net = WithLossCell(net, loss_fn)
+    pp_net = Pipeline(pp_net, micro_size=2,
+                      stage_config={"_backbone.cell1": 0, "_backbone.cell2": 1, "_loss_fn": 1})
+    pp_net = _TrainGradAccuStepCell(pp_net, optimizer).set_train()
+>>>>>>> Stashed changes
 
     iter_ = 0
     for input_x, label in dataset:

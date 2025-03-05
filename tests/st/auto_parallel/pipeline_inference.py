@@ -3,7 +3,7 @@ import mindspore
 import mindspore.communication.management as D
 from mindspore import lazy_inline, context, nn, Tensor, Parameter
 from mindspore.ops import operations as P
-from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_parameters
+from mindspore.parallel import sync_pipeline_shared_parameters
 
 context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
 pipeline_stages = 4
@@ -284,6 +284,36 @@ def test_pipeline_inference_single_output():
     expect = [np.ones(shape, np.float32) * pow(8, 5), np.ones(shape, np.float32) * pow(8, 5)]
     is_last_stage = get_stage_id() == pipeline_stages - 1
     assert np.allclose(ret.asnumpy(), expect[is_last_stage])
+
+
+def test_pipeline_inference_shared_params():
+    """
+    Feature: Pipeline parallel inference
+    Description: Shared parameters synchronize
+    Expectation: success
+    """
+    D.init()
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", full_batch=True,
+                                      pipeline_stages=pipeline_stages, pipeline_result_broadcast=True)
+    net = Net()
+
+    if get_stage_id() == pipeline_stages - 1:
+        shape, dtype = net.word_embedding.w.shape, net.word_embedding.w.dtype
+        net.word_embedding.w.set_data(Tensor(np.zeros(shape), dtype))
+
+    net = PipelineCellInference(net, micro_batch_num=1)
+    net.set_train(False)
+    shape = (8, 8)
+    x = Tensor(np.ones(shape), mindspore.float32)
+    # compile and synchronize
+    net.compile(x)
+    sync_pipeline_shared_parameters(net)
+
+    ret = net(x)
+    print(ret)
+    expect = [np.ones(shape, np.float32) * pow(8, 5), np.ones(shape, np.float32) * pow(8, 4) * 2]
+    assert np.allclose(ret[0].asnumpy(), expect[0])
+    assert np.allclose(ret[1].asnumpy(), expect[1])
 
 
 def test_pipeline_inference_shared_params():

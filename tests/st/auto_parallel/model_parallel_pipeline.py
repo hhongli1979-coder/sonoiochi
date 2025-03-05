@@ -30,7 +30,7 @@ from mindspore.context import ParallelMode
 from mindspore.parallel.auto_parallel import AutoParallel
 from mindspore.nn.utils import no_init_parameters
 from mindspore.common.initializer import initializer, HeUniform
-from mindspore.nn import PipelineCell
+from mindspore.nn import Pipeline
 from .model_parallel import FakeData, FakeDataInitMode
 
 context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
@@ -168,8 +168,12 @@ def test_parallel_mp_compare_context_autoparallel_pipeline_config():
     loss_fn = nn.MSELoss(reduction='mean')
     loss_monitor = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(context_ckpt_path)
+<<<<<<< Updated upstream
     net_with_loss = PipelineCell(nn.WithLossCell(context_net, loss_fn), micro_size=4)
 
+=======
+    net_with_loss = Pipeline(nn.WithLossCell(context_net, loss_fn), micro_size=4)
+>>>>>>> Stashed changes
     # train WithLossCell
     model = Model(network=net_with_loss, optimizer=optimizer)
     model.train(epoch=2, train_dataset=context_dataset, dataset_sink_mode=False, callbacks=[loss_monitor])
@@ -191,9 +195,9 @@ def test_parallel_mp_compare_context_autoparallel_pipeline_config():
     loss_fn = nn.MSELoss(reduction='mean')
 
     clean_all_ckpt_files(parallel_ckpt_path)
-    pp_net_with_loss = PipelineCell(nn.WithLossCell(net_tmp, loss_fn), micro_size=4,
-                                    stage_config={"_backbone.cell1": 0,
-                                                  "_backbone.cell2": 1})
+    pp_net_with_loss = Pipeline(nn.WithLossCell(net_tmp, loss_fn), micro_size=4,
+                                stage_config={"_backbone.cell1": 0,
+                                              "_backbone.cell2": 1})
     pp_net = AutoParallel(pp_net_with_loss, parallel_mode="semi_auto")
     pp_net.full_batch = True
     pp_net.pipeline(pipeline_stages=2, pipeline_scheduler="1f1b")
@@ -237,7 +241,7 @@ def test_parallel_mp_compare_context_auto_pp_config_lazy_init():
     loss_fn = nn.MSELoss(reduction='mean')
     loss_monitor = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(context_ckpt_path)
-    net_with_loss = PipelineCell(nn.WithLossCell(context_net, loss_fn), micro_size=4)
+    net_with_loss = Pipeline(nn.WithLossCell(context_net, loss_fn), micro_size=4)
     # train WithLossCell
     model = Model(network=net_with_loss, optimizer=optimizer)
     model.train(epoch=2, train_dataset=context_dataset, dataset_sink_mode=False, callbacks=[loss_monitor])
@@ -259,9 +263,9 @@ def test_parallel_mp_compare_context_auto_pp_config_lazy_init():
     loss_fn = nn.MSELoss(reduction='mean')
 
     clean_all_ckpt_files(parallel_ckpt_path)
-    pp_net_with_loss = PipelineCell(nn.WithLossCell(net_tmp, loss_fn), micro_size=4,
-                                    stage_config={"_backbone.cell1": 0,
-                                                  "_backbone.cell2": 1})
+    pp_net_with_loss = Pipeline(nn.WithLossCell(net_tmp, loss_fn), micro_size=4,
+                                stage_config={"_backbone.cell1": 0,
+                                              "_backbone.cell2": 1})
     pp_net = AutoParallel(pp_net_with_loss, parallel_mode="semi_auto")
     pp_net.full_batch = True
     pp_net.pipeline(pipeline_stages=2, pipeline_scheduler="1f1b")
@@ -306,7 +310,7 @@ def test_parallel_mp_compare_context_auto_pp_config_lazy_init_dp():
     loss_fn = nn.MSELoss(reduction='mean')
     loss_monitor = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(context_ckpt_path)
-    net_with_loss = PipelineCell(nn.WithLossCell(context_net, loss_fn), micro_size=4)
+    net_with_loss = Pipeline(nn.WithLossCell(context_net, loss_fn), micro_size=4)
     # train WithLossCell
     model = Model(network=net_with_loss, optimizer=optimizer)
     model.train(epoch=2, train_dataset=context_dataset, dataset_sink_mode=False, callbacks=[loss_monitor])
@@ -328,9 +332,9 @@ def test_parallel_mp_compare_context_auto_pp_config_lazy_init_dp():
     loss_fn = nn.MSELoss(reduction='mean')
 
     clean_all_ckpt_files(parallel_ckpt_path)
-    pp_net_with_loss = PipelineCell(nn.WithLossCell(net_tmp, loss_fn), micro_size=4,
-                                    stage_config={"_backbone.cell1": 0,
-                                                  "_backbone.cell2": 1})
+    pp_net_with_loss = Pipeline(nn.WithLossCell(net_tmp, loss_fn), micro_size=4,
+                                stage_config={"_backbone.cell1": 0,
+                                              "_backbone.cell2": 1})
     pp_net = AutoParallel(pp_net_with_loss, parallel_mode="semi_auto")
     pp_net.full_batch = True
     pp_net.pipeline(pipeline_stages=2, pipeline_scheduler="1f1b")
@@ -376,7 +380,7 @@ def test_parallel_mp_compare_context_autoparallel_pipeline_config_with_lazy_init
     loss_monitor = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(context_ckpt_path)
     # loss with lazy inline
-    net_with_loss = PipelineCell(LazyLossCell(context_net, loss_fn), micro_size=4)
+    net_with_loss = Pipeline(LazyLossCell(context_net, loss_fn), micro_size=4)
     # train WithLossCell
     model = Model(network=net_with_loss, optimizer=optimizer)
     model.train(epoch=2, train_dataset=context_dataset, dataset_sink_mode=False, callbacks=[loss_monitor])
@@ -399,9 +403,9 @@ def test_parallel_mp_compare_context_autoparallel_pipeline_config_with_lazy_init
     loss_fn = nn.MSELoss(reduction='mean')
 
     clean_all_ckpt_files(parallel_ckpt_path)
-    pp_net_with_loss = PipelineCell(nn.WithLossCell(net_tmp, loss_fn), micro_size=4,
-                                    stage_config={"_backbone.cell1": 0,
-                                                  "_backbone.cell2": 1})
+    pp_net_with_loss = Pipeline(nn.WithLossCell(net_tmp, loss_fn), micro_size=4,
+                                stage_config={"_backbone.cell1": 0,
+                                              "_backbone.cell2": 1})
     pp_net = AutoParallel(pp_net_with_loss, parallel_mode="semi_auto")
     pp_net.full_batch = True
     pp_net.pipeline(pipeline_stages=2, pipeline_scheduler="1f1b")
@@ -448,7 +452,7 @@ def test_parallel_mp_compare_context_auto_pp_cfg_lazy_init_inline_sink():
     loss_monitor = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(context_ckpt_path)
     # loss with lazy inline
-    net_with_loss = PipelineCell(LazyLossCell(context_net, loss_fn), micro_size=4)
+    net_with_loss = Pipeline(LazyLossCell(context_net, loss_fn), micro_size=4)
     # train WithLossCell
     model = Model(network=net_with_loss, optimizer=optimizer)
     model.train(epoch=2, train_dataset=context_dataset, dataset_sink_mode=True, sink_size=-1, callbacks=[loss_monitor])
@@ -470,10 +474,10 @@ def test_parallel_mp_compare_context_auto_pp_cfg_lazy_init_inline_sink():
     loss_monitor_pp = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(parallel_ckpt_path)
     # loss with lazy inline & pp config
-    pp_net_with_loss = PipelineCell(LazyLossCell(net_tmp, loss_fn),
-                                    micro_size=4,
-                                    stage_config={"_backbone.cell1": 0,
-                                                  "_backbone.cell2": 1})
+    pp_net_with_loss = Pipeline(LazyLossCell(net_tmp, loss_fn),
+                                micro_size=4,
+                                stage_config={"_backbone.cell1": 0,
+                                              "_backbone.cell2": 1})
     pp_net = AutoParallel(pp_net_with_loss, parallel_mode="semi_auto")
     pp_net.full_batch = True
     pp_net.pipeline(pipeline_stages=2, pipeline_scheduler="1f1b")
