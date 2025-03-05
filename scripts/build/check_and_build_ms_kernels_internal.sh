@@ -35,6 +35,9 @@ if [[ ${internal_file_lines} -eq 3 ]]; then
   echo "[WARNING] 'git lfs install' and retry downloading using 'git lfs pull'."
   return
 fi
+pwd
+sha256sum ${internal_file_name}
+tar --version
 tar --warning=no-unknown-keyword -zxf ${internal_file_name} -C ${file_path}
 if [[ $? -ne 0 ]]; then
   echo "[WARNING] Unzip ms_kernels_internal.tar.gz FAILED!"
@@ -56,6 +59,7 @@ if [[ ${dependency_file_lines} -eq 3 ]]; then
   echo "[WARNING] 'git lfs install' and retry downloading using 'git lfs pull'."
   return
 fi
+sha256sum ${dependency_file_name}
 tar --warning=no-unknown-keyword -zxf ${dependency_file_name} -C ${file_path}
 if [[ $? -ne 0 ]]; then
   echo "[WARNING] Unzip ms_kernels_dependency.tar.gz FAILED!"
