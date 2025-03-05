@@ -23,5 +23,8 @@ namespace mindspore::prim {
 REGISTER_FUNCTION_OP(TestIsInstance);
 REGISTER_FUNCTION_OP(TestIf);
 REGISTER_FUNCTION_OP(TestIfExp, nullptr, TestCustomBprop);
+REGISTER_FUNCTION_OP(TestFor);
+REGISTER_FUNCTION_OP(TestWhile);
+REGISTER_FUNCTION_OP(TestScan);
 }  // namespace mindspore::prim
 #endif  // TESTS_UT_CPP_OPERATOR_META_DSL_UNIT_TEST_API_DEFINE_H_
