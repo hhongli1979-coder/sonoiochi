@@ -97,7 +97,7 @@ bool ExpandJPrim::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr 
     }
   };
   std::vector<bool> is_view_inplace;
-  const bool force_enable_view_inplace = common::GetCompileConfig("GRAD_FOR_VIEW_INPLACE_OP") == "1";
+  const bool force_enable_view_inplace = common::GetCompileConfig("GRAD_FOR_VIEW_INPLACE_OP") == "ON";
   for (auto &j_node : prim_nodes_) {
     const auto &j_node_inp1 = j_node->input(1);
     is_view_inplace.push_back(force_enable_view_inplace || j_node->has_user_data("has_view_inplace_grad"));

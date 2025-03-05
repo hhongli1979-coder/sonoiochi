@@ -1245,8 +1245,8 @@ bool IsViewInplaceNode(const AnfNodePtr &node) {
 }
 
 void SetViewInplaceGradFlag(const ResourcePtr &resource) {
-  if (common::GetCompileConfig("GRAD_FOR_VIEW_INPLACE_OP") == "0") {
-    MS_LOG(DEBUG) << "Disable view+inplace gradient computation";
+  if (common::GetCompileConfig("GRAD_FOR_VIEW_INPLACE_OP") != "AUTO") {
+    MS_LOG(DEBUG) << "Disable view+inplace gradient auto-detect";
     return;
   }
   if (!MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
