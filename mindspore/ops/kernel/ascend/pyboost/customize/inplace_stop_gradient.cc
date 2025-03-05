@@ -29,6 +29,9 @@ void InplaceStopGradientAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     }
     input_tensor->set_need_pipeline_sync(true);
     input_tensor->set_auto_grad_meta_data(nullptr);
+    if (input_tensor->is_parameter() && input_tensor->param_info() != nullptr) {
+      input_tensor->param_info()->set_requires_grad(false);
+    }
   }
   op->set_outputs({input_tensor});
   MS_LOG(DEBUG) << "Inplace StopGradient Ascend end";
