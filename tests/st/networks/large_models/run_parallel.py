@@ -20,7 +20,7 @@ How to run this:
 import argparse
 import os
 import sys
-
+import time
 import numpy as np
 
 from similarity import compare_distance
@@ -63,8 +63,13 @@ def parallel_qwen2_0_5b_predict_mp2():
     config.processor.tokenizer.merges_file = merges_file_path
 
     # init context
+    start_build_congtext = time.time()
     build_context(config)
     build_parallel_config(config)
+    end_build_congtext = time.time()
+    build_context_time = end_build_congtext - start_build_congtext
+    print(f"build_context time: {build_context_time}")
+    assert build_context_time < 12
 
     config.model.model_config.parallel_config = config.parallel_config
     model_config = LlamaConfig(**config.model.model_config)
