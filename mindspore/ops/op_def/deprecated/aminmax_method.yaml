@@ -1,0 +1,16 @@
+#operator aminmax
+aminmax:
+  args:
+    input:
+      dtype: tensor
+    axis:
+      dtype: int
+      default: None
+    keepdims:
+      dtype: bool
+      default: False
+  returns:
+    min_value:
+      dtype: tensor
+    max_value:
+      dtype: tensor

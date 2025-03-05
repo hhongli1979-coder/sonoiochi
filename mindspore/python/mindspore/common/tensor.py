@@ -1572,12 +1572,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             axis = ()
         return tensor_operator_registry.get('amax')(self, axis, keepdims, initial=initial, where=where)
 
-    def aminmax(self, *, axis=0, keepdims=False):
-        r"""
-        For details, please refer to :func:`mindspore.ops.aminmax`.
-        """
-        return tensor_operator_registry.get('aminmax')(self, axis=axis, keepdims=keepdims)
-
     def reverse_sequence(self, seq_lengths, seq_dim=0, batch_dim=0):
         """
         For details, please refer to :func:`mindspore.ops.reverse_sequence`.

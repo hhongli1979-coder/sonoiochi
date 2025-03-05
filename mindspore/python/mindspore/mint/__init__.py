@@ -403,6 +403,8 @@ from mindspore.ops.function.math_func import amax_ext as amax
 
 # 511
 from mindspore.ops.function.math_func import amin_ext as amin
+# 512
+from mindspore.ops.function.array_func import aminmax_ext as aminmax
 
 # 521
 from mindspore.ops.functional_overload import bitwise_not
@@ -1998,6 +2000,8 @@ __all__ = [
     # 511
     'amin',
 
+    # 512
+    'aminmax',
     # 520
     'bincount',
 

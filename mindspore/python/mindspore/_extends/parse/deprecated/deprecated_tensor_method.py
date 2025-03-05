@@ -358,6 +358,8 @@ deprecated_tensor_method_map = {
 
     # 158
     "unsqueeze": "deprecated_tensor_unsqueeze",
+    "aminmax": "deprecated_tensor_aminmax",
+
     # 159 histc
     "histc": "tensor_histc",
 
