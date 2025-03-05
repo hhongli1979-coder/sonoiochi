@@ -38,6 +38,8 @@ class InternalPagedAttention : public InternalKernelMod {
                                        const std::vector<KernelTensor *> &ms_outputs) override;
   bool UpdateParam(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   uint64_t GenerateTilingKey(const std::vector<KernelTensor *> &inputs) override;
+  bool IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &outputs) override;
 
  private:
   inline void CheckMask() {
@@ -66,6 +68,7 @@ class InternalPagedAttention : public InternalKernelMod {
   bool created_flag_{false};
   bool has_attn_mask_{false};
   bool has_alibi_mask_{false};
+  int last_enable_lookahead_{-1};
 };
 }  // namespace kernel
 }  // namespace mindspore
