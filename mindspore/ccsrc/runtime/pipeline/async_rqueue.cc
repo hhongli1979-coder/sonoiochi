@@ -199,6 +199,7 @@ void AsyncRQueue::Wait() {
 
   MS_LOG(DEBUG) << "Start to wait thread " << name_;
   while (!tasks_queue_.IsEmpty()) {
+    std::this_thread::yield();
   }
   MsException::Instance().CheckException();
   MS_LOG(DEBUG) << "End to wait thread " << name_;
