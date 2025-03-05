@@ -1,0 +1,18 @@
+#operator inplace_acos
+inplace_acos:
+  args:
+    input:
+      dtype: tensor
+  args_signature:
+    rw_write: input
+  returns:
+    output:
+      dtype: tensor
+      inplace: input
+  labels:
+    side_effect_mem: True
+  class:
+    name: InplaceAcos
+  dispatch:
+    enable: True
+    Ascend: InplaceAcosAscend
