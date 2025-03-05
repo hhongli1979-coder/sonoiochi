@@ -425,7 +425,7 @@ def test_coo_magic_methods():
 
     def test_dense_add_coo(indices, values, shape, dense):
         coo_tensor = COOTensor(indices, values, shape)
-        return dense + coo_tensor
+        return coo_tensor + dense
 
     def test_coo_sub_coo(indices, indices_2, values, values_2, shape):
         coo_tensor_1 = COOTensor(indices, values, shape)
