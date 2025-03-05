@@ -23,8 +23,8 @@ namespace tensor {
 TensorPyWrapper::TensorPyWrapper(py::object input) {
   SetTensorWrapper(input);
   PyObject *py_obj = input.ptr();
-  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)py_obj;
-  SetBaseTensorWrapper(tensor->value->GetBaseTensor());
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)py_obj;
+  SetBaseTensorWrapper(tensor->value.GetBaseTensor());
 }
 
 const TensorPyWrapperPtr ConvertToTensorPyOld(const py::handle &obj) {
@@ -37,8 +37,8 @@ const py::object GetTensorFromTensorPyWrapper(TensorPyWrapperPtr self) { return 
 abstract::AbstractBasePtr TensorPyWrapper::ToAbstract() {
   py::object baseTensor = GetTensorWrapper();
   PyObject *py_obj = baseTensor.ptr();
-  PyType<TensorPyPtr> *tensor = (PyType<TensorPyPtr> *)py_obj;
-  return tensor->value->GetTensor()->ToAbstract();
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)py_obj;
+  return tensor->value.GetTensor()->ToAbstract();
 }
 
 const py::object GetTensorPyFromValue(const ValuePtr &value) {

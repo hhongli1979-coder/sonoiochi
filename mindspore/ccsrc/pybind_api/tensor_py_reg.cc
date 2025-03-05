@@ -951,6 +951,7 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
     return nullptr;
   }
   new (&result->value) TensorPy(tensor->GetTensor());
+  result->value.SetInitFinished(true);
   return reinterpret_cast<PyObject *>(result);
 }
 
@@ -1044,6 +1045,7 @@ static PyObject *TensorPy_make_persistent_data_tensor(PyObject *self, PyObject *
     return nullptr;
   }
   new (&result->value) TensorPy(tensor);
+  result->value.SetInitFinished(true);
   return reinterpret_cast<PyObject *>(result);
 }
 
@@ -1071,6 +1073,7 @@ static PyObject *TensorPy_convert_bytes_to_tensor(PyObject *self, PyObject *args
     return nullptr;
   }
   new (&py_tensor->value) TensorPy(tensor->GetTensor());
+  py_tensor->value.SetInitFinished(true);
   return reinterpret_cast<PyObject *>(py_tensor);
 }
 
@@ -1182,6 +1185,7 @@ static PyObject *TensorPython_move_to(PyObject *self, PyObject *args) {
   TensorPyPtr tmpTensor = std::make_shared<TensorPy>(result);
   PyType<TensorPy> *resultTensor = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
   new (&resultTensor->value) TensorPy(tmpTensor->GetTensor());
+  resultTensor->value.SetInitFinished(true);
   return reinterpret_cast<PyObject *>(resultTensor);
 }
 
@@ -1440,6 +1444,7 @@ static PyObject *TensorPython_FlattenTensors(PyObject *self, PyObject *args, PyO
     TensorPyPtr tmpTensor = std::make_shared<TensorPy>(tensor);
     PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
     new (&result->value) TensorPy(tmpTensor->GetTensor());
+    result->value.SetInitFinished(true);
     PyObject *outTensor = reinterpret_cast<PyObject *>(result);
     for (Py_ssize_t i = 0; i < len; ++i) {
       PyObject *item = PyList_GetItem(py_tensor_list, i);
