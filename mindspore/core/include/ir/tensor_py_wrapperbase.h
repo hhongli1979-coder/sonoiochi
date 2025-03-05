@@ -19,6 +19,8 @@
 
 #include <memory>
 
+#include "ir/base_tensor.h"
+
 namespace mindspore {
 namespace tensor {
 // TensorPyWrapperBase: An abstract class
