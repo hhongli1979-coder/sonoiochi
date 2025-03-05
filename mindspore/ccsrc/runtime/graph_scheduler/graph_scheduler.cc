@@ -716,16 +716,18 @@ void GraphScheduler::Initialize() {
   MS_EXCEPTION_IF_NULL(actor_manager);
   size_t actor_queue_size = 81920;
 
-  // Thread bind core for Runtime module
-  auto &bind_core_manager = ThreadBindCore::GetInstance();
-  if (bind_core_manager.is_enable_thread_bind_core_) {
-    if (actor_thread_num > kMaxBindCoreThreadNum) {
-      MS_LOG(WARNING)
-        << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
-           "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
-    } else {
-      numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
-      is_bind_core_ = true;
+  if (common::GetEnv("BIND_RUNTIME_THREAD") == "on") {
+    // Thread bind core for Runtime module
+    auto &bind_core_manager = ThreadBindCore::GetInstance();
+    if (bind_core_manager.is_enable_thread_bind_core_) {
+      if (actor_thread_num > kMaxBindCoreThreadNum) {
+        MS_LOG(WARNING)
+          << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
+             "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
+      } else {
+        numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+        is_bind_core_ = true;
+      }
     }
   }
 
@@ -1182,8 +1184,70 @@ void RefreshGraphParameterStore(ActorSet *const actor_set, const VectorRef &args
   UpdateInputOptimizeForCurActorSet(actor_set);
 }
 
+void GraphScheduler::BindCoreForMainThread() {
+  if (is_main_bind_core_) {
+    MS_LOG(INFO) << "+++shc+++ GraphScheduler: is_main_bind_core_";
+    return;
+  }
+  auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
+  if (!bind_core_manager.is_enable_thread_bind_core_) {
+    return;
+  }
+
+  const auto &core_list = bind_core_manager.get_thread_bind_core_list(runtime::kBindCoreModule::kMAIN);
+  if (core_list.empty()) {
+    MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Main thread.";
+  } else {
+    if (common::GetEnv("BIND_MAIN_THREAD") == "on") {
+      bind_core_manager.bind_thread_core(core_list);
+    }
+    if (common::GetEnv("BIND_MAIN_PROCESS") == "on") {
+      MS_LOG(INFO) << "+++shc+++ BindCoreForMainThread(), process_core_: " << bind_core_manager.process_core_;
+      pid_t pid = getpid();
+      MS_LOG(INFO) << "+++shc+++ BindCoreForMainThread(), PID: " << pid;
+      cpu_set_t cpuset;
+      CPU_ZERO(&cpuset);
+      for (const auto &cpu_id : bind_core_manager.process_core_) {
+        CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
+      }
+      sched_setaffinity(pid, sizeof(cpu_set_t), &cpuset);
+    }
+    is_main_bind_core_ = true;
+  }
+}
+
+void GraphScheduler::UnBindCoreForMainThread() {
+  // 获取系统的 CPU 核心数量
+  int num_cores = sysconf(_SC_NPROCESSORS_ONLN);
+  if (num_cores < 1) {
+    perror("Failed to get number of CPU cores");
+    return;
+  }
+
+  // 创建一个 CPU 集合
+  cpu_set_t cpuset;
+  CPU_ZERO(&cpuset);  // 清空集合
+
+  // 将所有可用的 CPU 核心添加到集合中
+  for (int i = 0; i < num_cores; i++) {
+    CPU_SET(i, &cpuset);
+  }
+
+  // 设置线程的 CPU 亲和性
+  int ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
+  if (ret != 0) {
+    MS_LOG(INFO) << "Failed to set thread affinity";
+  } else {
+    MS_LOG(INFO) << "Thread unbound from specific CPU cores.";
+  }
+}
+
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
                          const VectorRef &args, GraphExecutionStrategy strategy) {
+  if (common::GetEnv("GRAPH_1_MAIN_THREAD") == "on") {
+    // Main thread bind to core.
+    BindCoreForMainThread();
+  }
   // If spin is turned on in the configuration, it will be turned off when entering RunGraph.
   if (runtime::Pipeline::Get().frontend_stage()->Spin() && !is_shut_spin_ && is_bind_core_) {
     runtime::Pipeline::Get().SetSpin(false);
@@ -1240,6 +1304,10 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   ActorDispatcher::set_is_multi_thread_execution(actor_set->is_multi_thread_execution_);
   ActorDispatcher::set_enable_multi_stream(actor_set->enable_multi_stream_);
   ActorDispatcher::set_has_kernel_need_user_data(actor_set->has_kernel_need_user_data_);
+  if (common::GetEnv("GRAPH_2_MAIN_THREAD") == "on") {
+    // Main thread bind to core.
+    BindCoreForMainThread();
+  }
   double start_time = GetTime();
   ActorDispatcher::SendSync(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
                             args, &op_context, GraphExecutionStrategy::kPipeline);
@@ -1286,6 +1354,10 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   if (is_shut_spin_ && is_bind_core_) {
     runtime::Pipeline::Get().SetSpin(true);
     is_shut_spin_ = false;
+  }
+
+  if (is_main_bind_core_ && common::GetEnv("UNBIND_MAIN_THREAD") == "on") {
+    UnBindCoreForMainThread();
   }
 }
 

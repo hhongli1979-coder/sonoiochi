@@ -80,7 +80,10 @@ void AsyncRQueue::WorkerLoop() {
     thread_id_to_wait_level_[std::this_thread::get_id()] = wait_level_;
   }
 
-  BindCoreForThread();
+  if (common::GetEnv("BIND_PYNATIVE_THREAD") == "on") {
+    MS_LOG(INFO) << "+++shc+++ entry PYNATIVE WorkerLoop, name: " << name_;
+    BindCoreForThread();
+  }
 
   while (true) {
     std::shared_ptr<AsyncTask> task = tasks_queue_.Head();

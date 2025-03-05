@@ -15,6 +15,8 @@
  */
 #include "backend/graph_compiler/backend_base.h"
 
+#include <sched.h>
+#include <unistd.h>
 #include <algorithm>
 #include <map>
 #include <vector>
@@ -1878,8 +1880,8 @@ void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_
 }
 
 void MindRTBackendBase::BindCoreForMainThread() {
-  static bool is_bind_core_ = false;
-  if (is_bind_core_) {
+  static bool is_bind_core = false;
+  if (is_bind_core) {
     return;
   }
   auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
@@ -1891,16 +1893,31 @@ void MindRTBackendBase::BindCoreForMainThread() {
   if (core_list.empty()) {
     MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Main thread.";
   } else {
-    bind_core_manager.bind_thread_core(core_list);
-    is_bind_core_ = true;
+    if (common::GetEnv("BIND_MAIN_THREAD") == "on") {
+      bind_core_manager.bind_thread_core(core_list);
+    }
+    if (common::GetEnv("BIND_MAIN_PROCESS") == "on") {
+      MS_LOG(INFO) << "+++shc+++ BindCoreForMainThread(), process_core_: " << bind_core_manager.process_core_;
+      pid_t pid = getpid();
+      MS_LOG(INFO) << "+++shc+++ BindCoreForMainThread(), PID: " << pid;
+      cpu_set_t cpuset;
+      CPU_ZERO(&cpuset);
+      for (const auto &cpu_id : bind_core_manager.process_core_) {
+        CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
+      }
+      sched_setaffinity(pid, sizeof(cpu_set_t), &cpuset);
+    }
+    is_bind_core = true;
   }
 }
 
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
-  // Main thread bind to core.
-  BindCoreForMainThread();
+  if (common::GetEnv("MAIN_THREAD") == "on") {
+    // Main thread bind to core.
+    BindCoreForMainThread();
+  }
 
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {

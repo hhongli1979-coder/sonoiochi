@@ -46,6 +46,7 @@ class COMMON_EXPORT ThreadBindCore {
   void bind_thread_core(const std::vector<int> &cpu_list);
   bool unbind_thread_core(const std::string &thread_name);
   bool is_enable_thread_bind_core_{false};
+  std::vector<int> process_core_{};
 
  private:
   BindCorePolicy process_bind_core_policy_;

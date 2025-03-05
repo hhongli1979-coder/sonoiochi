@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <chrono>
 #endif
 #include <algorithm>
 #include <sstream>
@@ -124,6 +125,15 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const kBindCoreModule &module
                          "function is not enabled. ";
       return false;
     }
+    process_core_.insert(process_core_.end(), process_bind_core_policy_[device_id][kMainThread].begin(),
+                         process_bind_core_policy_[device_id][kMainThread].end());
+    process_core_.insert(process_core_.end(), process_bind_core_policy_[device_id][kRunTimeThread].begin(),
+                         process_bind_core_policy_[device_id][kRunTimeThread].end());
+    process_core_.insert(process_core_.end(), process_bind_core_policy_[device_id][kPynativeThread].begin(),
+                         process_bind_core_policy_[device_id][kPynativeThread].end());
+    process_core_.insert(process_core_.end(), process_bind_core_policy_[device_id][kDataThread].begin(),
+                         process_bind_core_policy_[device_id][kDataThread].end());
+
     thread_bind_core_policy_[kBindCoreModule::kMAIN] = process_bind_core_policy_[device_id][kMainThread];
     thread_bind_core_policy_[kBindCoreModule::kRUNTIME] = process_bind_core_policy_[device_id][kRunTimeThread];
     thread_bind_core_policy_[kBindCoreModule::kPYNATIVE] = process_bind_core_policy_[device_id][kPynativeThread];
@@ -163,19 +173,49 @@ std::vector<int> ThreadBindCore::get_thread_bind_core_list(const kBindCoreModule
 
 void ThreadBindCore::bind_thread_core(const std::vector<int> &cpu_list) {
 #if defined(BIND_CORE)
-  if (!is_enable_thread_bind_core_) {
-    MS_LOG(EXCEPTION) << "Cannot bind core to this thread if 'set_cpu_affinity' is turned off.";
+  if (common::GetEnv("PTHREAD_TIME") == "on") {
+    auto start = std::chrono::high_resolution_clock::now();
+    if (!is_enable_thread_bind_core_) {
+      MS_LOG(EXCEPTION) << "Cannot bind core to this thread if 'set_cpu_affinity' is turned off.";
+    }
+
+    cpu_set_t cpuset;
+    CPU_ZERO(&cpuset);
+
+    for (const auto &cpu_id : cpu_list) {
+      CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
+    }
+
+    // test pid and tid
+    pid_t pid = getpid();
+    pthread_t tid = pthread_self();
+    MS_LOG(INFO) << "+++shc+++ bind_thread_core(), PID: " << pid << ", TID: " << tid;
+
+    pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
+    MS_LOG(INFO) << "Enable bind core to core list: " << cpu_list;
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+    MS_LOG(INFO) << "+++shc+++ Time cost for bind core api: " << duration.count() << " ms";
+  } else {
+    if (!is_enable_thread_bind_core_) {
+      MS_LOG(EXCEPTION) << "Cannot bind core to this thread if 'set_cpu_affinity' is turned off.";
+    }
+
+    cpu_set_t cpuset;
+    CPU_ZERO(&cpuset);
+
+    for (const auto &cpu_id : cpu_list) {
+      CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
+    }
+
+    // test pid and tid
+    pid_t pid = getpid();
+    pthread_t tid = pthread_self();
+    MS_LOG(INFO) << "+++shc+++ bind_thread_core(), PID: " << pid << ", TID: " << tid;
+
+    pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
+    MS_LOG(INFO) << "Enable bind core to core list: " << cpu_list;
   }
-
-  cpu_set_t cpuset;
-  CPU_ZERO(&cpuset);
-
-  for (const auto &cpu_id : cpu_list) {
-    CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
-  }
-
-  pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
-  MS_LOG(INFO) << "Enable bind core to core list: " << cpu_list;
 #endif  // BIND_CORE
 }
 
