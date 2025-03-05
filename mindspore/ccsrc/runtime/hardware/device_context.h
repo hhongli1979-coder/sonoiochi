@@ -139,6 +139,7 @@ class DeviceContext {
   virtual uint32_t GetExecuteTimeout() { return kOpTimeout; }
   virtual std::string GetAoeJobType() { return ""; }
   virtual std::string GetPrecisionMode() { return ""; }
+  virtual void GeInitialize() const {}
 
   // Return whether this device context is initialized.
   bool initialized() const {
@@ -182,6 +183,8 @@ class BACKEND_EXPORT DeviceResManager {
 
   // Set the deterministic mode.
   virtual void SetDeterministic() {}
+
+  virtual void SetAclDeterministic() {}
 
   // Destroy device resource manager and release device resource.
   virtual void Destroy() {}
@@ -417,6 +420,7 @@ class GraphExecutor {
  public:
   virtual ~GraphExecutor() = default;
   virtual void Initialize() { return; }
+  virtual void InitializeGe() { return; }
   virtual void Finalize() { return; }
   virtual void OptimizeBeforeCompileGraph(const KernelGraphPtr &graph) { return; }
   virtual bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) { return true; }
