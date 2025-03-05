@@ -114,8 +114,6 @@ def tensorboard_trace_handler(dir_name: str = None, worker_name: str = None,
     def handler_fn() -> None:
         if analyse_flag:
             NPUProfilerAnalysis.online_analyse(async_mode=async_mode)
-            if ProfilerContext().data_simplification:
-                ProfilerPathManager().simplify_data()
 
     return handler_fn
 
