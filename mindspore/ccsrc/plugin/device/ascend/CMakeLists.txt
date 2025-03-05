@@ -141,12 +141,17 @@ find_library(AICPU_TF_ENGINE aicpu_tf_engine ${ASCEND_CANN_PLUGIN_PATH} ${ASCEND
 find_library(AOE_TUNING libaoe_tuning.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 find_library(SLICE slice ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 find_library(AOE_EXECUTOR aoe_executor ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+find_library(ATB_KENREL atb ${ASCEND_NNAL_ATB_OPP_PATH})
 
 target_link_libraries(mindspore_ascend PRIVATE ${RUNTIME_LIB} ${TSDCLIENT} ${DATATRANSFER} ${ERROR_MANAGER}
         -Wl,--no-as-needed ${PLATFORM} ${ACL} ${OPT_FEATURE}
         ${PROFILING} ${CANN_KB} ${COMPRESS} ${OPSKERNEL} ${HOST_CPU_ENGINE} ${SLICE} ${AOE_EXECUTOR}
         ${ACL_DVPP_OP} ${ACL_DVPP_MPI})
 target_link_libraries(mindspore_ascend PRIVATE ${adump_server})
+
+if(ATB_KENREL)
+    target_link_libraries(mindspore_ascend PRIVATE ${ATB_KENREL})
+endif()
 
 if(ENABLE_MPI)
     set_target_properties(_ascend_mpi PROPERTIES INSTALL_RPATH

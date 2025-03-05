@@ -91,6 +91,7 @@ int32_t GroupedMatmulFuncImpl::PrivateCheckValidation(const PrimitivePtr &primit
                                << group_type;
     }
 
+    const auto &group_list_info = input_infos[idxes_.group_list];
     if (MS_UNLIKELY(group_list_info->IsNone() ||
                     (!group_list_info->IsSequence() && group_list_info->GetType() != kNumberTypeInt32))) {
       MS_EXCEPTION(ValueError) << "For internal_op'" << primitive->name()

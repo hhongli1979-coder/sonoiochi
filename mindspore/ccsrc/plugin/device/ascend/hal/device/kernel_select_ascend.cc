@@ -28,6 +28,9 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/ascend/opapi/aclnn_kernel_build.h"
+#ifdef ENABLE_ATB
+#include "kernel/ascend/atb/atb_kernel_build.h"
+#endif
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
@@ -633,6 +636,12 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
     return {false, op_name + " select host kernel priorly.", NotSupportError};
   }
 
+  if (IsEnableAtb(graph, node)) {
+    GenerateKernelBuildInfo(node, KernelType::ATB_KERNEL);
+    CollectOpSelectedType(op_name, SelectedKernelType::ATB_KERNEL, op_selected_num, &op_selected_type);
+    return result;
+  }
+
   if (IsEnableAclnn(graph, node)) {
     GenerateKernelBuildInfo(node, KernelType::OPAPI_KERNEL);
     CollectOpSelectedType(op_name, SelectedKernelType::ACLNN_KERNEL, op_selected_num, &op_selected_type);
@@ -678,6 +687,28 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
 
   auto [msg, etype] = CollectNotMatchMessage(node, host_kernel_info_list, acl_err_type);
   return {false, msg, etype};
+}
+
+bool IsEnableAtb(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(node);
+#ifdef ENABLE_ATB
+  static bool special_format = GetFormatMode() == "0";
+  if (special_format) {
+    return false;
+  }
+  if (kernel_graph->is_from_single_op()) {
+    return false;
+  }
+
+  std::string op_name = common::AnfAlgo::GetCNodeName(node);
+  if (kernel::IsRegisteredAtbOp(op_name)) {
+    return true;
+  }
+  return false;
+#else
+  return false;
+#endif
 }
 
 bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
