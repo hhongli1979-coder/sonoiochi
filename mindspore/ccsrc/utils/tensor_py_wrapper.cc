@@ -28,10 +28,8 @@ TensorPyWrapper::TensorPyWrapper(py::object input) {
 }
 
 const TensorPyWrapperPtr ConvertToTensorPyOld(const py::handle &obj) {
-  printf("in ConvertToTensorPyOld\n");
   TensorPyWrapperPtr result = std::make_shared<TensorPyWrapper>(py::reinterpret_borrow<py::object>(obj));
   return result;
-  // return obj.cast<TensorPyWrapperPtr>();
 }
 
 const py::object GetTensorFromTensorPyWrapper(TensorPyWrapperPtr self) { return self->GetTensorWrapper(); }
@@ -44,7 +42,6 @@ abstract::AbstractBasePtr TensorPyWrapper::ToAbstract() {
 }
 
 const py::object GetTensorPyFromValue(const ValuePtr &value) {
-  printf("get GetTensorPyFromValue 0\n");
   if (value == nullptr) {
     return py::none();
   }
@@ -62,12 +59,10 @@ const py::object GetTensorPyFromValue(const ValuePtr &value) {
     py::object tensor_obj = py::reinterpret_borrow<py::object>(tensor_py);
     return tensor_obj;
   }
-  printf("get GetTensorPyFromValue\n");
   TensorPyWrapperPtr result = value->cast<TensorPyWrapperPtr>();
   py::object back = GetTensorFromTensorPyWrapper(result);
   if (back == py::none()) {
-    printf("get GetTensorPyFromValue22\n");
-      MS_LOG(ERROR) << "GetTensorPyFromValue back is none";
+    MS_LOG(ERROR) << "GetTensorPyFromValue back is none";
   }
   return back;
 }

@@ -38,7 +38,7 @@ class MS_CORE_API TensorPyWrapperBase : public Value {
 
   /// Destructor of TensorPy.
   ~TensorPyWrapperBase() = default;
-  
+
   MS_DECLARE_PARENT(TensorPyWrapperBase, Value);
 
   /// \brief Get the BaseTensor.

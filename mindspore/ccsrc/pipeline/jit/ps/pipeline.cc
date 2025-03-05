@@ -2041,7 +2041,7 @@ py::dict ExecutorPy::GetParams(const std::string &phase) {
     auto param_ptr = std::static_pointer_cast<Parameter>(param);
     std::string name = param_ptr->name();
     auto tensorpy = tensor::GetTensorPyFromValue(param_ptr->default_param_raw());
-    if (tensorpy != nullptr) {
+    if (tensorpy != py::none()) {
       parameter_dict[py::str(name)] = tensorpy;
     }
   }

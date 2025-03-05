@@ -51,6 +51,7 @@ class COMMON_EXPORT TensorPyWrapper : public TensorPyWrapperBase {
   py::object GetTensorWrapper() const { return tensorPy; }
 
   void SetTensorWrapper(py::object base_tensor) { tensorPy = base_tensor; }
+
  private:
   py::object tensorPy;
 };
