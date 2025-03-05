@@ -55,6 +55,7 @@
 #include "pipeline/jit/ps/remove_value_node_dup.h"
 #include "pipeline/jit/ps/event_message_print.h"
 #include "pipeline/jit/ps/silent_check.h"
+#include "pynative/grad/jit/jit_grad.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "utils/ms_context.h"
@@ -1249,12 +1250,12 @@ void SetViewInplaceGradFlag(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Disable view+inplace gradient auto-detect";
     return;
   }
-  if (!MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
-      pynative::Jit::RequireJitGrad(PhaseManager::GetInstance().phase())) {
+  auto phase = PhaseManager::GetInstance().phase();
+  auto require_jit_grad = (phase.find("export") != 0) && pynative::GradState::Get().RequiresGrad();
+  if (!MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode && require_jit_grad) {
     const auto &all_nodes = resource->manager()->all_nodes();
-    bool is_view_inplace = std::any_of(all_nodes.begin(), all_nodes.end(), [](const auto &node) {
-      return IsViewInplaceNode(node);
-    });
+    bool is_view_inplace =
+      std::any_of(all_nodes.begin(), all_nodes.end(), [](const auto &node) { return IsViewInplaceNode(node); });
     if (is_view_inplace) {
       MS_LOG(DEBUG) << "Found a view+inplace node. Grad run new pass.";
       resource->set_is_pynative_grad_view_inplace(true);
@@ -1275,9 +1276,8 @@ void SetViewInplaceGradFlag(const ResourcePtr &resource) {
   for (const auto &j_node : j_nodes) {
     auto forward_graph = GetValueNode<FuncGraphPtr>(j_node->cast<CNodePtr>()->input(1));
     const AnfNodePtrList &all_nodes = mindspore::TopoSort(forward_graph->get_return(), SuccDeeperSimple);
-    bool is_view_inplace = std::any_of(all_nodes.begin(), all_nodes.end(), [](const auto &node) {
-      return IsViewInplaceNode(node);
-    });
+    bool is_view_inplace =
+      std::any_of(all_nodes.begin(), all_nodes.end(), [](const auto &node) { return IsViewInplaceNode(node); });
     if (is_view_inplace) {
       j_node->set_user_data("has_view_inplace_grad", std::make_shared<bool>(true));
     }

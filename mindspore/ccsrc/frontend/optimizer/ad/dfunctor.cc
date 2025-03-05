@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 
+#include "mindspore/ccsrc/frontend/operator/composite/composite.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
@@ -416,8 +417,6 @@ CNodePtr DFunctor::CalDoutTuple(const CNodePtr &cnode_morph, const CNodePtr &din
   auto dmask_tuple =
     caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), din_tuple, NewValueNode(int64_t(1))});
   auto dmask = caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), dmask_tuple, NewValueNode(int64_t(0))});
-  auto ops_type =
-    caller->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), dmask_tuple, NewValueNode(int64_t(1))});
 
   if (IsPrimitiveCNode(cnode_morph, prim::kPrimDepend)) {
     auto fg_dmask_tuple =

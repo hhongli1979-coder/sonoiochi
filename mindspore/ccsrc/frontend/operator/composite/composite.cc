@@ -2536,8 +2536,6 @@ FuncGraphPtr AccumulateDout::BuildAddOutputFG(const std::string &name) {
   auto factor_inner_tuple =
     fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), factor_tuple_input, NewValueNode(int64_t(1))});
   auto cal_dout = fg->NewCNodeInOrder({NewValueNode(prim::GetPythonOps("hyper_add")), dout, factor});
-  auto dout_inner_tuple =
-    fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), dout_tuple_input, NewValueNode(int64_t(1))});
   auto cal_res = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), cal_dout, factor_inner_tuple});
   fg->set_output(cal_res);
   return fg;
@@ -2559,14 +2557,15 @@ FuncGraphPtr AccumulateDout::BuildAccumulateInplaceOutputFG(const std::string &n
     fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), dout_inner_tuple, NewValueNode(int64_t(0))});
   auto factor_mask =
     fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), factor_inner_tuple, NewValueNode(int64_t(0))});
-  auto dout1 = fg->NewCNodeInOrder({NewValueNode(prim::kPrimSelect), dout_mask, dout,
-                                    fg->NewCNodeInOrder({NewValueNode(prim::kPrimOnesLike), dout})});
+  auto dout1 = fg->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimSelect), dout_mask, dout, fg->NewCNodeInOrder({NewValueNode(prim::kPrimOnesLike), dout})});
   auto factor1 = fg->NewCNodeInOrder({NewValueNode(prim::kPrimSelect), factor_mask, factor,
                                       fg->NewCNodeInOrder({NewValueNode(prim::kPrimOnesLike), factor})});
   auto cal_dout = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMul), dout1, factor1});
   auto cal_mask = fg->NewCNodeInOrder({NewValueNode(prim::kPrimLogicalOr), dout_mask, factor_mask});
-  auto cal_res = fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), cal_dout,
-                                      fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), cal_mask, NewValueNode(int64_t(2))})});
+  auto cal_res = fg->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimMakeTuple), cal_dout,
+     fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), cal_mask, NewValueNode(int64_t(2))})});
   fg->set_output(cal_res);
   return fg;
 }
@@ -2592,7 +2591,6 @@ FuncGraphPtr AccumulateDout::BuildSelectOutputFG(const std::string &name) {
   return fg;
 }
 
-
 // AccumulateDout has two inputs, indicate two dout to accumulate:
 //  1) dout_tuple: (dout, (dout_mask, dout_type))
 //  2) factor_tuple: (factor, (factor_mask, factor_type))
@@ -2614,28 +2612,28 @@ FuncGraphPtr AccumulateDout::GenerateFuncGraph(const AbstractBasePtrList &args_a
     inner_fg->debug_info()->set_name("accumulate_dout_not_add_dout");
     auto inner_dout_tuple_input = inner_fg->add_parameter();
     auto inner_factor_tuple_input = inner_fg->add_parameter();
-    auto inner_factor_inner_tuple = inner_fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem),
-                                                               inner_factor_tuple_input, NewValueNode(int64_t(1))});
-    auto inner_dout_inner_tuple = inner_fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem),
-                                                             inner_dout_tuple_input, NewValueNode(int64_t(1))});
-    auto inner_dout_type = inner_fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), inner_dout_inner_tuple,
-                                                      NewValueNode(int64_t(1))});
-    auto inner_factor_type = inner_fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), inner_factor_inner_tuple,
-                                                        NewValueNode(int64_t(1))});
+    auto inner_factor_inner_tuple = inner_fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimTupleGetItem), inner_factor_tuple_input, NewValueNode(int64_t(1))});
+    auto inner_dout_inner_tuple = inner_fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimTupleGetItem), inner_dout_tuple_input, NewValueNode(int64_t(1))});
+    auto inner_dout_type = inner_fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimTupleGetItem), inner_dout_inner_tuple, NewValueNode(int64_t(1))});
+    auto inner_factor_type = inner_fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimTupleGetItem), inner_factor_inner_tuple, NewValueNode(int64_t(1))});
     auto inner_dout_type_is_inplace =
       inner_fg->NewCNodeInOrder({NewValueNode(prim::GetPythonOps("equal")), inner_dout_type, NewValueNode(int64_t(2))});
-    auto inner_factor_type_is_inplace = inner_fg->NewCNodeInOrder({NewValueNode(prim::GetPythonOps("equal")),
-                                                                   inner_factor_type, NewValueNode(int64_t(2))});
-    auto inner_cond = inner_fg->NewCNodeInOrder({NewValueNode(prim::GetPythonOps("logical_and")),
-                                                 inner_dout_type_is_inplace, inner_factor_type_is_inplace});
+    auto inner_factor_type_is_inplace = inner_fg->NewCNodeInOrder(
+      {NewValueNode(prim::GetPythonOps("equal")), inner_factor_type, NewValueNode(int64_t(2))});
+    auto inner_cond = inner_fg->NewCNodeInOrder(
+      {NewValueNode(prim::GetPythonOps("logical_and")), inner_dout_type_is_inplace, inner_factor_type_is_inplace});
     auto accumulate_inplace_fg = BuildAccumulateInplaceOutputFG("accumulate_dout_inplace");
     auto select_fg = BuildSelectOutputFG("accumulate_dout_select");
-    auto inner_switch = inner_fg->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), inner_cond,
-                                                   NewValueNode(accumulate_inplace_fg), NewValueNode(select_fg)});
+    auto inner_switch = inner_fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimSwitch), inner_cond, NewValueNode(accumulate_inplace_fg), NewValueNode(select_fg)});
     auto inner_ret = inner_fg->NewCNodeInOrder({inner_switch, inner_dout_tuple_input, inner_factor_tuple_input});
     inner_fg->set_output(inner_ret);
-    auto switch_node = fg->NewCNodeInOrder({NewValueNode(prim::kPrimSwitch), add_out_cond, NewValueNode(add_output_fg),
-                                            NewValueNode(inner_fg)});
+    auto switch_node = fg->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimSwitch), add_out_cond, NewValueNode(add_output_fg), NewValueNode(inner_fg)});
     auto ret_node = fg->NewCNodeInOrder({switch_node, dout_tuple_input, factor_tuple_input});
     fg->set_output(ret_node);
     return fg;

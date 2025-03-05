@@ -213,11 +213,8 @@ class Resource : public ResourceBase {
   mutable std::future<compile::BackendPtr> backend_future_;
   // Mutex to ensure backend creating task is running exclusively.
   static std::mutex backend_init_mutex_;
-<<<<<<< HEAD
   PiplineLevel pipeline_level_{kLevelNone};
-=======
   bool is_pynative_grad_view_inplace_{false};
->>>>>>> 200c7c14ff8 (Enable view_inplace_grad in grad jit)
 };
 
 using ResourcePtr = std::shared_ptr<pipeline::Resource>;
