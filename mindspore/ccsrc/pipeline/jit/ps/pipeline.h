@@ -46,6 +46,8 @@ namespace pipeline {
 
 namespace py = pybind11;
 
+constexpr auto kActualArgumentIndex = "argument_index";
+
 class Pipeline {
  public:
   Pipeline(const ResourcePtr &res, const std::vector<ActionItem> &actions) : resource_(res), actions_(actions) {}
@@ -159,7 +161,6 @@ class GraphExecutorPy : public ExecutorPy {
                    abstract::AbstractBasePtrList *args_abs, std::vector<ValuePtr> *arguments);
   void ConvertSymbolicShape(const py::tuple &args, AbstractBasePtrList *args_abs);
   py::bytes GetOptimizeGraphProto(const std::string &phase);
-
 
   void BuildGraph(const py::dict &init_params, const std::string &phase) const;
   void ExportGraph(const std::string &file_name, const std::string &phase, const py::object encrypt = py::none(),
