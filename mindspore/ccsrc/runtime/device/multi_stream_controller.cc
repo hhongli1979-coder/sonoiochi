@@ -157,7 +157,12 @@ bool MultiStreamController::SyncStream(const DeviceContext *device_context, size
   auto mem_manager = device_res_manager->mem_manager();
   if (mem_manager != nullptr) {
     auto task_id_on_stream = GetTaskIdOnStream(device_context, stream_id);
-    mem_manager->WaitEvent(task_id_on_stream, stream_id);
+    auto stream_ids = device_res_manager->GetStreamIds();
+    for (const auto &mem_stream_id : stream_ids) {
+      MS_LOG(DEBUG) << "User stream id:" << stream_id << ", task id on stream:" << task_id_on_stream
+                    << ", memory stream id:" << mem_stream_id;
+      mem_manager->WaitEvent(task_id_on_stream, mem_stream_id);
+    }
   }
   return ret;
 }
