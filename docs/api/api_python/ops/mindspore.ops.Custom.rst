@@ -13,7 +13,7 @@ mindspore.ops.Custom
     .. note::
         不同自定义算子的函数类型（func_type）支持的平台类型不同。每种类型支持的平台如下：
 
-        - "aot": ["GPU", "CPU","Ascend"].
+        - "aot": ["GPU", "CPU", "Ascend"].
         - "pyfunc": ["CPU"].
         - "julia": ["CPU"].
 

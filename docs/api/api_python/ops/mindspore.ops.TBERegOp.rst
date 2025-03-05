@@ -54,7 +54,7 @@
 
         参数：
             - **dynamic_rank_support** (bool) - 表示算子是否支持 DynamicRank（动态维度）。
-              ``True``：表示支持 DynamicRank，算子支持Shape（-2），用于判断是否进行动态维度处理。
+              ``True``：表示支持 DynamicRank，算子支持Shape(-2)，用于判断是否进行动态维度处理。
               ``False``：表示算子不支持DynamicRank。
               默认值： ``False`` 。
 

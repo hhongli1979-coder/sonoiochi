@@ -16,7 +16,7 @@ mindspore.ops.CustomRegOp
             - **name** (str) - 表示属性的名称。如果该值为None，键"index"将不会出现在属性信息字典中。默认值： ``None`` 。
             - **param_type** (str) - 表示属性的参数类型，可以是["required", "optional"]之一。如果该值为None，键"param_type"将不会出现在属性信息字典中。默认值： ``None`` 。
 
-              - "required": 表示必须通过在注册信息中设置默认值的方式，或者在调用自定义算子时提供输入值的方式来为此属性提供值。
+              - "required": 表示必须为此属性提供值。可通过两种方式实现：通过在注册信息中设置默认值；在调用自定义算子时提供输入值。
               - "optional": 表示不强制为此属性提供值。
 
             - **value_type** (str) - 表示属性的值的类型，可以是["int", "str", "bool", "float", "listInt", "listStr", "listBool", "listFloat"]之一。如果该值为None，键"value_type"将不会出现在属性信息字典中。默认值： ``None`` 。

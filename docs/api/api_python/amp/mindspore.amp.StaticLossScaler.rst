@@ -9,7 +9,7 @@ mindspore.amp.StaticLossScaler
         这是一个实验性API，后续可能修改或删除。
 
     参数：
-        - **scale_value** (Union[float, int]) - 缩放系数。
+        - **scale_value** (Union(float, int)) - 缩放系数。
 
     .. py:method:: adjust(grads_finite)
 
@@ -23,17 +23,17 @@ mindspore.amp.StaticLossScaler
         对inputs进行scale，`inputs \*= scale_value`。
 
         参数：
-            - **inputs** (Union[Tensor, tuple(Tensor)]) - 损失值或梯度。
+            - **inputs** (Union(Tensor, tuple(Tensor))) - 损失值或梯度。
 
         返回：
-            Union[Tensor, tuple(Tensor)]，scale后的值。
+            Union(Tensor, tuple(Tensor))，scale后的值。
 
     .. py:method:: unscale(inputs)
 
         对inputs进行unscale，`inputs /= scale_value`。
 
         参数：
-            - **inputs** (Union[Tensor, tuple(Tensor)]) - 损失值或梯度。
+            - **inputs** (Union(Tensor, tuple(Tensor))) - 损失值或梯度。
 
         返回：
-            Union[Tensor, tuple(Tensor)]，unscale后的值。
+            Union(Tensor, tuple(Tensor))，unscale后的值。
