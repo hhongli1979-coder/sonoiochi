@@ -57,7 +57,7 @@ py::dict UpdateFuncGraphHyperParams(const FuncGraphPtr &func_graph, const py::di
         new_param = ParamInit(tensorpyObject);
       }
       py::setattr(new_param, "param_info", ParamInfoInit(old_value->param_info()));
-      param_node->set_default_param(tensor::ConvertToTensorPyOld(new_param));
+      param_node->set_default_param(tensor::ConvertToTensorPyWrapper(new_param));
       hyper_params[param_name] = new_param;
     }
   }

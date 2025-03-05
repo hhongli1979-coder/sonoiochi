@@ -155,7 +155,7 @@ ValuePtr GetParameterValue(const py::object &param_obj) {
     return map_tensor;
   }
 
-  return tensor::ConvertToTensorPyOld(param_obj);
+  return tensor::ConvertToTensorPyWrapper(param_obj);
 }
 
 namespace {

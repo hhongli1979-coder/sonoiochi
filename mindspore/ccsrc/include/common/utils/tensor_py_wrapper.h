@@ -59,7 +59,7 @@ class COMMON_EXPORT TensorPyWrapper : public TensorPyWrapperBase {
   py::object tensorPy;
 };
 using TensorPyWrapperPtr = std::shared_ptr<TensorPyWrapper>;
-COMMON_EXPORT const TensorPyWrapperPtr ConvertToTensorPyOld(const py::handle &obj);
+COMMON_EXPORT const TensorPyWrapperPtr ConvertToTensorPyWrapper(const py::handle &obj);
 
 /// \brief Make default_parameter of Parameter to TensorPy, and return to Pybind.
 ///

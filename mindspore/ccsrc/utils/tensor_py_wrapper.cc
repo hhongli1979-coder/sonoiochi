@@ -27,7 +27,7 @@ TensorPyWrapper::TensorPyWrapper(py::object input) {
   SetBaseTensorWrapper(tensor->value.GetBaseTensor());
 }
 
-const TensorPyWrapperPtr ConvertToTensorPyOld(const py::handle &obj) {
+const TensorPyWrapperPtr ConvertToTensorPyWrapper(const py::handle &obj) {
   TensorPyWrapperPtr result = std::make_shared<TensorPyWrapper>(py::reinterpret_borrow<py::object>(obj));
   return result;
 }
