@@ -51,6 +51,11 @@ bool MPICommunicationGroup::Initialize(const MPI_Group &world_group) {
   initialized_ = true;
   return true;
 }
+
+void *MPICommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
+  *root_info_size = root_info_.size();
+  return const_cast<char *>(root_info_.c_str());
+}
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

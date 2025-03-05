@@ -15,7 +15,7 @@ if(ENABLE_CPU)
     set_property(SOURCE ${MPI_COLLECTIVE_SRCS} PROPERTY COMPILE_DEFINITIONS
         SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
     add_library(mpi_collective SHARED ${MPI_COLLECTIVE_SRCS})
-    target_link_libraries(mpi_collective PRIVATE mindspore::ompi)
+    target_link_libraries(mpi_collective PRIVATE mindspore::ompi mindspore_core)
     endif()
 
     if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")

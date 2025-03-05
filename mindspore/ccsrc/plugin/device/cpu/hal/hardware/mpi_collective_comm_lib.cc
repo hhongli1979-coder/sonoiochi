@@ -33,7 +33,7 @@ MPICollectiveCommLib::~MPICollectiveCommLib() {
 
 bool MPICollectiveCommLib::Initialize(uint32_t, uint32_t, uint32_t) {
   if (initialized_) {
-    return false;
+    return true;
   }
 
   int initialized = 0;
@@ -79,7 +79,10 @@ bool MPICollectiveCommLib::BroadcastUniqueID(const std::string &group_name, size
 bool MPICollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
                                                     const std::vector<uint32_t> &group_ranks, uint32_t local_group_rank,
                                                     uint32_t local_group_size) {
-  CHECK_RET((groups_.count(group_name) == 0), true, "The MPI group " + group_name + " has already existed.");
+  if (groups_.count(group_name) != 0) {
+    MS_LOG(WARNING) << "The MPI group " << group_name << " has already existed.";
+    return true;
+  }
 
   MPICommunicationGroupPtr group = std::make_shared<MPICommunicationGroup>(group_name, group_ranks, global_rank_id_,
                                                                            local_group_rank, local_group_size);
