@@ -1856,7 +1856,7 @@ static PyMethodDef Tensor_methods[] = {
 
 static void TensorPy_pydealloc(PyObject *obj) {
   PyType<TensorPy> *self = reinterpret_cast<PyType<TensorPy> *>(obj);
-  if (self->value.GetTensor() != NULL) {
+  if (self->value.GetBaseTensor() != NULL) {
     self->value.~TensorPy();
   }
   // release Python self
