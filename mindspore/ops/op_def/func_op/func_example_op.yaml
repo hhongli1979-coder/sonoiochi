@@ -1,0 +1,12 @@
+#operator func_example
+func_example:
+    args:
+        input:
+            dtype: tensor
+    returns:
+        output:
+            dtype: tensor
+    # for pyboost, enable this when it's bprop expander is ready.
+    bprop_expander: False
+    dispatch:
+        enable: True
