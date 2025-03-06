@@ -1202,7 +1202,7 @@ REG_BPROP_BUILDER("AddExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(
   return ret;
 });
 
-REG_BPROP_BUILDER("AddScalar").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("AddScalar").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto other = ib->GetInput(kIndex1);
   auto alpha = ib->GetInput(kIndex2);
@@ -1291,7 +1291,7 @@ REG_BPROP_BUILDER("InplaceMuls").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) 
   return {dx, ib->OutZeros(y)};
 });
 
-REG_BPROP_BUILDER("SubScalar").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("SubScalar").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto other = ib->GetInput(kIndex1);
   auto alpha = ib->GetInput(kIndex2);
@@ -2828,7 +2828,9 @@ REG_BPROP_BUILDER("RsqrtGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("Reciprocal").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  return {-dout * (out * out)};
+  auto dtype = ib->GetDtypeId(out);
+  bool is_complex = (dtype == kNumberTypeComplex64 || dtype == kNumberTypeComplex128);
+  return {is_complex ? -dout * ib->Conj(out * out) : -dout * (out * out)};
 });
 
 REG_BPROP_BUILDER("Log").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
@@ -3075,13 +3077,12 @@ REG_BPROP_BUILDER("TraceExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("Erfinv").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto out_type = ib->GetDtype(dout);
-  auto sqrt = ib->Sqrt(ib->Tensor(pi, out_type));
-  auto root_pi_over_two = ib->RealDiv(sqrt, ib->Tensor(2, ib->GetDtype(sqrt)));
-  auto out_square = ib->Square(out);
-  auto dx = ib->Mul((ib->Mul(dout, root_pi_over_two)), (ib->Exp(out_square)));
+  auto x_type = ib->GetDtype(x);
+  auto pow = ib->Exp(ib->PowTensorScalar(out, ib->Value(2)));
+  auto dx = ib->Mul(ib->Mul(ib->Tensor(sqrt(pi) / 2, x_type), pow), dout);
   return {dx};
 });
 

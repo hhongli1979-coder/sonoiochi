@@ -32,6 +32,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/graph_util/fold_pipeline_split_utils.h"
+#include "frontend/parallel/graph_util/solve_flash_attention_score_for_seqpipe.h"
 #include "include/common/utils/parallel_context.h"
 #include "ir/value.h"
 #include "mindspore/ops/op_def/array_ops.h"
@@ -341,8 +342,14 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
     for (size_t j = 0; j < shape_list[0][i].size(); j++) {
       input_strategy.push_back(1);
     }
+    std::vector<std::vector<int64_t>> data_stra;
     static const auto skip_redis = (common::GetEnv("PIPELINE_SLICE_SKIP_REDISTRIBUTION") == "1");
-    auto data_stra = ParallelContext::GetInstance()->dataset_strategy();
+    if (!ParallelContext::GetInstance()->dataset_strategy_tensormap().empty() &&
+        !ParallelContext::GetInstance()->dataset_strategy_devmat().empty()) {
+      data_stra = ConvertDatasetLayoutToStrategy();
+    } else {
+      data_stra = ParallelContext::GetInstance()->dataset_strategy();
+    }
     if (skip_redis && !full_batch && input_strategy.size() > 0) {
       auto dim = shape_list[1][0][0];
       if (!data_stra.empty()) {
@@ -1075,6 +1082,7 @@ void BroadCastSeqChunk(const FuncGraphPtr &root) {
     index_map[v] = index;
     ++index;
   }
+  CNodePtrList call_cnode_list;
   for (const auto &slice_cnode : slice_vector) {
     auto shape_tuple = GetValue<std::vector<int64_t>>(GetValueNode(slice_cnode->input(kIndex2)));
     auto accu_value = std::accumulate(shape_tuple.begin(), shape_tuple.end(), 0);
@@ -1094,8 +1102,10 @@ void BroadCastSeqChunk(const FuncGraphPtr &root) {
         continue;
       }
       call_cnode->AddPrimalAttr(SEQ_CHUNK, MakeValue(seq_chunk));
+      call_cnode_list.push_back(call_cnode);
     }
   }
+  SolveFASparseForSeqPipe(call_cnode_list, accu_shape_set.size());
 }
 
 // Add virtual_assign_kv_cache cnode between key/value and updating for kv_cache.
@@ -1166,6 +1176,14 @@ AnfNodePtr GetActualOp(const AnfNodePtr &node) {
   return node;
 }
 
+bool static IsBorderNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
+      IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    return false;
+  }
+  return true;
+}
+
 void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePtr> *forward_end,
                    std::vector<AnfNodePtr> *backward_start, std::vector<AnfNodePtr> *backward_end,
                    std::vector<AnfNodePtr> *forward_params, std::vector<AnfNodePtr> *backward_params,
@@ -1174,8 +1192,7 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
   int64_t slice_index = 0;
   auto all_nodes = DeepScopedGraphSearch(root->get_return());
   for (auto &node : all_nodes) {
-    if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
-        IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    if (!IsBorderNode(node)) {
       continue;
     }
     auto prim = GetCNodePrimitive(node);
@@ -1186,6 +1203,12 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       backward_end->push_back(node);
     }
     if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      if (cnode->HasPrimalAttr(FREEZE)) {
+        auto freeze_v = cnode->GetPrimalAttr(FREEZE);
+        if (GetValue<bool>(freeze_v)) {
+          continue;
+        }
+      }
       auto forward_node_name = cnode->GetPrimalAttr(kPrimalAttrForwardNodeName);
       if (std::find(name_list.begin(), name_list.end(), forward_node_name) != name_list.end()) {
         continue;

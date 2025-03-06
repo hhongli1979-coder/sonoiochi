@@ -320,7 +320,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     """
     delta_seed = 0
 
-
     @classmethod
     def __subclasshook__(cls, sub):
         """
@@ -382,19 +381,28 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         raise ValueError(message)
 
     def __int__(self):
-        data = self.asnumpy()
-        return self._convert_scalar_(data, int, "Only one element tensors can be converted to Python scalars")
+        try:
+            data = self._item()
+        except ValueError:
+            raise ValueError("Only one element tensors can be converted to Python scalars")
+        except TypeError as e:
+            raise TypeError(str(e))
+        else:
+            return int(data)
 
     def __float__(self):
         data = self.asnumpy()
         return self._convert_scalar_(data, float, "Only one element tensors can be converted to Python scalars")
 
     def __index__(self):
-        data = self.asnumpy()
-        if data.dtype not in ["int8", "int16", "int32", "int64", "bool"]:
+        try:
+            data = self._item()
+        except ValueError:
             raise ValueError("Only integer tensors of a single element can be converted to an index.")
-        return self._convert_scalar_(data, int,
-                                     "Only integer tensors of a single element can be converted to an index.")
+        else:
+            if not isinstance(data, (int, bool)):
+                raise ValueError("Only integer tensors of a single element can be converted to an index.")
+            return int(data)
 
     def __pos__(self):
         return self
@@ -536,6 +544,42 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     def _setitem(self, index, value):
         """__setitem__ process, called by TensorPy::TensorSetItem"""
         return tensor_operator_registry.get('_tensor_setitem')(self, index, value)
+
+    @property
+    def _dtensor_info(self):
+        """
+        Return the distributed tensor information. For details,
+        please refer to :class:`mindspore.parallel.DistributedTensorInfo`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> print(x._dtensor_info)
+            None
+        """
+        if not hasattr(self, '_dist_tensor_info'):
+            self._dist_tensor_info = None
+        return self._dist_tensor_info
+
+    @_dtensor_info.setter
+    def _dtensor_info(self, input_dtensor_info):
+        """
+        Set the distributed tensor information to current tensor.
+
+        Args:
+            input_dtensor_info (DistributedTensorInfo): The distributed tensor information.
+
+        Examples:
+            >>> from mindspore import Tensor, Layout, _DistributedTensorInfo
+            >>> import numpy as np
+            >>> layout = Layout((2, 2), ("dp", "mp"))
+            >>> src_layout = layout("dp", "mp")
+            >>> distributed_info = _DistributedTensorInfo(src_layout)
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> x._dtensor_info = distributed_info
+        """
+        self._dist_tensor_info = input_dtensor_info
 
     @property
     def shape(self):
@@ -3021,7 +3065,10 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> print(out2)
             1
         """
-        return self.asnumpy().tolist()
+        if self.ndim == 1 and self.size == 0:
+            return []
+        return self._tolist()
+
 
     def unsorted_segment_min(self, segment_ids, num_segments):
         r"""
@@ -4068,7 +4115,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> x = ms.Tensor([1, 2, 3], ms.int64)
             >>> x._offload()
         """
-        return TensorPy_._offload(self)
+        return TensorPy_._offload(self, False)
 
     def _data_ptr(self):
         r"""

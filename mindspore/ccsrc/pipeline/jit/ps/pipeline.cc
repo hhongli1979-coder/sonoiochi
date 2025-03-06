@@ -1169,6 +1169,7 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>();
   resource->set_func_graph(graph);
+  resource->set_pipeline_level(pipeline::kLevelGraph);
   if (CompileCacheEnable()) {
     MS_LOG(EXCEPTION) << "Compile cache is not enabled in PIJit.";
   }
@@ -1256,6 +1257,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
 
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>(source);
+  resource->set_pipeline_level(pipeline::kLevelGraph);
   InitCompileCacheResource(resource, phase_);
 
   auto actions = GetActions(resource, phase_, false, false);
@@ -2568,18 +2570,6 @@ void InitPipeline() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   CompileConfigManager::GetInstance().CollectCompileConfig();
-#ifdef WITH_BACKEND
-  if (UseSimulationApi()) {
-    auto backend = ms_context->backend_policy();
-    auto device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (backend == "ge") {
-      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_name, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-      MS_EXCEPTION_IF_NULL(device_context);
-      device_context->Initialize();
-    }
-  }
-#endif
 }
 
 void FinalizeBackend() { CloseTsd(); }
@@ -2882,6 +2872,15 @@ py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBaseP
     return GetVectorRefPyData(vec_ref, abs);
   }
   return BaseRefToPyData(value, abs);
+}
+
+bool RunJitPipeline() {
+  bool is_auto_parallel = (parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kSemiAutoParallel ||
+                           parallel::ParallelContext::GetInstance()->parallel_mode() == parallel::kAutoParallel);
+  if (is_auto_parallel || common::GetEnv("MS_DEV_JIT_PIPELINE") == "0") {
+    return false;
+  }
+  return true;
 }
 
 void PreJit(const py::object &args, const py::object &kwargs) {
