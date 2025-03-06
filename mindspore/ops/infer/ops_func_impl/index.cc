@@ -49,11 +49,21 @@ ShapeArray IndexFuncImpl::InferShape(const PrimitivePtr &primitive, const InferI
     } else {
       auto elements = indices->GetSequenceElements();
       ShapeArray shapes;
-      std::transform(elements.begin(), elements.end(), std::back_inserter(shapes), [](const InferInfoPtr &info) {
-        return (info->GetType() == kNumberTypeBool || info->GetType() == kNumberTypeUInt8)
-                 ? ShapeVector({abstract::TensorShape::kShapeRankAny})
-                 : info->GetShape();
-      });
+      for (auto &elem : elements) {
+        if (elem->GetType() == kNumberTypeBool || elem->GetType() == kNumberTypeUInt8) {
+          if (elem->IsDynamic()) {
+            shapes.push_back(ShapeVector({abstract::TensorShape::kShapeRankAny}));
+            continue;
+          }
+          ShapeVector elem_shape = elem->GetShape();
+          ShapeVector converted_shape = {-1};
+          for (size_t i = 0; i < elem_shape.size(); i++) {
+            shapes.push_back(converted_shape);
+          }
+        } else {
+          shapes.push_back(elem->GetShape());
+        }
+      }
       output_shape = CheckAndCalOutputShapeInTupleCase(x_shape, shapes);
     }
   } else {
