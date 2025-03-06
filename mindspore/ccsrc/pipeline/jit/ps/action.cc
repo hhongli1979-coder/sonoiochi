@@ -37,6 +37,7 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/fallback.h"
+#include "include/common/pynative/grad_state.h"
 #include "abstract/abstract_value.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/parallel/step_auto_parallel.h"
@@ -1245,23 +1246,39 @@ bool IsViewInplaceNode(const AnfNodePtr &node) {
   return false;
 }
 
-void SetViewInplaceGradFlag(const ResourcePtr &resource) {
-  if (common::GetCompileConfig("GRAD_FOR_VIEW_INPLACE_OP") != "AUTO") {
-    MS_LOG(DEBUG) << "Disable view+inplace gradient auto-detect";
-    return;
+bool FindViewInplaceNode(const AnfNodePtrList &nodes) {
+  bool has_view_inplace = false;
+  for (auto &node : nodes) {
+    if (IsViewInplaceNode(node)) {
+      has_view_inplace = true;
+      MS_LOG(WARNING)
+        << "Your program performs an in-place modification on a Tensor view and requires gradient computation for it. "
+           "However, gradient computation for in-place modified Tensor views is still an experimental feature, and the "
+           "computed gradients may be inaccurate. It is recommended to replace this Tensor view with a non-view tensor "
+           "here. The code location is as follows:\n"
+        << trace::GetDebugInfoStr(node->debug_info());
+    }
   }
+  return has_view_inplace;
+}
+
+void SetViewInplaceGradFlag(const ResourcePtr &resource) {
+  const std::string &view_inplace_config = common::GetCompileConfig("GRAD_FOR_VIEW_INPLACE_OP");
+  const bool enable_view_inplace_grad = view_inplace_config == "ON" || view_inplace_config == "AUTO";
+  // pynative+jit
   auto phase = PhaseManager::GetInstance().phase();
   auto require_jit_grad = (phase.find("export") != 0) && pynative::GradState::Get().RequiresGrad();
-  if (!MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode && require_jit_grad) {
+  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode && require_jit_grad) {
     const auto &all_nodes = resource->manager()->all_nodes();
-    bool is_view_inplace =
-      std::any_of(all_nodes.begin(), all_nodes.end(), [](const auto &node) { return IsViewInplaceNode(node); });
-    if (is_view_inplace) {
+    bool is_view_inplace = FindViewInplaceNode({all_nodes.begin(), all_nodes.end()});
+    if (is_view_inplace && enable_view_inplace_grad) {
       MS_LOG(DEBUG) << "Found a view+inplace node. Grad run new pass.";
       resource->set_is_pynative_grad_view_inplace(true);
     }
     return;
   }
+
+  // Graph mode
   AnfNodePtrList j_nodes;
   for (const auto &node : resource->manager()->all_nodes()) {
     if (IsPrimitiveCNode(node, prim::kPrimJ)) {
@@ -1272,13 +1289,11 @@ void SetViewInplaceGradFlag(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "No J node is found, so no need to scan for view+inplace op";
     return;
   }
-
   for (const auto &j_node : j_nodes) {
     auto forward_graph = GetValueNode<FuncGraphPtr>(j_node->cast<CNodePtr>()->input(1));
     const AnfNodePtrList &all_nodes = mindspore::TopoSort(forward_graph->get_return(), SuccDeeperSimple);
-    bool is_view_inplace =
-      std::any_of(all_nodes.begin(), all_nodes.end(), [](const auto &node) { return IsViewInplaceNode(node); });
-    if (is_view_inplace) {
+    bool is_view_inplace = FindViewInplaceNode(all_nodes);
+    if (is_view_inplace && enable_view_inplace_grad) {
       j_node->set_user_data("has_view_inplace_grad", std::make_shared<bool>(true));
     }
   }
