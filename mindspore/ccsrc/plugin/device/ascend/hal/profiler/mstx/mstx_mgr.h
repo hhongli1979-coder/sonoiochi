@@ -46,15 +46,16 @@ class MstxMgr {
     return instance;
   }
 
-  void Mark(const char *message, void *stream);
-  uint64_t RangeStart(const char *message, void *stream);
-  void RangeEnd(uint64_t id);
+  void Mark(const char *message, void *stream, bool needDispatchFrontened = true);
+  uint64_t RangeStart(const char *message, void *stream, bool needDispatchFrontened = true);
+  void RangeEnd(uint64_t id, bool needDispatchFrontened = true);
 
   mstxDomainHandle_t DomainCreate(const char *name);
   void DomainDestroy(mstxDomainHandle_t domain);
-  void DomainMark(mstxDomainHandle_t domain, const char *message, void *stream);
-  uint64_t DomainRangeStart(mstxDomainHandle_t domain, const char *message, void *stream);
-  void DomainRangeEnd(mstxDomainHandle_t domain, uint64_t msRangeId);
+  void DomainMark(mstxDomainHandle_t domain, const char *message, void *stream, bool needDispatchFrontened = true);
+  uint64_t DomainRangeStart(mstxDomainHandle_t domain, const char *message, void *stream,
+                            bool needDispatchFrontened = true);
+  void DomainRangeEnd(mstxDomainHandle_t domain, uint64_t msRangeId, bool needDispatchFrontened = true);
 
   static void MarkImpl(const char *message, void *stream, mstxDomainHandle_t domain);
   static void RangeStartImpl(const char *message, void *stream, uint64_t msRangeId, mstxDomainHandle_t domain);
@@ -67,12 +68,15 @@ class MstxMgr {
   inline bool GetRangeId() { return msRangeId_++; }
 
  private:
-  void RunMark(const char *message, void *stream, mstxDomainHandle_t domain = nullptr);
-  uint64_t RunRangeStart(const char *message, void *stream, mstxDomainHandle_t domain = nullptr);
-  void RunRangeEnd(uint64_t msRangeId, mstxDomainHandle_t domain = nullptr);
-  static void DispatchMarkTask(const char *message, void *stream, mstxDomainHandle_t domain);
-  static void DispatchRangeStartTask(const char *message, void *stream, uint64_t msRangeId, mstxDomainHandle_t domain);
-  static void DispatchRangeEndTask(uint64_t msRangeId, mstxDomainHandle_t domain);
+  void RunMark(const char *message, void *stream, bool needDispatchFrontened, mstxDomainHandle_t domain = nullptr);
+  uint64_t RunRangeStart(const char *message, void *stream, bool needDispatchFrontened,
+                         mstxDomainHandle_t domain = nullptr);
+  void RunRangeEnd(uint64_t msRangeId, bool needDispatchFrontened, mstxDomainHandle_t domain = nullptr);
+  static void DispatchMarkTask(const char *message, void *stream, mstxDomainHandle_t domain,
+                               bool needDispatchFrontened);
+  static void DispatchRangeStartTask(const char *message, void *stream, uint64_t msRangeId, mstxDomainHandle_t domain,
+                                     bool needDispatchFrontened);
+  static void DispatchRangeEndTask(uint64_t msRangeId, mstxDomainHandle_t domain, bool needDispatchFrontened);
 
  private:
   bool IsProfEnable();

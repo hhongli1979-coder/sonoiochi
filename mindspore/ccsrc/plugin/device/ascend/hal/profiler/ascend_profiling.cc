@@ -362,6 +362,20 @@ void AscendProfiler::MstxRangeEnd(int range_id) {
   MstxMgr::GetInstance().RangeEnd(range_id);
 }
 
+void MstxMarkForFrontenedStage(const std::string &message, void *stream = nullptr) {
+  MS_LOG(INFO) << "Ascend mstx mark for frontened stage, message: " << message;
+  MstxMgr::GetInstance().Mark(message.c_str(), stream, false);
+}
+
+int MstxRangeStartForFrontenedStage(const std::string &message, void *stream = nullptr) {
+  MS_LOG(INFO) << "Ascend mstx range start for frontened stage, message: " << message;
+  return MstxMgr::GetInstance().RangeStart(message.c_str(), stream, false);
+}
+void MstxRangeEndForFrontenedStage(int range_id) {
+  MS_LOG(INFO) << "Ascend mstx range end for frontened stage, range_id: " << range_id;
+  MstxMgr::GetInstance().RangeEnd(range_id, false);
+}
+
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore

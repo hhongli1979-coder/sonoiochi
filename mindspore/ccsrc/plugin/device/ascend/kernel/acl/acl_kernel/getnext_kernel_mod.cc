@@ -98,9 +98,9 @@ bool GetNextAclKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
     (void)wingman_queue->Pop();
   }
 
-  auto rangeId = profiler::Profiler::GetInstance(kAscendDevice)->MstxRangeStart("getnext", stream_ptr);
+  auto rangeId = profiler::Profiler::GetInstance(kAscendDevice)->MstxRangeStartForFrontenedStage("getnext", stream_ptr);
   auto launchRet = AclKernelMod::Launch(inputs, workspace, outputs, stream_ptr);
-  profiler::Profiler::GetInstance(kAscendDevice)->MstxRangeEnd(rangeId);
+  profiler::Profiler::GetInstance(kAscendDevice)->MstxRangeEndForFrontenedStage(rangeId);
   return launchRet;
 }
 
