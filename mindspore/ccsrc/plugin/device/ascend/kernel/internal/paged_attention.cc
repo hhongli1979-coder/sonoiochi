@@ -54,6 +54,8 @@ internal::InternalOpPtr InternalPagedAttention::CreateKernel(const internal::Inp
   (void)GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"batch_valid_length"}, &param_.kv_seq_len);
 
   CheckMask();
+  last_enable_lookahead_ = static_cast<int>(param_.enable_lookahead);
+  MS_LOG(WARNING) << "last_enable_lookahead_ = " << last_enable_lookahead_;
 
   created_flag_ = true;
   return internal::CreatePagedAttentionOp(inputs_ii, outputs_ii, param_, internal::kInternalPagedAttentionOpName);
@@ -84,7 +86,23 @@ bool InternalPagedAttention::UpdateParam(const std::vector<KernelTensor *> &inpu
 
 uint64_t InternalPagedAttention::GenerateTilingKey(const std::vector<KernelTensor *> &inputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-  return InternalTilingCache::GenerateKey(kernel_name_, inputs, param_.q_seq_len, param_.kv_seq_len);
+  return InternalTilingCache::GenerateKey(kernel_name_, inputs, param_.q_seq_len, param_.kv_seq_len, param_.enable_lookahead, param_.mla_v_dim);
+}
+
+
+bool InternalPagedAttention::IsNeedRecreate(const std::vector<KernelTensor *> &inputs,
+                                       const std::vector<KernelTensor *> &outputs) {
+
+  CheckMask();
+  int current_enable_lookahead = static_cast<int>(param_.enable_lookahead);
+  MS_LOG(WARNING) << "last_enable_lookahead_ = " << last_enable_lookahead_;
+  MS_LOG(WARNING) << "current_enable_lookahead = " << current_enable_lookahead;
+  if (current_enable_lookahead != last_enable_lookahead_) {
+    last_enable_lookahead_ = current_enable_lookahead;
+    MS_LOG(WARNING) << "RECREATE PA";
+    return true;
+  }
+  return InternalKernelMod::IsNeedRecreate(inputs, outputs);
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(PagedAttention, internal::kInternalPagedAttentionOpName, InternalPagedAttention);

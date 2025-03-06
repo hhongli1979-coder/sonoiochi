@@ -365,11 +365,13 @@ void AbstractDynamicMemPool::Initialize(size_t init_size, size_t increase_size, 
   increase_size_ = increase_size;
   max_size_ = max_size;
 
-  // Do initialization with init size.
-  auto persistent_allocator = GetMemBufAllocator(init_size_, true, kDefaultStreamIndex);
-  persistent_allocator->Initialize(AlignMemorySize(init_size_));
-  auto common_allocator = GetMemBufAllocator(init_size_, false, kDefaultStreamIndex);
-  common_allocator->Initialize(AlignMemorySize(init_size_));
+  // Do initialization with init siz
+  size_t persistent_size = init_size_ > kGBToByte ? kGBToByte : init_size_;
+  auto persistent_allocator = GetMemBufAllocator(persistent_size, true, kDefaultStreamIndex);
+  persistent_allocator->Initialize(AlignMemorySize(persistent_size));
+  size_t common_size = init_size - persistent_size;
+  auto common_allocator = GetMemBufAllocator(common_size, false, kDefaultStreamIndex);
+  common_allocator->Initialize(AlignMemorySize(common_size));
 }
 
 void AbstractDynamicMemPool::ReleaseDeviceRes() {
