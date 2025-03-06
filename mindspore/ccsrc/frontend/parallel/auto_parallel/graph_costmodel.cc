@@ -290,7 +290,9 @@ void CostGraph::BFSPrevNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
   (void)next_level.emplace(std::make_pair(prev_op, std::make_pair(prev_op_stra, -1)), curr_depth + 1);
   prev_op->SetSelectedStrategy(prev_op_stra, LongToSize(curr_depth + 1));
   prev_op->ClearStrategyCost();
-  if (prev_op->SetCostUnderStrategyWithCost(candidate_swc) != SUCCESS) {
+  if (prev_op->SetCostUnderStrategyWithCost(candidate_swc) == SUCCESS) {
+    prev_op->set_config_by_layout(true);
+  } else {
     MS_LOG(WARNING) << "Operator " << prev_op->name()
                     << " not support SetCostUnderStrategyWithCost. Try to SetCostUnderStrategy.";
     prev_op->ClearStrategyCost();
@@ -298,7 +300,6 @@ void CostGraph::BFSPrevNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
       MS_LOG(EXCEPTION) << "Operator " << prev_op->name() << " SetCostUnderStrategy failed";
     }
   }
-  prev_op->set_config_by_layout(true);
   prev_op->LayoutPropagationEnd();
   visited.at(prev_op) = true;
   return;
@@ -417,6 +418,7 @@ void CostGraph::BFSNextNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
   }
   next_op->LayoutPropagationEnd();
   visited.at(next_op) = true;
+  return;
 }
 
 void CostGraph::BFS(const OperatorInfoPtr &op, const StrategyPtr &op_stra) {
