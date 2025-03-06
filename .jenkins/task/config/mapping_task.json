@@ -308,6 +308,7 @@
   },
   "Compile_Ascend_ARM_CentOS": {
     "DIR_ARRAY": [
+      "build.sh",
       "graphengine",
       "CMakeLists.txt",
       ".gitignore",
