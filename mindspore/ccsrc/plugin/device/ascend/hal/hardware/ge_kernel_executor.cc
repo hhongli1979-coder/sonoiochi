@@ -56,6 +56,7 @@
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "kernel/ascend/opapi/aclnn_kernel_build.h"
 #include "kernel/ascend/acl/acl_kernel_build.h"
+#include "plugin/device/ascend/kernel/atb/atb_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
@@ -100,6 +101,8 @@ std::string GetKernelTypeStr(const KernelType &kernel_type) {
     type = "akg_kernel";
   } else if (kernel_type == KernelType::RT_KERNEL) {
     type = "rt_kernel";
+  } else if (kernel_type == KernelType::ATB_KERNEL) {
+    type = "atb_kernel";
   }
   return type;
 }
@@ -175,6 +178,8 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels,
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
     } else if (kernel_type == KernelType::GE_KERNEL) {
       kernel_mod_ptr = kernel::GeOpBuild(kernel);
+    } else if (kernel_type == KernelType::ATB_KERNEL) {
+      kernel_mod_ptr = kernel::AtbKernelBuild(kernel);
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
         << "The kernel: " << kernel->fullname_with_scope()
@@ -304,8 +309,10 @@ void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *
 }
 
 inline void PrintOpSelectedNum(const std::vector<size_t> &op_selected_num) {
-  MS_LOG(INFO) << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
-  MS_VLOG(VL_FLOW) << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
+  MS_LOG(INFO)
+    << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, ATB_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
+  MS_VLOG(VL_FLOW)
+    << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, ATB_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
   std::stringstream ss;
   for (const auto num : op_selected_num) {
     ss << num << " ";
@@ -328,8 +335,11 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
   AnfNodePtrList inp;
   auto &call_input = kernel_cnode->inputs();
   // let operators on different subgraphs will not be executed interleavedly
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto pp_1f1b_value = ms_context->get_param<std::string>(MS_CTX_PP_1F1B_OVERLAP);
   for (size_t i = 1; i < call_input.size(); i++) {
-    if (last_call != nullptr && (*last_call) != nullptr) {
+    if (pp_1f1b_value.empty() && last_call != nullptr && (*last_call) != nullptr) {
       auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), call_input[i], (*last_call)});
       MS_EXCEPTION_IF_NULL(depend);
       depend->set_abstract(call_input[i]->abstract());
@@ -339,8 +349,8 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
     }
   }
   const auto &ref_map = sub_graph->GetRefMap();
-  auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode->input(0)->scope(),
-                                               kernel_info->graph_id(), ref_map, graph, is_switch_inline);
+  auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode, kernel_info->graph_id(),
+                                               ref_map, graph, is_switch_inline);
   (void)mng->Replace(kernel_cnode, out);
   // Inline graph boundary: MakeTuple---->Depend---->Tensormove
   // Avoid long link times at runtime

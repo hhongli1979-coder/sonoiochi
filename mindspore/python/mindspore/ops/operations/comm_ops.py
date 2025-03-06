@@ -1994,7 +1994,8 @@ class AlltoAllV(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, group=GlobalComm.WORLD_COMM_GROUP):
+    def __init__(self, group=GlobalComm.WORLD_COMM_GROUP, block_size=1):
         self.group = GlobalComm.WORLD_COMM_GROUP if group is None else _get_group(group)
         self.rank_size = get_group_size(self.group)
         self.add_prim_attr('group', self.group)
+        self.add_prim_attr('block_size', self.block_size)
