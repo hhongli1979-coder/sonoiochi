@@ -118,5 +118,13 @@ bool IsEnableInternalNode(const AnfNodePtr &node) {
 
   return IsRegisteredInternalKernel(node);
 }
+
+void InternalKernelCall(const std::shared_ptr<pyboost::OpRunner> &op, const ValuePtrList input_values) {
+  auto internal_kernel_plugin_ptr = GetKernelPLugin();
+  if (internal_kernel_plugin_ptr == nullptr) {
+    return;
+  }
+  return internal_kernel_plugin_ptr->InternalKernelCall(op, input_values);
+}
 }  // namespace kernel
 }  // namespace mindspore
