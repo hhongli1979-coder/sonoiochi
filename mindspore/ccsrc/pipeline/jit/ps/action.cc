@@ -417,11 +417,14 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
 }
 
 FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
-                         const abstract::AbstractBasePtrList &args_abs) {
+                         const abstract::AbstractBasePtrList &args_abs, bool check_side_effect) {
   MS_EXCEPTION_IF_NULL(resource);
-  MS_LOG(DEBUG) << "Renormalize start";
+  MS_LOG(DEBUG) << "Renormalize start, check_side_effect: " << check_side_effect;
   auto engine = resource->engine();
   engine->set_top_func_graph(resource->func_graph());
+
+  auto old_check_side_effect = engine->check_side_effect();
+  engine->set_check_side_effect(check_side_effect);
 
   abstract::AnalysisResult result;
   {
@@ -434,6 +437,8 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
     res = ProgramSpecialize(engine, func_graph, result.context);
     resource->set_func_graph(res);
   }
+
+  engine->set_check_side_effect(old_check_side_effect);
 
   MS_LOG(DEBUG) << "Renormalize end";
   return res;
