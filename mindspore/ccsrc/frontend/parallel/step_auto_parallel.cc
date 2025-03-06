@@ -370,6 +370,7 @@ void SetLayoutToOperator(const OperatorInfoPtr &operator_info, const mindspore::
   if (OutLayoutFound(attrs)) {
     out_strategy_ptr = operator_info->out_strategy();
   }
+
   // Set cost for this configured strategy
   if (operator_info->SetCostUnderLayout(in_strategy_ptr, out_strategy_ptr, in_tensor_layouts, out_tensor_layouts) !=
       SUCCESS) {
