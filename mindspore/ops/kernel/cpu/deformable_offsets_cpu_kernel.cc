@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace deformable_offsets_cpu {
 namespace {
 constexpr size_t kInputsSize = 2;
 constexpr size_t kOutputsSize = 1;
@@ -274,5 +275,6 @@ const KernelAttrAndDeformableOffsetsFuncList &DeformableOffsetsCpuKernelMod::Get
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, DeformableOffsets, DeformableOffsetsCpuKernelMod);
+}  // namespace deformable_offsets_cpu
 }  // namespace kernel
 }  // namespace mindspore

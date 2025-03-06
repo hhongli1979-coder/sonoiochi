@@ -22,6 +22,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace adaptive_avg_pool_2d_grad_cpu {
 namespace {
 constexpr size_t k4D = 4;
 constexpr size_t k3D = 3;
@@ -29,7 +30,7 @@ constexpr int64_t kIdxR3rd = -3;
 constexpr int64_t kIdxR2nd = -2;
 constexpr int64_t kIdxR1st = -1;
 constexpr int64_t kInputIndex0 = 0;
-constexpr int64_t kOutputIndex0 = 0;
+constexpr int64_t kOutputIdx0 = 0;
 
 template <typename SCALAR_T>
 struct AdaptiveCalcArgs {
@@ -199,5 +200,6 @@ std::vector<KernelAttr> AdaptiveAvgPool2DGradCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, AdaptiveAvgPool2DGrad, AdaptiveAvgPool2DGradCpuKernelMod);
+}  // namespace adaptive_avg_pool_2d_grad_cpu
 }  // namespace kernel
 }  // namespace mindspore

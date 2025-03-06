@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace deformable_offsets_grad_cpu {
 namespace {
 constexpr size_t kInputNum = 3;
 constexpr size_t kOutputNum = 2;
@@ -462,7 +463,7 @@ KernelAttrAndFuncList &DeformableOffsetsGradCpuKernelMod::GetFuncList() const {
                                                              &DeformableOffsetsGradCpuKernelMod::LaunchKernel<float>}};
 
   return kernel_attr_and_func_list;
-}  // namespace kernel
+}
 
 void DeformableOffsetsGradCpuKernelMod::GetDataFormat() { data_format_ = deformable_kernel_operator_->get_format(); }
 
@@ -537,5 +538,6 @@ void DeformableOffsetsGradCpuKernelMod::SetDims(const std::vector<KernelTensor *
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, DeformableOffsetsGrad, DeformableOffsetsGradCpuKernelMod);
+}  // namespace deformable_offsets_grad_cpu
 }  // namespace kernel
 }  // namespace mindspore

@@ -25,6 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace resize_bicubic_cpu {
 namespace {
 constexpr size_t kIndex0 = 0;
 constexpr size_t kIndex1 = 1;
@@ -384,5 +385,6 @@ std::vector<KernelAttr> ResizeBicubicCPUKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ResizeBicubic, ResizeBicubicCPUKernelMod);
+}  // namespace resize_bicubic_cpu
 }  // namespace kernel
 }  // namespace mindspore

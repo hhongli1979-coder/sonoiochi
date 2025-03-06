@@ -25,6 +25,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace adaptive_avg_pool_3d_cpu {
 namespace {
 constexpr size_t k4D = 4;
 constexpr size_t k5D = 5;
@@ -233,5 +234,6 @@ std::vector<KernelAttr> AdaptiveAvgPool3DCPUKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, AdaptiveAvgPool3D, AdaptiveAvgPool3DCPUKernelMod);
+}  // namespace adaptive_avg_pool_3d_cpu
 }  // namespace kernel
 }  // namespace mindspore
