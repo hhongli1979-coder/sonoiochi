@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2021-2022 Huawei Technologies Co., Ltd
+# Copyright 2021-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -480,6 +480,15 @@ build_lite() {
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DCMAKE_OHOS_NDK=${OHOS_NDK} -DOHOS_ARCH=armeabi-v7a -DOHOS_STL=c++_static -DTOOLCHAIN_NAME=${TOOLCHAIN_NAME}"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
+      elif [[ "X${TOOLCHAIN_FILE}" != "X" ]]; then
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_ARM32=${ARM_SIMD} -DENABLE_NEON=${ARM_SIMD}"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=${ENABLE_FP16}"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=on"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_GPU_BACKEND=off"
+        CMAKE_TOOLCHAIN_FILE=${TOOLCHAIN_FILE}
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=${CMAKE_TOOLCHAIN_NAME}"
+        export USE_GLOG="off"
       else
         # CPU : Android-aarch32
         checkndk
@@ -519,6 +528,16 @@ build_lite() {
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DCMAKE_OHOS_NDK=${OHOS_NDK} -DOHOS_ARCH=arm64-v8a -DOHOS_STL=c++_static -DTOOLCHAIN_NAME=${TOOLCHAIN_NAME}"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
+      elif [[ "X${TOOLCHAIN_FILE}" != "X" ]]; then
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_ARM64=on -DENABLE_NEON=${ARM_SIMD}"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMACHINE_LINUX_ARM64=on"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=on"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_GPU_BACKEND=off"
+        CMAKE_TOOLCHAIN_FILE=${TOOLCHAIN_FILE}
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=${CMAKE_TOOLCHAIN_NAME}"
+        export USE_GLOG="off"
       elif [[ "${AOS_SDK}" ]]; then
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTARGET_AOS_ARM=on"
@@ -546,6 +565,14 @@ build_lite() {
         fi
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
       fi
+    elif [[ "${local_lite_platform}" == "x86_64" ]]; then
+      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_X86_64=on"
+      if [[ "X${TOOLCHAIN_FILE}" != "X" ]]; then
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+        CMAKE_TOOLCHAIN_FILE=${TOOLCHAIN_FILE}
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=${CMAKE_TOOLCHAIN_NAME}"
+        export USE_GLOG="off"
+      fi
     elif [[ "$(uname)" == "Darwin" ]]; then
        pkg_name=mindspore-lite-${VERSION_STR}-ios-simulator
        CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
@@ -567,6 +594,12 @@ build_lite() {
       else
         # CPU : Linux-x86_64
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_X86_64=on"
+        if [[ "X${TOOLCHAIN_FILE}" != "X" ]]; then
+          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+          CMAKE_TOOLCHAIN_FILE=${TOOLCHAIN_FILE}
+          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=${CMAKE_TOOLCHAIN_NAME}"
+          export USE_GLOG="off"
+        fi
       fi
     fi
 
@@ -626,7 +659,7 @@ build_lite() {
         if [[ "${package_wheel}" == "on" ]]; then
           build_python_wheel_package "x86_64"
         fi
-        if [ "${JAVA_HOME}" ]; then
+        if [ "${JAVA_HOME}" ] && [ "X$TOOLCHAIN_FILE" == "X" ]; then
           echo -e "\e[31mJAVA_HOME=$JAVA_HOME  \e[0m"
           build_lite_jni_and_jar "${CMAKE_ARGS}" "x86_64"
         else

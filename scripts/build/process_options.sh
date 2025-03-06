@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2021-2022 Huawei Technologies Co., Ltd
+# Copyright 2021-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,7 +20,7 @@ set -e
 process_options()
 {
   # Process the options
-  while getopts 'RdfhiorvyzA:B:D:E:F:G:H:I:K:L:M:P:S:V:W:a:b:c:e:g:j:k:l:n:p:s:t:' opt
+  while getopts 'RdfhiorvyzA:B:D:E:F:G:H:I:K:L:M:P:S:T:V:W:a:b:c:e:g:j:k:l:n:p:s:t:' opt
   do
     CASE_SENSIVE_ARG=${OPTARG}
     OPTARG=$(echo ${OPTARG} | tr '[A-Z]' '[a-z]')
@@ -112,6 +112,9 @@ process_options()
         export FASTER_BUILD_FOR_PLUGINS="on" ;;
       o)
         export ENABLE_AIO="on" ;;
+      T)
+        echo "tool chain file name : ${OPTARG} for option -T"
+        export TOOLCHAIN_FILE="${CASE_SENSIVE_ARG}" ;;
       *)
         echo "Unknown option ${opt}!"
         usage
