@@ -30,6 +30,7 @@ constexpr size_t kInputRankSize = 2;
 
 void MoeInitRoutingV2FuncImpl::CheckInputs(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   auto op_name = primitive->name();
+
   auto &x_info = input_infos[kIndex0];
   auto &expert_idx_info = input_infos[kIndex1];
 
