@@ -38,7 +38,6 @@
 #include "include/lite_types.h"
 #include "src/infer/primitive_type.h"
 #include "src/infer/tensor.h"
-#include "src/infer/context.h"
 
 namespace mindspore::lite {
 using KernelCallBack = std::function<bool(std::vector<lite::Tensor *> inputs, std::vector<lite::Tensor *> outputs,

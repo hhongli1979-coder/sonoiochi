@@ -26,9 +26,7 @@
 #include "src/common/log_adapter.h"
 #include "mindapi/base/format.h"
 #include "src/infer/primitive_type.h"
-#include "src/infer/kernel.h"
 #include "src/infer/tensor.h"
-#include "src/infer/context.h"
 #include "src/extendrt/kernel/base_kernel.h"
 #include "ops/base_operator.h"
 #include "kernel/common_utils.h"
@@ -36,6 +34,8 @@
 #include "src/extendrt/kernel/kernel_spec_infos.h"
 
 namespace mindspore::kernel {
+using InferKernel = mindspore::kernel::KernelExec;
+
 struct KernelSpec {
   PrimitiveType op_type;
   KernelAttr attr;

@@ -25,13 +25,12 @@
 #include "ir/anf.h"
 #include "include/api/status.h"
 #include "src/infer/tensor.h"
-#include "src/infer/context.h"
 #include "src/infer/primitive_type.h"
-#include "src/extendrt/graph_compiler/infershape_helper.h"
+#include "litert/inner_context.h"
 
 namespace mindspore::kernel {
 using BaseOperatorPtr = std::shared_ptr<ops::BaseOperator>;
-using InferContext = mindspore::infer::abstract::Context;
+using InferContext = mindspore::lite::InnerContext;
 using InferTensor = mindspore::infer::abstract::Tensor;
 struct InferPrimitive {
   BaseOperatorPtr base_operator{nullptr};
@@ -61,7 +60,7 @@ class BaseKernel : public IKernel<ops::BaseOperator> {
 
   int Prepare() override { return kLiteError; }
 
-  int InferShape() override { return lite::NodeFallBackInferShape(primitive_.cnode, NCHW); }
+  int InferShape() override { return kLiteError; }
 
   int Execute() override {
     auto ret = PreProcess();
