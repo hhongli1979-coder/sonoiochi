@@ -353,6 +353,7 @@ def _get_parameter_layout():
     return layout
 
 
+
 def _handle_arg(obj, arg, compile_arg):
     """Handle arg for runtime .If need handle the arg, return True"""
     from mindspore._extends.parse import compile_config

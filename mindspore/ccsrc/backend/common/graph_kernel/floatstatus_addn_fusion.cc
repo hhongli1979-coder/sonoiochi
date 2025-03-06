@@ -112,8 +112,9 @@ void FloatStatusAddNFusion::ProcessFloatStatusAddN(const FuncGraphPtr &main_grap
   main_graph->AddNode(maketuple_node);
 
   // Insert UpdateState - Load
-  auto us_node =
-    main_graph->NewCNode(AnfNodePtrList{NewValueNode(prim::kPrimUpdateState), NewValueNode(kUMonad), maketuple_node});
+  auto u = NewValueNode(kUMonad);
+  u->set_abstract(kUMonad->ToAbstract());
+  auto us_node = main_graph->NewCNode(AnfNodePtrList{NewValueNode(prim::kPrimUpdateState), u, maketuple_node});
   us_node->set_abstract(kUMonad->ToAbstract());
   main_graph->AddNode(us_node);
   auto load_node = main_graph->NewCNode(AnfNodePtrList{NewValueNode(prim::kPrimLoad), broadcast_to_node, us_node});
