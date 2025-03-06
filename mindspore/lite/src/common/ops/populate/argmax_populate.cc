@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,14 +35,21 @@ OpParameter *PopulateArgMaxParameter(const void *prim) {
     free(arg_param);
     return nullptr;
   }
+#ifdef TARGET_SITEAI
+  // 64 bit cast to 32 bit
+  int32_t axis_value = (param->axis() & 0xFFFFFFFF);
+  int32_t topk_value = (param->top_k() & 0xFFFFFFFF);
+  arg_param->axis_ = axis_value;
+  arg_param->topk_ = topk_value;
+#else
   if (param->axis() > INT32_MAX) {
     MS_LOG(ERROR) << "check le fail, value1:" << param->axis() << " value2: " << INT32_MAX;
     free(arg_param);
     return nullptr;
   }
-
   arg_param->axis_ = param->axis();
   arg_param->topk_ = param->top_k();
+#endif
   arg_param->out_value_ = param->out_max_value();
   arg_param->keep_dims_ = param->keep_dims();
   return reinterpret_cast<OpParameter *>(arg_param);
