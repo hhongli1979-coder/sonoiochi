@@ -258,17 +258,10 @@ class Optimizer(Cell):
             return packed
 
         param_groups = [pack_group(g) for g in self.param_groups]
-        # Remap state to use order indices as keys
-        packed_state = {
-            (param_mappings[id(k)] if isinstance(k, mindspore.Tensor) else k): v
-            for k, v in self.state.items()
-        }
 
         state_dict = {
-            "state": packed_state,
             "param_groups": param_groups,
         }
-
         return state_dict
 
     def load_state_dict(self, state_dict: StateDict) -> None:
@@ -294,41 +287,6 @@ class Optimizer(Cell):
                 "that doesn't match the size of optimizer's group"
             )
 
-        # Update the state
-        id_map = dict(
-            zip(
-                chain.from_iterable(g["params"] for g in saved_groups),
-                chain.from_iterable(g["params"] for g in groups),
-            )
-        )
-
-        def _cast(param, value, param_id=None, param_groups=None, key=None):
-            r"""Make a deep copy of value, casting all tensors to device of param."""
-            if isinstance(value, dict):
-                return {
-                    k: _cast(
-                        param, v, param_id=param_id, param_groups=param_groups, key=k
-                    )
-                    for k, v in value.items()
-                }
-            if isinstance(value, Iterable):
-                return type(value)(_cast(param, v, param_id=param_id, param_groups=param_groups) for v in value)
-
-            return value
-
-        # Copy state assigned to params (and cast tensors to appropriate types).
-        # State that is not assigned to params is copied as is (needed for
-        # backward compatibility).
-        state = defaultdict(dict)
-        for k, v in state_dict["state"].items():
-            if k in id_map:
-                param = id_map[k]
-                state[param] = _cast(
-                    param, v, param_id=k, param_groups=state_dict["param_groups"]
-                )
-            else:
-                state[k] = v
-
         # Update parameter groups, setting their 'params' value
         def update_group(
                 group: dict[str, Any], new_group: dict[str, Any]
@@ -339,7 +297,7 @@ class Optimizer(Cell):
             return new_group
 
         param_groups = [update_group(g, ng) for g, ng in zip(groups, saved_groups)]
-        self.__setstate__({"state": state, "param_groups": param_groups})
+        self.__setstate__({"param_groups": param_groups})
 
     def __setstate__(self, state: dict[str, Any]) -> None:  # noqa: D105
         self.__dict__.update(state)
