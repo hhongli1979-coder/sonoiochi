@@ -32,7 +32,7 @@ using ReleaseExecutorCast = int (*)(aclOpExecutor *);
 
 static std::mutex init_mutex;
 static bool aclnn_init = false;
-std::vector<std::pair<void *, std::string>> opapi_lib_handle;
+BACKEND_EXPORT std::vector<std::pair<void *, std::string>> opapi_lib_handle;
 
 OpApiDefaultResource &OpApiDefaultResource::GetInstance() {
   static OpApiDefaultResource instance;
