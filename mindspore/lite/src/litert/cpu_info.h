@@ -17,12 +17,12 @@
 #ifndef MINDSPORE_LITE_SRC_RUNTIME_CPU_INFO_H_
 #define MINDSPORE_LITE_SRC_RUNTIME_CPU_INFO_H_
 
-#if defined(ENABLE_AVX512) || defined(ENABLE_AVX)
+#if defined(ENABLE_AVX512) || defined(ENABLE_AVX) || defined(ENABLE_SSE)
 #include "nnacl/intrinsics/ms_simd_cpu_info.h"
 #endif
 
 inline bool PlatformInstructionSetSupportCheck() {
-#if defined(ENABLE_AVX512) || defined(ENABLE_AVX)
+#if defined(ENABLE_AVX512) || defined(ENABLE_AVX) || defined(ENABLE_SSE)
   auto ret = IntelX86InstructionSetSupportCheck();
   if (ret == X86CPUINFO_PLATFORM_ERR) {
     MS_LOG(WARNING) << "This is not intel platform.";
