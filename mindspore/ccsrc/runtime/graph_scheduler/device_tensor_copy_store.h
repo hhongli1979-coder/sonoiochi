@@ -69,13 +69,16 @@ class DeviceTensorCopyStore {
       }
     }
 
-    for (const auto &pair : copy_device_tensors_) {
-      if (pair.second == nullptr) {
-        MS_LOG(WARNING) << "Invalid copy store key:" << pair.first;
-        continue;
-      }
-      for (const auto &value : *(pair.second)) {
-        MS_LOG(DEBUG) << "After insert print copy store:" << this << " print key:" << pair.first << " value:" << value;
+    if (IS_OUTPUT_ON(mindspore::kDebug)) {
+      for (const auto &pair : copy_device_tensors_) {
+        if (pair.second == nullptr) {
+          MS_LOG(WARNING) << "Invalid copy store key:" << pair.first;
+          continue;
+        }
+        for (const auto &value : *(pair.second)) {
+          MS_LOG(DEBUG) << "After insert print copy store:" << this << " print key:" << pair.first
+                        << " value:" << value;
+        }
       }
     }
   }
