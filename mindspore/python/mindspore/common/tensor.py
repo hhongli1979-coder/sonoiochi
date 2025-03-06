@@ -1397,12 +1397,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('ger')(self, vec2)
 
-    def broadcast_to(self, shape):
-        """
-        For details, please refer to :func:`mindspore.ops.broadcast_to`.
-        """
-        return tensor_operator_registry.get('broadcast_to')(self, shape)
-
     def real(self):
         r"""
         For details, please refer to :func:`mindspore.ops.real`.
@@ -3053,12 +3047,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         validator.check_is_int(k, 'k')
         validator.check_bool(sorted, 'sorted')
         return tensor_operator_registry.get("top_k")(self, k, sorted)
-
-    def bmm(self, mat2):
-        r"""
-        For details, please refer to :func:`mindspore.ops.bmm`.
-        """
-        return tensor_operator_registry.get('bmm')(self, mat2)
 
     def to(self, dtype):
         r"""
