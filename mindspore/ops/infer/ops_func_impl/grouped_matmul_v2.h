@@ -22,7 +22,16 @@
 
 namespace mindspore {
 namespace ops {
-class OPS_API GroupedMatmulV2FuncImpl final : public GroupedMatmulFuncImpl {
+class OPS_API GroupedMatmulV2FuncImpl final : public GroupedMatmulBaseFuncImpl {
+ public:
+  GroupedMatmulV2FuncImpl() {
+    idxes_.x = 0;
+    idxes_.weight = 1;
+    idxes_.group_list = 7;
+    idxes_.split_item_offset = -2;
+    idxes_.group_type_offset = -1;
+  }
+  ~GroupedMatmulV2FuncImpl() = default;
  protected:
   int64_t FetchGroupListSize(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
   bool GetTransposeValue(const InferInfoPtrList &input_infos, size_t transpose_index) const override;
