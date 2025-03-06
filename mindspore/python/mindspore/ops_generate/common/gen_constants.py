@@ -49,6 +49,7 @@ TENSOR_FUNC_REGISTER_PATH = "mindspore/ccsrc/pybind_api/ir/tensor_register/auto_
 TENSOR_API_PATH = "mindspore/ccsrc/pybind_api/ir/tensor_api/auto_generate"
 ADD_TENSOR_DOCS_PY_PATH = "mindspore/python/mindspore/common"
 ADD_MINT_DOCS_PY_PATH = "mindspore/python/mindspore/mint"
+TENSOR_PY_CC_PATH = "mindspore/ccsrc/pybind_api/ir"
 
 # yaml keys def
 OP_KEYS = {'args', 'args_signature', 'returns', 'function',
