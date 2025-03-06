@@ -246,10 +246,10 @@ def _get_max_type(start, end, step):
                 f"For arange, the input type must be int or float or a TensorScalar in {valid_dtypes},"
                 f" but got {_get_type(arg_value)}")
 
-    type_map = {'Float64': '3', 'Float32': '2', "<class 'float'>": '2', 'Int64': '1', "<class 'int'>": '1',
-                'Int32': '0'}
-    type_map_reverse = {'3': mstype.float64,
-                        '2': mstype.float32, '1': mstype.int64, '0': mstype.int32}
+    type_map = {'Float64': 3, 'Float32': 2, "<class 'float'>": 2, 'Int64': 1, "<class 'int'>": 1,
+                'Int32': 0}
+    type_map_reverse = {3: mstype.float64,
+                        2: mstype.float32, 1: mstype.int64, 0: mstype.int32}
     type_level = [type_map.get(i) for i in arg_type_map]
     max_level = builtins.max(type_level)
     return type_map_reverse.get(max_level)
