@@ -19,8 +19,6 @@ from typing import List, Dict, Any
 
 from mindspore import log as logger
 from mindspore.profiler.common.constant import FileConstant, EventConstant
-from mindspore.profiler.common.constant import FileConstant, ExportType
-from mindspore.profiler.common.constant import FileConstant
 from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
 from mindspore.profiler.analysis.parser.timeline_event.fwk_event import (
