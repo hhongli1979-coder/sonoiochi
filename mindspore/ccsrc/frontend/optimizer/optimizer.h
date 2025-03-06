@@ -166,7 +166,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
       pass_names_.push_back(name);
       auto res = pass_name_idx.emplace(name, pass_names_.size() - 1);
       if (!res.second) {
-        MS_LOG(EXCEPTION) << "duplicate pass name: " << name << " in Optimizer " << name_;
+        MS_LOG(INTERNAL_EXCEPTION) << "duplicate pass name: " << name << " in Optimizer " << name_;
       }
 
       if (config.is_renormalize()) {
@@ -277,7 +277,12 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
           DumpStep(func_graph_, counter, i, jump_counter);
 #endif
           if (current_changed && !opt.jump_to().empty()) {
-            i = pass_name_idx[opt.jump_to()];
+            auto iter = pass_name_idx.find(opt.jump_to());
+            if (iter == pass_name_idx.end()) {
+              MS_LOG(INTERNAL_EXCEPTION) << "Jump failed, pass `" << opt.jump_to() << "` is not in optimizer " << name_;
+            }
+            MS_LOG(DEBUG) << "Jump from " << pass_names_[i] << " to " << iter->second << "in optimizer " << name_;
+            i = iter->second;
             ++jump_counter;
           } else {
             ++i;
