@@ -286,13 +286,13 @@ def test_dynamic_step_npu_py_native_profiler():
     """
     step_num = 8
     with tempfile.TemporaryDirectory(suffix="_step_profiler_npu") as tmpdir:
-        schedule = ms.profiler.schedule(wait=1, warmup=1, active=1, repeat=1, skip_first=1)
+        schedule = mindspore.profiler.schedule(wait=1, warmup=1, active=1, repeat=1, skip_first=1)
         net = Net()
-        context.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
+        context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
         profiler = Profiler(activities=[ProfilerActivity.NPU],
                             output_path=tmpdir,
                             schedule=schedule,
-                            on_trace_ready=prof.tensor_board_trace_handler)
+                            on_trace_ready=mindspore.profiler.tensorboard_trace_handler)
         for _ in range(step_num):
             train_net(net)
             profiler.step()
@@ -309,13 +309,13 @@ def test_dynamic_step_cpu_py_native_profiler():
     """
     step_num = 8
     with tempfile.TemporaryDirectory(suffix="_step_profiler_cpu") as tmpdir:
-        schedule = ms.profiler.schedule(wait=1, warmup=1, active=1, repeat=1, skip_first=1)
+        schedule = mindspore.profiler.schedule(wait=1, warmup=1, active=1, repeat=1, skip_first=1)
         net = Net()
-        context.set_context(mode=ms.PYNATIVE_MODE, device_target="Ascend")
+        context.set_context(mode=mindspore.PYNATIVE_MODE, device_target="Ascend")
         profiler = Profiler(activities=[ProfilerActivity.CPU],
                             output_path=tmpdir,
                             schedule=schedule,
-                            on_trace_ready=prof.tensor_board_trace_handler)
+                            on_trace_ready=mindspore.profiler.tensorboard_trace_handler)
         for _ in range(step_num):
             train_net(net)
             profiler.step()
@@ -332,14 +332,14 @@ def test_dynamic_step_npu_graph_profiler():
     """
     step_num = 8
     with tempfile.TemporaryDirectory(suffix="_step_profiler_npu") as tmpdir:
-        schedule = ms.profiler.schedule(wait=1, warmup=1, active=1, repeat=1, skip_first=1)
+        schedule = mindspore.profiler.schedule(wait=1, warmup=1, active=1, repeat=1, skip_first=1)
         net = Net()
-        context.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
+        context.set_context(mode=mindspore.GRAPH_MODE, device_target="Ascend")
         context.set_context(jit_config={"jit_level": "O0"})
         profiler = Profiler(activities=[ProfilerActivity.NPU],
                             output_path=tmpdir,
                             schedule=schedule,
-                            on_trace_ready=prof.tensor_board_trace_handler)
+                            on_trace_ready=mindspore.profiler.tensorboard_trace_handler)
         for _ in range(step_num):
             train_net(net)
             profiler.step()
@@ -356,14 +356,14 @@ def test_dynamic_step_cpu_graph_profiler():
     """
     step_num = 8
     with tempfile.TemporaryDirectory(suffix="_step_profiler_cpu") as tmpdir:
-        schedule = ms.profiler.schedule(wait=1, warmup=1, active=1, repeat=1, skip_first=1)
+        schedule = mindspore.profiler.schedule(wait=1, warmup=1, active=1, repeat=1, skip_first=1)
         net = Net()
-        context.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
+        context.set_context(mode=mindspore.GRAPH_MODE, device_target="Ascend")
         context.set_context(jit_config={"jit_level": "O0"})
         profiler = Profiler(activities=[ProfilerActivity.CPU],
                             output_path=tmpdir,
                             schedule=schedule,
-                            on_trace_ready=prof.tensor_board_trace_handler)
+                            on_trace_ready=mindspore.profiler.tensorboard_trace_handler)
         for _ in range(step_num):
             train_net(net)
             profiler.step()
