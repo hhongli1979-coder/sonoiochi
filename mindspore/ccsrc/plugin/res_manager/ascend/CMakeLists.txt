@@ -9,6 +9,7 @@ if(ENABLE_D OR ENABLE_ACL)
   add_subdirectory(device_context_conf)
   add_subdirectory(stream_manager)
   add_subdirectory(hal_manager)
+  add_subdirectory(hccl_adapter)
 
   list(APPEND ASCEND_RES_MANAGER_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>)
   list(APPEND ASCEND_RES_MANAGER_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>)

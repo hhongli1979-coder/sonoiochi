@@ -32,7 +32,7 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "runtime/device/tensor_array.h"
+#include "runtime/device/res_manager/tensor_array.h"
 #include "runtime/device/move_to.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_common.h"
 #ifdef ENABLE_DUMP_IR
