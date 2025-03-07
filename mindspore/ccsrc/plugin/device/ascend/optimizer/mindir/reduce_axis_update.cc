@@ -79,6 +79,27 @@ bool ReduceAxisUpdate::IsReduce(const BaseRef &ref) {
   return false;
 }
 
+bool ReduceAxisUpdate::IsNotDynamicRank(const AnfNodePtr &node) const {
+  MS_EXCEPTION_IF_NULL(node);
+  if (IsDynamicRank(common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0))) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto prim_node = cnode->input(0);
+    bool is_error_op = (IsPrimitive(prim_node, prim::kPrimReduceMean) || IsPrimitive(prim_node, prim::kPrimReduceSum) ||
+                        IsPrimitive(prim_node, prim::kPrimReduceProd));
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    is_error_op |= common::AnfAlgo::IsBackendGe();
+    if (is_error_op) {
+      MS_LOG(EXCEPTION) << node->DebugString()
+                        << " with dynamic rank input can't set dim/axis to ()/None, it cause error on CANN platform.";
+    }
+    MS_LOG(INFO) << "The input rank of dimension of " << node->DebugString() << " is unknown.";
+    return false;
+  }
+  return true;
+}
+
 bool ReduceAxisUpdate::IsAxisEmpty(const ValueNodePtr &axis_node) const {
   MS_EXCEPTION_IF_NULL(axis_node);
   const ValuePtr &value = axis_node->value();
@@ -166,12 +187,6 @@ bool ReduceAxisUpdate::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &g
     return false;
   }
 
-  // If input is dynamic rank, expand axis will get wrong result.
-  if (IsDynamicRank(common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0))) {
-    MS_LOG(INFO) << "The input rank of dimension of " << node->DebugString() << " is unknown.";
-    return false;
-  }
-
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
 
@@ -199,7 +214,7 @@ bool ReduceAxisUpdate::CheckMatchedDAG(const PatternMap &, const FuncGraphPtr &g
   } else {
     MS_LOG(INFO) << "Axis of node " << node->fullname_with_scope() << " is empty.";
   }
-  return true;
+  return IsNotDynamicRank(node);
 }
 
 AnfNodePtr BuildAxis(const PatternMap &m) {
