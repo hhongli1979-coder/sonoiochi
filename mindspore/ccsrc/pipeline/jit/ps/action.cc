@@ -1262,6 +1262,35 @@ bool FindViewInplaceNode(const AnfNodePtrList &nodes) {
   return has_view_inplace;
 }
 
+FuncGraphPtr GetFuncFromAbstract(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  auto func_graph_abstract = dyn_cast<abstract::FuncGraphAbstractClosure>(abs);
+  MS_EXCEPTION_IF_NULL(func_graph_abstract);
+  if (!func_graph_abstract->specialized()) {
+    MS_LOG(DEBUG) << "Unspecialized func graph, partial abs: " << abs->ToString()
+                  << ", partial fn abs: " << func_graph_abstract->ToString();
+    return nullptr;
+  } else {
+    return func_graph_abstract->func_graph();
+  }
+}
+
+FuncGraphPtr GetForwardGraphFromJNode(const AnfNodePtr &j_node) {
+  MS_EXCEPTION_IF_NULL(j_node);
+  AnfNodePtr j_param = j_node->cast<CNodePtr>()->input(1);
+  AbstractBasePtr abs = j_param->abstract();
+  FuncGraphPtr forward_graph = nullptr;
+  if (IsValueNode<FuncGraph>(j_param)) {
+    forward_graph = GetValueNode<FuncGraphPtr>(j_param);
+  } else if (abs != nullptr && abs->isa<abstract::FuncGraphAbstractClosure>()) {
+    forward_graph = GetFuncFromAbstract(j_param->abstract());
+  } else {
+    MS_LOG(DEBUG) << "Unknown node: " << j_param->DebugString()
+                  << ", abstract: " << (j_param != nullptr ? j_param->abstract()->ToString() : "NULL");
+  }
+  return forward_graph;
+}
+
 void SetViewInplaceGradFlag(const ResourcePtr &resource) {
   const std::string &view_inplace_config = common::GetCompileConfig("GRAD_FOR_VIEW_INPLACE_OP");
   const bool enable_view_inplace_grad = view_inplace_config == "ON" || view_inplace_config == "AUTO";
@@ -1290,7 +1319,15 @@ void SetViewInplaceGradFlag(const ResourcePtr &resource) {
     return;
   }
   for (const auto &j_node : j_nodes) {
-    auto forward_graph = GetValueNode<FuncGraphPtr>(j_node->cast<CNodePtr>()->input(1));
+    FuncGraphPtr forward_graph = GetForwardGraphFromJNode(j_node);
+    if (forward_graph == nullptr) {
+      MS_LOG(DEBUG) << "Cannot find forward graph from j node: " << j_node->DebugString();
+      continue;
+    }
+    if (forward_graph->get_return() == nullptr) {
+      MS_LOG(DEBUG) << "The return node of FuncGraph is NULL! fg: " << forward_graph->ToString();
+      continue;
+    }
     const AnfNodePtrList &all_nodes = mindspore::TopoSort(forward_graph->get_return(), SuccDeeperSimple);
     bool is_view_inplace = FindViewInplaceNode(all_nodes);
     if (is_view_inplace && enable_view_inplace_grad) {
