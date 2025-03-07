@@ -12,13 +12,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-from mindspore.common import Tensor, Parameter, jit
+from mindspore.common import Tensor, Parameter, jit, context
 from mindspore.nn import Cell
 from mindspore import ops
 import mindspore as ms
 from tests.mark_utils import arg_mark
 
 ms.context.set_context(mode=ms.GRAPH_MODE)
+context.set_context(jit_level='O0')
+
 
 @arg_mark(plat_marks=['platform_gpu', 'platform_ascend'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
