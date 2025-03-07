@@ -32,6 +32,7 @@ from mindspore.profiler.schedule import _default_schedule_fn, ProfilerAction, Sc
 from mindspore.profiler.common.record_function import RecordFunction
 from mindspore.profiler.common.path_manager import PathManager
 from mindspore.profiler.common.file_manager import FileManager
+from mindspore.profiler.common.profiler_path_manager import ProfilerPathManager
 
 
 def tensorboard_trace_handler(dir_name: str = None, worker_name: str = None,
