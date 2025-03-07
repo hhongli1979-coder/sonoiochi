@@ -352,6 +352,7 @@ void ParallelContext::set_do_transform(const bool do_transform) { do_transform_ 
 void ParallelContext::set_stra_file_only_trainable_params(const bool stra_file_only_trainable_params) {
   stra_file_only_trainable_params_ = stra_file_only_trainable_params;
 }
+void ParallelContext::set_zero3(const bool zero3) { zero3_ = zero3; }
 
 void ParallelContext::set_sharding_propagation(const bool stra_pto) { sharding_propagation_ = stra_pto; }
 
@@ -363,6 +364,14 @@ void ParallelContext::set_dump_local_norm_path(const std::string &dump_local_nor
 
 void ParallelContext::set_dump_device_local_norm(const bool dump_device_local_norm) {
   dump_device_local_norm_ = dump_device_local_norm;
+}
+
+void ParallelContext::set_init_param_in_compile(const bool init_param_in_compile) {
+  init_param_in_compile_ = init_param_in_compile;
+}
+
+void ParallelContext::set_auto_parallel_new_interface(const bool auto_parallel_new_interface) {
+  auto_parallel_new_interface_ = auto_parallel_new_interface;
 }
 
 }  // namespace mindspore::parallel

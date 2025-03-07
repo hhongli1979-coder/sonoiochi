@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -77,6 +77,7 @@
 #include "frontend/parallel/pass/interleave_split_concat_branches.h"
 #include "frontend/parallel/pass/interleave_parallel_branches.h"
 #include "frontend/parallel/pass/begin_end_overlap_inline.h"
+#include "frontend/parallel/pass/offload_activation.h"
 #include "frontend/parallel/pass/split_matmul_comm_elementwise_fp.h"
 #include "frontend/parallel/pass/split_layernorm_comm_fp.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
@@ -374,6 +375,12 @@ bool InplaceValidationAfterExpandWrapper(const FuncGraphPtr &root, const opt::Op
 }
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
 REGISTER_OPT_PASS_FUNC(ReAutoMonadWrapper)
+
+bool OffloadActivationWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+  return parallel::OffloadActivation(root);
+}
+REGISTER_OPT_PASS_FUNC(OffloadActivationWrapper)
+
 bool parallel_mode() {
 #if defined(__linux__) && defined(WITH_BACKEND)
   if (ps::PSContext::instance()->is_server() || ps::PSContext::instance()->is_scheduler()) {
@@ -604,6 +611,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"get_grad_eliminate_", get_grad},
      {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
      {"merge_forward", opt::OptPassConfig(ad::MergeForward)},
+     {"offload_activation", opt::OptPassConfig(OffloadActivationWrapper)},
      {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::Recomputation())},
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
@@ -735,6 +743,15 @@ OptPassGroupMap GetA1A2(const opt::irpass::OptimizeIRPassLib &irpass, const Reso
   opt::OptPassConfig inline_pass = opt::OptPassConfig({irpass_inline.inline_});
   (void)a1_a2.emplace_back("parallel_inline_pass", inline_pass);
   return a1_a2;
+}
+
+OptPassGroupMap GetAddAttr(const opt::irpass::OptimizeIRPassLib &irpass) {
+  opt::OptPassGroupMap addattr_pass_group;
+  (void)addattr_pass_group.emplace_back("tag_attr", opt::OptPassConfig(parallel::HandleAddAttr));
+  (void)addattr_pass_group.emplace_back("meta_addattr_fg_expand",
+                                        opt::OptPassConfig(opt::irpass::ExpandMetaAddAttrFg()));
+  (void)addattr_pass_group.emplace_back("addattr_inline", opt::OptPassConfig({irpass.inline_}));
+  return addattr_pass_group;
 }
 
 OptPassGroupMap GetOptPassesAfterCconv(const opt::irpass::OptimizeIRPassLib &irpass) {
@@ -958,6 +975,7 @@ void InitOpt(const ResourcePtr &resource) {
     g_pass_opts["jit_opt_b"] = Optimizer::MakeOptimizer("jit_opt_b", resource, GetJitOptPassesB(irpass));
     g_pass_opts["jit_opt_after_cconv"] =
       Optimizer::MakeOptimizer("jit_opt_after_cconv", resource, GetJitOptPassesAfterCconv(irpass), false, true);
+    g_pass_opts["add_attr"] = Optimizer::MakeOptimizer("add_attr", resource, GetAddAttr(irpass));
   }
 }
 }  // namespace
@@ -1004,6 +1022,7 @@ bool OptPassRNGroup(const ResourcePtr &resource) { return OptPassGroup(resource,
 bool SymEngOptGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "symbol_engine_opt"); }
 
 bool OptPassGradEpilogueGroup(const ResourcePtr &resource) { return OptPassGroup(resource, "opt_grad_epilogue"); }
+bool OptPassAddAttr(const ResourcePtr &resource) { return OptPassGroup(resource, "add_attr"); }
 
 bool AddRecomputationPass(const ResourcePtr &resource) {
   auto context = MsContext::GetInstance();
@@ -1687,5 +1706,6 @@ std::vector<PassItem> kPynativePasses = {{"opt_a", OptPassAGroup},
                                          {"transform_graph", OptPassTransformGraphGroup}};
 
 std::vector<PassItem> kInlinePasses = {{kRewriterBeforeOptA, RewriterBeforeOptAPass}, {"a1a2", OptPassA1A2}};
+std::vector<PassItem> kAddAttrWithInlinePass = {{kAddAttrWithInline, OptPassAddAttr}};
 }  // namespace pipeline
 }  // namespace mindspore

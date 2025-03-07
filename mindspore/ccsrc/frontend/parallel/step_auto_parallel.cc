@@ -247,7 +247,8 @@ bool IsElementWiseOperator(const std::string &op_name) {
                                                        SOFTSIGN,   LESS,         LESSEQUAL,
                                                        BESSELI1E,  GREATEREQUAL, APPROXIMATEEQUAL,
                                                        MOD,        REVERSEV2,    REPEAT_ELEMENTS,
-                                                       TRUNC,      LGAMMA,       CHOLESKY};
+                                                       TRUNC,      LGAMMA,       CHOLESKY,
+                                                       SWIGLU};
   // clang-format on
   auto iter = elementwise_op.find(op_name);
   return (iter != elementwise_op.cend());
@@ -323,10 +324,38 @@ void CheckStrategyUsedDevices(const OperatorInfoPtr &operator_info) {
   }
 }
 
-void SetLayoutToOperater(const OperatorInfoPtr &operator_info, const mindspore::HashMap<std::string, ValuePtr> attrs) {
+void SetLayoutToOperatorForNewShape(const OperatorInfoPtr &operator_info,
+                                    const mindspore::HashMap<std::string, ValuePtr> &attrs) {
   auto cnode = operator_info->cnode();
+  std::vector<TensorLayoutBasePtr> in_tensor_layouts_new;
+  std::vector<TensorLayoutBasePtr> out_tensor_layouts_new;
+  if (ExtractUserConfigLayoutForNewShape(attrs, operator_info->inputs_shape_new(), operator_info->outputs_shape_new(),
+                                         &in_tensor_layouts_new, &out_tensor_layouts_new) != SUCCESS) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << operator_info->name()
+                                       << " extract configured layout failed";
+  }
+
+  // Only init operator with tensor_layouts_new, new shape operator currently doesn't support propagate strategy,
+  // no need and doesn't support setting cost
+  if (operator_info->Init(nullptr, nullptr, in_tensor_layouts_new, out_tensor_layouts_new) != SUCCESS) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << operator_info->name() << " SetCostUnderLayout failed";
+  }
+
+  operator_info->set_is_new_shape_node(true);
+  operator_info->set_config_by_layout(true);
+}
+
+void SetLayoutToOperator(const OperatorInfoPtr &operator_info, const mindspore::HashMap<std::string, ValuePtr> &attrs) {
+  auto cnode = operator_info->cnode();
+  auto is_new_shape_base_node = IsSupportNewShapeBaseNode(cnode);
+  if (is_new_shape_base_node) {
+    SetLayoutToOperatorForNewShape(operator_info, attrs);
+    return;
+  }
   std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
   std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+  StrategyPtr in_strategy_ptr = nullptr;
+  StrategyPtr out_strategy_ptr = nullptr;
   if (ExtractUserConfigLayout(attrs, operator_info->inputs_shape(), operator_info->outputs_shape(), &in_tensor_layouts,
                               &out_tensor_layouts) != SUCCESS) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << operator_info->name()
@@ -336,28 +365,43 @@ void SetLayoutToOperater(const OperatorInfoPtr &operator_info, const mindspore::
   (void)std::transform(in_tensor_layouts.begin(), in_tensor_layouts.end(), std::back_inserter(in_strategy),
                        [](const auto &layout) { return layout->get_in_layout_strategy(); });
   MS_LOG(INFO) << "Converted strategies from in_tensor_layouts: " << in_strategy;
-  StrategyPtr in_strategy_ptr = NewStrategy(0, in_strategy);
-  operator_info->set_strategy(in_strategy_ptr);
-  // Set cost for this configured strategy
-  if (operator_info->SetCostUnderStrategy(in_strategy_ptr) != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << operator_info->name()
-                                       << " SetCostUnderStrategy failed";
-  }
-  CheckStrategyUsedDevices(operator_info);
-  operator_info->set_config_by_layout(true);
-  (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
+  in_strategy_ptr = NewStrategy(0, in_strategy);
+
   if (OutLayoutFound(attrs)) {
-    Strategies out_strategy;
-    (void)std::transform(out_tensor_layouts.begin(), out_tensor_layouts.end(), std::back_inserter(out_strategy),
-                         [](const auto &layout) { return layout->get_out_layout_strategy(); });
-    MS_LOG(INFO) << "Converted strategies from out_tensor_layouts: " << out_strategy;
-    StrategyPtr out_strategy_ptr = NewStrategy(0, out_strategy);
-    operator_info->set_out_strategy(out_strategy_ptr);
+    out_strategy_ptr = operator_info->out_strategy();
   }
+  // Set cost for this configured strategy
+  if (operator_info->SetCostUnderLayout(in_strategy_ptr, out_strategy_ptr, in_tensor_layouts, out_tensor_layouts) !=
+      SUCCESS) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << operator_info->name() << " SetCostUnderLayout failed";
+  }
+  (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
+  operator_info->set_config_by_layout(true);
 }
 
-void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, const PrimitivePtr &prim,
-                              mindspore::HashMap<std::string, ValuePtr> attrs) {
+void SetOutLayoutToOperater(const OperatorInfoPtr &operator_info,
+                            const mindspore::HashMap<std::string, ValuePtr> attrs) {
+  auto cnode = operator_info->cnode();
+  auto is_new_shape_base_node = IsSupportNewShapeBaseNode(cnode);
+  if (is_new_shape_base_node) {
+    return;
+  }
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
+  if (ExtractUserConfigLayout(attrs, operator_info->inputs_shape(), operator_info->outputs_shape(), &in_tensor_layouts,
+                              &out_tensor_layouts) != SUCCESS) {
+    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << operator_info->name()
+                                       << " extract configured layout failed";
+  }
+  Strategies out_strategy;
+  (void)std::transform(out_tensor_layouts.begin(), out_tensor_layouts.end(), std::back_inserter(out_strategy),
+                       [](const auto &layout) { return layout->get_out_layout_strategy(); });
+  MS_LOG(INFO) << "Converted strategies from out_tensor_layouts: " << out_strategy;
+  StrategyPtr out_strategy_ptr = NewStrategy(0, out_strategy);
+  operator_info->set_out_strategy(out_strategy_ptr);
+}
+
+void SetOutStrategyToOperator(const OperatorInfoPtr &operator_info, mindspore::HashMap<std::string, ValuePtr> attrs) {
   // In this case, when attrs has out_strategy, the out_strategy will be set to operator
   StrategyPtr strategyPtr;
   if (!OutStrategyFound(attrs)) {
@@ -397,6 +441,36 @@ void SetStrategyToOperator(const OperatorInfoPtr &operator_info, const Primitive
   (void)configured_stra_ops_.emplace(operator_info, strategyPtr);
 }
 
+OperatorInfoPtr SetStrategiesToOperator(const PrimitivePtr &prim, const OperatorInfoPtr &operator_info,
+                                        const CNodePtr &cnode, bool is_last_nodes, StrategyMap *stra_map) {
+  // key of strategy map
+  std::string strategy_key_name;
+  auto param_names = NodeParameterName(cnode, -1, 0);
+  if (!param_names.empty()) {
+    strategy_key_name = prim->name() + "_" + param_names[0].first;
+  }
+  bool load_strategy_from_ckpt =
+    StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map->find(strategy_key_name) != stra_map->end();
+  auto attrs = prim->attrs();
+  // If the user input layout (mindspore.Layout instance), convert layout to strategy, then set to the operator_info.
+  if (OutLayoutFound(attrs)) {
+    SetOutLayoutToOperater(operator_info, attrs);
+  }
+  if (LayoutFound(attrs)) {
+    SetLayoutToOperator(operator_info, attrs);
+    return operator_info;
+  }
+  // If the user input strategy (tuple-like), set the strategy to the operator_info.
+  if (OutStrategyFound(attrs)) {
+    SetOutStrategyToOperator(operator_info, attrs);
+  }
+  if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
+    SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
+    return operator_info;
+  }
+  return nullptr;
+}
+
 void ApplyApproximationForNode(const OperatorInfoPtr &operator_info) {
   auto approximation = CostModelContext::GetInstance()->dp_algo_enable_approxi();
   if (approximation) {
@@ -425,7 +499,9 @@ bool GenerateStrategiesByOperatorInfoPtr(const OperatorInfoPtr &operator_info) {
     operator_info->addAttr(IN_STRATEGY, attrs[GEN_STRATEGY]);  // for d-rec
   } else {
     MS_LOG(INFO) << "auto-searching strategy...";
+    operator_info->LayoutPropagationBegin();
     retGenStra = operator_info->GenerateStrategies(0);
+    operator_info->LayoutPropagationEnd();
   }
   if (retGenStra != SUCCESS) {
     MS_LOG(ERROR) << "Strategy search for Operator " << operator_info->name() << " failed.";
@@ -472,31 +548,14 @@ OperatorInfoPtr CreateTheOperatorInfo(const PrimitivePtr &prim, const CNodePtr &
   operator_info->set_auto_parallel(true);
 
   AddOperatorToIgnoreCandidates(prim, operator_info);
-  // key of strategy map
-  std::string strategy_key_name;
-  auto param_names = NodeParameterName(cnode, -1, 0);
-  if (!param_names.empty()) {
-    strategy_key_name = prim->name() + "_" + param_names[0].first;
-  }
-  bool load_strategy_from_ckpt =
-    StrategyCheckpoint::GetInstance().LoadCheckPointOn() && stra_map->find(strategy_key_name) != stra_map->end();
+
   // If no strategy has been configured for this operator, then candidate strategies are generated for
   // auto-strategy searching; if this primitive is CAST, we ignore the user-specified strategy.
   // if strategy is set to load from checkpoint, it is prefer to load strategy from checkpoint .
-  auto attrs = prim->attrs();
   if (ParallelContext::GetInstance()->strategy_search_mode() != kRecursiveProgramming) {
-    // If the user input layout (mindspore.Layout instance), convert layout to strategy, then set to the operator_info.
-    if (LayoutFound(attrs)) {
-      SetLayoutToOperater(operator_info, attrs);
-      return operator_info;
-    }
-    // If the user input strategy (tuple-like), set the strategy to the operator_info.
-    if (OutStrategyFound(attrs)) {
-      SetOutStrategyToOperator(operator_info, prim, attrs);
-    }
-    if ((StrategyFound(attrs) && prim->name() != CAST) || load_strategy_from_ckpt) {
-      SetStrategyToOperator(operator_info, prim, attrs, is_last_nodes, stra_map, strategy_key_name);
-      return operator_info;
+    auto operator_info_with_strategies = SetStrategiesToOperator(prim, operator_info, cnode, is_last_nodes, stra_map);
+    if (operator_info_with_strategies != nullptr) {
+      return operator_info_with_strategies;
     }
   }
   // Compute split_flag_list_, indicating which input has batch dimension. This is ONLY used for preparation for
@@ -785,7 +844,11 @@ void PreProcessPreCastForSP(const OperatorInfoPtr &prev_op_info, const OperatorI
     if (edge_ptr->InitEdgeCost() != SUCCESS) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Edge cost initialization failed";
     }
-    const auto cast_stra = edge_ptr->GetPrevOpStrategyByNextOpStrategyWithMiniComm(next_op_stra);
+    const auto &candidate_swc = edge_ptr->GetPrevOpSwcByNextOpStrategyWithMiniComm(next_op_stra);
+    if (candidate_swc == nullptr) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "No available candidate swc for: " << prev_op_info->name();
+    }
+    const auto cast_stra = candidate_swc->strategy_ptr;
     if (cast_stra == nullptr) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "No available strategy for: " << prev_op_info->name();
     }
@@ -1160,9 +1223,9 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
       auto reshape_info1 = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
       reshape_info1->SetCostForReshapeWithParameter();
       pre_operator_info = reshape_info1;
-      pre_stra_costs = reshape_info1->strategy_cost();
+      pre_stra_costs = reshape_info1->GetStrategyCost();
     } else {
-      pre_stra_costs = pre_operator_info->strategy_cost();
+      pre_stra_costs = pre_operator_info->GetStrategyCost();
     }
     // get next node's strategy_cost_
     std::vector<std::pair<OperatorInfoPtr, int64_t>> next_ops_index;
@@ -1183,7 +1246,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
         if (ParallelContext::GetInstance()->strategy_search_mode() == kRecursiveProgramming) {
           ConstructCNodeCostGraphEdges(op_index.first->cnode(), all_nodes);
         }
-        auto op_cost = op_index.first->strategy_cost();
+        auto op_cost = op_index.first->GetStrategyCost();
         (void)next_costs_index.emplace_back(std::make_pair(op_cost, op_index.second));
       }
       reshape_info->set_next_operator_name(next_ops_index[0].first->name());
@@ -1297,11 +1360,6 @@ Status ParallelStrategySearch(const std::vector<AnfNodePtr> &all_nodes, const Fu
     // Label the cnodes of the op if they were already created
     for (const auto &cnode : op->cnodes()) {
       cnode->AddAttr(OP_INFO_CREATED, MakeValue(true));
-    }
-    // Clear strategy if set strategy using layout
-    if (op->is_config_by_layout()) {
-      op->clear_strategy();
-      op->clear_out_strategy();
     }
   }
   // Remove some operatorInfo from the CNODEs

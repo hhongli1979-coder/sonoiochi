@@ -163,7 +163,11 @@ CNodePtr NewMakeTupleNode(const std::vector<AnfNodePtr> &input_nodes) {
   for (size_t i = 0; i < input_nodes.size(); ++i) {
     make_tuple_inputs.push_back(input_nodes[i]);
   }
-  auto make_tuple = input_nodes[0]->func_graph()->NewCNode(make_tuple_inputs);
+  auto func_graph = input_nodes[0]->func_graph();
+  if (func_graph == nullptr) {
+    func_graph = input_nodes[1]->func_graph();
+  }
+  auto make_tuple = func_graph->NewCNode(make_tuple_inputs);
   MS_EXCEPTION_IF_NULL(make_tuple);
   make_tuple->set_scope(input_nodes[0]->scope());
   return make_tuple;
@@ -274,7 +278,11 @@ CNodePtr NewFlashAttentionScoreNode(const std::vector<AnfNodePtr> &input_nodes, 
 CNodePtr NewAddNode(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
   std::vector<AnfNodePtr> add_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimAdd->name())), left_node,
                                         right_node};
-  auto add_node = left_node->func_graph()->NewCNode(add_inputs);
+  auto func_graph = left_node->func_graph();
+  if (func_graph == nullptr) {
+    func_graph = right_node->func_graph();
+  }
+  auto add_node = func_graph->NewCNode(add_inputs);
   MS_EXCEPTION_IF_NULL(add_node);
   add_node->set_scope(left_node->scope());
   return add_node;
@@ -285,7 +293,11 @@ CNodePtr NewSubNode(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
   MS_EXCEPTION_IF_NULL(right_node);
   std::vector<AnfNodePtr> sub_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimSub->name())), left_node,
                                         right_node};
-  auto sub_node = left_node->func_graph()->NewCNode(sub_inputs);
+  auto func_graph = left_node->func_graph();
+  if (func_graph == nullptr) {
+    func_graph = right_node->func_graph();
+  }
+  auto sub_node = func_graph->NewCNode(sub_inputs);
   MS_EXCEPTION_IF_NULL(sub_node);
   sub_node->set_scope(left_node->scope());
   return sub_node;
@@ -308,6 +320,17 @@ CNodePtr NewScalarMulNode(const AnfNodePtr &left_node, const AnfNodePtr &right_n
   std::vector<AnfNodePtr> div_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimScalarMul->name())),
                                         left_node, right_node};
   auto div_node = left_node->func_graph()->NewCNode(div_inputs);
+  MS_EXCEPTION_IF_NULL(div_node);
+  div_node->set_scope(left_node->scope());
+  return div_node;
+}
+
+CNodePtr NewScalarSubNode(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
+  MS_EXCEPTION_IF_NULL(left_node);
+  MS_EXCEPTION_IF_NULL(right_node);
+  std::vector<AnfNodePtr> div_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimScalarSub->name())),
+                                        left_node, right_node};
+  auto div_node = right_node->func_graph()->NewCNode(div_inputs);
   MS_EXCEPTION_IF_NULL(div_node);
   div_node->set_scope(left_node->scope());
   return div_node;
@@ -428,6 +451,24 @@ CNodePtr NewZerosNode(const AnfNodePtr &input_node, const TypeId &output_type) {
   return ones_node;
 }
 
+CNodePtr NewOnesNode1(const AnfNodePtr &input_node, const AnfNodePtr &shape, const TypeId &output_type) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  std::vector<AnfNodePtr> dynshape_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimOnes->name())), shape,
+                                             NewValueNode(static_cast<int64_t>(output_type))};
+  auto ones_node = input_node->func_graph()->NewCNode(dynshape_inputs);
+  MS_EXCEPTION_IF_NULL(ones_node);
+  return ones_node;
+}
+
+CNodePtr NewZerosNode1(const AnfNodePtr &input_node, const AnfNodePtr &shape, const TypeId &output_type) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  std::vector<AnfNodePtr> dynshape_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimZeros->name())), shape,
+                                             NewValueNode(static_cast<int64_t>(output_type))};
+  auto ones_node = input_node->func_graph()->NewCNode(dynshape_inputs);
+  MS_EXCEPTION_IF_NULL(ones_node);
+  return ones_node;
+}
+
 CNodePtr NewTriuNode(const AnfNodePtr &tensor, const AnfNodePtr &diag) {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(diag);
@@ -495,17 +536,6 @@ CNodePtr NewRollNode(const AnfNodePtr &actual_seq) {
   return node_roll;
 }
 
-CNodePtr NewRepeatNode(const AnfNodePtr &range, const AnfNodePtr &repeat_nums, int64_t output_size) {
-  MS_EXCEPTION_IF_NULL(range);
-  MS_EXCEPTION_IF_NULL(repeat_nums);
-  std::vector<AnfNodePtr> repeat_inputs = {
-    NewValueNode(std::make_shared<Primitive>(prim::kPrimRepeatInterleaveTensor->name())), range, repeat_nums,
-    NewValueNode<int64_t>(0), NewValueNode<int64_t>(output_size)};
-  auto node_repeat = repeat_nums->func_graph()->NewCNode(repeat_inputs);
-  MS_EXCEPTION_IF_NULL(node_repeat);
-  return node_repeat;
-}
-
 CNodePtr NewDynRepeatNode(const AnfNodePtr &range, const AnfNodePtr &repeat_nums, const AnfNodePtr &output_size) {
   MS_EXCEPTION_IF_NULL(range);
   MS_EXCEPTION_IF_NULL(repeat_nums);
@@ -525,6 +555,40 @@ CNodePtr NewEqualNode(const AnfNodePtr &tensor1, const AnfNodePtr &tensor2) {
   auto node_equal = tensor1->func_graph()->NewCNode(equal_inputs);
   MS_EXCEPTION_IF_NULL(node_equal);
   return node_equal;
+}
+
+CNodePtr NewGatherNode(const AnfNodePtr &input_node, int64_t actual_shape) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  tensor::TensorPtr const_tensor = std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{1});
+  int64_t *int_data = reinterpret_cast<int64_t *>(const_tensor->data_c());
+  int_data[0] = actual_shape - 1;
+  std::vector<AnfNodePtr> gather_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimGather->name())),
+                                           input_node, NewValueNode(MakeValue(const_tensor)), NewValueNode<int64_t>(0),
+                                           NewValueNode<int64_t>(0)};
+  auto node_gather = input_node->func_graph()->NewCNode(gather_inputs);
+  MS_EXCEPTION_IF_NULL(node_gather);
+  return node_gather;
+}
+
+AnfNodePtr NewTupletoTensorNode(const AnfNodePtr &input_node, const TypeId &output_type) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  std::vector<AnfNodePtr> tensorlist_node = {
+    NewValueNode(std::make_shared<Primitive>(prim::kPrimTupleToTensor->name())), input_node,
+    NewValueNode(static_cast<int64_t>(output_type))};
+  MS_EXCEPTION_IF_NULL(input_node->func_graph());
+  auto tensor_node = input_node->func_graph()->NewCNode(tensorlist_node);
+  MS_EXCEPTION_IF_NULL(tensor_node);
+  return tensor_node;
+}
+
+AnfNodePtr NewTensortoTupleNode(const AnfNodePtr &input_node) {
+  MS_EXCEPTION_IF_NULL(input_node);
+  std::vector<AnfNodePtr> tensorlist_node = {
+    NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorToTuple->name())), input_node};
+  MS_EXCEPTION_IF_NULL(input_node->func_graph());
+  auto tensor_node = input_node->func_graph()->NewCNode(tensorlist_node);
+  MS_EXCEPTION_IF_NULL(tensor_node);
+  return tensor_node;
 }
 
 AnfNodePtr NewScalartoTensorNode(const AnfNodePtr &input_node, const TypeId &output_type) {
@@ -551,6 +615,8 @@ void GenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actual_
     return;
   }
 
+  auto last_eod = NewGatherNode(NewTupletoTensorNode(actual_node, TypeId::kNumberTypeInt64), actual_shape);
+
   auto node_range = NewRangeNode(actual_input->func_graph(), actual_shape);
 
   auto node_roll = NewRollNode(actual_input);
@@ -558,23 +624,44 @@ void GenerateEodMask(int index, int64_t rank_id, int64_t sp_num, int64_t actual_
   auto node_sub = NewSubNode(actual_input, node_roll);
 
   tensor::TensorPtr const_tensor =
-    std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{actual_shape});
+    std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{actual_shape - 1});
   int64_t *int_data = reinterpret_cast<int64_t *>(const_tensor->data_c());
-  int_data[0] = sp_num * s_shape[0];
-  for (int i = 1; i < actual_shape; ++i) {
+
+  for (int i = 0; i < actual_shape - 1; ++i) {
     int_data[i] = 0;
   }
-  auto const_seq = NewValueNode(MakeValue(const_tensor));
+  auto zeros_node = NewValueNode(MakeValue(const_tensor));
+
+  auto const_seq = NewConcatNode(NewMakeTupleNode({last_eod, zeros_node}), 0);
 
   auto node_add = NewAddNode(node_sub, const_seq);
 
-  auto node_repeat = NewRepeatNode(node_range, node_add, sp_num * s_shape[0]);
+  auto node_repeat = NewDynRepeatNode(node_range, node_add, NewTupleGetItemNode(NewTensortoTupleNode(last_eod), 0));
 
-  auto node_split = NewSplitNode(node_repeat, 0, sp_num);
+  tensor::TensorPtr z_tensor = std::make_shared<mindspore::tensor::Tensor>(TypeId::kNumberTypeInt64, Shape{1});
+  int64_t *z_data = reinterpret_cast<int64_t *>(z_tensor->data_c());
+  z_data[0] = sp_num * s_shape[0];
 
-  auto node_get_tuple_w = NewTupleGetItemNode(node_split, index);
+  auto node_repeat_shape = NewDynshapeNode(node_repeat);
+  auto node_repeat_shape0 = NewTupleGetItemNode(node_repeat_shape, kIndex0);
+  auto ones = NewOnesNode1(
+    node_repeat, NewMakeTupleNode({NewScalarSubNode(NewValueNode<int64_t>(sp_num * s_shape[0]), node_repeat_shape0)}),
+    TypeId::kNumberTypeInt64);
 
-  auto node_get_tuple_h = NewTupleGetItemNode(node_split, rank_id);
+  auto zeros = NewZerosNode1(
+    node_repeat, NewMakeTupleNode({NewScalarSubNode(NewValueNode<int64_t>(sp_num * s_shape[0]), node_repeat_shape0)}),
+    TypeId::kNumberTypeInt64);
+
+  auto node_repeat_w = NewConcatNode(NewMakeTupleNode({node_repeat, ones}), 0);
+
+  auto node_repeat_h = NewConcatNode(NewMakeTupleNode({node_repeat, zeros}), 0);
+
+  auto node_split_w = NewSplitNode(node_repeat_w, 0, sp_num);
+  auto node_split_h = NewSplitNode(node_repeat_h, 0, sp_num);
+
+  auto node_get_tuple_w = NewTupleGetItemNode(node_split_w, index);
+
+  auto node_get_tuple_h = NewTupleGetItemNode(node_split_h, rank_id);
 
   auto node_w_tile = NewTileNode(node_get_tuple_w, parallel::CreateTuple({s_shape[0], 1}));
 
@@ -2537,6 +2624,149 @@ void AdjustCPDependency(const FuncGraphManagerPtr &manager, const std::vector<An
   manager->SetEdge(*local_fa_node, 1, fa_input);
 }
 
+void UpdateAttentionOutputViaSubgraph(CNodePtr *history_max, CNodePtr *history_sum, CNodePtr *acc_attention,
+                                      const CNodePtr &softmax_max, const CNodePtr &softmax_sum,
+                                      const CNodePtr &attention_output, const FuncGraphPtr &sub_graph, int64_t fa_b,
+                                      int64_t fa_s1, int64_t fa_n1, int64_t fa_h1, int64_t input_layout, int fa_index,
+                                      int index, TypeId output_type_id, bool is_last_update = false,
+                                      bool need_split = false) {
+  CNodePtr split_max_0;
+  CNodePtr split_sum_0;
+  CNodePtr split_attn_0;
+  if (need_split) {
+    auto split_max = NewSplitNode(*history_max, kDim2, kIndex2);
+    *history_max = NewTupleGetItemNode(split_max, kIndex1);
+    auto split_sum = NewSplitNode(*history_sum, kDim2, kIndex2);
+    *history_sum = NewTupleGetItemNode(split_sum, kIndex1);
+    auto axis = input_layout == FASInputLayoutMode::BSH ? kDim1 : kDim2;
+    auto split_attn = NewSplitNode(*acc_attention, axis, kIndex2);
+    *acc_attention = NewTupleGetItemNode(split_attn, kIndex1);
+
+    split_max_0 = NewTupleGetItemNode(split_max, kIndex0);
+    split_sum_0 = NewTupleGetItemNode(split_sum, kIndex0);
+    split_attn_0 = NewTupleGetItemNode(split_attn, kIndex0);
+  }
+  auto temp_max = NewMaxNode(*history_max, softmax_max);
+  auto m_h_sub_temp = NewSubNode(*history_max, temp_max);
+  auto m_i_sub_temp = NewSubNode(softmax_max, temp_max);
+  auto e_m_h_temp = NewExpNode(m_h_sub_temp);
+  auto e_m_i_temp = NewExpNode(m_i_sub_temp);
+  auto e_l_h = NewMulNode(e_m_h_temp, *history_sum);
+  auto e_l_i = NewMulNode(e_m_i_temp, softmax_sum);
+  auto l = NewAddNode(e_l_h, e_l_i);
+
+  std::vector<AnfNodePtr> update_subgraph_inputs = {NewValueNode(sub_graph), e_l_h, l, e_l_i};
+
+  auto func_graph = softmax_max->func_graph();
+  auto call_update_node = func_graph->NewCNode(update_subgraph_inputs);
+
+  auto e_m_i_div_concat = NewTupleGetItemNode(call_update_node, 0);
+  auto e_m_h_div_concat = NewTupleGetItemNode(call_update_node, 1);
+
+  auto weighted_history = NewMulNode(e_m_h_div_concat, *acc_attention);
+  auto weighted_attention = NewMulNode(e_m_i_div_concat, attention_output);
+  (*acc_attention) = NewAddNode(weighted_history, weighted_attention);
+  if (need_split) {
+    auto merge_max = NewMakeTupleNode({split_max_0, temp_max});
+    temp_max = NewConcatNode(merge_max, kIndex2);
+
+    auto merge_sum = NewMakeTupleNode({split_sum_0, l});
+    l = NewConcatNode(merge_sum, kIndex2);
+
+    auto merge_attn = NewMakeTupleNode({split_attn_0, *acc_attention});
+    auto axis = input_layout == FASInputLayoutMode::BSH ? kDim1 : kDim2;
+    *acc_attention = NewConcatNode(merge_attn, axis);
+  }
+  (*history_max) = temp_max;
+  *acc_attention = CreateDepend(*acc_attention, *history_max);
+  (*history_sum) = l;
+  *acc_attention = CreateDepend(*acc_attention, *history_sum);
+  common::AnfAlgo::SetNodeAttr(kAttrAccumulatedAttention, MakeValue(1), *acc_attention);
+  common::AnfAlgo::SetNodeAttr("FLASH_INDEX", MakeValue<std::string>(GetFlashIndexString(fa_index, index)),
+                               *acc_attention);
+  if (is_last_update) {
+    weighted_attention->AddPrimalAttr(RING_ATTENTION_UPDATE_MUL, MakeValue<int>(fa_index));
+    common::AnfAlgo::SetNodeAttr(RING_ATTENTION_UPDATE_MAX, MakeValue<int>(fa_index), *history_max);
+    common::AnfAlgo::SetNodeAttr(RING_ATTENTION_UPDATE_SUM, MakeValue<int>(fa_index), *history_sum);
+  }
+}
+
+FuncGraphPtr CreateUpdateAttentionOutputSubgraphWithSpilt(int64_t fa_b, int64_t fa_s1, int64_t fa_n1, int64_t fa_h1,
+                                                          int64_t input_layout, TypeId output_type_id) {
+  auto sub_graph = std::make_shared<FuncGraph>();
+
+  auto param_e_l_h = sub_graph->add_parameter();
+  auto param_l = sub_graph->add_parameter();
+  auto param_e_l_i = sub_graph->add_parameter();
+
+  auto e_m_h_div = NewDivNode(param_e_l_h, param_l);
+  auto e_m_i_div = NewDivNode(param_e_l_i, param_l);
+  auto e_m_h_div_split = NewSplitNode(e_m_h_div, 3, 8);
+  auto e_m_h_div_item = NewCastNode(NewTupleGetItemNode(e_m_h_div_split, 0), output_type_id);
+  if (input_layout == FASInputLayoutMode::BSH) {
+    e_m_h_div_item = NewTransposeNode(e_m_h_div_item, parallel::CreateTuple({0, 2, 1, 3}));
+  }
+  auto e_m_h_div_concat = NewTileNode(e_m_h_div_item, parallel::CreateTuple({1, 1, 1, fa_h1 / fa_n1}));
+  if (input_layout == FASInputLayoutMode::BSH) {
+    auto real_seq = fa_s1 / kSplitNum;
+    e_m_h_div_concat = NewReshapeNode(e_m_h_div_concat, {fa_b, real_seq, fa_h1});
+  }
+
+  auto e_m_i_div_split = NewSplitNode(e_m_i_div, 3, 8);
+  auto e_m_i_div_item = NewCastNode(NewTupleGetItemNode(e_m_i_div_split, 0), output_type_id);
+  if (input_layout == FASInputLayoutMode::BSH) {
+    e_m_i_div_item = NewTransposeNode(e_m_i_div_item, parallel::CreateTuple({0, 2, 1, 3}));
+  }
+  auto e_m_i_div_concat = NewTileNode(e_m_i_div_item, parallel::CreateTuple({1, 1, 1, fa_h1 / fa_n1}));
+  if (input_layout == FASInputLayoutMode::BSH) {
+    auto real_seq = fa_s1 / kSplitNum;
+    e_m_i_div_concat = NewReshapeNode(e_m_i_div_concat, {fa_b, real_seq, fa_h1});
+  }
+
+  std::vector<AnfNodePtr> output_nodes = {e_m_i_div_concat, e_m_h_div_concat};
+  auto output_node = NewMakeTupleNode(output_nodes);
+  sub_graph->set_output(output_node);
+  return sub_graph;
+}
+
+FuncGraphPtr CreateUpdateAttentionOutputSubgraphWithoutSpilt(int64_t fa_b, int64_t fa_s1, int64_t fa_n1, int64_t fa_h1,
+                                                             int64_t input_layout, TypeId output_type_id) {
+  auto sub_graph = std::make_shared<FuncGraph>();
+
+  auto param_e_l_h = sub_graph->add_parameter();
+  auto param_l = sub_graph->add_parameter();
+  auto param_e_l_i = sub_graph->add_parameter();
+
+  auto e_m_h_div = NewDivNode(param_e_l_h, param_l);
+  auto e_m_i_div = NewDivNode(param_e_l_i, param_l);
+  auto e_m_h_div_split = NewSplitNode(e_m_h_div, 3, 8);
+  auto e_m_h_div_item = NewCastNode(NewTupleGetItemNode(e_m_h_div_split, 0), output_type_id);
+  if (input_layout == FASInputLayoutMode::BSH) {
+    e_m_h_div_item = NewTransposeNode(e_m_h_div_item, parallel::CreateTuple({0, 2, 1, 3}));
+  }
+  auto e_m_h_div_concat = NewTileNode(e_m_h_div_item, parallel::CreateTuple({1, 1, 1, fa_h1 / fa_n1}));
+  if (input_layout == FASInputLayoutMode::BSH) {
+    auto real_seq = fa_s1;
+    e_m_h_div_concat = NewReshapeNode(e_m_h_div_concat, {fa_b, real_seq, fa_h1});
+  }
+
+  auto e_m_i_div_split = NewSplitNode(e_m_i_div, 3, 8);
+  auto e_m_i_div_item = NewCastNode(NewTupleGetItemNode(e_m_i_div_split, 0), output_type_id);
+  if (input_layout == FASInputLayoutMode::BSH) {
+    e_m_i_div_item = NewTransposeNode(e_m_i_div_item, parallel::CreateTuple({0, 2, 1, 3}));
+  }
+  auto e_m_i_div_concat = NewTileNode(e_m_i_div_item, parallel::CreateTuple({1, 1, 1, fa_h1 / fa_n1}));
+  if (input_layout == FASInputLayoutMode::BSH) {
+    auto real_seq = fa_s1;
+    e_m_i_div_concat = NewReshapeNode(e_m_i_div_concat, {fa_b, real_seq, fa_h1});
+  }
+
+  std::vector<AnfNodePtr> output_nodes = {e_m_i_div_concat, e_m_h_div_concat};
+  auto output_node = NewMakeTupleNode(output_nodes);
+  sub_graph->set_output(output_node);
+  return sub_graph;
+}
+
 CNodePtr CreateReplaceRingAttentionCP(const FuncGraphManagerPtr &manager,
                                       const std::vector<CNodePtr> &origin_nodes_topological,
                                       const CNodePtr &fa_score_node, FSPInfo *fsp_info, int fa_index) {
@@ -2562,6 +2792,9 @@ CNodePtr CreateReplaceRingAttentionCP(const FuncGraphManagerPtr &manager,
   CNodePtr last_recv_node;
   CNodePtr send_node;
   CNodePtr recv_node;
+  FuncGraphPtr update_split_required_graph;
+  FuncGraphPtr update_split_excluded_graph;
+
   for (size_t i = 0; i < sp_num; ++i) {
     if (i > 0) {
       last_recv_node = CreateDepends(last_recv_node, {last_fa_node, last_send_node});
@@ -2589,15 +2822,23 @@ CNodePtr CreateReplaceRingAttentionCP(const FuncGraphManagerPtr &manager,
       acc_attention = attention_output->cast<CNodePtr>();
       history_max = softmax_max->cast<CNodePtr>();
       history_sum = softmax_sum->cast<CNodePtr>();
+      update_split_required_graph = CreateUpdateAttentionOutputSubgraphWithSpilt(li.fa_b, li.fa_s1, li.fa_n1, li.fa_h1,
+                                                                                 li.input_layout, li.output_id);
+      update_split_excluded_graph = CreateUpdateAttentionOutputSubgraphWithoutSpilt(
+        li.fa_b, li.fa_s1, li.fa_n1, li.fa_h1, li.input_layout, li.output_id);
+      update_split_required_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+      update_split_excluded_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
     } else if (static_cast<int>(i) <= pos) {
-      UpdateAttentionOutput(&history_max, &history_sum, &acc_attention, softmax_max, softmax_sum, attention_output,
-                            li.fa_b, li.fa_s1, li.fa_n1, li.fa_h1, li.input_layout, fa_index, static_cast<int>(i),
-                            li.output_id, last_step);
+      UpdateAttentionOutputViaSubgraph(&history_max, &history_sum, &acc_attention, softmax_max, softmax_sum,
+                                       attention_output, update_split_excluded_graph, li.fa_b, li.fa_s1, li.fa_n1,
+                                       li.fa_h1, li.input_layout, fa_index, static_cast<int>(i), li.output_id,
+                                       last_step);
       last_fa_node = acc_attention;
     } else {
-      UpdateAttentionOutput(&history_max, &history_sum, &acc_attention, softmax_max, softmax_sum, attention_output,
-                            li.fa_b, li.fa_s1, li.fa_n1, li.fa_h1, li.input_layout, fa_index, static_cast<int>(i),
-                            li.output_id, last_step, true);
+      UpdateAttentionOutputViaSubgraph(&history_max, &history_sum, &acc_attention, softmax_max, softmax_sum,
+                                       attention_output, update_split_required_graph, li.fa_b, li.fa_s1, li.fa_n1,
+                                       li.fa_h1, li.input_layout, fa_index, static_cast<int>(i), li.output_id,
+                                       last_step, true);
       last_fa_node = acc_attention;
     }
   }
