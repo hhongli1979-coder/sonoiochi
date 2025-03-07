@@ -17,18 +17,17 @@
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_RANGE_EXT_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_RANGE_EXT_H_
 
+#include <memory>
 #include <vector>
-#include <set>
-#include "mindspore/ops/op_def/op_name.h"
+#include "mindapi/base/types.h"
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore::ops {
-/// \brief Implementation of InferShape and InferType functions for operator 'RangeExt'
 class OPS_API RangeExtFuncImpl : public OpFuncImpl {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex0, kInputIndex1, kInputIndex2}; };
+  ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+  std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+  bool GeneralInferRegistered() const override { return true; };
 };
 }  // namespace mindspore::ops
 

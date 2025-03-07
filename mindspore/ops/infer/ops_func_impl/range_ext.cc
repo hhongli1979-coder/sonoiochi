@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,64 +18,59 @@
 #include <vector>
 #include "abstract/dshape.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "utils/log_adapter.h"
 #include "infer/ops_func_impl/range_ext.h"
 
 namespace mindspore::ops {
-namespace {
-template <typename T>
-BaseShapePtr CalculateRangeShapeSize(const ValuePtr start_ptr, const ValuePtr limit_ptr, const ValuePtr delta_ptr) {
-  ShapeVector out_shape = {};
-  auto start_opt = GetScalarValue<T>(start_ptr);
-  auto limit_opt = GetScalarValue<T>(limit_ptr);
-  auto delta_opt = GetScalarValue<T>(delta_ptr);
 
-  if (MS_UNLIKELY(!start_opt.has_value()) || MS_UNLIKELY(!limit_opt.has_value()) ||
-      MS_UNLIKELY(!delta_opt.has_value())) {
-    (void)out_shape.emplace_back(abstract::Shape::kShapeDimAny);
-    return std::make_shared<abstract::Shape>(out_shape);
-  }
-
-  auto start = start_opt.value();
-  auto limit = limit_opt.value();
-  auto delta = delta_opt.value();
-  if (delta == T(0)) {
-    MS_EXCEPTION(ValueError) << "For RangeExt, delta cannot be equal to zero.";
-  }
-  if (delta > 0 && start > limit) {
-    MS_EXCEPTION(ValueError) << "For RangeExt, delta cannot be positive when limit < start.";
-  }
-  if (delta < 0 && start < limit) {
-    MS_EXCEPTION(ValueError) << "For RangeExt, delta cannot be negative when limit > start.";
-  }
-
-  int64_t shape_size = 0;
-  if (std::is_integral<T>::value) {
-    shape_size = static_cast<int64_t>((std::abs(limit - start) + std::abs(delta) - 1) / std::abs(delta));
+double GetDoubleValue(const InferInfoPtrList &input_infos, int index, bool *is_float) {
+  auto dtype = input_infos[index]->GetType();
+  double value = 0;
+  if (dtype == kNumberTypeInt64) {
+    value = static_cast<double>(input_infos[index]->GetScalarValue<int64_t>().value());
+  } else if (dtype == kNumberTypeInt32) {
+    value = static_cast<double>(input_infos[index]->GetScalarValue<int32_t>().value());
+  } else if (dtype == kNumberTypeFloat32) {
+    value = static_cast<double>(input_infos[index]->GetScalarValue<float>().value());
+    *is_float = true;
   } else {
-    shape_size = static_cast<int64_t>(std::ceil(std::abs((limit - start) / delta)));
+    value = input_infos[index]->GetScalarValue<double>().value();
+    *is_float = true;
+  }
+  return value;
+}
+
+ShapeArray RangeExtFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  bool is_float = false;
+  double start_value = GetDoubleValue(input_infos, kInputIndex0, &is_float);
+  double end_value = GetDoubleValue(input_infos, kInputIndex1, &is_float);
+  double step_value = GetDoubleValue(input_infos, kInputIndex2, &is_float);
+
+  double size_range = 0;
+  if (is_float) {
+    size_range = std::floor((end_value - start_value) / step_value);
+  } else {
+    size_range = std::floor(static_cast<double>(static_cast<int64_t>(end_value) - static_cast<int64_t>(start_value)) /
+                            static_cast<int64_t>(step_value));
   }
 
-  if (shape_size < 0) {
-    MS_EXCEPTION(ValueError) << "For RangeExt, infer shape error, shape_size [" << shape_size << "] is negative.";
+  ShapeVector out_shape = {};
+  out_shape.push_back((static_cast<int64_t>(size_range) + 1));
+  return {out_shape};
+}
+
+std::vector<TypeId> RangeExtFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                const InferInfoPtrList &input_infos) const {
+  if (input_infos[kIndex3]->IsNone()) {
+    auto start_type = input_infos[kInputIndex0]->GetType();
+    auto end_type = input_infos[kInputIndex1]->GetType();
+    auto step_type = input_infos[kInputIndex2]->GetType();
+    if (start_type == kNumberTypeFloat32 || end_type == kNumberTypeFloat32 || step_type == kNumberTypeFloat32) {
+      return {kNumberTypeFloat32};
+    }
+    return {kNumberTypeInt64};
   }
-
-  (void)out_shape.emplace_back(shape_size);
-  return std::make_shared<abstract::TensorShape>(out_shape);
-}
-}  // namespace
-
-BaseShapePtr RangeExtFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) const {
-  auto start_value = input_args[kInputIndex0]->GetValue();
-  auto end_value = input_args[kInputIndex1]->GetValue();
-  auto step_value = input_args[kInputIndex2]->GetValue();
-  return CalculateRangeShapeSize<float>(start_value, end_value, step_value);
+  TypeId out_type = static_cast<TypeId>(input_infos[kIndex3]->GetScalarValue<int64_t>().value());
+  return {out_type};
 }
 
-TypePtr RangeExtFuncImpl::InferType(const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const {
-  auto start_type = input_args[kInputIndex0]->GetType();
-  return start_type->Clone();
-}
 }  // namespace mindspore::ops
