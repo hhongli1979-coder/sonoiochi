@@ -36,6 +36,8 @@
 #include "include/common/utils/ms_device_shape_transfer.h"
 
 namespace mindspore::device::ascend {
+constexpr int kInt4ShapeMul = 2;
+
 // Api data struct.
 typedef struct aclOpExecutor aclOpExecutor;
 typedef struct aclTensor aclTensor;
@@ -208,6 +210,13 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
   auto acl_data_type = AclConverter::ConvertType(tensor->dtype_id());
   const auto &shape = tensor->GetShapeVector();
   const auto shape_size = shape.size();
+
+  if (tensor->dtype_id() == kNumberTypeInt4) {
+    ShapeVector vec_shape = tensor->GetShapeVector();
+    vec_shape.back() *= kInt4ShapeMul;
+    tensor->SetShapeVector(vec_shape);
+  }
+
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
     case 3:
@@ -263,6 +272,13 @@ inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
   auto acl_data_type = AclConverter::ConvertType(device_address->type_id());
   const auto &shape = device_address->GetShapeVector();
   const auto shape_size = shape.size();
+
+  if (device_address->dtype_id() == kNumberTypeInt4) {
+    ShapeVector vec_shape = device_address->GetShapeVector();
+    vec_shape.back() *= kInt4ShapeMul;
+    device_address->SetShapeVector(vec_shape);
+  }
+
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
     case 3:
@@ -317,6 +333,13 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
   auto acl_data_type = AclConverter::ConvertType(tensor->dtype_id());
   auto shape = tensor->GetShapeVector();
   const auto shape_size = shape.size();
+
+  if (tensor->dtype_id() == kNumberTypeInt4) {
+    ShapeVector vec_shape = tensor->GetShapeVector();
+    vec_shape.back() *= kInt4ShapeMul;
+    tensor->SetShapeVector(vec_shape);
+  }
+
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
     case 3:
@@ -410,6 +433,13 @@ inline aclTensor *ConvertType(const tensor::BaseTensorPtr &tensor) {
   }
   auto shape = tensor->shape();
   const auto shape_size = shape.size();
+
+  if (tensor->data_type() == kNumberTypeInt4) {
+    ShapeVector vec_shape = tensor->shape_c();
+    vec_shape.back() *= kInt4ShapeMul;
+    tensor->set_shape(vec_shape);
+  }
+
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
     case kSizeThree:

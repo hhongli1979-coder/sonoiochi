@@ -71,16 +71,16 @@ tensor::BaseTensorPtr WeightQuantBatchMatmulV2AscendCustomize(
   auto antiquant_group_size_imm = GetValue<int64_t>(antiquant_group_size);
 
   BaseTensorPtr new_weight_tensor = weight_tensor;
-  auto tensor_type = op->input_abs()[kIndex1]->GetType()->cast<TensorTypePtr>();
-  MS_EXCEPTION_IF_NULL(tensor_type);
-  if (tensor_type->element()->type_id() == kNumberTypeInt4) {
-    ShapeVector weight_shape = weight_tensor->shape();
-    int kInt4ShapeMul = 2;
-    weight_shape.back() *= kInt4ShapeMul;
-    const ShapeVector &new_weight_shape = weight_shape;
-    new_weight_tensor =
-      std::make_shared<tensor::Tensor>(weight_tensor->data_type(), new_weight_shape, weight_tensor->data_ptr());
-  }
+  // auto tensor_type = op->input_abs()[kIndex1]->GetType()->cast<TensorTypePtr>();
+  // MS_EXCEPTION_IF_NULL(tensor_type);
+  // if (tensor_type->element()->type_id() == kNumberTypeInt4) {
+  //   ShapeVector weight_shape = weight_tensor->shape();
+  //   int kInt4ShapeMul = 2;
+  //   weight_shape.back() *= kInt4ShapeMul;
+  //   const ShapeVector &new_weight_shape = weight_shape;
+  //   new_weight_tensor =
+  //     std::make_shared<tensor::Tensor>(weight_tensor->data_type(), new_weight_shape, weight_tensor->data_ptr());
+  // }
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor, new_weight_tensor,
                                 antiquant_scale_tensor, antiquant_offset_tensor, quant_scale_tensor,
