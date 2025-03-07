@@ -50,7 +50,7 @@ class OpsNameHGenerator(BaseGenerator):
         Initializes the OpsNameHGenerator instance.
         """
         self.op_name_op_def_template = template.Template(OP_NAME_OP_DEF)
-        self.op_def_body_template = template.Template("""constexpr auto kName${k_name_op} = "${k_name_op}";\n""")
+        self.op_def_body_template = template.Template("""inline constexpr auto kName${k_name_op} = "${k_name_op}";\n""")
 
     def generate(self, work_path, op_protos):
         """
