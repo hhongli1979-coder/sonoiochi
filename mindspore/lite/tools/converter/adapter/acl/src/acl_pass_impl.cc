@@ -106,6 +106,7 @@ constexpr auto kAdjustResizeDimsPass = "AdjustResizeDimsPass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
 constexpr auto kFlashAttentionTikPass = "FlashAttentionTikPass";
 constexpr auto kCustomOpInsertVariableNodePass = "InsertVariableNodePass";
+constexpr auto kAddStreamLabelPass = "AddStreamLabelPass";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kCustomOpLeakyReluFusion = "LeakyReluFusion";
 
@@ -1271,6 +1272,11 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   if (DeparseGraph(func_graph, manager) != lite::RET_OK) {
     MS_LOG(ERROR) << "Deparse graph failed.";
     return false;
+  }
+
+  if (!lite::RunOptimizerPass(func_graph, {kAddStreamLabelPass})) {
+    MS_LOG(ERROR) << "add stream label pass failed!";
+    return lite::RET_ERROR;
   }
 
   if (param_->provider == "ge") {
