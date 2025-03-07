@@ -16,13 +16,12 @@
 import glob
 import os
 import tempfile
-import glob
 import numpy as np
 import pandas as pd
 
 import mindspore
 import mindspore.dataset as ds
-from mindspore.profiler import ProfilerLevel, AicoreMetrics, ExportType, Profiler, ProfilerLevel, ProfilerActivity
+from mindspore.profiler import AicoreMetrics, ExportType, Profiler, ProfilerLevel, ProfilerActivity
 from mindspore import Tensor, context, nn
 from mindspore.profiler.profiler_interface import ProfilerInterface
 
