@@ -23,9 +23,9 @@
 #include <utility>
 #include <memory>
 #include "kernel/gpu/gpu_kernel.h"
-#include "plugin/device/gpu/hal/device/kernel_info_setter.h"
-#include "kernel/kernel_build_info.h"
-#include "kernel/common_utils.h"
+#include "plugin/res_manager/gpu/device/kernel_info_setter.h"
+#include "common/kernel_build_info.h"
+#include "common/common_utils.h"
 
 namespace mindspore {
 namespace kernel {

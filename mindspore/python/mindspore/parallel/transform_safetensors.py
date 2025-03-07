@@ -288,7 +288,7 @@ def _count_redundancy_list(rank_num, param_name, redundancy_dict, device_num):
 
 
 def _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dict, saftensor_dict, redundancy_dict,
-                                    needed_rank, device_num):
+                                    needed_rank, device_num, choice_func):
     """Find the rank_id under redundant groups."""
     io_time = 0
     for param_name in pipe_param_list:
@@ -308,7 +308,18 @@ def _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dic
             end_time = time.time()
             cost_time = end_time - start_time
             io_time += cost_time
-            saftensor_dict[param_name] = output
+            save_param_name = param_name
+            if choice_func is not None:
+                choice_out = choice_func(param_name)
+                if isinstance(choice_out, bool):
+                    if not choice_out:
+                        continue
+                elif isinstance(choice_out, str):
+                    save_param_name = choice_out
+                else:
+                    raise ValueError("For 'unified_safetensors', the return value type of the function "
+                                     f"'choice_func' must be bool or str, but got {type(choice_out)}.")
+            saftensor_dict[save_param_name] = output
         else:
             raise ValueError(f"For _transform_safetensors_single, {param_name} should be in "
                              f"{redundancy_ranks}, but in {single_param_dict[param_name]}.")
@@ -364,7 +375,7 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                 if src_strategy_file is not None:
                     io_time = _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dict,
                                                               saftensor_dict, redundancy_dict, needed_rank,
-                                                              device_num)
+                                                              device_num, choice_func)
                     io_cost_time += io_time
                 else:
                     with safe_open(all_safetensor_files_map.get(int(needed_rank)), framework="np") as f:
@@ -443,7 +454,7 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                         transform_param_dict = _load_and_transform(transform_param_dict,
                                                                    None, None, transform_func=
                                                                    lambda v, name: ms.Parameter(v, name=name))
-                    ms.save_checkpoint(transform_param_dict, save_file_name)
+                        ms.save_checkpoint(transform_param_dict, save_file_name)
             del param_total_dict_keys
         del param_total_dict
     return io_cost_time
@@ -769,10 +780,7 @@ def _save_parameter_map_json(split_list, choice_func, split_dst_file, dst_dir, p
             save_param_name = name
             if choice_func is not None:
                 choice_out = choice_func(name)
-                if isinstance(choice_out, bool):
-                    if not choice_out:
-                        continue
-                elif isinstance(choice_out, str):
+                if isinstance(choice_out, str):
                     save_param_name = choice_out
             if save_param_name == -1:
                 break
@@ -824,9 +832,9 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
             saved safetensors files. Default: ``True``, indicating that the merged source weight files are complete.
         file_suffix (str, optional): Specify the filename suffix for merging safetensors files. Default: ``None``,
             meaning all safetensors files in the source weight directory will be merged.
-        max_process_num (int): Maximum number of processes. Default: 64.
-        choice_func (callable): A callable function used to filter parameters or modify parameter names.
-            The return value of the function must be of type str (string) or bool (boolean). Default: None.
+        max_process_num (int, optional): Maximum number of processes. Default: ``64``.
+        choice_func (callable, optional): A callable function used to filter parameters or modify parameter names.
+            The return value of the function must be of type str (string) or bool (boolean). Default: ``None``.
         split_dst_file (tuple, optional) - A parameter used to manually split a task into multiple subtasks for
             execution, represented as a tuple containing two elements. The first element indicates the number of
             the current subtask, and the second element indicates the total number of tasks. This parameter supports
@@ -846,6 +854,10 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
         >>> dst_dir = "/usr/safetensors/llama31B/merge_llama31B_4p/"
         >>> ms.unified_safetensors(src_dir, src_strategy_file, dst_dir)
     """
+    pid = os.getpid()
+    total_cores = os.cpu_count()
+    all_cores = set(range(total_cores))
+    os.sched_setaffinity(pid, all_cores)
     _check_transform_safetensors(src_dir, "", src_strategy_file, None)
     _make_dir(dst_dir, "path")
     if os.path.isfile(src_dir):
@@ -869,13 +881,11 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
                                  "but it is missing.".format(needed_rank, rank))
     layout_map = _convert_to_list(src_strategy_dict)
 
-    total_size = 0
     actual_params = set()
     for _, file_name in all_safetensor_files_map.items():
-        total_size += os.path.getsize(file_name) / 1024 / 1024 / 1024
         with safe_open(file_name, framework="np") as f:
             actual_params.update(f.keys())
-    split_num = math.ceil(total_size / 3)
+
     params_to_store = actual_params & set(layout_map.keys())
 
     name_list = []
@@ -884,7 +894,6 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
             continue
         name_list.append(name)
 
-    split_num = min(split_num, len(name_list))
     param_size_dict = {}
     param_total_size = 0
     for _, file_name in all_safetensor_files_map.items():
@@ -896,10 +905,15 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
                     param_dst_shape = _get_dst_shape(k, py_slice.get_shape(), origin_src_strategy_list)
                     # Convert the shape of np.int32 type to int type to prevent overflow in subsequent calculations.
                     param_dst_shape = [int(item) for item in param_dst_shape]
+                    if choice_func is not None:
+                        choice_out = choice_func(k)
+                        if isinstance(choice_out, bool):
+                            if not choice_out:
+                                continue
                     if k not in param_size_dict:
                         param_size_dict[k] = _cal_param_size(param_dst_shape, py_slice.get_dtype())
-                    else:
-                        param_size_dict[k] += _cal_param_size(param_dst_shape, py_slice.get_dtype())
+    split_num = math.ceil(sum(param_size_dict.values()) / 1024 / 1024 / 1024 / 3)
+    split_num = min(split_num, len(name_list))
     split_list = _split_weight_dict(param_size_dict, split_num)
 
     if split_dst_file:
@@ -1058,6 +1072,10 @@ def _load_parallel_checkpoint(file_info):
     """load parallel safetensors by merged file."""
     total_safetensors_dir, dst_strategy_file, net, dst_safetensors_dir, \
     rank_id, output_format, name_map, return_param_dict = file_info
+    pid = os.getpid()
+    total_cores = os.cpu_count()
+    all_cores = set(range(total_cores))
+    os.sched_setaffinity(pid, all_cores)
     file_list = os.listdir(total_safetensors_dir)
     json_files = [file for file in file_list if file == "param_name_map.json"]
     param_name_map, param_list, dst_strategy_list = _cal_param_name_map_and_param_list(file_list, total_safetensors_dir,
@@ -1135,9 +1153,9 @@ def _load_parallel_checkpoint(file_info):
     total_param = _process_hyper_params(file_list, total_safetensors_dir, total_param)
     if net is not None:
         if not return_param_dict:
-            print("start load param into net...")
+            logger.info("start load param into net...")
             param_not_load, ckpt_not_load = ms.load_param_into_net(net, total_param)
-            print("load param into net is end...")
+            logger.info("load param into net is end...")
             return param_not_load, ckpt_not_load
         return total_param
     _make_dir(os.path.join(dst_safetensors_dir, f"rank_{rank_id}"), "path")

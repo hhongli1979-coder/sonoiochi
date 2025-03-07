@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <queue>
+#include <vector>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
@@ -36,8 +37,8 @@
 #include "runtime/graph_scheduler/graph_parameter_store.h"
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "runtime/runtime_conf/runtime_conf.h"
-#include "runtime/runtime_conf/thread_bind_core.h"
+#include "include/common/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/thread_bind_core.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/common/profiler.h"
 #include "actor/actormgr.h"
@@ -54,7 +55,7 @@
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "utils/phase.h"
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
@@ -287,7 +288,7 @@ bool QueryFinishTransform(const std::string &actor_set_name) {
 }
 
 void DoDisasterRecovery(const std::string &actor_set_name) {
-  if (RecoveryContext::GetInstance()->enable_gpu_recovery() && CollectiveManager::instance()->need_reinit()) {
+  if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
     MS_LOG(INFO) << "Begin reinitialize collective communication for recovery.";
     bool ret = false;
     while (!ret) {
@@ -321,8 +322,7 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
     return false;
   }
 
-  const auto &parser = graph_compiler_info.control_node_parser_;
-  if (parser != nullptr && (parser->IsInited())) {
+  if (EnableParallelDispatchKernel()) {
     return false;
   }
 
@@ -400,7 +400,8 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     // Note: Kbk sub graph mode doesn't support 'SwitchInline' and Fallback feature currently.
-    if (!graph->enable_kbk_sub_graph_execute() || graph->RunMode() != device::RunMode::kKernelMode) {
+    if (!graph->enable_kbk_sub_graph_execute() ||
+        (graph->RunMode() != device::RunMode::kKernelMode && graph->inline_sub_graph_kernels().empty())) {
       return false;
     }
   }
@@ -413,7 +414,7 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   // Note: Kbk sub graph mode doesn't support 'RpcSend, RpcRecv, ConditionSwitch, ConditionGather, PyExecute' currently.
   auto IsKernelNotSupportKbkSubGraphMode = [&](const CNodePtr &kernel) {
     MS_EXCEPTION_IF_NULL(kernel);
-    return (IsRpcActor(kernel) || IsInnerControlFlowActor(kernel) || IsFallBackKernel(kernel));
+    return (IsRpcActor(kernel) || IsFallBackKernel(kernel));
   };
 
   for (const auto &graph : graphs) {
@@ -645,6 +646,9 @@ void GraphScheduler::Clear() {
   // Clear global maps.
   actors_.clear();
   ClearAllActors();
+
+  // Clear all cache memory info before process exits.
+  MemoryTraceManager::GetInstance().ClearAllCache();
 }
 
 void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
@@ -715,7 +719,7 @@ void GraphScheduler::Initialize() {
   // Create the thread pool of actor runtime and Set the OMP_NUM_THREADS env.
   size_t actor_thread_num = 0;
   size_t actor_and_kernel_thread_num = 0;
-  mindspore::ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
+  ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
   auto actor_manager = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actor_manager);
   size_t actor_queue_size = 81920;
@@ -884,7 +888,6 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
                                   profiler::GetClockSyscnt(), 1);
   MS_EXCEPTION_IF_NULL(actor_set);
   CacheGraphOutputToActor(graph_compiler_info);
-  UpdateDeviceAddressByRefInternalParameter(graph_compiler_info);
   start_time_1 = profiler::GetClockSyscnt();
   PROF_START(GraphSchedulerLink);
   Link(actor_set.get(), graph_compiler_info);
@@ -908,7 +911,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
 
 #if defined(__linux__) && defined(WITH_BACKEND)
-  if (ClusterContext::instance()->initialized() && RecoveryContext::GetInstance()->enable_gpu_recovery()) {
+  if (ClusterContext::instance()->initialized() && RecoveryContext::GetInstance()->enable_recovery()) {
     SendFinishTransform(graph_compiler_info.name_);
   }
 #endif
@@ -1086,33 +1089,23 @@ void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
   }
 }
 
+template <typename T>
+void ResetActorState(const std::vector<T> &actors) {
+  for (auto &actor : actors) {
+    if (actor != nullptr) {
+      actor->ResetState();
+    }
+  }
+}
+
 void ClearControlActorDataForUce(ActorSet *const actor_set) {
   MS_LOG(INFO) << "Start to clean control actors data.";
   if (actor_set->control_actors_ != nullptr) {
-    for (auto &entrance_actor : actor_set->control_actors_->entrance_actors_) {
-      if (entrance_actor == nullptr) {
-        continue;
-      }
-      entrance_actor->ResetState();
-    }
-    for (auto &gather_actor : actor_set->control_actors_->gather_actors_) {
-      if (gather_actor == nullptr) {
-        continue;
-      }
-      gather_actor->ResetState();
-    }
-    for (auto &switch_actor : actor_set->control_actors_->switch_actors_) {
-      if (switch_actor == nullptr) {
-        continue;
-      }
-      switch_actor->ResetState();
-    }
-    for (auto &stack_actor : actor_set->control_actors_->stack_actors_) {
-      if (stack_actor == nullptr) {
-        continue;
-      }
-      stack_actor->ResetState();
-    }
+    ResetActorState(actor_set->control_actors_->entrance_actors_);
+    ResetActorState(actor_set->control_actors_->gather_actors_);
+    ResetActorState(actor_set->control_actors_->switch_actors_);
+    ResetActorState(actor_set->control_actors_->stack_actors_);
+    ResetActorState(actor_set->control_actors_->exit_actors_);
   }
   MS_LOG(INFO) << "End to clean control actors data.";
 }
@@ -1191,6 +1184,7 @@ void RefreshGraphParameterStore(ActorSet *const actor_set, const VectorRef &args
   ParameterStore::GetInstance().SetChosenGraphName(actor_set->name_);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  MS_LOG(INFO) << "Input args size: " << args.size();
   graph_parameter_store->SetInputArgs(args);
   UpdateInputOptimizeForCurActorSet(actor_set);
 }
@@ -1426,6 +1420,7 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   auto actor_set = std::make_shared<ActorSet>(graph_compiler_info.name_);
   MS_EXCEPTION_IF_NULL(actor_set);
   actor_set->graph_phase_ = graph_compiler_info.graph_phase_;
+  actor_set->actor_id_ = graph_compiler_info.id_;
   (void)actors_.emplace(actor_set->name_, actor_set);
 
   TryEnableKbkSubGraphExecMode(graph_compiler_info, actor_set.get());
@@ -1763,13 +1758,6 @@ void GraphScheduler::Link(ActorSet *actor_set, const GraphCompilerInfo &graph_co
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   rpc_node_scheduler_->Link(actor_set);
 #endif
-  inline_control_flow_scheduler_.Link(
-    actor_set, graph_compiler_info,
-    execution_order_running_ || std::find_if(group_name_to_communication_nodes.begin(),
-                                             group_name_to_communication_nodes.end(), [](const auto &pair) {
-                                               return !pair.second.first.empty();
-                                             }) != group_name_to_communication_nodes.end());
-
   // Need to call after all link task finish, because all kernel actor of super kernel actor will be initialized and
   // need to known the graph output(ref count: SIZE_MAX)
   LinkKernelActorsForSubGraphExecute(actor_set);
@@ -1894,7 +1882,8 @@ void CollectRefDeviceTensorForStore(const GraphCompilerInfo &graph_compiler_info
       MS_EXCEPTION_IF_NULL(front_node_with_index.first);
       if (origin_node_with_index.first->isa<Parameter>() && front_node_with_index.first->isa<Parameter>() &&
           AnfAlgo::OutputAddrExist(pair.first.first, pair.first.second) &&
-          AnfAlgo::OutputAddrExist(origin_node_with_index.first, origin_node_with_index.second)) {
+          AnfAlgo::OutputAddrExist(origin_node_with_index.first, origin_node_with_index.second) &&
+          graph_parameter_store->IsFrontNodeInStore(front_node_with_index.first.get())) {
         auto key = GetDeviceTensorPosition(front_node_with_index, origin_node_with_index, graph);
         auto value = AnfAlgo::GetMutableOutputAddr(pair.first.first, pair.first.second, false);
         graph_parameter_store->InsertRefDeviceTensors(key, value.get());
@@ -2153,8 +2142,7 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
         if (IsRpcActor(kernel)) {
           kernel_actor = GenerateRpcActor(kernel, real_device_context, strategy, ref_input_indexes, ref_output_indexes);
         } else if (IsInnerControlFlowActor(kernel)) {
-          kernel_actor =
-            GenerateInnerControlFlowActor(kernel, real_device_context, strategy, ref_input_indexes, ref_output_indexes);
+          MS_LOG(EXCEPTION) << "Can not build a sub graph which contains ConditionSwitch or ConditionSwitch by kbk.";
         } else {
           kernel_actor = std::make_shared<KernelActor>(GenerateActorIdByKernel(kernel), kernel, real_device_context,
                                                        memory_manager_aid_, debug_aid_, recorder_aid_, strategy,
@@ -2312,23 +2300,6 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
   return data_prepare_actor;
 }
 
-bool CheckHasInputForInputOptimize(const AbstractActorPtr &actor) {
-  if (!EnableInputOptimize()) {
-    return false;
-  }
-
-  for (auto &parameter_index : actor->parameter_indexs()) {
-    auto node = parameter_index.second.first.first;
-    MS_EXCEPTION_IF_NULL(node);
-    auto parameter = node->cast<ParameterPtr>();
-    MS_EXCEPTION_IF_NULL(parameter);
-    if (!common::AnfAlgo::IsParameterWeight(parameter)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const ActorSet *actor_set,
                                                                       GraphExecutionStrategy strategy) const {
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -2336,9 +2307,6 @@ std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const Acto
 
   for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
-    if (CheckHasInputForInputOptimize(super_kernel_actor)) {
-      continue;
-    }
 
     if ((super_kernel_actor->input_datas_num_ == 0) && (super_kernel_actor->input_controls_num_ == 0)) {
       (void)no_input_kernel_actors.emplace_back(super_kernel_actor);
@@ -2353,10 +2321,6 @@ std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const Acto
       continue;
     }
 
-    if (CheckHasInputForInputOptimize(kernel_actor)) {
-      continue;
-    }
-
     if ((kernel_actor->input_datas_num_ == 0) && (kernel_actor->input_controls_num_ == 0)) {
       (void)no_input_kernel_actors.emplace_back(kernel_actor);
     }
@@ -2364,9 +2328,6 @@ std::vector<AbstractActorPtr> GraphScheduler::BuildNoInputKernelActor(const Acto
 
   for (auto &custom_actor : actor_set->custom_actors_) {
     MS_EXCEPTION_IF_NULL(custom_actor);
-    if (CheckHasInputForInputOptimize(custom_actor)) {
-      continue;
-    }
 
     if ((custom_actor->input_datas_num_ == 0) && (custom_actor->input_controls_num_ == 0)) {
       (void)no_input_kernel_actors.emplace_back(custom_actor);
@@ -2414,28 +2375,6 @@ KernelActorPtr GraphScheduler::GenerateRpcActor(const CNodePtr &kernel, const De
   }
 #endif
   return nullptr;
-}
-
-KernelActorPtr GraphScheduler::GenerateInnerControlFlowActor(const CNodePtr &kernel,
-                                                             const DeviceContext *device_context,
-                                                             GraphExecutionStrategy strategy,
-                                                             const std::set<size_t> &ref_input_indexes,
-                                                             const std::set<size_t> &ref_output_indexes) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  if (common::AnfAlgo::GetCNodeName(kernel) != "ConditionSwitch" &&
-      common::AnfAlgo::GetCNodeName(kernel) != "ConditionGather") {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, kernel)
-      << "#dmsg#Runtime error info:#dmsg#Kernel " << kernel->fullname_with_scope()
-      << " is not a inner control flow kernel.";
-  }
-  if (common::AnfAlgo::GetCNodeName(kernel) == "ConditionSwitch") {
-    return std::make_shared<ConditionSwitchActor>(GenerateActorIdByKernel(kernel), kernel, device_context,
-                                                  memory_manager_aid_, debug_aid_, recorder_aid_, strategy,
-                                                  ref_input_indexes, ref_output_indexes);
-  }
-  return std::make_shared<ConditionGatherActor>(GenerateActorIdByKernel(kernel), kernel, device_context,
-                                                memory_manager_aid_, debug_aid_, recorder_aid_, strategy,
-                                                ref_input_indexes, ref_output_indexes);
 }
 
 namespace {
@@ -3309,11 +3248,7 @@ void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
   // Link the control arrow by the execution order.
   if (execution_order_running_) {
     for (const auto &graph : graph_compiler_info.graphs_) {
-      if (graph->inline_sub_graph_kernels().empty()) {
-        LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
-      } else {
-        inline_control_flow_scheduler_.LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
-      }
+      LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
     }
   }
 
@@ -3597,11 +3532,7 @@ void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNode
   // Using the multi stream to optimize the performance in the future.
   if (!execution_order_running_) {
     for (const auto &graph : graphs) {
-      if (graph->inline_sub_graph_kernels().empty()) {
-        LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
-      } else {
-        inline_control_flow_scheduler_.LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
-      }
+      LinkControlArrowByExecutionOrder(graph, graph_compiler_info);
     }
   }
 }
@@ -3836,6 +3767,90 @@ void GraphScheduler::LinkKernelActorsForSubGraphExecute(const ActorSet *actor_se
     for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
       MS_EXCEPTION_IF_NULL(super_kernel_actor);
       super_kernel_actor->BuildAndLinkKernelActors();
+
+      std::map<size_t, std::pair<AID, DataArrow *>> input_index_to_input_arrow;
+      for (const auto &pair : super_kernel_actor->input_data_arrow_aids_) {
+        if (pair.second == nullptr) {
+          continue;
+        }
+        input_index_to_input_arrow[pair.second->to_input_index_] = pair;
+      }
+      for (size_t i = 0; i < super_kernel_actor->is_input_used_.size(); ++i) {
+        if (super_kernel_actor->is_input_used_[i]) {
+          continue;
+        }
+        const auto &iter = input_index_to_input_arrow.find(i);
+        if (iter == input_index_to_input_arrow.end()) {
+          continue;
+        }
+        const auto &input_arrow = iter->second.second;
+        const auto &from_actor = FetchActor(iter->second.first.Name());
+        if (from_actor == nullptr) {
+          continue;
+        }
+        if (from_actor->type() == KernelTransformType::kCopyActor) {
+          const auto &copy_actor = dynamic_cast<CopyActor *>(from_actor);
+          MS_EXCEPTION_IF_NULL(from_actor);
+          copy_actor->output_free_size_++;
+          MS_LOG(INFO) << "Add free size for copy actor:" << copy_actor->GetAID()
+                       << " to super kernel actor:" << super_kernel_actor->GetAID();
+        } else if (from_actor->type() == KernelTransformType::kSuperKernelActor) {
+          const auto &from_super_kernel_actor = dynamic_cast<SuperKernelActor *>(from_actor);
+          MS_EXCEPTION_IF_NULL(from_super_kernel_actor);
+          if (from_super_kernel_actor->output_data_nodes_.size() !=
+              from_super_kernel_actor->output_data_arrows_.size()) {
+            MS_LOG(DEBUG) << "Invalid output node size:" << from_super_kernel_actor->output_data_nodes_.size()
+                          << " and arrow size:" << from_super_kernel_actor->output_data_arrows_.size()
+                          << " for actor:" << from_super_kernel_actor->GetAID();
+            continue;
+          }
+          const auto &arrow_iter = std::find_if(
+            from_super_kernel_actor->output_data_arrows_.begin(), from_super_kernel_actor->output_data_arrows_.end(),
+            [input_arrow](const auto &arrow) { return arrow.get() == input_arrow; });
+          if (arrow_iter == from_super_kernel_actor->output_data_arrows_.end()) {
+            MS_LOG(DEBUG) << "Invalid input_data arrow, to actor:" << input_arrow->to_op_id_
+                          << " for actor:" << super_kernel_actor->GetAID();
+            continue;
+          }
+          size_t output_index = arrow_iter - from_super_kernel_actor->output_data_arrows_.begin();
+          const auto &from_kernel = from_super_kernel_actor->output_data_nodes_[output_index];
+          if (from_kernel == nullptr || !from_kernel->isa<CNode>() ||
+              from_super_kernel_actor->cnode_to_kernel_actor_.find(from_kernel) ==
+                from_super_kernel_actor->cnode_to_kernel_actor_.end()) {
+            MS_LOG(DEBUG) << "Invalid from kernel:" << (from_kernel == nullptr ? "nullptr" : from_kernel->DebugString())
+                          << " from actor:" << from_super_kernel_actor->GetAID()
+                          << " to actor:" << super_kernel_actor->GetAID();
+            continue;
+          }
+          const auto &kernel_actor = from_super_kernel_actor->cnode_to_kernel_actor_[from_kernel];
+          MS_EXCEPTION_IF_NULL(kernel_actor);
+          if (LongToSize(input_arrow->from_output_index_) >= kernel_actor->output_device_tensors_.size()) {
+            MS_LOG(DEBUG) << "Invalid kernel actor:" << kernel_actor->GetAID()
+                          << " output index:" << input_arrow->from_output_index_
+                          << " for kernel:" << from_kernel->fullname_with_scope();
+            continue;
+          }
+          auto &free_list = kernel_actor->new_memory_free_list_;
+          if (free_list.size() < kernel_actor->input_free_index_.size() + kernel_actor->output_free_index_.size()) {
+            MS_LOG(DEBUG) << "Invalid kernel actor:" << kernel_actor
+                          << " input free list:" << kernel_actor->input_free_index_
+                          << " output free list:" << kernel_actor->output_free_index_
+                          << " in actor:" << from_super_kernel_actor->GetAID();
+            continue;
+          }
+          free_list.insert(
+            free_list.begin() + kernel_actor->input_free_index_.size() + kernel_actor->output_free_index_.size(),
+            kernel_actor->output_device_tensors_[input_arrow->from_output_index_]);
+          MS_LOG(INFO) << "Add free index:" << input_arrow->from_output_index_
+                       << " device address:" << kernel_actor->output_device_tensors_[input_arrow->from_output_index_]
+                       << " for kernel actor:" << kernel_actor->GetAID()
+                       << " in super kernel actor:" << from_super_kernel_actor->GetAID();
+          kernel_actor->output_free_index_.emplace_back(input_arrow->from_output_index_);
+        } else {
+          MS_LOG(INFO) << "Skip fix ref count for actor:" << from_actor->GetAID()
+                       << " to actor:" << super_kernel_actor->GetAID() << " to index:" << i;
+        }
+      }
     }
   }
 }

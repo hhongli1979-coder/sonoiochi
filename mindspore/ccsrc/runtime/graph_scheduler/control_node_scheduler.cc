@@ -54,14 +54,14 @@ std::string GetStackActorNameByExitName(const std::string &exit_name) {
 bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
   MS_EXCEPTION_IF_NULL(backend_node);
   // Skip the parameter and Load node.
-  const auto &real_backend_node = common::AnfAlgo::VisitKernelWithReturnType(backend_node, index, false).first;
-  if (real_backend_node != nullptr && (!real_backend_node->isa<CNode>())) {
+  const auto &real_backend_node = common::AnfAlgo::VisitKernelWithReturnType(backend_node, index, false);
+  if (real_backend_node.first != nullptr && (!real_backend_node.first->isa<CNode>())) {
     return false;
   }
   auto kernel_graph = AnfAlgo::FetchKernelGraph(backend_node.get());
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (kernel_graph->IsInRefOutputMap({backend_node, index})) {
-    const auto &origin_node = kernel_graph->GetRefNodeRecursive({backend_node, index}).first;
+  if (kernel_graph->IsInRefOutputMap(real_backend_node)) {
+    const auto &origin_node = kernel_graph->GetRefNodeRecursive(real_backend_node).first;
     MS_EXCEPTION_IF_NULL(origin_node);
     if (origin_node->isa<ValueNode>() || origin_node->isa<Parameter>()) {
       return false;
@@ -162,11 +162,21 @@ void ControlNodeScheduler::BuildGraphParameterStoreForControlNode(const GraphCom
   const auto parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
   MS_EXCEPTION_IF_NULL(cur_graph_parameter_store);
+  std::map<KernelWithIndex, size_t> front_node_position_map;
   const auto &control_node_parameters = parser->control_node_parameters();
   for (const auto &parameter_with_index : control_node_parameters) {
     MS_EXCEPTION_IF_NULL(parameter_with_index.first);
+    if (IsPersistentDeviceTensor(parameter_with_index.first)) {
+      continue;
+    }
     graph_compiler_info.origin_parameters_to_backend_parameters_[parameter_with_index.first].emplace_back(
       std::make_pair(parameter_with_index, parameter_with_index));
+
+    if (!cur_graph_parameter_store->IsFrontNodeInStore(parameter_with_index.first.get())) {
+      MS_LOG(DEBUG) << "Parameter " << parameter_with_index.first->DebugString() << ", with index "
+                    << parameter_with_index.second << " is not in graph parameter store.";
+      continue;
+    }
 
     const auto &node_with_index_with_context =
       parser->FetchBackendParameterWithContextByFrontParameter(parameter_with_index);
@@ -177,39 +187,46 @@ void ControlNodeScheduler::BuildGraphParameterStoreForControlNode(const GraphCom
     MS_LOG(DEBUG) << "Control node parameter front node:" << parameter_with_index.first->DebugString()
                   << " index:" << parameter_with_index.second
                   << " backend node:" << node_with_index.first->DebugString() << " index:" << node_with_index.second;
-    // control_node_parameters are flattened. so parameter_with_index is flattened.It's already naturally adapted to
-    // tuple
     size_t real_outer_idx = cur_graph_parameter_store->GetFrontNodeToIndex(parameter_with_index.first.get());
     size_t real_inner_idx = parameter_with_index.second;
     auto cur_device_type = device_context->GetDeviceType();
-    // Determine whether the scenario is heterogeneous
-    if (!cur_graph_parameter_store->CheckDeviceTensorHeter(real_outer_idx, real_inner_idx, cur_device_type)) {
-      CreateBuildInfoForFrontNode(parameter_with_index, node_with_index.first);
-      // Create device tensor.
-      const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_with_index.first, node_with_index.second, false);
-      MS_EXCEPTION_IF_NULL(device_address);
-      const auto &sub_abstract =
-        common::AnfAlgo::FetchAbstractByIndex(parameter_with_index.first->abstract(), parameter_with_index.second);
-      MS_EXCEPTION_IF_NULL(sub_abstract);
-      const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
-        sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
-        device_address->format(), device_address->type_id(), device_address->host_shape(),
-        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-      MS_EXCEPTION_IF_NULL(kernel_tensor);
-      kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
-      auto new_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-      MS_EXCEPTION_IF_NULL(new_address);
-      MS_LOG(DEBUG) << "Create new address for node that has no corresponding backend node:"
-                    << parameter_with_index.first->DebugString() << " index:" << parameter_with_index.second
-                    << " addr:" << new_address << " size:" << device_address->GetSize()
-                    << ", type id:" << device_address->type_id()
-                    << " type:" << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString())
-                    << " shape:"
-                    << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString());
-      AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first.get());
-      cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, new_address, new_address->GetDeviceType(), 0);
-      MS_LOG(INFO) << "BuildGraphParameterStoreForControlNode succeed ";
+    // Do not push device tensor into graph parameter store if already have.
+    const auto device_tensor = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx, cur_device_type);
+    if (device_tensor != nullptr && device_tensor->GetDeviceType() == cur_device_type) {
+      continue;
     }
+    auto input_param = node_with_index.first->cast<ParameterPtr>();
+    if (input_param == nullptr) {
+      continue;
+    }
+    if (input_param->has_dynamic_shape()) {
+      cur_graph_parameter_store->SetIsPositionDynamic(real_outer_idx, real_inner_idx, true);
+    }
+
+    CreateBuildInfoForFrontNode(parameter_with_index, node_with_index.first);
+    const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_with_index.first, node_with_index.second, false);
+    MS_EXCEPTION_IF_NULL(device_address);
+    const auto &sub_abstract =
+      common::AnfAlgo::FetchAbstractByIndex(parameter_with_index.first->abstract(), parameter_with_index.second);
+    MS_EXCEPTION_IF_NULL(sub_abstract);
+    const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
+      sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
+      device_address->format(), device_address->type_id(), device_address->host_shape(),
+      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
+    auto new_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    MS_EXCEPTION_IF_NULL(new_address);
+    MS_LOG(DEBUG) << "Create new address for node that has no corresponding backend node:"
+                  << parameter_with_index.first->DebugString() << " index:" << parameter_with_index.second
+                  << " addr:" << new_address << " size:" << device_address->GetSize()
+                  << ", type id:" << device_address->type_id()
+                  << " type:" << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString())
+                  << " shape:"
+                  << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString());
+    AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first.get());
+    cur_graph_parameter_store->Push(real_outer_idx, real_inner_idx, new_address, new_address->GetDeviceType(), 0);
+    (void)front_node_position_map.emplace(parameter_with_index, real_outer_idx);
   }
 }
 
@@ -1011,11 +1028,12 @@ void ControlNodeScheduler::CollectIgnoreIndexForEntranceActor(std::set<int> *ign
       from_index_to_ignore[from_index] =
         (from_index_to_ignore[from_index] && entrance_actor->output_need_disable_dynamic_ref_counts_[i]);
     }
-    MS_LOG(DEBUG) << "from index:" << from_index << " bool:" << from_index_to_ignore[from_index];
+    MS_LOG(DEBUG) << "from index:" << from_index << " bool:" << from_index_to_ignore[from_index]
+                  << " for actor:" << entrance_actor->GetAID();
   }
   for (const auto &pair : from_index_to_ignore) {
     MS_LOG(DEBUG) << "Actor:" << entrance_actor->GetAID() << " from index:" << pair.first
-                  << " is ignore:" << pair.second;
+                  << " is ignore:" << pair.second << " for actor:" << entrance_actor->GetAID();
     if ((!pair.second) || pair.first < 0 || (IntToSize(pair.first) >= entrance_actor->formal_parameters_.size())) {
       continue;
     }
@@ -1181,29 +1199,31 @@ void ControlNodeScheduler::OptimizeDynamicRefCountForStackActor(const ActorSetPt
         from_index_to_ignore[from_index] =
           (from_index_to_ignore[from_index] && stack_actor->output_need_disable_dynamic_ref_counts_[i]);
       }
-      MS_LOG(DEBUG) << "from index:" << from_index << " bool:" << from_index_to_ignore[from_index];
+      MS_LOG(DEBUG) << "from index:" << from_index << " bool:" << from_index_to_ignore[from_index]
+                    << " for stack actor:" << stack_actor->GetAID();
     }
     std::set<int> ignore_index;
     for (const auto &pair : from_index_to_ignore) {
       MS_LOG(DEBUG) << "first:" << pair.first << " second:" << pair.second
                     << " stack data num:" << stack_actor->input_stack_data_num_
-                    << " stack partial num:" << stack_actor->input_stack_partials_num_;
+                    << " stack partial num:" << stack_actor->input_stack_partials_num_
+                    << " for stack actor:" << stack_actor->GetAID();
       if ((!pair.second) || pair.first < 0 ||
           (IntToSize(pair.first) >= stack_actor->input_stack_data_num_ + stack_actor->input_stack_partials_num_ &&
            stack_actor->input_stack_data_num_ + stack_actor->input_stack_partials_num_ > 0)) {
         continue;
       }
       ignore_index.emplace(pair.first);
-      MS_LOG(INFO) << "Add ignore index:" << pair.first;
+      MS_LOG(INFO) << "Add ignore index:" << pair.first << " for stack actor:" << stack_actor->GetAID();
     }
     for (const auto &pair : stack_actor->input_data_arrow_aids()) {
       const auto &data_arrow = pair.second;
-      MS_LOG(DEBUG) << "to index:" << data_arrow->to_input_index_;
+      MS_LOG(DEBUG) << "to index:" << data_arrow->to_input_index_ << " for stack actor:" << stack_actor->GetAID();
       if (data_arrow == nullptr || ignore_index.find(data_arrow->to_input_index_) == ignore_index.end()) {
         continue;
       }
       const auto &from_actor_name = pair.first.Name();
-      MS_LOG(DEBUG) << "from actor name:" << from_actor_name;
+      MS_LOG(DEBUG) << "from actor name:" << from_actor_name << " for stack actor:" << stack_actor->GetAID();
       int from_index = data_arrow->from_output_index_;
       if (from_actor_name.find("kernel_graph") == std::string::npos ||
           from_actor_name.find(kExitActorNameSuffix) == std::string::npos) {
@@ -1261,13 +1281,13 @@ void ControlNodeScheduler::OptimizeDynamicRefCountForEntranceActor(const ActorSe
         if (!super_kernel_actor->enable_kbk_sub_graph_execute()) {
           continue;
         }
-        const auto &shape_depend = super_kernel_actor->input_param_static_use_cnt();
+        const auto &shape_depend = super_kernel_actor->is_input_used();
         if (to_index >= shape_depend.size()) {
           MS_LOG(WARNING) << "Invalid shape depend vector:" << shape_depend << " to index:" << to_index
                           << " from actor:" << control_actor->GetAID() << " to actor:" << to_aid;
           continue;
         }
-        if (shape_depend[to_index] == 0) {
+        if (!shape_depend[to_index]) {
           control_actor->output_need_disable_dynamic_ref_counts_[i] = true;
           MS_LOG(INFO) << "Set invalid dynamic ref count for actor:" << control_actor->GetAID()
                        << " from index:" << from_index << " to actor:" << to_aid << " to index:" << to_index;
@@ -1308,11 +1328,9 @@ void ControlNodeScheduler::Optimize(const ActorSetPtr &actor_set, const GraphCom
     return;
   }
   OptimizeBranchIdArrow(actor_set, graph_compiler_info);
-  if (!common::IsDisableRuntimeConfig(common::kRuntimeControlFlowOptimize)) {
-    OptimizeDynamicRefCountForEntranceActor(actor_set);
-    OptimizeDynamicRefCountForStackActor(actor_set);
-    OptimizeDynamicRefCountForGatherActor(actor_set, graph_compiler_info);
-  }
+  OptimizeDynamicRefCountForEntranceActor(actor_set);
+  OptimizeDynamicRefCountForStackActor(actor_set);
+  OptimizeDynamicRefCountForGatherActor(actor_set, graph_compiler_info);
 }
 
 void ControlNodeScheduler::LinkArrowForControlActor(ControlActorSet *const control_actor_set,
@@ -2437,26 +2455,17 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *ac
   MS_EXCEPTION_IF_NULL(to_actor);
   auto cur_graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   if (EnableInputOptimize()) {
-    bool all_weights = true;
-    for (auto &node : graph_compiler_info.origin_parameters_order_) {
-      auto parameter = node->cast<ParameterPtr>();
-      MS_EXCEPTION_IF_NULL(parameter);
-      if (!common::AnfAlgo::IsParameterWeight(parameter)) {
-        all_weights = false;
-      }
-    }
-    if (all_weights) {
-      const auto &data_prepare_actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
-      auto data_prepare_actor = FetchActor(data_prepare_actor_name);
-      MS_EXCEPTION_IF_NULL(data_prepare_actor);
-      SchedulerHelper::AddControlArrow(data_prepare_actor, to_actor);
-      return;
-    }
+    SchedulerHelper::AddControlArrow(actor_set->data_prepare_actor_.get(), to_actor);
     for (size_t i = 0; i < to_actor->formal_parameters_.size(); ++i) {
       const auto &formal_parameter = to_actor->formal_parameters_[i];
       MS_EXCEPTION_IF_NULL(formal_parameter.first);
       MS_LOG(DEBUG) << "Formal parameter:" << formal_parameter.first->DebugString()
                     << " index:" << formal_parameter.second;
+      if (!cur_graph_parameter_store->IsFrontNodeInStore(formal_parameter.first.get())) {
+        MS_LOG(INFO) << "Invalid formal parameter:" << formal_parameter.first->DebugString()
+                     << " index:" << formal_parameter.second << " for actor:" << to_actor->GetAID();
+        continue;
+      }
       size_t real_outer_idx = cur_graph_parameter_store->GetFrontNodeToIndex(formal_parameter.first.get());
       // parameter-weight not support tuple
       size_t real_inner_idx = formal_parameter.second;
@@ -2466,13 +2475,23 @@ void ControlNodeScheduler::LinkArrowForRootGraphEntranceActor(const ActorSet *ac
         continue;
       }
       MS_EXCEPTION_IF_NULL(device_tensors[0]);
-      auto cur_device_tensor = device_tensors[0];
-      ParameterInfo cur_param_info{formal_parameter, real_outer_idx};
-      to_actor->InsertParameterIndexs(i, cur_param_info);
-      // cal ref count
+      const auto &cur_device_tensor = device_tensors[0];
+      cur_device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
       cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX,
                                             cur_device_tensor->GetDeviceType());
-      SchedulerHelper::AddControlArrow(actor_set->data_prepare_actor_.get(), to_actor);
+      const auto parser = graph_compiler_info.control_node_parser_;
+      MS_EXCEPTION_IF_NULL(parser);
+      const auto &node_with_index_with_context =
+        parser->FetchBackendParameterWithContextByFrontParameter(formal_parameter);
+      const auto &node_with_index = node_with_index_with_context.first;
+      auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {cur_device_tensor->device_name(), cur_device_tensor->device_id()});
+      if (to_actor->device_contexts_.size() > i) {
+        to_actor->device_contexts_[i] = device_context;
+      }
+      cur_device_tensor->SetNodeIndex(node_with_index.first, node_with_index.second);
+      ParameterInfo cur_param_info{formal_parameter, real_outer_idx};
+      to_actor->InsertParameterIndexs(i, cur_param_info);
     }
   } else {
     const auto &host_ds_actor_name = graph_compiler_info.name_ + kHostDSActorNameSuffix;
@@ -2628,7 +2647,7 @@ const char kStubActorNameSuffix[] = "_StubActor";
 class StubActor : public AbstractActor {
  public:
   explicit StubActor(const std::string &name, KernelTransformType type, const AID *recorder_aid,
-                     const vector<FuncGraph *> &graphs, const std::string &exit_actor_name)
+                     const std::vector<FuncGraph *> &graphs, const std::string &exit_actor_name)
       : AbstractActor(name, type, recorder_aid), graphs_(graphs), exit_actor_name_(exit_actor_name) {}
   ~StubActor() override = default;
   void AddInputAid(const AID &aid, DataArrow *arrow) {

@@ -26,7 +26,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pynative/op_executor.h"
 #include "include/backend/device_address.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/pynative/op_compiler.h"
 #include "include/common/utils/convert_utils.h"
@@ -58,10 +58,12 @@
 #include "utils/phase.h"
 #include "pipeline/jit/ps/base.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace runtime {
+uint32_t GraphCompilerInfo::backend_graph_id_ = 0;
+
 namespace {
 void SetSummaryNodesRefCount(const KernelGraph *graph) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -80,6 +82,10 @@ void SetSummaryNodesRefCount(const KernelGraph *graph) {
     auto device_address = AnfAlgo::GetMutableOutputAddr(node, index, false);
     MS_EXCEPTION_IF_NULL(device_address);
     device_address->set_original_ref_count(SIZE_MAX);
+    MS_LOG(DEBUG) << "Set new ref count to max for summary node:" << node->fullname_with_scope()
+                  << " debug string:" << node->DebugString() << " output index:" << index
+                  << " device address:" << device_address;
+    device_address->set_new_ref_count(SIZE_MAX);
     device_address->ResetRefCount();
   }
 }
@@ -227,6 +233,14 @@ void OptimizeNopNode(KernelGraph *graph) {
     MS_LOG(INFO) << "The reference relation of nopnode " << ref_node->fullname_with_scope() << ", index: " << 0
                  << " to input " << origin_pair.first->fullname_with_scope() << ", index: " << origin_pair.second;
     graph->AddRefCorrespondPairs(std::make_pair(ref_node, 0), origin_pair);
+    if (ref_node->kernel_info() != nullptr) {
+      auto kernel_info = dynamic_cast<KernelInfo *>(ref_node->kernel_info());
+      MS_EXCEPTION_IF_NULL(kernel_info);
+      kernel_info->AddRefMap(0, origin_pair.second);
+      MS_LOG(DEBUG) << "Add ref pair: [0, " << origin_pair.second << "] for node:" << ref_node->fullname_with_scope();
+    } else {
+      MS_LOG(DEBUG) << "No kernel info for nopnode:" << ref_node->fullname_with_scope();
+    }
   }
 }
 
@@ -621,8 +635,9 @@ KernelGraphPtr GraphCompiler::ConvertGraphToGeNode(KernelGraphPtr kernel_graph, 
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                                    const DeviceContext *device_context, const session::JitSetting &jit_setting,
-                                    device::RunMode run_mode, bool run_in_pynative) {
+                                    const DeviceContext *device_context,
+                                    const backend::BackendJitConfig &backend_jit_config, device::RunMode run_mode,
+                                    bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
@@ -631,7 +646,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   // Generate kernel graph.
   uint64_t start_time = profiler::GetClockSyscnt();
   PROF_START(ConstructKernelGraph);
-  auto kernel_graph = session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, jit_setting, true,
+  auto kernel_graph = session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, backend_jit_config, true,
                                                      IsEnableZeroCopy(run_in_pynative));
   PROF_END(ConstructKernelGraph);
   auto actual_run_mode = run_mode;
@@ -642,7 +657,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (!IsDisableGeKernel()) {
     if (context_ptr->backend_policy() == "ge" && device_context->GetDeviceType() == device::DeviceType::kAscend &&
-        !run_in_pynative && (actual_run_mode == device::RunMode::kGraphMode) && IsEnableRefMode()) {
+        !run_in_pynative && (actual_run_mode == device::RunMode::kGraphMode)) {
       kernel_graph->set_run_mode(actual_run_mode);
 
       if (!AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {  // no real node graph can skip
@@ -722,18 +737,6 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
   auto context_ptr = MsContext::GetInstance();
   session_->SetInputNodeUsage(kernel_graph, manager);
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->backend_policy() == "ge" && device_context->GetDeviceType() == device::DeviceType::kAscend &&
-      kernel_graph->is_graph_run_mode() && !IsEnableRefMode()) {
-    MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
-    device_context->GetKernelExecutor(false)->OptimizeGraph(kernel_graph);
-    if (!device_context->graph_executor_->CompileGraph(kernel_graph, {})) {
-      MS_LOG(EXCEPTION) << "Compile kernel_graph failed: " << kernel_graph->graph_id();
-    }
-    kernel_graph->UpdateInternalParameter();
-    kernel_graph->CacheGraphOutputToFrontNodeWithIndex({kernel_graph->output()}, outputs);
-    kernel_graph->set_front_outputs(outputs);
-    return kernel_graph->graph_id();
-  }
   kernel_graph->SetOptimizerFlag();
 
   GraphId graph_id = 0;
@@ -772,7 +775,7 @@ GraphCompilerInfo::~GraphCompilerInfo() {
 
 GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs,
                                            const DeviceContext *device_context,
-                                           const session::JitSetting &jit_setting) {
+                                           const backend::BackendJitConfig &backend_jit_config) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
@@ -782,7 +785,8 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph,
                                   profiler::GetClockSyscnt(), 0, 1);
-  const auto &kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, jit_setting, true, false);
+  const auto &kernel_graph =
+    session_->ConstructKernelGraph(nodes, outputs, device_target, backend_jit_config, true, false);
   return CompileDynamicGraph(kernel_graph, device_context);
 }
 
@@ -821,14 +825,14 @@ GraphId GraphCompiler::CompileDynamicGraph(const KernelGraphPtr &kernel_graph, c
 
 KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGraphPtr &func_graph,
                                                                   const DeviceContext *device_context,
-                                                                  const session::JitSetting &jit_setting,
+                                                                  const backend::BackendJitConfig &backend_jit_config,
                                                                   std::vector<KernelGraphPtr> *const all_graphs,
                                                                   bool *const need_return_ahead) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(all_graphs);
   auto device_target = device_context->GetDeviceType();
-  KernelGraphPtr root_graph = session_->ConstructKernelGraph(func_graph, all_graphs, device_target, jit_setting);
+  KernelGraphPtr root_graph = session_->ConstructKernelGraph(func_graph, all_graphs, device_target, backend_jit_config);
   MS_EXCEPTION_IF_NULL(root_graph);
   for (const auto &graph : *all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
@@ -977,7 +981,7 @@ bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &fun
 
 GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func_graph,
                                                         const DeviceContext *device_context,
-                                                        const session::JitSetting &jit_setting) {
+                                                        const backend::BackendJitConfig &backend_jit_config) {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -995,8 +999,8 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
     root_graph = graphs[0];
     use_cache_to_compile_graph_ = true;
   } else {
-    root_graph =
-      ConstructKernelGraphForGraphRunMode(func_graph, device_context, jit_setting, &all_graphs, &need_return_ahead);
+    root_graph = ConstructKernelGraphForGraphRunMode(func_graph, device_context, backend_jit_config, &all_graphs,
+                                                     &need_return_ahead);
   }
   GraphId graph_id = root_graph->graph_id();
   if (need_return_ahead) {

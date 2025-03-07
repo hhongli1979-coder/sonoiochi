@@ -24,13 +24,20 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/memory_manager.h"
+#include "plugin/res_manager/cpu/cpu_res_manager.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
 class CPUDeviceResManager : public DeviceResManager {
  public:
-  CPUDeviceResManager() {}
+  CPUDeviceResManager() {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    ResKey res_key = {DeviceType::kCPU, device_id};
+    cpu_res_manager_ = static_cast<CPUResManager *>(HalResManager::GetInstance().GetOrCreateResManager(res_key));
+  }
   ~CPUDeviceResManager() override = default;
 
   void Initialize() override;
@@ -45,7 +52,7 @@ class CPUDeviceResManager : public DeviceResManager {
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
 
-  std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+  std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
   tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
                                                     const std::vector<size_t> &before_padding_size,
@@ -55,15 +62,16 @@ class CPUDeviceResManager : public DeviceResManager {
                                                  size_t end) override;
 
   bool LoadCollectiveCommLib() override;
-
-  void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
-              bool blocking, bool *return_self) override;
+  CollectiveCommunicationLib *collective_comm_lib() const override;
 
   // Relevant function to allocate and free device memory of raw ptr.
   void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const override;
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
+
+ private:
+  CPUResManager *cpu_res_manager_{nullptr};
 };
 
 class CPUKernelExecutor : public KernelExecutor {

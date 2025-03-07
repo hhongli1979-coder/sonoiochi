@@ -25,12 +25,12 @@
 #include "acl/acl_rt.h"
 #include "plugin/res_manager/ascend/stream_manager/callback_thread.h"
 #include "utils/hash_map.h"
-#include "include/backend/visible.h"
+#include "plugin/res_manager/ascend/visible.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-class BACKEND_EXPORT AscendStreamMng {
+class ASCEND_RES_MANAGER_EXPORT AscendStreamMng {
  public:
   static AscendStreamMng &GetInstance();
 
@@ -151,7 +151,7 @@ class BACKEND_EXPORT AscendStreamMng {
 
   // Flag of registering callback or not, default value is false.
   // When multi streams are created, or gmem is enabled, this flag would change to ture.
-  bool is_enable_callback_{true};
+  bool is_enable_callback_{false};
   // This vector used for simplify logic of tracing multi stream creates.
   std::vector<aclrtStream> callback_cached_streams_;
   mindspore::HashMap<aclrtStream, CallbackThreadPtr> stream_call_backs_;

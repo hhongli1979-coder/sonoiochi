@@ -156,7 +156,7 @@ from mindspore.ops.functional import tile
 # 51
 
 # 52
-
+from mindspore.ops.functional_overload import addcdiv
 # 53
 
 # 54
@@ -415,7 +415,8 @@ from mindspore.ops.function.math_func import frac_ext as frac
 
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
-
+# 549
+from mindspore.ops.functional_overload import kthvalue
 # 552
 from mindspore.ops.auto_generate import log10_ext as log10
 
@@ -465,11 +466,17 @@ from mindspore.ops.functional_overload import sub
 # 739
 from mindspore.ops.function.array_func import hstack
 
+# 826
+from mindspore.ops.functional_overload import floor_divide
+
 # 887
 from mindspore.ops.auto_generate import log2_ext as log2
 
 # 889
 from mindspore.ops.function.math_func import isnan_ext as isnan
+
+# 916
+from mindspore.ops.auto_generate import index_add_ext as index_add
 
 # 1007
 from mindspore.ops.auto_generate import t_ext as t
@@ -483,60 +490,40 @@ from mindspore.ops.function.array_func import unbind_ext as unbind
 
 def any(input, dim=None, keepdim=False):
     r"""
-    Reduces a dimension of `input` by the "logical OR" of all elements in the dimension, by default. And also can
-    reduce a dimension of `input` along the `dim`. Determine whether the dimensions of the output and input are the
-    same by controlling `keepdim`.
-
-    Note:
-        The `dim` with tensor type is only used for compatibility with older versions and is not recommended.
+    Tests if any element in `input` evaluates to `True` along the given axes.
 
     Args:
-        input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
-            any number of additional dimensions.
-        dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce.
-            Suppose the rank of `input` is r, `dim` must be in the range [-r,r).
-            Default: ``None`` , all dimensions are reduced.
-        keepdim (bool, optional): If ``True`` , keep these reduced dimensions and the length is 1.
-            If ``False`` , don't keep these dimensions. Default : ``False`` .
+        input (Tensor): The input tensor.
+        dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. If ``None`` ,
+                all dimensions are reduced.
+        keepdim (bool, optional): Whether the output tensor has dim retained or not..
 
     Returns:
-        Tensor, the dtype is bool.
-
-        - If `dim` is ``None`` , and `keepdim` is ``False`` ,
-          the output is a 0-D Tensor representing the "logical OR" of all elements in the input Tensor.
-        - If `dim` is int, such as 2, and `keepdim` is ``False`` ,
-          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
-        - If `dim` is tuple(int) or list(int), such as (2, 3), and `keepdim` is ``False`` ,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
-        - If `dim` is 1-D Tensor, such as [2, 3], and `keepdim` is ``False`` ,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
-
-    Raises:
-        TypeError: If `keepdim` is not a bool.
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `dim` is not one of the following: int, tuple, list or Tensor.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> x = Tensor(np.array([[True, False], [True, True]]))
-        >>> # case 1: Reduces a dimension by the "logical OR" of all elements in the dimension.
-        >>> output = mint.any(x, keepdim=True)
-        >>> print(output)
-        [[ True]]
-        >>> print(output.shape)
-        (1, 1)
-        >>> # case 2: Reduces a dimension along dim 0.
-        >>> output = mint.any(x, dim=0)
-        >>> print(output)
-        [ True True]
-        >>> # case 3: Reduces a dimension along dim 1.
-        >>> output = mint.any(x, dim=1)
-        >>> print(output)
-        [ True True]
+        >>> import mindspore
+        >>> input = mindspore.tensor([[True, False], [True, True]])
+        >>>
+        >>> # case 1:  By default, mindspore.mint.any tests along all the axes.
+        >>> mindspore.mint.any(input)
+        Tensor(shape=[], dtype=Bool, value= True)
+        >>>
+        >>> # case 2: Reduces a dimension along dim 1, with keepdim False.
+        >>> mindspore.mint.any(input, dim=1)
+        Tensor(shape=[2], dtype=Bool, value= [ True,  True])
+        >>>
+        >>> # case 3: Reduces a dimension along dim (0, 1), with keepdim False.
+        >>> mindspore.mint.any(input, dim=(0,1))
+        Tensor(shape=[], dtype=Bool, value= True)
+        >>>
+        >>> # case 4: Reduces a dimension along dim [0, 1], with keepdim True.
+        >>> mindspore.mint.any(input, dim=[0,1], keepdim=True)
+        Tensor(shape=[1, 1], dtype=Bool, value=
+        [[ True]])
     """
     return ops.functional.any(input, dim, keepdim)
 
@@ -545,78 +532,60 @@ def all(input, dim=None, keepdim=False):
     r"""
     all(input) -> Tensor
 
-    Reduces all elements of `input` by the "logical AND".
+    Tests if all element in `input` evaluates to `True`.
 
     Args:
-        input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
-            any number of additional dimensions.
+        input (Tensor): The input Tensor.
 
     Returns:
-        Tensor, the dtype is bool.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> x = Tensor(np.array([[True, False], [True, True]]))
-        >>> # case 1: Reduces a dimension by the "logicalAND" of all elements in the dimension.
-        >>> output = mint.all(x)
+        >>> import mindspore
+        >>> input = mindspore.tensor([[True, False], [True, True]])
+        >>> output = mindspore.mint.all(input)
         >>> print(output)
         False
 
     .. function:: all(input, dim, keepdim=False) -> Tensor
         :noindex:
 
-    Reduces a dimension of `input` by the "logical AND" of all elements in the dimension, by default. And also can
-    reduce a dimension of `input` along the `dim`. Determine whether the dimensions of the output and input are the
-    same by controlling `keepdim`.
+    Tests if all element in `input` evaluates to `True` along the given axes.
 
     Note:
         The `dim` with tensor type is only used for compatibility with older versions and is not recommended.
 
     Args:
-        input (Tensor): Input Tensor, has the shape :math:`(N, *)` where :math:`*` means,
-            any number of additional dimensions.
-        dim (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce.
-            Suppose the rank of `input` is r, `dim` must be in the range [-rank(input), rank(input)).
-        keepdim (bool, optional): If ``True`` , keep these reduced dimensions and the length is 1.
-            If ``False`` , don't keep these dimensions. Default : ``False`` .
+        input (Tensor): The input tensor.
+        dim (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce. If ``None`` ,
+                all dimensions are reduced.
+        keepdim (bool, optional): Whether the output tensor has dim retained or not.
 
     Returns:
-        Tensor, the dtype is bool.
-
-        - If `dim` is int, such as 2, and `keepdim` is ``False`` ,
-          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
-        - If `dim` is tuple(int) or list(int), such as (2, 3), and `keepdim` is ``False`` ,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
-        - If `dim` is 1-D Tensor, such as [2, 3], and `keepdim` is ``False`` ,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
-
-    Raises:
-        TypeError: If `keepdim` is not a bool.
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `dim` is not one of the following: int, tuple, list or Tensor.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> x = Tensor(np.array([[True, False], [True, True]]))
-        >>> # case 1: Reduces a dimension along axis 0.
-        >>> output = mint.all(x, dim=0)
-        >>> print(output)
-        [ True False]
-        >>> # case 2: Reduces a dimension along axis 1.
-        >>> output = mint.all(x, dim=1)
-        >>> print(output)
-        [False True]
+        >>> import mindspore
+        >>> input = mindspore.tensor([[True, False], [True, True]])
+        >>>
+        >>> # case 1: Reduces a dimension along dim 1, with keepdim False.
+        >>> mindspore.mint.all(input, dim=1)
+        Tensor(shape=[2], dtype=Bool, value= [False,  True])
+        >>>
+        >>> # case 2: Reduces a dimension along dim (0, 1), with keepdim False.
+        >>> mindspore.mint.all(input, dim=(0,1))
+        Tensor(shape=[], dtype=Bool, value= False)
+        >>>
+        >>> # case 3: Reduces a dimension along dim [0, 1], with keepdim True.
+        >>> mindspore.mint.all(input, dim=[0,1], keepdim=True)
+        Tensor(shape=[1, 1], dtype=Bool, value=
+        [[False]])
     """
     return ops.function.math_func.all(input, dim, keepdim)
 
@@ -1774,7 +1743,7 @@ __all__ = [
     # 51
     'permute',
     # 52
-
+    'addcdiv',
     # 53
 
     # 54
@@ -2044,6 +2013,9 @@ __all__ = [
     # 538
     'histc',
 
+    # 549
+    'kthvalue',
+
     # 552
     'log10',
 
@@ -2090,6 +2062,9 @@ __all__ = [
     # 739
     'hstack',
 
+    # 826
+    'floor_divide',
+
     # 887
     'log2',
 
@@ -2117,6 +2092,9 @@ __all__ = [
     # 899
 
     # 900
+
+    # 916
+    'index_add',
 
     # 1007
     't',

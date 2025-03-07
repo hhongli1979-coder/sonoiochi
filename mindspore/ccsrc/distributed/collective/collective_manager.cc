@@ -432,6 +432,15 @@ bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name)
   return true;
 }
 
+std::string CollectiveManager::GetCommName(const std::string &group_name) {
+  if (!common::GetEnv(kSimulationLevel).empty()) {
+    MS_EXCEPTION_IF_NULL(dummy_comm_lib_instance_);
+    return dummy_comm_lib_instance_->CommName(group_name);
+  }
+  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+  return device_comm_lib_instance_->CommName(group_name);
+}
+
 uint32_t CollectiveManager::GetRankId(const std::string &group_name) {
   BY_PASS_SCHED_RANK_ID;
   MS_EXCEPTION_IF_NULL(comm_lib_instance_);
@@ -773,7 +782,7 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
       ret = true;
       // In disaster recovery scenarios, it is necessary to ensure that the unique id obtained from the Scheduler is a
       // newly generated one.
-      if (RecoveryContext::GetInstance()->enable_gpu_recovery()) {
+      if (RecoveryContext::GetInstance()->enable_recovery()) {
         ret = CheckUniqueIDLatest(group_name, root_info_size, root_info);
         if (!ret) {
           // The time interval for querying latest unique id from scheduler: 3 second.
@@ -803,10 +812,18 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
   if (!ret) {
     MS_LOG(ERROR) << "Failed to create comm group on device side for " << group_name;
   }
-  MS_LOG(INFO) << "Delete unique after build ok.";
-  host_comm_lib_instance_->ClearUniqueID(group_name);
   MS_LOG(WARNING) << "End initialize communication group on the device side: " << group_name;
   return ret;
+}
+
+void CollectiveManager::ClearUniqueID(const std::string &group_name) {
+  if (!RecoveryContext::GetInstance()->enable_repeat_register()) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+  MS_LOG(INFO) << "Delete unique id after build success.";
+  host_comm_lib_instance_->ClearUniqueID(group_name);
+  MS_LOG(INFO) << "Delete unique id end.";
 }
 
 bool CollectiveManager::IsAsyncInitGlobalComm() {

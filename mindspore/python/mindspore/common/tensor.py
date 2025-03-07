@@ -33,7 +33,7 @@ from mindspore.common._utils import get_slice_num
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore._c_expression import TensorPy as TensorPy_
 from mindspore import _checkparam as validator
-from mindspore._checkparam import check_is_number, is_stub_tensor, check_hook_fn
+from mindspore._checkparam import is_stub_tensor, check_hook_fn
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common.symbol import Symbol
 
@@ -234,8 +234,8 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
           in-place operations yet.
 
     Warning:
-          To convert dtype of a `Tensor`, it is recommended to use `Tensor.astype()` rather than
-          `Tensor(sourceTensor, dtype=newDtype)`.
+        To convert dtype of a `Tensor`, it is recommended to use `Tensor.astype()` rather than
+        `Tensor(sourceTensor, dtype=newDtype)`.
 
     Args:
         input_data (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]): The data to be stored. It can be
@@ -260,8 +260,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
 
     Note:
         The default value ``None`` of `input_data` works as a placeholder,
-        it does not mean that we can create a NoneType
-        Tensor.
+        it does not mean that we can create a NoneType Tensor.
         Tensor with `shape` contains 0 is not fully tested and supported.
 
     Examples:
@@ -315,7 +314,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         Float32
     """
     delta_seed = 0
-
 
     @classmethod
     def __subclasshook__(cls, sub):
@@ -378,37 +376,31 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         raise ValueError(message)
 
     def __int__(self):
-        data = self.asnumpy()
-        return self._convert_scalar_(data, int, "Only one element tensors can be converted to Python scalars")
+        try:
+            data = self._item()
+        except ValueError:
+            raise ValueError("Only one element tensors can be converted to Python scalars")
+        except TypeError as e:
+            raise TypeError(str(e))
+        else:
+            return int(data)
 
     def __float__(self):
         data = self.asnumpy()
         return self._convert_scalar_(data, float, "Only one element tensors can be converted to Python scalars")
 
     def __index__(self):
-        data = self.asnumpy()
-        if data.dtype not in ["int8", "int16", "int32", "int64", "bool"]:
+        try:
+            data = self._item()
+        except ValueError:
             raise ValueError("Only integer tensors of a single element can be converted to an index.")
-        return self._convert_scalar_(data, int,
-                                     "Only integer tensors of a single element can be converted to an index.")
+        else:
+            if not isinstance(data, (int, bool)):
+                raise ValueError("Only integer tensors of a single element can be converted to an index.")
+            return int(data)
 
     def __pos__(self):
         return self
-
-    def __and__(self, other):
-        if isinstance(other, (int, bool, float, Tensor)):
-            return tensor_operator_registry.get('bitwise_and')(self, other)
-        raise TypeError("Unsupported operand type(s) for &: 'Tensor' and '{}'".format(type(other)))
-
-    def __xor__(self, other):
-        if isinstance(other, (int, bool, float, Tensor)):
-            return tensor_operator_registry.get('bitwise_xor')(self, other)
-        raise TypeError("Unsupported operand type(s) for ^: 'Tensor' and '{}'".format(type(other)))
-
-    def __or__(self, other):
-        if isinstance(other, (int, bool, float, Tensor)):
-            return tensor_operator_registry.get('bitwise_or')(self, other)
-        raise TypeError("Unsupported operand type(s) for |: 'Tensor' and '{}'".format(type(other)))
 
     def __radd__(self, other):
         return self.__add__(other)
@@ -532,6 +524,42 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     def _setitem(self, index, value):
         """__setitem__ process, called by TensorPy::TensorSetItem"""
         return tensor_operator_registry.get('_tensor_setitem')(self, index, value)
+
+    @property
+    def _dtensor_info(self):
+        """
+        Return the distributed tensor information. For details,
+        please refer to :class:`mindspore.parallel.DistributedTensorInfo`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> print(x._dtensor_info)
+            None
+        """
+        if not hasattr(self, '_dist_tensor_info'):
+            self._dist_tensor_info = None
+        return self._dist_tensor_info
+
+    @_dtensor_info.setter
+    def _dtensor_info(self, input_dtensor_info):
+        """
+        Set the distributed tensor information to current tensor.
+
+        Args:
+            input_dtensor_info (DistributedTensorInfo): The distributed tensor information.
+
+        Examples:
+            >>> from mindspore import Tensor, Layout, _DistributedTensorInfo
+            >>> import numpy as np
+            >>> layout = Layout((2, 2), ("dp", "mp"))
+            >>> src_layout = layout("dp", "mp")
+            >>> distributed_info = _DistributedTensorInfo(src_layout)
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> x._dtensor_info = distributed_info
+        """
+        self._dist_tensor_info = input_dtensor_info
 
     @property
     def shape(self):
@@ -1471,15 +1499,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('floor_')(self)
 
-    def floor_divide(self, other):
-        """
-        For details, please refer to :func:`mindspore.ops.floor_divide`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-        """
-        return tensor_operator_registry.get('floor_divide')(self, other)
-
     # pylint: disable=redefined-builtin
     def norm(self, ord=None, dim=None, keepdim=False, *, dtype=None):
         """
@@ -1820,7 +1839,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         Args:
             axis (int, optional): The dimension to reduce. Default: ``0`` .
             keep_dims (bool, optional): Whether to reduce dimension, if ``true`` the output will keep the same dimension
-                as the input, the output will reduce dimension if ``false`` . Default: ``False`` .
+                as the input, the output will reduce dimension if ``False`` . Default: ``False`` .
 
         Returns:
             tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
@@ -2729,79 +2748,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('nanmedian')(self, axis, keepdims)
 
-    def repeat(self, repeats, axis=None):
-        """
-        Repeat elements of a tensor.
-
-        Args:
-            repeats (Union[int, tuple, list]): The number of repetitions for each element.
-                `repeats` is broadcasted to fit the shape of the given axis.
-            axis (int, optional): The axis along which to repeat values. By default,
-                use the flattened input tensor, and return a flat output tensor. Default: ``None``.
-
-        Returns:
-            Tensor, has the same shape as input tensor except along the given axis.
-
-        Raises:
-            ValueError: If the axis is out of range.
-            TypeError: If arguments have types not specified above.
-
-        See also:
-            - :func:`mindspore.Tensor.reshape`: Give a new shape to a tensor without changing its data.
-            - :func:`mindspore.Tensor.resize`: Changes shape and size of tensor in-place.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> x = Tensor(np.array(3))
-            >>> print(x.repeat(4))
-            [3 3 3 3]
-            >>> x = Tensor(np.array([[1, 2],[3, 4]]))
-            >>> print(x.repeat(2))
-            [1 1 2 2 3 3 4 4]
-            >>> print(x.repeat(3, axis=1))
-            [[1 1 1 2 2 2]
-            [3 3 3 4 4 4]]
-            >>> print(x.repeat([1,2], axis=0))
-            [[1 2]
-            [3 4]
-            [3 4]]
-        """
-        if not isinstance(repeats, (tuple, list)):
-            repeats = (repeats,)
-        for index, element in enumerate(repeats):
-            if not isinstance(element, int):
-                raise TypeError(f"For 'Tensor.repeat', each element in {repeats} should be int, but got "
-                                f"{type(element)} at index {index}.")
-        input_x = self
-        if axis is None:
-            input_x = self.ravel()
-            axis = 0
-        if axis is not None and not isinstance(axis, int):
-            raise TypeError(f"For 'Tensor.repeat', the argument 'axis' should be int, but got {type(axis)}.")
-        validator.check_axis_in_range(axis, input_x.ndim)
-        axis = axis + input_x.ndim if axis < 0 else axis
-
-        if len(repeats) == 1:
-            repeats = repeats[0]
-            if repeats == 0:
-                return TensorPy_(input_x.dtype, (0,))
-            return tensor_operator_registry.get('repeat_elements')(input_x, repeats, axis)
-        size = input_x.shape[axis]
-        if len(repeats) != size:
-            raise ValueError(f"For 'Tensor.repeat', the length of 'repeats' must be the same as the shape of the "
-                             f"original tensor in the 'axis' dimension, but got the length of 'repeats' "
-                             f"{len(repeats)}, the shape of the original tensor in the 'axis' dimension {size}.")
-        subs = tensor_operator_registry.get('tensor_split')(input_x, size, axis)
-        repeated_subs = []
-        for sub, rep in zip(subs, repeats):
-            if rep != 0:
-                repeated_subs.append(tensor_operator_registry.get('repeat_elements')(sub, rep, axis))
-        return tensor_operator_registry.get('concatenate')(repeated_subs, axis)
-
     def bernoulli(self, *, generator=None):
         r"""
         For details, please refer to :func:`mindspore.mint.bernoulli`.
@@ -3048,7 +2994,10 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> print(out2)
             1
         """
-        return self.asnumpy().tolist()
+        if self.ndim == 1 and self.size == 0:
+            return []
+        return self._tolist()
+
 
     def unsorted_segment_min(self, segment_ids, num_segments):
         r"""
@@ -3549,16 +3498,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.equal`.
         """
         return tensor_operator_registry.get('equal')(self, other)
-
-    def index_add(self, dim, index, source, *, alpha=1):
-        r"""
-        For details, please refer to :func:`mindspore.ops.index_add`.
-        The corresponding relationships between the parameters of `Tensor.index_add` and :func:`mindspore.ops.index_add`
-        are as follows: `dim` -> `axis`, `index` -> `indices`, `source * alpha` -> `y`.
-        """
-        check_is_number(alpha, (int, float))
-        source = tensor_operator_registry.get('__mul__')(source, alpha)
-        return tensor_operator_registry.get('index_add')(self, indices=index, y=source, axis=dim)
 
     def index_add_(self, dim, index, source, *, alpha=1):
         r"""
@@ -4095,7 +4034,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> x = ms.Tensor([1, 2, 3], ms.int64)
             >>> x._offload()
         """
-        return TensorPy_._offload(self)
+        return TensorPy_._offload(self, False)
 
     def _data_ptr(self):
         r"""

@@ -50,9 +50,6 @@ class AscendDeviceResManager : public DeviceResManager {
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
 
-  void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
-              bool blocking, bool *return_self) override;
-
   bool LoadCollectiveCommLib() override;
   CollectiveCommunicationLib *collective_comm_lib() const override;
   std::shared_ptr<MemoryManager> mem_manager() const override;
@@ -112,7 +109,7 @@ class AscendDeviceResManager : public DeviceResManager {
   bool SyncAllStreams() const override;
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
-  std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+  std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
   TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
                                             const std::vector<size_t> &before_padding_size,
@@ -127,7 +124,7 @@ class AscendDeviceResManager : public DeviceResManager {
   int CleanTdtChannel() const override;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
-  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
+  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) override;
 
   bool single_op_multi_stream_enable() const override;
   void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) override;
@@ -143,7 +140,7 @@ class AscendDeviceResManager : public DeviceResManager {
   void FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
 
   KernelRuntime *runtime_instance_ = nullptr;
-  std::shared_ptr<AscendResManager> ascend_res_manager_ = nullptr;
+  AscendResManager *ascend_res_manager_ = nullptr;
   bool initialized_ = false;
 };
 }  // namespace ascend

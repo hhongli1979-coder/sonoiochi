@@ -57,6 +57,7 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.concat
     mindspore.mint.count_nonzero
     mindspore.mint.gather
+    mindspore.mint.index_add
     mindspore.mint.index_select
     mindspore.mint.masked_select
     mindspore.mint.permute
@@ -194,6 +195,7 @@ Reduction Operations
     mindspore.mint.amin
     mindspore.mint.argmax
     mindspore.mint.argmin
+    mindspore.mint.argsort
     mindspore.mint.all
     mindspore.mint.any
     mindspore.mint.cumprod
@@ -335,6 +337,7 @@ Non-linear Activations (weighted sum, nonlinearity)
 
     mindspore.mint.nn.ELU
     mindspore.mint.nn.GELU
+    mindspore.mint.nn.GLU
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
@@ -346,6 +349,7 @@ Non-linear Activations (weighted sum, nonlinearity)
     mindspore.mint.nn.ReLU6
     mindspore.mint.nn.SELU
     mindspore.mint.nn.SiLU
+    mindspore.mint.nn.Sigmoid
     mindspore.mint.nn.Softmax
     mindspore.mint.nn.Softshrink
     mindspore.mint.nn.Tanh
@@ -481,6 +485,7 @@ Pooling functions
 
     mindspore.mint.nn.functional.adaptive_avg_pool1d
     mindspore.mint.nn.functional.adaptive_avg_pool2d
+    mindspore.mint.nn.functional.adaptive_avg_pool3d
     mindspore.mint.nn.functional.adaptive_max_pool1d
     mindspore.mint.nn.functional.avg_pool1d
     mindspore.mint.nn.functional.avg_pool2d
@@ -500,6 +505,7 @@ Non-linear activation functions
     mindspore.mint.nn.functional.elu
     mindspore.mint.nn.functional.elu_
     mindspore.mint.nn.functional.gelu
+    mindspore.mint.nn.functional.glu
     mindspore.mint.nn.functional.group_norm
     mindspore.mint.nn.functional.hardshrink
     mindspore.mint.nn.functional.hardsigmoid

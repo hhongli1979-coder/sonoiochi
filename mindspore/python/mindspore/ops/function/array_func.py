@@ -107,9 +107,9 @@ from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked
     expand_as, unstack_ext_op, full_like_op, \
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
-from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, tril_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
-from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
+from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
 from mindspore._c_expression import pyboost_empty
 from mindspore._c_expression import pyboost_empty_like
 from mindspore._c_expression import pyboost_new_empty
@@ -4352,7 +4352,7 @@ def meshgrid(*inputs, indexing='xy'):
     coordinate tensors for evaluating expressions on an N-D grid.
 
     Args:
-        inputs (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
+        inputs (Union[tuple[Tensor], list[Tensor]]): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
             the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
             and the length of input should be greater than 0. The data type is Number.
 
@@ -5463,7 +5463,7 @@ def tril_ext(input, diagonal=0):
          [10 11  0  0]
          [14 15 16  0]]
     """
-    return tril_ext_impl(input, diagonal)
+    return tril_ext_op(input, diagonal)
 
 
 @_primexpr
@@ -5739,28 +5739,51 @@ def hsplit(input, indices_or_sections):
 
 def dsplit(input, indices_or_sections):
     """
-    Splits a tensor into multiple sub-tensors along the 3rd axis.
+    Splits a tensor along the 3rd axis.
     It is equivalent to `ops.tensor_split` with :math:`axis=2` .
 
     Args:
-        input (Tensor): A Tensor to be divided.
-        indices_or_sections (Union[int, tuple(int), list(int)]): See argument in :func:`mindspore.ops.tensor_split`.
+        input (Tensor): A tensor to be divided.
+        indices_or_sections (Union[int, tuple(int), list(int)]): See `indices_or_sections` argument in
+            :func:`mindspore.ops.tensor_split`.
 
     Returns:
-        A list of sub-tensors.
+        Tuple of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = np.arange(6).reshape((1, 2, 3)).astype('float32')
-        >>> output = ops.dsplit(Tensor(input_x), 3)
+        >>> import mindspore
+        >>> input = mindspore.ops.arange(16.0).reshape(2, 2, 4)
+        >>> print(input)
+        [[[ 0.  1.  2.  3.]
+          [ 4.  5.  6.  7.]]
+         [[ 8.  9. 10. 11.]
+          [12. 13. 14. 15.]]]
+        >>> output = mindspore.ops.dsplit(input, 2)
         >>> print(output)
-        (Tensor(shape=[1, 2, 1], dtype=Float32, value=[[[ 0.00000000e+00], [ 3.00000000e+00]]]),
-         Tensor(shape=[1, 2, 1], dtype=Float32, value=[[[ 1.00000000e+00], [ 4.00000000e+00]]]),
-         Tensor(shape=[1, 2, 1], dtype=Float32, value=[[[ 2.00000000e+00], [ 5.00000000e+00]]]))
+        (Tensor(shape=[2, 2, 2], dtype=Float32, value=
+        [[[ 0.00000000e+00,  1.00000000e+00],
+          [ 4.00000000e+00,  5.00000000e+00]],
+         [[ 8.00000000e+00,  9.00000000e+00],
+          [ 1.20000000e+01,  1.30000000e+01]]]), Tensor(shape=[2, 2, 2], dtype=Float32, value=
+        [[[ 2.00000000e+00,  3.00000000e+00],
+          [ 6.00000000e+00,  7.00000000e+00]],
+         [[ 1.00000000e+01,  1.10000000e+01],
+          [ 1.40000000e+01,  1.50000000e+01]]]))
+        >>> output = mindspore.ops.dsplit(input, [3, 6])
+        >>> print(output)
+        (Tensor(shape=[2, 2, 3], dtype=Float32, value=
+        [[[ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00],
+          [ 4.00000000e+00,  5.00000000e+00,  6.00000000e+00]],
+         [[ 8.00000000e+00,  9.00000000e+00,  1.00000000e+01],
+          [ 1.20000000e+01,  1.30000000e+01,  1.40000000e+01]]]), Tensor(shape=[2, 2, 1], dtype=Float32, value=
+        [[[ 3.00000000e+00],
+          [ 7.00000000e+00]],
+         [[ 1.10000000e+01],
+          [ 1.50000000e+01]]]), Tensor(shape=[2, 2, 0], dtype=Float32, value=
+        ))
     """
     if not isinstance(input, Tensor):
         raise TypeError(f'expect `x` is a Tensor, but got {type(input)}')
@@ -6307,7 +6330,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     tensor of shape :math:`(N, C \times \prod(\text{kernel_size}), L)`, where
     :math:`C \times \prod(\text{kernel_size})` is the total number of values
     within each block (a block has :math:`\prod(\text{kernel_size})` spatial
-    locations each containing a `C`-channeled vector), and :math:`L` is
+    locations, each containing a `C`-channeled vector), and :math:`L` is
     the total number of such blocks:
 
     .. math::
@@ -7062,10 +7085,36 @@ def repeat_interleave(input, repeats, axis=None):
     if axis is None:
         input = input.reshape(-1)
         axis = 0
+    elif not isinstance(axis, int):
+        raise TypeError(f"For 'repeat_interleave', the argument 'axis' should be int, but got {type(axis)}.")
     if isinstance(repeats, Tensor):
         repeats = TensorToList()(repeats)
-    output = input.repeat(repeats, axis)
-    return output
+    if not isinstance(repeats, (tuple, list)):
+        repeats = (repeats,)
+    for index, element in enumerate(repeats):
+        if not isinstance(element, int):
+            raise TypeError(f"For 'repeat_interleave', each element in {repeats} should be int, but got "
+                            f"{type(element)} at index {index}.")
+
+    validator.check_axis_in_range(axis, input.ndim)
+    axis = axis + input.ndim if axis < 0 else axis
+
+    if len(repeats) == 1:
+        repeats = repeats[0]
+        if repeats == 0:
+            return Tensor(input.dtype, (0,))
+        return repeat_elements(input, repeats, axis=axis)
+    size = input.shape[axis]
+    if len(repeats) != size:
+        raise ValueError(f"For 'repeat_interleave', the length of 'repeats' must be the same as the shape "
+                         f"of the original tensor in the 'axis' dimension, but got the length of 'repeats' "
+                         f"{len(repeats)}, the shape of the original tensor in the 'axis' dimension {size}.")
+    subs = tensor_split(input, size, axis=axis)
+    repeated_subs = []
+    for sub, rep in zip(subs, repeats):
+        if rep != 0:
+            repeated_subs.append(repeat_elements(sub, rep, axis=axis))
+    return concat(repeated_subs, axis=axis)
 
 
 def repeat_interleave_ext(input, repeats, dim=None, output_size=None):

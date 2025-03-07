@@ -309,7 +309,7 @@ class MS_CORE_API MsContext {
 
   void SetJitLevel(const std::string &jit_level) const;
   std::string GetJitLevel() const;
-  std::string GetBackend() const;
+  std::string GetBackend();
   bool IsKByKExecutorMode();
 
   std::string GetLoadPluginErrorStr() const { return load_plugin_error_(); }
@@ -451,6 +451,9 @@ inline void MsContext::decrease_param<uint32_t>(MsCtxParam param) {
 }
 
 MS_CORE_API bool UseSimulationApi();
+
+// The UseNewBackend will delete when new backend switch.
+MS_CORE_API bool UseNewBackend();
 
 #define MSCONTEXT_REGISTER_INIT_FUNC(name, func)                          \
   class name##InitFuncRegister {                                          \

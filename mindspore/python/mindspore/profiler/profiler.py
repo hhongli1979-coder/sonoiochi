@@ -20,6 +20,8 @@ from sys import getsizeof
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from mindspore import log as logger
+import mindspore.communication as comm
+import mindspore.communication._comm_helper as comm_helper
 from mindspore.profiler.common.constant import ProfilerStepNameConstant, DeviceTarget
 from mindspore.profiler.common.profiler_context import ProfilerContext
 from mindspore.profiler.platform.npu_profiler import NPUProfilerAnalysis
@@ -97,6 +99,8 @@ class Profiler:
         profiler_level (ProfilerLevel, optional): (Ascend only) The level of profiling.
             Default: ``ProfilerLevel.Level0``.
 
+            - ProfilerLevel.LevelNone: This setting takes effect only when mstx is enabled, indicating that no operator
+              data is collected on the device side.
             - ProfilerLevel.Level0: Leanest level of profiling data collection, collects information about the elapsed
               time of the computational operators on the NPU and communication large operator information.
             - ProfilerLevel.Level1: Collect more CANN layer AscendCL data and AICore performance metrics and
@@ -120,7 +124,10 @@ class Profiler:
             ``MS_ALLOC_CONF`` instead.
         aicore_metrics (AicoreMetrics, optional): (Ascend only) Types of AICORE performance data collected,
             when using this parameter, `activities` must include ``ProfilerActivity.NPU`` , and the value
-            must be a member of AicoreMetrics. Default: ``AicoreMetrics.AiCoreNone`` .
+            must be a member of AicoreMetrics. When `profiler_level` is ``ProfilerLevel.Level0``, the default value is
+            ``AicoreMetrics.AiCoreNone``; when `profiler_level` is ``ProfilerLevel.Level1`` or ``ProfilerLevel.Level2``,
+            the default value is ``AicoreMetrics.PipeUtilization``.
+
             The data items contained in each metric are as follows:
 
             - AicoreMetrics.AiCoreNone: Does not collect AICORE data.
@@ -616,11 +623,33 @@ class Profiler:
 
     def _dump_metadata(self):
         """Dump metadata to file."""
+        self._add_group_info_to_metadata()
         if not self._metadata:
             return
         save_path = os.path.join(self._prof_context.ascend_ms_dir, "profiler_metadata.json")
-        FileManager.create_json_file(save_path, self._metadata, indent=4)
+        FileManager.create_json_file(save_path, self._metadata)
         self._metadata.clear()
+
+    def _add_group_info_to_metadata(self):
+        """Add parallel group info to metadata"""
+        try:
+            # pylint:disable=protected-access
+            if self._prof_context.device_target == DeviceTarget.NPU.value and comm.GlobalComm.INITED \
+               and comm.GlobalComm.BACKEND == comm_helper.Backend.HCCL:
+                group_info = {}
+                for group_name in comm_helper._get_group_map().keys(): # pylint:disable=protected-access
+                    comm_name = comm.get_comm_name(group_name)
+                    if not comm_name:
+                        continue
+                    group_info[comm_name] = {
+                        "group_name": group_name,
+                        "group_rank": comm.get_local_rank(group_name),
+                        "global_ranks": comm.get_process_group_ranks(group_name)
+                    }
+                if group_info:
+                    self._metadata.update({"parallel_group_info": group_info})
+        except Exception as err: # pylint: disable=W0703
+            logger.error(f"Failed to get parallel group info, Exception: {str(err)}.")
 
     def __enter__(self) -> 'Profiler':
         if not self._has_started:

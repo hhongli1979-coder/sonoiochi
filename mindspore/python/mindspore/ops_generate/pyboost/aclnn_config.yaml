@@ -1,5 +1,6 @@
 AddExt: 'aclnnAdd'
 AddScalar: 'aclnnAdds'
+AddcdivExt: 'aclnnAddcdiv'
 Bmm: 'aclnnBatchMatMul'
 BatchMatMulExt: 'aclnnBatchMatMul'
 Concat: 'aclnnCat'
@@ -362,6 +363,7 @@ HistcExt: 'aclnnHistc'
 
 # 553
 LogAddExp: 'aclnnLogAddExp'
+LogAddExp2: 'aclnnLogAddExp2'
 
 # 556
 LogSigmoid: 'aclnnLogSigmoidForward'

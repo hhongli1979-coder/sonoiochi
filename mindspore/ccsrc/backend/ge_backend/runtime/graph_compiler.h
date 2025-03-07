@@ -32,7 +32,7 @@
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
 #include "kernel/framework_utils.h"
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -134,7 +134,7 @@ class GraphCompiler {
   // Construct kernel graph from anf nodes list and compile kernel graph in Graph mode,
   // the detailed implementation of compiling graph is in 'CompileGraphImpl'.
   GraphId CompileGraph(const GraphSegmentPtr &segment, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                       const DeviceContext *device_context, const session::JitSetting &jit_setting,
+                       const DeviceContext *device_context, const backend::BackendJitConfig &backend_jit_config,
                        device::RunMode run_mode, bool run_in_pynative = false);
 
   GraphId CompileGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,

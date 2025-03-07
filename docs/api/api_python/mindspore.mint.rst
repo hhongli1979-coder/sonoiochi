@@ -12,6 +12,8 @@ mint接口当前是实验性接口，在图编译模式为O0和PyNative模式下
 
 MindSpore中 `mindspore.mint` 接口与上一版本相比，新增、删除和支持平台的变化信息请参考 `mindspore.mint API接口变更 <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/mint_api_updates_cn.md>`_ 。
 
+`mindspore.mint` 接口在Ascend平台上的约束与限制，可参考对应的aclnn算子，映射关系详见 `mint接口与aclnn算子的映射表 <https://gitee.com/mindspore/docs/blob/master/resource/api_updates/mint_aclnn_cn.md>`_ 。
+
 Tensor
 ---------------
 
@@ -57,6 +59,7 @@ Tensor
     mindspore.mint.concat
     mindspore.mint.count_nonzero
     mindspore.mint.gather
+    mindspore.mint.index_add
     mindspore.mint.index_select
     mindspore.mint.masked_select
     mindspore.mint.permute
@@ -194,6 +197,7 @@ Reduction运算
     mindspore.mint.amin
     mindspore.mint.argmax
     mindspore.mint.argmin
+    mindspore.mint.argsort
     mindspore.mint.all
     mindspore.mint.any
     mindspore.mint.cumprod
@@ -333,6 +337,7 @@ mindspore.mint.nn
 
     mindspore.mint.nn.ELU
     mindspore.mint.nn.GELU
+    mindspore.mint.nn.GLU
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
@@ -344,6 +349,7 @@ mindspore.mint.nn
     mindspore.mint.nn.ReLU6
     mindspore.mint.nn.SELU
     mindspore.mint.nn.SiLU
+    mindspore.mint.nn.Sigmoid
     mindspore.mint.nn.Softmax
     mindspore.mint.nn.Softshrink
     mindspore.mint.nn.Tanh
@@ -479,6 +485,7 @@ mindspore.mint.nn.functional
 
     mindspore.mint.nn.functional.adaptive_avg_pool1d
     mindspore.mint.nn.functional.adaptive_avg_pool2d
+    mindspore.mint.nn.functional.adaptive_avg_pool3d
     mindspore.mint.nn.functional.adaptive_max_pool1d
     mindspore.mint.nn.functional.avg_pool1d
     mindspore.mint.nn.functional.avg_pool2d
@@ -498,6 +505,7 @@ mindspore.mint.nn.functional
     mindspore.mint.nn.functional.elu
     mindspore.mint.nn.functional.elu_
     mindspore.mint.nn.functional.gelu
+    mindspore.mint.nn.functional.glu
     mindspore.mint.nn.functional.group_norm
     mindspore.mint.nn.functional.hardshrink
     mindspore.mint.nn.functional.hardsigmoid

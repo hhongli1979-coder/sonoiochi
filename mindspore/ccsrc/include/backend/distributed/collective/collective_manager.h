@@ -97,6 +97,9 @@ class BACKEND_EXPORT CollectiveManager {
   // Destroy device communication group for resume training.
   bool DestroyDeviceSideCommunicationGroup(const std::string &group_name);
 
+  // Get the inner comm name of the specified group.
+  std::string GetCommName(const std::string &group_name);
+
   // Get the rank id of this process in the specified group.
   uint32_t GetRankId(const std::string &group_name);
 
@@ -144,6 +147,8 @@ class BACKEND_EXPORT CollectiveManager {
   bool FinalizeDummyCommLib();
 
   bool ResumeHcclComm();
+  // clean unique if after group build success when using ARF
+  void ClearUniqueID(const std::string &group_name);
 
   // Return whether initializing global comm asynchronizely.
   bool IsAsyncInitGlobalComm();

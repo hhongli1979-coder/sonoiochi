@@ -132,10 +132,6 @@ class RES_EXPORT HalResBase {
   virtual DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
-                      bool blocking, bool *return_self) {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-  }
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                const Format &format, TypeId type_id, const std::string &device_name,
@@ -206,7 +202,9 @@ class RES_EXPORT HalResBase {
   virtual DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) { return nullptr; }
 
   // Create device event with flag.
-  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) { return nullptr; }
+  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api = true) {
+    return nullptr;
+  }
 
   // Destroy specified device event.
   virtual bool DestroyEvent(const DeviceEventPtr &event);
@@ -229,13 +227,13 @@ class RES_EXPORT HalResBase {
   virtual bool LoadCollectiveCommLib() { return true; }
 
   // Return collective communication object for caller to access
-  virtual CollectiveCommunicationLib *collective_comm_lib() { return nullptr; }
+  virtual CollectiveCommunicationLib *collective_comm_lib() const { return nullptr; }
 
   virtual std::shared_ptr<MemoryManager> mem_manager() { return nullptr; }
 
   virtual std::shared_ptr<SwapManager> swap_manager() const { return nullptr; }
 
-  virtual std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
+  virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
     const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
@@ -259,6 +257,21 @@ class RES_EXPORT HalResBase {
     callback_func();
     return true;
   }
+
+  // Interface for multi stream event control.
+  virtual bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                           const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                           const DeviceEventPtr &input_event) {
+    return false;
+  }
+
+  virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
+    return false;
+  }
+
+  virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) { return false; }
+
+  virtual bool SyncAllEvents() { return false; }
 
  protected:
   std::mutex device_events_mutex_;

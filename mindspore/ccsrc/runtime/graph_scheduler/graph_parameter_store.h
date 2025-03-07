@@ -232,7 +232,7 @@ class BACKEND_EXPORT GraphParameterStore {
   Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node) const;
 
   // Record graph inputs and return whether is dynamic.
-  bool RecordGraphInputsAndIsDyn();
+  bool RecordGraphInputsAndIsDyn(const std::vector<size_t> &input_index, const std::vector<ParameterPtr> &parameters);
 
   // Release input data at the end of run graph.
   void ReleaseData();
@@ -264,6 +264,10 @@ class BACKEND_EXPORT GraphParameterStore {
 
   const std::vector<std::vector<std::pair<DeviceTensorPtr, UserCntWithPrepared>>> &GetAll() const {
     return parameter_device_tensors_;
+  }
+
+  const std::vector<std::vector<std::pair<DeviceTensorPtr, size_t>>> &GetAllHeter() const {
+    return heter_device_tensors_;
   }
 
   void FillBuffer(size_t idx, const std::vector<TensorPtr> &tensors);

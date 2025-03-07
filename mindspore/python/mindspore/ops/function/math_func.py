@@ -1080,9 +1080,9 @@ def inplace_update(x, v, indices):
         v (Tensor): A tensor with the same type as `x` and the same dimension size as `x` except
             the first dimension, which must be the same as the size of `indices`.
         indices (Union[int, tuple[int], Tensor]): Determines which rows of `x` to update with `v`,
-            should be several int. It is an int or tuple or tensor with one dimension,
-            whose value is in [-x.shape[0], x.shape[0]).
-            If it is a tuple or Tensor, the size of 'indices' should be the same as the first dimension of 'v'.
+            should be several int. It is an int or tuple or tensor with one dimension.
+            When it is a tuple or Tensor, the size is the same as the first dimension of `v`.
+            Takes values in the range [-N, N), where N is the size of the first dimension of `x`.
 
     Returns:
         Tensor, with the same type and shape as the input `x`.
@@ -2869,7 +2869,7 @@ def erfinv_(input):
 
 def linspace(start, end, steps):
     r"""
-    Generate `steps` evenly spaced numbers over interval [start, end].
+    Generate a one-dimensional tensor with `steps` elements, evenly distributed in the interval [start, end].
 
     .. math::
         \begin{aligned}
@@ -2909,8 +2909,7 @@ def linspace(start, end, steps):
 
 def linspace_ext(start, end, steps, *, dtype=None):
     r"""
-    Returns a Tensor whose value is `steps` evenly spaced in the interval `start` and `end` (including `start` and
-    `end`), and the length of the output Tensor is `steps`.
+    Generate a one-dimensional tensor with `steps` elements, evenly distributed in the interval [start, end].
 
     .. math::
         \begin{aligned}
@@ -2923,35 +2922,29 @@ def linspace_ext(start, end, steps, *, dtype=None):
 
     Args:
         start (Union[float, int]): Start value of interval.
-            It can be a float or integer.
         end (Union[float, int]): Last value of interval.
-            It can be a float or integer.
-        steps (int): Number of ticks in the interval, inclusive of start and end.
-            Must be positive integer.
+        steps (int): Number of elements.
 
     Keyword Args:
-        dtype (mindspore.dtype, optional): The output Tensor data type. Default: ``None`` ,
-            in which case the data type of output Tensor is float32.
+        dtype (mindspore.dtype, optional): The data type returned.
 
     Returns:
-        Tensor, has the shape of :math:`(steps,)`, with dtype specified by `dtype`.
-
-    Raises:
-        TypeError: If dtype of `start` or dtype of `end` is not supported.
-        ValueError: If `steps` is not positive integer.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> start = 1
-        >>> end = 10
-        >>> steps = 5
-        >>> output = ops.function.math_func.linspace_ext(start, end, steps, dtype=ms.float32)
+        >>> import mindspore
+        >>> output = mindspore.ops.function.math_func.linspace_ext(3, 10, 5)
         >>> print(output)
-        [ 1.    3.25  5.5   7.75 10.  ]
+        [ 3.    4.75  6.5   8.25 10.  ]
+        >>> output = mindspore.ops.function.math_func.linspace_ext(-10, 10, 5)
+        >>> print(output)
+        [-10.  -5.   0.   5.  10.]
+        >>> output = mindspore.ops.function.math_func.linspace_ext(-10, 10, 1)
+        >>> print(output)
+        [-10.]
     """
     return lin_space_ext_op(start, end, steps, dtype)
 
@@ -5251,7 +5244,7 @@ def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): matrix to be added, the shape must be broadcastable with mat1 @ mat2.
+        input (Tensor): matrix to be added, the shape must be broadcastable with :math:`mat1 @ mat2`.
         mat1 (Tensor): the first matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
         mat2 (Tensor): the second matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
 
@@ -5260,7 +5253,7 @@ def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
         alpha (Union[float, int], optional): multiplier for :math:`mat1 @ mat2`. Default: ``1`` .
 
     Returns:
-        Tensor, with the same dtype as `input` and the same shape as mat1 @ mat2.
+        Tensor, with the same dtype as `input` and the same shape as :math:`mat1 @ mat2`.
 
     Raises:
         TypeError: If the type of `input`, `mat1` or `mat2` is not Tensor.
@@ -10038,13 +10031,13 @@ def _check_is_tensor(param_name, input, cls_name):
 
 def any(input, axis=None, keep_dims=False):
     r"""
-    Tests if any element in input evaluates to True along the given axes.
+    Tests if any element in `input` evaluates to `True` along the given axes.
 
     Args:
-        input (Tensor): Input Tensor.
-        axis (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. Default: ``None`` , all
-            dimensions are reduced.
-        keep_dims (bool, optional): whether the output tensor has dim retained or not. Default : ``False`` .
+        input (Tensor): The input tensor.
+        axis (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. If ``None`` ,
+                all dimensions are reduced.
+        keep_dims (bool, optional): Whether the output tensor has dim retained or not.
 
     Returns:
         Tensor
@@ -10060,15 +10053,15 @@ def any(input, axis=None, keep_dims=False):
         >>> mindspore.ops.any(input)
         Tensor(shape=[], dtype=Bool, value= True)
         >>>
-        >>> # case 2: Reduces a dimension along axis 2, with keep_dims False.
+        >>> # case 2: Reduces a dimension along axis 1, with keep_dims False.
         >>> mindspore.ops.any(input, axis=1)
         Tensor(shape=[2], dtype=Bool, value= [ True,  True])
         >>>
-        >>> # case 3: Reduces a dimension along axis (2, 3), with keep_dims False.
+        >>> # case 3: Reduces a dimension along axis (0, 1), with keep_dims False.
         >>> mindspore.ops.any(input, axis=(0,1))
         Tensor(shape=[], dtype=Bool, value= True)
         >>>
-        >>> # case 4: Reduces a dimension along axis [2, 3], with keep_dims True.
+        >>> # case 4: Reduces a dimension along axis [0, 1], with keep_dims True.
         >>> mindspore.ops.any(input, axis=[0,1], keep_dims=True)
         Tensor(shape=[1, 1], dtype=Bool, value=
         [[ True]])
@@ -10241,7 +10234,7 @@ def iou(anchor_boxes, gt_boxes, mode='iou'):
         gt_boxes (Tensor): Ground truth boxes, tensor of shape :math:`(M, 4)` . :math:`M` indicates the number
             of ground truth boxes, and the value :math:`4` refers to four boundary coordinates of the truth
             area "x0", "y0", "x1", and "y1". Data type must be either float16, float32 or float64.
-        mode (string): The mode is used to specify the calculation method,
+        mode (str): The mode is used to specify the calculation method,
             now supporting 'iou' (intersection over union) or 'iof' (intersection over foreground) mode.
             Default: ``'iou'`` .
 

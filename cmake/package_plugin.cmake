@@ -43,10 +43,16 @@ endif()
 
 if(ENABLE_D)
     install(
-            TARGETS mindspore_ascend LIBRARY
+            TARGETS mindspore_ascend mindspore_ops_ascend LIBRARY
             DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
             NAMELINK_SKIP
+    )
+    install(
+        TARGETS mindspore_ascend_res_manager LIBRARY
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+        NAMELINK_SKIP
     )
     if(ENABLE_MPI)
         install(
@@ -107,6 +113,12 @@ if(ENABLE_GPU)
             DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
             NAMELINK_SKIP
+    )
+    install(
+        TARGETS mindspore_gpu_res_manager LIBRARY
+        DESTINATION ${INSTALL_PLUGIN_DIR}
+        COMPONENT mindspore
+        NAMELINK_SKIP
     )
     if(ENABLE_MPI)
         install(

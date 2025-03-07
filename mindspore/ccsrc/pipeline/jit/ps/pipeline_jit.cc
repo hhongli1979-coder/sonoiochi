@@ -23,6 +23,7 @@
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "utils/phase.h"
 #include "include/common/fallback.h"
+#include "include/common/utils/compile_cache_context.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -111,6 +112,7 @@ std::vector<PassItem> GetJitPasses(const ResourcePtr &resource, bool build_top_g
     (void)jit_passes.emplace_back(kTypeInference, TypeInferenceAction);
     (void)jit_passes.emplace_back(kAutoMonad, AutoMonadAction);
     (void)jit_passes.emplace_back(kGraphReusing, GraphReusingAction);
+    (void)jit_passes.emplace_back(kPreAutoParallel, SetTrainingFlagPass);
     (void)jit_passes.emplace_back(kPyInterpretToExecute, PyInterpretToExecutePass);
     (void)jit_passes.emplace_back(kRewriterBeforeOptA, RewriterBeforeOptAPass);
     (void)jit_passes.emplace_back(kExpandDumpFlag, ExpandDumpFlagPass);
@@ -215,6 +217,7 @@ bool JitExecutorPy::CompileInner(const py::object &source, const py::tuple &args
 
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>(source);
+  resource->set_pipeline_level(pipeline::kLevelJit);
   executor_info->resource = resource;
   InitCompileCacheResource(resource, phase_);
   // Get the parameters items and add the value to args_abs.
@@ -242,6 +245,7 @@ bool JitExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &arg
   ExecutorInfoPtr executor_info = std::make_shared<ExecutorInfo>();
   ResourcePtr resource = std::make_shared<Resource>();
   resource->set_func_graph(graph);
+  resource->set_pipeline_level(pipeline::kLevelJit);
   executor_info->resource = resource;
   InitCompileCacheResource(resource, phase_);
   // Get the parameters items and add the value to args_abs.
@@ -380,6 +384,12 @@ py::object JitExecutorPy::RunInner(const py::tuple &args, const py::object &phas
   }
   ProcessVmArg(args, phase, &execute_info->arg_list);
   // Start to run phase.
+  ResourcePtr resource = GetResource(phase);
+  MS_EXCEPTION_IF_NULL(resource);
+  if (resource->HasResult(kNoBackend)) {
+    MS_LOG(INFO) << "No backend.";
+    return py::none();
+  }
   compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
   if (run == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
@@ -413,6 +423,7 @@ void JitExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   ReclaimOptimizer();
   resource->Clean();
   FuncGraphLoopBreaker::Inst().CleanMetaFuncGraphs();
+  CompileCacheContext::GetInstance().Clear();
   parse::Parser::CleanParserResource();
   MS_LOG(INFO) << "Clean compile resource end";
 }

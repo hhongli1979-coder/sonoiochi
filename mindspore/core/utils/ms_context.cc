@@ -540,7 +540,7 @@ std::string MsContext::GetJitLevel() const {
   return jit_level;
 }
 
-std::string MsContext::GetBackend() const {
+std::string MsContext::GetBackend() {
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string backend = "";
   auto iter = jit_config.find("backend");
@@ -549,8 +549,7 @@ std::string MsContext::GetBackend() const {
   }
 
   if (backend.empty()) {
-    auto jit_level = GetJitLevel();
-    backend = jit_level == kAttrJitLevelO2 ? kBackendGE : kBackendMSBackend;
+    backend = IsKByKExecutorMode() ? kBackendMSBackend : kBackendGE;
   }
 
   return backend;
@@ -741,7 +740,7 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
   const std::string kDefaultEnabledOpList =
     "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,PagedAttentionMask,AddRmsNorm,AddLayerNorm,"
     "MatMulAllReduce,InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd,"
-    "AddRmsNormDynamicQuant,MatMulElemwise";
+    "AddRmsNormDynamicQuant,MatMulElemwise,RmsNormQuant";
   const std::string k310pDefaultEnabledOpList = "MatMul,QuantBatchMatmul,QuantLinearSparse,QbmmAllReduceAdd,QbmmAdd";
   auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
   bool is_enable_internal_op = true;
@@ -829,5 +828,16 @@ bool UseSimulationApi() {
   static auto kbyk = context_ptr->IsKByKExecutorMode();
   static bool use_simu_api = (simu_level == kSimulationLevel0 || (simu_level == kSimulationLevel1 && kbyk));
   return use_simu_api;
+}
+
+bool UseNewBackend() {
+  static auto backend_env = common::GetEnv("MS_NEW_BACKEND");
+  if (!backend_env.empty()) {
+    MS_LOG(INFO) << "Use the new backend.";
+    return true;
+  } else {
+    MS_LOG(INFO) << "Use the old backend.";
+    return false;
+  }
 }
 }  // namespace mindspore
