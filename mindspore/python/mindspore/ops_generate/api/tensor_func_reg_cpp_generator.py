@@ -79,8 +79,8 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         self.pyboost_return_template = Template(
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
-            'return ToPython(TensorPyboostMethodRegister::'
-            'GetOp(tensor::TensorPyboostMethod::k${class_name}Reg)(arg_list));\n'
+            'return TensorPyboostMethodRegister::'
+            'GetOp(tensor::TensorPyboostMethod::k${class_name}Reg)(arg_list);\n'
         )
         self.callback_python_template = Template(
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
