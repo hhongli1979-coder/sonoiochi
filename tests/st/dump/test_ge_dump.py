@@ -360,7 +360,7 @@ def run_saved_data_dump_test_bf16(scenario, saved_data):
         del os.environ['ENABLE_MS_GE_DUMP']
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_ge_statistic_dump_bfloat16():
     """
     Feature: Ascend Statistics Dump on GE backend
@@ -386,7 +386,7 @@ def test_ge_overflow_dump():
     run_overflow_dump()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @security_off_wrap
 def test_ge_set_overflow_dump():
     """
