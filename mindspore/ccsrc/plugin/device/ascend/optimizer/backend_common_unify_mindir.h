@@ -21,7 +21,7 @@
 #include "include/backend/optimizer/pass_manager.h"
 namespace mindspore {
 namespace opt {
-PassManagerPtr GetBackendCommonUnifyMindIRPassManager();
+void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm);
 PassManagerPtr GetBackendFusionGroupPassManager();
 void AscendUnfoldInputsForSpecialNodes(const KernelGraphPtr &kernel_graph);
 }  // namespace opt
