@@ -19,8 +19,8 @@
 #include <algorithm>
 #include <deque>
 #include "include/common/utils/parallel_context.h"
-#include "include/common/profiler.h"
-#include "kernel/kernel.h"
+#include "debug/profiler/profiler.h"
+#include "common/kernel.h"
 #include "mindapi/base/type_id.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -55,26 +55,30 @@
 #include "include/backend/optimizer/helper.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "kernel/ascend/opapi/aclnn_kernel_build.h"
-#include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
+#include "kernel/ascend/acl/acl_kernel_build.h"
+#include "plugin/device/ascend/kernel/atb/atb_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
-#include "include/common/factory/ms_factory.h"
-#include "kernel/kernel_build_info.h"
-#include "plugin/device/ascend/acl_ir/acl_helper.h"
-#include "plugin/device/ascend/acl_ir/op_api_util.h"
-#include "plugin/device/ascend/acl_ir/ge_adapter_info.h"
+#include "common/ms_factory.h"
+#include "common/kernel_build_info.h"
+#include "kernel/ascend/acl_ir/acl_helper.h"
+#include "kernel/ascend/acl_ir/op_api_util.h"
+#include "kernel/ascend/acl_ir/ge_adapter_info.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "utils/anf_utils.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
+#include "kernel/ascend/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
+#include "plugin/device/ascend/hal/hardware/ge_device_context.h"
 
 namespace mindspore::device::ascend {
 namespace {
@@ -99,6 +103,8 @@ std::string GetKernelTypeStr(const KernelType &kernel_type) {
     type = "akg_kernel";
   } else if (kernel_type == KernelType::RT_KERNEL) {
     type = "rt_kernel";
+  } else if (kernel_type == KernelType::ATB_KERNEL) {
+    type = "atb_kernel";
   }
   return type;
 }
@@ -174,6 +180,8 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels,
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
     } else if (kernel_type == KernelType::GE_KERNEL) {
       kernel_mod_ptr = kernel::GeOpBuild(kernel);
+    } else if (kernel_type == KernelType::ATB_KERNEL) {
+      kernel_mod_ptr = kernel::AtbKernelBuild(kernel);
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
         << "The kernel: " << kernel->fullname_with_scope()
@@ -303,8 +311,10 @@ void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *
 }
 
 inline void PrintOpSelectedNum(const std::vector<size_t> &op_selected_num) {
-  MS_LOG(INFO) << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
-  MS_VLOG(VL_FLOW) << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
+  MS_LOG(INFO)
+    << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, ATB_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
+  MS_VLOG(VL_FLOW)
+    << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, ATB_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
   std::stringstream ss;
   for (const auto num : op_selected_num) {
     ss << num << " ";
@@ -327,8 +337,11 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
   AnfNodePtrList inp;
   auto &call_input = kernel_cnode->inputs();
   // let operators on different subgraphs will not be executed interleavedly
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto pp_1f1b_value = ms_context->get_param<std::string>(MS_CTX_PP_1F1B_OVERLAP);
   for (size_t i = 1; i < call_input.size(); i++) {
-    if (last_call != nullptr && (*last_call) != nullptr) {
+    if (pp_1f1b_value.empty() && last_call != nullptr && (*last_call) != nullptr) {
       auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), call_input[i], (*last_call)});
       MS_EXCEPTION_IF_NULL(depend);
       depend->set_abstract(call_input[i]->abstract());
@@ -338,25 +351,30 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
     }
   }
   const auto &ref_map = sub_graph->GetRefMap();
-  auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode->input(0)->scope(),
-                                               kernel_info->graph_id(), ref_map, graph, is_switch_inline);
+  auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode, kernel_info->graph_id(),
+                                               ref_map, graph, is_switch_inline);
   (void)mng->Replace(kernel_cnode, out);
   // Inline graph boundary: MakeTuple---->Depend---->Tensormove
   // Avoid long link times at runtime
   if (last_call != nullptr) {
-    auto value_node = graph->NewValueNode(MakeValue(std::make_shared<tensor::Tensor>(1)));
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), value_node, out});
-    MS_EXCEPTION_IF_NULL(depend);
-    depend->set_abstract(value_node->abstract());
-    auto tensor_move =
-      graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), depend});
-    MS_EXCEPTION_IF_NULL(tensor_move);
-    tensor_move->set_abstract(value_node->abstract());
-    common::AnfAlgo::SetNodeAttr(kAttrKernelGraphBoundary, MakeValue(sub_graph->ToString()), tensor_move);
-    // select kernel
-    SelectKernelInfo(graph, tensor_move);
-    (*last_call) = tensor_move;
+    static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+    if (!enable_infer_boost) {
+      auto value_node = graph->NewValueNode(MakeValue(std::make_shared<tensor::Tensor>(1)));
+      MS_EXCEPTION_IF_NULL(value_node);
+      auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), value_node, out});
+      MS_EXCEPTION_IF_NULL(depend);
+      depend->set_abstract(value_node->abstract());
+      auto tensor_move =
+        graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), depend});
+      MS_EXCEPTION_IF_NULL(tensor_move);
+      tensor_move->set_abstract(value_node->abstract());
+      common::AnfAlgo::SetNodeAttr(kAttrKernelGraphBoundary, MakeValue(sub_graph->ToString()), tensor_move);
+      // select kernel
+      SelectKernelInfo(graph, tensor_move);
+      (*last_call) = tensor_move;
+    } else {
+      (*last_call) = out;
+    }
   }
 }
 
@@ -941,10 +959,6 @@ void GeKernelExecutor::Initialize() {
   MS_EXCEPTION_IF_NULL(device_context_);
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
-  SetAclDebugKernel();
-  // not check graph executor, may use in ascend device context
-  SetAclOpPrecisionMode();
-  res_manager_->SetDeterministic();
   initialized_ = true;
 }
 
@@ -1227,7 +1241,7 @@ void GeKernelExecutor::CreateEventForCache(const KernelGraphPtr &kernel_graph) c
 }
 
 bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const std::vector<KernelTensor *> &inputs,
-                                       const std::vector<KernelTensor *> &outputs) const {
+                                       const std::vector<KernelTensor *> &outputs, void *stream) const {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(DEBUG) << "Launch MemoryCopyAsync instead for kernel " << node->fullname_with_scope();
   if (inputs.size() != 1 || outputs.size() != 1) {
@@ -1238,7 +1252,6 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const std::vector<K
   if (inputs[0]->size() == 0) {
     return true;
   }
-  const auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   MS_EXCEPTION_IF_NULL(stream);
   aclError status = CALL_ASCEND_API(aclrtMemcpyAsync, outputs[0]->device_ptr(), outputs[0]->size(),
                                     inputs[0]->device_ptr(), inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
@@ -1292,7 +1305,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
   PROFILER_START(start_time);
   DoAsyncCkpt(kernel);
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
-    if (!MemoryCopyAsync(kernel, inputs, outputs)) {
+    if (!MemoryCopyAsync(kernel, inputs, outputs, stream)) {
       MS_LOG(ERROR) << "Memory copy failed for kernel " << kernel->fullname_with_scope();
       return false;
     }
@@ -1318,6 +1331,15 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
         return true;
       }
     }
+    if (!acl_option_initialized_ && dynamic_cast<kernel::AclKernelMod *>(kernel_mod) != nullptr) {
+      dynamic_cast<GeDeviceContext *>(device_context_)->GeInitialize();
+      SetAclDebugKernel();
+      // not check graph executor, may use in ascend device context
+      SetAclOpPrecisionMode();
+      res_manager_->SetAclDeterministic();
+      acl_option_initialized_ = true;
+    }
+
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
@@ -1363,41 +1385,6 @@ void GeKernelExecutor::SetArfError() const {
       UCEException::GetInstance().set_force_stop_flag(true);
     }
   }
-}
-
-void AclrtLaunchCallback(void *user_data) {
-  CallbackFunc *callback_func = reinterpret_cast<CallbackFunc *>(user_data);
-  (*callback_func)();
-  delete callback_func;
-}
-
-bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block) const {
-  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
-  if (stream == nullptr) {
-    stream_id = kDefaultStreamIndex;
-    stream = AscendStreamMng::GetInstance().GetStream(stream_id);
-  }
-  MS_EXCEPTION_IF_NULL(stream);
-  auto block_type =
-    is_block ? aclrtCallbackBlockType::ACL_CALLBACK_BLOCK : aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK;
-  auto callback_func_ptr = new CallbackFunc(callback_func);
-  aclError ret = CALL_ASCEND_API(aclrtLaunchCallback, AclrtLaunchCallback, callback_func_ptr, block_type, stream);
-  MS_LOG(DEBUG) << "Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
-  if (ret) {
-    delete callback_func_ptr;
-    MS_LOG(ERROR) << "Launch callback for stream_id : " << stream_id << " failed, ret : " << ret << ".";
-    if (res_manager_->SyncStream(stream_id)) {
-      callback_func();
-      return true;
-    }
-    auto arf_env = common::GetEnv("MS_ENABLE_TFT");
-    constexpr std::string_view arf = "ARF:1";
-    if (arf_env.find(arf) == std::string::npos) {
-      res_manager_->ResetStreamAndCtx();
-    }
-    return false;
-  }
-  return true;
 }
 
 bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,

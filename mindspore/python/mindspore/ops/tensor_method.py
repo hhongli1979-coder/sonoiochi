@@ -27,6 +27,9 @@ from mindspore.ops.auto_generate.gen_ops_prim import (
     inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op,
     inplace_copy_op
 )
+from mindspore.ops.auto_generate.gen_ops_prim import (
+    floor_div_op, floor_div_scalar_op
+)
 # 1 common import
 
 # 2 common import
@@ -394,6 +397,10 @@ from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
 from mindspore.ops.function.array_func import unsqueeze
 
+# 186
+from mindspore.ops.function.math_func import addcdiv
+from mindspore.ops.auto_generate import addcdiv_ext_op
+
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
 
@@ -431,6 +438,9 @@ from mindspore.ops.function.math_func import var_ext
 
 # 1029 exp_
 from mindspore.ops.auto_generate.gen_ops_prim import inplace_exp_op
+
+# 1030 log_
+from mindspore.ops.auto_generate.gen_ops_prim import inplace_log_op
 
 from .._checkparam import check_axis_in_range
 from ..ops.composite.multitype_ops import _compile_utils as compile_utils
@@ -1536,6 +1546,12 @@ def tensor_logical_xor(input, other):
 def tensor_log10(input):
     return log10(input)
 
+# 186
+def deprecated_tensor_addcdiv(input, tensor1, tensor2, value=1):
+    return addcdiv(input, tensor1, tensor2, value=value)
+
+def tensor_addcdiv_ext(input, tensor1, tensor2, *, value=1):
+    return addcdiv_ext_op(input, tensor1, tensor2, value=value)
 
 # 501
 def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
@@ -1818,10 +1834,26 @@ def matmul_reduce_scatter(
     """
     raise NotImplementedError('matmul_reduce_scatter only supports Ascend.')
 
+# 1030
+def tensor_log_(input):
+    return inplace_log_op(input)
+
+def tensor_floor_div(input, other):
+    return floor_div_op(input, other)
+
+
+def tensor_floor_div_scalar(input, other):
+    return floor_div_scalar_op(input, other)
+
 
 # 1029
 def tensor_exp_(input):
     return inplace_exp_op(input)
 
+
 def tensor_gelu(input, *, approximate):
     return gelu(input, approximate)
+
+
+def deprecated_pixel_shuffle(input, upscale_factor):
+    return F.pixel_shuffle(input, upscale_factor)

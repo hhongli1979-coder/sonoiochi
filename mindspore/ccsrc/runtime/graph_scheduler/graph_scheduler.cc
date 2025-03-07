@@ -40,7 +40,7 @@
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "include/common/runtime_conf/thread_bind_core.h"
 #include "runtime/pipeline/pipeline.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "actor/actormgr.h"
 #include "async/async.h"
 #include "include/backend/device_address.h"
@@ -55,7 +55,7 @@
 #include "utils/ms_context.h"
 #include "utils/profile.h"
 #include "utils/phase.h"
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/common/utils/signal_util.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
@@ -67,7 +67,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "include/common/debug/common.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"
@@ -288,7 +288,7 @@ bool QueryFinishTransform(const std::string &actor_set_name) {
 }
 
 void DoDisasterRecovery(const std::string &actor_set_name) {
-  if (RecoveryContext::GetInstance()->enable_gpu_recovery() && CollectiveManager::instance()->need_reinit()) {
+  if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
     MS_LOG(INFO) << "Begin reinitialize collective communication for recovery.";
     bool ret = false;
     while (!ret) {
@@ -319,6 +319,10 @@ bool CheckInputOptimizeCondition(const GraphCompilerInfo &graph_compiler_info) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (!ms_context->IsKByKExecutorMode()) {
+    return false;
+  }
+
+  if (EnableParallelDispatchKernel()) {
     return false;
   }
 
@@ -641,6 +645,9 @@ void GraphScheduler::Clear() {
   // Clear global maps.
   actors_.clear();
   ClearAllActors();
+
+  // Clear all cache memory info before process exits.
+  MemoryTraceManager::GetInstance().ClearAllCache();
 }
 
 void GraphScheduler::ClearActorData(const ActorSet *actor_set) {
@@ -711,7 +718,7 @@ void GraphScheduler::Initialize() {
   // Create the thread pool of actor runtime and Set the OMP_NUM_THREADS env.
   size_t actor_thread_num = 0;
   size_t actor_and_kernel_thread_num = 0;
-  mindspore::ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
+  ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
   auto actor_manager = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actor_manager);
   size_t actor_queue_size = 81920;
@@ -904,7 +911,7 @@ ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info
   MS_LOG(INFO) << "Graph(" << graph_compiler_info.name_ << ") transforms actor end.";
 
 #if defined(__linux__) && defined(WITH_BACKEND)
-  if (ClusterContext::instance()->initialized() && RecoveryContext::GetInstance()->enable_gpu_recovery()) {
+  if (ClusterContext::instance()->initialized() && RecoveryContext::GetInstance()->enable_recovery()) {
     SendFinishTransform(graph_compiler_info.name_);
   }
 #endif

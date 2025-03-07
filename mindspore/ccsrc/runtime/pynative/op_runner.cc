@@ -23,12 +23,12 @@
 #include <unordered_map>
 #include <algorithm>
 #include <array>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "utils/log_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/device/device_address_utils.h"
@@ -38,7 +38,7 @@
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/framework_utils.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/pynative/ir_converter.h"

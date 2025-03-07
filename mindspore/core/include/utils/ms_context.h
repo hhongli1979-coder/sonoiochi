@@ -215,6 +215,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_TOPO_ORDER,
   MS_CTX_EXEC_ORDER,
   MS_CTX_OP_DEBUG_OPTION,
+  MS_CTX_PP_1F1B_OVERLAP,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -309,7 +310,7 @@ class MS_CORE_API MsContext {
 
   void SetJitLevel(const std::string &jit_level) const;
   std::string GetJitLevel() const;
-  std::string GetBackend() const;
+  std::string GetBackend();
   bool IsKByKExecutorMode();
 
   std::string GetLoadPluginErrorStr() const { return load_plugin_error_(); }
@@ -429,7 +430,7 @@ inline const std::string &MsContext::get_param<std::string>(MsCtxParam param) co
   MarkReadStatus(param);
   // The configuration of api interface takes priority effect.
   if (param == MS_CTX_DEVICE_TARGET && DeviceManagerConf::GetInstance()->IsDeviceEnable()) {
-    return DeviceManagerConf::GetInstance()->device_target();
+    return DeviceManagerConf::GetInstance()->GetDeviceTarget();
   }
   if (param == MS_CTX_DETERMINISTIC && DeviceManagerConf::GetInstance()->IsDeterministicConfigured()) {
     return DeviceManagerConf::GetInstance()->deterministic();

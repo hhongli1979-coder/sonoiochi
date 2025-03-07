@@ -50,6 +50,8 @@ class AscendResManager : public HalResBase {
 
   void SetDeterministic() const;
 
+  void SetAclDeterministic() const;
+
   CollectiveCommunicationLib *collective_comm_lib() { return collective_comm_lib_; }
   std::shared_ptr<MemoryManager> mem_manager() { return mem_manager_; }
   std::shared_ptr<SwapManager> swap_manager() const { return swap_manager_; }
@@ -61,9 +63,6 @@ class AscendResManager : public HalResBase {
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
-
-  void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
-              bool blocking, bool *return_self) override;
 
   bool LoadCollectiveCommLib() override;
   bool IsEnableVmm() const override;
@@ -125,7 +124,7 @@ class AscendResManager : public HalResBase {
   int ResetParams(const std::vector<tensor::TensorPtr> &params) const;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
-  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
+  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) override;
 
   bool single_op_multi_stream_enable() const override;
   void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) override;
@@ -149,6 +148,8 @@ class AscendResManager : public HalResBase {
   bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) override;
 
   bool SyncAllEvents() override;
+
+  bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block = false) const override;
 
  private:
   bool is_use_cpu_memory_ = false;

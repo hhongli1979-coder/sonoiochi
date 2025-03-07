@@ -19,7 +19,7 @@
 #include <vector>
 #include "ir/anf.h"
 #include "utils/ms_context.h"
-#include "kernel/kernel_build_info.h"
+#include "common/kernel_build_info.h"
 #include "kernel/graph_kernel_info.h"
 #include "include/backend/kernel_graph.h"
 
@@ -32,6 +32,7 @@ enum SelectedKernelType {
   INTERNAL_KERNEL,
   ACLNN_KERNEL,
   ACLOP_KERNEL,
+  ATB_KERNEL,
   HCCL_KERNEL,
   HOST_KERNEL,
   KERNEL_TYPE_END,

@@ -1303,12 +1303,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         TensorPy_._flush_from_cache(self)
 
-    def addcdiv(self, tensor1, tensor2, value=1):
-        r"""
-        For details, please refer to :func:`mindspore.ops.addcdiv`.
-        """
-        return tensor_operator_registry.get('addcdiv')(self, tensor1, tensor2, value)
-
     def addcmul(self, tensor1, tensor2, value=1):
         r"""
         For details, please refer to :func:`mindspore.ops.addcmul`.
@@ -1467,15 +1461,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             This is an experimental API that is subject to change or deletion.
         """
         return tensor_operator_registry.get('floor_')(self)
-
-    def floor_divide(self, other):
-        """
-        For details, please refer to :func:`mindspore.ops.floor_divide`.
-
-        .. warning::
-            This is an experimental API that is subject to change or deletion.
-        """
-        return tensor_operator_registry.get('floor_divide')(self, other)
 
     # pylint: disable=redefined-builtin
     def norm(self, ord=None, dim=None, keepdim=False, *, dtype=None):
@@ -1817,7 +1802,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         Args:
             axis (int, optional): The dimension to reduce. Default: ``0`` .
             keep_dims (bool, optional): Whether to reduce dimension, if ``true`` the output will keep the same dimension
-                as the input, the output will reduce dimension if ``false`` . Default: ``False`` .
+                as the input, the output will reduce dimension if ``False`` . Default: ``False`` .
 
         Returns:
             tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input

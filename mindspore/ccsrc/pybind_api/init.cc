@@ -18,7 +18,7 @@
 #include <stack>
 #include <memory>
 #include <string>
-#include "kernel/oplib/oplib.h"
+#include "common/oplib/oplib.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/jit/ps/pipeline_jit.h"
 #include "frontend/operator/composite/composite.h"
@@ -52,8 +52,8 @@
 #include "pipeline/llm_boost/llm_boost_binder.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "pybind_api/resource/manager.h"
-#include "include/backend/debug/profiler/profiling.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiling.h"
+#include "debug/profiler/profiler.h"
 
 #include "pipeline/jit/pi/external.h"
 #include "include/common/np_dtype/np_dtypes.h"
@@ -769,6 +769,7 @@ PYBIND11_MODULE(_c_expression, m) {
   (void)py::class_<RecoveryContext, std::shared_ptr<RecoveryContext>>(m, "RecoveryContext")
     .def_static("get_instance", &RecoveryContext::GetInstance, "Get recovery context instance.")
     .def("enable_recovery", &RecoveryContext::enable_recovery, "Get whether enable recovery.")
+    .def("enable_repeat_register", &RecoveryContext::enable_repeat_register, "Get whether workers repeatedly register.")
     .def("latest_ckpt_file", &RecoveryContext::latest_ckpt_file, "Get latest checkpoint file path.")
     .def("latest_ckpt_epoch", &RecoveryContext::latest_ckpt_epoch, "Get the epoch of latest checkpoint.")
     .def("latest_ckpt_step", &RecoveryContext::latest_ckpt_step, "Get the step of latest checkpoint.")

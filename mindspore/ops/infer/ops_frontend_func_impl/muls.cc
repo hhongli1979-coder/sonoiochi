@@ -22,7 +22,6 @@
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
 #include "ops_utils/op_constants.h"
-#include "mindspore/ccsrc/utils/convert_utils.cc"
 
 namespace mindspore {
 namespace ops {

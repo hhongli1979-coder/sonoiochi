@@ -68,6 +68,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   InitDigitalTypeDefaultValue();
   MsContext::SetDeviceId();
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = target;
+  DeviceManagerConf::GetInstance()->SetDeviceType(target);
   set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, target == kAscendDevice || target == kDavinciDevice);
 
   backend_policy_ = kPolicyMap[policy];
@@ -309,6 +310,7 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     MS_LOG(INFO) << "Set memory_optimize_level to O0 as default on other device";
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
+  DeviceManagerConf::GetInstance()->SetDeviceType(device_target);
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
 }
 
@@ -540,7 +542,7 @@ std::string MsContext::GetJitLevel() const {
   return jit_level;
 }
 
-std::string MsContext::GetBackend() const {
+std::string MsContext::GetBackend() {
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string backend = "";
   auto iter = jit_config.find("backend");
@@ -549,8 +551,7 @@ std::string MsContext::GetBackend() const {
   }
 
   if (backend.empty()) {
-    auto jit_level = GetJitLevel();
-    backend = jit_level == kAttrJitLevelO2 ? kBackendGE : kBackendMSBackend;
+    backend = IsKByKExecutorMode() ? kBackendMSBackend : kBackendGE;
   }
 
   return backend;
@@ -696,6 +697,7 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_INFER_BOOST, "off");
   set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, "");
   set_param<std::string>(MS_CTX_EXEC_ORDER, "bfs");
+  set_param<std::string>(MS_CTX_PP_1F1B_OVERLAP, "");
 }
 
 void MsContext::InitDigitalTypeDefaultValue() {
@@ -832,8 +834,8 @@ bool UseSimulationApi() {
 }
 
 bool UseNewBackend() {
-  static auto backend_env = common::GetEnv("MS_OLD_BACKEND");
-  if (backend_env.empty()) {
+  static auto backend_env = common::GetEnv("MS_NEW_BACKEND");
+  if (!backend_env.empty()) {
     MS_LOG(INFO) << "Use the new backend.";
     return true;
   } else {

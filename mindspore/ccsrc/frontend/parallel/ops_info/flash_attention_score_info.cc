@@ -519,12 +519,12 @@ Status FlashAttentionScoreInfo::InitSplittableInputs() {
 }
 
 Status FlashAttentionScoreInfo::InitQKVHeadAndSeqDimFromInputLayout() {
-  if (layoutMap.find(input_layout_) == layoutMap.end()) {
+  if (ops::layoutMap.find(input_layout_) == ops::layoutMap.end()) {
     MS_LOG(ERROR) << name_ << ": Not support layout " << input_layout_ << " in parallel currently.";
     return FAILED;
   }
 
-  auto input_layout_str = layoutMap.at(input_layout_);
+  auto input_layout_str = ops::layoutMap.at(input_layout_);
 
   qkv_seq_dim_ = input_layout_str.find('S');
   if (qkv_seq_dim_ == std::string::npos) {
@@ -675,15 +675,6 @@ Status FlashAttentionScoreInfo::InferMirrorOpsByLayout() {
       MS_LOG(INFO) << name_ << ": The mirror group is empty, the input index is " << i;
       mirror_ops_.push_back(mirror_op);
       continue;
-    }
-    if (is_auto_parallel_) {
-      if (g_device_manager->CheckDeviceList(repeated_rank_list) != SUCCESS) {
-        MS_LOG(INFO) << name_ << ": Try to create communication group : " << repeated_rank_list
-                     << " failed in auto parallel mode, "
-                        "this error can be ignored in parallel strategies searching step";
-        return FAILED;
-      }
-      return SUCCESS;
     }
 
     Group mirror_group;

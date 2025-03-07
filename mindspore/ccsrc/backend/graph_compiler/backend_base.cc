@@ -52,7 +52,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
@@ -685,7 +685,6 @@ bool MindRTBackendBase::DumpBackendInfo() {
   auto func_graph = context.FrontGraph();
   if (func_graph == nullptr) {
     MS_LOG(WARNING) << "The front graph to be cached is null, backend graph cache Missed.";
-    context.Clear();
     return false;
   }
 
@@ -783,7 +782,6 @@ bool MindRTBackendBase::DumpBackendInfo() {
   new_data_json[kDeviceId] = device_id_;
   new_data_json[kMsExcutionMode] = ms_execution_mode_;
   backinfo_json[kControlNodeCache] = new_data_json;
-  context.Clear();
   MS_LOG(DEBUG) << "Dump backinfo json to " << backinfo_json_real_path.value() << ".";
   return Common::SaveStringToFile(backinfo_json_real_path.value(), backinfo_json.dump());
 }
@@ -877,9 +875,6 @@ bool MindRTBackendBase::LoadBackendInfo() {
     device_id_ = control_node_json[kDeviceId].get<uint32_t>();
     ms_execution_mode_ = control_node_json[kMsExcutionMode].get<int>();
     json_stream.close();
-    if (CompileCacheEnable()) {
-      context.Clear();
-    }
     MS_LOG(INFO) << "Load control node cache success. Json path: " << json_path;
   } catch (std::exception &e) {
     json_stream.close();
@@ -1795,7 +1790,7 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(root_graph);
-  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_gpu_recovery() &&
+  bool need_contruct_output = !(distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
                                 distributed::recovery::RecoveryContext::GetInstance()->need_reset());
   bool is_embedding_cache_server = false;
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -1892,8 +1887,8 @@ void MindRTBackendBase::BindCoreForMainThread() {
     MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Main thread.";
   } else {
     bind_core_manager.bind_thread_core(core_list);
-    is_bind_core_ = true;
   }
+  is_bind_core_ = true;
 }
 
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {

@@ -21,10 +21,10 @@ if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/include)
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include)
-    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/lccl/include)
+    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include/lcal)
 
     link_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/lib)
-    link_directories($ENV{MS_INTERNAL_KERNEL_HOME}/lccl/lib)
+    link_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/lib)
 endif()
 
 file(STRINGS "${CMAKE_SOURCE_DIR}/version.txt" MSVERSION)
@@ -48,6 +48,7 @@ include_directories(${CMAKE_BINARY_DIR}/proto/metadef_protos)
 include_directories(${CMAKE_BINARY_DIR}/proto/ge)
 include_directories(${CUDA_INCLUDE_DIRS})
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/include)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops/kernel/cpu)
 
 include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
@@ -174,6 +175,7 @@ file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/ascend_device_address/ascend_device_address.cc"
         "../../../mindspore/ccsrc/runtime/device/res_manager/hal_res_manager.cc"
         "../../../mindspore/ccsrc/runtime/device/res_manager/utils/utils.cc"
+        "../../../mindspore/ccsrc/runtime/device/res_manager/utils/convert_tensor_utils.cc"
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/ascend_device_address/ascend_device_synchronizer.cc"
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_dynamic_mem_adapter.cc"
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/event/ascend_event.cc"
@@ -260,8 +262,8 @@ list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/ps/scheduler.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg_cpu_kernel_mod.cc")
 list(REMOVE_ITEM MINDSPORE_SRC_LIST "../../../mindspore/ccsrc/plugin/device/cpu/kernel/akg_cpu_kernel_build.cc")
 
-list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/parallel_strategy_profiling.cc")
+# list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
+#         "../../../mindspore/ccsrc/plugin/device/ascend/hal/profiler/parallel_strategy_profiling.cc")
 list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
         "../../../mindspore/ccsrc/plugin/device/ascend/kernel/hccl/hcom_matmul_all_reduce.cc")
 list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
@@ -271,11 +273,13 @@ list(REMOVE_ITEM MINDSPORE_ASCEND_SRC_LIST
 
 add_library(_ut_mindspore_obj STATIC ${MINDSPORE_SRC_LIST})
 target_link_libraries(_ut_mindspore_obj PRIVATE mindspore_backend mindspore_core _c_dataengine
-        mindspore_common mindspore_backend_manager mindspore_res_manager)
+        mindspore_common mindspore_ops_kernel_common mindspore_backend_manager mindspore_res_manager
+        mindspore_profiler mindspore_memory_pool)
 
 add_library(_ut_mindspore_ascend_obj STATIC ${MINDSPORE_ASCEND_SRC_LIST})
 target_link_libraries(_ut_mindspore_ascend_obj PRIVATE mindspore_backend mindspore_core
-        _c_dataengine mindspore_common mindspore_backend_manager mindspore_res_manager)
+        _c_dataengine mindspore_common mindspore_ops_kernel_common mindspore_backend_manager mindspore_res_manager
+        mindspore_profiler mindspore_memory_pool)
 
 foreach(number RANGE 1 ${CORE_OBJECT_COUNT})
     list(APPEND CORE_OBJECT_LIST $<TARGET_OBJECTS:core_obj_${number}>)
@@ -287,7 +291,7 @@ include_directories("${CMAKE_BINARY_DIR}/plugin/device/ascend/kernel/aicpu")
 
 add_library(_ut_obj_static STATIC ${UT_SRCS})
 target_link_libraries(_ut_obj_static PRIVATE mindspore_backend mindspore_pyboost mindspore_backend_manager
-                      mindspore_res_manager)
+                      mindspore_res_manager mindspore_profiler mindspore_memory_pool)
 foreach(comp ${ALL_UT_COMPS})
     add_executable(ut_${comp}_tests ${UT_${comp}_SRCS})
 
@@ -305,7 +309,7 @@ foreach(comp ${ALL_UT_COMPS})
     target_link_libraries(ut_${comp}_tests PRIVATE -Wl,--start-group mindspore_frontend mindspore_pynative
             _ut_obj_static -Wl,--end-group)
     target_link_libraries(ut_${comp}_tests PRIVATE mindspore_backend mindspore_core mindspore_ops mindspore_common
-            mindspore_backend_manager mindspore_res_manager)
+            mindspore_backend_manager mindspore_res_manager mindspore_profiler mindspore_memory_pool)
     if(CMAKE_SYSTEM_NAME MATCHES "Linux")
         target_link_libraries(ut_${comp}_tests PRIVATE mindspore::gtest mindspore::gmock mindspore::mockcpp
                 mindspore::event mindspore::event_pthreads mindspore::event_openssl mindspore::ssl mindspore::crypto

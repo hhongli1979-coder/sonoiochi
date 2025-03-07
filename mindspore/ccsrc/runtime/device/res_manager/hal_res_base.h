@@ -132,10 +132,6 @@ class RES_EXPORT HalResBase {
   virtual DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
-                      bool blocking, bool *return_self) {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-  }
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                const Format &format, TypeId type_id, const std::string &device_name,
@@ -206,7 +202,9 @@ class RES_EXPORT HalResBase {
   virtual DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) { return nullptr; }
 
   // Create device event with flag.
-  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) { return nullptr; }
+  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api = true) {
+    return nullptr;
+  }
 
   // Destroy specified device event.
   virtual bool DestroyEvent(const DeviceEventPtr &event);

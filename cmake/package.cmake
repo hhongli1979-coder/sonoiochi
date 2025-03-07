@@ -53,7 +53,8 @@ install(
 
 install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_pynative
-        mindspore_backend_manager mindspore_res_manager mindspore_frontend
+        mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_ops_kernel_common
+        mindspore_profiler mindspore_memory_pool
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -72,7 +73,7 @@ if(ENABLE_D)
         COMPONENT mindspore
     )
     install(
-        TARGETS mindspore_ascend LIBRARY
+        TARGETS mindspore_ascend mindspore_ops_ascend LIBRARY
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
         NAMELINK_SKIP
@@ -211,6 +212,14 @@ if(ENABLE_GPU)
 endif()
 
 if(ENABLE_D)
+    if(EXISTS ${ASCEND_NNAL_ATB_PATH})
+        install(
+                TARGETS mindspore_atb_kernels LIBRARY
+                DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                COMPONENT mindspore
+                NAMELINK_SKIP
+        )
+    endif()
     if(ENABLE_MPI)
         install(
                 TARGETS ascend_collective

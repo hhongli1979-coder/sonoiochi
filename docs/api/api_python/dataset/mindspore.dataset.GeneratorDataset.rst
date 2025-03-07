@@ -10,7 +10,7 @@
 
           - 可随机访问(map-style)数据集：它是一种实现了 `__getitem__()` 和 `__len__()` 方法的数据集对象，记录从索引/键到数据样本的映射。
             例如，使用 `source[idx]` 访问数据集时，可以从磁盘上的文件夹中读取第idx个样本，详情请参阅 `可随机访问数据集样例 <https://www.mindspore.cn/tutorials/zh-CN/master/beginner/dataset.html#可随机访问数据集>`_ 。
-          - 可迭代(iterable-style)数据集：它是一种实现了 `__iter__()` 和 `__next__()` 方法的数据集对象，表示数据样本的可迭代性。这种类型的数据集适用于随机读取成本较高甚至不可能的情况，以及批量大小取决于获取数据的情况。
+          - 可迭代(iterable-style)数据集：它是一种实现了 `__iter__()` 和 `__next__()` 方法的数据集对象，表示数据样本的可迭代性。这种类型的数据集适用于随机读取成本较高甚至不可能的情况，以及适用于批量大小取决于获取数据的情况。
             例如，使用 `iter(source)` 访问数据集时，可以返回从数据库、远程服务器读取的数据流，详情请参阅 `可迭代数据集样例 <https://www.mindspore.cn/tutorials/zh-CN/master/beginner/dataset.html#可迭代数据集>`_ 。
         - **column_names** (Union[str, list[str]]，可选) - 指定数据集生成的列名。默认值： ``None`` ，不指定。用户可以通过此参数或 `schema` 参数指定列名。
         - **column_types** (list[mindspore.dtype]，可选) - 指定生成数据集各个数据列的数据类型。默认值： ``None`` ，不指定。
@@ -58,8 +58,9 @@
 
           1. :class:`mindspore.dataset.utils.LineReader` ：在 `__init__` 函数中，使用该类初始化你的文本文件对象，然后在 `__getitem__` 函数中通过该对象按行号读取文件内容。
 
-        - `source` 参数接收用户自定义的Python函数（PyFuncs），不要将 `mindspore.nn` 和 `mindspore.ops` 目录下或其他的网络计算算子添加\
-          到 `source` 中。
+        - `source` 参数接收用户自定义的Python函数（PyFuncs），通过ds.config.set_multiprocessing_start_method("spawn")方式设置多进程的启动方式为 \
+          `spawn` 模式，且 `python_multiprocessing=True` 和 `num_parallel_workers>1` 时，支持将 `mindspore.nn` 和 `mindspore.ops`\
+          目录下或其他的网络计算算子添加到 `source` 中，否则不支持添加到 `source` 中。
         - 入参 `num_samples` 、 `shuffle` 、 `num_shards` 、 `shard_id` 可用于控制数据集所使用的采样器，其与入参 `sampler` 搭配使用的效果如下。
 
     .. include:: mindspore.dataset.sampler.rst

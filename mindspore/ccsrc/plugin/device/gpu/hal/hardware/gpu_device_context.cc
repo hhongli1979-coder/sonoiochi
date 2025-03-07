@@ -34,7 +34,7 @@
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_somas.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/cuda_common.h"
 #include "plugin/device/gpu/hal/hardware/optimizer.h"
@@ -68,14 +68,14 @@
 #include "backend/common/pass/value_graph_binder.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/res_manager/gpu/device/gpu_pin_mem_pool.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/task/kernel_task.h"
 #include "runtime/device/move_to.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/parallel_context.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "runtime/device/tensor_array.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 
@@ -222,11 +222,6 @@ GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
 }
 void GPUDeviceResManager::ResetMaxMemoryReserved() { gpu_res_manager_->ResetMaxMemoryReserved(); }
 void GPUDeviceResManager::ResetMaxMemoryAllocated() { gpu_res_manager_->ResetMaxMemoryAllocated(); }
-
-void GPUDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
-                                 const std::string &to, bool blocking, bool *return_self) {
-  gpu_res_manager_->MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
-}
 
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   return gpu_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -824,8 +819,8 @@ DeviceEventPtr GPUDeviceResManager::CreateRuntimeEvent(bool enable_blocking, boo
   return gpu_res_manager_->CreateRuntimeEvent(enable_blocking, enable_record_wait);
 }
 
-DeviceEventPtr GPUDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
-  return gpu_res_manager_->CreateEventWithFlag(enable_timing, blocking);
+DeviceEventPtr GPUDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) {
+  return gpu_res_manager_->CreateEventWithFlag(enable_timing, blocking, use_extensional_api);
 }
 
 bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_type,
