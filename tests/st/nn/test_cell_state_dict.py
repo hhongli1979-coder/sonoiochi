@@ -69,11 +69,13 @@ def test_net_state_dict(mode):
     ms.set_context(mode=mode)
     net1 = SimpleNet()
     net0 = ComplexNet(net1)
-    ms.save_checkpoint(net0.state_dict(), "./ms_net0_state_dict.ckpt")
+    ms.save_checkpoint(net0.state_dict(), f"./ms_net0_state_dict{mode}.ckpt")
 
     new_net1 = SimpleNet()
     new_net0 = ComplexNet(new_net1)
-    new_net0.load_state_dict(ms.load_checkpoint("./ms_net0_state_dict.ckpt"))
+    new_net0.load_state_dict(ms.load_checkpoint(f"./ms_net0_state_dict{mode}.ckpt"))
+
+    remove_ckpt(f"./ms_net0_state_dict{mode}.ckpt")
 
     old_names = list(net0.state_dict().keys())
     new_names = list(new_net0.state_dict().keys())
@@ -123,7 +125,7 @@ def test_net_state_dict_hook(mode):
     net.register_state_dict_pre_hook(state_dict_pre_hook)
     net.register_state_dict_post_hook(state_dict_post_hook)
 
-    ms.save_checkpoint(net.state_dict(), "./ms_hooks_model.ckpt")
+    ms.save_checkpoint(net.state_dict(), f"./ms_hooks_model{mode}.ckpt")
 
     assert net.set_label_state_dict_pre_hook == "state_dict pre hook success"
     assert net.set_label_state_dict_pre_hook == "state_dict pre hook success"
@@ -132,22 +134,9 @@ def test_net_state_dict_hook(mode):
     new_net.register_load_state_dict_pre_hook(load_state_dict_pre_hook)
     new_net.register_load_state_dict_post_hook(load_state_dict_post_hook)
 
-    new_net.load_state_dict(ms.load_checkpoint("./ms_hooks_model.ckpt"))
+    new_net.load_state_dict(ms.load_checkpoint(f"./ms_hooks_model{mode}.ckpt"))
+
+    remove_ckpt(f"./ms_hooks_model{mode}.ckpt")
 
     assert new_net.set_label_load_state_dict_pre_hook == "load state_dict pre hook success"
     assert new_net.set_label_load_state_dict_post_hook == "load state_dict post hook success"
-
-
-@arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
-    level_mark='level0',
-    card_mark='onecard',
-    essential_mark='unessential')
-def test_delete_ckpt_files():
-    """
-    Feature: delete gen ckpt files after testing.
-    Description: delete gen ckpt files after testing state_dict function.
-    Expectation: success
-    """
-    remove_ckpt("./ms_net0_state_dict.ckpt")
-    remove_ckpt("./ms_hooks_model.ckpt")

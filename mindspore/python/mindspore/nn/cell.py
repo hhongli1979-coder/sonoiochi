@@ -526,7 +526,9 @@ class Cell(Cell_):
                 tensor = output
             if isinstance(tensor, StubTensor):
                 tensor = tensor.stub_sync()
-        self._buffers[name] = tensor
+        if isinstance(tensor, StubTensor):
+            tensor = tensor.stub_sync()
+        self._buffers[name] = tensor if isinstance(tensor, Buffer) else Buffer(tensor)
         if persistent:
             self._non_persistent_buffers_set.discard(name)
         else:
@@ -653,16 +655,16 @@ class Cell(Cell_):
                     (net_c): NetC(
                         (conv): Conv2d(16, 33, kernel_size=(3, 3), stride=(2, 2))
                     )
-                    (linear): Linear(in_features=100, out_features=200, bias=True)
+                    (dense): Dense(in_features=100, out_features=200, bias=True)
                 )
             )
 
         (The diagram shows an ``nn.Cell`` ``A``. ``A`` has a nested
         sub cell ``net_b``, which itself has two sub cells ``net_c``
-        and ``linear``. ``net_c`` then has a sub cell ``conv``.)
+        and ``dense``. ``net_c`` then has a sub cell ``conv``.)
 
-        To check whether or not we have the ``linear`` sub cell, we
-        would call ``get_sub_cell("net_b.linear")``. To check whether
+        To check whether or not we have the ``dense`` sub cell, we
+        would call ``get_sub_cell("net_b.dense")``. To check whether
         we have the ``conv`` sub cell, we would call
         ``get_sub_cell("net_b.net_c.conv")``.
 
@@ -2943,9 +2945,6 @@ class Cell(Cell_):
         For state dicts without metadata, :attr:`local_metadata` is empty.
         Subclasses can achieve class-specific backward compatible loading using
         the version number at `local_metadata.get("version", None)`.
-        Additionally, :attr:`local_metadata` can also contain the key
-        `assign_to_params_buffers` that indicates whether keys should be
-        assigned their corresponding tensor in the state_dict.
 
         .. note::
             :attr:`state_dict` is not the same object as the input
@@ -2991,7 +2990,6 @@ class Cell(Cell_):
             self._params.items(), persistent_buffers.items()
         )
         local_state = {k: v for k, v in local_name_params if v is not None}
-        assign_to_params_buffers = local_metadata.get("assign_to_params_buffers", False)
 
         for name, param in local_state.items():  # pylint: disable=R1702
             key = prefix + name
@@ -3012,30 +3010,13 @@ class Cell(Cell_):
                         f"the shape in current model is {param.shape}."
                     )
                     continue
-
                 try:
-                    if assign_to_params_buffers:
-                        # Shape checks are already done above
-                        if isinstance(param, Parameter):
-                            if not isinstance(input_param, Parameter):
-                                input_param = Parameter(
-                                    input_param, requires_grad=param.requires_grad
-                                )
-                            else:
-                                input_param.requires_grad = param.requires_grad
-
-                        setattr(self, name, input_param)
-                    else:
-                        param.data_sync(True)
-                        dtype = param.dtype
-                        param.assign_value(input_param)
-                        param.set_dtype(dtype)
+                    param.assign_value(Tensor(input_param.asnumpy(), dtype=param.dtype))
                 except Exception as ex:  # pylint: disable=W0703
-                    action = "copying"
                     error_msgs.append(
-                        f'While {action} the parameter named "{key}", '
-                        f"whose dimensions in the model are {param.size()} and "
-                        f"whose dimensions in the checkpoint are {input_param.size()}, "
+                        f'While copy the parameter named "{key}", '
+                        f"whose shape in the model are {param.shape} and "
+                        f"whose shape in the checkpoint are {input_param.shape}, "
                         f"an exception occurred : {ex.args}."
                     )
             elif strict:
@@ -3070,22 +3051,12 @@ class Cell(Cell_):
         the keys of :attr:`state_dict` must exactly match the keys returned
         by this cell's :meth:`~mindspore.nn.Cell.state_dict` function.
 
-        .. warning::
-            If :attr:`assign` is ``True`` the optimizer must be created after
-            the call to :attr:`load_state_dict`.
-
         Args:
             state_dict (dict): a dict containing parameters and
                 persistent buffers.
             strict (bool, optional): whether to strictly enforce that the keys
                 in :attr:`state_dict` match the keys returned by this cell's
                 :meth:`~mindspore.nn.Cell.state_dict` function. Default: ``True``
-            assign (bool, optional): When ``False``, the properties of the tensors
-                in the current cell are preserved while when ``True``, the
-                properties of the Tensors in the state dict are preserved. The only
-                exception is the ``requires_grad`` field of :class:`~mindspore.Parameter`s
-                for which the value from the cell is preserved.
-                Default: ``False``
 
         Returns:
             ``NamedTuple`` with ``missing_keys`` and ``unexpected_keys`` fields:
@@ -3117,8 +3088,6 @@ class Cell(Cell_):
 
         def load(cell, local_state_dict, prefix=""):
             local_metadata = {} if metadata is None else metadata.get(prefix[:-1], {})
-            if assign:
-                local_metadata["assign_to_params_buffers"] = assign
             cell._load_from_state_dict(
                 local_state_dict, prefix, local_metadata, True, missing_keys, unexpected_keys, error_msgs,
             )
