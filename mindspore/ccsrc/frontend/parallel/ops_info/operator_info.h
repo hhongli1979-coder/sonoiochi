@@ -360,6 +360,22 @@ class OperatorInfo {
   }
   std::vector<TensorInfo> outputs_tensor_info() const { return outputs_tensor_info_; }
   std::vector<TensorInfoBasePtr> outputs_tensor_info_new() const { return outputs_tensor_info_new_; }
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts() const { return in_tensor_layouts_; };
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts() const { return out_tensor_layouts_; };
+  std::vector<TensorLayoutBasePtr> in_tensor_layouts_new() const { return in_tensor_layouts_new_; };
+  std::vector<TensorLayoutBasePtr> out_tensor_layouts_new() const { return out_tensor_layouts_new_; };
+  void set_in_tensor_layouts(const std::vector<std::shared_ptr<TensorLayout>> &tensor_layouts) {
+    in_tensor_layouts_ = tensor_layouts;
+  }
+  void set_out_tensor_layouts(const std::vector<std::shared_ptr<TensorLayout>> &tensor_layouts) {
+    out_tensor_layouts_ = tensor_layouts;
+  }
+  void set_in_tensor_layouts_new(const std::vector<TensorLayoutBasePtr> &tensor_layouts_new) {
+    in_tensor_layouts_new_ = tensor_layouts_new;
+  }
+  void set_out_tensor_layouts_new(const std::vector<TensorLayoutBasePtr> &tensor_layouts_new) {
+    out_tensor_layouts_new_ = tensor_layouts_new;
+  }
   std::vector<std::shared_ptr<StrategyWithCost>> strategy_cost() const { return strategy_cost_; }
   const std::string &name() const { return name_; }
   void set_name(const std::string &name) { name_ = name; }
@@ -409,6 +425,16 @@ class OperatorInfo {
     set_auto_parallel(false);
     return Init(in_strategy, out_strategy);
   }
+  Status InitLayoutStrategy(const std::vector<std::shared_ptr<TensorLayout>> &in_tensor_layouts,
+                            const std::vector<std::shared_ptr<TensorLayout>> &out_tensor_layouts) {
+    set_auto_parallel(false);
+    return Init(nullptr, nullptr, in_tensor_layouts, out_tensor_layouts);
+  }
+  Status InitLayoutStrategyForNewShape(const std::vector<TensorLayoutBasePtr> &in_tensor_layouts,
+                                       const std::vector<TensorLayoutBasePtr> &out_tensor_layouts) {
+    set_auto_parallel(false);
+    return Init(nullptr, nullptr, in_tensor_layouts, out_tensor_layouts);
+  }
   void set_input_value(const std::vector<ValuePtr> &input_value) { input_value_ = input_value; }
   const std::vector<ValuePtr> &input_value() const { return input_value_; }
   void set_outputs_dtype(const TypePtr &dtype) { outputs_dtype_ = dtype; }
@@ -432,6 +458,8 @@ class OperatorInfo {
   void set_strategy(const StrategyPtr &strategy) { strategy_ = strategy; }
   void clear_strategy() { strategy_ = nullptr; }
   void clear_out_strategy() { out_strategy_ = nullptr; }
+  void set_is_new_shape_node(bool is_new_shape_node) { is_new_shape_node_ = is_new_shape_node; }
+  bool is_new_shape_node() { return is_new_shape_node_; }
   void set_config_by_layout(bool is_config_by_layout) { is_config_by_layout_ = is_config_by_layout; }
   bool is_config_by_layout() { return is_config_by_layout_; }
   void set_refkey_parameter_name(std::string p_name) { refkey_parameter_name_ = std::move(p_name); }
@@ -592,6 +620,10 @@ class OperatorInfo {
   std::vector<TensorInfo> outputs_tensor_info_;
   std::vector<TensorInfoBasePtr> inputs_tensor_info_new_;
   std::vector<TensorInfoBasePtr> outputs_tensor_info_new_;
+  std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts_;
+  std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts_;
+  std::vector<TensorLayoutBasePtr> in_tensor_layouts_new_;
+  std::vector<TensorLayoutBasePtr> out_tensor_layouts_new_;
   Shape dev_matrix_shape_;  // if repeated calculation, it contains the repeated_calc_num_
   Shape out_dev_matrix_shape_;
   int64_t repeated_calc_num_ = 1;
@@ -614,6 +646,7 @@ class OperatorInfo {
   bool infer_attrs_completed_ = false;
   bool is_layout_config_ = false;
   bool is_config_by_layout_ = false;
+  bool is_new_shape_node_ = true;
   bool is_dynamic_shape_ = false;
   bool is_dynamic_rank_ = false;
   Shapes strategy_from_layout_;

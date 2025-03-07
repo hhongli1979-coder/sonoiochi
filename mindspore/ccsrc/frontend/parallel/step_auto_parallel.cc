@@ -325,34 +325,64 @@ void CheckStrategyUsedDevices(const OperatorInfoPtr &operator_info) {
 
 void SetLayoutToOperater(const OperatorInfoPtr &operator_info, const mindspore::HashMap<std::string, ValuePtr> attrs) {
   auto cnode = operator_info->cnode();
+  auto is_new_shape_base_node = IsSupportNewShapeBaseNode(cnode);
   std::vector<std::shared_ptr<TensorLayout>> in_tensor_layouts;
   std::vector<std::shared_ptr<TensorLayout>> out_tensor_layouts;
-  if (ExtractUserConfigLayout(attrs, operator_info->inputs_shape(), operator_info->outputs_shape(), &in_tensor_layouts,
-                              &out_tensor_layouts) != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << operator_info->name()
+  std::vector<TensorLayoutBasePtr> in_tensor_layouts_new;
+  std::vector<TensorLayoutBasePtr> out_tensor_layouts_new;
+  if (is_new_shape_base_node) {
+    if (ExtractUserConfigLayoutForNewShape(attrs, operator_info->inputs_shape_new(), operator_info->outputs_shape_new(),
+                                           &in_tensor_layouts_new, &out_tensor_layouts_new) != SUCCESS) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << operator_info->name()
                                        << " extract configured layout failed";
+    }
+    for (size_t i = 0; i < in_tensor_layouts_new.size(); ++i) {
+      auto in_layouts = in_tensor_layouts_new[i]->GetAllElements();
+      in_tensor_layouts.insert(in_tensor_layouts.end(), in_layouts.begin(), in_layouts.end());
+    }
+    for (size_t i = 0; i < out_tensor_layouts_new.size(); ++i) {
+      auto out_layouts = out_tensor_layouts_new[i]->GetAllElements();
+      out_tensor_layouts.insert(out_tensor_layouts.end(), out_layouts.begin(), out_layouts.end());
+    }
+    operator_info->set_is_new_shape_node(true);
+  } else {
+    if (ExtractUserConfigLayout(attrs, operator_info->inputs_shape(), operator_info->outputs_shape(), &in_tensor_layouts,
+                                &out_tensor_layouts) != SUCCESS) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure:operator " << operator_info->name()
+                                        << " extract configured layout failed";
+    }
+    Strategies in_strategy;
+    (void)std::transform(in_tensor_layouts.begin(), in_tensor_layouts.end(), std::back_inserter(in_strategy),
+                        [](const auto &layout) { return layout->get_in_layout_strategy(); });
+    MS_LOG(INFO) << "Converted strategies from in_tensor_layouts: " << in_strategy;
+    StrategyPtr in_strategy_ptr = NewStrategy(0, in_strategy);
+    operator_info->set_strategy(in_strategy_ptr);
+    // Set cost for this configured strategy
+    if (operator_info->SetCostUnderStrategy(in_strategy_ptr) != SUCCESS) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << operator_info->name()
+                                        << " SetCostUnderStrategy failed";
+    }
+    CheckStrategyUsedDevices(operator_info);
+    (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
   }
-  Strategies in_strategy;
-  (void)std::transform(in_tensor_layouts.begin(), in_tensor_layouts.end(), std::back_inserter(in_strategy),
-                       [](const auto &layout) { return layout->get_in_layout_strategy(); });
-  MS_LOG(INFO) << "Converted strategies from in_tensor_layouts: " << in_strategy;
-  StrategyPtr in_strategy_ptr = NewStrategy(0, in_strategy);
-  operator_info->set_strategy(in_strategy_ptr);
-  // Set cost for this configured strategy
-  if (operator_info->SetCostUnderStrategy(in_strategy_ptr) != SUCCESS) {
-    MS_LOG_WITH_NODE(EXCEPTION, cnode) << "Failure: operator " << operator_info->name()
-                                       << " SetCostUnderStrategy failed";
-  }
-  CheckStrategyUsedDevices(operator_info);
   operator_info->set_config_by_layout(true);
-  (void)configured_stra_ops_.emplace(operator_info, in_strategy_ptr);
   if (OutLayoutFound(attrs)) {
-    Strategies out_strategy;
-    (void)std::transform(out_tensor_layouts.begin(), out_tensor_layouts.end(), std::back_inserter(out_strategy),
-                         [](const auto &layout) { return layout->get_out_layout_strategy(); });
-    MS_LOG(INFO) << "Converted strategies from out_tensor_layouts: " << out_strategy;
-    StrategyPtr out_strategy_ptr = NewStrategy(0, out_strategy);
-    operator_info->set_out_strategy(out_strategy_ptr);
+    if (is_new_shape_base_node) {
+      Strategies out_strategy;
+      (void)std::transform(out_tensor_layouts.begin(), out_tensor_layouts.end(), std::back_inserter(out_strategy),
+                          [](const auto &layout) { return layout->get_out_layout_strategy(); });
+      MS_LOG(INFO) << "Converted strategies from out_tensor_layouts: " << out_strategy;
+      StrategyPtr out_strategy_ptr = NewStrategy(0, out_strategy);
+      operator_info->set_out_strategy(out_strategy_ptr);
+    }
+    operator_info->set_out_tensor_layouts(out_tensor_layouts);
+    if (operator_info->is_new_shape_node()) {
+      operator_info->set_out_tensor_layouts_new(out_tensor_layouts_new);
+    }
+  }
+  operator_info->set_in_tensor_layouts(in_tensor_layouts);
+  if (operator_info->is_new_shape_node()) {
+    operator_info->set_in_tensor_layouts_new(in_tensor_layouts_new);
   }
 }
 

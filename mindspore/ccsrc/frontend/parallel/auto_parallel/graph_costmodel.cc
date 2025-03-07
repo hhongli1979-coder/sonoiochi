@@ -108,7 +108,7 @@ void CostGraph::StrategyPropagate(const std::map<OperatorInfoPtr, StrategyPtr, O
   _diff_stra_params.clear();
   // GetNext as a isolate op can not be propagated
   for (auto &op : entire_costgraph->GetOperators()) {
-    if (op->selected_strategy() == nullptr) {
+    if (op->selected_strategy() == nullptr && !op->is_new_shape_node()) {
       MS_LOG(INFO) << "Set default strategy for op: " << op->name();
       op->SetSelectedStrategy(op->strategy_cost()[0]->strategy_ptr, 0);
     }
@@ -198,8 +198,8 @@ void CheckConfiguredPrevEdgeConsistency(const EdgePtr &edge,
 }
 
 bool CheckStandAlone(const OperatorInfoPtr &op1, const OperatorInfoPtr &op2) {
-  if (op1->IsStandAlone() || op2->IsStandAlone()) {
-    MS_LOG(INFO) << "StandAlone in edge " << op1->name() << " - " << op2->name()
+  if (op1->IsStandAlone() || op2->IsStandAlone() || op1->is_new_shape_node() || op2->is_new_shape_node()) {
+    MS_LOG(INFO) << "StandAlone or new shape in edge " << op1->name() << " - " << op2->name()
                  << " doesn't propagate strategy, continue.";
     return true;
   }
@@ -1921,11 +1921,23 @@ Status CostGraph::InitSelectedStrategy() {
     if (op->IsReshape()) {
       continue;
     }
+    Status result_op;
+    if (op->is_config_by_layout()) {
+      if (op->is_new_shape_node()){
+        result_op = op->InitLayoutStrategyForNewShape(op->in_tensor_layouts_new(), op->out_tensor_layouts_new());
+      } else {
+        result_op = op->InitLayoutStrategy(op->in_tensor_layouts(), op->out_tensor_layouts());
+      }
+      if (result_op != SUCCESS) {
+        return result_op;
+      }
+      continue;
+    }
     StrategyPtr out_strategy = nullptr;
     if (op->out_strategy() != nullptr) {
       out_strategy = op->out_strategy();
     }
-    auto result_op = op->InitSelectedStrategy(op->selected_strategy(), out_strategy);
+    result_op = op->InitSelectedStrategy(op->selected_strategy(), out_strategy);
     if (result_op != SUCCESS) {
       return result_op;
     }

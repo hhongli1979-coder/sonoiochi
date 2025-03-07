@@ -2522,11 +2522,14 @@ int64_t OperatorInfo::ComputeOpAndPrevEdgeParameterInvolved() {
 }
 
 Status OperatorInfo::set_is_parameter(const std::vector<bool> &is_parameter) {
-  if (is_parameter.size() != inputs_shape_.size()) {
-    MS_LOG(ERROR) << name_ << ": Is_parameter: " << is_parameter.size()
-                  << " do not have the same number of inputs_shape_: " << inputs_shape_.size();
-    return FAILED;
+  if (inputs_shape_new_.size()==0) {
+    if (is_parameter.size() != inputs_shape_.size() && inputs_shape_new_.size()==0) {
+      MS_LOG(ERROR) << name_ << ": Is_parameter: " << is_parameter.size()
+                    << " do not have the same number of inputs_shape_: " << inputs_shape_.size();
+      return FAILED;
+    }
   }
+
   is_parameter_ = is_parameter;
   operator_cost()->set_is_parameter(is_parameter);
   return SUCCESS;
@@ -2759,10 +2762,12 @@ double OperatorInfo::GetOutputsTotalSize() {
 }
 
 Status OperatorInfo::set_outputs_type(const std::vector<TypePtr> &outputs_type) {
-  if (outputs_type.size() != outputs_shape_.size()) {
-    MS_LOG(ERROR) << name_ << ": Outputs type: " << outputs_type.size()
-                  << " do not have the same number of outputs shape: " << outputs_shape_.size();
-    return FAILED;
+  if (outputs_shape_new_.size() == 0){
+    if (outputs_type.size() != outputs_shape_.size()) {
+      MS_LOG(ERROR) << name_ << ": Outputs type: " << outputs_type.size()
+                    << " do not have the same number of outputs shape: " << outputs_shape_.size();
+      return FAILED;
+    }
   }
   outputs_type_ = outputs_type;
   return SUCCESS;
