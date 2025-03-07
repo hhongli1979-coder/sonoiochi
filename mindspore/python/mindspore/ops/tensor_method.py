@@ -366,7 +366,7 @@ from mindspore.ops.auto_generate import acos_ext, acosh_ext, asin_ext, asinh_ext
 # 155
 from mindspore.ops.function.math_func import median
 
-# 156
+# 156 renorm
 
 # 157
 from mindspore.ops.auto_generate import xlogy_op
@@ -1491,6 +1491,12 @@ def tensor_median(input):
 def tensor_median_dim(input, dim=-1, keepdim=False):
     return median(input, dim, keepdim)
 
+# 156 renorm
+def tensor_renorm(input, p, dim, maxnorm):
+    return F.renorm(input, p, dim, maxnorm)
+
+def deprecated_tensor_renorm(input, p, axis, maxnorm):
+    return F.renorm(input, p, axis, maxnorm)
 
 # 156
 def tensor_logaddexp2(input, other):
