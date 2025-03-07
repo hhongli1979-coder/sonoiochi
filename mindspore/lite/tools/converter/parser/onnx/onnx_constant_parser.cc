@@ -104,6 +104,7 @@ PrimitiveCPtr OnnxConstantParser::Parse(const onnx::GraphProto &onnx_graph, cons
   return prim;
 }
 
+
 OnnxNodeRegistrar g_onnxConstantParser("Constant", new OnnxConstantParser());
 }  // namespace lite
 }  // namespace mindspore
