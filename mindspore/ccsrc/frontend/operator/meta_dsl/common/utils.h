@@ -174,24 +174,21 @@ std::shared_ptr<T> CreateInstanceForMetaImpl() {
 }
 
 // Definition of MetaImpl subclass.
-#define _DEFINE_FUNCTION_OP(name, check_func, bprop_func) \
-  class name##MetaImpl : public MetaImpl {                \
-   public:                                                \
-    explicit name##MetaImpl() : MetaImpl(#name) {         \
-      set_check_func(check_func);                         \
-      set_bprop_func(bprop_func);                         \
-    }                                                     \
-    ~name##MetaImpl() override = default;                 \
-    MS_DECLARE_PARENT(name##MetaImpl, MetaImpl)           \
-    void GenerateFunction() override;                     \
-  };                                                      \
+#define _DEFINE_FUNCTION_OP(name, check_func)                                   \
+  class name##MetaImpl : public MetaImpl {                                      \
+   public:                                                                      \
+    explicit name##MetaImpl() : MetaImpl(#name) { set_check_func(check_func); } \
+    ~name##MetaImpl() override = default;                                       \
+    MS_DECLARE_PARENT(name##MetaImpl, MetaImpl)                                 \
+    void GenerateFunction() override;                                           \
+  };                                                                            \
   static const MetaImplRegHelper meta_impl_helper_##name(#name, CreateInstanceForMetaImpl<name##MetaImpl>);
 
 // DEFINE_FUNCTION_OP(op_name) -> _DEFINE_FUNCTION_OP_1
 // #define _DEFINE_FUNCTION_OP_1(name) _DEFINE_FUNCTION_OP(name, nullptr, nullptr)
 
 // DEFINE_FUNCTION_OP(op_name, check_func) -> _DEFINE_FUNCTION_OP_2
-#define _DEFINE_FUNCTION_OP_2(name, check_func) _DEFINE_FUNCTION_OP(name, check_func, nullptr)
+// #define _DEFINE_FUNCTION_OP_2(name, check_func) _DEFINE_FUNCTION_OP(name, check_func, nullptr)
 
 // DEFINE_FUNCTION_OP(op_name, check_func, bprop) -> _DEFINE_FUNCTION_OP_3
 /*
@@ -204,7 +201,7 @@ std::shared_ptr<T> CreateInstanceForMetaImpl() {
 
 // Define REGISTER_FUNCTION_OP api.
 // #define REGISTER_FUNCTION_OP(...) _DEFINE_FUNCTION_OP_2(__VA_ARGS__)
-#define REGISTER_FUNCTION_OP(name, check_func) _DEFINE_FUNCTION_OP(name, check_func, nullptr)
+#define REGISTER_FUNCTION_OP(name, check_func) _DEFINE_FUNCTION_OP(name, check_func)
 
 #define BeginFunction(name, ...)            \
   void name##MetaImpl::GenerateFunction() { \
