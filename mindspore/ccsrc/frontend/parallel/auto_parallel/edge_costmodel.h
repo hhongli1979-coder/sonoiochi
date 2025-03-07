@@ -35,8 +35,20 @@ namespace parallel {
 using CostPtrKey = std::pair<StrategyPtr, StrategyPtr>;
 using EdgePtr = std::shared_ptr<mindspore::parallel::Edge>;
 
+// struct OpsPtrCompare {
+//   bool operator()(const OperatorInfoPtr &a, const OperatorInfoPtr &b) const { return a->name().compare(b->name()) < 0; }
+// };
+
+
 struct OpsPtrCompare {
-  bool operator()(const OperatorInfoPtr &a, const OperatorInfoPtr &b) const { return a->name().compare(b->name()) < 0; }
+  bool operator()(const OperatorInfoPtr &a, const OperatorInfoPtr &b) const {
+    const auto& sp_p_a = a->get_sp_priority();
+    const auto& sp_p_b = b->get_sp_priority();
+    if(sp_p_a == sp_p_b){
+      return a->get_topo_index() > b->get_topo_index(); 
+    }
+    return sp_p_a > sp_p_b;
+  };
 };
 
 class Edge {

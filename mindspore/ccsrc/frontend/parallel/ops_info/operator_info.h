@@ -397,6 +397,10 @@ class OperatorInfo {
 
   void set_swc_index(int64_t swc, int64_t depth);
   int64_t swc_index() const { return swc_index_; }
+  void set_topo_index(int64_t index) {topo_index_ = index; }
+  int64_t get_topo_index() {return topo_index_; }
+  void set_sp_priority(int64_t priority) {sp_priority_ = priority; }
+  int64_t get_sp_priority() {return sp_priority_; }
   // Approximate the list of available strategies
   void ApproximateStrategies();
   // Make the list of available strategies exact and re-init the related edges incident to this operator
@@ -666,6 +670,8 @@ class OperatorInfo {
   OperatorCostPtr operator_cost_;
   std::vector<TypePtr> outputs_type_;
   int64_t swc_index_ = -1;
+  int64_t topo_index_ = -1;
+  int64_t sp_priority_ = -1;
   Status GetLayoutConfig();
   Status GetRepeatedNumInDevMatrixRight();
   Status CheckLayoutConfigBase();
