@@ -1355,6 +1355,15 @@ std::string GetDisOpName(const std::string &prim_name) {
   return op_name + "Info";
 }
 
+std::string GetDisOpNameWithoutInfo(const std::string &prim_name) {
+  std::string op_name = prim_name;
+  if (!prim_name.empty() && (prim_name[0] == '_')) {
+    op_name = prim_name.substr(1);
+  }
+  return op_name;
+}
+
+
 OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveAttrs &attrs,
                                        const std::vector<Shapes> &shape_list) {
   if (shape_list.size() != 2) {
@@ -1374,6 +1383,14 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
   }
   std::string origin_name = op_info->name();
   op_info->set_name(origin_name + std::to_string(TOTAL_OPS));
+  op_info->set_topo_index(TOTAL_OPS);
+  auto sp_priority_it = sp_priority_map.find(GetDisOpNameWithoutInfo(name));
+  int64_t sp_priority = 0;
+  if(sp_priority_it != sp_priority_map.end()){
+    MS_LOG(INFO) << "Op " << origin_name << " set sp priority";
+    sp_priority = sp_priority_it->second;
+  }
+  op_info->set_sp_priority(sp_priority);
   MS_LOG(INFO) << "Successfully created operator " << origin_name;
   ++TOTAL_OPS;
   return op_info;

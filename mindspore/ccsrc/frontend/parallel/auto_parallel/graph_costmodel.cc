@@ -21,6 +21,8 @@
 #include <vector>
 #include <queue>
 #include <set>
+#include <unordered_set>
+
 
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
 #include "frontend/parallel/ops_info/reshape_info.h"
@@ -100,9 +102,36 @@ void CostGraph::StrategyPropagate(const std::map<OperatorInfoPtr, StrategyPtr, O
   for (auto &op : ops_) {
     visited[op] = false;
   }
-  for (auto &op_stra : ops_stras) {
-    BFS(op_stra.first, op_stra.second, ops_stras, &visited);
-  }
+
+  std::map<OperatorInfoPtr, int64_t, OpsPtrCompare> ops_with_candidates;
+  // for (auto &op_stra : ops_stras) {
+  //   MS_LOG(INFO) << "BFS Op, name: " << op_stra.first->name();
+  //   BFS(op_stra.first, op_stra.second, ops_stras, &visited, ops_with_candidates, 0, true);
+  // }
+
+  BFS(ops_stras, &visited);
+
+
+
+  // int64_t BFS_round = 1;
+  // if(!ops_with_candidates.empty()){
+  //   MS_LOG(INFO) << "Ops with candidates not empty!";
+  //   for(auto &op_depth:ops_with_candidates){
+  //     const OperatorInfoPtr &op_with_cands = op_depth.first;
+  //     int64_t saved_depth = op_depth.second;
+  //     StrategyPtr selected_strategy = op_with_cands->GetStrategyByVisitedEdges();
+  //     // //Candidate won't propogate to candidate
+  //     // ops_stras[op_with_cands] = selected_strategy
+  //     if (visited.at(op_with_cands)) {
+  //       continue;
+  //     }
+  //     MS_LOG(INFO) << "BFS Op with candidates, name: " << op_with_cands->name() <<" depth: " << saved_depth
+  //     << " selected strategy: " << selected_strategy->ToString();
+  //     BFS(op_with_cands, selected_strategy, ops_stras, &visited, ops_with_candidates, saved_depth, false);
+  //   }
+  //   // BFS_round ++;
+  // }
+
 
   ProcessDiffStraParams(ops_stras);
   _diff_stra_params.clear();
@@ -278,7 +307,8 @@ void BFSPreNode(
 void BFSNextNode(
   const std::shared_ptr<Edge> &edge, std::map<OperatorInfoPtr, bool> *visited, int64_t curr_depth,
   const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops, const OperatorInfoPtr &curr_op,
-  std::queue<std::pair<std::pair<OperatorInfoPtr, std::pair<StrategyPtr, int64_t>>, int64_t>> *next_level) {
+  std::queue<std::pair<std::pair<OperatorInfoPtr, std::pair<StrategyPtr, int64_t>>, int64_t>> *next_level,
+  std::map<OperatorInfoPtr, int64_t, OpsPtrCompare> &waitting_list) {
   MS_EXCEPTION_IF_NULL(edge);
   MS_EXCEPTION_IF_NULL(visited);
   MS_EXCEPTION_IF_NULL(curr_op);
@@ -333,11 +363,31 @@ void BFSNextNode(
     return;
   }
 
+  MS_LOG(INFO) << "BFSNextNode: cur op: " << curr_op->name() << " next_op: " << next_op->name();  
+
   StrategyPtr next_op_stra;
   if (curr_op->out_strategy() != nullptr) {
     next_op_stra = edge->GetNextOpStrategyByOutStrategy(curr_op->out_strategy());
   } else {
-    next_op_stra = edge->GetNextOpStrategyByPrevOpStrategyWithMiniComm(curr_op->selected_strategy());
+    if (next_op->IsBroadcast()){
+      MS_LOG(INFO) << "BFSNextNode next_op is broadcast op! cur:" << curr_op->name() << " next: " << next_op->name() << " cnode name: " << next_op->cnode()->fullname_with_scope();
+      bool exist_candidate_strategy = false;
+      next_op->AddVisitedEdge(edge);
+      next_op_stra = edge->GetNextOpStrategyByCurBroadcast(curr_op->selected_strategy(), waitting_list, curr_depth, exist_candidate_strategy);
+      if(exist_candidate_strategy){
+        MS_LOG(INFO) << "BFSNextNode next_op is broadcast op! exist candidate strategy";
+        // Do nothing when next_op has candidate strategies
+        return;
+      }
+      MS_LOG(INFO) << "Get selected next op strategy: " << next_op_stra->ToString();
+      // Erase next_op from ops with candidate list when next_op has selected strategy.
+      // ops_with_candidates.erase(next_op);
+      // MS_LOG(INFO) << "ops_with_candidates size: " << ops_with_candidates.size();
+      next_op->ClearVisitedEdges();
+      MS_LOG(INFO) << "next_op->ClearVisitedEdges() finish";
+    }else{
+      next_op_stra = edge->GetNextOpStrategyByPrevOpStrategyWithMiniComm(curr_op->selected_strategy());
+    }
     if (next_op_stra == nullptr) {
       MS_LOG(INFO) << "The strategy is: " << curr_op->selected_strategy()->ToString();
       MS_LOG(EXCEPTION) << next_op->name() << "'s strategy is null in the edge: " << edge->edge_name();
@@ -353,25 +403,57 @@ void BFSNextNode(
   return;
 }
 
-void CostGraph::BFS(const OperatorInfoPtr &op, const StrategyPtr &op_stra,
-                    const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops,
+void CostGraph::BFS(const std::map<OperatorInfoPtr, StrategyPtr, OpsPtrCompare> &configured_ops,
                     std::map<OperatorInfoPtr, bool> *visited) const {
   std::queue<std::pair<std::pair<OperatorInfoPtr, std::pair<StrategyPtr, int64_t>>, int64_t>> next_level;
-  (void)next_level.emplace(std::make_pair(op, std::make_pair(op_stra, -1)), 0);
-  op->SetSelectedStrategy(op_stra, 0);
-  while (!next_level.empty()) {
+  for (auto &op_stra : configured_ops) {
+    const auto& op = op_stra.first;
+    MS_LOG(INFO) << "Add configured Op, name: " << op->name();
+    // BFS(op_stra.first, op_stra.second, ops_stras, &visited, ops_with_candidates, 0, true);
+    // (void)next_level.emplace(std::make_pair(op, std::make_pair(op_stra, -1)), start_depth);
+    // op->SetSelectedStrategy(op_stra, start_depth);
+    (void)next_level.emplace(std::make_pair(op, std::make_pair(op_stra.second, -1)), 0);
+    op->SetSelectedStrategy(op_stra.second, 0);
+  }
+
+  std::map<OperatorInfoPtr, int64_t, OpsPtrCompare> waitting_list;
+
+  // (void)next_level.emplace(std::make_pair(op, std::make_pair(op_stra, -1)), start_depth);
+  // op->SetSelectedStrategy(op_stra, start_depth);
+
+  while (!next_level.empty()){
     auto curr_op = next_level.front().first.first;
     auto configured_stra = next_level.front().first.second.first;
     auto curr_depth = next_level.front().second;
     visited->at(curr_op) = true;
     MS_LOG(INFO) << "curr_depth: " << curr_depth << " curr_op: " << curr_op->name();
     for (auto &edge : curr_op->succ_edges()) {
-      BFSNextNode(edge, visited, curr_depth, configured_ops, curr_op, &next_level);
+      BFSNextNode(edge, visited, curr_depth, configured_ops, curr_op, &next_level, waitting_list);
     }
     for (auto &edge : curr_op->prev_edges()) {
       BFSPreNode(edge, visited, curr_depth, configured_ops, curr_op, &next_level);
     }
     next_level.pop();
+
+    if (next_level.empty() && !waitting_list.empty()){
+      MS_LOG(INFO) << "waitting_list not empty!";
+
+      auto it = waitting_list.begin();
+
+      const OperatorInfoPtr &op_with_cands = it->first;
+      int64_t saved_depth = 0;
+      StrategyPtr selected_strategy = op_with_cands->GetStrategyByVisitedEdges();
+      //Candidate won't propogate to candidate
+      // ops_stras[op_with_cands] = selected_strategy
+      if (visited->at(op_with_cands)) {
+        continue;
+      }
+      MS_LOG(INFO) << "waitting_list to next_level, name: " << op_with_cands->name() <<" depth: " << saved_depth \
+      << " selected strategy: " << selected_strategy->ToString();
+      op_with_cands->SetSelectedStrategy(selected_strategy, saved_depth);
+      next_level.emplace(std::make_pair(op_with_cands, std::make_pair(selected_strategy, -1)), saved_depth);
+      waitting_list.erase(it);
+    }
   }
 }
 
