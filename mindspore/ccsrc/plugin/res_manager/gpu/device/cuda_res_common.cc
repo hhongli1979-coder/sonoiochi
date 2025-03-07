@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/cuda_impl/cuda_ops/cuda_common.h"
+#include "plugin/res_manager/gpu/device/cuda_res_common.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
