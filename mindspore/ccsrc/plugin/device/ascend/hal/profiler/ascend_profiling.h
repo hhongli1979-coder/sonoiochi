@@ -106,6 +106,10 @@ class AscendProfiler : public Profiler {
   int MstxRangeStart(const std::string &message, void *stream = nullptr) override;
   void MstxRangeEnd(int range_id) override;
 
+  void MstxMarkForFrontenedStage(const std::string &message, void *stream = nullptr) override;
+  int MstxRangeStartForFrontenedStage(const std::string &message, void *stream = nullptr) override;
+  void MstxRangeEndForFrontenedStage(int range_id) override;
+
  protected:
   void SaveProfileData() override { return; }
   void ClearInst() override {
