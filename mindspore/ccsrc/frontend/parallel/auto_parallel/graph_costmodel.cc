@@ -1921,11 +1921,19 @@ Status CostGraph::InitSelectedStrategy() {
     if (op->IsReshape()) {
       continue;
     }
+    Status result_op;
+    if (op->is_config_by_layout()) {
+      result_op = op->InitLayoutStrategy(op->in_tensor_layouts(), op->out_tensor_layouts());
+      if (result_op != SUCCESS) {
+        return result_op;
+      }
+      continue;
+    }
     StrategyPtr out_strategy = nullptr;
     if (op->out_strategy() != nullptr) {
       out_strategy = op->out_strategy();
     }
-    auto result_op = op->InitSelectedStrategy(op->selected_strategy(), out_strategy);
+    result_op = op->InitSelectedStrategy(op->selected_strategy(), out_strategy);
     if (result_op != SUCCESS) {
       return result_op;
     }
