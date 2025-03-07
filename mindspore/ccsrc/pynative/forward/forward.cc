@@ -320,7 +320,7 @@ bool GetMixprecisionTypeFromStrategy(const PyboostOpRunInfoPtr &op_run_info) {
   if (op_cast_strategy_info.strategy == amp::AutoPromote) {
     op_run_info->mix_type = kAutoPromote;
   }
- op_run_info->mix_precision_type = op_cast_strategy_info.dtype;
+  op_run_info->mix_precision_type = op_cast_strategy_info.dtype;
   return true;
 }
 
