@@ -450,6 +450,53 @@ class ForHalfUnrollLess : public MetaFuncGraph {
   FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
   friend bool operator==(const ForHalfUnrollLess &lhs, const ForHalfUnrollLess &rhs) { return lhs.name_ == rhs.name_; }
 };
+
+class AccumulateDout : public MetaFuncGraph {
+ public:
+  explicit AccumulateDout(const std::string &name) : MetaFuncGraph(name) {}
+  ~AccumulateDout() override = default;
+  MS_DECLARE_PARENT(AccumulateDout, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
+  friend bool operator==(const AccumulateDout &lhs, const AccumulateDout &rhs) { return lhs.name_ == rhs.name_; }
+
+ private:
+  void CheckAccumulateDoutInputAbstract(const AbstractBasePtrList &args_abs_list);
+  bool IsAddDout();
+  bool IsBuildSwitchNode();
+  FuncGraphPtr BuildAddOutputFG(const std::string &name);
+  FuncGraphPtr BuildAccumulateInplaceOutputFG(const std::string &name);
+  FuncGraphPtr BuildSelectOutputFG(const std::string &name);
+  std::map<std::string, int64_t> types_;
+};
+
+class GenerateMask : public MetaFuncGraph {
+ public:
+  explicit GenerateMask(const std::string &name) : MetaFuncGraph(name) {}
+  ~GenerateMask() override = default;
+  MS_DECLARE_PARENT(GenerateMask, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
+  friend bool operator==(const GenerateMask &lhs, const GenerateMask &rhs) { return lhs.name_ == rhs.name_; }
+};
+
+class GenerateBpropOutTuple : public MetaFuncGraph {
+ public:
+  explicit GenerateBpropOutTuple(const std::string &name) : MetaFuncGraph(name) {}
+  ~GenerateBpropOutTuple() override = default;
+  MS_DECLARE_PARENT(GenerateBpropOutTuple, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
+  friend bool operator==(const GenerateBpropOutTuple &lhs, const GenerateBpropOutTuple &rhs) {
+    return lhs.name_ == rhs.name_;
+  }
+};
+
+class GetRealBpropOut : public MetaFuncGraph {
+ public:
+  explicit GetRealBpropOut(const std::string &name) : MetaFuncGraph(name) {}
+  ~GetRealBpropOut() override = default;
+  MS_DECLARE_PARENT(GetRealBpropOut, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
+  friend bool operator==(const GetRealBpropOut &lhs, const GetRealBpropOut &rhs) { return lhs.name_ == rhs.name_; }
+};
 }  // namespace prim
 }  // namespace mindspore
 
