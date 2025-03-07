@@ -2412,6 +2412,55 @@ bool OperatorInfo::IsTmpIdentity() const {
   return false;
 }
 
+bool OperatorInfo::IsBroadcast() const {
+  MS_LOG(INFO) << "OperatorInfo::IsBroadCast inputs_shape_.size(): " << inputs_shape_.size();
+  if(inputs_shape_.size() != 2){
+    return false;
+  }
+  MS_LOG(INFO) << "OperatorInfo::IsBroadCast inputs[0]: " << inputs_shape_[0] << "inputs[1]: " << inputs_shape_[1];
+  return inputs_shape_[0] != inputs_shape_[1];
+}
+
+bool OperatorInfo::AllInputsVisited() const  {
+  MS_LOG(INFO) << "op: " << this->name() << " visited_edges_.size(): " << visited_edges_.size() << " inputs_shape_.size(): " << inputs_shape_.size();
+  return visited_edges_.size() == inputs_shape_.size();
+}
+
+StrategyPtr OperatorInfo::GetStrategyByVisitedEdges() {
+  MS_LOG(INFO) << "op: " << this->name() << " GetStrategyByVisitedEdges";
+  std::vector<std::pair<StrategyPtr, std::pair<double, double>>> cur_op_stras;
+    for(auto &swc:strategy_cost_){
+      auto cur_op_stra = swc->strategy_ptr;
+      MS_LOG(INFO) << "cur_op_stra: " << cur_op_stra->ToString();
+      double communication_cost_sum = 0.0;
+      double computation_cost_sum = 0.0;
+      bool strategy_valid = true;
+      for(auto &visited_edge:visited_edges_){
+        auto visited_op_stra = visited_edge->prev_operator()->selected_strategy();
+        auto cost_list = visited_edge->GetCostList(visited_op_stra, cur_op_stra);
+        MS_LOG(INFO) << "visited_op: " << visited_edge->prev_operator()->name() << " strategy: " << visited_op_stra->ToString();
+        if(cost_list.size() == 0){
+          MS_LOG(INFO) << "cost_list empty!";
+          strategy_valid = false;
+          break;
+        }
+        MS_LOG(INFO) << "communication cost: " << cost_list[0]->communication_cost_ << ", computation cost:" << cost_list[0]->computation_cost_;
+        communication_cost_sum += cost_list[0]->communication_cost_;
+        computation_cost_sum += cost_list[0]->computation_cost_;
+      }
+      if(!strategy_valid){
+        MS_LOG(INFO) << "strategy invalid!";
+        continue;
+      }
+      MS_LOG(INFO) << "communication cost sum: " << communication_cost_sum << ", computation cost:" << computation_cost_sum;
+      cur_op_stras.emplace_back(cur_op_stra, std::make_pair(communication_cost_sum, computation_cost_sum));
+    }
+    auto min_cur_op_stra = std::min_element(cur_op_stras.begin(), cur_op_stras.end(), CompareStrategy);
+    MS_LOG(INFO) << "Return cur strategy selected by visited edges: " << min_cur_op_stra->first->ToString();
+    return min_cur_op_stra->first;
+}
+
+
 // Keep at most (1.0 / epsilon) number of available strategies for each operator.
 void OperatorInfo::ApproximateStrategies() {
   auto enable_approxi = CostModelContext::GetInstance()->dp_algo_enable_approxi();

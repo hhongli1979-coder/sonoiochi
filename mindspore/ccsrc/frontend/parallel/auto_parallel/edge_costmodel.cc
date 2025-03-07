@@ -462,6 +462,54 @@ StrategyPtr Edge::GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPt
   return min_next_op_stra->first;
 }
 
+
+StrategyPtr Edge::GetNextOpStrategyByCurBroadcast(const StrategyPtr &cur_op_stra, std::map<OperatorInfoPtr, int64_t, OpsPtrCompare> &ops_with_candidates, int64_t curr_depth, bool
+&exist_candidates){
+  // OperatorInfoPtr next_op = next_op_;
+  auto next_op = next_op_;
+  const auto &swc_list = next_op->GetStrategyCost();
+  std::vector<std::shared_ptr<Edge>> &next_op_visited_edges = next_op->get_visited_edges();
+  // next_op_visited_edges.emplace_back(std::shared_ptr<Edge>(this));
+  if(next_op_visited_edges.size() == 1){
+    // first visit
+    MS_LOG(INFO) << "next_op_visited_edges size 1 first visit";
+    // Only one strategy
+    if(swc_list.size() == 1){
+      MS_LOG(INFO) << "swc_list only one swc";
+      return swc_list[0]->strategy_ptr;
+    }
+    exist_candidates = true;
+    ops_with_candidates[next_op] = curr_depth;
+    return nullptr;
+  }
+
+  if (next_op->AllInputsVisited()){
+    MS_LOG(INFO) << "next_op AllInputsVisited";
+    // Delete next_op from the ops_with_candidates list
+    auto it = ops_with_candidates.find(next_op);
+    if(it != ops_with_candidates.end()){
+      MS_LOG(INFO) << "Delete next_op: " << next_op->name() << " from ops_with_candidates.";
+      ops_with_candidates.erase(it);
+    }
+    MS_LOG(INFO) << "ops_with_candidates size: " << ops_with_candidates.size();
+    
+    return next_op->GetStrategyByVisitedEdges();
+  }
+  //There is input of next_op not visited.
+  exist_candidates = true;
+  ops_with_candidates[next_op] = curr_depth;
+  return nullptr;
+}
+
+
+bool CompareStrategy(std::pair<StrategyPtr, std::pair<double, double>> &a, std::pair<StrategyPtr, std::pair<double, double>> &b){
+  if (std::abs(a.second.first - b.second.first) < EPS) {
+     return a.second.second < b.second.second;
+  }
+  return a.second.first < b.second.first;
+}
+
+
 StrategyPtr Edge::GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPtr &next_op_stra) {
   std::vector<std::pair<StrategyPtr, double>> prev_op_stras;
   // First, try to find the strategy with zero communication cost.

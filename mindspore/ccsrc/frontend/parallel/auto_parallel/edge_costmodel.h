@@ -35,9 +35,18 @@ namespace parallel {
 using CostPtrKey = std::pair<StrategyPtr, StrategyPtr>;
 using EdgePtr = std::shared_ptr<mindspore::parallel::Edge>;
 
+// struct OpsPtrCompare {
+//   bool operator()(const OperatorInfoPtr &a, const OperatorInfoPtr &b) const { return a->name().compare(b->name()) < 0; }
+// };
+
 struct OpsPtrCompare {
-  bool operator()(const OperatorInfoPtr &a, const OperatorInfoPtr &b) const { return a->name().compare(b->name()) < 0; }
+  bool operator()(const OperatorInfoPtr &a, const OperatorInfoPtr &b) const { return a->get_topo_index() > b->get_topo_index(); }
 };
+
+
+
+bool CompareStrategy(std::pair<StrategyPtr, std::pair<double, double>> &a, std::pair<StrategyPtr, std::pair<double, double>> &b);
+
 
 class Edge {
   // An 'Edge' connects two Operators in the CostGraph.
@@ -90,6 +99,8 @@ class Edge {
   StrategyPtr GetNextOpStrategyByOutStrategy(const StrategyPtr &out_strategy);
   StrategyPtr GetNextOpStrategyByPrevOpStrategyWithMiniComm(const StrategyPtr &prev_op_stra);
   StrategyPtr GetPrevOpStrategyByNextOpStrategyWithMiniComm(const StrategyPtr &next_op_stra);
+  StrategyPtr GetNextOpStrategyByCurBroadcast(const StrategyPtr &cur_op_stra, std::map<OperatorInfoPtr, int64_t, OpsPtrCompare> &ops_with_candidates, int64_t curr_depth, bool
+&exist_candidates);
   int64_t GetReshapeSWCIndexByNextOpStrategy(const StrategyPtr &next_op_stra);
   int64_t GetReshapeSWCIndexByPrevOpStrategy(const StrategyPtr &prev_op_stra);
   StrategyPtr GetPrevOpStrategyByReshapeSWCIndex(int64_t swc_index);

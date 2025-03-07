@@ -1374,6 +1374,7 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
   }
   std::string origin_name = op_info->name();
   op_info->set_name(origin_name + std::to_string(TOTAL_OPS));
+  op_info->set_topo_index(TOTAL_OPS);
   MS_LOG(INFO) << "Successfully created operator " << origin_name;
   ++TOTAL_OPS;
   return op_info;
