@@ -29,6 +29,8 @@
 #include "plugin/device/ascend/hal/profiler/mstx/mstx_symbol.h"
 
 const char MSTX_DOMAIN_COMMUNICATION[] = "communication";
+const char MSTX_DOMAIN_DEFAULT[] = "default";
+const char MSTX_GETNEXT[] = "GetNext";
 
 namespace mindspore {
 namespace profiler {
@@ -128,6 +130,24 @@ mstxDomainHandle_t GetDomainByName(const std::string &domainName);
 
 // Match MSRX_START to use.
 #define MSTX_END(rangeId, domainName)                                               \
+  do {                                                                              \
+    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {           \
+      auto domianHandle = mindspore::profiler::ascend::GetDomainByName(domainName); \
+      mindspore::profiler::ascend::MstxMgr::RangeEndImpl(rangeId, domianHandle);    \
+    }                                                                               \
+  } while (0);
+
+#define MSTX_START_NOT_COMM(rangeId, message, stream, domainName)                                   \
+  do {                                                                                              \
+    if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {                           \
+      rangeId = mindspore::profiler::ascend::MstxMgr::GetInstance().GetRangeId();                   \
+      auto domainHandle = mindspore::profiler::ascend::GetDomainByName(domainName);                 \
+      mindspore::profiler::ascend::MstxMgr::RangeStartImpl(message, stream, rangeId, domainHandle); \
+    }                                                                                               \
+  } while (0);
+
+// Match MSTX_START_NOT_COMM to use.
+#define MSTX_END_NOT_COMM(rangeId, domainName)                                      \
   do {                                                                              \
     if (mindspore::profiler::ascend::MstxMgr::GetInstance().IsEnable()) {           \
       auto domianHandle = mindspore::profiler::ascend::GetDomainByName(domainName); \
