@@ -29,7 +29,11 @@ from mindspore.train.serialization import save_checkpoint, _save_graph, _wait_as
 from mindspore.parallel._cell_wrapper import destroy_allgather_cell
 from mindspore.parallel._recovery_context import _set_recovery_context, _get_recovery_context
 from mindspore.parallel._utils import _get_device_num
+<<<<<<< HEAD
 from mindspore.communication.management import get_rank, get_group_size
+=======
+from mindspore.communication.management import get_rank
+>>>>>>> d06e443c423 (remove_redudancy)
 from mindspore.train._utils import get_parameter_redundancy, remove_param_redundancy, _get_pp_size_from_redundancy_map
 from mindspore.train.callback._callback import Callback, set_cur_net
 from mindspore.common.tensor import Tensor
