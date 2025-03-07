@@ -18,7 +18,7 @@
 #include <set>
 #include <string>
 #include "include/common/debug/common.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
 #include "backend/ge_backend/graph_ir/aoe_util.h"
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
@@ -87,12 +87,9 @@ void AoeUtil::Initialize() {
     aoe_set_tuning_graph_ = DlsymFuncObj(AoeSetTuningGraph, plugin_handle_);
     aoe_tuning_graph_ = DlsymFuncObj(AoeTuningGraph, plugin_handle_);
     aoe_destroy_session_ = DlsymFuncObj(AoeDestroySession, plugin_handle_);
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    std::string aoe_job_type = device_context->GetAoeJobType();
+    auto op_tuning_conf = device::ascend::OpTuningConf::GetInstance();
+    MS_EXCEPTION_IF_NULL(op_tuning_conf);
+    std::string aoe_job_type = op_tuning_conf->aoe_job_type();
     std::map<::ge::AscendString, ::ge::AscendString> globalOptions = {
       {AoeOptions::JOB_TYPE, ::ge::AscendString(aoe_job_type.c_str())}};
     const AoeStatus status = aoe_initialize_(globalOptions);

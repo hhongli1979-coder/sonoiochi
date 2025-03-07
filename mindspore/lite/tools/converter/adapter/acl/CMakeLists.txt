@@ -21,6 +21,8 @@ add_subdirectory(${TOP_DIR}/mindspore/ccsrc/plugin/res_manager/ascend/op_adapter
 add_subdirectory(${TOP_DIR}/mindspore/ccsrc/backend/ge_backend/graph_ir _mindspore_transform_graph_ir_obj)
 add_subdirectory(${TOP_DIR}/mindspore/ccsrc/plugin/res_manager/ascend/symbol_interface _mindspore_ascend_symbol_obj)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/cxx_api_lite/cxx_api mslite_shared_lib)
+add_subdirectory(
+        ${TOP_DIR}/mindspore/ccsrc/plugin/res_manager/ascend/device_context_conf _mindspore_ascend_context_conf_obj)
 
 
 set_property(SOURCE ${ACL_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)

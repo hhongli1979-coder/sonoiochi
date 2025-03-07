@@ -10,7 +10,8 @@ file(GLOB LLM_ENGINE_PLUGIN_SRC
     ${CCSRC_DIR}/plugin/device/ascend/hal/common/ascend_utils.cc
     )
 list(APPEND LLM_ENGINE_PLUGIN_SRC $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>
-    $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>)
+    $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>
+    $<TARGET_OBJECTS:_mindspore_ascend_context_conf_obj>)
 
 add_library(llm_engine_plugin SHARED ${LLM_ENGINE_PLUGIN_SRC})
 
@@ -19,6 +20,6 @@ find_library(ge_graph libgraph.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_R
 find_library(acl libascendcl.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 
 target_link_libraries(llm_engine_plugin ${llm_engine} ${ge_graph} ${acl}
-                      mindspore_converter mindspore_core mindspore_ops)
+                      mindspore_converter mindspore_core mindspore_ops mindspore::pybind11_module)
 
 target_link_libraries(llm_engine_plugin mindspore-extendrt)

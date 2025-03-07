@@ -139,13 +139,15 @@ else()
 endif()
 if(BUILD_LITE)
     target_link_libraries(mslite_shared_lib PRIVATE $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>
-        $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>)
+        $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>
+        $<TARGET_OBJECTS:_mindspore_ascend_context_conf_obj> mindspore::pybind11_module)
     add_dependencies(mslite_shared_lib _mindspore_ascend_op_adapter_obj
-        _mindspore_transform_graph_ir_obj _mindspore_ascend_symbol_obj)
+        _mindspore_transform_graph_ir_obj _mindspore_ascend_symbol_obj _mindspore_ascend_context_conf_obj)
 elseif(MODE_ASCEND_ACL)
     target_link_libraries(mindspore_shared_lib PRIVATE _mindspore_ascend_op_adapter_obj
         _mindspore_transform_graph_ir_obj _mindspore_ascend_symbol_obj
-            _mindspore_backend_graph_compiler_obj _mindspore_debug_obj mindspore_backend_static)
+            _mindspore_backend_graph_compiler_obj _mindspore_debug_obj mindspore_backend_static
+            _mindspore_ascend_context_conf_obj mindspore::pybind11_module)
     if(MS_BUILD_GRPC)
         target_link_libraries(mindspore_shared_lib PRIVATE mindspore::grpc++)
     endif()
