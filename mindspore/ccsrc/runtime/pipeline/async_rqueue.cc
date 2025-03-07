@@ -25,6 +25,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #include "include/common/profiler.h"
+#include "utils/ms_context.h"
 
 #include "utils/profile.h"
 
@@ -94,6 +95,51 @@ void AsyncRQueue::BindCoreForThread() {
   }
 }
 
+void SetThreadAffinity(pthread_t thread, const std::vector<uint32_t> &cpu_ids) {
+  cpu_set_t cpuset;
+  CPU_ZERO(&cpuset);       // Clear the set
+  for (auto cpu_id : cpu_ids) {
+    CPU_SET(cpu_id, &cpuset); // Add the CPU core to the set
+    MS_LOG(ERROR) << "BIND THREAD " << thread << " TO CPU " << cpu_id;
+  }
+
+  // Set the thread's affinity
+  int result = pthread_setaffinity_np(thread, sizeof(cpu_set_t), &cpuset);
+  if (result != 0) {
+    throw std::runtime_error("Failed to set thread affinity");
+  }
+}
+
+std::vector<uint32_t> Range(uint32_t start, uint32_t end) {
+  std::vector<uint32_t> result;
+  for (uint32_t i = start; i <= end; ++i) {
+    result.push_back(i);
+  }
+  return result;
+}
+
+void BindCore(kThreadWaitLevel level) {
+  auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  constexpr uint32_t total_core_num = 24;
+  constexpr uint32_t avg_thread_core_num = 6;
+
+  uint32_t process_start = device_id * total_core_num + avg_thread_core_num;
+
+  if (level == kThreadWaitLevel::kLevelFrontend) {
+    uint32_t start = process_start;
+    uint32_t end = start + avg_thread_core_num - 1;
+    SetThreadAffinity(pthread_self(), Range(start, end));
+  } else if (level == kThreadWaitLevel::kLevelBackend) {
+    uint32_t start = process_start + avg_thread_core_num;
+    uint32_t end = start + avg_thread_core_num - 1;
+    SetThreadAffinity(pthread_self(), Range(start, end));
+  } else if (level == kThreadWaitLevel::kLevelDevice) {
+    uint32_t start = process_start + avg_thread_core_num * 2;
+    uint32_t end = start + avg_thread_core_num - 1;
+    SetThreadAffinity(pthread_self(), Range(start, end));
+  }
+}
+
 void AsyncRQueue::WorkerLoop() {
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   // cppcheck-suppress unreadVariable
@@ -114,6 +160,8 @@ void AsyncRQueue::WorkerLoop() {
   }
 
   BindCoreForThread();
+
+  BindCore(wait_level_);
 
   while (true) {
     std::shared_ptr<AsyncTask> task = tasks_queue_.Head();
