@@ -192,7 +192,7 @@ from mindspore.ops.function.nn_func import adaptive_max_pool2d
 # 82
 
 # 83
-
+from mindspore.ops.auto_generate import pdist
 # 84
 
 # 85
@@ -1285,7 +1285,7 @@ __all__ = [
     # 82
 
     # 83
-
+    'pdist'
     # 84
 
     # 85

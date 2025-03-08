@@ -15,12 +15,13 @@
  */
 #include <cmath>
 #include <algorithm>
+#include <vector>
 #include "kernel/cpu/pdist_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kPdistInputsNum = 1;
+constexpr size_t kPdistInputsNum = 2;
 constexpr size_t kPdistOutputsNum = 1;
 constexpr float P_ZERO = 0.0;
 constexpr float P_ONE = 1.0;
@@ -60,7 +61,7 @@ struct pdist_calc {
 };
 
 bool PdistCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  p_ = GetValue<float>(primitive_->GetAttr(ops::kP));
+  p_ = inputs[kIndex1]->GetValueWithCheck<float>();
   dtype_ = inputs[0]->dtype_id();
   return true;
 }
@@ -165,9 +166,18 @@ bool PdistCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
 
 std::vector<KernelAttr> PdistCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list = {
-    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16)};
+    {KernelAttr()
+      .AddInputAttr(kNumberTypeFloat64)
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+      .AddOutputAttr(kNumberTypeFloat64)},
+    {KernelAttr()
+      .AddInputAttr(kNumberTypeFloat32)
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+      .AddOutputAttr(kNumberTypeFloat32)},
+    {KernelAttr()
+      .AddInputAttr(kNumberTypeFloat16)
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeFloat32)
+      .AddOutputAttr(kNumberTypeFloat16)}};
   return support_list;
 }
 

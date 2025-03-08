@@ -23,7 +23,6 @@
 #include <functional>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "common/ms_factory.h"
-#include "mindspore/ops/infer/pdist.h"
 
 namespace mindspore {
 namespace kernel {
