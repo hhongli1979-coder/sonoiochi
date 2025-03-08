@@ -15,6 +15,7 @@
  */
 
 #include "runtime/collective/collective_communication_lib.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace device {
