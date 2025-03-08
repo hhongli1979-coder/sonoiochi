@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,25 +14,40 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_PROFILER_MSTX_MSTXSYMBOL_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_PROFILER_MSTX_MSTXSYMBOL_H_
+#ifndef MINDSPORE_CCSRC_DEBUG_PROFILER_MSTX_MSTXSYMBOL_H_
+#define MINDSPORE_CCSRC_DEBUG_PROFILER_MSTX_MSTXSYMBOL_H_
 #include <string>
 #include "acl/acl_prof.h"
-#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "utils/dlopen_macro.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace profiler {
-namespace ascend {
+struct mstxDomainRegistration_st {};
+typedef struct mstxDomainRegistration_st mstxDomainRegistration_t;
+typedef mstxDomainRegistration_t *mstxDomainHandle_t;
+
 ORIGIN_METHOD(mstxMarkA, void, const char *, void *)
 ORIGIN_METHOD(mstxRangeStartA, uint64_t, const char *, void *)
 ORIGIN_METHOD(mstxRangeEnd, void, uint64_t)
+ORIGIN_METHOD(mstxDomainCreateA, mstxDomainHandle_t, const char *)
+ORIGIN_METHOD(mstxDomainDestroy, void, mstxDomainHandle_t)
+ORIGIN_METHOD(mstxDomainMarkA, void, mstxDomainHandle_t, const char *, void *)
+ORIGIN_METHOD(mstxDomainRangeStartA, uint64_t, mstxDomainHandle_t, const char *, void *)
+ORIGIN_METHOD(mstxDomainRangeEnd, void, mstxDomainHandle_t, uint64_t)
 
 extern mstxMarkAFunObj mstxMarkA_;
 extern mstxRangeStartAFunObj mstxRangeStartA_;
 extern mstxRangeEndFunObj mstxRangeEnd_;
+extern mstxDomainCreateAFunObj mstxDomainCreateA_;
+extern mstxDomainDestroyFunObj mstxDomainDestroy_;
+extern mstxDomainMarkAFunObj mstxDomainMarkA_;
+extern mstxDomainRangeStartAFunObj mstxDomainRangeStartA_;
+extern mstxDomainRangeEndFunObj mstxDomainRangeEnd_;
 
 void LoadMstxApiSymbol(const std::string &ascend_path);
+bool IsSupportMstxApi();
+bool IsSupportMstxDomainApi();
 
 template <typename Function, typename... Args>
 auto RunMstxApi(Function f, const char *file, int line, const char *call_f, const char *func_name, Args... args) {
@@ -44,8 +59,8 @@ auto RunMstxApi(Function f, const char *file, int line, const char *call_f, cons
   if constexpr (std::is_same_v<std::invoke_result_t<decltype(f), Args...>, int>) {
     auto ret = f(args...);
     if ((mindspore::UCEException::IsEnableUCE() || mindspore::UCEException::GetInstance().enable_arf()) && ret == 0) {
-      MS_LOG(INFO) << "Call mstx api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
-                   << " failed, return val [" << ret << "].";
+    MS_LOG(INFO) << "Call mstx api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
+                << " failed, return val [" << ret << "].";
     }
     return ret;
   } else {
@@ -58,8 +73,7 @@ auto RunMstxApi(Function f, const char *file, int line, const char *call_f, cons
 
 #define CALL_MSTX_API(func_name, ...) \
   RunMstxApi(func_name##_, FILE_NAME, __LINE__, __FUNCTION__, #func_name, ##__VA_ARGS__)
-}  // namespace ascend
+
 }  // namespace profiler
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_PROFILER_MSTX_MSTXSYMBOL_H_
+#endif  // MINDSPORE_CCSRC_DEBUG_PROFILER_MSTX_MSTXSYMBOL_H_
