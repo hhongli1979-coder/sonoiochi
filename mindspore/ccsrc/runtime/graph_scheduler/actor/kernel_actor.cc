@@ -791,6 +791,7 @@ void KernelActor::CopyInputDeviceTensor(DeviceTensor *device_tensor, size_t inpu
   auto &real_input_info = real_input_data_infos_[input_index];
   if ((device_tensor->GetDeviceType() == device_contexts_[0]->GetDeviceType()) &&
       AnfAlgo::IsEquivalentFormat(device_tensor->format(), real_input_info->format_)) {
+    MS_LOG(WARNING) << "hlj 123";
     return;
   }
 
