@@ -46,7 +46,7 @@
 #include "include/common/debug/env_config_parser.h"
 #endif
 #include "include/common/utils/config_manager.h"
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
@@ -278,14 +278,8 @@ bool AscendKernelRuntime::Init() {
     if (ms_context->ascend_soc_version() != "ascend310p" && ms_context->ascend_soc_version() != "ascend310b") {
       const uint32_t reserve_time = 180;
       uint32_t op_wait_timeout = notify_wait_timeout + reserve_time;
-      auto acl_ret = CALL_ASCEND_API(aclrtSetOpWaitTimeout, op_wait_timeout);
-      if (acl_ret != ACL_SUCCESS) {
-        MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
-      }
-      acl_ret = CALL_ASCEND_API(aclrtSetOpExecuteTimeOut, op_execute_timeout);
-      if (acl_ret != ACL_SUCCESS) {
-        MS_LOG(EXCEPTION) << "Set op execute timeout failed, error: " << acl_ret;
-      }
+      device::ascend::AscendHalManager::GetInstance().SetOpWaitTimeout(op_wait_timeout);
+      device::ascend::AscendHalManager::GetInstance().SetOpExecuteTimeOut(op_execute_timeout);
     }
     MS_VLOG(VL_FLOW) << "End inititializing kernel runtime.";
     MS_LOG(INFO) << "End inititializing kernel runtime.";
