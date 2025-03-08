@@ -13,19 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_allreduce_add_rmsnorm_fusion.h"
+#include "backend/common/pass/ir_fusion_infer/matmul_allreduce_add_rmsnorm_fusion.h"
 
 #include <vector>
 #include <string>
 
-#include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 #include "include/backend/distributed/collective/collective_manager.h"
+#include "backend/common/pass/common/gllo_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "ir/core_ops_name.h"
 #include "mindspore/ops/op_def/other_ops.h"
-#include "plugin/device/ascend/optimizer/common/gllo_utils.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/optimizer/helper.h"
@@ -51,6 +49,29 @@ const BaseRef MatMulAllReduceAddRmsNormFusion::DefinePattern() const {
   return rmsnorm;
 }
 
+namespace {
+bool EnableLccl() {
+  auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
+  if (ascend_soc_version != "ascend910b" && ascend_soc_version != "ascend910_93") {
+    return false;
+  }
+  auto enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    static bool disable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "off";
+    if (disable_lccl) {
+      return false;
+    }
+    return true;
+  } else {
+    static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
+    if (enable_lccl) {
+      return true;
+    }
+    return false;
+  }
+}
+}  // namespace
+
 bool MatMulAllReduceAddRmsNormFusion::IsSupport(const AnfNodePtr &node, const FuncGraphPtr &graph) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -65,7 +86,7 @@ bool MatMulAllReduceAddRmsNormFusion::IsSupport(const AnfNodePtr &node, const Fu
     return false;
   }
 
-  bool is_enable_lccl = device::ascend::EnableLccl();
+  bool is_enable_lccl = EnableLccl();
   if (is_enable_lccl) {
     MS_LOG(INFO) << "disable MatMulAllReduceAddRmsNormFusion when lccl is enabled.";
     return false;
@@ -185,8 +206,7 @@ CNodePtr MatMulAllReduceAddRmsNormFusion::CreateMatMulAllReduceAddRmsNormNode(co
   auto collective_mgr = distributed::collective::CollectiveManager::instance();
   auto rank_size = collective_mgr->GetGroupSize(group_name);
   auto rank_list = collective_mgr->GetGroupRanks(group_name);
-  auto is_single_node =
-    device::ascend::MultiAscendCollectiveCommLib::GetInstance().isGroupWithinLocalMachine(rank_list);
+  auto is_single_node = distributed::collective::CollectiveManager::instance()->isGroupWithinLocalMachine(rank_list);
   auto it = std::find(supported_rank_size.begin(), supported_rank_size.end(), rank_size);
   if (it == supported_rank_size.end() || !is_single_node) {
     MS_LOG(INFO) << "only support rank size 1, 2, 4, 8 in single node.";

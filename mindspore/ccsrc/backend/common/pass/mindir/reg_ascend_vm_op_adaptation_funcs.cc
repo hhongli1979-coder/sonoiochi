@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/optimizer/mindir/reg_ascend_vm_op_adaptation_funcs.h"
+#include "backend/common/pass/mindir/reg_ascend_vm_op_adaptation_funcs.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "include/common/utils/anfalgo.h"
 

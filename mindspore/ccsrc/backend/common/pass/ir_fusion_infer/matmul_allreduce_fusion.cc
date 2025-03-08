@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_allreduce_fusion.h"
+#include "backend/common/pass/ir_fusion_infer/matmul_allreduce_fusion.h"
 #include <set>
 #include <vector>
 #include <string>
@@ -28,12 +28,11 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/ops/infer/all_reduce.h"
-#include "plugin/device/ascend/optimizer/common/gllo_utils.h"
+#include "backend/common/pass/common/gllo_utils.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/other_op_name.h"
 #include "ir/anf.h"
 #include "utils/phase.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore::opt {
 enum MC2FusionLevel { kMC2NotFusion = 0, kMC2FusionForward = 1, kMC2FusionBackward = 2, kMC2FusionFull = 3 };
@@ -91,9 +90,32 @@ bool IsBpropNode(const AnfNodePtr &node) {
   return node->fullname_with_scope().find("Gradients") == 0;
 }
 
+namespace {
+bool EnableLccl() {
+  auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
+  if (ascend_soc_version != "ascend910b" && ascend_soc_version != "ascend910_93") {
+    return false;
+  }
+  auto enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    static bool disable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "off";
+    if (disable_lccl) {
+      return false;
+    }
+    return true;
+  } else {
+    static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
+    if (enable_lccl) {
+      return true;
+    }
+    return false;
+  }
+}
+}  // namespace
+
 bool IsKbkAclnnMode(const KernelGraphPtr &kernel_graph) {
   bool is_k_by_k_mode = !kernel_graph->is_graph_run_mode();
-  bool enable_lccl = device::ascend::EnableLccl();
+  bool enable_lccl = EnableLccl();
   //  When lccl communication is not enabled in the kbk scenario
   return is_k_by_k_mode && !enable_lccl;
 }

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/mindir/ascend_mindir_op_adapter.h"
-#include "plugin/device/ascend/optimizer/mindir/reg_ascend_vm_op_adaptation_info.h"
+#include "backend/common/pass/mindir/ascend_mindir_op_adapter.h"
+#include "backend/common/pass/mindir/reg_ascend_vm_op_adaptation_info.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 

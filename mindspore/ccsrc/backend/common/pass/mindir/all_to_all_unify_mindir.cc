@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
+#include "backend/common/pass/mindir/all_to_all_unify_mindir.h"
 #include <vector>
 #include <string>
 #include "mindspore/ops/op_def/other_ops.h"
@@ -25,7 +25,7 @@
 #include "include/backend/optimizer/helper.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "plugin/device/ascend/optimizer/optimizer_utils.h"
+#include "backend/common/pass/optimizer_utils.h"
 
 namespace mindspore {
 namespace opt {

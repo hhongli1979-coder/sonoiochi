@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_ADD_ATTR_TO_DUMP_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_ADD_ATTR_TO_DUMP_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_PASS_ADD_ATTR_TO_DUMP_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_ADD_ATTR_TO_DUMP_H_
 
 #include <vector>
 #include "include/backend/optimizer/optimizer.h"
@@ -32,4 +32,4 @@ class AddAttrToDump : public PatternProcessPass {
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_ADD_ATTR_TO_DUMP_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_PASS_ADD_ATTR_TO_DUMP_H_

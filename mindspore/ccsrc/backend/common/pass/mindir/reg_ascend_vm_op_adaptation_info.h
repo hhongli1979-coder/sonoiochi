@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_PASS_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
 
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
 #include "include/common/utils/utils.h"
@@ -31,7 +31,7 @@
 #include "mindspore/ops/op_def/sequence_op_name.h"
 #include "mindspore/ops/op_def/sparse_op_name.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
-#include "plugin/device/ascend/optimizer/mindir/reg_ascend_vm_op_adaptation_funcs.h"
+#include "backend/common/pass/mindir/reg_ascend_vm_op_adaptation_funcs.h"
 
 namespace mindspore::opt {
 #define REG_ASCEND_VM_OP_ADAPTATION_INFO(me_op_name) REG_OP_ADAPTATION_INFO(me_op_name, kAscendDevice, true)
@@ -460,4 +460,4 @@ REG_ASCEND_VM_OP_ADAPTATION_INFO(kUnsortedSegmentSumOpName)
 REG_ASCEND_VM_OP_ADAPTATION_INFO(kTransShapeOpName).set_input_attr_info(1, "int");
 }  // namespace mindspore::opt
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_PASS_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_INFO_H_

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_FUNCS_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_FUNCS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_PASS_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_FUNCS_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_FUNCS_H_
 
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
 
@@ -22,4 +22,4 @@ namespace mindspore::opt {
 bool ApplyAdagradV2PreCheck(const CNodePtr &node);
 }  // namespace mindspore::opt
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_FUNCS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_PASS_MINDIR_REG_ASCEND_VM_OP_ADAPTATION_FUNCS_H_
