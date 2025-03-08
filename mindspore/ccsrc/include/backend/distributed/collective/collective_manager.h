@@ -168,6 +168,9 @@ class BACKEND_EXPORT CollectiveManager {
   // Set device id by DeviceManagerConf::set_device.
   void SetDeviceIDEnvByRuntimeConf();
 
+  // Check whether specified group is within single machine.
+  bool isGroupWithinLocalMachine(const std::vector<uint32_t> &group_ranks);
+
  private:
   CollectiveManager();
 
@@ -209,11 +212,6 @@ class BACKEND_EXPORT CollectiveManager {
   // Whether need reinitialize collective communication, this value should be set to true once a training process
   // exits unexpectedly is detected.
   std::atomic_bool need_reinit_;
-
-  // The device context on both host and device side. They are used to access the communication library on different
-  // devices.
-  DeviceContext *host_ctx_;
-  DeviceContext *device_ctx_;
 
   // Host communication library refers to the communication libaray for CPU, e.g., OpenMPI and MindSpore communication
   // framework.
