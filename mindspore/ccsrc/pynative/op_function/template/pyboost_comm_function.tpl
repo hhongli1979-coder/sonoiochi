@@ -63,8 +63,6 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
               op_run_info->op_grad_info->out_value = real_output;
               PyNativeAlgo::PyBoost::DoGrad(op, op_run_info->op_grad_info, op_run_info->async_status);
             }
-            // Set output value to python
-            PyNativeAlgo::PyBoost::UpdateStubOutput(op, op_run_info->stub_output, op->output_abs(), real_output);
             // Data sync in mix mode(Graph and PyNative)
             PyNativeAlgo::PyBoost::DataSyncForGraph(op);
             kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
