@@ -1073,6 +1073,7 @@ void MSBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment,
 void MSBackendBase::TransformGraphToActorDAG(const GraphCompilerInfo &graph_compiler_info) {
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+  runtime::GraphScheduler::GetInstance().RemoveNodeAddr(graph_compiler_info);
 }
 
 void MSBackendBase::CompileKernelGraph(const KernelGraphPtr &kernel_graph,
