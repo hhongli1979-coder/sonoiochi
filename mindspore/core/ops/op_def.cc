@@ -19,6 +19,8 @@
 #include <memory>
 namespace mindspore::ops {
 
+static OpDefPtr op_func_array[OP_COUNT];
+
 std::unordered_map<std::string, OpDefPtr> &GetOpDefTable() {
   static std::unordered_map<std::string, OpDefPtr> gOpDefTable;
   return gOpDefTable;
@@ -33,7 +35,12 @@ OpDefPtr GetOpDef(const std::string &op_name) {
   return nullptr;
 }
 
-void AddOpDef(const std::string &op_name, const OpDefPtr op_def) { (void)GetOpDefTable().emplace(op_name, op_def); }
+OpDefPtr GetOpDefByIndex(const OP_NAME_INDEX op_index) { return op_func_array[op_index]; }
+
+void AddOpDef(const OP_NAME_INDEX op_index, const std::string &op_name, const OpDefPtr op_def) {
+  op_func_array[op_index] = op_def;
+  (void)GetOpDefTable().emplace(op_name, op_def);
+}
 
 bool IsPrimitiveFunction(const std::string &op_name) { return GetOpDef(op_name) != nullptr; }
 

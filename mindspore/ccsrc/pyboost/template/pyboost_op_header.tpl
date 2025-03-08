@@ -26,7 +26,7 @@ namespace pyboost {
 class PYBOOST_API ${op_name} : public pyboost::OpRunner {
  public:
   ${op_name}(PrimitivePtr primitive, const DeviceContext *device_context)
-      : OpRunner(std::move(primitive), device_context) {}
+      : OpRunner(std::move(primitive), device_context) { OpRunner::set_op_index(mindspore::ops::kName${op_name}Index); }
   ~${op_name}() override = default;
 
   virtual ${return_type} Call(${call_args}) = 0;

@@ -31,13 +31,14 @@ using OpFrontendFuncImplPtr = std::shared_ptr<OpFrontendFuncImpl>;
 MS_CORE_API AbstractBasePtr DoGeneralInfer(const PrimitivePtr prim, const AbstractBasePtrList &abstract_list,
                                            const OpFrontendFuncImplPtr frontend_func_impl = nullptr);
 
-MS_CORE_API ValueSimpleInfoPtr DoGeneralInfer(const PrimitivePtr &prim, const ValuePtrList &values);
+MS_CORE_API ValueSimpleInfoPtr DoGeneralInfer(const OP_NAME_INDEX op_index, const PrimitivePtr &prim,
+                                              const ValuePtrList &values);
 
 template <typename... T>
-inline ValueSimpleInfoPtr DoGeneralInfer(const PrimitivePtr &prim, const T &... t) {
+inline ValueSimpleInfoPtr DoGeneralInfer(const OP_NAME_INDEX op_index, const PrimitivePtr &prim, const T &... t) {
   ValuePtrList values;
   (values.push_back(ConvertValuePtr(t)), ...);
-  return DoGeneralInfer(prim, values);
+  return DoGeneralInfer(op_index, prim, values);
 }
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_INFER_INFO_UTILS_H_
