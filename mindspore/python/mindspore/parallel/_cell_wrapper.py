@@ -33,6 +33,7 @@ from mindspore.parallel.shard import Layout
 _ALLGATHER_CELL = None
 ALLREDUCE_GROUP_LIST = []
 
+
 class AllGatherCell(Cell):
     """
     Allgather cell, used in model parallel scenario.
@@ -184,15 +185,18 @@ def _single_parameter_broadcast(net, layout):
         for param in params:
             if param not in net_param_dict:
                 continue
+            if param.startswith("accu_grads") or param.endswith("expert_load"):
+                continue
             real_param = net_param_dict[param]
             if param not in single_params[cur_rank]:
                 real_param.set_data(Tensor(np.zeros(real_param.shape), dtype=real_param.dtype), real_param.sliced)
             allreduce_input.append(real_param)
         if not allreduce_input:
             continue
+        allreduce_input.sort(key=lambda param: (str(param.shape), str(param.dtype)))
         communicator = SingleCommunicator(group_name)
         for real_param in allreduce_input:
-            real_param.set_data(communicator(real_param), real_param.sliced)
+            real_param.set_data(communicator(Tensor(real_param)), real_param.sliced)
         if is_manual_communication_group:
             destroy_group(group_name)
     _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy)
@@ -227,7 +231,6 @@ class CommTensorDataForPP(Cell):
         self._diff_rank_id = [
             rank_id for rank_id in dst_dtensor_info.layout.to_dict()["rank_list"] if rank_id not in self._from_rank_id]
         self.all_reduce = P.AllReduce(group=self._create_all_reduce_group())
-
         self._tensor_data = tensor_data
         self._tensor_shape = tensor_data.shape
         if not self._current_rank_has_data:

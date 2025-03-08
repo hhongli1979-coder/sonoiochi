@@ -917,6 +917,8 @@ def _convert_cell_param_and_names_to_dict(save_obj, choice_func, is_parallel_mod
     """Convert cell.parameters_and_names to OrderedDict."""
     param_dict = OrderedDict()
     for _, param in save_obj.parameters_and_names():
+        if param.name.startswith("accu_grads") or param.name.endswith("expert_load"):
+            continue
         not_sliced = not param.sliced
         is_graph_mode = context.get_context('mode') == context.GRAPH_MODE
         # All parameters are initialized immediately under PyNative mode, skip this judgement.
@@ -1734,7 +1736,13 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
             raise ValueError("When loading a parameter dict that has removed redundancy, "
                              "the network should be compiled.")
         param_layout = net.parameter_layout_dict
+        rank_id = get_rank()
+        device_num = _get_device_num()
+        stage_num = _get_auto_parallel_context("pipeline_stages")
+        chunk_size = device_num // stage_num
+        initial_rank = (rank_id // chunk_size) * chunk_size
         _single_parameter_broadcast(net, param_layout)
+        mindspore.hal.synchronize()
 
     return param_not_load, ckpt_not_load
 
