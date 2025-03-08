@@ -38,7 +38,7 @@ void UpdateKernelTensorShape(const BaseShapePtr &base_shape,
 abstract::AbstractBasePtr InferShapeAndType(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args);
 
-void UpdateKernelTensorType(const TypePtr &type, const std::vector<kernel::KernelTensor *> &output_kernel_tensors);
+void UpdateKernelTensorType(const TypePtr &type, const std::vector<kernel::KernelTensorPtr> &output_kernel_tensors);
 
 bool IsRealCNode(const BaseRef &n);
 void InferOp(const CNodePtr &node, void *args = nullptr);

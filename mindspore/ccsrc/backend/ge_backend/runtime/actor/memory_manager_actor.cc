@@ -25,7 +25,7 @@ namespace mindspore {
 namespace ge_backend {
 namespace runtime {
 namespace {
-void OnMemoryAllocFinish(const AID &from_aid, OpContext<DeviceTensor> *const op_context) {
+void OnMemoryAllocFinish(const AID &from_aid, OpContext<KernelTensor> *const op_context) {
   if (!ActorDispatcher::is_memory_allocation_sync()) {
     ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
   }
@@ -40,10 +40,12 @@ bool NeedSetDebugInfo() {
 }
 }  // namespace
 
-void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc_list,
-                                        const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context,
+void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *alloc_list,
+                                        const DeviceContext *device_context, OpContext<KernelTensor> *const op_context,
                                         const AID &from_aid) {
-  for (auto &device_tensor : *alloc_list) {
+  for (auto &kernel_tensor : *alloc_list) {
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
     if (device_tensor->IsNotNeedAlloc()) {
@@ -52,7 +54,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
 
     if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), device::tracker::MemType::kKernel,
-                                                     device_tensor->GetSize(), device_tensor);
+                                                     device_tensor->GetSize(), device_tensor.get());
     }
 
     try {
@@ -60,7 +62,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
         // Allocate memory through the device context.
         device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
       }
-      bool success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+      bool success = device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex);
       if (!success) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
@@ -71,7 +73,7 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
     }
 
     if (IsNeedProfilieMemoryLog()) {
-      auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
+      auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor.get());
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: MemoryManagerActor, device address class ptr: "
                       << output_address << ", device address size: " << device_tensor->GetSize()
                       << ", device address addr: " << device_tensor->GetPtr();
@@ -79,9 +81,9 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
   }
 }
 
-void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *alloc_list,
+void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> *alloc_list,
                                              const std::vector<const DeviceContext *> *device_contexts,
-                                             OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
+                                             OpContext<KernelTensor> *const op_context, const AID &from_aid) {
   uint64_t start_time = 0;
   PROFILER_START(start_time);
 
@@ -94,7 +96,9 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *
   }
 
   for (size_t i = 0; i < (*alloc_list).size(); ++i) {
-    auto &device_tensor = (*alloc_list)[i];
+    auto &kernel_tensor = (*alloc_list)[i];
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto &device_tensor = kernel_tensor->device_address();
     auto &device_context = (*device_contexts)[i];
     MS_EXCEPTION_IF_NULL(device_tensor);
     MS_EXCEPTION_IF_NULL(device_context);
@@ -108,8 +112,8 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "BatchMemory", "");
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-        AddMemInfo, from_aid.Name(), device::tracker::MemType::kBatchMemory, device_tensor->GetSize(), device_tensor);
-      if (!device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex)) {
+        AddMemInfo, from_aid.Name(), device::tracker::MemType::kBatchMemory, device_tensor->GetSize(), device_tensor.get());
+      if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex)) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
       }
@@ -125,16 +129,16 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *
   PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, from_aid.Name(), false);
 }
 
-void MemoryManagerActor::FreeMemory(const std::vector<DeviceTensor *> *free_list, const DeviceContext *device_context,
-                                    OpContext<DeviceTensor> *, const AID &from_aid) {
-  for (auto &device_tensor : *free_list) {
-    FreeMemoryByRefCount(device_tensor, device_context, from_aid.Name());
+void MemoryManagerActor::FreeMemory(const std::vector<KernelTensorPtr> *free_list, const DeviceContext *device_context,
+                                    OpContext<KernelTensor> *, const AID &from_aid) {
+  for (auto &kernel_tensor : *free_list) {
+    FreeMemoryByRefCount(kernel_tensor->device_address().get(), device_context, from_aid.Name());
   }
 }
 
-void MemoryManagerActor::FreeBatchMemory(const std::vector<DeviceTensor *> *free_list,
+void MemoryManagerActor::FreeBatchMemory(const std::vector<KernelTensorPtr> *free_list,
                                          const std::vector<const DeviceContext *> *device_contexts,
-                                         OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
+                                         OpContext<KernelTensor> *const op_context, const AID &from_aid) {
   uint64_t start_time = 0;
   PROFILER_START(start_time);
 
@@ -147,15 +151,17 @@ void MemoryManagerActor::FreeBatchMemory(const std::vector<DeviceTensor *> *free
   }
 
   for (size_t i = 0; i < (*free_list).size(); ++i) {
-    auto &device_tensor = (*free_list)[i];
+    auto &kernel_tensor = (*free_list)[i];
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto &device_tensor = kernel_tensor->device_address();
     auto &device_context = (*device_contexts)[i];
-    FreeMemoryByRefCount(device_tensor, device_context, from_aid.Name());
+    FreeMemoryByRefCount(device_tensor.get(), device_context, from_aid.Name());
   }
 
   PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryFree, from_aid.Name(), false);
 }
 
-void MemoryManagerActor::Wait(OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
+void MemoryManagerActor::Wait(OpContext<KernelTensor> *const op_context, const AID &from_aid) {
   // Call back to the from actor to process.
   ActorDispatcher::Send(from_aid, &MemoryAwareActor::OnMemoryAllocFinish, op_context);
 }
@@ -200,7 +206,7 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
 
 void MemoryManagerActor::SetOpContextMemoryAllocFail(const std::string &kernel_name,
                                                      const DeviceContext *device_context, size_t alloc_size,
-                                                     OpContext<DeviceTensor> *const op_context) {
+                                                     OpContext<KernelTensor> *const op_context) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
 
