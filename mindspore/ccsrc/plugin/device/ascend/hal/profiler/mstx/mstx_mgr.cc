@@ -365,44 +365,64 @@ bool MstxMgr::IsMsptiEnable() {
 
 bool MstxMgr::IsEnable() { return IsProfEnable() || IsMsptiEnable(); }
 
-std::string GetMstxHcomMsg(const std::string &opName, size_t dataCnt, HcclDataType dataType, HcclComm comm) {
+std::string mapToJson(const std::map<std::string, std::string> &map) {
+  std::stringstream ss;
+  ss << "{";
+  bool first = true;
+  for (const auto &pair : map) {
+    if (!first) {
+      ss << ",";
+    }
+    ss << "\\\"" << pair.first << "\\\""
+       << ": "
+       << "\\\"" << pair.second << "\\\"";
+    first = false;
+  }
+  ss << "}";
+  return ss.str();
+}
+
+std::string GetMstxHcomMsg(const std::string &opName, uint64_t dataCnt, HcclDataType dataType, HcclComm comm,
+                           size_t streamId, uint32_t srcRank, uint32_t destRank) {
   static const std::map<HcclDataType, std::string> dataTypes = {
     {HCCL_DATA_TYPE_INT8, "int8"},     {HCCL_DATA_TYPE_INT16, "int16"}, {HCCL_DATA_TYPE_INT32, "int32"},
     {HCCL_DATA_TYPE_FP16, "fp16"},     {HCCL_DATA_TYPE_FP32, "fp32"},   {HCCL_DATA_TYPE_INT64, "int64"},
     {HCCL_DATA_TYPE_UINT64, "uint64"}, {HCCL_DATA_TYPE_UINT8, "uint8"}, {HCCL_DATA_TYPE_UINT16, "uint16"},
     {HCCL_DATA_TYPE_UINT32, "uint32"}, {HCCL_DATA_TYPE_FP64, "fp64"},   {HCCL_DATA_TYPE_BFP16, "bfp16"}};
   constexpr int64_t MAX_GROUP_NAME_LEN = 128;
-  static char commName[MAX_GROUP_NAME_LEN] = {0};
   static std::map<HcclComm, std::string> commNames;
   if (!MstxMgr::GetInstance().IsEnable()) {
     return "";
   }
-  std::vector<std::string> opDescVec;
-  opDescVec.push_back(opName);
+  std::map<std::string, std::string> opDescMap;
+  opDescMap["opName"] = opName;
   auto nameIter = commNames.find(comm);
   if (nameIter != commNames.end()) {
-    opDescVec.push_back(nameIter->second);
+    opDescMap["groupName"] = nameIter->second;
   } else {
-    if (HcclGetCommName(comm, commName) != HCCL_SUCCESS) {
-      opDescVec.push_back("na");
-    } else {
+    opDescMap["groupName"] = "na";
+    static char commName[MAX_GROUP_NAME_LEN] = {0};
+    if (HcclGetCommName(comm, commName) == HCCL_SUCCESS) {
       std::string name(commName);
-      opDescVec.push_back(name);
+      opDescMap["groupName"] = name;
       commNames.insert({comm, name});
     }
   }
+  if (srcRank != UINT32_MAX) {
+    opDescMap["srcRank"] = std::to_string(srcRank);
+  }
+  if (destRank != UINT32_MAX) {
+    opDescMap["destRank"] = std::to_string(destRank);
+  }
+  opDescMap["dataType"] = "na";
   auto iter = dataTypes.find(dataType);
   if (iter != dataTypes.end()) {
-    opDescVec.push_back(iter->second);
-  } else {
-    opDescVec.push_back("na");
+    opDescMap["dataType"] = iter->second;
   }
-  opDescVec.push_back(std::to_string(dataCnt));
-  std::string opDescMsg =
-    std::accumulate(opDescVec.begin(), opDescVec.end(), std::string(""),
-                    [](const std::string &a, const std::string &b) { return a.empty() ? b : a + "," + b; });
-  std::string hcomMsg = "comm:" + opDescMsg;
-  return hcomMsg;
+  opDescMap["count"] = std::to_string(dataCnt);
+  opDescMap["streamId"] = std::to_string(streamId);
+  std::string opDescMsg = mapToJson(opDescMap);
+  return opDescMsg;
 }
 
 mstxDomainHandle_t GetDomainByName(const std::string &domainName) {

@@ -327,7 +327,7 @@ HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType da
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret = launch_hccl_broadcast_(buf, count, dataType, root, hccl_comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -340,7 +340,7 @@ HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t c
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret = launch_hccl_all_reduce_(send_buf, recv_buf, count, dataType, op, hccl_comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -353,7 +353,7 @@ HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t coun
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret = launch_hccl_reduce_(send_buf, recv_buf, count, dataType, op, root, hccl_comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -362,7 +362,7 @@ HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t coun
 HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                     uint32_t root, HcclComm comm, aclrtStream stream) const {
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, count, comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, count, comm, stream, MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret = launch_hccl_scatter_(send_buf, recv_buf, count, dataType, root, comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -375,7 +375,7 @@ HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret = launch_hccl_reduce_scatter_(send_buf, recv_buf, count, dataType, op, hccl_comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -388,7 +388,7 @@ HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t c
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret = launch_hccl_all_gather_(send_buf, recv_buf, count, dataType, hccl_comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -401,7 +401,7 @@ HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType da
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION, -1, destRank);
   HcclResult ret = launch_hccl_send_(send_buf, count, dataType, destRank, hccl_comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -414,7 +414,7 @@ HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType da
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, count, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION, srcRank, -1);
   HcclResult ret = launch_hccl_recv_(recv_buf, count, dataType, srcRank, hccl_comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -436,7 +436,7 @@ HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint
   }
   uint64_t rangeId = 0;
   MSTX_START(rangeId, __func__, sendRecvInfo[0].dataType, sendRecvInfo[0].count, comm, stream,
-             MSTX_DOMAIN_COMMUNICATION);
+             MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret = launch_hccl_batch_isend_irecv_(sendRecvInfo, itemNum, comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
   return ret;
@@ -731,7 +731,7 @@ HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::Hccl
   MS_EXCEPTION_IF_NULL(hccl_comm);
   uint64_t rangeId = 0;
   MSTX_START(rangeId, __func__, dataType, static_cast<uint64_t>(params.sendcounts.size()), hccl_comm, stream,
-             MSTX_DOMAIN_COMMUNICATION);
+             MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret =
     launch_hccl_all_to_allv_(send_buf, params.sendcounts.data(), params.sdispls.data(), dataType, recv_buf,
                              params.recvcounts.data(), params.rdispls.data(), dataType, hccl_comm, stream);
@@ -749,7 +749,7 @@ HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclA
   CHECK_SYMBOL_NULL(launch_hccl_all_to_all_);
   MS_EXCEPTION_IF_NULL(hccl_comm);
   uint64_t rangeId = 0;
-  MSTX_START(rangeId, __func__, dataType, params.sendcount, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION);
+  MSTX_START(rangeId, __func__, dataType, params.sendcount, hccl_comm, stream, MSTX_DOMAIN_COMMUNICATION, -1, -1);
   HcclResult ret = launch_hccl_all_to_all_(send_buf, params.sendcount, dataType, recv_buf, params.recvcount, dataType,
                                            hccl_comm, stream);
   MSTX_END(rangeId, MSTX_DOMAIN_COMMUNICATION);
