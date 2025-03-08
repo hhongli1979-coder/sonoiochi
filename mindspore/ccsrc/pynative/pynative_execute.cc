@@ -42,6 +42,7 @@
 #include "runtime/pipeline/pipeline.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/pynative/adapter.h"
+#include "include/common/utils/tensor_utils.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -97,17 +98,66 @@ void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info)
   op_run_info->async_status.custom_bprop_cell_count = grad_executor()->custom_bprop_cell_count();
 }
 
+stub::StubNodePtr StubVectorToSquence(const std::vector<stub::StubNodePtr> &stubs) {
+  auto size = stubs.size();
+  auto node = std::make_shared<stub::SequenceNode>(size);
+  for (size_t i = 0; i < size; ++i) {
+    node->SetElement(i, stubs[i]);
+  }
+  return node;
+}
+
+py::object OutputToPyObj(const std::vector<tensor::TensorWrapper> &outputs) {
+  auto size = outputs.size();
+  PyObject *tuple_output = PyTuple_New(static_cast<Py_ssize_t>(size));
+  for (size_t i = 0; i < size; ++i) {
+    PyTuple_SET_ITEM(tuple_output, i, outputs[i].value());
+  }
+  return py::reinterpret_steal<py::object>(tuple_output);
+}
+
 py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   FrontendOpRunInfoPtr op_run_info = forward_executor()->GenerateOpRunInfo(args, true);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                      op_run_info->base_op_run_info.op_name, false, true);
   SetCallbackForInputTensor(op_run_info->op_grad_info->input_value);
-
   StoreAsyncStatus(op_run_info);
-  forward_executor()->WaitForwardTask();
-  // RunOp sync
-  PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
-  return py::reinterpret_steal<py::object>(tensor::Wrap(op_run_info->real_out));
+
+  auto top_type = PredictOutType(op_run_info);
+  const auto &op_name = op_run_info->base_op_run_info.op_name;
+  if (!forward_executor()->EnablePipeline(op_name)) {
+    MS_LOG(DEBUG) << "Not support async. The output type is " << top_type->ToString();
+    forward_executor()->WaitForwardTask();
+    // RunOp sync
+    PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
+    return py::reinterpret_steal<py::object>(tensor::Wrap(op_run_info->real_out));
+  }
+
+  if (top_type->isa<TensorType>()) {
+    MS_LOG(DEBUG) << "Get TensorType for op " << op_name;
+    auto output = tensor::TensorWrapper();
+    op_run_info->stub_output = output.MakeFuture();
+    forward_executor()->DispatchFrontendTask(op_run_info);
+    return py::reinterpret_steal<py::object>(output.value());
+  } else if (top_type->isa<Tuple>() && top_type->cast<TuplePtr>()->size() != 0) {
+    auto output_size = top_type->cast<TuplePtr>()->size();
+    MS_LOG(DEBUG) << "Get Tuple type for op " << op_name << " with size " << output_size;
+    std::vector<tensor::TensorWrapper> outputs(output_size);
+    std::vector<stub::StubNodePtr> stubs;
+    stubs.reserve(output_size);
+    std::transform(outputs.begin(), outputs.end(), std::back_inserter(stubs),
+                   [](const tensor::TensorWrapper &tw) { return tw.MakeFuture(); });
+    auto py_output = OutputToPyObj(outputs);
+    op_run_info->stub_output = StubVectorToSquence(stubs);
+    forward_executor()->DispatchFrontendTask(op_run_info);
+    return py_output;
+  } else {
+    MS_LOG(DEBUG) << "Not support async. The output type is " << top_type->ToString();
+    forward_executor()->WaitForwardTask();
+    // RunOp sync
+    PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
+    return py::reinterpret_steal<py::object>(tensor::Wrap(op_run_info->real_out));
+  }
 }
 
 py::object PyNativeExecutor::RunSliceOpStub(const std::vector<ValuePtr> &input_values,
