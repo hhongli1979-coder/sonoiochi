@@ -743,7 +743,7 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
   const std::string kDefaultEnabledOpList =
     "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,PagedAttentionMask,AddRmsNorm,AddLayerNorm,"
     "MatMulAllReduce,InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd,"
-    "AddRmsNormDynamicQuant,MatMulElemwise,RmsNormQuant";
+    "AddRmsNormDynamicQuant,MatMulElemwise,RmsNormQuant,MatMulSigmoidCastAdd";
   const std::string k310pDefaultEnabledOpList = "MatMul,QuantBatchMatmul,QuantLinearSparse,QbmmAllReduceAdd,QbmmAdd";
   auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
   bool is_enable_internal_op = true;
@@ -834,8 +834,8 @@ bool UseSimulationApi() {
 }
 
 bool UseNewBackend() {
-  static auto backend_env = common::GetEnv("MS_NEW_BACKEND");
-  if (!backend_env.empty()) {
+  static auto backend_env = common::GetEnv("MS_OLD_BACKEND");
+  if (backend_env.empty()) {
     MS_LOG(INFO) << "Use the new backend.";
     return true;
   } else {

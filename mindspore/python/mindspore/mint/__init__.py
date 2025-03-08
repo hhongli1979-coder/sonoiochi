@@ -308,6 +308,8 @@ from mindspore.ops.function.math_func import arccos_ext as arccos
 from mindspore.ops.function.math_func import acosh_ext as acosh
 from mindspore.ops.function.math_func import arccosh_ext as arccosh
 # 172
+from mindspore.ops.function.math_func import addcmul_ext as addcmul
+
 from mindspore.ops.function.math_func import asin_ext as asin
 from mindspore.ops.function.math_func import arcsin_ext as arcsin
 # 173
@@ -495,8 +497,8 @@ def any(input, dim=None, keepdim=False):
     Args:
         input (Tensor): The input tensor.
         dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. If ``None`` ,
-                all dimensions are reduced.
-        keepdim (bool, optional): Whether the output tensor has dim retained or not..
+                all dimensions are reduced. Default ``None`` .
+        keepdim (bool, optional): Whether the output tensor has dim retained or not. Default ``False`` .
 
     Returns:
         Tensor
@@ -561,8 +563,8 @@ def all(input, dim=None, keepdim=False):
     Args:
         input (Tensor): The input tensor.
         dim (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce. If ``None`` ,
-                all dimensions are reduced.
-        keepdim (bool, optional): Whether the output tensor has dim retained or not.
+                all dimensions are reduced. Default ``None`` .
+        keepdim (bool, optional): Whether the output tensor has dim retained or not. Default ``False`` .
 
     Returns:
         Tensor

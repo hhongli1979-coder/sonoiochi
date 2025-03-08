@@ -197,6 +197,7 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 
   address->set_ptr(device_ptr);
   address->set_from_mem_pool(true);
+  address->IncreaseNewRefCount();
   static bool enable_memory_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
   if (enable_memory_tracker) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
@@ -813,6 +814,39 @@ DeviceEventPtr AscendResManager::CreateEventWithFlag(bool enable_timing, bool bl
   std::lock_guard<std::mutex> lock(device_events_mutex_);
   device_events_.push_back(event);
   return event;
+}
+
+bool AscendResManager::DestroyEvent(const DeviceEventPtr &event) {
+  MS_EXCEPTION_IF_NULL(event);
+  if (!event->DestroyEvent()) {
+    MS_LOG(ERROR) << "Destroy Event failed.";
+    return false;
+  }
+  std::lock_guard<std::mutex> lock(device_events_mutex_);
+  const auto &iter = std::find(device_events_.begin(), device_events_.end(), event);
+  if (iter == device_events_.end()) {
+    MS_LOG(ERROR) << "Can't find specified device event.";
+    return false;
+  }
+  (void)device_events_.erase(iter);
+  return true;
+}
+
+bool AscendResManager::DestroyAllEvents() {
+  DeviceEventPtrList device_events_inner;
+  {
+    std::lock_guard<std::mutex> lock(device_events_mutex_);
+    device_events_inner = device_events_;
+    device_events_.clear();
+  }
+  (void)std::for_each(device_events_inner.begin(), device_events_inner.end(), [this](const auto &event) {
+    MS_EXCEPTION_IF_NULL(event);
+    if (!event->DestroyEvent()) {
+      MS_LOG(ERROR) << "Destroy Event failed.";
+    }
+  });
+  device_events_.clear();
+  return true;
 }
 
 bool AscendResManager::GetMemUceInfo(int32_t device_id) {

@@ -25,7 +25,7 @@
 #include <shared_mutex>
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
-#include "include/backend/device_address.h"
+#include "common/device_address.h"
 namespace mindspore {
 namespace runtime {
 using mindspore::tensor::Tensor;
@@ -264,6 +264,10 @@ class BACKEND_EXPORT GraphParameterStore {
 
   const std::vector<std::vector<std::pair<DeviceTensorPtr, UserCntWithPrepared>>> &GetAll() const {
     return parameter_device_tensors_;
+  }
+
+  const std::vector<std::vector<std::pair<DeviceTensorPtr, size_t>>> &GetAllHeter() const {
+    return heter_device_tensors_;
   }
 
   void FillBuffer(size_t idx, const std::vector<TensorPtr> &tensors);

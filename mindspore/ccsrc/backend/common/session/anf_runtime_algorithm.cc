@@ -35,7 +35,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/backend/kernel_info.h"
-#include "include/backend/device_address.h"
+#include "common/device_address.h"
 #include "include/backend/optimizer/helper.h"
 #include "common/kernel.h"
 #include "common/kernel_build_info.h"
@@ -48,6 +48,7 @@
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "ir/tensor_py_base.h"
+#include "ir/tensor_py_wrapperbase.h"
 
 namespace mindspore::session {
 using abstract::AbstractTensor;
@@ -2414,8 +2415,8 @@ void AnfRuntimeAlgorithm::FlattenInputArg(const BaseRef &arg, const AnfNodePtr &
     return;
   }
 
-  if (utils::isa<tensor::TensorPyBase>(arg)) {
-    auto base_tensor = utils::cast<tensor::TensorPyBasePtr>(arg)->GetBaseTensor();
+  if (utils::isa<tensor::TensorPyWrapperBase>(arg)) {
+    auto base_tensor = utils::cast<tensor::TensorPyWrapperBasePtr>(arg)->GetBaseTensorWrapper();
     tensor::TensorPtr tensor = utils::cast<tensor::TensorPtr>(base_tensor);
     if (tensor == nullptr) {
       tensor = std::make_shared<tensor::Tensor>(*base_tensor);
