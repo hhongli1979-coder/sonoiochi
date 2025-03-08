@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/hal/device/tensordump_utils.h"
+#include "plugin/res_manager/ascend/mbuf_manager/tensordump_utils.h"
 #include <string>
 #include <fstream>
 #include <memory>
@@ -24,7 +24,6 @@
 #include "utils/file_utils.h"
 #include "utils/log_adapter.h"
 #include "include/backend/debug/data_dump/tensordump_control.h"
-#include "backend/common/session/session_basic.h"
 
 namespace mindspore::device::ascend {
 namespace {
