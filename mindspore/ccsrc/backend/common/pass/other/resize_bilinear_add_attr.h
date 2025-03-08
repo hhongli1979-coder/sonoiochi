@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_GE_RESIZE_BILINEAR_ADD_ATTR_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_GE_RESIZE_BILINEAR_ADD_ATTR_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_PASS_OTHER_RESIZE_BILINEAR_ADD_ATTR_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_OTHER_RESIZE_BILINEAR_ADD_ATTR_H_
 
 #include <vector>
 #include <string>
@@ -36,4 +36,4 @@ class BACKEND_EXPORT ResizeBilinearAddAttr : public PatternProcessPass {
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_GE_RESIZE_BILINEAR_ADD_ATTR_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_PASS_OTHER_RESIZE_BILINEAR_ADD_ATTR_H_

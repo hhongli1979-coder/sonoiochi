@@ -25,7 +25,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
-#include "plugin/device/ascend/optimizer/get_value_helper.h"
+#include "backend/common/pass/get_value_helper.h"
 
 namespace mindspore {
 namespace opt {

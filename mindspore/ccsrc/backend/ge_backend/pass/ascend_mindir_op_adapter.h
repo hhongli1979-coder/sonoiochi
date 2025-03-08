@@ -14,28 +14,24 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/common/gllo_utils.h"
-#include <memory>
+#ifndef MINDSPORE_ASCEND_MINDIR_OP_ADAPTER_H
+#define MINDSPORE_ASCEND_MINDIR_OP_ADAPTER_H
 #include <string>
-#include <utility>
-#include <vector>
-#include "ir/anf.h"
-#include "include/common/utils/utils.h"
+#include <memory>
+#include <map>
+#include "include/backend/optimizer/optimizer.h"
+#include "include/backend/optimizer/op_adaptation_info_factory.h"
 
 namespace mindspore {
 namespace opt {
-bool CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type) {
-  if (node == nullptr || primitive_type == nullptr) {
-    return false;
-  }
-  if (node->isa<CNode>()) {
-    auto cnode = node->cast<CNodePtr>();
-    return IsPrimitive(cnode->input(kAnfPrimitiveIndex), primitive_type);
-  } else if (node->isa<ValueNode>()) {
-    return IsPrimitive(node, primitive_type);
-  }
-  return false;
-}
+class AscendMindIROpAdapter : public PatternProcessPass {
+ public:
+  explicit AscendMindIROpAdapter(bool multigraph = true) : PatternProcessPass("ascend_mindir_op_adapter", multigraph) {}
+  ~AscendMindIROpAdapter() override = default;
+
+  const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &node, const EquivPtr &) const override;
+};
 
 }  // namespace opt
 }  // namespace mindspore
+#endif  // MINDSPORE_ASCEND_MINDIR_OP_ADAPTER_H

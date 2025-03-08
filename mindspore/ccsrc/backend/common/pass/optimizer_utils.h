@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_OPTIMIZER_UTILS_H_
-#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_OPTIMIZER_UTILS_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_COMMON_PASS_OPTIMIZER_UTILS_H_
+#define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_OPTIMIZER_UTILS_H_
 
 #include <vector>
 #include "ir/func_graph.h"
@@ -32,4 +32,4 @@ class OptimizerUtils {
 }  // namespace opt
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_OPTIMIZER_OPTIMIZER_UTILS_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_COMMON_PASS_OPTIMIZER_UTILS_H_

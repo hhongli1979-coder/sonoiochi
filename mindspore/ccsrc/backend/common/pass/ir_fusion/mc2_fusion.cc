@@ -16,10 +16,10 @@
 #include <set>
 #include <memory>
 #include <algorithm>
+#include <unordered_set>
 #include "base/base.h"
-#include "plugin/device/ascend/optimizer/common/gllo_utils.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "backend/common/pass/common/gllo_utils.h"
+#include "backend/common/pass/ir_fusion/mc2_fusion.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
