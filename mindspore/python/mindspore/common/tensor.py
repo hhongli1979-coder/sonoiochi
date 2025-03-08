@@ -234,8 +234,8 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
           in-place operations yet.
 
     Warning:
-          To convert dtype of a `Tensor`, it is recommended to use `Tensor.astype()` rather than
-          `Tensor(sourceTensor, dtype=newDtype)`.
+        To convert dtype of a `Tensor`, it is recommended to use `Tensor.astype()` rather than
+        `Tensor(sourceTensor, dtype=newDtype)`.
 
     Args:
         input_data (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]): The data to be stored. It can be
@@ -251,9 +251,11 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             `init` is used for delayed initialization in parallel mode, when using init, `dtype` and `shape` must be
             set. Default: ``None`` .
         internal (bool): Whether it is created by the framework.
--            ``'True'`` means that the tensor is created by framework.
--            ``'False'`` means that the tensor is created by user.
--            Default: ``False`` .
+
+            - ``'True'`` means that the tensor is created by framework.
+            - ``'False'`` means that the tensor is created by user.
+
+            Default: ``False`` .
         const_arg (bool): Whether the tensor is a constant when it is used for the argument of a network.
             Default: ``False`` .
         device(str): This parameter is reserved and does not need to be configured.
@@ -320,7 +322,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     """
     delta_seed = 0
 
-
     @classmethod
     def __subclasshook__(cls, sub):
         """
@@ -382,8 +383,14 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         raise ValueError(message)
 
     def __int__(self):
-        data = self.asnumpy()
-        return self._convert_scalar_(data, int, "Only one element tensors can be converted to Python scalars")
+        try:
+            data = self._item()
+        except ValueError:
+            raise ValueError("Only one element tensors can be converted to Python scalars")
+        except TypeError as e:
+            raise TypeError(str(e))
+        else:
+            return int(data)
 
     def __float__(self):
         data = self.asnumpy()
@@ -541,7 +548,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         return tensor_operator_registry.get('_tensor_setitem')(self, index, value)
 
     @property
-    def dtensor_info(self):
+    def _dtensor_info(self):
         """
         Return the distributed tensor information. For details,
         please refer to :class:`mindspore.parallel.DistributedTensorInfo`.
@@ -557,8 +564,8 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             self._dist_tensor_info = None
         return self._dist_tensor_info
 
-    @dtensor_info.setter
-    def dtensor_info(self, input_dtensor_info):
+    @_dtensor_info.setter
+    def _dtensor_info(self, input_dtensor_info):
         """
         Set the distributed tensor information to current tensor.
 
@@ -4111,7 +4118,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> x = ms.Tensor([1, 2, 3], ms.int64)
             >>> x._offload()
         """
-        return TensorPy_._offload(self)
+        return TensorPy_._offload(self, False)
 
     def _data_ptr(self):
         r"""

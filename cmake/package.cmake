@@ -52,8 +52,8 @@ install(
 )
 
 install(
-    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
-        mindspore_res_manager
+    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_pynative
+        mindspore_backend_manager mindspore_res_manager mindspore_frontend
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -67,7 +67,7 @@ endif()
 
 if(ENABLE_D)
     install(
-        TARGETS mindspore_ge_backend
+        TARGETS mindspore_ge_backend mindspore_ascend_res_manager
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )

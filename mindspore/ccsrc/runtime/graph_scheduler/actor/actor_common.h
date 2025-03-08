@@ -33,7 +33,7 @@
 #include "include/backend/kernel_graph.h"
 #include "utils/log_adapter.h"
 #include "ir/tensor.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/common/profiler.h"
@@ -255,7 +255,7 @@ class MemoryTraceManager {
 };
 
 // Encapsulate the actor APIs associated with execution.
-class ActorDispatcher {
+class BACKEND_EXPORT ActorDispatcher {
  public:
   template <typename T, typename Arg0, typename Arg1>
   static void Send(const AID &aid, void (T::*method)(Arg0), Arg1 &&arg) {

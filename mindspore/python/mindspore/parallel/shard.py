@@ -21,7 +21,7 @@ from mindspore import log as logger
 from mindspore._c_expression import Shard_
 
 
-class DistributedTensorInfo:
+class _DistributedTensorInfo:
     """
     Describe the distributed information of a tensor.
 
@@ -32,13 +32,14 @@ class DistributedTensorInfo:
         TypeError: If `distributed_info` is not a Layout type.
 
     Examples:
-        >>> from mindspore import DistributedTensorInfo, Layout
+        >>> from mindspore import _DistributedTensorInfo, Layout
         >>> layout = Layout((2, 2), ("dp", "mp"))
         >>> src_layout = layout("dp", "mp")
-        >>> distributed_info = DistributedTensorInfo(src_layout)
+        >>> distributed_info = _DistributedTensorInfo(src_layout)
         >>> print(distributed_info.sharding_strategy)
         [2, 2]
     """
+
     def __init__(self, distributed_info):
         if isinstance(distributed_info, Layout):
             self._layout = distributed_info
@@ -101,6 +102,7 @@ class Layout:
                             When using "interleaved_parallel" as an alias name, the tensor would be split into multiple
                             copies on the corresponding partition dimension on a single card.
         rank_list (list): Data is allocated to the device according to rank_list. Default: None.
+
     Raises:
         TypeError: `device_matrix` is not a tuple type.
         TypeError: `alias_name` is not a tuple type.
@@ -113,13 +115,16 @@ class Layout:
         ValueError: The element of `alias_name` is "None".
         ValueError: `alias_name` contains repeated element.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> from mindspore import Layout
         >>> layout = Layout((2, 2, 2), ("dp", "sp", "mp"))
         >>> layout0 = layout("dp", "mp")
         >>> print(layout0.to_dict())
         {"device_matrix": (2, 2, 2), "tensor_map": (2, 0), "interleaved_parallel": False,
-         "rank_list": [0, 1, 2, 3, 4, 1, 6, 7]}
+        'alias_name': {'dp', 'sp', 'mp'}, "rank_list": [0, 1, 2, 3, 4, 1, 6, 7]}
         >>> # Total device num is 4, but split the tensor in local device into two copies.
         >>> layout = Layout((2, 2, 2), ("dp", "sp", "interleaved_parallel"))
         >>> layout1 = layout(("dp", "interleaved_parallel"), "sp")

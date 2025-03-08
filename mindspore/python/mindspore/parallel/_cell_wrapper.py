@@ -33,6 +33,7 @@ from mindspore.parallel.shard import Layout
 _ALLGATHER_CELL = None
 ALLREDUCE_GROUP_LIST = []
 
+
 class AllGatherCell(Cell):
     """
     Allgather cell, used in model parallel scenario.
@@ -184,15 +185,18 @@ def _single_parameter_broadcast(net, layout):
         for param in params:
             if param not in net_param_dict:
                 continue
+            if param.startswith("accu_grads") or param.endswith("expert_load"):
+                continue
             real_param = net_param_dict[param]
             if param not in single_params[cur_rank]:
                 real_param.set_data(Tensor(np.zeros(real_param.shape), dtype=real_param.dtype), real_param.sliced)
             allreduce_input.append(real_param)
         if not allreduce_input:
             continue
+        allreduce_input.sort(key=lambda param: (str(param.shape), str(param.dtype)))
         communicator = SingleCommunicator(group_name)
         for real_param in allreduce_input:
-            real_param.set_data(communicator(real_param), real_param.sliced)
+            real_param.set_data(communicator(Tensor(real_param)), real_param.sliced)
         if is_manual_communication_group:
             destroy_group(group_name)
     _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy)
@@ -216,7 +220,8 @@ def _insert_virtual_pp_dim(layout):
 
 class CommTensorDataForPP(Cell):
     """Communicate tensor data for pipeline parallel scenario."""
-    def __init__(self, tensor_data, src_dtensor_info, dst_dtensor_info):
+
+    def __init__(self, src_dtensor_info, dst_dtensor_info):
         super().__init__()
         self.zeros = P.Zeros()
 
@@ -228,19 +233,9 @@ class CommTensorDataForPP(Cell):
             rank_id for rank_id in dst_dtensor_info.layout.to_dict()["rank_list"] if rank_id not in self._from_rank_id]
         self.all_reduce = P.AllReduce(group=self._create_all_reduce_group())
 
-        self._tensor_data = tensor_data
-        self._tensor_shape = tensor_data.shape
-        if not self._current_rank_has_data:
-            self._tensor_shape = tuple([self._tensor_shape[i] // src_dtensor_info.sharding_strategy[i]
-                                        for i in range(len(self._tensor_shape))])
-
-    def construct(self):
+    def comm_data(self, comm_data):
         """communicate data"""
-        out_tensor = None
-        if self._current_rank_has_data:
-            out_tensor = self.all_reduce(self._tensor_data)
-        else:
-            out_tensor = self.all_reduce(self.zeros(self._tensor_shape, self._tensor_data.dtype))
+        out_tensor = self.all_reduce(comm_data)
         return out_tensor
 
     def _create_all_reduce_group(self):
@@ -267,6 +262,7 @@ class CommTensorDataForPP(Cell):
 
 class RedistributionCell(Cell):
     """Redistribute src_layout to dst_layout"""
+
     def __init__(self, src_layout, dst_layout):
         super().__init__()
         if src_layout is None or dst_layout is None:
