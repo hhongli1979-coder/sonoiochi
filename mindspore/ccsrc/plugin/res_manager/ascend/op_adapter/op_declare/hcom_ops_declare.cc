@@ -67,4 +67,28 @@ INPUT_MAP(HcomAllToAllV) = {{1, INPUT_DESC(send_data)},
 OUTPUT_MAP(HcomAllToAllV) = {{0, OUTPUT_DESC(recv_data)}};
 ATTR_MAP(HcomAllToAllV) = {};
 REG_ADPT_DESC(HcomAllToAllV, kNameAlltoAllVGE, ADPT_DESC(HcomAllToAllV));
+/*
+// HcomAllToAllVC
+INPUT_MAP(HcomAllToAllVC) = {{1, INPUT_DESC(send_data)},
+                            {2, INPUT_DESC(send_counts)},
+                            {3, INPUT_DESC(send_displacements)},
+                            {4, INPUT_DESC(recv_counts)},
+                            {5, INPUT_DESC(recv_displacements)}};
+OUTPUT_MAP(HcomAllToAllVC) = {{0, OUTPUT_DESC(recv_data)}};
+ATTR_MAP(HcomAllToAllVC) = {};
+REG_ADPT_DESC(HcomAllToAllV, kNameAlltoAllVC, ADPT_DESC(HcomAllToAllVC));
+
+// HcomAllGatherV
+INPUT_MAP(HcomAllGatherV) = {{1, INPUT_DESC(x)}};
+OUTPUT_MAP(HcomAllGatherV) = {{0, OUTPUT_DESC(y)}};
+ATTR_MAP(HcomAllGatherV) = {{"rank_size", ATTR_DESC(rank_size, AnyTraits<int64_t>())}};
+REG_ADPT_DESC(HcomAllGatherV, kNameAllgatherV, ADPT_DESC(HcomAllGatherV))
+
+// HCOMReduceScatterV
+INPUT_MAP(HcomReduceScatterV) = {{1, INPUT_DESC(x)}};
+OUTPUT_MAP(HcomReduceScatterV) = {{0, OUTPUT_DESC(y)}};
+ATTR_MAP(HcomReduceScatterV) = {{"op", ATTR_DESC(reduction, AnyTraits<std::string>())},
+                               {"rank_size", ATTR_DESC(rank_size, AnyTraits<int64_t>())}};
+REG_ADPT_DESC(HcomReduceScatterV, kNameReduceScatterV, ADPT_DESC(HcomReduceScatterV))
+*/
 }  // namespace mindspore::device::ascend
