@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/gpu/cuda_impl/cuda_ops/cuda_device_info.h"
+#include "plugin/res_manager/gpu/device/cuda_res_device_info.h"
 #ifndef _MSC_VER
 #include <pthread.h>
 #endif
