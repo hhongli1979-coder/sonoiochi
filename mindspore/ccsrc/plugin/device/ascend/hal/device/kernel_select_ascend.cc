@@ -28,6 +28,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "kernel/ascend/opapi/aclnn_kernel_build.h"
+#include "plugin/device/ascend/kernel/atb/atb_kernel_build.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
@@ -631,6 +632,12 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   if ((select_host_priorly.count(op_name) != 0) && AnfAlgo::IsNodeSupportKernelSelectBackoff(node, graph)) {
     MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select host kernel priorly.";
     return {false, op_name + " select host kernel priorly.", NotSupportError};
+  }
+
+  if (kernel::IsEnableAtb(graph, node)) {
+    GenerateKernelBuildInfo(node, KernelType::ATB_KERNEL);
+    CollectOpSelectedType(op_name, SelectedKernelType::ATB_KERNEL, op_selected_num, &op_selected_type);
+    return result;
   }
 
   if (IsEnableAclnn(graph, node)) {
