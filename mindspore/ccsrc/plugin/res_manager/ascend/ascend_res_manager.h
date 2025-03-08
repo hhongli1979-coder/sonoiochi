@@ -52,7 +52,7 @@ class AscendResManager : public HalResBase {
 
   void SetAclDeterministic() const;
 
-  CollectiveCommunicationLib *collective_comm_lib() { return collective_comm_lib_; }
+  CollectiveCommunicationLib *collective_comm_lib() const { return collective_comm_lib_; }
   std::shared_ptr<MemoryManager> mem_manager() { return mem_manager_; }
   std::shared_ptr<SwapManager> swap_manager() const { return swap_manager_; }
 
@@ -154,7 +154,6 @@ class AscendResManager : public HalResBase {
   bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block = false) const override;
 
  private:
-  bool is_use_cpu_memory_ = false;
   MemUceInfo mem_uce_info_;
   std::mutex mem_uce_info_mutex_;
   bool initialized_ = false;
