@@ -208,6 +208,7 @@ void ParallelTensorDumpHandler::InsertNewTensorDump(const CNodePtr &dump_cnode,
     new_dump_node =
       func_graph->NewCNode({NewValueNode(prim::kPrimTensorDump->Clone()), name_value, last_insert_redistribution_op});
   }
+  
   // ops of update_state and depend are used to keep sequence
   auto monad_node = NewValueNode(kIOMonad);
   monad_node->set_abstract(kIOMonad->ToAbstract());
