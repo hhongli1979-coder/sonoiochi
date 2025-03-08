@@ -13,6 +13,7 @@
 # limitations under the License.
 import numpy as np
 import pytest
+
 import mindspore as ms
 from mindspore import dtype as mstype
 from mindspore import context, Tensor, ops
@@ -99,10 +100,6 @@ def grouped_matmul_v4_forward_func(x, weight, group_list):
     out = net([x,], [weight,], group_list=group_list, split_item=3, group_type=0, group_list_type=1)
     return out[0]
 
-@test_utils.run_with_cell
-def grouped_matmul_v4_multi_forward_func(x, weight):
-    out = grouped_matmul_v4(x, weight, split_item=0, group_type=-1)
-    return out
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['KBK', 'pynative'])
