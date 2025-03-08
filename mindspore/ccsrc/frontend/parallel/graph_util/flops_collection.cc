@@ -371,7 +371,7 @@ void GetCalOps(const FuncGraphPtr &graph, size_t *op_id, std::unordered_map<std:
 }  // namespace
 
 py::tuple FlopsCollection(const FuncGraphPtr &graph) {
-  MS_LOG(INFO) << "cal model flops.";
+  MS_LOG(INFO) << "cal model flops. ";
   size_t op_id = 0;
   double full_mfu = 0;
   double full_hfu = 0;
