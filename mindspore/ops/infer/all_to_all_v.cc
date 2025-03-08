@@ -58,7 +58,7 @@ class AlltoAllVInfer : public abstract::OpInferBase {
                                                prim_name);
       auto value = GetArrayValue<int64_t>(input_args[kIndex2]);
       if (!value.has_value()) {
-        return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeDimAny});
+        return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeRankAny});
       }
       if (value.value().HasUnknownValue()) {
         MS_EXCEPTION(ValueError)
