@@ -1488,6 +1488,7 @@ class OnnxExporter {
   size_t onnx_node_index_ = 0;
 
   std::map<AnfNodePtr, std::string> renamed_node_map_;
+  std::map<std::string, std::string> identity_oi_map_;
 };
 
 std::string OnnxExporter::GetOnnxProtoString(const FuncGraphPtr &func_graph) {
@@ -1541,10 +1542,28 @@ void OnnxExporter::ExportFuncGraph(const FuncGraphPtr &func_graph, std::map<AnfN
   // export computational nodes and output nodes
   ExportNodes(func_graph, node_map_ptr, graph_proto);
 
-  // add names for easier debugging
-  for (auto &node : *graph_proto->mutable_node()) {
-    if (!node.has_name()) {
-      node.set_name(node.output(0) + node.op_type());
+  auto &graph_nodes = *graph_proto->mutable_node();
+  for (auto iter = graph_nodes.begin(); iter < graph_nodes.end();) {
+    // add names for easier debugging
+    if (!iter->has_name()) {
+      iter->set_name(iter->output(0) + iter->op_type());
+    }
+    // remove useless Identity
+    MS_LOG(INFO) << "node: " << iter->op_type();
+    for (int i = 0; i < iter->input_size(); i++) {
+      MS_LOG(INFO) << "input: " << iter->input(i);
+
+      auto name_iter = identity_oi_map_.find(iter->input(i));
+      if (name_iter != identity_oi_map_.end()) {
+        MS_LOG(INFO) << iter->op_type() << ", replace input: " << i << "with value: " << name_iter->second;
+        iter->set_input(i, name_iter->second);
+      }
+    }
+    if (iter->op_type() == "Identity" && identity_oi_map_.find(iter->output(0)) != identity_oi_map_.end()) {
+      MS_LOG(INFO) << "erase Identity " << iter->name();
+      iter = graph_nodes.erase(iter);
+    } else {
+      iter++;
     }
   }
 
@@ -3754,6 +3773,10 @@ void OnnxExporter::ExportPrimTupleGetItem(const FuncGraphPtr &, const CNodePtr &
   node_proto->set_op_type("Identity");
   node_proto->add_input(input_name);
   node_proto->add_output(node_name);
+  node_proto->set_name(node_name + "Identity");
+
+  identity_oi_map_[node_name] = input_name;
+  MS_LOG(INFO) << "identity input: " << input_name << ", output: " << node_name;
 }
 
 void OnnxExporter::ExportPrimTopK(const FuncGraphPtr &, const CNodePtr &node,
