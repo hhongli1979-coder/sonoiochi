@@ -23,6 +23,7 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "ops_utils/op_utils.h"
 #include "include/backend/optimizer/helper.h"
+#include "pipeline/pynative/grad/function/func_builder.h"
 
 namespace mindspore {
 namespace pynative {
