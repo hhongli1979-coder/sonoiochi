@@ -76,8 +76,7 @@ using GenAttrFuncType =
 void AddUnsqueezeOp(const std::string &input, const std::string &output, int64_t axis, onnx::GraphProto *graph_proto);
 
 bool IsIgnoredIdentityNode(const AnfNodePtr &node) {
-  return IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad) ||
-         IsPrimitiveCNode(node, prim::kPrimIdentity);
+  return IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimLoad);
 }
 
 /*
@@ -1228,6 +1227,10 @@ class OnnxExporter {
   void ProcessCNode(const std::string &node_name, const int64_t indexing, const std::vector<int64_t> &output_shape,
                     const AnfNodePtr &inputs_node, std::map<AnfNodePtr, std::string> *node_map_ptr,
                     onnx::GraphProto *const graph_proto);
+  void ProcessMinNode(const AnfNodePtr &min_node, bool &is_min_none, bool &is_min_value_int_type,
+                      int64_t &min_scalar_int_value, float &min_scalar_float_value);
+  void ProcessMaxNode(const AnfNodePtr &max_node, bool &is_max_none, bool &is_max_value_int_type,
+                      int64_t &max_scalar_int_value, float &max_scalar_float_value);
   void InitExportTables(std::vector<std::pair<PrimitivePtr, ExportFunc>> &export_table);
 
   void ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -2461,21 +2464,8 @@ void OnnxExporter::ExportPrimArgMaxExt(const FuncGraphPtr &, const CNodePtr &nod
   keepdims_attr_proto->set_i(keepdim);
 }
 
-void OnnxExporter::ExportPrimClampScalar(const FuncGraphPtr &, const CNodePtr &node,
-                                         std::map<AnfNodePtr, std::string> *node_map_ptr,
-                                         onnx::GraphProto *const graph_proto) {
-  auto x_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
-
-  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
-  auto min_node = node->input(kTwoNum);
-  auto max_node = node->input(kThreeNum);
-
-  auto is_min_none = false;
-  auto is_max_none = false;
-
-  bool is_min_value_int_type = false;
-  auto min_scalar_int_value = 0;
-  auto min_scalar_float_value = 0.0;
+void OnnxExporter::ProcessMinNode(const AnfNodePtr &min_node, bool &is_min_none, bool &is_min_value_int_type,
+                                  int64_t &min_scalar_int_value, float &min_scalar_float_value) {
   if (min_node->isa<ValueNode>()) {
     auto min_node_value = dyn_cast<ValueNode>(min_node)->value();
     if (min_node_value->isa<Int64Imm>()) {
@@ -2504,10 +2494,10 @@ void OnnxExporter::ExportPrimClampScalar(const FuncGraphPtr &, const CNodePtr &n
   } else {
     MS_LOG(EXCEPTION) << "Cannot convert min value";
   }
+}
 
-  bool is_max_value_int_type = false;
-  auto max_scalar_int_value = 0;
-  auto max_scalar_float_value = 0.0;
+void OnnxExporter::ProcessMaxNode(const AnfNodePtr &max_node, bool &is_max_none, bool &is_max_value_int_type,
+                                  int64_t &max_scalar_int_value, float &max_scalar_float_value) {
   if (max_node->isa<ValueNode>()) {
     auto max_node_value = dyn_cast<ValueNode>(max_node)->value();
     if (max_node_value->isa<Int64Imm>()) {
@@ -2536,6 +2526,29 @@ void OnnxExporter::ExportPrimClampScalar(const FuncGraphPtr &, const CNodePtr &n
   } else {
     MS_LOG(EXCEPTION) << "Cannot convert max value";
   }
+}
+
+void OnnxExporter::ExportPrimClampScalar(const FuncGraphPtr &, const CNodePtr &node,
+                                         std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                         onnx::GraphProto *const graph_proto) {
+  auto x_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  auto min_node = node->input(kTwoNum);
+  auto max_node = node->input(kThreeNum);
+
+  auto is_min_none = false;
+  auto is_max_none = false;
+
+  bool is_min_value_int_type = false;
+  int64_t min_scalar_int_value = 0;
+  float min_scalar_float_value = 0.0;
+  ProcessMinNode(min_node, is_min_none, is_min_value_int_type, min_scalar_int_value, min_scalar_float_value);
+
+  bool is_max_value_int_type = false;
+  int64_t max_scalar_int_value = 0;
+  float max_scalar_float_value = 0.0;
+  ProcessMaxNode(max_node, is_max_none, is_max_value_int_type, max_scalar_int_value, max_scalar_float_value);
 
   auto min_value = is_min_value_int_type ? min_scalar_int_value : min_scalar_float_value;
   auto max_value = is_max_value_int_type ? max_scalar_int_value : max_scalar_float_value;
@@ -2636,12 +2649,13 @@ void OnnxExporter::ExportPrimConstantPadND(const FuncGraphPtr &, const CNodePtr 
 
   auto pad_input_name = node_name + "__pad_initializer";
   auto pad_values = GetNodeValues<int64_t>(pad);
-  if (shape_vec.size() * 2 < pad_values.size()) {
+  if (shape_vec.size() * kTwoNum < pad_values.size()) {
     MS_LOG(EXCEPTION) << "When export pad for onnx, the element number of pad should not be greater than 2 * size of "
                       << "x, but got pad size: " << pad_values.size() << ", and x size: " << pad_values.size();
   }
-  std::vector<int64_t> pad_vec(shape_vec.size() * 2, 0);
-  for (size_t i = 0, j = pad_vec.size() / 2 - 1, k = pad_vec.size() / 2; i < pad_values.size(); i += 2, j--) {
+  std::vector<int64_t> pad_vec(shape_vec.size() * kTwoNum, 0);
+  for (size_t i = 0, j = pad_vec.size() / kTwoNum - 1, k = pad_vec.size() / kTwoNum; i < pad_values.size();
+       i += kTwoNum, j--) {
     pad_vec[j] = pad_values[i];
     pad_vec[j + k] = pad_values[i + 1];
   }
@@ -2702,7 +2716,7 @@ void OnnxExporter::ExportPrimTransposeExt(const FuncGraphPtr &, const CNodePtr &
   auto dim2 = GetInt64Value(node->input(kThreeNum));
 
   std::vector<int64_t> vecs(shape_vec.size(), 0);
-  for (uint64_t i = 0; i < shape_vec.size(); i++) {
+  for (int64_t i = 0; i < static_cast<int64_t>(shape_vec.size()); i++) {
     vecs[i] = i;
   }
   std::swap(vecs[dim1], vecs[dim2]);
@@ -2771,7 +2785,6 @@ void OnnxExporter::ExportPrimAddExt(const FuncGraphPtr &, const CNodePtr &node,
   auto x_input_name = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
   auto y_input_name = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
   auto alpha = GetInt64Value(node->input(kThreeNum));
-
   if (alpha != 1) {
     MS_EXCEPTION(ValueError) << "Onnx Add op dose not have alpha attr, please keep alpha equal to 1";
   }
@@ -2881,7 +2894,7 @@ void OnnxExporter::ExportPrimConvolution(const FuncGraphPtr &, const CNodePtr &n
   auto dilation_values = GetNodeValues<int64_t>(node->input(kSixNum));
   if (dilation_values.size() == 1) {
     dilation_values.emplace_back(dilation_values[0]);
-  } else if (dilation_values.size() > 2) {
+  } else if (dilation_values.size() > kTwoNum) {
     MS_EXCEPTION(ValueError) << "When export Convolution for onnx, the size of dilation should not"
                              << "not be greater than 2, but got " << dilation_values.size();
   }
@@ -2902,7 +2915,7 @@ void OnnxExporter::ExportPrimConvolution(const FuncGraphPtr &, const CNodePtr &n
   onnx::AttributeProto *kernel_shape_attr_proto = node_proto->add_attribute();
   kernel_shape_attr_proto->set_name("kernel_shape");
   kernel_shape_attr_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
-  kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - 2]);
+  kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - kTwoNum]);
   kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - 1]);
   // padding
   auto paddings_values = GetNodeValues<int64_t>(node->input(kFiveNum));
@@ -2910,7 +2923,7 @@ void OnnxExporter::ExportPrimConvolution(const FuncGraphPtr &, const CNodePtr &n
     paddings_values.emplace_back(paddings_values[0]);
     paddings_values.emplace_back(paddings_values[0]);
     paddings_values.emplace_back(paddings_values[0]);
-  } else if (paddings_values.size() == 2) {
+  } else if (paddings_values.size() == kTwoNum) {
     paddings_values.emplace_back(paddings_values[1]);
     paddings_values.insert(paddings_values.begin(), paddings_values[0]);
   } else {
@@ -2973,7 +2986,7 @@ void OnnxExporter::ExportPrimConv2DExt(const FuncGraphPtr &, const CNodePtr &nod
   auto dilation_values = GetNodeValues<int64_t>(node->input(kSixNum));
   if (dilation_values.size() == 1) {
     dilation_values.emplace_back(dilation_values[0]);
-  } else if (dilation_values.size() > 2) {
+  } else if (dilation_values.size() > kTwoNum) {
     MS_EXCEPTION(ValueError) << "When export Convolution for onnx, the size of dilation should "
                              << "not be greater than 2, but got " << dilation_values.size();
   }
@@ -2994,7 +3007,7 @@ void OnnxExporter::ExportPrimConv2DExt(const FuncGraphPtr &, const CNodePtr &nod
   onnx::AttributeProto *kernel_shape_attr_proto = node_proto->add_attribute();
   kernel_shape_attr_proto->set_name("kernel_shape");
   kernel_shape_attr_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
-  kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - 2]);
+  kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - kTwoNum]);
   kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - 1]);
   // padding
   auto padding_values = GetNodeValues<int64_t>(node->input(kFiveNum));
@@ -3002,7 +3015,7 @@ void OnnxExporter::ExportPrimConv2DExt(const FuncGraphPtr &, const CNodePtr &nod
     padding_values.emplace_back(padding_values[0]);
     padding_values.emplace_back(padding_values[0]);
     padding_values.emplace_back(padding_values[0]);
-  } else if (padding_values.size() == 2) {
+  } else if (padding_values.size() == kTwoNum) {
     padding_values.emplace_back(padding_values[1]);
     padding_values.insert(padding_values.begin(), padding_values[0]);
   } else {
@@ -3054,7 +3067,7 @@ void OnnxExporter::ExportPrimConvTranspose2D(const FuncGraphPtr &, const CNodePt
   auto dilation_values = GetNodeValues<int64_t>(node->input(kEightNum));
   if (dilation_values.size() == 1) {
     dilation_values.emplace_back(dilation_values[0]);
-  } else if (dilation_values.size() > 2) {
+  } else if (dilation_values.size() > kTwoNum) {
     MS_EXCEPTION(ValueError) << "When export Convolution for onnx, the size of dilation should "
                              << "not be greater than 2, but got " << dilation_values.size();
   }
@@ -3075,7 +3088,7 @@ void OnnxExporter::ExportPrimConvTranspose2D(const FuncGraphPtr &, const CNodePt
   onnx::AttributeProto *kernel_shape_attr_proto = node_proto->add_attribute();
   kernel_shape_attr_proto->set_name("kernel_shape");
   kernel_shape_attr_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
-  kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - 2]);
+  kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - kTwoNum]);
   kernel_shape_attr_proto->add_ints(w_shape_vec[w_shape_vec.size() - 1]);
   // padding
   auto padding_values = GetNodeValues<int64_t>(node->input(kFiveNum));
@@ -3083,7 +3096,7 @@ void OnnxExporter::ExportPrimConvTranspose2D(const FuncGraphPtr &, const CNodePt
     padding_values.emplace_back(padding_values[0]);
     padding_values.emplace_back(padding_values[0]);
     padding_values.emplace_back(padding_values[0]);
-  } else if (padding_values.size() == 2) {
+  } else if (padding_values.size() == kTwoNum) {
     padding_values.emplace_back(padding_values[1]);
     padding_values.insert(padding_values.begin(), padding_values[0]);
   } else {
@@ -3136,7 +3149,7 @@ void OnnxExporter::ExportPrimUpsampleNearest2D(const FuncGraphPtr &, const CNode
   node_proto->add_input(x_input_name);
   std::string roi_name = node_name + "_roi";
   auto x_input_shape = dyn_cast<abstract::Shape>(x_input_node->Shape())->shape();
-  if (x_input_shape.size() != 4) {
+  if (x_input_shape.size() != kFourNum) {
     MS_EXCEPTION(ValueError) << "When export UpsampleNearest for onnx, The rank od x "
                              << "should be 4, but got " << x_input_shape.size();
   }
@@ -3147,20 +3160,20 @@ void OnnxExporter::ExportPrimUpsampleNearest2D(const FuncGraphPtr &, const CNode
     AddEmptyTensorInitializer(scales_name, onnx::TensorProto_DataType_FLOAT, graph_proto);
     node_proto->add_input(scales_name);
     auto output_size_value = GetNodeValues<int64_t>(node->input(kTwoNum));
-    if (output_size_value.size() != 2) {
+    if (output_size_value.size() != kTwoNum) {
       MS_EXCEPTION(ValueError) << "When export UpsampleNearest2D for onnx, The element number of output_size "
                                << "should be 2, but got " << output_size_value.size();
     }
-    output_size_value.insert(output_size_value.begin(), x_input_shape.begin(), x_input_shape.begin() + 2);
+    output_size_value.insert(output_size_value.begin(), x_input_shape.begin(), x_input_shape.begin() + kTwoNum);
     AddInt64Tensor1DInitializer(output_size_name, output_size_value, graph_proto);
     node_proto->add_input(output_size_name);
   } else if (!IsNodeNone(scales_node)) {
     auto scales_value = GetNodeValues<float>(node->input(kThreeNum));
-    if (scales_value.size() != 2) {
+    if (scales_value.size() != kTwoNum) {
       MS_EXCEPTION(ValueError) << "When export UpsampleNearest2D for onnx, The element number of scales "
                                << "should be 2, but got " << scales_value.size();
     }
-    scales_value.insert(scales_value.begin(), 2, 1.0);
+    scales_value.insert(scales_value.begin(), kTwoNum, 1.0);
     scales_name = scales_name + "_scales";
     AddFloatTensor1DInitializer(scales_name, scales_value, onnx::TensorProto_DataType_FLOAT, graph_proto);
     node_proto->add_input(scales_name);
@@ -3176,11 +3189,11 @@ void OnnxExporter::ProcessValueNode(const std::string &node_name, const int64_t 
                                     onnx::GraphProto *const graph_proto) {
   auto inputs_value_tuple = GetValueNode<ValueTuplePtr>(inputs_node);
   MS_EXCEPTION_IF_NULL(inputs_value_tuple);
-  for (size_t i = 0; i < inputs_value_tuple->size(); i++) {
+  for (int64_t i = 0; i < static_cast<int64_t>(inputs_value_tuple->size()); i++) {
     auto input_name = GetNodeInputName(NewValueNode((*inputs_value_tuple)[i]), node_map_ptr, graph_proto);
 
     auto last_name = input_name;
-    for (size_t j = 0; j < output_shape.size(); j++) {
+    for (int64_t j = 0; j < static_cast<int64_t>(output_shape.size()); j++) {
       int64_t unsqz_dim = -1;
       if (indexing == 1 && (i == 0 && j == 1)) {
         unsqz_dim = 0;
@@ -3205,11 +3218,11 @@ void OnnxExporter::ProcessCNode(const std::string &node_name, const int64_t inde
                                 std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *const graph_proto) {
   auto inputs_cnode = dyn_cast<CNode>(inputs_node);
   MS_EXCEPTION_IF_NULL(inputs_cnode);
-  for (size_t i = 0; i < inputs_cnode->size() - 1; i++) {
+  for (int64_t i = 0; i < static_cast<int64_t>(inputs_cnode->size()) - 1; i++) {
     auto input_name = GetNodeInputName(inputs_cnode->input(i + 1), node_map_ptr, graph_proto);
 
     auto last_name = input_name;
-    for (size_t j = 0; j < output_shape.size(); j++) {
+    for (int64_t j = 0; j < static_cast<int64_t>(output_shape.size()); j++) {
       int64_t unsqz_dim = -1;
       if (indexing == 1 && (i == 0 && j == 1)) {
         unsqz_dim = 0;
@@ -4406,6 +4419,12 @@ void OnnxExporter::ExportPrimDense(const FuncGraphPtr &func_graph, const CNodePt
   node_proto_transpose->set_name(node_name + "_Transpose");
   node_proto_transpose->add_input(weight_name);
   node_proto_transpose->add_output(weight_trans_name);
+
+  auto *perm_attr_proto = node_proto_transpose->add_attribute();
+  perm_attr_proto->set_name("perm");
+  perm_attr_proto->set_type(onnx::AttributeProto_AttributeType_INTS);
+  perm_attr_proto->add_ints(1);
+  perm_attr_proto->add_ints(0);
 
   onnx::NodeProto *node_proto_matmul = graph_proto->add_node();
   node_proto_matmul->set_op_type("MatMul");
