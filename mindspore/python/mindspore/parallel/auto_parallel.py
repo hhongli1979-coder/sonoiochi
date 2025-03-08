@@ -405,12 +405,12 @@ class AutoParallel(Cell):
         """
         self._loss_repeated_mean = False
 
-    def transformer_opt(self, path=None):
+    def transformer_opt(self, file_path=None):
         r"""
         Check and set speedup config for auto parallel.
 
         Args:
-            path(str): The path to the parallel speed up json file, configuration
+            file_path(str): The path to the parallel speed up json file, configuration
             can refer to `parallel_speed_up.json
             <https://gitee.com/mindspore/mindspore/blob/master/config/parallel_speed_up.json>`_ .
             If its value is None or '', it does not take effect. Default None.
@@ -478,9 +478,9 @@ class AutoParallel(Cell):
         # pylint: disable=W0212
         from mindspore.context import _context
         ctx = _context()
-        ctx._set_speedup_config_path(path)
-        self._transformer_opt_config = path
-        ctx.ascend_config['parallel_speed_up_json_path'] = path
+        ctx._set_speedup_config_path(file_path)
+        self._transformer_opt_config = file_path
+        ctx.ascend_config['parallel_speed_up_json_path'] = file_path
 
     def auto_memory_offload(self, config):
         self._memory_offload_config = config
