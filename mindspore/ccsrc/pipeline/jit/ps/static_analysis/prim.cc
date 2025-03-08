@@ -3118,6 +3118,7 @@ EvalResultPtr DoTransPrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePt
 
   auto args_pair = std::make_pair(prim_init_arg_nodes, prim_call_arg_nodes);
   auto new_cnode = CheckAndConvertPrimitiveArgs(prim_func, args_pair, engine, out_conf, false);
+  new_cnode->set_scope(cnode->scope());
   auto new_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   MS_LOG(INFO) << "Prim: " << prim_func->name() << ", " << cnode->DebugString() << ", " << new_cnode->DebugString();
   return engine->ForwardConfig(out_conf, new_conf);

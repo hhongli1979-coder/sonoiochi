@@ -43,6 +43,7 @@ from mindspore.parallel.shard import Shard
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
+from mindspore.common.jit_context import jit_context
 
 
 class Cell(Cell_):
@@ -494,6 +495,8 @@ class Cell(Cell_):
 
     def _run_construct(self, *inputs, **kwargs):
         """Run the construct function"""
+        if jit_context():
+            jit_context().add_scope(self)
         if self._forward_pre_hook:
             inputs = self._run_forward_pre_hook(inputs)
 
@@ -516,6 +519,9 @@ class Cell(Cell_):
 
         if self._backward_pre_hook:
             output = self._run_backward_pre_hook(output)
+
+        if jit_context():
+            jit_context().drop_scope()
 
         return output
 
@@ -738,16 +744,26 @@ class Cell(Cell_):
         if not (self.requires_grad or self._dynamic_shape_inputs or self.mixed_precision_type):
             if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
                     self._shard_fn or self._recompute_cell or (self.has_bprop and _pynative_executor.requires_grad())):
-                return self.construct(*args, **kwargs)
+                return self._regular_call(*args, **kwargs)
 
             return self._run_construct(*args, **kwargs)
 
         return self._complex_call(*args, **kwargs)
 
+    def _regular_call(self, *args, **kwargs):
+        if jit_context():
+            jit_context().add_scope(self)
+            out = self.construct(*args, **kwargs)
+            jit_context().drop_scope()
+            return out
+        return self.construct(*args, **kwargs)
+
     def _complex_call(self, *args, **kwargs):
         """
         PyNative call with requires_grad or hooks
         """
+        if jit_context():
+            jit_context().add_scope(self)
         self._call_pre_process(*args, **kwargs)
 
         if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
@@ -758,6 +774,8 @@ class Cell(Cell_):
 
         self._call_post_process(output, *args, **kwargs)
 
+        if jit_context():
+            jit_context().drop_scope()
         return output
 
     def _call_pre_process(self, *args, **kwargs):

@@ -183,6 +183,8 @@ void TraceRecorder::BeginGraph(const py::object &func_name, const py::object &ph
   std::replace(function_name.begin(), function_name.end(), '.', '_');
   function_name += "__trace_";
   const auto debug_info = GenerateDebugInfos(file_names, linenos, function_name);
+  ScopePtr scope = ScopeManager::GetInstance().GetCurrentScope();
+  ScopeGuard scope_guard(scope);
   const auto new_graph = InitTopGraph(debug_info);
   MS_LOG(DEBUG) << "Start build graph, " << new_graph << "/" << new_graph->ToString() << ", arg size: " << args.size()
                 << ", args: " << py::str(py::cast<py::object>(args)) << ", phase_: " << phase_;
@@ -358,12 +360,20 @@ void TraceRecorder::NewFuncGraphNode(const py::tuple &info, const py::args &inpu
   MS_LOG(DEBUG) << "New cnode: " << cnode->DebugString();
   SetNode(prim_res, cnode, debug_info);
 }
-void TraceRecorder::NewNode(const py::object &prim_obj, const py::object &prim_res, const py::list &file_names,
-                            const py::list &linenos, const py::object &do_signature, const py::args &inputs) {
+void TraceRecorder::NewNode(const py::object &prim_obj, const py::object &prim_res, const py::list &info,
+                            const py::object &do_signature, const py::args &inputs) {
   MS_LOG(DEBUG) << "NewNode, prim_obj: " << py::str(prim_obj) << ", prim_res: [" << py::str(prim_res.get_type()) << "] "
                 << GetPyObjId(prim_res) << "/" << py::str(prim_res) << ", inputs size: " << inputs.size()
                 << ", inputs: " << py::str(py::cast<py::object>(inputs));
+  const py::list &file_names = info[0];
+  const py::list &linenos = info[1];
+  const py::object &scope_obj = info[2];
   const auto debug_info = GenerateDebugInfos(file_names, linenos);
+  ScopePtr scope = ScopeManager::GetInstance().GetCurrentScope();
+  if (!py::isinstance<py::none>(scope_obj)) {
+    auto scope_name = py::cast<std::string>(scope_obj);
+    scope = std::make_shared<Scope>(scope_name);
+  }
   AnfNodePtrList node_inputs;
   AbstractBasePtrList abs_inputs;
   for (size_t i = 0; i < inputs.size(); ++i) {
@@ -395,6 +405,7 @@ void TraceRecorder::NewNode(const py::object &prim_obj, const py::object &prim_r
   if (cnode->debug_info() != nullptr) {
     cnode->debug_info()->set_trace_info(MakeTraceInfo<TraceOpt>(debug_info));
   }
+  cnode->set_scope(scope);
   MS_LOG(DEBUG) << "New cnode: " << cnode->DebugString();
   if (GetPrimEffectInfo(prim_py).HasEffect()) {
     side_effect_nodes_.add(cnode);
