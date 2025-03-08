@@ -18,6 +18,8 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "include/common/profiler.h"
+#include "include/common/destruct_profiler.h"
 ${merge_op_header}
 
 namespace mindspore {

@@ -242,9 +242,15 @@ std::string ProfilerAnalyzer::GetBriefName(const std::string &scope_name) const 
 void ProfilerAnalyzer::RecordData(const ProfilerDataPtr &data) noexcept {
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
   MS_EXCEPTION_IF_NULL(data);
+
+  auto& profiler = ProfilerAnalyzer::GetInstance();
+  auto start = profiler.GetTimeStamp();
   std::unique_lock<SpinLock> lock(data_mutex_);
+  auto lock_wait = std::make_shared<ProfilerData>(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWait,
+      "LockWait", "LockWait", false, start, profiler.GetTimeStamp(), UINT64_MAX);
   if (profiler_enable_) {
     (void)data_.emplace_back(data);
+    (void)data_.emplace_back(lock_wait);
   }
   if (mi_profiler_enable_) {
 #if defined(ENABLE_DEBUGGER)
