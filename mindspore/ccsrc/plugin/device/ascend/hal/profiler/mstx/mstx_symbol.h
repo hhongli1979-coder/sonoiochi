@@ -24,15 +24,31 @@
 namespace mindspore {
 namespace profiler {
 namespace ascend {
+struct mstxDomainRegistration_st;
+typedef struct mstxDomainRegistration_st mstxDomainRegistration_t;
+typedef mstxDomainRegistration_t *mstxDomainHandle_t;
+
 ORIGIN_METHOD(mstxMarkA, void, const char *, void *)
 ORIGIN_METHOD(mstxRangeStartA, uint64_t, const char *, void *)
 ORIGIN_METHOD(mstxRangeEnd, void, uint64_t)
+ORIGIN_METHOD(mstxDomainCreateA, mstxDomainHandle_t, const char *)
+ORIGIN_METHOD(mstxDomainDestroy, void, mstxDomainHandle_t)
+ORIGIN_METHOD(mstxDomainMarkA, void, mstxDomainHandle_t, const char *, void *)
+ORIGIN_METHOD(mstxDomainRangeStartA, uint64_t, mstxDomainHandle_t, const char *, void *)
+ORIGIN_METHOD(mstxDomainRangeEnd, void, mstxDomainHandle_t, uint64_t)
 
 extern mstxMarkAFunObj mstxMarkA_;
 extern mstxRangeStartAFunObj mstxRangeStartA_;
 extern mstxRangeEndFunObj mstxRangeEnd_;
+extern mstxDomainCreateAFunObj mstxDomainCreateA_;
+extern mstxDomainDestroyFunObj mstxDomainDestroy_;
+extern mstxDomainMarkAFunObj mstxDomainMarkA_;
+extern mstxDomainRangeStartAFunObj mstxDomainRangeStartA_;
+extern mstxDomainRangeEndFunObj mstxDomainRangeEnd_;
 
 void LoadMstxApiSymbol(const std::string &ascend_path);
+bool IsSupportMstxApi();
+bool IsSupportMstxDomainApi();
 
 template <typename Function, typename... Args>
 auto RunMstxApi(Function f, const char *file, int line, const char *call_f, const char *func_name, Args... args) {
