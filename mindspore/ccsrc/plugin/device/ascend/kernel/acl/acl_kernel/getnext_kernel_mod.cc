@@ -16,8 +16,8 @@
 #include "plugin/device/ascend/kernel/acl/acl_kernel/getnext_kernel_mod.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"
+#include "plugin/device/ascend/hal/profiler/mstx/mstx_mgr.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
-#include "include/backend/debug/profiler/profiling.h"
 #include "plugin/device/ascend/acl_ir/acl_helper.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -98,9 +98,10 @@ bool GetNextAclKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
     (void)wingman_queue->Pop();
   }
 
-  auto rangeId = profiler::Profiler::GetInstance(kAscendDevice)->MstxRangeStart("getnext", stream_ptr);
+  uint64_t rangeId = 0;
+  MSTX_START_NOT_COMM(rangeId, MSTX_GETNEXT, stream_ptr, MSTX_DOMAIN_DEFAULT);
   auto launchRet = AclKernelMod::Launch(inputs, workspace, outputs, stream_ptr);
-  profiler::Profiler::GetInstance(kAscendDevice)->MstxRangeEnd(rangeId);
+  MSTX_END_NOT_COMM(rangeId, MSTX_DOMAIN_DEFAULT);
   return launchRet;
 }
 
