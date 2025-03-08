@@ -35,7 +35,7 @@ class CheckOverflowKernel : public StatisticKernel {
 
   vector<KernelTensor *> CheckInputs(vector<KernelTensor *> inputs);
   DeviceAddressPtr LaunchKernelAsync(KernelTensor *input, const std::uint32_t stream_id) = delete;
-  DeviceAddressPtr LaunchKernelAsync(vector<KernelTensor *> inputs, const std::uint32_t stream_id) override;
+  KernelTensorPtr LaunchKernelAsync(vector<KernelTensor *> inputs, const std::uint32_t stream_id) override;
 };
 
 }  // namespace datadump

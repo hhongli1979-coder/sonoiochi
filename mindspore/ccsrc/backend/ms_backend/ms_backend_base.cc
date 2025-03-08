@@ -599,9 +599,8 @@ bool IsTupleOutputOfAnyType(const abstract::AbstractBasePtr &abstract, const ten
     return false;
   }
   auto device_tensor = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  return device_tensor != nullptr && device_tensor->user_data() == nullptr &&
-         device_tensor->kernel_tensor() != nullptr && device_tensor->kernel_tensor()->GetShape() != nullptr &&
-         device_tensor->kernel_tensor()->GetShape()->isa<abstract::SequenceShape>();
+  return device_tensor != nullptr && device_tensor->user_data() == nullptr && tensor->base_shape_ptr() != nullptr &&
+         tensor->base_shape_ptr()->isa<abstract::SequenceShape>();
 }
 
 bool EnableSymbolEngine(const FuncGraphPtr &func_graph) {
@@ -1071,7 +1070,6 @@ void MSBackendBase::TransformGraphToActorDAG(const GraphCompilerInfo &graph_comp
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(graph_compiler_info);
   actor_set->actor_id_ = backend_graph_id_;
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
-  runtime::GraphScheduler::GetInstance().RemoveNodeAddr(graph_compiler_info);
 }
 
 void MSBackendBase::CompileKernelGraph(const KernelGraphPtr &kernel_graph,
@@ -1623,9 +1621,10 @@ BaseRef MSBackendBase::ConstructOutputByAbstract(const abstract::AbstractBasePtr
       VectorRef outputs;
       auto device_tensor =
         std::dynamic_pointer_cast<device::DeviceAddress>(output_tensors[*output_position]->device_address());
-      ConstructOutputByTupleTensor(output_tensors[*output_position],
-                                   device_tensor->kernel_tensor()->GetShape()->cast<abstract::SequenceShapePtr>(),
-                                   &outputs, tuple_tensors);
+      ConstructOutputByTupleTensor(
+        output_tensors[*output_position],
+        output_tensors[*output_position]->base_shape_ptr()->cast<abstract::SequenceShapePtr>(), &outputs,
+        tuple_tensors);
       (*output_position)++;
       std::vector<ValuePtr> values;
 
@@ -1697,9 +1696,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
-  const auto &output_kernel_tensor = device_tensor->kernel_tensor();
-  MS_EXCEPTION_IF_NULL(output_kernel_tensor);
-  TypePtr output_type = output_kernel_tensor->GetType();
+  TypePtr output_type = output_tensor->Dtype();
   MS_EXCEPTION_IF_NULL(output_type);
   TuplePtr output_tuple_type = output_type->cast<TuplePtr>();
   MS_EXCEPTION_IF_NULL(output_tuple_type);
@@ -1725,7 +1722,8 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
     kernel_tensor->SetType(element_types[i]);
     kernel_tensor->SetShape((*tensor_shape)[i]);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
-    auto split_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    auto split_device_tensor = kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(split_device_tensor);
     MS_LOG(DEBUG) << "Create device tensor:" << split_device_tensor << " type:" << device_tensor->type_id();
     // Copy data from origin tensor to the split tensor.
     device::DynamicMemAllocatorDebugInfo::SetDebugInfo("Split tuple outputs", device::AllocatorType::kOther);
@@ -1913,7 +1911,6 @@ void MSBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInf
     if (utils::isa<tensor::BaseTensorPtr>(arg)) {
       auto value = utils::cast<tensor::BaseTensorPtr>(arg);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
-      runtime::DeviceAddressUtils::CreateKernelTensor(value);
     } else if (utils::isa<stub::TensorNode>(arg)) {
       auto tensor_stub = utils::cast<std::shared_ptr<stub::TensorNode>>(arg);
       MS_EXCEPTION_IF_NULL(tensor_stub);
@@ -1922,7 +1919,6 @@ void MSBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInf
       auto tensor = value->cast<tensor::BaseTensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-      runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -1938,7 +1934,6 @@ void MSBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInf
         }
         auto t = v->cast<tensor::BaseTensorPtr>();
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
-        runtime::DeviceAddressUtils::CreateKernelTensor(t);
       }
     }
   }
@@ -2145,7 +2140,6 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
     (void)std::for_each(input_tensors.begin(), input_tensors.end(), [this](const auto &tensor_vec) {
       (void)std::for_each(tensor_vec.begin(), tensor_vec.end(), [](const tensor::TensorPtr &t) {
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
-        runtime::DeviceAddressUtils::CreateKernelTensor(t);
       });
     });
   }
