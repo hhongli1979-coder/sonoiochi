@@ -353,6 +353,11 @@ bool CostGraph::CheckBFSNextNode(const std::shared_ptr<Edge> &edge, const Operat
   if (IsOpNotPropagate(curr_op, next_op)) {
     return false;
   }
+  if (next_op->AddSwcUnderPrevOpDevMatrix(curr_op->out_dev_matrix_shape(),
+                                          curr_op->outputs_tensor_map_before()[edge->prev_op_output_index()],
+                                          edge->next_op_input_index()) != SUCCESS) {
+    MS_LOG(WARNING) << "AddSwcUnderPrevOpDevMatrix failed.";
+  }
   if (edge->InitEdgeCost() != SUCCESS && !is_has_stra_op) {
     MS_LOG(EXCEPTION) << "Edge cost initialization failed.";
   }
