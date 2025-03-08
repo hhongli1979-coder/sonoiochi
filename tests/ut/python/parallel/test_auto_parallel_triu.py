@@ -18,6 +18,7 @@ import mindspore as ms
 from mindspore import context, Tensor
 from mindspore.nn import Cell
 from mindspore.ops import operations as P
+from mindspore.parallel.shard import Layout
 from parallel.utils.utils import ParallelValidator, compile_net
 
 class Net(Cell):
@@ -71,6 +72,38 @@ def test_semi_auto_parallel_triu_2():
     x = Tensor(np.ones([16, 64, 32]), dtype=ms.float32)
     diagonal = -2
     strategy = ((2, 1, 4),)
+    net = Net(diagonal, strategy)
+    phase = compile_net(net, x)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs('Triu-0', ['Reshape-1', -26])
+
+def test_semi_auto_parallel_triu_3():
+    """
+    Feature: test triu semi auto parallel
+    Description: semi auto parallel
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=4)
+    x = Tensor(np.ones([16, 64, 32]), dtype=ms.float32)
+    diagonal = 0
+    layout = Layout((1, 2, 4), ("ap", "bp", "cp"))
+    strategy = (layout("ap", "bp", "cp"),)
+    net = Net(diagonal, strategy)
+    phase = compile_net(net, x)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs('Triu-0', ['Reshape-1', 8])
+
+def test_semi_auto_parallel_triu_4():
+    """
+    Feature: test triu semi auto parallel
+    Description: semi auto parallel
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=7)
+    x = Tensor(np.ones([16, 64, 32]), dtype=ms.float32)
+    diagonal = -2
+    layout = Layout((2, 1, 4), ("ap", "bp", "cp"))
+    strategy = (layout("ap", "bp", "cp"),)
     net = Net(diagonal, strategy)
     phase = compile_net(net, x)
     validator = ParallelValidator(net, phase)
