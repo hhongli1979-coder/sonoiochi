@@ -118,6 +118,28 @@ class NeedReorderHookStmtNet(nn.Cell):
         x.register_hook(hook_mul_5)
         return x
 
+def global_list_comp_test(x):
+    out = [x + i for i in range(3)]
+    return out[-1]
+
+class NeedReorderHookStmtNetWithListComp(nn.Cell):
+    def __init__(self):
+        super(NeedReorderHookStmtNetWithListComp, self).__init__()
+        self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
+        self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
+
+    def list_comp_test(self, x):
+        out = [x + i for i in range(3)]
+        return global_list_comp_test(out[-1])
+
+    def construct(self, x):
+        z = [self.list_comp_test(x + i) for i in range(3)]
+        a = z[-1] * self.weight0
+        b = a * self.weight1
+        x.register_hook(hook_double)
+        z[2].register_hook(hook_triple)
+        return b
+
 ground_input_x = Tensor(np_input_x, ms.float32)
 ground_net = GroundNet()
 ground_grad_op = ops.GradOperation(get_all=True, get_by_list=True)
@@ -256,3 +278,35 @@ def test_need_reorder_hook_stmt_net():
     assert np.allclose(output_x_grad, expected_x_grad)
     assert np.allclose(output_weight0_grad, expected_weight0_grad)
     assert np.allclose(output_weight1_grad, expected_weight1_grad)
+
+
+def get_output_of_net_with_list_comp(mode):
+    context.set_context(mode=mode)
+    input_x = Tensor(np_input_x, ms.float32)
+    net = NeedReorderHookStmtNetWithListComp()
+    grad_op = ops.GradOperation(get_all=True, get_by_list=True)
+    grad_net = grad_op(net, net.trainable_params())
+    output = grad_net(input_x)
+    return output
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_need_reorder_hook_stmt_net_with_list_comp():
+    """
+    Feature: Tensor.register_hook(hook_fn) inside graph.
+    Description: Test register hook after tensor is used before in list comp . Test register hook for list element.
+    Expectation: PyNative mode and Graph mode should have the same result.
+    """
+
+    pynative_output = get_output_of_net_with_list_comp(mode=context.PYNATIVE_MODE)
+    pynative_x_grad = pynative_output[0][0].asnumpy()
+    pynative_weight0_grad = pynative_output[1][0].asnumpy()
+    pynative_weight1_grad = pynative_output[1][1].asnumpy()
+
+    graph_output = get_output_of_net_with_list_comp(mode=context.GRAPH_MODE)
+    graph_x_grad = graph_output[0][0].asnumpy()
+    graph_weight0_grad = graph_output[1][0].asnumpy()
+    graph_weight1_grad = graph_output[1][1].asnumpy()
+
+    assert np.allclose(pynative_x_grad, graph_x_grad)
+    assert np.allclose(pynative_weight0_grad, graph_weight0_grad)
+    assert np.allclose(pynative_weight1_grad, graph_weight1_grad)

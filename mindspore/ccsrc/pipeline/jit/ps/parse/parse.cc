@@ -583,6 +583,7 @@ FuncGraphPtr Parser::ParseFuncGraph() {
     MS_LOG(ERROR) << "Parse function error, code is " << errcode();
     return nullptr;
   }
+
   for (auto &func_block_item : func_block_list_) {
     MS_EXCEPTION_IF_NULL(func_block_item);
     MS_EXCEPTION_IF_NULL(func_block_item->func_graph());
@@ -596,8 +597,14 @@ FuncGraphPtr Parser::ParseFuncGraph() {
       func_block_item->AttachIsolatedNodesBeforeReturn();
     }
   }
+
   MS_EXCEPTION_IF_NULL(fn_block);
   RemoveUnnecessaryPhis(fn_block);
+
+  for (auto &func_block_item : func_block_list_) {
+    func_block_item->ReplaceNodeWithItsHook();
+  }
+
   CheckFuncReturn();
   TransformParallelCall();
   return fn_block->func_graph();
@@ -4128,7 +4135,7 @@ CNodePtr Parser::MakeSetitemNode(const FunctionBlockPtr &block, const py::object
 }
 
 void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::object &target,
-                                   const AnfNodePtr &assigned_node) {
+                                   const AnfNodePtr &assigned_node, bool need_reorder) {
   MS_EXCEPTION_IF_NULL(block);
   py::object value_obj = python_adapter::GetPyObjAttr(target, "value");
   py::object slice_obj = python_adapter::GetPyObjAttr(target, "slice");
@@ -4161,20 +4168,20 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
                                 << trace::GetDebugInfoStr(value_node->debug_info());
       }
     }
-    block->WriteVariable(var_name, setitem_app);
+    block->WriteVariable(var_name, setitem_app, need_reorder);
     return;
   }
   if (AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, value_obj))) ==
       AST_SUB_TYPE_SUBSCRIPT) {
     if (IsSubscriptReferenceType(value_obj)) {
-      HandleAssignSubscript(block, value_obj, setitem_app);
+      HandleAssignSubscript(block, value_obj, setitem_app, need_reorder);
       return;
     }
   }
   if (py::hasattr(value_obj, "id")) {
     var_name = value_obj.attr("id").cast<std::string>();
   }
-  block->WriteVariable(var_name, setitem_app);
+  block->WriteVariable(var_name, setitem_app, need_reorder);
 }
 
 void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &target_object,
@@ -4188,7 +4195,7 @@ void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &ta
   } else if (ast_type == AST_SUB_TYPE_TUPLE || ast_type == AST_SUB_TYPE_LIST) {
     HandleAssignTupleOrList(block, target_object, value_node);
   } else if (ast_type == AST_SUB_TYPE_SUBSCRIPT) {
-    HandleAssignSubscript(block, target_object, value_node);
+    HandleAssignSubscript(block, target_object, value_node, need_reorder);
   } else if (ast_->IsClassMemberOfSelf(target_object)) {
     if (HandleAssignClassParameterMember(block, target_object, value_node)) {
       return;
