@@ -52,6 +52,7 @@ class AicoreMetrics(Enum):
     ResourceConflictRatio = "ResourceConflictRatio"
     L2Cache = "L2Cache"
     AiCoreNone = "None"
+    MemoryAccess = "MemoryAccess"
 
 
 class OverlapAnalysisTidName(Enum):

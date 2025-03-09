@@ -57,6 +57,7 @@ std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization"
                                                         {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
                                                         {"MemoryUB", ACL_AICORE_MEMORY_UB},
                                                         {"L2Cache", ACL_AICORE_L2_CACHE},
+                                                        {"MemoryAccess", ACL_AICORE_MEMORY_ACCESS},
                                                         {"None", ACL_AICORE_NONE}};
 
 std::map<std::string, uint64_t> profLevelMap{
