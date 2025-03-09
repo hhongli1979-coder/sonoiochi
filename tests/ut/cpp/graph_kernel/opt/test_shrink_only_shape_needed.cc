@@ -21,7 +21,7 @@
 #include "backend/common/graph_kernel/shrink_only_shape_needed.h"
 #include "utils/anf_utils.h"
 #include "ir/functor.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore::graphkernel::test {
 namespace {

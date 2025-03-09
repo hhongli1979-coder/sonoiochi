@@ -21,6 +21,7 @@
 #include "ir/anf.h"
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "ir/primitive.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace prim {

@@ -194,10 +194,9 @@ function(__install_white_list_ops)
             DESTINATION ${CONVERTER_ROOT_DIR}/include/infer/cxx_api
             COMPONENT ${RUNTIME_COMPONENT_NAME}
             )
-    file(GLOB GEN_OPS_NAME_H ${TOP_DIR}/mindspore/ops/op_def/auto_generate/gen_ops_name_*.h)
     install(FILES
             ${TOP_DIR}/mindspore/ops/op_def/auto_generate/gen_lite_ops.h
-            ${GEN_OPS_NAME_H}
+            ${TOP_DIR}/mindspore/ops/op_def/auto_generate/gen_ops_name.h
             DESTINATION ${CONVERTER_ROOT_DIR}/include/op_def/auto_generate
             COMPONENT ${RUNTIME_COMPONENT_NAME}
             )
@@ -1067,10 +1066,9 @@ else()
 endif()
 
 if(MSLITE_ENABLE_KERNEL_EXECUTOR)
-    file(GLOB GEN_OPS_NAME_H ${TOP_DIR}/mindspore/ops/op_def/auto_generate/gen_ops_name_*.h)
     install(FILES
             ${TOP_DIR}/mindspore/ops/op_def/auto_generate/gen_lite_ops.h
-            ${GEN_OPS_NAME_H}
+            ${TOP_DIR}/mindspore/ops/op_def/auto_generate/gen_ops_name.h
             ${TOP_DIR}/mindspore/core/include/ops/base_operator.h
             ${TOP_DIR}/mindspore/ops/infer/custom.h
             ${TOP_DIR}/mindspore/ops/infer/conv2d.h

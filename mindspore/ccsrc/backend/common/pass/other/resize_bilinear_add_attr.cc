@@ -19,7 +19,7 @@
 #include <memory>
 #include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/image_ops.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace opt {

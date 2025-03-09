@@ -20,6 +20,7 @@
 #include <memory>
 #include <set>
 #include "ops/ops_frontend_func_impl.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ir/dtype.h"
 #include "ir/dtype/number.h"

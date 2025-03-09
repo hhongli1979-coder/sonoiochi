@@ -28,9 +28,6 @@
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "kernel/framework_utils.h"
 #include "backend/common/graph_kernel/decrease_compute_precision.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 
 namespace mindspore::graphkernel {
 namespace {
