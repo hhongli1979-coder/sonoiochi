@@ -17,7 +17,7 @@
 #include "plugin/res_manager/ascend/op_adapter/op_declare/nn_norm_ops_declare.h"
 #include <string>
 #include <vector>
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name_a.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
