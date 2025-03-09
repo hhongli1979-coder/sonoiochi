@@ -162,6 +162,19 @@ class NeedReorderHookStmtNet(nn.Cell):
         x.register_hook(hook_mul_5)
         return x
 
+class HookInCtrlFlowNet(nn.Cell):
+    def __init__(self):
+        super(HookInCtrlFlowNet, self).__init__()
+        self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
+        self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
+
+    def construct(self, x):
+        x = x * self.weight0
+        if x[0] < 1000000:
+            x.register_hook(hook_double_with_print)
+        out = x * self.weight1
+        return out
+
 ground_input_x = Tensor(np_input_x, ms.float32)
 ground_net = GroundNet()
 ground_grad_op = ops.GradOperation(get_all=True, get_by_list=True)
@@ -169,6 +182,7 @@ ground_grad_net = ground_grad_op(ground_net, ground_net.trainable_params())
 ground_output = ground_grad_net(ground_input_x)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('net', [OneTensorOneHookNet(), HookInCtrlFlowNet()])
 def test_one_tensor_one_hook():
     """
     Feature: Tensor.register_hook(hook_fn) inside graph.
@@ -177,7 +191,6 @@ def test_one_tensor_one_hook():
     """
     context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     input_x = Tensor(np_input_x, ms.float32)
-    net = OneTensorOneHookNet()
     grad_op = ops.GradOperation(get_all=True, get_by_list=True)
     grad_net = grad_op(net, net.trainable_params())
     output = grad_net(input_x)

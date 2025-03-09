@@ -780,11 +780,24 @@ class SideEffectFinder {
     EffectInfo info{EffectInfo::kDetected, false, false, false};
     auto abs = cnode->abstract();
     MS_EXCEPTION_IF_NULL(abs);
-    auto func = GetFuncFromAbstract(abs);
-    if (func != nullptr) {
-      info = ObtainEffectInfoForFuncGraph(func);
+    if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+      auto func = GetFuncFromAbstract(abs);
+      if (func != nullptr) {
+        info = ObtainEffectInfoForFuncGraph(func);
+      }
+    } else if (abs->isa<abstract::AbstractFuncUnion>()) {
+      auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(abs);
+      const auto &func_list = func_union_abstract->func_list();
+      for (auto func_abs : func_list) {
+        auto func = GetFuncFromAbstract(func_abs);
+        if (func != nullptr) {
+          auto func_info = ObtainEffectInfoForFuncGraph(func);
+          info.Merge(func_info);
+        }
+      }
     }
-    MS_LOG(INFO) << "CNode has no side effect: " << cnode->DebugString();
+
+    MS_LOG(INFO) << "The side effect info of " << cnode->DebugString() << " is " << info.ToString();
     return info;
   }
 

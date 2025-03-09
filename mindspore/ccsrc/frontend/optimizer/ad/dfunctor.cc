@@ -248,13 +248,56 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
   }
 }
 
-static bool HasSideEffectBackProp(const CNodePtr &cnode) {
-  if (IsPrimitiveCNode(cnode)) {
-    const auto &prim = GetCNodePrimitive(cnode);
-    MS_EXCEPTION_IF_NULL(prim);
-    auto bprop_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP);
-    return bprop_flag;
+static bool HasSideEffectBackProp(const AnfNodePtr &node) {
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    if (IsPrimitiveCNode(cnode)) {
+      const auto &prim = GetCNodePrimitive(cnode);
+      MS_EXCEPTION_IF_NULL(prim);
+      auto bprop_flag = GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_BACKPROP);
+      if (bprop_flag) {
+        return true;
+      }
+      for (size_t idx = 1; idx < cnode->size(); ++idx) {
+        if (HasSideEffectBackProp(cnode->input(idx))) {
+          return true;
+        }
+      }
+    } else {
+      for (size_t idx = 0; idx < cnode->size(); ++idx) {
+        if (HasSideEffectBackProp(cnode->input(idx))) {
+          return true;
+        }
+      }
+    }
+  } else if (node->isa<ValueNode>()) {
+    auto abs = node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+      auto func_abs = dyn_cast<abstract::FuncGraphAbstractClosure>(abs);
+      MS_EXCEPTION_IF_NULL(func_abs);
+      auto func = func_abs->func_graph();
+      MS_EXCEPTION_IF_NULL(func);
+      auto output = func->output();
+      MS_EXCEPTION_IF_NULL(output);
+      return HasSideEffectBackProp(output);
+    } else if (abs->isa<abstract::AbstractFuncUnion>()) {
+      auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(abs);
+      const auto &func_list = func_union_abstract->func_list();
+      for (auto item : func_list) {
+        auto func_abs = dyn_cast<abstract::FuncGraphAbstractClosure>(item);
+        MS_EXCEPTION_IF_NULL(func_abs);
+        auto func = func_abs->func_graph();
+        MS_EXCEPTION_IF_NULL(func);
+        auto output = func->output();
+        MS_EXCEPTION_IF_NULL(output);
+        if (HasSideEffectBackProp(output)) {
+          return true;
+        }
+      }
+    }
   }
+
   return false;
 }
 
