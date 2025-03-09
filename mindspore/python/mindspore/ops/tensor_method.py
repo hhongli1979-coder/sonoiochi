@@ -27,6 +27,9 @@ from mindspore.ops.auto_generate.gen_ops_prim import (
     inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op,
     inplace_copy_op
 )
+from mindspore.ops.auto_generate.gen_ops_prim import (
+    floor_div_op, floor_div_scalar_op
+)
 # 1 common import
 
 # 2 common import
@@ -366,9 +369,8 @@ from mindspore.ops.function.math_func import median
 # 156
 
 # 157
-from mindspore._c_expression import pyboost_empty
-
 from mindspore.ops.auto_generate import xlogy_op
+
 # 158
 
 # 159 histc
@@ -394,6 +396,10 @@ from mindspore.ops.auto_generate import cosh
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
 from mindspore.ops.function.array_func import unsqueeze
+
+# 186
+from mindspore.ops.function.math_func import addcdiv
+from mindspore.ops.auto_generate import addcdiv_ext_op
 
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
@@ -423,11 +429,18 @@ from mindspore.ops.auto_generate import lerp, lerp_scalar
 # 790 addmv
 from mindspore.ops.function.math_func import addmv
 
+# 916 index_add
+from mindspore.ops.primitive import constexpr
+from mindspore._checkparam import check_is_number
+
 # 1028
 from mindspore.ops.function.math_func import var_ext
 
 # 1029 exp_
 from mindspore.ops.auto_generate.gen_ops_prim import inplace_exp_op
+
+# 1030 log_
+from mindspore.ops.auto_generate.gen_ops_prim import inplace_log_op
 
 from .._checkparam import check_axis_in_range
 from ..ops.composite.multitype_ops import _compile_utils as compile_utils
@@ -933,6 +946,9 @@ def deprecated_tensor_remainder(input, divisor):
 
 
 # 86 repeat
+def tensor_repeat(input, *repeats):
+    raise RuntimeError("'repeat' is not supported on this device.")
+
 
 # 87 repeat_interleave
 def deprecated_tensor_repeat_interleave(input, repeats, dim=None):
@@ -1458,6 +1474,10 @@ def tensor_isneginf(input):
     neg_tensor = input < 0
     return logical_and(inf_tensor, neg_tensor)
 
+def deprecated_tensor_isneginf(input):
+    inf_tensor = isinf(input)
+    neg_tensor = input < 0
+    return logical_and(inf_tensor, neg_tensor)
 
 # 155
 def deprecated_tensor_median(input, axis=-1, keepdims=False):
@@ -1481,7 +1501,8 @@ def deprecated_tensor_logaddexp2(input, other):
 
 # 157
 def tensor_empty(*size, dtype=None, device=None):
-    return pyboost_empty(size, dtype, device)
+    logger.error(
+        "This is a function for empty not should be called. Please check the implementation.")
 
 def deprecated_tensor_logaddexp(input, other):
     return F.logaddexp(input, other)
@@ -1525,6 +1546,12 @@ def tensor_logical_xor(input, other):
 def tensor_log10(input):
     return log10(input)
 
+# 186
+def deprecated_tensor_addcdiv(input, tensor1, tensor2, value=1):
+    return addcdiv(input, tensor1, tensor2, value=value)
+
+def tensor_addcdiv_ext(input, tensor1, tensor2, *, value=1):
+    return addcdiv_ext_op(input, tensor1, tensor2, value=value)
 
 # 501
 def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
@@ -1692,6 +1719,22 @@ def deprecated_tensor_diag(input):
     return F.diag(input)
 
 
+# 916 index_add
+@constexpr
+def _check_index_add_alpha(alpha):
+    check_is_number(alpha, (int, float))
+
+
+def tensor_index_add(input, dim, index, source, *, alpha=1):
+    _check_index_add_alpha(alpha)
+    source = source * alpha
+    return F.index_add(input, indices=index, y=source, axis=dim)
+
+
+def deprecated_tensor_index_add(input, indices, y, axis, use_lock=True, check_index_bound=True):
+    return F.index_add(input, indices, y, axis, use_lock, check_index_bound)
+
+
 # 1028
 def tensor_var(input, dim=None, *, correction=1, keepdim=False):
     return var_ext(input, dim, correction=correction, keepdim=keepdim)
@@ -1726,6 +1769,8 @@ def deprecated_tensor_var(input, axis=None, ddof=0, keepdims=False):
             nums *= input.shape[ax]
     return _tensor_div(x_sum, nums - ddof)
 
+def tensor_kthvalue(input, k, dim=-1, keepdim=False):
+    raise ValueError("should not come here for kthvalue py_method.")
 
 def tensor_sub_empty_(input, other, alpha=1):
     raise ValueError("should not come here for sub_ method.")
@@ -1789,10 +1834,26 @@ def matmul_reduce_scatter(
     """
     raise NotImplementedError('matmul_reduce_scatter only supports Ascend.')
 
+# 1030
+def tensor_log_(input):
+    return inplace_log_op(input)
+
+def tensor_floor_div(input, other):
+    return floor_div_op(input, other)
+
+
+def tensor_floor_div_scalar(input, other):
+    return floor_div_scalar_op(input, other)
+
 
 # 1029
 def tensor_exp_(input):
     return inplace_exp_op(input)
 
+
 def tensor_gelu(input, *, approximate):
     return gelu(input, approximate)
+
+
+def deprecated_pixel_shuffle(input, upscale_factor):
+    return F.pixel_shuffle(input, upscale_factor)

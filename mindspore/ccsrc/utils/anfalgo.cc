@@ -34,7 +34,6 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "ops_utils/op_utils.h"
 #include "ops/op_def.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "include/common/utils/utils.h"
@@ -44,9 +43,24 @@
 #include "utils/phase.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
-#include "pybind_api/ir/primitive_py.h"
-#include "kernel/kernel_build_info.h"
+#include "frontend/ir/primitive_py.h"
+#include "common/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
 
 namespace mindspore {
 namespace common {
@@ -1261,6 +1275,9 @@ bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
+  }
+  if (HasNodeAttr("is_comm_op", node->cast<CNodePtr>())) {
+    return true;
   }
   auto kernel_name = AnfAlgo::GetCNodeName(node);
   return IsCommunicationOp(kernel_name);
@@ -2785,7 +2802,7 @@ bool AnfAlgo::HasIncorporateCallNode(const CNodePtr &cnode) {
     auto input0 = cnode->input(0);
     if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
         IsValueNode<FuncGraph>(input0)) {
-      if (IsCellReuse(input0) && IsEnableRefMode()) {
+      if (IsCellReuse(input0)) {
         MS_LOG(INFO) << "Use cell reuse when enable ge mode: " << cnode->DebugString();
         return true;
       }
@@ -2844,6 +2861,44 @@ bool AnfAlgo::IsDynamicGraph(const FuncGraphPtr &func_graph) {
   return false;
 }
 
+CNodePtr AnfAlgo::CreateMakeTupleNode(const FuncGraphPtr &func_graph, const AnfNodePtrList &tuple_inputs) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  AnfNodePtrList new_make_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  (void)new_make_tuple_inputs.insert(new_make_tuple_inputs.cend(), tuple_inputs.cbegin(), tuple_inputs.cend());
+  auto make_tuple_node = func_graph->NewCNode(new_make_tuple_inputs);
+  MS_EXCEPTION_IF_NULL(make_tuple_node);
+
+  // MakeTuple's abstract must consist of all inputs' abstract in case unexpected graph compiling error.
+  AbstractBasePtrList abstract_list;
+  (void)std::for_each(tuple_inputs.cbegin(), tuple_inputs.cend(),
+                      [&](const auto &input) { (void)abstract_list.emplace_back(input->abstract()); });
+  if (std::find_if(abstract_list.begin(), abstract_list.end(), [](auto abs) { return !abs; }) != abstract_list.end()) {
+    return make_tuple_node;
+  }
+  make_tuple_node->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
+  return make_tuple_node;
+}
+
+void AnfAlgo::InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node,
+                           const FuncGraphManagerPtr &manager, const FuncGraphPtr &root, const std::string &attr_tag,
+                           const size_t post_node_input_index) {
+  MS_EXCEPTION_IF_NULL(prior_node);
+  MS_EXCEPTION_IF_NULL(post_node);
+  if (prior_node == post_node) {
+    return;
+  }
+  auto post_cnode = post_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(post_cnode);
+  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(post_node_input_index),
+                                          prior_node};
+  auto depend_node = root->NewCNode(depend_input);
+  depend_node->set_abstract(post_cnode->input(post_node_input_index)->abstract());
+  if (!attr_tag.empty()) {
+    depend_node->AddAttr(attr_tag, MakeValue<bool>(true));
+  }
+  (void)manager->SetEdge(post_node, post_node_input_index, depend_node);
+}
+
 bool AnfAlgo::IsMonadType(const TypeId &type_id) {
   if (std::any_of(monad_type_id.begin(), monad_type_id.end(),
                   [&type_id](const TypeId m_type_id) { return type_id == m_type_id; })) {
@@ -2857,6 +2912,13 @@ bool AnfAlgo::IsBackendGe() {
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->GetBackend();
   return backend == kBackendGE;
+}
+
+bool AnfAlgo::IsBackendMs() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  std::string backend = context->GetBackend();
+  return backend == kBackendMSBackend;
 }
 }  // namespace common
 }  // namespace mindspore

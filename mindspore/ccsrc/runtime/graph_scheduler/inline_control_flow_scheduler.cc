@@ -18,6 +18,7 @@
 #include <vector>
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore {
 namespace runtime {
@@ -375,7 +376,7 @@ void InlineControlFlowScheduler::HandleConditionSwitchActor(const KernelActorPtr
   // Fix ref count.
   size_t output_num = AnfAlgo::GetOutputTensorNum(condition_switch_actor->kernel());
   condition_switch_actor->branch_origin_ref_count_ =
-    std::vector<std::vector<size_t>>(tuple_name->size(), vector<size_t>(output_num, 0));
+    std::vector<std::vector<size_t>>(tuple_name->size(), std::vector<size_t>(output_num, 0));
 
   InitOutputBranchInfoForConditionSwitchActor(condition_switch_actor, kernel_graph);
 }

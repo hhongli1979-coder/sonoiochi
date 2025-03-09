@@ -365,11 +365,11 @@ def transform_checkpoint_by_rank(rank_id, checkpoint_files_map, save_checkpoint_
                                      the checkpoint file name.
         save_checkpoint_file_name (str): The file name to save the converted checkpoint.
         src_strategy_file (str): Name of source sharding strategy file which saved by
-                                 'mindspore.set_auto_parallel_context(strategy_ckpt_save_file)'.
+                                 `mindspore.set_auto_parallel_context(strategy_ckpt_save_file)`.
                                  when the `src_strategy_file` is None, it means that the source sharding strategy is
                                  without any sharing for each parameter. Default: ``None``.
         dst_strategy_file (str): Name of destination sharding strategy file which saved by
-                                 'mindspore.set_auto_parallel_context(strategy_ckpt_save_file)'.
+                                 `mindspore.set_auto_parallel_context(strategy_ckpt_save_file)`.
                                  when the `dst_strategy_file` is ``None``,
                                  it means that the destination sharding strategy
                                  is without any sharing for each parameter. Default: ``None``.
@@ -958,8 +958,9 @@ def load_distributed_checkpoint(network, checkpoint_filenames=None, predict_stra
                             on the parameters of the same type, such as float32 to float16. Default: ``False`` .
         dec_key (Union[None, bytes]): Byte type key used for decryption. If the value is ``None`` , the decryption
                                       is not required. Default: ``None`` .
-        dec_mode (str): This parameter is valid only when dec_key is not set to ``None`` . Specifies the decryption
+        dec_mode (str): Specifies the decryption
                         mode, currently supports ``'AES-GCM'`` , ``'AES-CBC'``  and ``'SM4-CBC'`` .
+                        This parameter is valid only when dec_key is not set to ``None`` .
                         Default: ``'AES-GCM'`` .
         format (str): Input weight format to be loaded into the network.
                       It can be set to either "ckpt" or "safetensors". Default: "ckpt".

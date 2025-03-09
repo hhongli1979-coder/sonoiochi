@@ -26,7 +26,7 @@
 #include <utility>
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/anf_utils.h"
@@ -35,10 +35,11 @@
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "ir/anf.h"
 #include "ir/functor.h"
 #include "backend/operator/ops_backend_infer_function.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {
@@ -132,7 +133,7 @@ tensor::TensorPtr CreateTensorFromIndexedNode(const std::pair<AnfNodePtr, size_t
     type = GetSequenceType(seq_abs);
     shape = {SizeToLong(elem_num)};
   } else if (abs->isa<abstract::AbstractTensor>() || abs->isa<abstract::AbstractSequence>()) {
-    shape = trans::GetRuntimePaddingShape(real_input, real_input_index);
+    shape = AnfAlgo::GetRuntimePaddingShape(real_input, real_input_index);
     if (real_input->isa<ValueNode>()) {
       // the type of ValueNode in KernelInfo is kTypeUnknown
       type = common::AnfAlgo::GetOutputInferDataType(real_input, real_input_index);

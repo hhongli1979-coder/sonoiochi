@@ -24,6 +24,7 @@
 #include "utils/phase.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -133,7 +134,7 @@ std::vector<PassItem> GetJitPasses(const ResourcePtr &resource, bool build_top_g
     (void)jit_passes.emplace_back(kAutoMonadReorder, OrderEnforceAction);
     (void)jit_passes.emplace_back(kGetJitBpropGraph, GetJitBpropGraph);
     (void)jit_passes.emplace_back(kRewriterAfterJitBprop, RewriterAfterOptAPassAfterJitBprop);
-    (void)jit_passes.emplace_back(kEliminateSpecialOpNode, EliminateSpecialOpNode);
+    (void)jit_passes.emplace_back(kOptAfterJitGrad, OptAfterJitGrad);
     (void)jit_passes.emplace_back(kValidate, ValidatePass);
   }
 
@@ -303,6 +304,7 @@ void JitExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs, c
     (void)arguments.emplace_back(converted);
     auto args_abstract_item = ArgsToAbstract(args[i], converted, enable_tuple_broaden_);
     (void)args_abs.emplace_back(args_abstract_item);
+    args_abstract_item->set_user_data<size_t>(kActualArgumentIndex, std::make_shared<size_t>(i));
     SetHookForArgAbstract(args[i], args_abstract_item);
   }
   for (const auto &item : kwargs) {
@@ -384,6 +386,12 @@ py::object JitExecutorPy::RunInner(const py::tuple &args, const py::object &phas
   }
   ProcessVmArg(args, phase, &execute_info->arg_list);
   // Start to run phase.
+  ResourcePtr resource = GetResource(phase);
+  MS_EXCEPTION_IF_NULL(resource);
+  if (resource->HasResult(kNoBackend)) {
+    MS_LOG(INFO) << "No backend.";
+    return py::none();
+  }
   compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
   if (run == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
@@ -395,6 +403,12 @@ py::object JitExecutorPy::RunInner(const py::tuple &args, const py::object &phas
   const auto &output_abs = output->abstract();
   MS_EXCEPTION_IF_NULL(output_abs);
   BaseRef value = (*run)(execute_info->arg_list);
+  bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+                       distributed::recovery::RecoveryContext::GetInstance()->need_reset();
+  if (need_recovery) {
+    // In recovery scenario, the output value could be empty, do not transform return data.
+    return py::none();
+  }
   py::object res = BaseRefToPyDataWithUserData(value, output_abs);
   ClearRunArgumentsResource(args.size(), &execute_info->arg_list);
   PhaseManager::GetInstance().ClearPhase();

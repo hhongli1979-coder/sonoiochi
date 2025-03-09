@@ -43,10 +43,22 @@ endif()
 
 if(ENABLE_D)
     install(
-            TARGETS mindspore_ascend LIBRARY
+            TARGETS mindspore_ascend mindspore_ops_ascend LIBRARY
             DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
             NAMELINK_SKIP
+    )
+    install(
+        TARGETS mindspore_ascend_res_manager LIBRARY
+        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        COMPONENT mindspore
+        NAMELINK_SKIP
+    )
+    install(
+        TARGETS mindspore_ge_backend LIBRARY
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+        NAMELINK_SKIP
     )
     if(ENABLE_MPI)
         install(
@@ -67,6 +79,14 @@ if(ENABLE_D)
                     COMPONENT mindspore
             )
         endif()
+    endif()
+    if(EXISTS ${ASCEND_NNAL_ATB_PATH})
+        install(
+                TARGETS mindspore_atb_kernels LIBRARY
+                DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+                COMPONENT mindspore
+                NAMELINK_SKIP
+        )
     endif()
     install(
         TARGETS ms_atb_boost
@@ -107,6 +127,12 @@ if(ENABLE_GPU)
             DESTINATION ${INSTALL_PLUGIN_DIR}
             COMPONENT mindspore
             NAMELINK_SKIP
+    )
+    install(
+        TARGETS mindspore_gpu_res_manager LIBRARY
+        DESTINATION ${INSTALL_PLUGIN_DIR}
+        COMPONENT mindspore
+        NAMELINK_SKIP
     )
     if(ENABLE_MPI)
         install(

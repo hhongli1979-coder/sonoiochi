@@ -40,23 +40,17 @@
 #include "frontend/parallel/ops_info/reshape_info.h"
 #include "frontend/parallel/ops_info/tmp_identity_info.h"
 #include "frontend/parallel/parameter_manager.h"
-#include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/strategy_loader.h"
-#include "frontend/parallel/dynamic_shape/dynamic_shape.h"
 #include "frontend/parallel/strategy_checkpoint/parallel_strategy_checkpoint.h"
 #include "include/common/utils/parallel_context.h"
 #include "ir/anf.h"
 #include "ir/param_info.h"
 #include "ir/tensor.h"
 #include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/conv_pool_ops.h"
-#include "mindspore/ops/op_def/nn_ops.h"
 #include "pipeline/jit/ps/pipeline_split.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
@@ -64,6 +58,8 @@
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
 #endif
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace parallel {
@@ -134,6 +130,22 @@ bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_se
   return false;
 }
 
+void SetTagFuncGraphRhs(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    if (node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0))) {
+      node->cast<CNodePtr>()->AddAttr(kAttrTopoSortRhsFirst, MakeValue(true));
+    }
+  }
+}
+
+void UnsetTagFuncGraphRhs(const std::vector<AnfNodePtr> &all_nodes) {
+  for (auto &node : all_nodes) {
+    if (node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0))) {
+      node->cast<CNodePtr>()->EraseAttr(kAttrTopoSortRhsFirst);
+    }
+  }
+}
+
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   MSLogTime msTime;
   msTime.Start();
@@ -185,6 +197,8 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   std::vector<AnfNodePtr> all_nodes;
   if (CheckShardingPropagation()) {
     all_nodes = TopoSort(ret, SuccDeeperSimple);
+    SetTagFuncGraphRhs(all_nodes);
+    all_nodes = TopoSort(ret, SuccDeeperSimple);
   } else {
     all_nodes = DeepScopedGraphSearch(ret);
   }
@@ -199,6 +213,7 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   // redo deepscoped search again to connected the Virtual Dataset into the graph
   if (CheckShardingPropagation()) {
     all_nodes = TopoSort(ret, SuccDeeperSimple);
+    UnsetTagFuncGraphRhs(all_nodes);
   } else {
     all_nodes = DeepScopedGraphSearch(ret);
   }

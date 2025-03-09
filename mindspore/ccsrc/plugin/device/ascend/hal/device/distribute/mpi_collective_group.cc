@@ -145,7 +145,6 @@ bool MPICollective::CreateCommGroup(const std::string &name, const std::vector<u
   if (group_rank[0] == MPI_UNDEFINED) {
     return false;
   }
-
   HcclCommConfig config;
   HcclCommConfigInit(&config);
   auto ret = strcpy_s(config.hcclCommName, sizeof(config.hcclCommName) / sizeof(config.hcclCommName[0]), name.c_str());

@@ -26,12 +26,14 @@
 #include "ir/tensor.h"
 #include "abstract/utils.h"
 #include "include/common/utils/utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
+#include "runtime/device/res_manager/utils/convert_tensor_utils.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_synchronizer.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -214,13 +216,19 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithCopySrc(void *dst, const voi
     MS_LOG(EXCEPTION) << "MemcpyAsync failed!";
   }
 
-  device::CallbackFunc callback_func = [buffer]() {
+  std::function<void(void)> callback_func = [buffer]() {
     // Clear buffer automatically.
     MS_LOG(DEBUG) << "callback_func exec, buffer cnt:" << buffer.use_count();
   };
-  auto device_context = GetDeviceContext();
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ResKey res_key{GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  auto callback_ret = res_manager->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "LaunchCallback failed";
   }
@@ -259,13 +267,19 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
   if (!ret) {
     MS_LOG(EXCEPTION) << "MemcpyAsync failed!";
   }
-  device::CallbackFunc callback_func = [tensor_data]() {
+  std::function<void(void)> callback_func = [tensor_data]() {
     // Clear tensor_data automatically.
     MS_LOG(DEBUG) << "callback_func exec, tensor_data cnt:" << tensor_data.use_count();
   };
-  auto device_context = GetDeviceContext();
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ResKey res_key{GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  auto callback_ret = res_manager->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "LaunchCallback failed";
   }
@@ -367,9 +381,11 @@ void AscendDeviceAddress::BindDevice() const {
 
   // Bind device by device name and device id on the current thread.
   if (!device_name().empty()) {
-    auto ascend_device_context = GetDeviceContext();
-    MS_EXCEPTION_IF_NULL(ascend_device_context);
-    if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread(false)) {
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    ResKey res_key{DeviceType::kAscend, device_id};
+    auto ascend_res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+    MS_EXCEPTION_IF_NULL(ascend_res_manager);
+    if (!ascend_res_manager->BindDeviceToCurrentThread(false)) {
       MS_LOG(WARNING) << "Bind device to current thread failed.";
     }
   } else {
@@ -790,7 +806,7 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
   bool ret = MemcpyAsync(GetDevicePtr(), src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_DEVICE),
                          AscendStreamMng::GetInstance().default_stream());
   if (!ret) {
-    MS_LOG(ERROR) << "MemcpyAsync failed!";
+    MS_LOG(ERROR) << "MemcpyAsync failed, dst device address:" << PrintInfo();
     return false;
   }
   return ret;
@@ -947,7 +963,9 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
     }
     SyncMemory(dst, hete_info->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
-    MS_EXCEPTION_IF_NULL(GetDevicePtr());
+    if (GetDevicePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "Invalid device ptr for device address:" << this;
+    }
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
   }
 }
@@ -1042,12 +1060,10 @@ bool AscendDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
   }
   BindDevice();
   MS_EXCEPTION_IF_NULL(GetDevicePtr());
-  auto device_context = GetDeviceContext();
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
-  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  auto stream_id = AscendStreamMng::GetInstance().current_stream();
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
-    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+    stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   }
   MS_ERROR_IF_NULL(stream);
   auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, size, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
@@ -1065,20 +1081,13 @@ bool AscendDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) c
     return true;
   }
   BindDevice();
-  auto device_context = GetDeviceContext();
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
-  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  auto stream_id = AscendStreamMng::GetInstance().current_stream();
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
-    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+    stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
     stream_id = kDefaultStreamIndex;
   }
   MS_ERROR_IF_NULL(stream);
-  if (GetDevicePtr() == nullptr) {
-    auto ptr = device_context->device_res_manager_->AllocateMemory(size, stream_id);
-    MS_EXCEPTION_IF_NULL(ptr);
-    SetDevicePtr(ptr);
-  }
   SyncHostMemoryToDeviceWithCopySrc(GetDevicePtr(), host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE);
   return true;
 }

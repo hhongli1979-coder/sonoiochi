@@ -32,7 +32,13 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/infer/ops_func_impl/flash_attention_score.h"
 #include "mindspore/ops/op_def/op_enum.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 using mindspore::ops::FASInputLayoutMode;
@@ -519,12 +525,12 @@ Status FlashAttentionScoreInfo::InitSplittableInputs() {
 }
 
 Status FlashAttentionScoreInfo::InitQKVHeadAndSeqDimFromInputLayout() {
-  if (layoutMap.find(input_layout_) == layoutMap.end()) {
+  if (ops::layoutMap.find(input_layout_) == ops::layoutMap.end()) {
     MS_LOG(ERROR) << name_ << ": Not support layout " << input_layout_ << " in parallel currently.";
     return FAILED;
   }
 
-  auto input_layout_str = layoutMap.at(input_layout_);
+  auto input_layout_str = ops::layoutMap.at(input_layout_);
 
   qkv_seq_dim_ = input_layout_str.find('S');
   if (qkv_seq_dim_ == std::string::npos) {

@@ -59,7 +59,19 @@
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
 #include "symbolic_shape/int_symbol.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/runtime_conf.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 
 namespace mindspore {
 namespace parallel {
@@ -547,14 +559,23 @@ void RedistributionNextNodeInMakeTuple(
     }
     MS_LOG(DEBUG) << "use_cnode name: " << common::AnfAlgo::GetCNodeName(use_cnode) << " ,node_pos: " << node_pos;
     auto real_node = GetRealKernelNode(use_cnode->input(node_pos), -1, nullptr);
-    if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
+    if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple) &&
+        std::find_if(next_nodes->begin(), next_nodes->end(), [&](const auto n_pair) {
+          return n_pair.first.first == real_node.first && n_pair.first.second == (*make_tuple_index) + 1 &&
+                 n_pair.second == modified_get_item_idx;
+        }) == next_nodes->end()) {
       next_nodes->push_back(
         std::make_pair(std::make_pair(real_node.first, (*make_tuple_index) + 1), modified_get_item_idx));
       *make_tuple_index = -1;
       return;
     }
   }
-  next_nodes->push_back(std::make_pair(node_pair, modified_get_item_idx));
+  if (std::find_if(next_nodes->begin(), next_nodes->end(), [&](const auto n_pair) {
+        return n_pair.first.first == node_pair.first && n_pair.first.second == node_pair.second &&
+               n_pair.second == modified_get_item_idx;
+      }) == next_nodes->end()) {
+    next_nodes->push_back(std::make_pair(node_pair, modified_get_item_idx));
+  }
 }
 
 void SetAnfNode(const AnfNodePtr &param,
@@ -594,7 +615,11 @@ void FindFuncGraphNextNode(const CNodePtr &use_cnode, const std::pair<AnfNodePtr
   auto fg_parameters = fg->parameters();
   auto param = fg_parameters[IntToSize(node_pair.second - 1)];
   MS_EXCEPTION_IF_NULL(param);
-  if (param->has_user_data<OperatorInfo>()) {
+  if (param->has_user_data<OperatorInfo>() &&
+      std::find_if(next_nodes->begin(), next_nodes->end(), [&](const auto n_pair) {
+        return n_pair.first.first == node_pair.first && n_pair.first.second == node_pair.second &&
+               n_pair.second == RemovePlaceholderIdx(get_item_index);
+      }) == next_nodes->end()) {
     next_nodes->push_back(std::make_pair(node_pair, RemovePlaceholderIdx(get_item_index)));
     return;
   }
@@ -1277,7 +1302,7 @@ bool IsSplittableOperator(const std::string &op_name) {
      CONVOLUTION, LIN_SPACE_EXT, ONEHOTEXT, FFTSHIFT, IFFTSHIFT, FFT, IFFT, FFT2, IFFT2, FFTN, IFFTN, CUM_SUM_EXT,
      RFFT, IRFFT, RFFT2, IRFFT2, RFFTN, IRFFTN, HFFT, IHFFT, HFFT2, IHFFT2, HFFTN, IHFFTN, DCT, IDCT, DCTN, IDCTN,
      NANTONUM, ZEROS, ISCLOSE, POLAR, REMAINDER_TENSOR_TENSOR, REMAINDER_TENSOR_SCALAR, REMAINDER_SCALAR_TENSOR,
-     SOLVE_TRIANGULAR, TRACEV2, LSTSQV2, GENERATEEODMASKV2, REPEAT_INTERLEAVE_INT, REPEAT_INTERLEAVE_TENSOR, MEANEXT};
+     SOLVE_TRIANGULAR, TRACEV2, LSTSQV2, GENERATEEODMASKV2, MEANEXT, REPEAT_INTERLEAVE_INT, REPEAT_INTERLEAVE_TENSOR};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -3750,6 +3775,14 @@ int64_t LongAdd(int64_t base, int64_t shift) {
     }
   }
   return result;
+}
+
+bool IsCommunicateNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  static const PrimitiveSet comm_op_type = {prim::kPrimAllReduce, prim::kPrimReduceScatter, prim::kPrimAllGather,
+                                            prim::kPrimBroadcast, prim::kPrimAlltoAll,      prim::kPrimAlltoAllV,
+                                            prim::kPrimSend,      prim::kPrimReceive};
+  return IsOneOfPrimitiveCNode(node, comm_op_type);
 }
 }  // namespace parallel
 }  // namespace mindspore

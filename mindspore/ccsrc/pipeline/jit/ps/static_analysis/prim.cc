@@ -74,6 +74,22 @@
 #include "utils/shape_utils.h"
 #include "utils/symbolic.h"
 #include "utils/compile_config.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_w.h"
 
 namespace mindspore {
 using ClassTypePtr = std::shared_ptr<parse::ClassType>;
@@ -3048,8 +3064,8 @@ EvalResultPtr PrimitiveToMetaEvaluator::EvalPrim(const AnalysisEnginePtr &engine
 
   const auto &op_name = prim_->name();
   const auto &meta_op = prim::CreateMetaImpl(op_name);
-  meta_op->set_prim(prim_);
   MS_EXCEPTION_IF_NULL(meta_op);
+  meta_op->set_prim(prim_);
   AnfNodePtrList op_inputs{NewValueNode(meta_op)};
   constexpr size_t index_data = 1;
   (void)std::transform(cnode->weak_inputs().begin() + index_data, cnode->weak_inputs().end(),
@@ -4411,7 +4427,11 @@ class WhileLoopEvaluator : public Evaluator {
                            MS_EXCEPTION_IF_NULL(config);
                            const auto &eval_result = config->ObtainEvalResult();
                            MS_EXCEPTION_IF_NULL(eval_result);
-                           return eval_result->abstract();
+                           const auto &abs = eval_result->abstract();
+                           if (abs->isa<abstract::AbstractSequence>()) {
+                             SetSequenceElementsUseFlagsRecursively(abs, true);
+                           }
+                           return abs;
                          });
 
     // Get conditiona and loop func graph
@@ -4514,7 +4534,11 @@ class ScanEvaluator : public Evaluator {
                            MS_EXCEPTION_IF_NULL(config);
                            const auto &eval_result = config->ObtainEvalResult();
                            MS_EXCEPTION_IF_NULL(eval_result);
-                           return eval_result->abstract();
+                           const auto &abs = eval_result->abstract();
+                           if (abs->isa<abstract::AbstractSequence>()) {
+                             SetSequenceElementsUseFlagsRecursively(abs, true);
+                           }
+                           return abs;
                          });
 
     // CNode: {kPrimScan, f, init, xs, length, unroll}
@@ -5523,9 +5547,21 @@ class TraceGraphEvaluator : public TransitionPrimEvaluator {
     const auto &obj_value = GetValueNode<parse::InterpretedObjectPtr>(obj_value_node);
     MS_EXCEPTION_IF_NULL(obj_value);
     const py::object &func_obj = obj_value->obj();
+    py::object cell_obj = py::none();
+    if (trace_prim_cnode->inputs().size() == 5) {
+      constexpr auto cell_index = 4;
+      const auto &cell_node = trace_prim_cnode->input(cell_index);
+      if (!cell_node->isa<ValueNode>()) {
+        MS_LOG(EXCEPTION) << "Trace node missing cell object.";
+      }
+      const auto &cell_value_node = cell_node->cast<ValueNodePtr>();
+      const auto &cell_value = GetValueNode<parse::InterpretedObjectPtr>(cell_value_node);
+      MS_EXCEPTION_IF_NULL(cell_value);
+      cell_obj = cell_value->obj();
+    }
     py::tuple output;
     try {
-      output = python_adapter::CallPyFn("mindspore.common.jit_trace", "nested_run", func_obj, *py_inputs);
+      output = python_adapter::CallPyFn("mindspore.common.jit_trace", "nested_run", func_obj, cell_obj, *py_inputs);
     } catch (const std::exception &e) {
       MS_LOG(EXCEPTION) << "Encounter error: " << e.what() << " When compiling nested trace graph.";
     }

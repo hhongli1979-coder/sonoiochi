@@ -27,10 +27,18 @@ int64_t TriuInfo::GetDiag() {
   auto row = *(input_shape.rbegin() + 1);
   auto col = *(input_shape.rbegin());
   auto stra = strategy();
-  Strategies strategies = stra->GetInputDim();
-  auto stra_value = strategies.at(0);
-  auto c = *(stra_value.rbegin() + 1);
-  auto d = *(stra_value.rbegin());
+  int64_t c = 0;
+  int64_t d = 0;
+  if (stra == nullptr) {
+    auto input_layout0 = inputs_tensor_info_[kIndex0].tensor_layout();
+    auto layout_value = input_layout0.device_arrangement_origin().array();
+    c = *(layout_value.rbegin() + 1);
+    d = *(layout_value.rbegin());
+  } else {
+    auto stra_value = stra->GetInputDim()[kIndex0];
+    c = *(stra_value.rbegin() + 1);
+    d = *(stra_value.rbegin());
+  }
   int64_t rank = g_device_manager->rank_index_in_stage();
   auto t = row / c;
   auto u = col / d;

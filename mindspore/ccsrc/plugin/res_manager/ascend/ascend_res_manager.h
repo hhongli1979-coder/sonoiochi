@@ -50,6 +50,8 @@ class AscendResManager : public HalResBase {
 
   void SetDeterministic() const;
 
+  void SetAclDeterministic() const;
+
   CollectiveCommunicationLib *collective_comm_lib() { return collective_comm_lib_; }
   std::shared_ptr<MemoryManager> mem_manager() { return mem_manager_; }
   std::shared_ptr<SwapManager> swap_manager() const { return swap_manager_; }
@@ -61,9 +63,6 @@ class AscendResManager : public HalResBase {
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
                                        uint32_t stream_id) const override;
-
-  void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
-              bool blocking, bool *return_self) override;
 
   bool LoadCollectiveCommLib() override;
   bool IsEnableVmm() const override;
@@ -115,17 +114,19 @@ class AscendResManager : public HalResBase {
   bool SyncAllStreams() const override;
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
-  std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
-    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
-  TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
-                                            const std::vector<size_t> &before_padding_size,
-                                            const std::vector<size_t> &after_padding_size, size_t start,
-                                            size_t end) override;
-  TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start, size_t end) override;
+  std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
+    const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) override;
+  tensor::BaseTensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::BaseTensorPtr> &tensor_list,
+                                                        const std::vector<size_t> &before_padding_size,
+                                                        const std::vector<size_t> &after_padding_size, size_t start,
+                                                        size_t end) override;
+  TensorPtr GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start, size_t end) override;
   int ResetParams(const std::vector<tensor::TensorPtr> &params) const;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
-  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
+  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) override;
+  bool DestroyEvent(const DeviceEventPtr &event) override;
+  bool DestroyAllEvents() override;
 
   bool single_op_multi_stream_enable() const override;
   void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) override;
@@ -139,8 +140,20 @@ class AscendResManager : public HalResBase {
   bool AllocateForHete(DeviceAddress *const &address, mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
   void FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_info) const;
 
+  // Override interface for multi stream event control.
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                   const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                   const DeviceEventPtr &input_event) override;
+
+  bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) override;
+
+  bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) override;
+
+  bool SyncAllEvents() override;
+
+  bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id, bool is_block = false) const override;
+
  private:
-  bool is_use_cpu_memory_ = false;
   MemUceInfo mem_uce_info_;
   std::mutex mem_uce_info_mutex_;
   bool initialized_ = false;
@@ -149,6 +162,8 @@ class AscendResManager : public HalResBase {
 
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
+  DeviceEventPtrList device_events_{};
+  std::mutex device_events_mutex_;
 };
 }  // namespace ascend
 }  // namespace device

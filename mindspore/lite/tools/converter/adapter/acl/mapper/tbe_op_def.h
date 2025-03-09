@@ -32,6 +32,7 @@ namespace acl {
   };
 
 ADD_CONVERTER_TBE_OP(Pooling)
+ADD_CONVERTER_TBE_OP(If)
 ADD_CONVERTER_TBE_OP(AvgPoolV2)
 ADD_CONVERTER_TBE_OP(MaxPoolV3)
 ADD_CONVERTER_TBE_OP(PadV3)
@@ -86,6 +87,7 @@ ADD_CONVERTER_TBE_OP(Im2col)
 ADD_CONVERTER_TBE_OP(AscendQuant)
 ADD_CONVERTER_TBE_OP(QuantBatchMatmul)
 ADD_CONVERTER_TBE_OP(TransQuantParamV2)
+ADD_CONVERTER_TBE_OP(QuantConv2D)
 }  // namespace acl
 }  // namespace lite
 }  // namespace mindspore

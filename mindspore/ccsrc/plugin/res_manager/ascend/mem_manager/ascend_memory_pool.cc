@@ -23,21 +23,17 @@
 #include <atomic>
 #include <set>
 
-#include "common/debug/profiler/profiling_data_dumper.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling_data_dumper.h"
+#include "debug/profiler/profiling.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/comm_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
-#ifdef ENABLE_DEBUGGER
-#include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
-#endif
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "runtime/pipeline/pipeline.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 #include "utils/distributed_meta.h"
 
 namespace mindspore {
@@ -76,7 +72,8 @@ DefaultAscendMemoryPool::DefaultAscendMemoryPool() {
 }
 
 AscendMemoryTimeEvent::AscendMemoryTimeEvent(int32_t device_id, const MemoryTimeEventPtr &memory_time_event)
-    : BaseReportData(device_id, "mindspore.memory_usage"), memory_time_event_(memory_time_event) {
+    : BaseReportData(device_id, static_cast<uint32_t>(profiler::ascend::ReportFileType::MEMORY_USAGE)),
+      memory_time_event_(memory_time_event) {
   stream_ptr_ = AscendStreamMng::GetInstance().GetStream(memory_time_event_->stream_id_);
 }
 
@@ -173,9 +170,6 @@ void DefaultEnhancedAscendMemoryPool::ReleaseDeviceRes() {
   MS_LOG(INFO) << "Start release device res.";
   instance_->ReleaseDeviceRes();
   tracker::MemTrackerManager::GetInstance().Dump(rank_id_getter_());
-  if (instance_->IsEnableTimeEvent()) {
-    profiler::ascend::ProfilingDataDumper::GetInstance().Flush();
-  }
 }
 
 DeviceMemPtr DefaultEnhancedAscendMemoryPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
@@ -522,9 +516,25 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
       return rank_id;
     });
     instance_->SetPipelineCallback([]() { runtime::Pipeline::Get().launch_stage()->Wait(); });
-    pool_ = !UseEnhancedMemoryPool() ? instance_ : enhanced_instance_;
+    if (!UseEnhancedMemoryPool()) {
+      pool_ = instance_;
+      device::tracker::CALL_MEMORY_TRACKER(SetEnableMemoryDebugInfo, false);
+    } else {
+      pool_ = enhanced_instance_;
+      device::tracker::CALL_MEMORY_TRACKER(SetEnableMemoryDebugInfo, true);
+    }
   });
   return *pool_;
+}
+
+void AscendMemoryPool::SetEnhancedMemoryPool(bool enable) {
+  MS_LOG(INFO) << "Set enhanced memory pool : " << enable << ".";
+  if (enable) {
+    pool_ = enhanced_instance_;
+  } else {
+    pool_ = instance_;
+  }
+  device::tracker::CALL_MEMORY_TRACKER(SetEnableMemoryDebugInfo, enable);
 }
 
 bool AscendMemoryPool::UseOldMemoryPool() {
