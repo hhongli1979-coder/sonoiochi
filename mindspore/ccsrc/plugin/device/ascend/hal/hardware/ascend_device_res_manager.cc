@@ -31,7 +31,7 @@
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "plugin/device/ascend/hal/special/parameter_replication.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
-#include "mindspore/ops/kernel/ascend/pyboost/customize/stress_detect.h"
+#include "plugin/device/ascend/hal/hardware/stress_detect.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/move_to.h"
 #include "utils/ms_exception.h"
@@ -52,7 +52,7 @@ void AscendDeviceResManager::Initialize() {
   if (!runtime_instance_->Init()) {
     MS_LOG(EXCEPTION) << "Kernel runtime init error.";
   }
-  ResKey res_key{DeviceTargetType::kAscend, device_id};
+  ResKey res_key{DeviceType::kAscend, device_id};
   ascend_res_manager_ = dynamic_cast<AscendResManager *>(HalResManager::GetInstance().GetOrCreateResManager(res_key));
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   ascend_res_manager_->Initialize();
@@ -83,6 +83,7 @@ bool AscendDeviceResManager::IsEnableVmm() const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->IsEnableVmm();
 }
+void AscendDeviceResManager::SetAclDeterministic() { return ascend_res_manager_->SetAclDeterministic(); }
 
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
@@ -363,22 +364,21 @@ size_t AscendDeviceResManager::DefaultStream() const {
   return ascend_res_manager_->DefaultStream();
 }
 
-std::pair<vector<size_t>, vector<size_t>> AscendDeviceResManager::AllocDeviceMemoryForTensorList(
-  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+std::pair<std::vector<size_t>, std::vector<size_t>> AscendDeviceResManager::AllocDeviceMemoryForTensorList(
+  const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->AllocDeviceMemoryForTensorList(tensor_list, enable_mem_align);
 }
 
-TensorPtr AscendDeviceResManager::GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
-                                                                  const std::vector<size_t> &before_padding_size,
-                                                                  const std::vector<size_t> &after_padding_size,
-                                                                  size_t start, size_t end) {
+tensor::BaseTensorPtr AscendDeviceResManager::GetSliceByTensorListIndexHandle(
+  const std::vector<tensor::BaseTensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
+  const std::vector<size_t> &after_padding_size, size_t start, size_t end) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->GetSliceByTensorListIndexHandle(tensor_list, before_padding_size, after_padding_size,
                                                               start, end);
 }
 
-TensorPtr AscendDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
+TensorPtr AscendDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
                                                                size_t end) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->GetSliceByPaddingShapeHandle(first_tensor, start, end);
@@ -427,15 +427,10 @@ DeviceEventPtr AscendDeviceResManager::CreateRuntimeEvent(bool enable_blocking, 
   return ascend_res_manager_->CreateRuntimeEvent(enable_blocking, enable_record_wait);
 }
 
-DeviceEventPtr AscendDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
+DeviceEventPtr AscendDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking,
+                                                           bool use_extensional_api) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->CreateEventWithFlag(enable_timing, blocking);
-}
-
-void AscendDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor,
-                                    const std::string &to, bool blocking, bool *return_self) {
-  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
+  return ascend_res_manager_->CreateEventWithFlag(enable_timing, blocking, use_extensional_api);
 }
 
 bool AscendDeviceResManager::GetMemUceInfo(int32_t device_id) {

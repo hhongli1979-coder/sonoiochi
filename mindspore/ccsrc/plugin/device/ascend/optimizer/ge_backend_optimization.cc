@@ -28,26 +28,28 @@
 #include "backend/common/pass/insert_type_transform_op.h"
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "backend/common/pass/split_inputs_for_reduce_scatter.h"
+#include "backend/common/pass/label_1f1b_overlap_node.h"
 #include "backend/common/pass/overlap_grad_reduce.h"
+#include "backend/common/pass/overlap_1b1f.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/common/utils/parallel_context.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "plugin/device/ascend/optimizer/backend_common_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/enhancer/eliminate_maketuple_getitem.h"
 #include "plugin/device/ascend/optimizer/format_type/deal_ref_output.h"
 #include "plugin/device/ascend/optimizer/format_type/set_fracz_group_attr.h"
-#include "plugin/device/ascend/optimizer/ge/expander_fallback.h"
+#include "backend/ge_backend/pass/expander_fallback.h"
 #include "plugin/device/ascend/optimizer/ge/insert_identity.h"
-#include "plugin/device/ascend/optimizer/ge/process_call_inline.h"
-#include "plugin/device/ascend/optimizer/ge/process_partial_inline.h"
 #include "plugin/device/ascend/optimizer/heterogeneous/insert_pre_fetch_depend.h"
-#include "plugin/device/ascend/optimizer/ge/convert_pad_v3_paddings.h"
+#include "backend/common/pass/other/process_call_inline.h"
+#include "backend/common/pass/other/process_partial_inline.h"
+#include "backend/common/pass/other/convert_pad_v3_paddings.h"
 #include "plugin/device/ascend/optimizer/heterogeneous/insert_move_to.h"
-#include "plugin/device/ascend/optimizer/ir_fission/seed_adapter.h"
+#include "backend/common/pass/ir_fission/seed_adapter.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/shape_reshape_fusion.h"
-#include "plugin/device/ascend/optimizer/ge/hcom/insert_tensor_move_for_hccl_op_ge.h"
-#include "plugin/device/ascend/optimizer/ge/resize_bilinear_add_attr.h"
+#include "backend/common/pass/other/hcom/insert_tensor_move_for_hccl_op_ge.h"
+#include "backend/common/pass/other/resize_bilinear_add_attr.h"
 #include "backend/common/pass/custom_defined_depend.h"
 
 namespace mindspore {
@@ -165,6 +167,7 @@ void GEBackendOptimizeACLAfterKernelSelect(const KernelGraphPtr &kernel_graph) {
   if (!common::IsDisableRuntimeConfig(common::kRuntimeView)) {
     opt_acl_after_kernel_select_pm->AddPass(std::make_shared<opt::GraphViewReplacePass>());
   }
+  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<Label1F1BOverlapNode>());
   optimizer->AddPassManager(opt_acl_after_kernel_select_pm);
   (void)optimizer->Optimize(kernel_graph);
   PROF_END(GEBackendOptimizeACLAfterKernelSelect);
@@ -233,6 +236,7 @@ void GEAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT)) {
     after_inline_pm->AddPass(std::make_shared<OverlapGradReduce>());
   }
+  after_inline_pm->AddPass(std::make_shared<Overlap1b1f>());
   optimizer->AddPassManager(after_inline_pm);
   (void)optimizer->Optimize(kernel_graph);
   PROF_END(GEAfterInlineOptimize);

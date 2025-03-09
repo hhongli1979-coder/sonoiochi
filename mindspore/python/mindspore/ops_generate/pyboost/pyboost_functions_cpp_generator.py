@@ -29,10 +29,9 @@ from common.gen_utils import save_file
 from common.op_proto import OpProto
 from common.base_generator import BaseGenerator
 from pyboost import pyboost_utils
-from pyboost.pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output
+from pyboost.pyboost_utils import get_convert_type_str, is_optional_param, is_op_multi_output, get_input_args_type_str, is_tensor_list
 
 from .op_template_parser import OpTemplateParser
-
 
 class PyboostFunctionsGenerator(BaseGenerator):
     """
@@ -60,14 +59,17 @@ class PyboostFunctionsGenerator(BaseGenerator):
             'op_run_info->requires_grad);\n'
         )
         self.convert_template = Template("auto $arg_name = converter.${convert_func}(args, $arg_index);\n")
+        self.input_args_template = Template(" const ${arg_type}& ${arg_name},")
         self.PYBOOST_FUNCTION_TEMPLATE = template.PYBOOST_FUNCTION_TEMPLATE
         self.PYBOOST_COMM_FUNCTION_TEMPLATE = template.PYBOOST_COMM_FUNCTION_TEMPLATE
+        self.PYBOOST_FUNCTION_DYNAMIC_OUTPUT_TEMPLATE = template.PYBOOST_FUNCTION_DYNAMIC_OUTPUT_TEMPLATE
         self.REGISTER_DEFINE_TEMPLATE = template.REGISTER_DEFINE_TEMPLATE
         self.REGISTER_TEMPLATE = template.REGISTER_TEMPLATE
         self.PYBOOST_HEADER_TEMPLATE = template.PYBOOST_FUNCTIONS_CC_TEMPLATE
         self.TENSOR_FUNC_CLASS_REG = template.TENSOR_FUNC_CLASS_REG
+        self.OP_DEF_INC_HEAD_TEMPLATE = template.OP_DEF_INC_HEAD_TEMPLATE
 
-    def generate(self, work_path, op_protos, tensor_func_protos_data):
+    def generate(self, work_path, op_protos):
         """
         Generates the C++ PyBoost functions and writes them to the specified files.
 
@@ -78,7 +80,6 @@ class PyboostFunctionsGenerator(BaseGenerator):
         Args:
             work_path (str): The file path where the generated files will be saved.
             op_protos (list): A list of operator prototypes containing information about the operators to be processed.
-            tensor_func_protos_data(dict): A dict of tensor prototypes containing device-related information.
 
         Returns:
             None
@@ -86,6 +87,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
         pyboost_func_str = ''
         pyboost_func_pybind_def = ''
         pyboost_func_include_headers_str = ''
+        ops_inc_head_set = set()
         for op_proto in op_protos:
             if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
                 continue
@@ -101,15 +103,16 @@ class PyboostFunctionsGenerator(BaseGenerator):
             grad_args_str = self._get_grad_args_str(op_proto)
             cast_args_str = self._get_cast_to_value_str(op_proto)
             view_arg_str = self._get_first_str(op_proto.op_view, grad_args_str)
+            op_input_args_str = self._get_input_args_str(op_proto)
             view_arg_str = ", " + view_arg_str if view_arg_str else ''
             multi_ouptut_str = 'Multi' if is_op_multi_output(op_proto.op_returns) else ''
-            # communication operators have different func template
-            function_tpl = self.PYBOOST_COMM_FUNCTION_TEMPLATE \
-                if op_proto.op_dispatch.is_comm_op else self.PYBOOST_FUNCTION_TEMPLATE
+            output_num_str = len(op_proto.op_returns)
+            function_tpl = self._get_function_tpl(op_proto)
             pyboost_func_str += function_tpl.replace(func_name=op_pyboost_func_name,
                                                      op_def_name=op_def_name_str,
                                                      type_num=type_num,
                                                      same_type=same_type,
+                                                     input_args=op_input_args_str,
                                                      parser_body=parser_body_str,
                                                      op_name=op_proto.op_class.name,
                                                      class_name=op_proto.op_class.name,
@@ -121,6 +124,7 @@ class PyboostFunctionsGenerator(BaseGenerator):
                                                      cast_args=cast_args_str,
                                                      view_arg=view_arg_str,
                                                      is_multi=multi_ouptut_str,
+                                                     output_num=output_num_str,
                                                      operator_name=op_proto.op_name)
             pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
             pyboost_op_name = op_parser.get_pyboost_name()
@@ -131,9 +135,11 @@ class PyboostFunctionsGenerator(BaseGenerator):
                 class_name=op_proto.op_class.name)
             pyboost_func_include_headers_str += self.pyboost_func_include_header_template.replace(
                 operator_name=op_proto.op_name)
+            ops_inc_head_set.add(self.OP_DEF_INC_HEAD_TEMPLATE.replace(prefix_char=op_proto.op_class.name[0].lower()))
         register_func_str = self.REGISTER_TEMPLATE.replace(register_func=pyboost_func_pybind_def)
         function_class_register = self._get_function_class_register(op_protos)
-        pyboost_func_file = self.PYBOOST_HEADER_TEMPLATE.replace(include_op_header=pyboost_func_include_headers_str,
+        pyboost_func_file = self.PYBOOST_HEADER_TEMPLATE.replace(ops_inc=list(sorted(ops_inc_head_set)),
+                                                                 include_op_header=pyboost_func_include_headers_str,
                                                                  function_body=pyboost_func_str,
                                                                  register_function_body=register_func_str,
                                                                  function_class_register=function_class_register)
@@ -141,14 +147,12 @@ class PyboostFunctionsGenerator(BaseGenerator):
         file_name = "pyboost_functions.cc"
         save_file(save_path, file_name, pyboost_func_file)
 
-
     def _get_cast_args_with_type_str(self, op_proto, cast_args_str):
         args_with_type = []
         for op_arg, cast_args_name in zip(op_proto.op_args, cast_args_str):
             input_dtype = get_input_dtype(op_arg.arg_dtype, is_optional_param(op_arg))
             args_with_type.append("const " + input_dtype + " &" + cast_args_name)
         return list(args_with_type)
-
 
     def _get_function_class_register(self, op_protos) -> str:
         """
@@ -190,9 +194,32 @@ class PyboostFunctionsGenerator(BaseGenerator):
                 convert_type_str = get_convert_type_str('type', is_optional)
             else:
                 convert_type_str = get_convert_type_str(op_arg.arg_dtype, is_optional)
+
             parser_func_str += self.convert_template.replace(arg_name=op_arg.arg_name, convert_func=convert_type_str,
                                                              arg_index=pyboost_utils.get_index(index))
         return parser_func_str
+
+
+    def _get_input_args_str(self, op_proto: OpProto) -> str:
+        """
+        Generates the input arguments list for the pyboost operator.
+
+        Args:
+            op_proto (OpProto): The operator prototype containing the argument information.
+
+        Returns:
+            str: The generated input arguments list as a string.
+        """
+        parser_func_str = ''
+        for _, op_arg in enumerate(op_proto.op_args):
+            is_optional = is_optional_param(op_arg)
+            if op_arg.is_type_id:
+                arg_type_str = get_input_args_type_str('type', is_optional)
+            else:
+                arg_type_str = get_input_args_type_str(op_arg.arg_dtype, is_optional)
+            parser_func_str += self.input_args_template.replace(arg_name=op_arg.arg_name, arg_type=arg_type_str)
+        return parser_func_str[:-1]
+
 
     def _get_convert_stub_str(self, op_proto: OpProto):
         """
@@ -369,3 +396,11 @@ class PyboostFunctionsGenerator(BaseGenerator):
                 arg_str = grad_arg
                 break
         return arg_str
+
+
+    def _get_function_tpl(self, op_proto: OpProto):
+        if len(op_proto.op_returns) == 1 and is_tensor_list(op_proto.op_returns[0]):
+            # op output size is unknown
+            return self.PYBOOST_FUNCTION_DYNAMIC_OUTPUT_TEMPLATE
+        return self.PYBOOST_COMM_FUNCTION_TEMPLATE \
+            if op_proto.op_dispatch.is_comm_op else self.PYBOOST_FUNCTION_TEMPLATE

@@ -21,9 +21,9 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
-#include "common/debug/profiler/profiling_framework_data.h"
-#include "common/debug/profiler/profiling_python.h"
-#include "plugin/device/ascend/hal/profiler/mstx/mstx_mgr.h"
+#include "debug/profiler/profiling_framework_data.h"
+#include "debug/profiler/profiling_python.h"
+#include "plugin/device/ascend/hal/profiler/mstx/mstx_dispatcher.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_pool.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
@@ -50,14 +50,18 @@ constexpr auto kAclProfStepEndTag = 60001;
 
 using mindspore::profiler::PythonTracer;
 
-std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
-                                                        {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
-                                                        {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
-                                                        {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
-                                                        {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
-                                                        {"MemoryUB", ACL_AICORE_MEMORY_UB},
-                                                        {"L2Cache", ACL_AICORE_L2_CACHE},
-                                                        {"None", ACL_AICORE_NONE}};
+static constexpr int ACL_AICORE_MEMORY_ACCESS = 8;
+
+std::map<std::string, aclprofAicoreMetrics> kAicMetrics = {
+  {"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
+  {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
+  {"Memory", ACL_AICORE_MEMORY_BANDWIDTH},
+  {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
+  {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
+  {"MemoryUB", ACL_AICORE_MEMORY_UB},
+  {"L2Cache", ACL_AICORE_L2_CACHE},
+  {"MemoryAccess", static_cast<aclprofAicoreMetrics>(ACL_AICORE_MEMORY_ACCESS)},
+  {"None", ACL_AICORE_NONE}};
 
 std::map<std::string, uint64_t> profLevelMap{
   {"LevelNone", LevelNone}, {"Level0", Level0}, {"Level1", Level1}, {"Level2", Level2}};
@@ -132,7 +136,7 @@ void AscendProfiler::InitAclConfig() {
     }
   }
 
-  aclprofAicoreMetrics aicMetrics = GetAicMetrics();
+  aclprofAicoreMetrics aicMetrics = CheckAicMetricsFeature(GetAicMetrics(), config_.profilerLevel);
   uint64_t mask = GetAclProfMask(aicMetrics);
   uint32_t deviceList[1] = {config_.deviceId};
   uint32_t deviceNum = 1;
@@ -149,6 +153,16 @@ aclprofAicoreMetrics AscendProfiler::GetAicMetrics() const {
     MS_LOG(INFO) << "aicore_metrics is " << config_.aicoreMetrics << ", aicMetrics is " << aicMetrics;
   }
   return aicMetrics;
+}
+
+aclprofAicoreMetrics AscendProfiler::CheckAicMetricsFeature(aclprofAicoreMetrics aic_metrics,
+                                                            const std::string &profiler_level) {
+  if (aic_metrics == ACL_AICORE_MEMORY_ACCESS &&
+      !FeatureMgr::Instance().IsSupportFeature(FeatureType::FEATURE_MEMORY_ACCESS)) {
+    MS_LOG(WARNING) << "AicMetrics is not supported to set to MemoryAccess.";
+    return (profiler_level == "Level1" || profiler_level == "Level2") ? ACL_AICORE_PIPE_UTILIZATION : ACL_AICORE_NONE;
+  }
+  return aic_metrics;
 }
 
 uint64_t AscendProfiler::GetAclProfMask(aclprofAicoreMetrics aicMetrics) {
@@ -182,10 +196,11 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   mindspore::device::ascend::InitializeAcl();
   (void)ErrorManagerAdapter::Init();
   InitAscendProfilerConfig(profiling_path, device_id, profiling_options);
+  FeatureMgr::Instance().Init();
 
   if (config_.cpuTrace) {
     ProfilingFrameworkData::Device_Id = config_.rankId;
-    ProfilingDataDumper::GetInstance().Init(config_.frameworkDataPath, config_.rankId);
+    ProfilingDataDumper::GetInstance().Init(config_.frameworkDataPath);
     profiler::ascend::ParallelStrategy::GetInstance()->SetOutputPath(config_.frameworkDataPath);
     InitFwkMemProfiling();
     MS_LOG(INFO) << "cpu_trace is enabled";
@@ -202,6 +217,7 @@ void AscendProfiler::InitFwkMemProfiling() {
   if (config_.profileMemory) {
     auto msContext = MsContext::GetInstance();
     msContext->set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, config_.frameworkDataPath);
+    msContext->set_param<bool>(MS_CTX_ENABLE_PROF_MEM, true);
     MS_LOG(INFO) << "profile_memory enabled, save path:" << config_.frameworkDataPath;
   }
 }
@@ -231,7 +247,7 @@ void AscendProfiler::Start() {
       MS_LOG(EXCEPTION) << "Failed call aclprofStart function. error_code : " << static_cast<int>(aclRet);
     }
     if (config_.mstx) {
-      MstxMgr::GetInstance().Enable();
+      MstxDispatcher::GetInstance().Enable();
     }
     MS_LOG(INFO) << "Start AscendProfiler npu trace";
   }
@@ -254,7 +270,7 @@ void AscendProfiler::Stop() {
 
   if (config_.npuTrace) {
     if (config_.mstx) {
-      MstxMgr::GetInstance().Disable();
+      MstxDispatcher::GetInstance().Disable();
     }
     aclError aclRet = CALL_ASCEND_API(aclprofStop, aclConfig_);
     if (aclRet != ACL_SUCCESS) {
@@ -271,6 +287,7 @@ void AscendProfiler::Stop() {
     }
     profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
     ProfilingDataDumper::GetInstance().Stop();
+    ProfilingDataDumper::GetInstance().UnInit();
     MS_LOG(INFO) << "Stop AscendProfiler cpu trace";
   }
   StepProfilingEnable(false);
@@ -333,17 +350,17 @@ void AscendProfiler::StepStop() {
 
 void AscendProfiler::MstxMark(const std::string &message, void *stream) {
   MS_LOG(INFO) << "Ascend mstx mark, message: " << message;
-  MstxMgr::GetInstance().Mark(message.c_str(), stream);
+  MstxDispatcher::GetInstance().Mark(message.c_str(), stream);
 }
 
 int AscendProfiler::MstxRangeStart(const std::string &message, void *stream) {
   MS_LOG(INFO) << "Ascend mstx range start, message: " << message;
-  return MstxMgr::GetInstance().RangeStart(message.c_str(), stream);
+  return MstxDispatcher::GetInstance().RangeStart(message.c_str(), stream);
 }
 
 void AscendProfiler::MstxRangeEnd(int range_id) {
   MS_LOG(INFO) << "Ascend mstx range end, range_id: " << range_id;
-  MstxMgr::GetInstance().RangeEnd(range_id);
+  MstxDispatcher::GetInstance().RangeEnd(range_id);
 }
 
 }  // namespace ascend

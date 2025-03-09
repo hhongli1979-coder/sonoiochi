@@ -508,10 +508,22 @@ Status OuterInfo::InferTensorMap() {
                   << dev_matrix.size() << ".";
     return FAILED;
   }
-  inputs_tensor_map_.push_back({1});
-  inputs_tensor_map_.push_back({0});
-  outputs_tensor_map_.push_back({1, 0});  // output
+  inputs_tensor_map_.push_back({kIndex1});
+  inputs_tensor_map_.push_back({kIndex0});
+  outputs_tensor_map_.push_back({kIndex1, kIndex0});  // output
   return SUCCESS;
+}
+
+std::shared_ptr<Strategies> OuterInfo::GenerateBatchStrategies() {
+  Dimensions batch_input_strategy(inputs_shape_[kIndex0].size(), 1);
+  Dimensions batch_vec2_strategy(inputs_shape_[kIndex1].size(), 1);
+  MS_EXCEPTION_IF_ZERO("device_num", stage_device_size_);
+  Strategies strategy_v;
+
+  batch_input_strategy[kIndex0] = stage_device_size_;
+
+  strategy_v = {batch_input_strategy, batch_vec2_strategy};
+  return std::make_shared<Strategies>(strategy_v);
 }
 
 bool TensorMapHasRepeatElem(const std::vector<Shape> &input_tensor_map, const std::vector<Shape> &vec2_tensor_map) {
@@ -1183,10 +1195,10 @@ REGISTER(MaskedFillInfo);
 REGISTER(AddExtInfo);
 REGISTER(SubExtInfo);
 REGISTER(DivModInfo);
+REGISTER(OuterInfo);
+REGISTER(AddcmulExtInfo);
 REGISTER(PolarInfo);
 REGISTER(IsCloseInfo);
 REGISTER(RemainderTensorTensorInfo);
-REGISTER(OuterInfo);
-REGISTER(AddcmulExtInfo);
 }  // namespace parallel
 }  // namespace mindspore

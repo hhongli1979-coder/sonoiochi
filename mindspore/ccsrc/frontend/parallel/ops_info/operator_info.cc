@@ -37,6 +37,11 @@
 #include "ir/value.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/log_adapter.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace parallel {
@@ -1603,7 +1608,11 @@ Status OperatorInfo::InitWithTensorLayout(const std::vector<std::shared_ptr<Tens
     ++real_input_index;
   }
   if (CheckInputLayout() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": CheckInputLayout failed.";
+    if (CheckShardingPropagation()) {
+      MS_LOG(WARNING) << name_ << ": CheckInputLayout failed.";
+    } else {
+      MS_LOG(ERROR) << name_ << ": CheckInputLayout failed.";
+    }
     return FAILED;
   }
   for (const auto &output_layout : out_tensor_layouts) {
@@ -3404,17 +3413,11 @@ std::vector<std::shared_ptr<TensorLayout>> OperatorInfo::InferLayoutsByStrategy(
   for (size_t i = 0; i < inputs.size(); i++) {
     auto in_layout = std::make_shared<TensorLayout>();
     if (i == layout_index) {
-      MS_LOG(ERROR) << "Begin InitFromExtendVector";
       if (in_layout->InitFromExtendVector(dev_matrix_shape_, prev_op_tensor_map, inputs_shape_[i]) != SUCCESS) {
         MS_LOG(ERROR) << "InferLayoutsByStrategy failed.";
         return std::vector<std::shared_ptr<TensorLayout>>();
       }
       in_layouts.push_back(in_layout);
-      MS_LOG(ERROR) << "in_layout:" << in_layout->ToString();
-      continue;
-    }
-    std::vector<Shape> empty_tensor_map;
-    if (!inputs[i].empty()) {
       MS_LOG(WARNING) << "Not Support Multiple inputs operator";
       return std::vector<std::shared_ptr<TensorLayout>>();
     }

@@ -1125,7 +1125,7 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
           auto ref_key_value = parameter_abs_value->cast<StringImmPtr>();
           if (ref_key_value != nullptr && ref_key_value->value() == tensor_proto.ref_key() &&
               parameter->cast<ParameterPtr>()->default_param() != nullptr) {
-            node->set_default_param(parameter->cast<ParameterPtr>()->default_param());
+            node->set_default_param(parameter->cast<ParameterPtr>()->default_param_raw());
             break;
           }
         }
@@ -2475,6 +2475,12 @@ const LayoutMap MSANFModelParser::ParseLayout(const mind_ir::ModelProto &model_p
       cur_layout->set_peer_rank(peer_rank);
       cur_layout->set_sr_tag(sr_tag);
     }
+
+    std::vector<int64_t> opt_shard_slice_shape;
+    for (int num = 0; num < layout_proto.opt_shard_slice_shape_int_size(); ++num) {
+      (void)opt_shard_slice_shape.emplace_back(layout_proto.opt_shard_slice_shape_int(num));
+    }
+    cur_layout->set_opt_shard_slice_shape(opt_shard_slice_shape);
     ret[name] = cur_layout;
   }
   return ret;
@@ -2860,7 +2866,7 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name,
     MS_LOG(EXCEPTION) << "The length of the file name exceeds the limit.";
   }
   char abs_path_buff[PATH_MAX];
-  vector<string> files;
+  std::vector<string> files;
 
 #ifdef _WIN32
   _fullpath(abs_path_buff, file_name.c_str(), PATH_MAX);

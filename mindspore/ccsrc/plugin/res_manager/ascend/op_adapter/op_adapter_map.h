@@ -22,6 +22,7 @@
 
 #include "utils/hash_map.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter.h"
+#include "plugin/res_manager/ascend/visible.h"
 
 namespace mindspore::device::ascend {
 constexpr const char kNameApplyRotaryPosEmb[] = "ApplyRotaryPosEmb";
@@ -170,6 +171,7 @@ constexpr const char kNameArgmax[] = "Argmax";
 constexpr const char kNameArgmin[] = "Argmin";
 constexpr const char kNameArgMaxWithValue[] = "ArgMaxWithValue";
 constexpr const char kNameArgMinWithValue[] = "ArgMinWithValue";
+constexpr const char kNameKthvalue[] = "Kthvalue";
 constexpr const char kNameReduceProd[] = "ReduceProd";
 constexpr const char kNameDynamicReduceProd[] = "DynamicReduceProd";
 constexpr const char kNameCumprod[] = "Cumprod";
@@ -390,6 +392,7 @@ constexpr const char kNameAscendQuant[] = "Quant";
 constexpr const char kNameAscendQuantV2[] = "QuantV2";
 constexpr const char kNameAscendDequant[] = "Dequant";
 constexpr const char kNameQuantBatchMatmul[] = "QuantBatchMatmul";
+constexpr const char kNameQuantConv2D[] = "QuantConv2D";
 constexpr const char kNameWeightQuantBatchMatmul[] = "WeightQuantBatchMatmul";
 constexpr const char kNameDynamicQuantExt[] = "DynamicQuantExt";
 constexpr const char kNameAscendAntiQuantV2[] = "AntiQuant";
@@ -588,12 +591,12 @@ constexpr const char kNameMeanExt[] = "MeanExt";
 
 class OpAdapterDesc;
 
-class OpAdapterMap {
+class ASCEND_RES_MANAGER_EXPORT OpAdapterMap {
  public:
   static mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &get();
 };
 
-OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
-OpAdapterPtr FindAdapter(AnfNodePtr node, bool train = false);
+ASCEND_RES_MANAGER_EXPORT OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
+ASCEND_RES_MANAGER_EXPORT OpAdapterPtr FindAdapter(AnfNodePtr node, bool train = false);
 }  // namespace mindspore::device::ascend
 #endif  // MINDSPORE_CCSRC_INCLUDE_TRANSFORM_GRAPH_IR_OP_ADAPTER_MAP_H_

@@ -1,5 +1,5 @@
 /**
- * Copyright 2024-2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,36 +16,52 @@
 
 #include "include/common/utils/tensor_py.h"
 
+#include "ir/value.h"
 #include "utils/log_adapter.h"
+#include "include/common/utils/convert_utils_py.h"
+#include "debug/profiler/profiler.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace tensor {
-TensorPy::TensorPy(const BaseTensorPtr &input) { tensor_ = input; }
+static PyObject *tensorModule{nullptr};
 
-TensorPy::TensorPy(const TensorPtr &input) { tensor_ = input; }
+PyTypeObject *TensorPy_Type;
 
-TensorPy::TensorPy(int64_t input, const TypePtr &data_type) { tensor_ = std::make_shared<Tensor>(input, data_type); }
+TensorPy::TensorPy(const BaseTensorPtr &input) { SetBaseTensor(input); }
 
-TensorPy::TensorPy(int32_t input, const TypePtr &data_type) { tensor_ = std::make_shared<Tensor>(input, data_type); }
+TensorPy::TensorPy(const TensorPtr &input) { SetBaseTensor(input); }
 
-TensorPy::TensorPy(int16_t input, const TypePtr &data_type) { tensor_ = std::make_shared<Tensor>(input, data_type); }
+TensorPy::TensorPy(int64_t input, const TypePtr &data_type) {
+  SetBaseTensor(std::make_shared<Tensor>(input, data_type));
+}
 
-TensorPy::TensorPy(int8_t input, const TypePtr &data_type) { tensor_ = std::make_shared<Tensor>(input, data_type); }
+TensorPy::TensorPy(int32_t input, const TypePtr &data_type) {
+  SetBaseTensor(std::make_shared<Tensor>(input, data_type));
+}
+
+TensorPy::TensorPy(int16_t input, const TypePtr &data_type) {
+  SetBaseTensor(std::make_shared<Tensor>(input, data_type));
+}
+
+TensorPy::TensorPy(int8_t input, const TypePtr &data_type) {
+  SetBaseTensor(std::make_shared<Tensor>(input, data_type));
+}
 
 TensorPy::TensorPy(const std::vector<int64_t> &input, const TypePtr &data_type) {
-  tensor_ = std::make_shared<Tensor>(input, data_type);
+  SetBaseTensor(std::make_shared<Tensor>(input, data_type));
 }
 
 TensorPy::TensorPy(const std::vector<int32_t> &input, const TypePtr &data_type) {
-  tensor_ = std::make_shared<Tensor>(input, data_type);
+  SetBaseTensor(std::make_shared<Tensor>(input, data_type));
 }
 
 TensorPy::TensorPy(const std::vector<double> &input, const TypePtr &data_type) {
-  tensor_ = std::make_shared<Tensor>(input, data_type);
+  SetBaseTensor(std::make_shared<Tensor>(input, data_type));
 }
 
 TensorPy::TensorPy(const std::vector<float> &input, const TypePtr &data_type) {
-  tensor_ = std::make_shared<Tensor>(input, data_type);
+  SetBaseTensor(std::make_shared<Tensor>(input, data_type));
 }
 
 TensorPy::TensorPy(const TensorPy &input)
@@ -58,10 +74,13 @@ TensorPy::TensorPy(const TensorPy &input)
       index_of_parent_(input.index_of_parent_),
       symbolic_shape_(input.symbolic_shape_),
       device_(input.device_),
-      tensor_(input.tensor_),
-      flatten_tensor_(input.flatten_tensor_) {}
+      flatten_tensor_(input.flatten_tensor_) {
+  SetBaseTensor(input.GetBaseTensor());
+}
 
-TensorPy::TensorPy(TypeId data_type, const ShapeVector &shape) { tensor_ = std::make_shared<Tensor>(data_type, shape); }
+TensorPy::TensorPy(TypeId data_type, const ShapeVector &shape) {
+  SetBaseTensor(std::make_shared<Tensor>(data_type, shape));
+}
 
 bool TensorPy::IsInitFinished() { return init_finished_flag_; }
 
@@ -89,16 +108,27 @@ const std::string TensorPy::GetDevice() const { return device_; }
 void TensorPy::SetDevice(const std::string &dev) { device_ = dev; }
 
 const TensorPtr TensorPy::GetTensor() const {
-  MS_EXCEPTION_IF_NULL(tensor_);
+  if (tensor_ == nullptr) {
+    const_cast<BaseTensorPtr &>(tensor_) = GetBaseTensor();
+  }
   TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
-  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor == nullptr) {
+    MS_LOG(INFO) << "Copy tensor " << tensor_->id() << " and detach!";
+    auto new_tensor = std::make_shared<Tensor>(*tensor_);
+    const_cast<BaseTensorPtr &>(tensor_) = new_tensor;
+    return new_tensor;
+  }
   return tensor;
 }
 
-const BaseTensorPtr TensorPy::GetBaseTensor() const {
-  MS_EXCEPTION_IF_NULL(tensor_);
+BaseTensorPtr TensorPy::GetBaseTensor() const {
+  if (tensor_ == nullptr) {
+    return std::static_pointer_cast<BaseTensor>(stub_->WaitValue());
+  }
   return tensor_;
 }
+
+void TensorPy::UpdateStub(const BaseTensorPtr &tensor) { stub_->SetValue(tensor); }
 
 const py::object TensorPy::GetParentTensor() {
   if (!parent_tensor_.check() || parent_tensor_.is_none()) {
@@ -188,7 +218,8 @@ bool TensorPy::IsPersistentData() const { return GetTensor()->is_persistent_data
 int TensorPy::DataDim() const { return GetBaseTensor()->DataDim(); }
 
 TensorPy &TensorPy::AssignValue(const TensorPy &tensorpy) {
-  auto tensor = tensorpy.GetTensor().get();
+  // todo: assign value for base tensor.
+  auto tensor = tensorpy.GetTensor();
   GetTensor()->AssignValue(*tensor);
   return *this;
 }
@@ -218,13 +249,14 @@ bool TensorPy::CheckStub() { return Tensor::CheckStub(); }
 ParamInfoPtr TensorPy::GetParamInfo() const { return GetBaseTensor()->param_info(); }
 
 void TensorPy::SetParamInfo(const ParamInfoPtr &param_info) {
-  MS_EXCEPTION_IF_NULL(tensor_);
-  GetBaseTensor()->set_param_info(param_info);
+  auto base_tensor = GetBaseTensor();
+  MS_EXCEPTION_IF_NULL(base_tensor);
+  base_tensor->set_param_info(param_info);
 }
 
-const TensorPyPtr TensorPy::GetFlattenTensor() { return flatten_tensor_; }
+PyObject *TensorPy::GetFlattenTensor() { return flatten_tensor_; }
 
-void TensorPy::SetFlattenTensor(const TensorPyPtr tensor) {
+void TensorPy::SetFlattenTensor(PyObject *tensor) {
   if (tensor == nullptr) {
     return;
   }
@@ -239,54 +271,12 @@ bool TensorPy::IsFlattened(const TensorPyPtrList &tensorpys) {
 }
 
 TensorPyPtrList TensorPy::FlattenTensors(const TensorPyPtrList &tensorpys, size_t fusion_size) {
-  TensorPtrList tensors;
-  (void)std::transform(tensorpys.begin(), tensorpys.end(), std::back_inserter(tensors),
-                       [](const TensorPyPtr &p) { return p->GetTensor(); });
-  TensorPtrList out_tensors = Tensor::FlattenTensors(tensors, fusion_size);
   TensorPyPtrList out;
-  (void)std::transform(out_tensors.begin(), out_tensors.end(), std::back_inserter(out),
-                       [&tensorpys](const TensorPtr &p) {
-                         auto tensorpy = std::make_shared<TensorPy>(p);
-                         for (auto t : tensorpys) {
-                           auto flatten = Tensor::GetFlattenedTensor(t->GetTensor());
-                           if (p == flatten) {
-                             t->SetFlattenTensor(tensorpy);
-                           }
-                         }
-                         return tensorpy;
-                       });
   return out;
 }
 
 TensorPyPtrList TensorPy::GetFlattenedTensors(const TensorPyPtrList &tensorpys) {
-  TensorPtrList tensors;
-  (void)std::transform(tensorpys.begin(), tensorpys.end(), std::back_inserter(tensors),
-                       [](const TensorPyPtr &p) { return p->GetTensor(); });
-  TensorPtrList out_tensors = Tensor::GetFlattenedTensors(tensors);
-  if (out_tensors.empty()) {
-    return {};
-  }
-
-  // Use std::map to keep order by type id.
-  std::map<TypeId, OrderedSet<TensorPyPtr>> chunk_map;
-  for (auto &tensorpy : tensorpys) {
-    auto owner_tensorpy = tensorpy->GetFlattenTensor();
-    auto get_normalize_type = [](TypeId id) {
-      if (id == kNumberTypeFloat) {
-        // kNumberTypeFloat is an alias of kNumberTypeFloat32.
-        return kNumberTypeFloat32;
-      }
-      return id;
-    };
-    auto chunk_dtype = get_normalize_type(tensorpy->GetDataType());
-    chunk_map[chunk_dtype].add(owner_tensorpy);
-  }
-  // Generate result tensorpy list.
   TensorPyPtrList result_tensorpys;
-  for (auto &entry : chunk_map) {
-    auto &chunk_tensors = entry.second;
-    (void)result_tensorpys.insert(result_tensorpys.end(), chunk_tensors.begin(), chunk_tensors.end());
-  }
   return result_tensorpys;
 }
 
@@ -369,20 +359,223 @@ void TensorPy::SetSliceShapeOfPersistentData(const py::object &slice_shape_of_pe
   slice_shape_of_persistent_data_ = slice_shape_of_persistent_data;
 }
 
-/* =========================================== Common Function ================================================= */
-bool IsTensorPy(const py::handle &obj) { return py::isinstance<TensorPy>(obj); }
+abstract::AbstractBasePtr TensorPy::ToAbstract() { return GetTensor()->ToAbstract(); }
 
-const TensorPyPtr ConvertToTensorPy(const py::handle &obj) { return obj.cast<TensorPyPtr>(); }
+/* =========================================== Common Function ================================================= */
+bool IsTensorPy(const py::handle &obj) {
+  if (TensorPy_Type == nullptr || !obj.check()) {
+    return false;
+  }
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);
+  return PyObject_IsInstance(raw_ptr, str_type);
+}
 
 const TensorPtr ConvertToTensor(const py::handle &obj) {
-  if (IsTensorPy(obj)) {
-    TensorPyPtr tensorpy = ConvertToTensorPy(obj);
-    return tensorpy->GetTensor();
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
+    TensorPtr tensor_ptr = tensor->value.GetTensor();
+    return tensor_ptr;
   }
 
   return nullptr;
 }
-/* =========================================== Common Function ================================================= */
 
+py::object GetPythonTensor() {
+  static PyObject *tensor_module{nullptr};
+  if (tensor_module == nullptr) {
+    tensor_module = PyImport_ImportModule("mindspore.common.tensor");
+  }
+  return py::reinterpret_borrow<py::object>(tensor_module);
+}
+
+const BaseTensorPtr GetBaseTensorFromValue(const ValuePtr &value) {
+  if (value == nullptr) {
+    return nullptr;
+  }
+
+  if (value->isa<TensorPy>()) {
+    auto tensorpy = value->cast<TensorPyPtr>();
+    return tensorpy->GetBaseTensor();
+  }
+
+  return value->cast<BaseTensorPtr>();
+}
+
+const TensorPtr GetTensorFromValue(const ValuePtr &value) {
+  if (value == nullptr) {
+    return nullptr;
+  }
+
+  auto tensorpy = value->cast<TensorPyPtr>();
+  if (tensorpy != nullptr) {
+    return tensorpy->GetTensor();
+  }
+
+  return value->cast<TensorPtr>();
+}
+
+const MetaTensorPtr GetMetaTensorFromValue(const ValuePtr &value) {
+  if (value == nullptr) {
+    return nullptr;
+  }
+
+  if (value->isa<TensorPy>()) {
+    auto tensorpy = value->cast<TensorPyPtr>();
+    auto meta_tensor = tensorpy->GetBaseTensor();
+    return meta_tensor->cast<MetaTensorPtr>();
+  }
+
+  if (value->isa<BaseTensor>()) {
+    auto tensor = value->cast<BaseTensorPtr>();
+    return tensor->cast<MetaTensorPtr>();
+  }
+
+  return value->cast<MetaTensorPtr>();
+}
+
+const ValuePtr ConvertToValue(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
+    auto &value = tensor->value;
+    if (value.has_stub()) {
+      return value.stub();
+    }
+    return value.GetBaseTensor();
+  }
+  MS_LOG(EXCEPTION) << "Not TensorPy object";
+}
+
+BaseTensorPtr ConvertToBaseTensor(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    PyType<TensorPy> *tensor = (PyType<TensorPy> *)raw_ptr;
+    auto tensor_ptr = tensor->value.GetBaseTensor();
+    MS_EXCEPTION_IF_NULL(tensor_ptr);
+    return tensor_ptr;
+  }
+  return nullptr;
+}
+
+PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj) {
+  PyType<TensorPy> *tensor_type = reinterpret_cast<PyType<TensorPy> *>(obj.ptr());
+
+  return tensor_type;
+}
+
+const py::handle ConvertToTensorPy(const py::handle &obj) {
+  PyObject *raw_ptr = obj.ptr();
+  PyObject *str_type = reinterpret_cast<PyObject *>(TensorPy_Type);
+
+  if (PyObject_IsInstance(raw_ptr, str_type)) {
+    return obj;
+  }
+
+  return nullptr;
+}
+
+PyObject *TensorPythonInit(BaseTensorPtr tensor) {
+  if (tensorModule == nullptr) {
+    tensorModule = PyImport_ImportModule("mindspore.common.tensor");
+  }
+  PyObject *tensorPythonClass = PyObject_GetAttrString(tensorModule, "Tensor");
+  PyObject *obj = (reinterpret_cast<PyTypeObject *>(tensorPythonClass))
+                    ->tp_alloc(reinterpret_cast<PyTypeObject *>(tensorPythonClass), 0);
+  if (obj == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+  auto result = (PyType<TensorPy> *)obj;
+  if (tensor == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+
+  new (&result->value) TensorPy(tensor);
+  result->value.SetInitFinished(true);
+
+  return reinterpret_cast<PyObject *>(result);
+}
+
+PyObject *TensorPythonInitFromTensor(TensorPtr tensor) {
+  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPy_Type->tp_alloc(TensorPy_Type, 0);
+  if (result == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+  if (tensor == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+
+  new (&result->value) TensorPy(tensor);
+  // set to adapt python __repr__
+  result->value.SetInitFinished(true);
+
+  return reinterpret_cast<PyObject *>(result);
+}
+
+PyTypeObject *GetTensorPyType() { return TensorPy_Type; }
+
+void SetTensorPyType(PyTypeObject *TensorPyType) { TensorPy_Type = TensorPyType; }
+
+py::object PackTensorToPyObject(BaseTensorPtr tensor) {
+  PyObject *tensor_py = TensorPythonInit(tensor);
+  return py::reinterpret_steal<py::object>(tensor_py);
+}
+
+PyObject *PackTensor(const BaseTensorPtr &tensor) {
+  if (tensorModule == nullptr) {
+    tensorModule = PyImport_ImportModule("mindspore.common.tensor");
+  }
+  PyObject *python_tensor_class = PyObject_GetAttrString(tensorModule, "Tensor");
+  auto tensor_py_type = reinterpret_cast<PyTypeObject *>(python_tensor_class);
+  PyObject *obj = tensor_py_type->tp_alloc(tensor_py_type, 0);
+  if (obj == nullptr) {
+    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
+    return nullptr;
+  }
+  auto result = (PyType<TensorPy> *)obj;
+  new (&result->value) TensorPy(tensor);
+  result->value.SetInitFinished(true);
+  return reinterpret_cast<PyObject *>(result);
+}
+
+PyObject *Wrap(const BaseTensorPtr &tensor) { return PackTensor(tensor); }
+
+PyObject *Wrap(const std::vector<BaseTensorPtr> &tensors) {
+  PyObject *output = PyTuple_New(static_cast<Py_ssize_t>(tensors.size()));
+  for (size_t i = 0; i < tensors.size(); ++i) {
+    PyTuple_SET_ITEM(output, i, Wrap(tensors[i]));
+  }
+  return output;
+}
+
+PyObject *Wrap(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::BaseTensor>()) {
+    return Wrap(value->cast<tensor::BaseTensorPtr>());
+  } else if (value->isa<ValueSequeue>()) {
+    auto sequeue = value->cast<ValueSequencePtr>();
+    const auto &values = sequeue->value();
+    size_t size = values.size();
+    PyObject *output = PyTuple_New(static_cast<Py_ssize_t>(size));
+    for (size_t i = 0; i < size; ++i) {
+      PyTuple_SET_ITEM(output, i, Wrap(values[i]));
+    }
+    return output;
+  } else {
+    return ValueToPyData(value).release().ptr();
+  }
+}
+
+PyTypeObject *getTensorPyType() { return TensorPy_Type; }
+
+void setTensorPyType(PyTypeObject *TensorPyType) { TensorPy_Type = TensorPyType; }
 }  // namespace tensor
 }  // namespace mindspore

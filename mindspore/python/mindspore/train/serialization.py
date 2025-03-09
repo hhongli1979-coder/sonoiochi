@@ -47,6 +47,7 @@ from mindspore.train.print_pb2 import Print
 
 import mindspore
 import mindspore.nn as nn
+from mindspore.nn.buffer import Buffer
 from mindspore import context
 from mindspore import log as logger
 from mindspore.log import vlog_print
@@ -420,7 +421,10 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                 crc_num = 0
                 for name in sorted(data_list.keys()):
                     value = data_list[name]
-                    save_dict[name] = value[2].asnumpy()
+                    if isinstance(value[2], np.ndarray):
+                        save_dict[name] = value[2]
+                    else:
+                        save_dict[name] = value[2].asnumpy()
 
                     if crc_check:
                         crc_num = binascii.crc32(bytes(name, encoding='utf-8'), crc_num)
@@ -597,15 +601,13 @@ def _check_load_checkpoint_upsupported_param(format, dec_key, dec_mode):
                              f"be set to default value '{default_value}', but got '{current_value}'.")
 
 
-def _check_save_checkpoint_upsupported_param(format, enc_key, enc_mode, async_save=False, map_param_inc=False,
-                                             global_step_num=None):
+def _check_save_checkpoint_upsupported_param(format, enc_key, enc_mode, map_param_inc=False, global_step_num=None):
     """check save checkpoint unsupported param"""
     if format != "safetensors":
         return
     default_params = {
         "enc_key": None,
         "enc_mode": "AES-GCM",
-        "async_save": False,
         "map_param_inc": False,
         "global_step_num": None
     }
@@ -647,15 +649,18 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
 
     Args:
         save_obj (Union[Cell, list, dict]): The object to be saved. The data type can be :class:`mindspore.nn.Cell`,
-            list, or dict. If a list, it can be the returned value of `Cell.trainable_params()`, or a list of dict
-            elements(each element is a dictionary, like [{"name": param_name, "data": param_data},...], the type of
-            `param_name` must be string, and the type of `param_data` must be parameter or Tensor); If dict,
-            it can be the returned value of :func:`mindspore.load_checkpoint`.
+            list, or dict.
+
+            - If a list, it can be the returned value of `Cell.trainable_params()`, or a list of dict
+              elements(each element is a dictionary, like [{"name": param_name, "data": param_data},...], the type of
+              `param_name` must be string, and the type of `param_data` must be parameter or Tensor).
+            - If dict, it can be the returned value of :func:`mindspore.load_checkpoint`.
+
         ckpt_file_name (str): Checkpoint file name. If the file name already exists, it will be overwritten.
         integrated_save (bool): Whether to integrated save in automatic model parallel scene. Default: ``True`` .
-        async_save (Union[bool, str]): Whether to use asynchronous saving of the checkpoint file, if True,
-                                    the asynchronous thread is used by default. If the type is string,
-                                    the method of asynchronous saving, it can be "process" or "thread".
+        async_save (Union[bool, str], optional): Whether to use asynchronous saving of the checkpoint file or
+                                    safetensors file, if True, the asynchronous thread is used by default. If the type
+                                    is string, the method of asynchronous saving, it can be "process" or "thread".
                                     Default: ``False`` .
         append_dict (dict): Additional information that needs to be saved. The key of dict must be str, the value
                             of dict must be one of int, float, bool, string, Parameter or Tensor. Default: ``None`` .
@@ -666,9 +671,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                         Default: ``"AES-GCM"`` .
         choice_func (function) : A function for saving custom selected parameters. The input value of `choice_func` is
                                  a parameter name in string type, and the returned value is a bool.
-                                 If returns ``True`` , the Parameter that matching the custom condition will be saved.
-                                 If returns ``False`` , the Parameter that not matching the custom condition will not
-                                 be saved. Default: ``None`` .
+                                 Default: ``None`` .
+
+                                 - If returns ``True`` , the Parameter that matching the custom condition will be saved.
+                                 - If returns ``False`` , the Parameter that not matching the custom condition will not
+                                   be saved.
+
         crc_check (bool) : Whether to perform crc32 calculation when saving checkpoint and save the calculation
             result to the file. Default: ``False`` .
         format (str): Format of the output file, can be "ckpt" or "safetensors". Default: "ckpt".
@@ -718,7 +726,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     map_param_inc = kwargs.get('incremental', False)
     logger.info("Execute the process of saving checkpoint files.")
     global_step_num = kwargs.get('global_step_num', None)
-    _check_save_checkpoint_upsupported_param(format, enc_key, enc_mode, async_save, map_param_inc, global_step_num)
+    _check_save_checkpoint_upsupported_param(format, enc_key, enc_mode, map_param_inc, global_step_num)
 
     if append_dict and "__exception_save__" in append_dict:
         s1 = mindspore.hal.Stream()
@@ -800,6 +808,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     data = param["data"] if async_save != "process" else param["data"].asnumpy()
                     data_list[key].append(data)
 
+    from mindspore.profiler import mstx
+    range_id = mstx.range_start('save_checkpoint', None)
     if os.getenv("AITURBO") == "1":
         from aiturbo.checkpoint import aiturbo_mindspore as aiturbo
         ckpt_name = os.path.basename(ckpt_file_name)
@@ -837,6 +847,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     else:
         _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format)
 
+    mstx.range_end(range_id)
     logger.info("Saving checkpoint process is finished.")
     end_save_time = time.time()
     save_checkpoint_cost_time = end_save_time - start_save_time
@@ -901,7 +912,7 @@ def _convert_dict_to_param_dict(save_obj, choice_func):
     """Convert a dict of Parameter to param_list."""
     param_list = []
     for (key, value) in save_obj.items():
-        if isinstance(key, str) and isinstance(value, (Parameter, str)):
+        if isinstance(key, str) and isinstance(value, (Parameter, Buffer, str)):
             if choice_func is not None and not choice_func(key):
                 continue
             each_param = {"name": key, "data": value}
@@ -917,6 +928,8 @@ def _convert_cell_param_and_names_to_dict(save_obj, choice_func, is_parallel_mod
     """Convert cell.parameters_and_names to OrderedDict."""
     param_dict = OrderedDict()
     for _, param in save_obj.parameters_and_names():
+        if param.name.startswith("accu_grads") or param.name.endswith("expert_load"):
+            continue
         not_sliced = not param.sliced
         is_graph_mode = context.get_context('mode') == context.GRAPH_MODE
         # All parameters are initialized immediately under PyNative mode, skip this judgement.
@@ -1281,11 +1294,10 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     Load checkpoint info from a specified file.
 
     Note:
-        - `specify_prefix` and `filter_prefix` do not affect each other.
-        - If none of the parameters are loaded from checkpoint file, it will throw ValueError.
         - `specify_prefix` and `filter_prefix` are in the process of being deprecated,
-          `choice_func` is recommended instead.
+          `choice_func` is recommended instead. `specify_prefix` and `filter_prefix` do not affect each other.
           And using either of those two args will override `choice_func` at the same time.
+        - If none of the parameters are loaded from checkpoint file, it will throw ValueError.
         - When loading a checkpoint that has removed redundancy, the network should be compiled.
 
     Args:
@@ -1428,7 +1440,7 @@ def load_checkpoint_async(ckpt_file_name, net=None, strict_load=False, filter_pr
           And using either of those two args will override `choice_func` at the same time.
 
     Args:
-        ckpt_file_name (str): Checkpoint file name.
+        ckpt_file_name (str): Checkpoint file name. The file extension must be `ckpt` or `safetensors` .
         net (Cell, optional): The network where the parameters will be loaded. Default: ``None`` .
         strict_load (bool, optional): Whether to strict load the parameter into net. If ``False`` , it will load
                                       parameter into net when parameter name's suffix in checkpoint file is the
@@ -1486,10 +1498,11 @@ def load_checkpoint_async(ckpt_file_name, net=None, strict_load=False, filter_pr
         >>> model.train(2, dataset)
         >>> print("param dict len: ", len(param_dict), flush=True)
     """
+    format = "safetensors" if ckpt_file_name.endswith(".safetensors") else "ckpt"
     from concurrent.futures import ThreadPoolExecutor
     executor = ThreadPoolExecutor(max_workers=2)
     param_dict_future = executor.submit(load_checkpoint, ckpt_file_name, net, strict_load, filter_prefix,
-                                        dec_key, dec_mode, specify_prefix, choice_func)
+                                        dec_key, dec_mode, specify_prefix, choice_func, format=format)
     return ParamDictFuture(executor, param_dict_future)
 
 
@@ -1717,15 +1730,6 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
     if param_not_load and not strict_load:
         _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load)
 
-    logger.info("Loading parameters into net is finished.")
-    if param_not_load:
-        logger.warning("For 'load_param_into_net', "
-                       "{} parameters in the 'net' are not loaded, because they are not in the "
-                       "'parameter_dict', please check whether the network structure is consistent "
-                       "when training and loading checkpoint. Another possibility is that "
-                       "the redundant loading is not enabled, but the loaded checkpoint is saved with "
-                       "redundancy removed. ".format(len(param_not_load)))
-        logger.warning("{} are not loaded.".format(param_not_load))
     if remove_redundancy:
         if get_group_size() == 1:
             raise TypeError(f"The deduplication feature for loading checkpoint can only be used "

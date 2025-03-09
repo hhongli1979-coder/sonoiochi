@@ -34,6 +34,9 @@ using BackendCreator = std::function<std::shared_ptr<BackendBase>()>;
 const char kMSBackendName[] = "ms_backend";
 const char kGEBackendName[] = "GE";
 
+// The name of backend lib.
+const char kGEBackendLibName[] = "libmindspore_ge_backend.so";
+
 // The backend type enum, please add a new enumeration definition before kInvalidBackend when adding a new backend.
 enum BackendType {
   kMSBackend = 0,
@@ -46,6 +49,8 @@ const std::map<std::string, BackendType> backend_name_to_type = {{kMSBackendName
 const std::map<BackendType, std::string> backend_type_to_name = {{kMSBackend, kMSBackendName},
                                                                  {kGEBackend, kGEBackendName}};
 
+const std::map<BackendType, std::string> backend_type_to_lib_name = {{kGEBackend, kGEBackendLibName}};
+
 class BACKEND_MANAGER_EXPORT BackendManager {
  public:
   static BackendManager &GetInstance();
@@ -54,7 +59,9 @@ class BACKEND_MANAGER_EXPORT BackendManager {
 
   // The processing entry of graph building by the given backend.
   // The return value are the selected backend type and the built graph id.
-  std::pair<BackendType, BackendGraphId> Build(const FuncGraphPtr &func_graph, const std::string &backend_name = "");
+  std::pair<BackendType, BackendGraphId> Build(const FuncGraphPtr &func_graph,
+                                               const BackendJitConfig &backend_jit_config,
+                                               const std::string &backend_name = "");
 
   // The processing entry of graph running by the backend_type and graph_id
   // which are generated through the graph Build interface above.
@@ -72,11 +79,25 @@ class BACKEND_MANAGER_EXPORT BackendManager {
   string ExportIR(const FuncGraphPtr &anf_graph, const std::string &file_name, bool is_save_to_file, IRFormat ir_format,
                   const std::string &backend_name = "");
 
+  void SetPyBoostRegistered(const IsPyBoostRegisteredFunc &func, const RunPyBoostCallFunc &call_func) {
+    func_ = func;
+    call_func_ = call_func;
+  }
+
  private:
   BackendManager() = default;
   ~BackendManager() = default;
 
+  void LoadBackend(BackendType backend_type);
+  void UnloadBackend();
+
   BackendBase *GetOrCreateBackend(BackendType backend_type);
+
+  IsPyBoostRegisteredFunc func_;
+  RunPyBoostCallFunc call_func_;
+
+  // BackendType -> BackendLoadHandle.
+  std::map<BackendType, void *> backend_load_handle_;
 
   // BackendType -> BackendCreator.
   std::map<BackendType, BackendCreator> backend_creators_;

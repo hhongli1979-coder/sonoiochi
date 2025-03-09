@@ -168,7 +168,6 @@ class ClusterMonitor(Callback):
         if self.enabled and self.enabled_dtp_group and self.write_dp_tp_flag:
             cb_params = run_context.original_args()
             param_layout_dict = cb_params.train_network.parameter_layout_dict
-
             device_num = _get_device_num()
             original_list = list(range(device_num))
             param_redundancy_dict = get_parameter_redundancy(param_layout_dict)

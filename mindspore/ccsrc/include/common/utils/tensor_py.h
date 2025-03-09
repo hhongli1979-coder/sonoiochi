@@ -18,27 +18,26 @@
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_TENSOR_PY_H_
 
 #include <memory>
+#include <utility>
 #include <vector>
 #include <functional>
 #include <string>
-
+#include <tuple>
 #include "pybind11/pybind11.h"
-
 #include "ir/tensor.h"
+#include "ir/tensor_py_base.h"
 #include "include/common/visible.h"
+#include "include/common/utils/stub_tensor.h"
 
 namespace py = pybind11;
 
 namespace mindspore {
 namespace tensor {
-class COMMON_EXPORT TensorPy;
-using TensorPyPtr = std::shared_ptr<TensorPy>;
-using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 
-class COMMON_EXPORT TensorPy {
+// TensorPyBase: An entity class
+class COMMON_EXPORT TensorPy : public TensorPyBase {
  public:
   TensorPy() = default;
-
   /// \brief Create tensorpy from another tensorpy, data is shared.
   ///
   /// \param[in] input [TensorPy] The input tensorpy.
@@ -165,11 +164,6 @@ class COMMON_EXPORT TensorPy {
   ///
   /// \return The created C++ Tensor.
   const TensorPtr GetTensor() const;
-
-  /// \brief Get the C++ BaseTensor.
-  ///
-  /// \return The created C++ BaseTensor.
-  const BaseTensorPtr GetBaseTensor() const;
 
   /// \brief Get parent Tensor.
   ///
@@ -374,32 +368,34 @@ class COMMON_EXPORT TensorPy {
 
   /// \brief Reset tensors data so that they are using contiguous memory chunks grouped by data type.
   ///
-  /// \param[in] tensorpys [TensorPyPtrList] The tensorpys to be processed.
+  /// \param[in] tensorpys [std::vector<std::shared_ptr<TensorPy>>] The tensorpys to be processed.
   /// \param[in] fusion_size [size_t] Maximum memory chunk size in bytes, 0 for unlimited.
   ///
   /// \return TensorPys that data are pointed to each contiguous memory chunks.
-  static TensorPyPtrList FlattenTensors(const TensorPyPtrList &tensorpys, size_t fusion_size = 0);
+  static std::vector<std::shared_ptr<TensorPy>> FlattenTensors(const std::vector<std::shared_ptr<TensorPy>> &tensorpys,
+                                                               size_t fusion_size = 0);
 
   /// \brief Check if FlattenTensors called for the input tensors.
   ///
-  /// \param[in] tensorpys [TensorPyPtrList] The tensorpys to be checked.
+  /// \param[in] tensorpys [std::vector<std::shared_ptr<TensorPy>>] The tensorpys to be checked.
   ///
   /// \return True if FlattenTensors called for input tensorpys, false otherwise.
-  static bool IsFlattened(const TensorPyPtrList &tensorpys);
+  static bool IsFlattened(const std::vector<std::shared_ptr<TensorPy>> &tensorpys);
 
   /// \brief Get tensorpys for each contiguous memory chunks used by the input tensorpys.
   ///
-  /// \param[in] tensorpys [TensorPyPtrList] The input tensorpys.
+  /// \param[in] tensorpys [std::vector<std::shared_ptr<TensorPy>>] The input tensorpys.
   ///
   /// \return TensorPys that data are pointed to each contiguous memory chunks, empty if failed.
-  static TensorPyPtrList GetFlattenedTensors(const TensorPyPtrList &tensorpys);
+  static std::vector<std::shared_ptr<TensorPy>> GetFlattenedTensors(
+    const std::vector<std::shared_ptr<TensorPy>> &tensorpys);
 
   /// \brief Get the fusion size for the given flat tensorpys.
   ///
-  /// \param[in] flat_tensorpys [TensorPyPtrList] The input flat tensorpys.
+  /// \param[in] flat_tensorpys [std::vector<std::shared_ptr<TensorPy>>] The input flat tensorpys.
   ///
   /// \return Fusion size for the given flat tensorpys.
-  static size_t GetFusionSize(const TensorPyPtrList &flat_tensorpys);
+  static size_t GetFusionSize(const std::vector<std::shared_ptr<TensorPy>> &flat_tensorpys);
 
   /// \brief Check whether the tensor is used in auto grad.
   ///
@@ -410,6 +406,8 @@ class COMMON_EXPORT TensorPy {
   ///
   /// \return True if tensor memory is contiguous, false otherwise.
   bool NeedContiguous() const;
+  PyObject *GetFlattenTensor();
+  void SetFlattenTensor(PyObject *tensor);
 
   /// \brief Used for automatic gradient.
   ///
@@ -471,6 +469,31 @@ class COMMON_EXPORT TensorPy {
   /// \param[in] slice_shape_of_persistent_data [py::object] The slice shape of persistent data.
   void SetSliceShapeOfPersistentData(const py::object &slice_shape_of_persistent_data);
 
+  bool operator==(const Value &other) const override {
+    if (other.isa<TensorPy>()) {
+      auto &other_ = static_cast<const TensorPy &>(other);
+      return *this == other_;
+    }
+    return false;
+  }
+
+  MS_DECLARE_PARENT(TensorPy, TensorPyBase);
+
+  /// \brief Create Abstract for Tensor.
+  ///
+  /// \return Abstract of Tensor.
+  abstract::AbstractBasePtr ToAbstract() override;
+
+  BaseTensorPtr GetBaseTensor() const override;
+
+  void UpdateStub(const BaseTensorPtr &tensor);
+  bool has_stub() const { return stub_ != nullptr; }
+  const stub::StubNodePtr &stub() const { return stub_; }
+  const stub::StubNodePtr &MakeStub() {
+    stub_ = std::make_shared<stub::StubNode>();
+    return stub_;
+  }
+
  private:
   bool init_finished_flag_{false};
   bool const_arg_flag_{false};
@@ -487,12 +510,12 @@ class COMMON_EXPORT TensorPy {
   py::object slice_num_of_persistent_data_;
   py::object slice_shape_of_persistent_data_;
   std::string device_;
-  BaseTensorPtr tensor_{nullptr};
-  TensorPyPtr flatten_tensor_{nullptr};
-
-  const TensorPyPtr GetFlattenTensor();
-  void SetFlattenTensor(const TensorPyPtr tensor);
+  PyObject *flatten_tensor_;
+  stub::StubNodePtr stub_{nullptr};
 };
+
+using TensorPyPtr = std::shared_ptr<TensorPy>;
+using TensorPyPtrList = std::vector<std::shared_ptr<TensorPy>>;
 
 /// \brief Check whether the object is TensorPy.
 ///
@@ -506,7 +529,7 @@ COMMON_EXPORT bool IsTensorPy(const py::handle &obj);
 /// \param[in] obj [py::handle] The python object.
 ///
 /// \return A pointer address of TensorPy.
-COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
+COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
 
 /// \brief Convert the python object to C++ Tensor.
 ///
@@ -514,7 +537,83 @@ COMMON_EXPORT const TensorPyPtr ConvertToTensorPy(const py::handle &obj);
 ///
 /// \return A pointer address of C++ Tensor.
 COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
+COMMON_EXPORT const ValuePtr ConvertToValue(const py::handle &obj);
+COMMON_EXPORT BaseTensorPtr ConvertToBaseTensor(const py::handle &obj);
+template <typename T>
+struct PyType {
+  PyObject_HEAD T value;
+};
+/// \brief Convert the python object to C++ TensorPy.
+///
+/// \param[in] obj [py::handle] The python object.
+///
+/// \return A pointer address of C++ TensorPy.
+COMMON_EXPORT PyType<TensorPy> *ConvertPyObject2TensorPyType(const py::object obj);
+/// \brief get TensorPy Type.
+///
+/// \param[in] none.
+///
+/// \return PyTypeObject of TensorPy Type.
+COMMON_EXPORT PyTypeObject *GetTensorPyType();
+/// \brief set TensorPy Type for global use.
+///
+/// \param[in] TensorPyType [PyTypeObject *] The python type.
+///
+/// \return none.
+COMMON_EXPORT void SetTensorPyType(PyTypeObject *TensorPyType);
+/// \brief alloc Python Tensor from C++ Tensor.
+///
+/// \param[in] tensor [BaseTensorPtr] C++ Tensor.
+///
+/// \return A PyObject address of Python Tensor.
+COMMON_EXPORT PyObject *TensorPythonInit(BaseTensorPtr tensor);
+COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
 
+COMMON_EXPORT py::object PackTensorToPyObject(BaseTensorPtr tensor);
+
+/// \brief Get the Python Tensor Object.
+///
+/// \return The python Tensor.
+COMMON_EXPORT py::object GetPythonTensor();
+
+/// \brief Make default_parameter of Parameter to BaseTensor.
+///
+/// \param[in] value [ValuePtr] The given input parameter.
+///
+/// \return A BaseTensor.
+COMMON_EXPORT const BaseTensorPtr GetBaseTensorFromValue(const ValuePtr &value);
+
+/// \brief Make default_parameter of Parameter to Tensor.
+///
+/// \param[in] value [ValuePtr] The given input parameter.
+///
+/// \return A Tensor.
+COMMON_EXPORT const TensorPtr GetTensorFromValue(const ValuePtr &value);
+
+/// \brief Make default_parameter of Parameter to MetaTensor.
+///
+/// \param[in] value [ValuePtr] The given input parameter.
+///
+/// \return A MetaTensor.
+COMMON_EXPORT const MetaTensorPtr GetMetaTensorFromValue(const ValuePtr &value);
+
+COMMON_EXPORT PyObject *PackTensor(const BaseTensorPtr &tensor);
+COMMON_EXPORT PyObject *Wrap(const BaseTensorPtr &tensor);
+COMMON_EXPORT PyObject *Wrap(const std::vector<BaseTensorPtr> &tensors);
+template <typename... Args>
+PyObject *Wrap(const std::tuple<Args...> &tuple) {
+  constexpr size_t size = std::tuple_size<std::tuple<Args...>>::value;
+  PyObject *output = PyTuple_New(size);
+  std::apply(
+    [&output](const auto &... args) {
+      size_t index = 0;
+      ((PyTuple_SET_ITEM(output, index++, Wrap(args))), ...);
+    },
+    tuple);
+  return output;
+}
+
+COMMON_EXPORT PyObject *Wrap(const ValuePtr &value);
 }  // namespace tensor
 }  // namespace mindspore
 

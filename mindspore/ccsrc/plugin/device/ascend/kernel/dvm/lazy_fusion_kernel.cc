@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/kernel/dvm/lazy_fusion_kernel.h"
 #include "plugin/device/ascend/kernel/dvm/lazy_fusion_flags.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "runtime/pipeline/pipeline.h"
 #include "utils/file_utils.h"
 
@@ -179,10 +179,10 @@ void LazyFusionKernelAscend::Launch() {
     MS_LOG(EXCEPTION) << "SyncStream failed for dvm kernel";
   }
   if (!cross_stream_addrs_.empty()) {
-    auto &ms = device::MultiStreamController::GetInstance();
-    ms->Refresh(device_context_);
-    auto task_id_on_stream = ms->LaunchTaskIdOnStream(device_context_, stream_id_);
-    ms->RecordEvent(device_context_, task_id_on_stream, stream_id_, cross_stream_addrs_);
+    auto &ms = device::HalResManager::GetInstance().GetMultiStreamController(device_context_->DeviceName());
+    ms->Refresh();
+    auto task_id_on_stream = ms->LaunchTaskIdOnStream(stream_id_);
+    ms->RecordEvent(task_id_on_stream, stream_id_, cross_stream_addrs_);
     cross_stream_addrs_.clear();
   }
   ClearKernel();
@@ -225,7 +225,7 @@ void LazyFusionKernelAscend::Flush() {
         }
         if (device_address->GetPtr() == nullptr) {
           device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative",
-                                                         device::tracker::MemType::kPyNativeOutput,
+                                                         memory::mem_pool::MemType::kPyNativeOutput,
                                                          device_address->GetSize(), device_address.get());
           if (!device_context_->device_res_manager_->AllocateMemory(device_address.get())) {
             MS_LOG(EXCEPTION) << "Allocate memory failed for dvm kernel output";
