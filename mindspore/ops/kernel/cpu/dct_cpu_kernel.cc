@@ -19,7 +19,6 @@
 #include "ops_utils/op_utils.h"
 #include "common/kernel.h"
 #include "utils/fft_helper.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 
 namespace mindspore {
 namespace kernel {

@@ -22,7 +22,6 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "pynative/grad/grad_utils.h"
 #include "pynative/op_function/auto_grad_register.h"
-${ops_inc}
 
 namespace mindspore::pynative {
 namespace {

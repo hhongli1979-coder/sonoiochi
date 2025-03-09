@@ -26,7 +26,6 @@
 #include "ops/ops_func_impl/simple_infer.h"
 #include "ops_utils/op_utils.h"
 #include "ops_utils/op_constants.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_h.h"
 
 namespace mindspore {
 namespace ops {

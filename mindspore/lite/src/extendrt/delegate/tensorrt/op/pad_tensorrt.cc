@@ -19,7 +19,6 @@
 #include <functional>
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "infer/cxx_api/pad_fusion.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 
 namespace mindspore::lite {
 int PadTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,

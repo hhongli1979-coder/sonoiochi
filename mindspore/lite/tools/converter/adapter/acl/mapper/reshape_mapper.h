@@ -18,12 +18,15 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_MAPPER_RESHAPE_MAPPER_H_
 
 #include "tools/converter/adapter/acl/mapper/primitive_mapper.h"
+#include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
+
 namespace mindspore {
 namespace lite {
+using mindspore::ops::kNameReshape;
 
 class ReshapeMapper : public PrimitiveMapper {
  public:
-  ReshapeMapper();
+  ReshapeMapper() : PrimitiveMapper(kNameReshape) {}
 
   ~ReshapeMapper() override = default;
 

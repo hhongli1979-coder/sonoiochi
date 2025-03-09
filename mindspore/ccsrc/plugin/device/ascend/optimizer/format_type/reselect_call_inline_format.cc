@@ -17,7 +17,6 @@
 #include "plugin/device/ascend/optimizer/format_type/reselect_call_inline_format.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "plugin/device/ascend/optimizer/ascend_helper.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore {
 namespace opt {

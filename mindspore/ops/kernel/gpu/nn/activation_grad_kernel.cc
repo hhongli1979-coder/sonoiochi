@@ -18,8 +18,7 @@
 #include <memory>
 #include "mindspore/ops/op_def/nn_optimizer_ops.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/complex.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace kernel {

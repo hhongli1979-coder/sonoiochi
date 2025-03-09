@@ -18,7 +18,6 @@
 #include "infer/reduce.h"
 #include "infer/cxx_api/reduce_fusion.h"
 #include "mindspore/ops/op_def/op_name.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 using mindspore::ops::kNameReduce;
 using mindspore::ops::kNameReduceFusion;
 using mindspore::schema::PrimitiveType_ReduceFusion;

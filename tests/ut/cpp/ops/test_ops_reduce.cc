@@ -22,6 +22,7 @@
 #include "infer/ops_func_impl/reduce_min.h"
 #include "infer/ops_func_impl/reduce_mean.h"
 #include "infer/ops_func_impl/reduce_prod.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "ir/dtype/type.h"
 #include "abstract/dshape.h"
 #include "utils/tensor_construct_utils.h"
@@ -30,7 +31,6 @@
 #include "ops/test_ops.h"
 #include "ops/test_value_utils.h"
 #include "ops/test_ops_cmp_utils.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 
 namespace mindspore {
 namespace ops {
