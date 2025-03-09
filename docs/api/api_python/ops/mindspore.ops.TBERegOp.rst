@@ -46,7 +46,7 @@ mindspore.ops.TBERegOp
         表示算子是否支持动静合一。
 
         参数：
-            - **dynamic_compile_static** (bool) - 表示算子是否支持动静合一的标识。默认值： ``False`` 。
+            - **dynamic_compile_static** (bool，可选) - 表示动静合一的标识。默认值： ``False`` 。
 
     .. py:method:: dynamic_rank_support(dynamic_rank_support)
 
@@ -54,7 +54,7 @@ mindspore.ops.TBERegOp
 
         参数：
             - **dynamic_rank_support** (bool) - 表示算子是否支持 DynamicRank（动态维度）。
-              ``True``：表示支持 DynamicRank，算子支持Shape(-2)，用于判断是否进行动态维度处理。
+              ``True``：表示算子支持DynamicRank。
               ``False``：表示算子不支持DynamicRank。
               默认值： ``False`` 。
 
