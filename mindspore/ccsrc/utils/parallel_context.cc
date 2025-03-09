@@ -101,12 +101,12 @@ void ParallelContext::Reset() {
   dump_device_local_norm_ = false;
   is_dynamic_shape_parallel_ = false;
   dynamic_shape_parallel_flag_is_set_ = false;
-  zero3_ = false;
   init_param_in_compile_ = true;
   auto_parallel_new_interface_ = false;
   dataset_strategy_devmat_.clear();
   dataset_strategy_tensormap_.clear();
   dataset_strategy_alias_name_.clear();
+  zero3_ = false;
 }
 
 void ParallelContext::set_device_num(int64_t device_num) {

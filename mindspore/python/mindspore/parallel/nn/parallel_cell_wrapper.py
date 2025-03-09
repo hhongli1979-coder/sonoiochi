@@ -24,7 +24,6 @@ from mindspore.nn.wrap.cell_wrapper import _MicroBatch
 
 __all__ = ['PipelineCell', 'Pipeline', 'MicroBatchInterleaved', 'GradAccumulation']
 
-
 class PipelineCell(Cell):
     """
     Slice MiniBatch into finer-grained MicroBatch for use in pipeline-parallel training.

@@ -23,6 +23,7 @@ from mindspore.common.tensor import Tensor
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
+context.set_context(jit_level='O0')
 
 
 class LogicOr(nn.Cell):

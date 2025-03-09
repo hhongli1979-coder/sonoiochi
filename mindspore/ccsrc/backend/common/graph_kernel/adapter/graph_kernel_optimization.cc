@@ -73,12 +73,14 @@
 #include "backend/common/graph_kernel/proactive_fallback_expander.h"
 #include "backend/common/graph_kernel/transpose_matmul_fusion.h"
 #include "backend/common/graph_kernel/shrink_only_shape_needed.h"
+#include "backend/common/graph_kernel/add_attr.h"
 #ifdef ENABLE_AKG
 #include "backend/common/graph_kernel/graph_kernel_build.h"
 #endif
 #include "backend/common/graph_kernel/adapter/split_model_ascend.h"
 #include "backend/common/graph_kernel/adapter/split_model_cpu.h"
 #include "backend/common/graph_kernel/adapter/split_model_gpu.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 namespace mindspore::graphkernel {
 using opt::CommonSubexpressionElimination;
 using opt::GetitemTuple;
@@ -310,6 +312,10 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
 
   // Update side effect attr, update kernel graph ref pair(used in device address allocation)
   pm->Add(std::make_shared<DealWithSideEffect>(), OptLevel_1, is_dvm);
+
+  // add some attribute to graph kernel for further optimization
+  pm->Add(std::make_shared<AddAttr>(), OptLevel_1);
+
   pm->Add(std::make_shared<ConvertCallToPrim>(), OptLevel_1, is_dvm);
   return pm;
 }

@@ -24,11 +24,15 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "include/common/expander/core/infer.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "include/backend/kernel_graph.h"
 #include "utils/anf_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/expander/utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_z.h"
 
 namespace mindspore {
 namespace expander {
@@ -589,12 +593,22 @@ class GraphModeBuilder : public IrBuilder {
 
   NodePtr Conditional(const NodePtr &cond, const BlockFunc &true_case, const BlockFunc &false_case) override {
     has_ctrl_flow_ = true;
-    return IrBuilder::Conditional(cond, true_case, false_case);
+    CtrlFlowBlock cfb(this, this->func_graph(),
+                      [this](const FuncGraphPtr &fg, const ExpanderInferPtr &infer) -> EmitterPtr {
+                        return std::make_shared<GraphModeBuilder>(this->name_ + "Conditional", fg, infer);
+                      });
+    this->func_graph()->set_flag(kFlagIsControlFlow, true);
+    return cfb.IfThenElse(cond, true_case, false_case);
   }
 
   NodePtr While(const NodePtr &cond, const BlockFunc &body, const NodePtrList &init_list) override {
     has_ctrl_flow_ = true;
-    return IrBuilder::While(cond, body, init_list);
+    CtrlFlowBlock cfb(this, this->func_graph(),
+                      [this](const FuncGraphPtr &fg, const ExpanderInferPtr &infer) -> EmitterPtr {
+                        return std::make_shared<GraphModeBuilder>(this->name_ + "While", fg, infer);
+                      });
+    this->func_graph()->set_flag(kFlagIsControlFlow, true);
+    return cfb.While(cond, body, init_list);
   }
 
  protected:

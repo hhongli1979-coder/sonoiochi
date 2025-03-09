@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 #include "pybind_api/hal/utils_py.h"
-#include <utility>
 #include <string>
-#include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/pipeline.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
 #include "include/common/pybind_api/api_register.h"
-#include "runtime/device/multi_stream_controller.h"
-#include "pipeline/pynative/pynative_utils.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace hal {
@@ -30,18 +30,19 @@ namespace {
 void Synchronize() {
   auto device_ctx = GetDeviceCtx();
   runtime::Pipeline::Get().WaitAll();
-  device::MultiStreamController::GetInstance()->Refresh(device_ctx);
-  (void)device::MultiStreamController::GetInstance()->SyncAllStreams(device_ctx);
+  auto &controller = device::HalResManager::GetInstance().GetMultiStreamController(device_ctx->DeviceName());
+  controller->Refresh();
+  (void)controller->SyncAllStreams();
 }
 
-std::vector<tensor::TensorPtr> ValuePtrListToTensorList(const ValuePtrList &value_list) {
-  std::vector<tensor::TensorPtr> tensor_list;
+std::vector<tensor::BaseTensorPtr> ValuePtrListToTensorList(const ValuePtrList &value_list) {
+  std::vector<tensor::BaseTensorPtr> tensor_list;
   for (size_t i = 0; i < value_list.size(); ++i) {
     auto value = value_list[i];
-    if (!value->isa<tensor::Tensor>()) {
+    if (!value->isa<tensor::BaseTensor>()) {
       MS_EXCEPTION(TypeError) << "For func combine_tensor_list_contiguous, input only support list[Tensor].";
     }
-    (void)tensor_list.emplace_back(value->cast<tensor::TensorPtr>());
+    (void)tensor_list.emplace_back(value->cast<tensor::BaseTensorPtr>());
   }
   return tensor_list;
 }
@@ -67,7 +68,7 @@ std::vector<size_t> PyListToVectorSize(const py::object &py_list) {
 }
 }  // namespace
 
-DeviceContext *GetDeviceCtx() {
+device::DeviceContext *GetDeviceCtx() {
   const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
@@ -109,7 +110,7 @@ py::object GetSliceByTensorListIndexHandle(const py::object &object, const py::o
 py::object GetSliceByPaddingShapeHandle(const py::object &object, size_t start, size_t end) {
   auto device_ctx = GetDeviceCtx();
   auto value = ConvertPyObjectToCTensor(object);
-  const auto &tensor = value->cast<tensor::TensorPtr>();
+  const auto &tensor = value->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(tensor);
   auto res_tensor = device_ctx->device_res_manager_->GetSliceByPaddingShapeHandle(tensor, start, end);
   return ValueToPyData(res_tensor);

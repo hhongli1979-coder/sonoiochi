@@ -29,11 +29,15 @@
 #include "pipeline/jit/ps/pipeline_jit.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
-#include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "include/common/utils/tensor_py.h"
+#include "include/common/pynative/grad_state.h"
+#include "include/common/pynative/adapter.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -123,12 +127,12 @@ void Capture(const py::args &args, py::object *res) {
   *res = CaptureRun(py::args(py::tuple(args[1])), *res, args[0]);
 }
 
-void Capture(const py::list &args, py::object *res, std::string class_name) {
+void Capture(const py::list &args, const std::string &class_name, py::object *res) {
   if (!IsTracing()) {
     return;
   }
-  std::string ops_module_name = "mindspore.ops";
-  std::string auto_gen_module_name = "mindspore.ops.auto_generate";
+  static std::string ops_module_name = "mindspore.ops";
+  static std::string auto_gen_module_name = "mindspore.ops.auto_generate";
   py::module ops_mod = py::module::import(ops_module_name.c_str());
   py::module auto_gen_mod = py::module::import(auto_gen_module_name.c_str());
   py::object prim_py;
@@ -140,6 +144,29 @@ void Capture(const py::list &args, py::object *res, std::string class_name) {
     MS_LOG(EXCEPTION) << "Cannot find primitive for op: " << class_name;
   }
   *res = CaptureRun(py::args(py::tuple(args)), *res, prim_py);
+}
+
+void Capture(const std::vector<py::object> &args_vec, const std::string &class_name, py::object *res) {
+  if (!IsTracing()) {
+    return;
+  }
+  py::tuple args(args_vec.size());
+  for (size_t i = 0; i < args_vec.size(); i++) {
+    args[i] = args_vec[i];
+  }
+  static std::string ops_module_name = "mindspore.ops";
+  static std::string auto_gen_module_name = "mindspore.ops.auto_generate";
+  py::module ops_mod = py::module::import(ops_module_name.c_str());
+  py::module auto_gen_mod = py::module::import(auto_gen_module_name.c_str());
+  py::object prim_py;
+  if (py::hasattr(ops_mod, class_name.c_str())) {
+    prim_py = python_adapter::CallPyFn(ops_module_name, class_name);
+  } else if (py::hasattr(auto_gen_mod, class_name.c_str())) {
+    prim_py = python_adapter::CallPyFn(auto_gen_module_name, class_name);
+  } else {
+    MS_LOG(EXCEPTION) << "Cannot find primitive for op: " << class_name;
+  }
+  *res = CaptureRun(py::args(args), *res, prim_py);
 }
 
 py::object CaptureRun(const py::args &args, const py::object &res, const py::object &prim_py) {
@@ -254,9 +281,8 @@ py::object TraceRecorder::RunGraph(const py::object &phase, const py::tuple &arg
   MS_EXCEPTION_IF_NULL(graph_executor);
   py::object res;
   int mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
-  auto executor = pynative::PyNativeExecutor::GetInstance();
-  if (mode == kPynativeMode && executor->RequiresGrad()) {
-    executor->grad_executor()->jit()->set_graph_phase(py::cast<std::string>(phase));
+  if (mode == kPynativeMode && pynative::GradState::Get().RequiresGrad()) {
+    pynative::PyNativeAdapter::SetGraphPhase(py::cast<std::string>(phase));
     FuncGraphPtr jit_fg = graph_executor->GetFuncGraph(py::cast<std::string>(phase));
     MS_EXCEPTION_IF_NULL(jit_fg);
     if (args.size() > jit_fg->parameters().size()) {
@@ -265,7 +291,7 @@ py::object TraceRecorder::RunGraph(const py::object &phase, const py::tuple &arg
                         << jit_fg->parameters().size()
                         << ". Please make sure all of the inputs were used in trace block.";
     }
-    res = executor->GradJit(args);
+    res = pynative::PyNativeAdapter::GradJit(args);
     // Update forward graph with fprop graph.
     FuncGraphPtr grad_jit_fg = graph_executor->GetJitGradGraph(py::cast<std::string>(phase));
     MS_EXCEPTION_IF_NULL(grad_jit_fg);
@@ -597,6 +623,12 @@ void TraceRecorder::SetNode(const py::object &obj, const AnfNodePtr &node, const
     const py::list &list_obj = py::cast<py::list>(obj);
     SetListNode(list_obj, node, debug_info, set_abstract);
     return;
+  } else if (py::isinstance<TensorType>(obj)) {
+    MS_LOG(DEBUG) << "Constance TensorType: " << py::str(obj);
+    if (set_abstract) {
+      node->set_abstract(GetAbstract(obj));
+    }
+    return;
   }
   Clear();
   MS_LOG(INTERNAL_EXCEPTION) << "Not support [" << py::str(obj.get_type()) << "] " << py::str(obj)
@@ -699,10 +731,9 @@ py::object TraceRecorder::InitTraceGraphInputs(const AbstractBasePtr &abs, const
     MS_EXCEPTION_IF_NULL(shape_ptr);
     auto shape_vec = shape_ptr->GetShapeVector();
     auto tensor_ptr = std::make_shared<tensor::Tensor>(type_id, shape_vec);
-    auto tensor_py = std::make_shared<tensor::TensorPy>(tensor_ptr);
-    auto py_tensor = py::cast(tensor_py);
-    SetNode(py_tensor, param, param->debug_info());
-    return py_tensor;
+    py::object tensorpyObject = PackTensorToPyObject(tensor_ptr);
+    SetNode(tensorpyObject, param, param->debug_info());
+    return tensorpyObject;
   } else {
     param->set_abstract(abs);
     auto py_data = ValueToPyData(val);

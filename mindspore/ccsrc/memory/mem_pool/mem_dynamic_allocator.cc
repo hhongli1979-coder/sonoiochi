@@ -29,7 +29,6 @@
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
-#include "runtime/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -144,21 +143,20 @@ const DeviceState MemStatusManager::DumpMemBlockDebugInfo(const std::string &mem
       }
       MS_LOG(INFO) << "  MemBuf info: address[" << mem_buf->device_addr_ << "] size[" << mem_buf->size_ << "] status["
                    << DynamicMemBufStatusToString(mem_buf->status_) << "] name["
-                   << (mem_buf->allocator_name_.empty() ? "Unknown" : mem_buf->allocator_name_) << "] type["
-                   << AllocatorTypeToString(mem_buf->allocator_type_) << "] stream id[" << mem_buf->stream_id_ << "].";
+                   << (mem_buf->mem_name_.empty() ? "Unknown" : mem_buf->mem_name_) << "] type["
+                   << MemTypeToStr(mem_buf->mem_type_) << "] stream id[" << mem_buf->stream_id_ << "].";
     }
   }
   return device_state;
 }
 
-std::function<void()> DynamicMemPoolBestFit::wait_callback_;
 DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
   persistent_mem_->Clear();
   common_mem_->Clear();
   stream_pair_addresses_.clear();
 }
 
-void DynamicMemPoolBestFit::Initialize(size_t init_size, size_t /*increase_size*/, size_t /*max_size*/) {
+void DynamicMemPoolBestFit::Initialize(size_t init_size, size_t increase_size, size_t /*max_size*/) {
   if (init_size == 0) {
     MS_LOG(INFO) << "Skip initialization of memory pool since init size is not configured.";
     return;
@@ -189,6 +187,7 @@ void DynamicMemPoolBestFit::Initialize(size_t init_size, size_t /*increase_size*
   };
   mem_initializer(persistent_mem_, real_init_size, kDefaultStreamIndex);
   mem_initializer(common_mem_, real_init_size, kDefaultStreamIndex);
+  increase_size_ = increase_size;
 }
 
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
@@ -382,8 +381,8 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool f
       MS_LOG(EXCEPTION) << "Mem_buf is not " << target_status << ", alloc_size[" << size << "] mem_buf_size["
                         << mem_buf->size_ << "] mem_buf_address[" << mem_buf->device_addr_ << "].";
     }
-    mem_buf->allocator_name_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().name_;
-    mem_buf->allocator_type_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().type_;
+    mem_buf->mem_name_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().name_;
+    mem_buf->mem_type_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().type_;
     if (mem_buf->status_ == DynamicMemBufStatus::kMemBufEagerFree && IsEnableVmm()) {
       MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Find eager free memory, mem_buf_size[" << mem_buf->size_
                                            << "] mem_buf_address[" << mem_buf->device_addr_ << "], need size: " << size;
@@ -474,24 +473,11 @@ void *DynamicMemPoolBestFit::GetMinUsingMemoryAddr() const {
 }
 
 void DynamicMemPoolBestFit::SetMemPoolBlockSize(size_t available_device_mem_size) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  float mem_block_size = runtime::RuntimeConf::GetInstance()->mem_block_increase_size();
-  if (std::fabs(mem_block_size - kDefaultMempoolBlockSize) <= std::numeric_limits<float>::epsilon()) {
-    return;
-  }
-
-  size_t config_size = FloatToSize(mem_block_size * kGBToByte);
-  if (config_size > available_device_mem_size) {
-    MS_LOG(WARNING) << "Memory pool block size " << config_size << " is bigger than currently available maximum memory "
-                    << available_device_mem_size << ", and the actual effective value will be "
-                    << available_device_mem_size;
-  }
   // Reserve 1G for persistent_mem
   if (available_device_mem_size > kGBToByte) {
     available_device_mem_size -= kGBToByte;
   }
-  size_t real_block_size = std::min(config_size, available_device_mem_size);
+  size_t real_block_size = std::min(increase_size_, available_device_mem_size);
   SetMemAllocUintSize(real_block_size);
 }
 
@@ -1035,8 +1021,8 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
   if (split_left_size == 0) {
     mem_buf->status_ = DynamicMemBufStatus::kMemBufUsed;
     mem_buf->size_ = size;
-    mem_buf->allocator_name_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().name_;
-    mem_buf->allocator_type_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().type_;
+    mem_buf->mem_name_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().name_;
+    mem_buf->mem_type_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().type_;
   } else {
     mem_buf->size_ = split_left_size;
     mem_mng->AddMemBuf(mem_buf);
@@ -1140,7 +1126,7 @@ void DynamicMemPoolBestFit::ReleaseDeviceRes() {
 }
 
 void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
-  size_t total_used_size_list[kAllocatorTypeNum] = {0};
+  size_t total_used_size_list[static_cast<int>(memory::mem_pool::MemType::kOther) + 1] = {0};
   static bool is_enable_memory_statistics = common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) ||
                                             common::IsEnableRuntimeConfig(common::kRuntimeMemoryTrack);
   auto fn = [&](const MemStatusManagerPtr &mem_mng, const std::string &mem_type) {
@@ -1157,9 +1143,10 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
            mb != mem_mng->mem_block_list_[i]->block_all_mem_buf_map_.end(); ++mb) {
         if (mb->second->status_ == DynamicMemBufStatus::kMemBufUsed) {
           mem_block_used_size += mb->second->size_;
-          MS_EXCEPTION_IF_CHECK_FAIL((static_cast<int>(mb->second->allocator_type_) < kAllocatorTypeNum),
-                                     "Allocator type is out of range.");
-          total_used_size_list[static_cast<int>(mb->second->allocator_type_)] += mb->second->size_;
+          MS_EXCEPTION_IF_CHECK_FAIL(
+            (static_cast<int>(mb->second->mem_type_) < static_cast<int>(memory::mem_pool::MemType::kOther) + 1),
+            "Allocator type is out of range.");
+          total_used_size_list[static_cast<int>(mb->second->mem_type_)] += mb->second->size_;
         }
       }
       buf << ", block[" << i << "] stream id:" << mem_mng->mem_block_list_[i]->stream_id_
@@ -1185,6 +1172,14 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
   fn(common_mem_, std::string(kCommonMem));
   fn(persistent_mem_, std::string(kPersistentParamMem));
   std::ostringstream oss_mem;
+
+  size_t other_used_size = 0;
+  int start = static_cast<int>(memory::mem_pool::MemType::kGraphOutput);
+  int end = static_cast<int>(memory::mem_pool::MemType::kOther);
+  for (int i = start; i <= end; i++) {
+    other_used_size += total_used_size_list[i];
+  }
+
   oss_mem << "The dynamic memory pool total allocated mem:" << TotalMemStatistics() / kMBToByte
           << "M, min addr :" << GetMinUsingMemoryAddr()
           << ", max addr: " << (mem_bufs_.empty() ? nullptr : *(--mem_bufs_.end()))
@@ -1193,13 +1188,13 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
           << "M, in used mem:" << TotalUsedMemStatistics() / kMBToByte
           << "M, total used by event mem:" << TotalUsedByEventMemStatistics() / kMBToByte
           << "M, total idle mem:" << TotalIdleMemStatistics() / kMBToByte
-          << "M, total eager free mem:" << TotalEagerFreeMemStatistics() / kMBToByte
-          << "M. Weight used size:" << total_used_size_list[static_cast<int>(AllocatorType::kWeight)] / kMBToByte
+          << "M, total eager free mem:" << TotalEagerFreeMemStatistics() / kMBToByte << "M. Weight used size:"
+          << total_used_size_list[static_cast<int>(memory::mem_pool::MemType::kWeight)] / kMBToByte
           << "M, constant value used size:"
-          << total_used_size_list[static_cast<int>(AllocatorType::kConstantValue)] / kMBToByte
+          << total_used_size_list[static_cast<int>(memory::mem_pool::MemType::kConstantValue)] / kMBToByte
           << "M, kernel output used size:"
-          << total_used_size_list[static_cast<int>(AllocatorType::kKernelOutput)] / kMBToByte
-          << "M, other used size:" << total_used_size_list[static_cast<int>(AllocatorType::kOther)] / kMBToByte << "M.";
+          << total_used_size_list[static_cast<int>(memory::mem_pool::MemType::kKernel)] / kMBToByte
+          << "M, other used size:" << other_used_size / kMBToByte << "M.";
   if (is_enable_memory_statistics) {
     std::cout << "[MS_RUNTIME_PROF]" << oss_mem.str() << std::endl;
   }
@@ -1377,10 +1372,7 @@ bool DynamicMemPoolBestFit::WaitEvent(int64_t task_id_on_stream, uint32_t memory
 }
 
 void DynamicMemPoolBestFit::WaitPipelineWithCallback() {
-  if (wait_callback_ != nullptr) {
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Wait for Pipeline";
-    wait_callback_();
-  }
+  // Not worked currently.
 }
 
 bool DynamicMemPoolBestFit::SyncAllEvents() {

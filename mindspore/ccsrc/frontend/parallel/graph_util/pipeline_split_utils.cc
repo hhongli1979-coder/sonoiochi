@@ -40,6 +40,17 @@
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "frontend/parallel/parallel_node_check.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_z.h"
 
 namespace mindspore {
 namespace parallel {
@@ -402,7 +413,7 @@ bool IsSourceUsedByMirror(const CNodePtr &node, const NodeUsersMap &node_user_ma
     return false;
   }
   auto parameter_node = node->input(1);
-  if (parameter_node->cast<ParameterPtr>()) {
+  if (parameter_node->cast<ParameterPtr>() || IsPrimitiveCNode(parameter_node, prim::kPrimMicroStepAllGather)) {
     for (auto &item : node_user_map.at(parameter_node)) {
       if (IsPrimitiveCNode(item.first, prim::kPrimMirrorMicroStep)) {
         return true;
@@ -1182,6 +1193,14 @@ AnfNodePtr GetActualOp(const AnfNodePtr &node) {
   return node;
 }
 
+bool static IsBorderNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
+      IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    return false;
+  }
+  return true;
+}
+
 void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePtr> *forward_end,
                    std::vector<AnfNodePtr> *backward_start, std::vector<AnfNodePtr> *backward_end,
                    std::vector<AnfNodePtr> *forward_params, std::vector<AnfNodePtr> *backward_params,
@@ -1190,8 +1209,7 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
   int64_t slice_index = 0;
   auto all_nodes = DeepScopedGraphSearch(root->get_return());
   for (auto &node : all_nodes) {
-    if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
-        IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    if (!IsBorderNode(node)) {
       continue;
     }
     auto prim = GetCNodePrimitive(node);
@@ -1202,6 +1220,12 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       backward_end->push_back(node);
     }
     if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      if (cnode->HasPrimalAttr(FREEZE)) {
+        auto freeze_v = cnode->GetPrimalAttr(FREEZE);
+        if (GetValue<bool>(freeze_v)) {
+          continue;
+        }
+      }
       auto forward_node_name = cnode->GetPrimalAttr(kPrimalAttrForwardNodeName);
       if (std::find(name_list.begin(), name_list.end(), forward_node_name) != name_list.end()) {
         continue;

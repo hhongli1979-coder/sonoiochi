@@ -27,6 +27,12 @@
 #include "include/backend/optimizer/helper.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_weight_preprocess_utils.h"
 #include "utils/shape_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_q.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace opt {
@@ -180,6 +186,12 @@ bool IsSupport(const AnfNodePtr &node, const FuncGraphPtr &graph) {
   auto smooth_scale_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 1);
   FuncGraphManagerPtr mng = graph->manager();
   MS_EXCEPTION_IF_NULL(mng);
+
+  auto reshape_users_num = GetRealNodeUsedList(graph, node)->size();
+  if (reshape_users_num > 1) {
+    MS_LOG(INFO) << "The number of users of reshape_node is more than one: " << reshape_users_num;
+    return false;
+  }
 
   const size_t kUserNum = 2;
   if (mng->node_users()[rms_norm_out_getitem_0].size() != kUserNum) {

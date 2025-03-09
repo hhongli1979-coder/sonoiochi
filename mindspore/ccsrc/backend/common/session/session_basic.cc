@@ -30,9 +30,9 @@
 #include "ops/primitive_c.h"
 #include "ir/manager.h"
 #include "abstract/utils.h"
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
 #include "base/base_ref_utils.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/utils/config_manager.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -51,7 +51,7 @@
 #include "utils/file_utils.h"
 #include "utils/trace_base.h"
 #include "include/common/utils/parallel_context.h"
-#include "kernel/oplib/oplib.h"
+#include "common/oplib/oplib.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_cache/ps_data_prefetch.h"
 #include "include/backend/distributed/ps/constants.h"
@@ -74,6 +74,8 @@
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/debug/data_dump/e2e_dump.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace session {
@@ -1278,16 +1280,6 @@ AnfNodePtr SessionBasic::FindPullNode(const AnfNodePtr &push_node, const std::ve
   return nullptr;
 }
 
-GraphId SessionBasic::CompileGraph(const GraphSegmentPtr &segment, const AnfNodePtrList &outputs) {
-  MS_EXCEPTION_IF_NULL(executor_);
-  return executor_->CompileGraph(shared_from_this(), segment, outputs);
-}
-
-GraphId SessionBasic::CompileGraph(NotNull<FuncGraphPtr> func_graph) {
-  MS_EXCEPTION_IF_NULL(executor_);
-  return executor_->CompileGraph(shared_from_this(), func_graph);
-}
-
 void SessionBasic::BuildGraph(GraphId graph_id) {
   MS_EXCEPTION_IF_NULL(executor_);
   executor_->BuildGraph(shared_from_this(), graph_id);
@@ -1410,7 +1402,7 @@ void SetGraphBpropAttr(const KernelGraphPtr &graph) {
   }
 }
 
-void CheckSplitIndexValid(const vector<uint32_t> &split_index) {
+void CheckSplitIndexValid(const std::vector<uint32_t> &split_index) {
   uint32_t last = 0;
   for (size_t i = 0; i < split_index.size(); ++i) {
     if (split_index[i] <= last && i != 0) {
@@ -1420,7 +1412,7 @@ void CheckSplitIndexValid(const vector<uint32_t> &split_index) {
   }
 }
 
-void PreProcessOnSplitIndex(const KernelGraphPtr &graph, vector<uint32_t> *split_index) {
+void PreProcessOnSplitIndex(const KernelGraphPtr &graph, std::vector<uint32_t> *split_index) {
   MS_EXCEPTION_IF_NULL(split_index);
   if (split_index->empty()) {
     return;

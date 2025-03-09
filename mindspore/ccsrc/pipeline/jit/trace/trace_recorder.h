@@ -21,18 +21,20 @@
 #include <map>
 #include <stack>
 #include <string>
+#include <vector>
 #include <unordered_map>
 
 #include "pybind11/pybind11.h"
-#include "pybind_api/ir/primitive_py.h"
+#include "frontend/ir/primitive_py.h"
 #include "include/common/visible.h"
 #include "ir/func_graph.h"
 #include "ir/anf.h"
 
 namespace mindspore {
 namespace trace {
-void Capture(const py::args &args, py::object *res);
-void Capture(const py::list &args, py::object *res, std::string class_name);
+FRONTEND_EXPORT void Capture(const py::args &args, py::object *res);
+FRONTEND_EXPORT void Capture(const py::list &args, const std::string &class_name, py::object *res);
+FRONTEND_EXPORT void Capture(const std::vector<py::object> &args_vec, const std::string &class_name, py::object *res);
 py::object CaptureRun(const py::args &args, const py::object &res, const py::object &prim_py);
 bool IsTracing();
 class TraceRecorder {
@@ -86,7 +88,7 @@ class TraceRecorder {
   std::unordered_map<std::string, AnfNodePtr> py_obj_node_map_;  // The map from py::object id() to AnfNode.
 };
 
-void RegTraceRecorderPy(const py::module *m);
+FRONTEND_EXPORT void RegTraceRecorderPy(const py::module *m);
 }  // namespace trace
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_TRACE_RECORDER_H_

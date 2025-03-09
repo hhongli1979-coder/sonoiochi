@@ -868,6 +868,8 @@ class _Context:
                                 (ms_ctx_param.compute_communicate_fusion_level, int),
                             "enable_flash_attention_load_balance":
                                 (ms_ctx_param.enable_flash_attention_load_balance, bool),
+                            "pp_1f1b_overlap":
+                                (ms_ctx_param.pp_1f1b_overlap, str),
                             "dataset_broadcast_opt_level":
                                 (ms_ctx_param.dataset_broadcast_opt_level, int)}
             name_replace = {
@@ -895,6 +897,10 @@ class _Context:
                     if not isinstance(value, valid_type):
                         raise TypeError(f"The value type of {key} must be {valid_type}, "
                                         f"but got value is {value} and type is {type(value)}.")
+                    if key == "pp_1f1b_overlap":
+                        values = value.split(",")
+                        if not set(values).issubset(set(["AlltoAll", "AlltoAllV"])):
+                            raise ValueError("{} 's value should be one of ['AlltoAll'].".format(key))
                     self.set_param(set_func, value)
         except (TypeError, ValueError) as exo:
             raise ValueError(str(exo) + "\nFor 'context.set_context', "
@@ -1025,7 +1031,7 @@ def set_auto_parallel_context(**kwargs):
                        equal to full_batch=True. For execution mode is 'GRAPH_MODE' and dataset load into net by model
                        parallel strategy likes ds_stra ((1, 8), (1, 8)), it requires using
                        set_auto_parallel_context(dataset_strategy=ds_stra). The dataset sharding strategy is not
-                       affected by the currently configured parallel mode. This argument also supports tuple of
+                       affected by the currently configured parallel mode. parallel strategy also supports tuple of
                        Layout.
         enable_parallel_optimizer (bool): This is a developing feature, which shards the weight update computation for
                        data parallel training in the benefit of time and memory saving. Currently, auto and semi auto
@@ -1071,7 +1077,8 @@ def set_auto_parallel_context(**kwargs):
 
                         - parallel_optimizer_threshold(int): Set the threshold of parallel optimizer. When parallel
                           optimizer is enabled, parameters with size smaller than this threshold will not be sharded
-                          across the devices. Parameter size = shape[0] \* ... \* shape[n] \* size(dtype). Non-negative.
+                          across the devices. Parameter size is calculated as:
+                          shape[0] \* ... \* shape[n] \* size(dtype). Non-negative.
                           Unit: KB. Default: ``64`` .
 
                         - optimizer_weight_shard_size(int): Set the optimizer weight shard group size, if you want to

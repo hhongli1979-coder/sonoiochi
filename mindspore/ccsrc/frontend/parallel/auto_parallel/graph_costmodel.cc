@@ -255,6 +255,9 @@ void CostGraph::BFSPrevNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
   const auto &curr_op = edge->next_operator();
   const auto &prev_op = edge->prev_operator();
   bool is_has_stra_op = visited.at(prev_op) || configured_ops.find(prev_op) != configured_ops.end();
+
+  prev_op->LayoutPropagationBegin();
+
   if (IsOpNotPropagate(prev_op, curr_op)) {
     return;
   }
@@ -278,7 +281,6 @@ void CostGraph::BFSPrevNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
     return BFSPrevNodeIfCurrIsReshape(edge, curr_depth);
   }
 
-  prev_op->LayoutPropagationBegin();
   const auto &candidate_swc = edge->GetPrevOpSwcByNextOpStrategyWithMiniComm(curr_op->selected_strategy());
   if (candidate_swc == nullptr) {
     MS_LOG(EXCEPTION) << "Current op " << curr_op->name() << "'s strategy is "
@@ -294,7 +296,9 @@ void CostGraph::BFSPrevNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
   (void)next_level.emplace(std::make_pair(prev_op, std::make_pair(prev_op_stra, -1)), curr_depth + 1);
   prev_op->SetSelectedStrategy(prev_op_stra, LongToSize(curr_depth + 1));
   prev_op->ClearStrategyCost();
-  if (prev_op->SetCostUnderStrategyWithCost(candidate_swc) != SUCCESS) {
+  if (prev_op->SetCostUnderStrategyWithCost(candidate_swc) == SUCCESS) {
+    prev_op->set_config_by_layout(true);
+  } else {
     MS_LOG(WARNING) << "Operator " << prev_op->name()
                     << " not support SetCostUnderStrategyWithCost. Try to SetCostUnderStrategy.";
     prev_op->ClearStrategyCost();
@@ -302,7 +306,6 @@ void CostGraph::BFSPrevNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
       MS_LOG(EXCEPTION) << "Operator " << prev_op->name() << " SetCostUnderStrategy failed";
     }
   }
-  prev_op->set_config_by_layout(true);
   prev_op->LayoutPropagationEnd();
   visited.at(prev_op) = true;
   return;
@@ -353,6 +356,14 @@ bool CostGraph::CheckBFSNextNode(const std::shared_ptr<Edge> &edge, const Operat
   if (IsOpNotPropagate(curr_op, next_op)) {
     return false;
   }
+  if (!curr_op->outputs_tensor_map_before().empty()) {
+    if (next_op->AddSwcUnderPrevOpDevMatrix(curr_op->out_dev_matrix_shape(),
+                                            curr_op->outputs_tensor_map_before()[edge->prev_op_output_index()],
+                                            edge->next_op_input_index()) != SUCCESS) {
+      MS_LOG(WARNING) << "AddSwcUnderPrevOpDevMatrix failed.";
+    }
+  }
+
   if (edge->InitEdgeCost() != SUCCESS && !is_has_stra_op) {
     MS_LOG(EXCEPTION) << "Edge cost initialization failed.";
   }
@@ -373,6 +384,8 @@ void CostGraph::BFSNextNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
   MS_EXCEPTION_IF_NULL(edge);
   const auto &curr_op = edge->prev_operator();
   const auto &next_op = edge->next_operator();
+
+  next_op->LayoutPropagationBegin();
 
   if (!CheckBFSNextNode(edge, curr_op, next_op, curr_depth)) {
     return;
@@ -401,8 +414,6 @@ void CostGraph::BFSNextNode(const std::shared_ptr<Edge> &edge, int64_t curr_dept
     visited.at(next_op) = true;
     return;
   }
-
-  next_op->LayoutPropagationBegin();
 
   MS_LOG(INFO) << "BFSNextNode: cur op: " << curr_op->name() << " next_op: " << next_op->name();
 

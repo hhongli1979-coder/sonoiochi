@@ -104,7 +104,7 @@ class DfGraphConvertor {
         offline_convert_(offline_convert) {
     MS_EXCEPTION_IF_NULL(anf_graph);
     if (ref_mode_type == RefModeFlag::kRefModeEnv) {
-      ref_mode_ = IsEnableRefMode();
+      ref_mode_ = true;
       ref_mode_type_ = IsTwoPhaseInfer() ? RefModeFlag::kRefModeVariable : RefModeFlag::kRefModeAll;
     } else {
       ref_mode_ = (ref_mode_type != RefModeFlag::kRefModeNone);
@@ -406,6 +406,9 @@ class DfGraphConvertor {
   std::string phase_prefix_;
   bool offline_convert_ = false;
   void AddInputInDataSink(std::vector<Operator> *inputs);
+  void GenBranchToParentNodeMap(const size_t &index, const size_t &branch_call_input_size, const CNodePtr &bnode,
+                                const CNodePtr &cnode, size_t *node_input_index,
+                                ParamIndexMap *branch_to_parent_node_map);
 };
 }  // namespace mindspore::backend::ge_backend
 

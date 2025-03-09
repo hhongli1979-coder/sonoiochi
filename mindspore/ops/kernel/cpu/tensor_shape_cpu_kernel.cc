@@ -15,8 +15,8 @@
  */
 
 #include "kernel/cpu/tensor_shape_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "common/ms_factory.h"
 
 namespace mindspore::kernel {
 namespace {
