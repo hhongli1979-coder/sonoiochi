@@ -29,7 +29,7 @@ from tests.security_utils import security_off_wrap
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-
+context.set_context(jit_level="O0")
 
 class Capture():
     def __init__(self):
@@ -521,6 +521,7 @@ def test_print_param_value():
                 self.assignadd(self.p1, x)
                 print(self.p1.value())
 
+    ms.set_context(jit_config={"jit_level": "O0"})
     cap = Capture()
     with capture(cap):
         test_net = ParamValueNet()
@@ -587,7 +588,7 @@ def test_dict_all_print():
             x = dict([("one", 1), ("two", 2)])
             print("x: ", x)
             return 0
-
+    ms.set_context(jit_config={"jit_level": "O0"})
     cap = Capture()
     with capture(cap):
         net = Netprint()

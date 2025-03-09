@@ -24,35 +24,29 @@
 #include <regex>
 #include "backend/ge_backend/runtime/graph_scheduler.h"
 #include "runtime/device/device_address_utils.h"
-#include "include/backend/device_address.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "common/device_address.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/utils/convert_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
-#include "backend/common/optimizer/common_backend_optimization.h"
+#include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "kernel/framework_utils.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "include/backend/optimizer/helper.h"
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/common/utils/parallel_context.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/optimizer/graph_optimizer.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/phase.h"
 #include "pipeline/jit/ps/base.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "runtime/runtime_conf/runtime_conf.h"
-#include "backend/ge_backend/pass/ge_backend_optimization.h"
-#include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 #include "backend/ge_backend/executor/ge_graph_executor.h"
 
 namespace mindspore {
@@ -154,8 +148,9 @@ void ResetNodeId(const std::vector<KernelGraphPtr> &graphs) {
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                                    const DeviceContext *device_context, const session::JitSetting &jit_setting,
-                                    device::RunMode run_mode, bool run_in_pynative) {
+                                    const DeviceContext *device_context,
+                                    const backend::BackendJitConfig &backend_jit_config, device::RunMode run_mode,
+                                    bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
@@ -164,7 +159,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   // Generate kernel graph.
   uint64_t start_time = profiler::GetClockSyscnt();
   PROF_START(ConstructKernelGraph);
-  auto kernel_graph = session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, jit_setting, true,
+  auto kernel_graph = session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, backend_jit_config, true,
                                                      IsEnableZeroCopy(run_in_pynative));
   PROF_END(ConstructKernelGraph);
 
@@ -191,8 +186,8 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
     kernel_graph->set_manager(manager);
   }
 
-  opt::OptimizationWithoutBackend(kernel_graph);
-  device::ascend::GEGraphOptimization::GetInstance().GEMindIRPass(kernel_graph);
+  backend::ge_backend::opt::OptimizationWithoutBackend(kernel_graph);
+  backend::ge_backend::opt::GEUnifyMindIR(kernel_graph);
 
   kernel_graph->SetInputNodes();
   kernel_graph->SetExecOrderByDefault();
@@ -249,8 +244,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   AnfAlgo::AddOutInRefToGraph(graph);
 
   session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
-  // Update needed dump kernels for mindRT.
-  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
 
   // dynamic shape pass of graphmode
   if (graph->is_dynamic_shape()) {
@@ -284,17 +277,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   // Dump .pb graph after graph optimization.
   if (context->CanDump(kIntroductory)) {
     DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
-  }
-#endif
-
-#ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
-  // Dump graph for GPU mindRT if dump is enabled.
-  debugger->DumpInGraphCompiler(graph);
-  if (debugger && debugger->DebuggerBackendEnabled()) {
-    // Load graphs for GPU and Ascend mindRT.
-    debugger->LoadGraphs(graph);
   }
 #endif
 

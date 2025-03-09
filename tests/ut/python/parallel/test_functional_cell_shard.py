@@ -73,7 +73,7 @@ class ShardNet(nn.Cell):
         super().__init__()
         self.subnet = ShardSubNet()
         if shard_key == "cell":
-            self.subnet_shard = self.subnet.shard(in_strategy, out_strategy)
+            self.subnet_shard = self.subnet.shard(in_strategy, out_strategy, parameter_plan=in_parameter_plan)
         if shard_key == "ms":
             self.subnet_shard = ms.shard(self.subnet, in_strategy, out_strategy, parameter_plan=in_parameter_plan)
         self.add = P.Add()
@@ -203,7 +203,8 @@ def test_cell_shard_with_out_layout_be_set_and_propagate():
     in_layout1 = (layout("dp", "mp"),)
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
     out_layout1 = (layout("dp", "mp"),)
-    net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "cell")))
+    parameter_plan = {"self.subnet.w1": layout("mp", "sp")}
+    net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "cell", parameter_plan)))
     phase = compile_net(net, x)
     file = f"{ir_graph_path}/rank_0/*_validate_*"
     para1 = "PrimFunc_MatMul(%4"
@@ -212,7 +213,7 @@ def test_cell_shard_with_out_layout_be_set_and_propagate():
 
     validator = ParallelValidator(net, phase)
     rank_list = {"rank_list": '(0, 1, 2, 3)'}
-    assert not validator.check_node_attrs('AllReduce-0', rank_list)
+    assert validator.check_node_attrs('AllReduce-0', rank_list)
 
 
 def test_cell_shard_with_out_strategy_be_set_and_propagate():
@@ -230,7 +231,8 @@ def test_cell_shard_with_out_strategy_be_set_and_propagate():
     in_layout1 = (layout("dp", "mp"),)
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
     out_layout1 = ((2, 1),)
-    net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "cell")))
+    parameter_plan = {"self.subnet.w1": layout("mp", "sp")}
+    net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "cell", in_parameter_plan=parameter_plan)))
     phase = compile_net(net, x)
     file = f"{ir_graph_path}/rank_0/*_validate_*"
     para1 = "PrimFunc_MatMul(%4"
@@ -239,7 +241,7 @@ def test_cell_shard_with_out_strategy_be_set_and_propagate():
 
     validator = ParallelValidator(net, phase)
     rank_list = {"rank_list": '(0, 1, 2, 3)'}
-    assert not validator.check_node_attrs('AllReduce-0', rank_list)
+    assert validator.check_node_attrs('AllReduce-0', rank_list)
 
 
 def test_cell_shard_with_out_strategy_be_set_and_propagate_reduce_scatter():
@@ -257,10 +259,11 @@ def test_cell_shard_with_out_strategy_be_set_and_propagate_reduce_scatter():
     in_layout1 = (layout("dp", "mp"),)
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
     out_layout1 = ((8, 1),)
-    net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "cell")))
+    parameter_plan = {"self.subnet.w1": layout("mp", "sp")}
+    net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "cell", in_parameter_plan=parameter_plan)))
     phase = compile_net(net, x)
     file = f"{ir_graph_path}/rank_0/*_validate_*"
-    para1 = "PrimFunc_MatMul(%5"
+    para1 = "PrimFunc_MatMul(%4"
     in_strategy = "out_strategy: ((8, 1))"
     check_layout_config(para1, file, in_strategy)
 
@@ -282,9 +285,9 @@ def test_ms_shard_with_out_layout_be_set_and_propagate():
     context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
     layout = Layout((2, 4, 1), ("dp", "sp", "mp"))
     in_layout1 = (layout("dp", "mp"),)
-    parameter_plan = {"self.subnet.w1": layout("mp", "sp")}
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
     out_layout1 = (layout("dp", "mp"),)
+    parameter_plan = {"self.subnet.w1": layout("mp", "sp")}
     net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "ms", in_parameter_plan=parameter_plan)))
     phase = compile_net(net, x)
     file = f"{ir_graph_path}/rank_0/*_validate_*"
@@ -310,9 +313,9 @@ def test_ms_shard_with_out_strategy_be_set_and_propagate():
     context.set_context(save_graphs=True, save_graphs_path=ir_graph_path)
     layout = Layout((2, 4, 1), ("dp", "sp", "mp"))
     in_layout1 = (layout("dp", "mp"),)
-    parameter_plan = {"self.subnet.w1": layout("mp", "sp")}
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
     out_layout1 = ((2, 1),)
+    parameter_plan = {"self.subnet.w1": layout("mp", "sp")}
     net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "ms", in_parameter_plan=parameter_plan)))
     phase = compile_net(net, x)
     file = f"{ir_graph_path}/rank_0/*_validate_*"
@@ -340,10 +343,11 @@ def test_ms_shard_with_out_strategy_be_set_and_propagate_reduce_scatter():
     in_layout1 = (layout("dp", "mp"),)
     x = Tensor(np.ones([1024, 1024]), dtype=ms.float32)
     out_layout1 = ((8, 1),)
-    net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "ms")))
+    parameter_plan = {"self.subnet.w1": layout("mp", "sp")}
+    net = GradWrap(NetWithLoss(ShardNet(in_layout1, out_layout1, "ms", in_parameter_plan=parameter_plan)))
     phase = compile_net(net, x)
     file = f"{ir_graph_path}/rank_0/*_validate_*"
-    para1 = "PrimFunc_MatMul(%5"
+    para1 = "PrimFunc_MatMul(%4"
     in_strategy = "out_strategy: ((8, 1))"
     check_layout_config(para1, file, in_strategy)
 

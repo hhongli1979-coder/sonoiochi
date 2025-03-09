@@ -88,6 +88,7 @@ class BACKEND_EXPORT GeGraphExecutor : public device::GraphExecutor {
  public:
   ~GeGraphExecutor() override = default;
   void Initialize() override;
+  void InitializeGe();
   void Finalize() override;
   void OptimizeBeforeCompileGraph(const KernelGraphPtr &graph);
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
@@ -124,8 +125,6 @@ class BACKEND_EXPORT GeGraphExecutor : public device::GraphExecutor {
   device::DeviceAddressPtr CreateDeviceAddress(const kernel::KernelTensorPtr &kernel_tensor,
                                                bool is_need_alloc_mem) const;
   void AllocInputMemory(const device::DeviceAddressPtr &input_address) const;
-
-  void RunCheckpointGraph(const KernelGraphPtr &graph) override;
 
   std::unordered_set<std::string> GetInferParameterNames() override;
 

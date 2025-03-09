@@ -24,7 +24,7 @@
 #include <queue>
 #include <algorithm>
 
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "utils/ms_context.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -162,7 +162,7 @@ void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *
     if (IsValueNode<None>(node)) {
       return;
     }
-    *int_shapes = trans::GetRuntimePaddingShape(node, index);
+    *int_shapes = AnfAlgo::GetRuntimePaddingShape(node, index);
   } else {
     *int_shapes = AnfAlgo::GetOutputDeviceShape(node, index);
   }
@@ -199,18 +199,13 @@ bool CPUDumpMemToFile(const device::DeviceAddress &addr, const std::string &file
     MS_LOG(INFO) << "Data size is 0 for file: " << path << ", no need to dump.";
     return true;
   }
-  mindspore::tensor::TensorPtr out_tensor = std::make_shared<tensor::Tensor>(host_type, host_shape);
-  MS_EXCEPTION_IF_NULL(out_tensor);
-  size_t host_size = LongToSize(out_tensor->data().nbytes());
-  ret = addr.SyncDeviceToHost(host_shape, host_size, host_type, out_tensor->data_c());
-  if (!ret) {
-    MS_LOG(ERROR) << "Copy device mem to host failed";
-    return ret;
+  if (addr.GetPtr() == nullptr) {
+    MS_LOG(WARNING) << "Data is nullptr for file: " << path << ", skip it.";
+    return true;
   }
-  ret = DumpJsonParser::DumpToFile(path, out_tensor->data_c(), host_size, host_shape, host_type);
+  ret = DumpJsonParser::DumpToFile(path, addr.GetPtr(), addr.GetSize(), host_shape, host_type);
   if (!ret) {
     MS_LOG(ERROR) << "Dump to file failed";
-    return ret;
   }
   return ret;
 }

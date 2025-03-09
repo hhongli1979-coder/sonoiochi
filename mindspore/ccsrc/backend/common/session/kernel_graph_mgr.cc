@@ -25,7 +25,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
-#include "pipeline/pynative/grad/jit/jit_call_graph.h"
+#include "backend/common/session/jit_call_graph.h"
 #include "utils/trace_base.h"
 #include "ir/func_graph_cloner.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -34,6 +34,15 @@
 #include "include/common/utils/config_manager.h"
 #include "load_mindir/load_model.h"
 #include "include/common/debug/dump_proto.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
 
 namespace mindspore {
 namespace session {
@@ -773,7 +782,7 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
   kg_json[kIsLoopCountSink] = kg->is_loop_count_sink();
   kg_json[kIsDynamicShape] = kg->is_dynamic_shape();
   kg_json[kDeviceTarget] = kg->device_target();
-  kg_json[kJitSetting] = kg->jit_setting().to_json();
+  kg_json[kBackendJitConfig] = kg->backend_jit_config().to_json();
   kg_json[kRootGraphId] = kg->root_graph_id();
   kg_json[kExecutable] = kg->executable();
   kg_json[kHasRecursiveCall] = kg->recursive_call();
@@ -1391,7 +1400,7 @@ AnfNodePtr KernelGraphMgr::GetChildGraph(KernelGraph *graph, const AnfNodePtr &c
   FuncGraphPtr child_graph = common::AnfAlgo::GetValueNodeFuncGraph(child_func_graph);
   MS_EXCEPTION_IF_NULL(child_graph);
   if (front_backend_graph_map_.find(child_graph.get()) == front_backend_graph_map_.end()) {
-    (void)ConstructKernelGraph(child_graph, &all_graphs, graph->device_target(), graph->jit_setting());
+    (void)ConstructKernelGraph(child_graph, &all_graphs, graph->device_target(), graph->backend_jit_config());
   }
   auto new_value_node = graph->GetBackendAnfByFrontAnf(child_func_graph);
   if (new_value_node != nullptr) {
@@ -2211,7 +2220,8 @@ void KernelGraphMgr::SetReturnNode(const AnfNodePtr &node, KernelGraph *graph) {
 }
 
 KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, const AnfNodePtrList &outputs,
-                                                    DeviceType device_target, const JitSetting &jit_setting,
+                                                    DeviceType device_target,
+                                                    const backend::BackendJitConfig &backend_jit_config,
                                                     bool common_opt, bool is_enable_zero_copy) {
   mindspore::HashMap<AnfNodePtr, AnfNodePtr> other_graph_cnode;
   std::vector<std::weak_ptr<KernelGraph>> child_graph_order;
@@ -2227,7 +2237,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
   }
   MS_LOG(INFO) << "Create graph: " << graph->graph_id();
   graph->set_device_target(device_target);
-  graph->set_jit_setting(jit_setting);
+  graph->set_backend_jit_config(backend_jit_config);
   for (const auto &node : lst) {
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(DEBUG) << "Start create new cnode, node = " << node->DebugString();
@@ -2296,25 +2306,25 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
 std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(const FuncGraphPtr &func_graph,
                                                                   std::vector<KernelGraphPtr> *all_out_graph,
                                                                   DeviceType device_target,
-                                                                  const JitSetting &jit_setting) {
+                                                                  const backend::BackendJitConfig &backend_jit_config) {
   auto graph = NewKernelGraph();
   front_backend_graph_map_[func_graph.get()] = graph;
-  ConstructKernelGraphInner(func_graph, all_out_graph, device_target, jit_setting, graph);
+  ConstructKernelGraphInner(func_graph, all_out_graph, device_target, backend_jit_config, graph);
   return graph;
 }
 
-std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructPackKernelGraph(const FuncGraphPtr &func_graph,
-                                                                      std::vector<KernelGraphPtr> *all_out_graph,
-                                                                      DeviceType device_target,
-                                                                      const JitSetting &jit_setting) {
+std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructPackKernelGraph(
+  const FuncGraphPtr &func_graph, std::vector<KernelGraphPtr> *all_out_graph, DeviceType device_target,
+  const backend::BackendJitConfig &backend_jit_config) {
   auto graph = NewPynativeKernelGraph();
-  ConstructKernelGraphInner(func_graph, all_out_graph, device_target, jit_setting, graph);
+  ConstructKernelGraphInner(func_graph, all_out_graph, device_target, backend_jit_config, graph);
   return graph;
 }
 
 void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
                                                std::vector<KernelGraphPtr> *all_out_graph, DeviceType device_target,
-                                               const JitSetting &jit_setting, const KernelGraphPtr &graph) {
+                                               const backend::BackendJitConfig &backend_jit_config,
+                                               const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(all_out_graph);
   auto node_list = TopoSort(func_graph->get_return());
@@ -2327,7 +2337,7 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
   }
   MS_LOG(INFO) << "Create graph: " << graph->graph_id();
   graph->set_device_target(device_target);
-  graph->set_jit_setting(jit_setting);
+  graph->set_backend_jit_config(backend_jit_config);
   // Create parameter
   for (const auto &node : func_graph->parameters()) {
     MS_EXCEPTION_IF_NULL(node);
@@ -2361,7 +2371,7 @@ void KernelGraphMgr::ConstructKernelGraphInner(const FuncGraphPtr &func_graph,
       // Create child kernel graph according ValueNode<FuncGraph>
       FuncGraphPtr child_graph = common::AnfAlgo::GetValueNodeFuncGraph(node);
       auto child_kernel_graph = front_backend_graph_map_.find(child_graph.get()) == front_backend_graph_map_.end()
-                                  ? ConstructKernelGraph(child_graph, all_out_graph, device_target, jit_setting)
+                                  ? ConstructKernelGraph(child_graph, all_out_graph, device_target, backend_jit_config)
                                   : front_backend_graph_map_[child_graph.get()];
       (void)child_kernel_graphs.emplace_back(std::weak_ptr<KernelGraph>(child_kernel_graph));
       (void)CreateValueNodeKernelGraph(node, graph.get());
@@ -2466,10 +2476,10 @@ void HandleGraphSimpleAttr(const nlohmann::json &graph_json, KernelGraph *graph)
   }
   // set summary_node of graph
   graph->set_summary_node_exist(graph_json[kSummaryNodeExist]);
-  if (graph_json.contains(kJitSetting)) {
-    JitSetting jit_setting;
-    jit_setting.from_json(graph_json[kJitSetting]);
-    graph->set_jit_setting(jit_setting);
+  if (graph_json.contains(kBackendJitConfig)) {
+    backend::BackendJitConfig backend_jit_config;
+    backend_jit_config.from_json(graph_json[kBackendJitConfig]);
+    graph->set_backend_jit_config(backend_jit_config);
   }
   if (graph_json.contains(kStartLabel)) {
     auto start_label = context.FindBackNodeByBackName(graph_json[kStartLabel]);
@@ -2817,7 +2827,7 @@ void UpdateDefaultParamForFrontParameter(const KernelGraphPtr &kernel_graph) {
         front_node->cast<ParameterPtr>()->has_default()) {
       continue;
     }
-    front_node->cast<ParameterPtr>()->set_default_param(parameter->cast<ParameterPtr>()->default_param());
+    front_node->cast<ParameterPtr>()->set_default_param(parameter->cast<ParameterPtr>()->default_param_raw());
     MS_LOG(INFO) << "After load parameter:" << parameter->DebugString()
                  << " set default value to front node:" << front_node->DebugString();
   }
@@ -3114,7 +3124,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructSingleKernelGraphByCache(
   return {all_out_graph->front()};
 }
 
-int LoadGraphForCompileCache(std::vector<vector<KernelGraphPtr>> *graph_ids_for_root) {
+int LoadGraphForCompileCache(std::vector<std::vector<KernelGraphPtr>> *graph_ids_for_root) {
   MS_LOG(INFO) << "Use compile cache to load kernel graph ids from backinfo json.";
   auto &context = CompileCacheContext::GetInstance();
   auto func_graph = context.FrontGraph();
@@ -3190,7 +3200,7 @@ std::vector<KernelGraphPtr> KernelGraphMgr::ConstructKernelGraph(std::vector<Ker
   auto cache_path = context.GetBackendGraphCachePath(frontend_graph);
   std::string json_path = cache_path + kJsonSuffix;
   std::map<GraphId, mindspore::HashMap<std::string, AnfNodePtr>> graph_ids_node_name;
-  std::vector<vector<KernelGraphPtr>> root_sub_graphs;
+  std::vector<std::vector<KernelGraphPtr>> root_sub_graphs;
   nlohmann::json model_json;
   if (common::IsDisableRuntimeConfig(common::kRuntimeThreadLoadCache)) {
     MS_LOG(INFO) << "Disable thread load by backend config. Start to load mindir by compile "
@@ -3642,7 +3652,7 @@ void UpdateConditionNodePair(const KernelGraphPtr &kernel_graph, const KernelGra
 }  // namespace
 
 AnfNodePtr KernelGraphMgr::DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
-                                    const AnfNodePtrList &func_graph_args, const ScopePtr &scope,
+                                    const AnfNodePtrList &func_graph_args, const CNodePtr &call_node,
                                     const uint32_t &target_graph_id,
                                     const std::map<session::AnfWithOutIndex, session::AnfWithOutIndex> &ref_map,
                                     const KernelGraphPtr &graph, bool is_switch_inline) {
@@ -3654,6 +3664,9 @@ AnfNodePtr KernelGraphMgr::DoInline(const FuncGraphPtr &func_graph, const FuncGr
     target_kernel_graph = target_func_graph->cast<KernelGraphPtr>();
   }
   Cloner cloner({}, false);
+  MS_EXCEPTION_IF_NULL(call_node);
+  MS_EXCEPTION_IF_NULL(call_node->input(0));
+  auto scope = call_node->input(0)->scope();
   if (scope != nullptr) {
     cloner.set_scope(scope);
   }
@@ -3679,6 +3692,7 @@ AnfNodePtr KernelGraphMgr::DoInline(const FuncGraphPtr &func_graph, const FuncGr
       auto prim = common::AnfAlgo::GetCNodePrimitive(new_cnode);
       new_cnode->set_input(0, NewValueNode(std::make_shared<Primitive>(prim->name())));
       common::AnfAlgo::CopyNodeAttrs(ori_node, new_cnode);
+      new_cnode->set_attrs(call_node->attrs());
     }
     // Add sub graph kernel for switch inline kernel graph.
     if (new_node->isa<CNode>() && target_kernel_graph != nullptr && is_switch_inline) {

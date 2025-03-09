@@ -178,7 +178,7 @@ void GetPrimitiveText(const PrimitivePtr &prim, std::ostringstream &oss) {
     auto &func = do_signature->function();
     if (func->isa<Primitive>()) {
       auto sig_prim = dyn_cast<Primitive>(func);
-      oss << sig_prim->GetAttrsText();
+      oss << func->ToString() << sig_prim->GetAttrsText();
     } else {
       oss << func->ToString();
     }

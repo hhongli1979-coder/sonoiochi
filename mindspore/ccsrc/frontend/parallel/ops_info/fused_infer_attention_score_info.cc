@@ -30,6 +30,7 @@
 #include "mindspore/ops/infer/ops_func_impl/fused_infer_attention_score.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/op_enum.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 using mindspore::ops::FASInputLayoutMode;
@@ -596,7 +597,7 @@ void FusedInferAttentionScoreInfo::ReplaceNodeInputOrAttrs() {
 
 void FusedInferAttentionScoreInfo::SplitKVSequenceGraph(const Group &group, GenerateGraph *gen_g,
                                                         AnfNodePtr *fused_attention_score, AnfNodePtr *output) {
-  vector<AnfNodePtr> fias_op_inputs = {gen_g->NewOpInst(FUSED_INFER_ATTENTION_SCORE)};
+  std::vector<AnfNodePtr> fias_op_inputs = {gen_g->NewOpInst(FUSED_INFER_ATTENTION_SCORE)};
   for (size_t i = 0; i < ops::kFusedInferAttentionScoreInputsNum; ++i) {
     fias_op_inputs.emplace_back(gen_g->virtual_input_node());
   }

@@ -22,7 +22,8 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "ir/manager.h"
-#include "pybind_api/export_flags.h"
+#include "frontend/ir/export_flags.h"
+#include "include/common/visible.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -107,7 +108,6 @@ const char PYTHON_MOD_GET_CONST_LEN[] = "get_const_len";
 const char PYTHON_MOD_CHECK_ATTRS[] = "check_attrs";
 const char PYTHON_MOD_CHECK_IS_SUBCLASS[] = "check_is_subclass";
 const char PYTHON_MOD_GET_METHOD_INFO[] = "get_method_info";
-const char PYTHON_MOD_IS_MS_TENSOR_METHOD[] = "is_ms_tensor_method";
 const char PYTHON_MOD_CAN_CONSTANT_FOLD[] = "can_constant_fold";
 
 const char PYTHON_PARSE_GET_ARGS[] = "get_args";
@@ -228,6 +228,7 @@ enum ResolveType : int64_t {
   RESOLVE_TYPE_NUMPY_BOOL_NUMBER = 8,   // Resolve numpy bool number.
   RESOLVE_TYPE_TUPLE = 9,               // Resolve builtin tuple type.
   RESOLVE_TYPE_LIST = 10,               // Resolve builtin list type.
+  RESOLVE_TYPE_BUILTIN_METHOD = 11,     // Resolve builtin method.
   RESOLVE_TYPE_INVALID = 0xFF           // Resolve invalid.
 };
 
@@ -251,8 +252,8 @@ enum SyntaxSupportType : int {
 };
 
 // Convert python object to ValuePtr.
-bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature = false, const TypePtr &dtype = nullptr,
-                 bool forbid_reuse = false);
+FRONTEND_EXPORT bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature = false,
+                                 const TypePtr &dtype = nullptr, bool forbid_reuse = false);
 
 bool ConvertStubData(const py::object &obj, ValuePtr *data, bool use_signature = false, const TypePtr &dtype = nullptr,
                      bool forbid_reuse = false);

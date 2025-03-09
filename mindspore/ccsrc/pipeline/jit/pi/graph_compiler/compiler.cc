@@ -25,7 +25,8 @@
 #include "pipeline/jit/pi/graph_compiler/parser/byte_code_parser.h"
 #include "pipeline/jit/ps/pipeline_jit.h"
 #include "pipeline/jit/pi/utils/utils.h"
-#include "pipeline/pynative/pynative_execute.h"
+#include "include/common/pynative/grad_state.h"
+#include "include/common/pynative/adapter.h"
 
 namespace mindspore {
 namespace pijit {
@@ -70,6 +71,7 @@ bool CanbeMutable(const py::object &arg) {
 void MarkArgumentMutable(const py::tuple &args) {
   for (size_t idx = 0; idx < args.size(); idx++) {
     if (CanbeMutable(args[idx])) {
+      MS_LOG(DEBUG) << "Make argument mutable, arg index: " << idx << ", arg object: " << py::str(args[idx]);
       args[idx] = python_adapter::CallPyFn("mindspore.common", "mutable", args[idx]);
     }
   }
@@ -79,9 +81,12 @@ void MarkArgumentMutableWithParams(const py::tuple &args, const AnfNodePtrList &
   for (auto param : params) {
     auto abstract = param->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
-    if (!abstract->isa<abstract::AbstractTensor>() && abstract->BuildValue() == kValueAny &&
-        abstract->has_user_data("param_index")) {
-      auto index = *(abstract->user_data<size_t>("param_index"));
+    if (!abstract->isa<abstract::AbstractTensor>() && abstract->BuildValue() == kValueAny) {
+      if (!abstract->has_user_data(pipeline::kActualArgumentIndex)) {  // Might be a bug!
+        MS_LOG(INFO) << "Cannot find index of param: " << param->DebugString() << ", " << abstract->ToString();
+        continue;
+      }
+      auto index = *(abstract->user_data<size_t>(pipeline::kActualArgumentIndex));
       auto arg = args[index];
       if (GraphUtils::IsMutable(arg)) {
         continue;
@@ -90,6 +95,8 @@ void MarkArgumentMutableWithParams(const py::tuple &args, const AnfNodePtrList &
       if (py::isinstance<py::bool_>(o) && py::bool_(o)) {
         args[index] = python_adapter::CallPyFn("mindspore.common", "mutable", arg);
         MS_LOG(INFO) << "Add mutable to object index " << index;
+      } else {
+        MS_LOG(INFO) << "Failed to make argument mutable, arg index: " << index << ", arg object: " << py::str(arg);
       }
     }
   }
@@ -120,6 +127,8 @@ py::tuple EliminateInvalidArgs(const py::tuple &args, int co_flags, bool enable_
       } else {
         new_args.append(args[idx]);
       }
+    } else {
+      MS_LOG(INFO) << "Eliminate invalid argument at index " << idx << ", arg object: " << py::str(args[idx]);
     }
   }
   return py::cast<py::tuple>(new_args);
@@ -139,12 +148,11 @@ PyObject *RunGraph(const std::string &phase, const py::tuple &args, const std::s
   MS_LOG(INFO) << "Args for run: " << std::string(py::str(args_tuple));
   py::object ret;
   int mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
-  auto executor = pynative::PyNativeExecutor::GetInstance();
-  if (mode == kPynativeMode && executor->RequiresGrad()) {
+  if (mode == kPynativeMode && pynative::GradState::Get().grad_flag()) {
     MS_LOG(INFO) << "Do GradJit";
     JitSyntaxLevelScope jit_syntax_level_scope;
-    executor->grad_executor()->jit()->set_graph_phase(phase);
-    ret = executor->GradJit(args_tuple);
+    pynative::PyNativeAdapter::SetGraphPhase(phase);
+    ret = pynative::PyNativeAdapter::GradJit(args_tuple);
   } else {
     ret = graph_executor->Run(args_tuple, py::str(phase));
   }

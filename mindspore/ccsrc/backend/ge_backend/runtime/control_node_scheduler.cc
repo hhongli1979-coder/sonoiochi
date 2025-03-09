@@ -19,8 +19,8 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "backend/ge_backend/runtime/control_node_parser.h"
 #include "backend/ge_backend/runtime/scheduler_helper.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "backend/ge_backend/runtime/actor/actor_dump.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -54,14 +54,14 @@ std::string GetStackActorNameByExitName(const std::string &exit_name) {
 bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
   MS_EXCEPTION_IF_NULL(backend_node);
   // Skip the parameter and Load node.
-  const auto &real_backend_node = common::AnfAlgo::VisitKernelWithReturnType(backend_node, index, false).first;
-  if (real_backend_node != nullptr && (!real_backend_node->isa<CNode>())) {
+  const auto &real_backend_node = common::AnfAlgo::VisitKernelWithReturnType(backend_node, index, false);
+  if (real_backend_node.first != nullptr && (!real_backend_node.first->isa<CNode>())) {
     return false;
   }
   auto kernel_graph = AnfAlgo::FetchKernelGraph(backend_node.get());
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (kernel_graph->IsInRefOutputMap({backend_node, index})) {
-    const auto &origin_node = kernel_graph->GetRefNodeRecursive({backend_node, index}).first;
+  if (kernel_graph->IsInRefOutputMap(real_backend_node)) {
+    const auto &origin_node = kernel_graph->GetRefNodeRecursive(real_backend_node).first;
     MS_EXCEPTION_IF_NULL(origin_node);
     if (origin_node->isa<ValueNode>() || origin_node->isa<Parameter>()) {
       return false;
@@ -2003,7 +2003,7 @@ const char kStubActorNameSuffix[] = "_StubActor";
 class StubActor : public AbstractActor {
  public:
   explicit StubActor(const std::string &name, KernelTransformType type, const AID *recorder_aid,
-                     const vector<FuncGraph *> &graphs, const std::string &exit_actor_name)
+                     const std::vector<FuncGraph *> &graphs, const std::string &exit_actor_name)
       : AbstractActor(name, type, recorder_aid), graphs_(graphs), exit_actor_name_(exit_actor_name) {}
   ~StubActor() override = default;
   void AddInputAid(const AID &aid, DataArrow *arrow) {

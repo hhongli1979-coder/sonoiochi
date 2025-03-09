@@ -27,10 +27,9 @@
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "include/backend/visible.h"
 #include "plugin/res_manager/ascend/mem_manager/abstract_ascend_memory_pool_support.h"
-#include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 
 namespace mindspore {
 namespace device {
@@ -258,7 +257,7 @@ class BACKEND_EXPORT AscendMemoryPool {
 
   static AbstractAscendMemoryPoolSupport &GetInstance();
 
-  static void SetEnhancedMemoryPool(bool enable) { pool_ = enable ? enhanced_instance_ : instance_; }
+  static void SetEnhancedMemoryPool(bool enable);
 
  private:
   AscendMemoryPool() {}
