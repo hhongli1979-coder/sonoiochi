@@ -24,14 +24,17 @@ from tests.mark_utils import arg_mark
 def generate_random_input(shape, dtype):
     return np.random.randn(*shape).astype(dtype)
 
+
 def generate_expect_forward_output(input_x, dim=None, correction=1, keepdim=False):
     if isinstance(input_x, ms.Tensor):
         input_x = input_x.asnumpy()
     return np.var(input_x, axis=dim, ddof=correction, keepdims=keepdim)
 
+
 @test_utils.run_with_cell
 def var_forward_func(input_x, dim=None, correction=1, keepdim=False):
     return mint.var(input_x, dim=dim, correction=correction, keepdim=keepdim)
+
 
 @test_utils.run_with_cell
 def var_backward_func(input_x, dim=None, correction=1, keepdim=False):
