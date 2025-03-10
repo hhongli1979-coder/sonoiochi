@@ -1080,6 +1080,11 @@ bool IsPhaseExportAir(const std::string &phase) {
   return phase.rfind(phase_to_export) != std::string::npos;
 }
 
+bool IsPhaseExportOnnx(const std::string &phase) {
+  auto phase_to_export = "export.onnx";
+  return phase.rfind(phase_to_export) != std::string::npos;
+}
+
 bool IsPhaseExport(const std::string &phase) {
   constexpr auto export_str = "export";
   return phase.compare(0, strlen(export_str), export_str) == 0;
