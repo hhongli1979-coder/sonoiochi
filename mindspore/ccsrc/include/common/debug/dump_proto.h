@@ -219,6 +219,8 @@ COMMON_EXPORT std::string GetFuncGraphProtoString(const FuncGraphPtr &func_graph
 
 std::string GetOnnxProtoString(const FuncGraphPtr &func_graph);
 
+COMMON_EXPORT std::string GetMsOnnxProtoString(const FuncGraphPtr &func_graph);
+
 COMMON_EXPORT std::string GetBinaryProtoString(const FuncGraphPtr &func_graph, const bool &incremental = false);
 
 COMMON_EXPORT ModelProtoPtr GenBinaryProto(const FuncGraphPtr &func_graph);

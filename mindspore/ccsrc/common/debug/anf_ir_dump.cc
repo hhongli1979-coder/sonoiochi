@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/debug/common.h"
+#include "utils/ms_utils.h"
 #if defined(_WIN32) || defined(_WIN64)
 #include <stdlib.h>
 #endif
@@ -43,6 +45,7 @@
 #include "frontend/operator/composite/map.h"
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
 #include "frontend/operator/composite/functional_overload.h"
+#include "include/common/debug/dump_proto.h"
 
 using MetaFuncGraph = mindspore::MetaFuncGraph;
 using MetaFuncGraphPtr = std::shared_ptr<MetaFuncGraph>;
@@ -1497,6 +1500,30 @@ void DumpIRHead(const FuncGraphPtr &top_func, std::ostringstream &ofs) {
   ofs << std::endl;
 }
 
+namespace {
+bool CheckIfOnnxDumpPass(const std::string &pass_name) {
+  static const auto input_name = common::GetEnv("MS_DEV_ONNX_IR_PASSES");
+  static std::set<std::string> tokens;
+
+  if (tokens.empty()) {
+    MS_LOG(INFO) << "MS_DEV_ONNX_IR_PASSES=" << input_name;
+    const char split = ',';
+    std::istringstream iss(input_name);
+    std::string token;
+    while (std::getline(iss, token, split)) {
+      (void)tokens.emplace(token);
+    }
+  }
+  for (const auto &element : tokens) {
+    auto sub_len = pass_name.find(element);
+    if (sub_len != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace
+
 void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name, LocDumpMode dump_location,
             const std::string &target_file) {
   if (graph == nullptr) {
@@ -1512,6 +1539,12 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
   std::ostringstream out_oss;
   DumpIR(out_oss, graph, dump_full_name, dump_location, false);
   SaveIRFile(filename_with_id, out_oss.str(), target_file);
+
+  if (CheckIfOnnxDumpPass(filename)) {
+    std::string onnx_file_name = filename_with_id.substr(0, filename_with_id.size() - 3) + ".pbtxt";
+    auto onnx_buffer = GetMsOnnxProtoString(graph);
+    SaveIRFile(onnx_file_name, onnx_buffer, "");
+  }
 }
 
 void DumpIR(std::ostringstream &out_oss, const FuncGraphPtr &graph, bool dump_full_name, int dump_location,
