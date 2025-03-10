@@ -1028,6 +1028,10 @@ AnfNodePtr Resolver::ResolveParameterObj(const FuncGraphPtr &func_graph, const p
       context->ParallelParameterContextRestoreShape(top_func_graph_, para_node, param_abs);
       para_node->set_abstract(param_abs);
     }
+  } else if (para_node->abstract() == nullptr) {
+    auto value = GetParameterValue(obj);
+    para_node->set_default_param(value);
+    para_node->set_abstract(value->ToAbstract());
   }
   func_graph->add_parameter_obj_node(para_node);
   return para_node;
