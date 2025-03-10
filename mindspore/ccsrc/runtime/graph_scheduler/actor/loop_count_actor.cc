@@ -23,7 +23,9 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/actor/profiler_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
+#include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 #include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
+#include "mindspore/core/include/utils/ms_utils.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "runtime/device/stream_synchronizer.h"
@@ -38,19 +40,43 @@ namespace runtime {
 using distributed::collective::CollectiveManager;
 using distributed::recovery::RecoveryContext;
 
-void LoopCountActor::Run(OpContext<DeviceTensor> *const context) {
+bool ParseCheckIteration(const std::string &check_iteration_from_user) {
+  // Check if input is a decimal
+  if (check_iteration_from_user.find('.') != std::string::npos) {
+    MS_LOG(WARNING) << "Invalid value for check_iteration_from_user: " << check_iteration_from_user
+                    << ". It should be a positive integer, not a decimal.";
+    return false;
+  }
+
+  try {
+    int check_iteration = std::stoll(check_iteration_from_user);
+    if (check_iteration < 0) {
+      MS_LOG(WARNING) << "Invalid value for check_iteration_from_user: " << check_iteration_from_user
+                      << ". It should be 0 or a positive integer.";
+      return false;
+    }
+  } catch (const std::exception &e) {
+    MS_LOG(WARNING) << "Invalid value for check_iteration_from_user: " << check_iteration_from_user
+                    << ". It should be 0 or a positive integer.";
+    return false;
+  }
+
+  return true;
+}
+
+void LoopCountActor::Run(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   // Need wait MemoryManagerActor running finished to avoid the illegal memory timing problem before
   // LoopCountActor exits, because other processors which are not in actor also will process device tensor.
   ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::Wait, context, GetAID());
 }
 
-void LoopCountActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   IncreaseLoopCount(context);
 }
 
-void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::IncreaseLoopCount(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
 
   total_running_count_++;
@@ -63,7 +89,35 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   }
 
   static auto &process = Process::GetInstance();
-  process.CheckCommOrderIteration(total_running_count_);
+  static auto &cache = KernelCache::GetInstance();
+
+  // The function is disabled by default. When the value of kRuntimeCommOrderCheckIteration is 0, only the first step is
+  // verified. When the value of kRuntimeCommOrderCheckIteration is set to other, only the first step and the number of
+  // steps are verified.
+  static std::string check_iteration_from_user =
+    common::GetRuntimeConfigValue(common::kRuntimeExecutionOrderCheckIteration);
+  if (!check_iteration_from_user.empty()) {
+    bool valid_input = ParseCheckIteration(check_iteration_from_user);
+    if (valid_input) {
+      size_t check_iteration = std::stoll(check_iteration_from_user);
+      if (check_iteration == 0) {
+        cache.need_add = (total_running_count_ == 1);
+        if (total_running_count_ == 2) {
+          static const size_t first_step = 1;
+          cache.SwapBuffers(first_step);
+          process.ProcessKernels(first_step);
+          process.ValidateCommGroupExecuteOrders(first_step);
+        }
+      } else {
+        cache.need_add = (total_running_count_ % check_iteration == 0);
+        if ((total_running_count_ - 1) % check_iteration == 0) {
+          cache.SwapBuffers(total_running_count_ - 1);
+          process.ProcessKernels(total_running_count_ - 1);
+          process.ValidateCommGroupExecuteOrders(total_running_count_ - 1);
+        }
+      }
+    }
+  }
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
@@ -103,19 +157,19 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   PostRun(context);
 }
 
-void LoopCountActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::SendDebugReq(OpContext<KernelTensor> *const context) {
   ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID(), total_running_count_,
                             sink_size_);
   OnDebugFinish(context);
 }
 
-void LoopCountActor::SendProfilerReq(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::SendProfilerReq(OpContext<KernelTensor> *const context) {
   ActorDispatcher::SendSync(*profiler_aid_, &ProfilerActor::ProfilerOnStepEnd, context, &GetAID(),
                             total_running_count_);
   OnDebugFinish(context);
 }
 
-void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {
+void LoopCountActor::SendOutput(OpContext<KernelTensor> *const context) {
   // Send recorder info.
   if (recorder_aid_ != nullptr) {
     ActorDispatcher::Send(*recorder_aid_, &RecorderActor::RecordOnStepEnd, context);

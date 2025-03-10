@@ -613,8 +613,10 @@ void SilentChecker::LaunchOperator(const OpExecState *op_exec_state, const std::
   std::vector<KernelTensor *> workspace;
 
   if (op_exec_state->output->dev_addr == nullptr) {
-    op_exec_state->output->dev_addr = runtime::DeviceAddressUtils::CreateWorkspaceAddress(
-      device_context_, kDefaultStreamIndex, op_exec_state->output->max_size);
+    auto kernel_tensor = runtime::DeviceAddressUtils::CreateWorkspaceKernelTensor(device_context_, kDefaultStreamIndex,
+                                                                                  op_exec_state->output->max_size);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    op_exec_state->output->dev_addr = kernel_tensor->device_address();
   }
   if (output_tensor != nullptr) {
     output_tensor->set_device_ptr(op_exec_state->output->dev_addr->GetMutablePtr());
@@ -623,8 +625,10 @@ void SilentChecker::LaunchOperator(const OpExecState *op_exec_state, const std::
   auto work_space = op_exec_state->kernel->GetWorkspaceSizeList();
   if (!work_space.empty() && work_space[0] != 0) {
     if (workspace_.dev_addr == nullptr) {
-      workspace_.dev_addr =
-        runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, workspace_.max_size);
+      auto kernel_tensor = runtime::DeviceAddressUtils::CreateWorkspaceKernelTensor(
+        device_context_, kDefaultStreamIndex, workspace_.max_size);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      workspace_.dev_addr = kernel_tensor->device_address();
     }
     op_exec_state->workspace->set_device_ptr(workspace_.dev_addr->GetMutablePtr());
     workspace.emplace_back(op_exec_state->workspace.get());

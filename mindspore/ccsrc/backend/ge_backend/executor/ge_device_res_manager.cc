@@ -15,14 +15,16 @@
  */
 
 #include "backend/ge_backend/executor/ge_device_res_manager.h"
+#include "runtime/device/kernel_runtime_manager.h"
+#include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_synchronizer.h"
+#include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
-#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace backend {
@@ -34,13 +36,20 @@ void GeDeviceResManager::Initialize() {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::ResKey res_key{device::DeviceType::kAscend, device_id};
-  auto res_manager_ = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager_);
-  res_manager_->Initialize();
-  mem_manager_ = res_manager_->mem_manager();
-  MS_EXCEPTION_IF_NULL(mem_manager_);
+
+  if (IsEnableRefMode()) {
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    runtime_instance_ = device::KernelRuntimeManager::Instance().GetKernelRuntime(kAscendDevice, device_id);
+    MS_EXCEPTION_IF_NULL(runtime_instance_);
+    if (!runtime_instance_->Init()) {
+      MS_LOG(EXCEPTION) << "Kernel runtime init error.";
+    }
+    mem_manager_ = runtime_instance_->GetMemoryManager();
+    is_use_cpu_memory_ = false;
+  } else {
+    mem_manager_ = std::make_shared<device::cpu::CPUMemoryManager>();
+    is_use_cpu_memory_ = true;
+  }
 
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     MS_LOG(WARNING) << "mem offload is not supported in ge.";
@@ -53,19 +62,23 @@ void GeDeviceResManager::Destroy() {
     return;
   }
   // release runtime
-  if (res_manager_ != nullptr) {
-    res_manager_->Destroy();
-    res_manager_ = nullptr;
+  if (runtime_instance_ != nullptr) {
+    runtime_instance_->ReleaseDeviceRes();
+    runtime_instance_ = nullptr;
   }
-  // memory Released in res_manager_->Destroy.
-  mem_manager_ = nullptr;
+  // Release memory.
+  if (mem_manager_ != nullptr) {
+    mem_manager_->Finalize();
+    mem_manager_ = nullptr;
+  }
+
   initialized_ = false;
 }
 
 bool GeDeviceResManager::AllocateMemory(device::DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
 
-  if (address->GetDeviceType() != device::DeviceType::kAscend) {
+  if (IsEnableRefMode() && (address->GetDeviceType() != device::DeviceType::kAscend)) {
     MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:"
                       << GetDeviceNameByType(static_cast<const device::DeviceType>(address->GetDeviceType()))
                       << ", type name in context: Ascend.";
@@ -191,13 +204,13 @@ bool GeDeviceResManager::SyncStream(void *stream) const {
 }
 
 void *GeDeviceResManager::GetCopyDataStream() const {
-  auto copy_data_stream = device::ascend::AscendStreamMng::GetInstance().GetCopyOutStream();
+  auto copy_data_stream = device::ascend::AscendStreamMng::GetInstance().GetCopyStream();
   if (copy_data_stream == nullptr) {
     size_t copy_stream_id;
     device::ascend::AscendStreamMng::GetInstance().CreateStream(&copy_stream_id);
     MS_LOG(INFO) << "Create ascend copy data stream, stream id: " << copy_stream_id;
     copy_data_stream = device::ascend::AscendStreamMng::GetInstance().GetStream(copy_stream_id);
-    device::ascend::AscendStreamMng::GetInstance().SetCopyOutStream(copy_data_stream);
+    device::ascend::AscendStreamMng::GetInstance().SetCopyStream(copy_data_stream);
   }
   return copy_data_stream;
 }
@@ -208,19 +221,20 @@ bool GeDeviceResManager::SyncCopyStream() const {
   return device::ascend::AscendStreamMng::GetInstance().SyncStream(copy_stream);
 }
 
-device::DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const kernel::KernelTensorPtr &kernel_tensor) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-
-  if (kernel_tensor->device_name().empty()) {
-    kernel_tensor->set_device_name(kAscendDevice);
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    kernel_tensor->set_device_id(device_id);
+device::DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress() const {
+  if (!is_use_cpu_memory_) {
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_address = std::make_shared<device::ascend::AscendDeviceAddress>();
+    device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+    device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+    return device_address;
+  } else {
+    auto device_address = std::make_shared<device::cpu::CPUDeviceAddress>();
+    device_address->set_device_name(kCPUDevice);
+    device_address->set_device_id(0);
+    return device_address;
   }
-  auto device_address = std::make_shared<device::ascend::AscendDeviceAddress>(kernel_tensor);
-  device_address->set_device_synchronizer(std::make_shared<device::ascend::AscendDeviceSynchronizer>());
-  return device_address;
 }
 
 ::ge::MemBlock *GeAllocator::Malloc(size_t size) {
