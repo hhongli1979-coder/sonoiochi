@@ -22,6 +22,7 @@ namespace ops {
 class OPS_API Flatten : public InferShapeOp {
  public:
   using InferShapeOp::InferShapeOp;
+  explicit Flatten(const SymbolPtr &input) : InferShapeOp({input}) {}
   Flatten(const SymbolPtr &input, const SymbolPtr &start, const SymbolPtr &end) : InferShapeOp({input, start, end}) {}
   ~Flatten() override = default;
   MS_DECLARE_PARENT(Flatten, InferShapeOp)
@@ -31,8 +32,8 @@ class OPS_API Flatten : public InferShapeOp {
 
 SymbolPtr Flatten::Eval() {
   auto x = input_as<ListSymbol>(kIndex0);
-  auto start_sym = input_as<IntSymbol>(kIndex1);
-  auto end_sym = input_as<IntSymbol>(kIndex2);
+  auto start_sym = input_num() > 1 ? input_as<IntSymbol>(kIndex1) : nullptr;
+  auto end_sym = input_num() > 1 ? input_as<IntSymbol>(kIndex2) : nullptr;
   if (!x->HasData()) {
     return GenVList();
   }
@@ -43,12 +44,12 @@ SymbolPtr Flatten::Eval() {
     DoNotEvalOnRun();
     return input(kIndex0);
   }
-  if (!start_sym->HasData() || !end_sym->HasData()) {
+  if ((start_sym != nullptr && !start_sym->HasData()) || (end_sym != nullptr && !end_sym->HasData())) {
     return GenVList();
   }
   DoNotEvalOnRun();
-  auto start = LongToSize(NormAxis(start_sym->value(), x->size()));
-  auto end = LongToSize(NormAxis(end_sym->value(), x->size()));
+  auto start = start_sym != nullptr ? LongToSize(NormAxis(start_sym->value(), x->size())) : 1;
+  auto end = end_sym != nullptr ? LongToSize(NormAxis(end_sym->value(), x->size())) : x->size();
   if (start > end) {
     MS_EXCEPTION(ValueError) << "For 'Flatten', 'start_dim' cannot come after 'end_dim', got " << start << " vs "
                              << end;
@@ -68,9 +69,7 @@ SymbolPtr Flatten::Eval() {
   return ResultIntList(std::move(result));
 }
 
-REG_SYMBOL_OP_BUILDER("Flatten").SetShapeDepend({DependOn::kShape}).SetShapeFunc([](OperationBuilder *b) -> SymbolPtr {
-  return b->Emit(std::make_shared<Flatten>(b->GetInputShape(kIndex0), kSym1, kSymNeg1));
-});
+REG_SYMBOL_OP_BUILDER("Flatten").SetShapeDepend({DependOn::kShape}).SetShapeFuncWith<Flatten>();
 REG_SYMBOL_OP_BUILDER("FlattenExt")
   .SetShapeDepend({DependOn::kShape, DependOn::kValue, DependOn::kValue})
   .SetShapeFuncWith<Flatten>();
