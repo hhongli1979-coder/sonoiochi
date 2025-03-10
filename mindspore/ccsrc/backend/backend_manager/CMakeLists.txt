@@ -5,7 +5,6 @@ target_link_libraries(mindspore_backend_manager PRIVATE mindspore_core)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_compile_definitions(mindspore_backend_manager PRIVATE BACKEND_MANAGER_DLL)
 endif()
-
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(mindspore_backend_manager PROPERTIES MACOSX_RPATH ON)
     set_target_properties(mindspore_backend_manager PROPERTIES INSTALL_RPATH @loader_path:@loader_path/plugin)
