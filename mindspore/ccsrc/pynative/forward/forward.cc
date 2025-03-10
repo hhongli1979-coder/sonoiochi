@@ -389,7 +389,6 @@ GradExecutorPtr ForwardExecutor::grad() const {
 }
 
 void ForwardExecutor::InitOpRunInfo(const PyboostOpRunInfoPtr &op_run_info) {
-  auto start = GetTime();
   Init();
   // Used for async run
   op_run_info->requires_grad = GradState::Get().RequiresGrad();
@@ -402,8 +401,6 @@ void ForwardExecutor::InitOpRunInfo(const PyboostOpRunInfoPtr &op_run_info) {
   op_run_info->device_target = GetCurrentDeviceTarget(op_run_info->op_prim);
   auto device_context = runtime::OpRunner::GetDeviceContext(op_run_info->device_target);
   op_run_info->stream_id = device_context->device_res_manager_->GetCurrentStreamId();
-  auto end = GetTime();
-  MsProfile::StatTime("InitOpRunInfo: ", end-start);
 }
 
 void ForwardExecutor::InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
