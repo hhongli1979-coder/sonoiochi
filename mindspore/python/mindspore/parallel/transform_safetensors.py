@@ -350,6 +350,8 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
             if "-" in param_name:
                 pipeline_stage, origin_param_name = param_name.split("-")
                 pipeline_stage = int(pipeline_stage)
+                if origin_param_name == "model.tok_embeddings.embedding_weight" and pipeline_stage != 0:
+                    continue
             redundancy_new = tuple(
                 (tuple(x + pipeline_stage * device_num for x in subtuple)) for subtuple in redundancy)
             redundancy_dict[origin_param_name] = redundancy_new
