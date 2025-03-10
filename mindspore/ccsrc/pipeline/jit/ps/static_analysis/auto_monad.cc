@@ -646,16 +646,18 @@ class SideEffectFinder {
       // Get partial branch input size.
       size_t extra_input_size = 0;
       const auto &switch_node = caller->input(0);
-      if (!IsPrimitiveCNode(switch_node, prim::kPrimSwitch)) {
+      if (IsPrimitiveCNode(switch_node, prim::kPrimSwitch)) {
+        const auto &switch_cnode = dyn_cast<CNode>(switch_node);
+        constexpr auto ignore_switch_and_cond_count = 2;
+        const auto &branch_node = switch_cnode->input(i + ignore_switch_and_cond_count);
+        if (IsPrimitiveCNode(branch_node, prim::kPrimPartial)) {
+          const auto &branch_cnode = branch_node->cast_ptr<CNode>();
+          constexpr auto ignore_partial_and_fg_count = 2;
+          extra_input_size = branch_cnode->size() - ignore_partial_and_fg_count;
+        }
+      } else if (switch_node->abstract() != nullptr && switch_node->abstract()->isa<abstract::AbstractFuncUnion>()) {
+      } else {
         MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, switch_node) << "Not switch CNode, " << switch_node->DebugString();
-      }
-      const auto &switch_cnode = dyn_cast<CNode>(switch_node);
-      constexpr auto ignore_switch_and_cond_count = 2;
-      const auto &branch_node = switch_cnode->input(i + ignore_switch_and_cond_count);
-      if (IsPrimitiveCNode(branch_node, prim::kPrimPartial)) {
-        const auto &branch_cnode = branch_node->cast_ptr<CNode>();
-        constexpr auto ignore_partial_and_fg_count = 2;
-        extra_input_size = branch_cnode->size() - ignore_partial_and_fg_count;
       }
 
       // Check inputs size.
@@ -667,9 +669,8 @@ class SideEffectFinder {
           constexpr auto recursive_count = 2;
           MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, caller)
             << "Fix switch branch parameters failed! " << caller->DebugString(recursive_count)
-            << ", branch: " << branch->ToString() << ", branch node: " << branch_node->DebugString(recursive_count)
-            << ", size: " << caller_input_size << " + " << extra_input_size << " not equal to "
-            << branch->parameters().size();
+            << ", branch: " << branch->ToString() << ", size: " << caller_input_size << " + " << extra_input_size
+            << " not equal to " << branch->parameters().size();
         }
       }
     }

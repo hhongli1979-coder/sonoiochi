@@ -183,7 +183,7 @@ ground_output = ground_grad_net(ground_input_x)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('net', [OneTensorOneHookNet(), HookInCtrlFlowNet()])
-def test_one_tensor_one_hook():
+def test_one_tensor_one_hook(net):
     """
     Feature: Tensor.register_hook(hook_fn) inside graph.
     Description: Test register one hook on one tensor.
