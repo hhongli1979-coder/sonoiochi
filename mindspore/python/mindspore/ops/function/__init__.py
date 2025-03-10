@@ -520,6 +520,7 @@ from .nn_func import (
     huber_loss,
     softsign,
     silu,
+    inplace_silu,
     selu,
     softmax,
     softmin,
