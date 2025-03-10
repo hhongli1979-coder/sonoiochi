@@ -32,6 +32,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "kernel/ascend/visible.h"
 
 namespace mindspore::device::ascend {
 enum class ProcessCacheType {
@@ -50,7 +51,7 @@ using ProcessCache = std::function<std::vector<ShapeVector>(const device::ascend
                                                             const std::vector<std::vector<void *>> &)>;
 using RunApiFunc = int (*)(void *, uint64_t, device::ascend::aclOpExecutor *, const aclrtStream);
 
-class OpApiDefaultResource {
+class OPS_ASCEND_API OpApiDefaultResource {
  public:
   static OpApiDefaultResource &GetInstance();
 

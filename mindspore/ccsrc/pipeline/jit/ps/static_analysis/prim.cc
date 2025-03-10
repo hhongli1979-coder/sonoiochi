@@ -211,9 +211,11 @@ AbstractBasePtr ConvertTensorToRef(const AbstractBasePtr &abs) {
   }
   auto tensor_abs = dyn_cast<abstract::AbstractTensor>(abs);
   MS_EXCEPTION_IF_NULL(tensor_abs);
+  auto ref_abs = std::make_shared<abstract::AbstractRefTensor>(tensor_abs, std::make_shared<RefKey>("None"), false);
   std::stringstream ss;
-  ss << tensor_abs.get();
-  return std::make_shared<abstract::AbstractRefTensor>(tensor_abs, std::make_shared<RefKey>(ss.str()));
+  ss << ref_abs.get();
+  ref_abs->set_ref_key_value(std::make_shared<RefKey>(ss.str()));
+  return ref_abs;
 }
 
 AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const AbstractBasePtrList &input_args,
@@ -260,10 +262,9 @@ AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const Abstra
       }
     }
     std::copy(output_args.begin() + inplace_indexes.size(), output_args.end(), std::back_inserter(output_list));
-    if (output_abs->isa<AbstractTuple>()) {
-      return std::make_shared<abstract::AbstractTuple>(output_list);
-    }
-    return std::make_shared<abstract::AbstractList>(output_list);
+    auto output_sequence_abs = dyn_cast_ptr<AbstractSequence>(output_abs);
+    MS_EXCEPTION_IF_NULL(output_sequence_abs);
+    output_sequence_abs->set_elements(output_list);
   }
   return output_abs;
 }
@@ -1418,24 +1419,44 @@ AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &res, const Abstract
       (void)output_list.emplace_back(new_ele_abs);
       ele->set_inplace_abstract(new_ele_abs);
     }
-    new_res = std::make_shared<abstract::AbstractTuple>(output_list);
+    auto output_sequence_abs = dyn_cast_ptr<AbstractSequence>(res);
+    MS_EXCEPTION_IF_NULL(output_sequence_abs);
+    output_sequence_abs->set_elements(output_list);
+    new_res = res;
   }
   MS_LOG(DEBUG) << "The new abstract of view operation is:" << new_res->ToString();
   return new_res;
 }
 
-AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrList &args) {
-  if (op_def_ != nullptr) {
-    MS_LOG(DEBUG) << "prim_func_: " << prim_func_->ToString();
-    const auto &rw_write_indexes = rw_write_input_indexes();
-    const auto &inplace_indexes = inplace_input_indexes();
-    if (op_def_->func_impl_.GeneralInferRegistered()) {
-      auto res = ops::DoGeneralInfer(prim_func_, args, frontend_func_impl_);
-      if (graph_view_prim()) {
+AbstractBasePtr PrimitiveFunctionEvaluator::ProcessViewInplaceAbstract(const AbstractBasePtrList &args,
+                                                                       const AbstractBasePtr &res) {
+  if (graph_view_prim()) {
+    static const bool close_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "0");
+    if (close_view_op) {
+      prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
+    } else {
+      auto ge_mode = common::AnfAlgo::IsBackendGe();
+      if (ge_mode) {
+        prim_func_->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(false));
+        MS_LOG(INTERNAL_EXCEPTION) << "The view feature is not currently supported in GE mode. "
+                                   << "The code utilizes the View operator: " << prim_func_->ToString();
+      } else {
         MS_LOG(DEBUG) << "View prim infer.";
         return UpdateViewOpsAbstract(res, args);
       }
-      return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
+    }
+  }
+  const auto &rw_write_indexes = rw_write_input_indexes();
+  const auto &inplace_indexes = inplace_input_indexes();
+  return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
+}
+
+AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrList &args) {
+  if (op_def_ != nullptr) {
+    MS_LOG(DEBUG) << "prim_func_: " << prim_func_->ToString();
+    if (op_def_->func_impl_.GeneralInferRegistered()) {
+      auto res = ops::DoGeneralInfer(prim_func_, args, frontend_func_impl_);
+      return ProcessViewInplaceAbstract(args, res);
     } else {
       (void)op_def_->func_impl_.CheckValidation(prim_func_, args);
       if (frontend_func_impl_ != nullptr) {
@@ -1447,11 +1468,7 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
       auto type = op_def_->func_impl_.InferType(prim_func_, args);
       auto shape = op_def_->func_impl_.InferShape(prim_func_, args);
       auto res = MakeAbstract(shape, type);
-      if (graph_view_prim()) {
-        MS_LOG(DEBUG) << "View prim infer.";
-        return UpdateViewOpsAbstract(res, args);
-      }
-      return inplace_prim() ? AddRefKeyForArgs(res, args, rw_write_indexes, inplace_indexes) : res;
+      return ProcessViewInplaceAbstract(args, res);
     }
   }
   MS_LOG(INTERNAL_EXCEPTION) << "Find infer function failed, primitive: " << prim_func_->ToString();
