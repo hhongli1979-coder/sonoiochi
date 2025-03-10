@@ -86,8 +86,12 @@ class TestMorphNet2(nn.Cell):
         return out
 
 def fn_with_fv(weight, *args):
-    def inner(x):
-        return x * weight * args[0]
+    def inner(a, b=default_b, c=default_c, d=default_d):
+        x = args[0] * a
+        x = x * default_b
+        x = x * default_c
+        x = x * default_d
+        x = x * weight
     return inner
 
 class TestMorphNet3(nn.Cell):
@@ -99,7 +103,7 @@ class TestMorphNet3(nn.Cell):
     
     def construct(self, x):
         o = x * self.weight0
-        o = self.morph(o)
+        o = self.fn_with_fv(o)
         return o
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
