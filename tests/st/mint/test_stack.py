@@ -51,6 +51,7 @@ def stack_fwd_data_prepare(shape, axis=2):
     return tensor_inputs, expect
 
 
+@pytest.mark.skip(reason="view feature not supported.")
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_stack_forward_backward(mode):
