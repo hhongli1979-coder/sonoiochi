@@ -34,9 +34,7 @@ class LaunchKernel;
 namespace ascend {
 class AscendDeviceAddress : public LoadableDeviceAddress {
  public:
-  explicit AscendDeviceAddress(const KernelTensorPtr &kernel_tensor) : LoadableDeviceAddress(kernel_tensor) {
-    SetDevicePtrDeleter();
-  }
+  explicit AscendDeviceAddress() : LoadableDeviceAddress() { SetDevicePtrDeleter(); }
   explicit AscendDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id)
       : LoadableDeviceAddress(ptr, size, device_name, device_id) {
@@ -62,7 +60,10 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
     SetDevicePtrDeleter();
   }
   ~AscendDeviceAddress() override;
-  void DeviceSynchronizerInit() override;
+
+  DeviceAddressPtr CloneDeviceAddress() override;
+
+  DeviceSynchronizerPtr NewDeviceSynchronizer() override;
   bool SyncDeviceToHost(size_t size, void *const host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override;
@@ -103,6 +104,11 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
     SetDevicePtrDeleter();
   }
   bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size);
+
+  // void set_groups(int64_t groups) { groups_ = groups; }
+  // void set_launch_transdata(const std::shared_ptr<LaunchTransData> &launch_transdata) {
+  //   launch_transdata_ = launch_transdata;
+  // }
 
  protected:
   bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;
@@ -158,8 +164,11 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
   // GetDevicePtr()), device pointer is to really used by communication node, and communication_ptr_ is used to free
   // memory to Ascend memory pool.
   uint8_t *communication_ptr_{nullptr};
+  // LaunchTransDataPtr launch_transdata_{nullptr};
+
 };
 using AscendDeviceAddressPtr = std::shared_ptr<AscendDeviceAddress>;
+// using LaunchTransDataPtr = std::shared_ptr<LaunchTransData>;
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

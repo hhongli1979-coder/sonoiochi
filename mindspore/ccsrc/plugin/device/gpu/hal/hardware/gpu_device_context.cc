@@ -304,6 +304,47 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t
   return true;
 }
 
+bool GPUDeviceResManager::AllocateMemory(KernelTensor *const &kernel_tensor, uint32_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  auto address = kernel_tensor->device_address().get();
+  MS_EXCEPTION_IF_NULL(address);
+  auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
+  if (device_name_in_address != device_context_->device_context_key().device_name_) {
+    MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
+                      << ", type name in context:" << device_context_->device_context_key().device_name_;
+  }
+
+  if (address->GetPtr() != nullptr) {
+    MS_LOG(ERROR) << "Memory leak detected!";
+    return false;
+  }
+
+  if (!BindDeviceToCurrentThread(false)) {
+    return false;
+  }
+
+  if (stream_id == UINT32_MAX) {
+    stream_id = address->stream_id();
+  }
+
+  void *device_ptr;
+  if (swap_manager_ != nullptr) {
+    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), stream_id);
+  } else {
+    device_ptr =
+      mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(), false, stream_id);
+  }
+  if (!device_ptr) {
+    return false;
+  }
+
+  address->set_ptr(device_ptr);
+  address->set_from_mem_pool(true);
+  address->IncreaseNewRefCount();
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, kernel_tensor, device_ptr);
+  return true;
+}
+
 std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list,
                                                                   uint32_t stream_id) const {
   if (!BindDeviceToCurrentThread(false)) {
@@ -505,29 +546,31 @@ void GPUDeviceResManager::MoveTo(const tensor::TensorPtr &src_tensor, const tens
   device::MoveTo(src_tensor, dst_tensor, to, blocking, return_self);
 }
 
-DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  if (kernel_tensor->device_name().empty()) {
-    kernel_tensor->set_device_name(device_context_->device_context_key().device_name_);
-    kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
-  }
-  auto device_address = std::make_shared<GPUDeviceAddress>(kernel_tensor);
-
-  const auto &user_data = kernel_tensor->user_data();
-  if (user_data != nullptr) {
-    SetUserData(device_address.get(), user_data);
-  }
-
-  device_address->set_device_synchronizer(std::make_shared<GPUDeviceSynchronizer>());
+DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress() const {
+  auto device_address = std::make_shared<GPUDeviceAddress>();
+  device_address->set_device_name(device_context_->device_context_key().device_name_);
+  device_address->set_device_id(device_context_->device_context_key().device_id_);
   return device_address;
 }
 
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                           const Format &format, TypeId type_id,
                                                           const std::string &device_name, uint32_t device_id,
-                                                          uint32_t stream_id) const {
-  return std::make_shared<GPUDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                            stream_id);
+                                                          uint32_t stream_id, const UserDataPtr &user_data) const {
+  auto real_device_name = device_name;
+  auto real_device_id = device_id;
+  if (device_name.empty()) {
+    real_device_name = device_context_->device_context_key().device_name_;
+    real_device_id = device_context_->device_context_key().device_id_;
+    MS_LOG(DEBUG) << "Create Device address with real device name: " << real_device_name
+                  << ", real device id: " << real_device_id;
+  }
+  auto device_address = std::make_shared<GPUDeviceAddress>(ptr, size, shape_vector, format, type_id, real_device_name,
+                                                           real_device_id, stream_id);
+  if (user_data != nullptr) {
+    SetUserData(device_address.get(), user_data);
+  }
+  return device_address;
 }
 
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {

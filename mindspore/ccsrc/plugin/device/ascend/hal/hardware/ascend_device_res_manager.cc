@@ -75,8 +75,12 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint3
   return ascend_res_manager_->AllocateMemory(address, stream_id);
 }
 
+bool AscendDeviceResManager::AllocateMemory(KernelTensor *const &KernelTensor, uint32_t stream_id) const {
+  return ascend_res_manager_->AllocateMemory(KernelTensor, stream_id);
+}
+
 bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,
-                                             mindspore::kernel::HeterogeneousInfoPtr hete_info) const {
+                                             HeterogeneousInfoPtr hete_info) const {
   return ascend_res_manager_->AllocateForHete(address, hete_info);
 }
 
@@ -90,7 +94,7 @@ void *AscendDeviceResManager::AllocateStaticMemory(size_t size, uint32_t stream_
 
 size_t AscendDeviceResManager::GetMaxUsedMemorySize() const { return ascend_res_manager_->GetMaxUsedMemorySize(); }
 
-void AscendDeviceResManager::FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_info) const {
+void AscendDeviceResManager::FreeForHete(HeterogeneousInfoPtr hete_info) const {
   return ascend_res_manager_->FreeForHete(hete_info);
 }
 
@@ -164,16 +168,16 @@ std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::
   return ascend_res_manager_->AllocateContinuousMemory(size_list, stream_id);
 }
 
-DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
-  return ascend_res_manager_->CreateDeviceAddress(kernel_tensor);
+DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress() const {
+  return ascend_res_manager_->CreateDeviceAddress();
 }
 
 DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                              const Format &format, TypeId type_id,
                                                              const std::string &device_name, uint32_t device_id,
-                                                             uint32_t stream_id) const {
+                                                             uint32_t stream_id, const UserDataPtr &user_data) const {
   return ascend_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                                  stream_id);
+                                                  stream_id, user_data);
 }
 
 bool AscendDeviceResManager::LoadCollectiveCommLib() { return ascend_res_manager_->LoadCollectiveCommLib(); }
