@@ -1301,7 +1301,6 @@ ValuePtr DataConvert::ValueListToValue(const ValuePtrList &values, const abstrac
   return std::make_shared<ValueTuple>(values);
 }
 
-<<<<<<< HEAD
 ValuePtrList DataConvert::TensorListToValueList(const tensor::BaseTensorPtrList &tensor_list) {
   ValuePtrList output_values;
   output_values.reserve(tensor_list.size());

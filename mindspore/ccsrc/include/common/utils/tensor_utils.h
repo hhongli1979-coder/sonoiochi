@@ -117,7 +117,7 @@ void SetPromise(const std::tuple<T1...> &t1, const std::tuple<T2...> &t2) {
   SetPromiseImpl(t1, t2, std::index_sequence_for<T1...>{});
 }
 
-void FlattenOutputs(const ValuePtr &value, std::vector<BaseTensorPtr> *outputs) {
+inline void FlattenOutputs(const ValuePtr &value, std::vector<BaseTensorPtr> *outputs) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<BaseTensor>()) {
     outputs->emplace_back(value->cast<BaseTensorPtr>());

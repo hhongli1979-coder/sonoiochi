@@ -165,8 +165,8 @@ struct DataConvert {
 };
 
 struct PyBoost {
-  static PyboostOpRunInfoPtr Init_Pyboost(const PrimitivePtr &prim, const py::list &args);
-  static FrontendOpRunInfoPtr Init(const PrimitivePtr &prim, const py::list &args);
+  static PyboostOpRunInfoPtr Init_Pyboost(const PrimitivePtr &prim);
+  static FrontendOpRunInfoPtr Init(const PrimitivePtr &prim);
   static void DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad_info, const AsyncStatus &async_status);
   static void SetAnyValueForAbstract(const kernel::pyboost::OpPtr &op);
   static void UpdateStubOutput(const kernel::pyboost::OpPtr &op, const stub::StubNodePtr &stub_output,

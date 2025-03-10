@@ -15,6 +15,8 @@
  */
 
 #include "include/common/pybind_api/api_register.h"
+#include "include/common/utils/tensor_py.h"
+#include "include/common/utils/tensor_utils.h"
 #include "pynative/grad/grad_utils.h"
 #include "pynative/pynative_utils.h"
 #include "pynative/op_function/converter.h"
@@ -31,12 +33,14 @@ namespace mindspore::pynative {
 py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const py::list &args) {
 #ifndef ENABLE_TEST
   MS_LOG(DEBUG) << "Run Pyboost_CustomExt start";
-  auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim, args);
+  auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim);
   static Converter converter(&ops::gCustomExt);
   converter.Parse(args);
   auto tensors = converter.ToTensorList<py::tuple>(args, kIndex0);
+  auto py_output = tensor::MakeTuple<tensor::TensorWrapper, 1>();
+  auto promises = tensor::TransformPromise(py_output);
 
-  const auto type = GetPredictOutTypeByName(op_run_info->op_name);
+  const auto type = GetPredictOutTypeByName("CustomExt");
   static auto top_type = GetPredictOutTypeByOutputNum(op_run_info->op_prim, type);
   auto node = stub::MakeTopNode(top_type);
   GilReleaseWithCheck release_gil;
@@ -45,7 +49,7 @@ py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const 
   op_run_info->source_type = converter.source_type();
   op_run_info->operator_type = op_type;
   DispatchOp(std::make_shared<PyboostTask>(
-    [tensors, prim](const PyboostOpRunInfoPtr &op_run_info) {
+    [tensors, prim, promises](const PyboostOpRunInfoPtr &op_run_info) {
       MS_LOG(DEBUG) << "Run frontend task Pyboost_CustomExt start";
       auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
       kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->stream_id);
@@ -89,8 +93,10 @@ py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const 
       kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
       MS_LOG(DEBUG) << "Run frontend task Pyboost_CustomExt end";
-    },
-    op_run_info));
+      tensor::SetPromise(promises, op->outputs()[0]);
+    }, [promises]() {
+      tensor::SetException(promises);
+      }, op_run_info));
   MS_LOG(DEBUG) << "Run Pyboost_CustomExt end";
   return node.first;
 #else
