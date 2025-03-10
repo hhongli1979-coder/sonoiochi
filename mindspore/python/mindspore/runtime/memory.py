@@ -15,8 +15,9 @@
 
 """Memory interfaces."""
 
-from mindspore._c_expression import RuntimeConf, DeviceManagerConf, _memory_stats, \
-    _reset_max_mem_reserved, _reset_max_mem_allocated, DeviceContextManager
+from mindspore._c_expression import RuntimeConf, DeviceManagerConf, _memory_stats, _memory_reserved, \
+    _memory_allocated, _max_memory_reserved, _max_memory_allocated, _reset_max_mem_reserved, \
+    _reset_max_mem_allocated, DeviceContextManager
 from mindspore import _checkparam as Validator
 from mindspore._checkparam import args_type_check
 from mindspore import log as logger
@@ -114,11 +115,11 @@ def memory_stats():
         >>> b = Tensor(np.ones([1, 2]), ms.float32)
         >>> c = ops.add(a, b).asnumpy()
         >>> print(ms.runtime.memory_stats())
-        {'total_reserved_memory': 1073741824, 'total_allocated_memory': 1024, 'total_idle_memory': 1073740800,
-        'total_eager_free_memory': 0, 'max_reserved_memory': 1073741824, 'max_allocated_memory': 1536,
-        'common_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 1, 'blocks_info':
-        {<capsule object NULL at 0x7f7e8c27b030>: {'block_stream_id': 0, 'block_memory_size': 1073741824}}},
-        'persistent_mem_pool_stats': {'block_unit_size': 1073741824, 'block_counts': 0, 'blocks_info': {}}}
+        {'total_reserved_mem': 61010345984, 'total_allocated_mem': 1024, 'total_idle_mem': 61010344960,
+        'total_eager_free_mem': 61010344960, 'max_reserved_mem': 61010345984, 'max_allocated_mem': 1024,
+        'commom_mem_pool_stats': {'blocks_unit_size': 1073741824, 'blocks_count': 1, 'blocks_stat_map':
+        {'0x12c180000000': {'block_stream_id': 0, 'block_memory_size': 61010345984}}},
+        'persistent_mem_pool_stats': {'blocks_unit_size': 1073741824, 'blocks_count': 0, 'blocks_stat_map': {}}}
     """
     device_target = ms.context.get_context("device_target")
     if not _is_initialized(device_target):
@@ -155,7 +156,7 @@ def memory_reserved():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
-    return _memory_stats(device_target).get("total_reserved_memory", 0)
+    return _memory_reserved(device_target)
 
 
 def max_memory_reserved():
@@ -186,7 +187,7 @@ def max_memory_reserved():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
-    return _memory_stats(device_target).get("max_reserved_memory", 0)
+    return _max_memory_reserved(device_target)
 
 
 def empty_cache():
@@ -227,6 +228,9 @@ def reset_peak_memory_stats():
         0
     """
     device_target = ms.context.get_context("device_target")
+    if not _is_initialized(device_target):
+        logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
+        return
     _reset_max_mem_reserved(device_target)
     _reset_max_mem_allocated(device_target)
 
@@ -242,6 +246,9 @@ def memory_summary():
         ``Ascend`` ``GPU`` ``CPU``
     """
     device_target = DeviceManagerConf.get_instance().get_device_target()
+    if not _is_initialized(device_target):
+        logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
+        return ""
     stats = _memory_stats(device_target)
 
     def _format_size(sz, pref_sz):
@@ -308,7 +315,7 @@ def memory_allocated():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
-    return _memory_stats(device_target).get("total_allocated_memory", 0)
+    return _memory_allocated(device_target)
 
 
 def max_memory_allocated():
@@ -339,7 +346,7 @@ def max_memory_allocated():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
-    return _memory_stats(device_target).get("max_allocated_memory", 0)
+    return _max_memory_allocated(device_target)
 
 
 def reset_max_memory_reserved():
@@ -364,6 +371,9 @@ def reset_max_memory_reserved():
         0
     """
     device_target = ms.context.get_context("device_target")
+    if not _is_initialized(device_target):
+        logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
+        return
     _reset_max_mem_reserved(device_target)
 
 
@@ -389,4 +399,7 @@ def reset_max_memory_allocated():
         0
     """
     device_target = ms.context.get_context("device_target")
+    if not _is_initialized(device_target):
+        logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
+        return
     _reset_max_mem_allocated(device_target)

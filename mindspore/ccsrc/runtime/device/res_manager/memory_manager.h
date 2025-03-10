@@ -114,6 +114,7 @@ class RES_EXPORT MemoryManager {
   virtual DynamicMemPool *GetMemoryPool() = 0;
 
   // Relevant function to manage memory statistics
+  virtual MemStatAPI MemoryStats() const { return {}; }
   virtual size_t GetTotalMemStatistics() const { return 0; }
   virtual size_t GetTotalUsedMemStatistics() const { return 0; }
   virtual size_t GetTotalIdleMemStatistics() const { return 0; }
@@ -132,6 +133,8 @@ class RES_EXPORT MemoryManager {
   }
   virtual void ResetMaxMemoryReserved() {}
   virtual void ResetMaxMemoryAllocated() {}
+  virtual DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const { return {}; }
+  virtual DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const { return {}; }
 
  protected:
   virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) = 0;

@@ -260,15 +260,13 @@ class DefaultAscendMemoryPoolImpl : public DefaultAscendMemoryPool {
   }
 
   ConstCounter common_mem_blocks_info_statistics_{0};
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override {
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override {
     common_mem_blocks_info_statistics_++;
     return {};
   }
 
   ConstCounter persistent_mem_blocks_info_statistics_{0};
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override {
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override {
     persistent_mem_blocks_info_statistics_++;
     return {};
   }
@@ -498,10 +496,10 @@ TEST_F(TestAscendMemoryPool, test_default_enhanced_ascend_memory_pool_proxy) {
   enhanced_pool->BlockUnitSizeStatistics();
   EXPECT_EQ(pool->block_unit_size_statistics_.Get(), 1);
 
-  enhanced_pool->CommonMemBlocksInfoStatistics();
+  enhanced_pool->CommonMemBlockStatMap();
   EXPECT_EQ(pool->common_mem_blocks_info_statistics_.Get(), 1);
 
-  enhanced_pool->PersistentMemBlocksInfoStatistics();
+  enhanced_pool->PersistentMemBlockStatMap();
   EXPECT_EQ(pool->persistent_mem_blocks_info_statistics_.Get(), 1);
 
   enhanced_pool->ResetMaxMemReserved();

@@ -145,6 +145,8 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
 
   void DumpDynamicMemPoolDebugInfo() override { instance_->DumpDynamicMemPoolDebugInfo(); }
 
+  MemStatAPI MemoryStats() const override { return instance_->MemoryStats(); }
+
   size_t TotalMemStatistics() const override { return instance_->TotalMemStatistics(); }
 
   size_t TotalUsedMemStatistics() const override { return instance_->TotalUsedMemStatistics(); }
@@ -184,6 +186,14 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
   void ResetMaxMemReserved() override { instance_->ResetMaxMemReserved(); }
 
   void ResetMaxMemAllocated() override { instance_->ResetMaxMemAllocated(); }
+
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override {
+    return std::move(instance_->CommonMemBlockStatMap());
+  }
+
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override {
+    return std::move(instance_->PersistentMemBlockStatMap());
+  }
 
   const bool IsEnableEagerFree() const override { return instance_->IsEnableEagerFree(); }
 

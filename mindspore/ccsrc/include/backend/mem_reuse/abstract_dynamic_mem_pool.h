@@ -380,6 +380,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   void DumpDynamicMemPoolDebugInfo() override;
 
   // The statistics information.
+  MemStatAPI MemoryStats() const override;
   size_t TotalMemStatistics() const override;
   size_t TotalUsedMemStatistics() const override;
   size_t TotalUsedByEventMemStatistics() const override;
@@ -397,6 +398,8 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
     const override;
   void ResetMaxMemReserved() override;
   void ResetMaxMemAllocated() override;
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override;
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override;
 
   const bool IsEnableVmm() const override { return enable_vmm_; }
 

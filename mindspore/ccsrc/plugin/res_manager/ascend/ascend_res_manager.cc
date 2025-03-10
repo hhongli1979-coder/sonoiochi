@@ -326,6 +326,11 @@ void AscendResManager::FreePartMemorys(const std::vector<void *> &free_addrs, co
 void AscendResManager::DefragMemory() { AscendMemoryPool::GetInstance().DefragMemory(); }
 
 // Relevant function to manage memory statistics
+MemStatAPI AscendResManager::MemoryStats() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->MemoryStats();
+}
+
 size_t AscendResManager::GetTotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalMemStatistics();
@@ -388,6 +393,16 @@ void AscendResManager::ResetMaxMemoryAllocated() {
   auto memory_pool = mem_manager_->GetMemoryPool();
   MS_EXCEPTION_IF_NULL(memory_pool);
   memory_pool->ResetMaxMemAllocated();
+}
+
+DeviceAddrMapMemBlockStat AscendResManager::CommonMemBlockStatMap() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->CommonMemBlockStatMap();
+}
+
+DeviceAddrMapMemBlockStat AscendResManager::PersistentMemBlockStatMap() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->PersistentMemBlockStatMap();
 }
 
 void AscendResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {

@@ -110,6 +110,7 @@ class GPUDeviceResManager : public DeviceResManager {
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
 
   // Relevant function to manage memory statistics
+  MemStatAPI MemoryStats() const override;
   size_t GetTotalMemStatistics() const override;
   size_t GetTotalUsedMemStatistics() const override;
   size_t GetTotalIdleMemStatistics() const override;
@@ -124,6 +125,8 @@ class GPUDeviceResManager : public DeviceResManager {
   GetPersistentMemBlocksInfoStatistics() const override;
   void ResetMaxMemoryReserved() override;
   void ResetMaxMemoryAllocated() override;
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override;
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override;
 
  private:
   friend class GPUKernelExecutor;

@@ -88,6 +88,7 @@ class RES_EXPORT HalResBase {
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
   // Relevant function to manage memory statistics
+  virtual MemStatAPI MemoryStats() const { return {}; }
   virtual size_t GetTotalMemStatistics() const { return 0; }
   virtual size_t GetTotalUsedMemStatistics() const { return 0; }
   virtual size_t GetTotalIdleMemStatistics() const { return 0; }
@@ -106,6 +107,8 @@ class RES_EXPORT HalResBase {
   }
   virtual void ResetMaxMemoryReserved() {}
   virtual void ResetMaxMemoryAllocated() {}
+  virtual DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const { return {}; }
+  virtual DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const { return {}; }
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {

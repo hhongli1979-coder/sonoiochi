@@ -317,6 +317,10 @@ tensor::TensorPtr GPUResManager::GetSliceByPaddingShapeHandle(const tensor::Base
 }
 
 // Relevant function to manage memory statistics
+MemStatAPI GPUResManager::MemoryStats() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->MemoryStats();
+}
 size_t GPUResManager::GetTotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->GetTotalMemStatistics();
@@ -367,7 +371,14 @@ void GPUResManager::ResetMaxMemoryAllocated() {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   mem_manager_->ResetMaxMemoryAllocated();
 }
-
+DeviceAddrMapMemBlockStat GPUResManager::CommonMemBlockStatMap() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->CommonMemBlockStatMap();
+}
+DeviceAddrMapMemBlockStat GPUResManager::PersistentMemBlockStatMap() const {
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  return mem_manager_->PersistentMemBlockStatMap();
+}
 namespace {
 // Create data in user data for device address.
 void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {

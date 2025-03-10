@@ -1120,6 +1120,71 @@ void AbstractDynamicMemPool::ResetMaxMemAllocated() {
   mem_stat_.temp_peak_size_ = 0;
 }
 
+DeviceAddrMapMemBlockStat AbstractDynamicMemPool::CommonMemBlockStatMap() const {
+  LockGuard lock(lock_);
+  DeviceAddrMapMemBlockStat blocks_stat_map;
+  for (const auto &iter : stream_id_allocators_) {
+    if (!iter.first.first) {
+      const auto &mem_blocks = iter.second->mem_blocks_;
+      for (const auto mem_block : mem_blocks) {
+        blocks_stat_map[mem_block->addr_] = {mem_block->stream_id_, mem_block->size_};
+      }
+    }
+  }
+  return blocks_stat_map;
+}
+
+DeviceAddrMapMemBlockStat AbstractDynamicMemPool::PersistentMemBlockStatMap() const {
+  LockGuard lock(lock_);
+  DeviceAddrMapMemBlockStat blocks_stat_map;
+  for (const auto &iter : stream_id_allocators_) {
+    if (iter.first.first) {
+      const auto &mem_blocks = iter.second->mem_blocks_;
+      for (const auto mem_block : mem_blocks) {
+        blocks_stat_map[mem_block->addr_] = {mem_block->stream_id_, mem_block->size_};
+      }
+    }
+  }
+  return blocks_stat_map;
+}
+
+MemStatAPI AbstractDynamicMemPool::MemoryStats() const {
+  MemStatAPI memory_stats;
+  memory_stats.total_reserved_mem = TotalMemStatistics();
+  memory_stats.total_allocated_mem = TotalUsedMemStatistics();
+  memory_stats.total_idle_mem = TotalIdleMemStatistics();
+  memory_stats.total_eager_free_mem = TotalEagerFreeMemStatistics();
+  memory_stats.max_reserved_mem = MaxMemReservedStatistics();
+  memory_stats.max_allocated_mem = MaxMemAllocatedStatistics();
+  LockGuard lock(lock_);
+  size_t persistent_block_count = 0;
+  size_t common_block_count = 0;
+  DeviceAddrMapMemBlockStat persistent_block_stat_map;
+  DeviceAddrMapMemBlockStat common_block_stat_map;
+  for (const auto &iter : stream_id_allocators_) {
+    if (iter.first.first) {
+      persistent_block_count += iter.second->mem_blocks_.size();
+      const auto &mem_blocks = iter.second->mem_blocks_;
+      for (const auto mem_block : mem_blocks) {
+        persistent_block_stat_map[mem_block->addr_] = {mem_block->stream_id_, mem_block->size_};
+      }
+    } else {
+      common_block_count += iter.second->mem_blocks_.size();
+      const auto &mem_blocks = iter.second->mem_blocks_;
+      for (const auto mem_block : mem_blocks) {
+        common_block_stat_map[mem_block->addr_] = {mem_block->stream_id_, mem_block->size_};
+      }
+    }
+  }
+  memory_stats.persistent_blocks.blocks_count = persistent_block_count;
+  memory_stats.common_blocks.blocks_count = common_block_count;
+  memory_stats.persistent_blocks.blocks_unit_size = persist_unit_size_;
+  memory_stats.common_blocks.blocks_unit_size = common_unit_size_;
+  memory_stats.persistent_blocks.blocks_stat_map = persistent_block_stat_map;
+  memory_stats.common_blocks.blocks_stat_map = common_block_stat_map;
+  return memory_stats;
+}
+
 AbstractEnhancedDynamicMemPool::AbstractEnhancedDynamicMemPool() {}
 
 void AbstractEnhancedDynamicMemPool::ReportMemoryPoolInfo() {

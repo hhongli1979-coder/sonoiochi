@@ -1489,5 +1489,37 @@ void DynamicMemPoolBestFit::ResetMaxMemAllocated() {
   common_mem_->mps_.temp_used_mem_peak_size_ = 0;
   persistent_mem_->mps_.temp_used_mem_peak_size_ = 0;
 }
+DeviceAddrMapMemBlockStat ExtractMemBlockStat(const MemStatusManagerPtr &mem_mng) {
+  DeviceAddrMapMemBlockStat blocks_stat_map;
+  for (auto iter = mem_mng->mem_block_list_.begin(); iter != mem_mng->mem_block_list_.end(); ++iter) {
+    blocks_stat_map[(*iter)->device_addr()] = {(*iter)->stream_id_, (*iter)->size()};
+  }
+  return blocks_stat_map;
+}
+MemPoolBlock ExtractMemPoolBlock(const MemStatusManagerPtr &mem_mng) {
+  MemPoolBlock mem_pool_blocks;
+  mem_pool_blocks.blocks_unit_size = mem_mng->unit_size_;
+  mem_pool_blocks.blocks_count = mem_mng->mem_block_list_.size();
+  mem_pool_blocks.blocks_stat_map = ExtractMemBlockStat(mem_mng);
+  return mem_pool_blocks;
+}
+DeviceAddrMapMemBlockStat DynamicMemPoolBestFit::CommonMemBlockStatMap() const {
+  return ExtractMemBlockStat(common_mem_);
+}
+DeviceAddrMapMemBlockStat DynamicMemPoolBestFit::PersistentMemBlockStatMap() const {
+  return ExtractMemBlockStat(persistent_mem_);
+}
+MemStatAPI DynamicMemPoolBestFit::MemoryStats() const {
+  MemStatAPI memory_stats;
+  memory_stats.total_reserved_mem = TotalMemStatistics();
+  memory_stats.total_allocated_mem = TotalUsedMemStatistics();
+  memory_stats.total_idle_mem = TotalIdleMemStatistics();
+  memory_stats.total_eager_free_mem = TotalEagerFreeMemStatistics();
+  memory_stats.max_reserved_mem = MaxMemReservedStatistics();
+  memory_stats.max_allocated_mem = MaxMemAllocatedStatistics();
+  memory_stats.common_blocks = ExtractMemPoolBlock(common_mem_);
+  memory_stats.persistent_blocks = ExtractMemPoolBlock(persistent_mem_);
+  return memory_stats;
+}
 }  // namespace device
 }  // namespace mindspore

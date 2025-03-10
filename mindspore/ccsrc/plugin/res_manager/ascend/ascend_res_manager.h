@@ -84,6 +84,7 @@ class AscendResManager : public HalResBase {
   size_t GetMaxUsedMemorySize() const override;
 
   // Relevant function to manage memory statistics
+  MemStatAPI MemoryStats() const override;
   size_t GetTotalMemStatistics() const override;
   size_t GetTotalUsedMemStatistics() const override;
   size_t GetTotalIdleMemStatistics() const override;
@@ -98,6 +99,8 @@ class AscendResManager : public HalResBase {
   GetPersistentMemBlocksInfoStatistics() const override;
   void ResetMaxMemoryReserved() override;
   void ResetMaxMemoryAllocated() override;
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override;
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override;
 
   void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override;
   void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) override;
