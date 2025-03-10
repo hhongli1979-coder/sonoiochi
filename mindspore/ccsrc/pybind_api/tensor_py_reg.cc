@@ -409,6 +409,7 @@ static int TensorPython_set_retain_grad(PyObject *self, PyObject *value, void *)
   HANDLE_MS_EXCEPTION_RET_FAIL_END
 }
 
+
 static PyGetSetDef PyTensorPython_getseters[] = {
   {"param_info", (getter)TensorPython_get_paramInfo, (setter)TensorPython_set_paramInfo, "paramInfo of the tensor",
    nullptr},
@@ -970,6 +971,22 @@ static PyObject *TensorPython_is_contiguous(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION_END
 }
 
+static PyObject *TensorPython_is_complex(PyObject *self, PyObject *args) {
+  HANDLE_MS_EXCEPTION
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  bool result = tensor->value.IsComplex();
+  return PyBool_FromLong(result);
+  HANDLE_MS_EXCEPTION_END
+}
+
+static PyObject *TensorPython_is_signed(PyObject *self, PyObject *args) {
+  HANDLE_MS_EXCEPTION
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  bool result = tensor->value.IsSigned();
+  return PyBool_FromLong(result);
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyObject *TensorPython_get_stride(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
@@ -1517,6 +1534,8 @@ static PyMethodDef Tensor_methods[] = {
    "Execute pending tasks in the tensor pipeline."},
   {"is_contiguous", (PyCFunction)TensorPython_is_contiguous, METH_NOARGS,
    "Check if the tensor is contiguous in memory."},
+  {"is_complex", (PyCFunction)TensorPython_is_complex, METH_NOARGS, "Check if the type of tensor is complex."},
+  {"is_signed", (PyCFunction)TensorPython_is_signed, METH_NOARGS, "Check if the type of tensor is signed."},
   {"stride", (PyCFunction)TensorPython_get_stride, METH_NOARGS, "Get the stride of the tensor."},
   {"storage_offset", (PyCFunction)TensorPython_get_storage_offset, METH_NOARGS,
    "Get the storage offset of the tensor."},
