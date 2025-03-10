@@ -823,6 +823,58 @@ int AscendResManager::ResetParams(const std::vector<tensor::TensorPtr> &params) 
   return 0;
 }
 
+int AscendResManager::SyncParams(const std::vector<tensor::TensorPtr> &host_params,
+                                 const std::vector<tensor::TensorPtr> &device_params, bool host_to_device) const {
+  if (host_params.size() != device_params.size()) {
+    MS_LOG(EXCEPTION) << "Size of host parameters(" << host_params.size()
+                      << ") is not equal to size of device parameters(" << device_params.size() << ")";
+  }
+
+  constexpr size_t kDefaultStreamId = 0;
+  auto stream_id = kDefaultStreamId;
+  auto stream_ptr = AscendStreamMng::GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+  MS_LOG(INFO) << "Number of parameters is " << host_params.size();
+
+  for (size_t index = 0; index < device_params.size(); ++index) {
+    auto &device_tensor = device_params[index];
+    if (device_tensor->device_address() == nullptr || device_tensor->device_address()->GetMutablePtr() == nullptr) {
+      MS_LOG(WARNING) << "Device parameter " << index << "/" << device_params.size()
+                      << " size=" << device_tensor->Size() << " tensor device address is nullptr, skip sync.";
+      continue;
+    }
+
+    auto &host_tensor = host_params[index];
+    if (host_tensor->data_c() == nullptr) {
+      MS_LOG(WARNING) << "Host parameter " << index << "/" << host_params.size() << " size=" << host_tensor->Size()
+                      << " host address is nullptr, skip sync.";
+      continue;
+    }
+
+    if (device_tensor->Size() != host_tensor->Size()) {
+      MS_LOG(WARNING) << "Host parameter " << index << "/" << device_params.size() << " size=" << host_tensor->Size()
+                      << " is not equal to corresponding device tensor size=" << device_tensor->Size()
+                      << ", skip sync.";
+      continue;
+    }
+
+    MS_LOG(INFO) << "Parameter " << index << "/" << device_params.size() << " size=" << device_tensor->Size();
+    auto ret = host_to_device ? CALL_ASCEND_API(aclrtMemcpyAsync, device_tensor->device_address()->GetMutablePtr(),
+                                                device_tensor->Size(), host_tensor->data_c(), host_tensor->Size(),
+                                                ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr)
+                              : CALL_ASCEND_API(aclrtMemcpyAsync, host_tensor->data_c(), host_tensor->Size(),
+                                                device_tensor->device_address()->GetMutablePtr(), device_tensor->Size(),
+                                                ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Call aclrtMemcpyAsync failed with return value " << ret << ".";
+      return ret;
+    }
+  }
+  (void)SyncStream(stream_id);
+
+  return 0;
+}
+
 tensor::BaseTensorPtr AscendResManager::GetSliceByTensorListIndexHandle(
   const std::vector<tensor::BaseTensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
   const std::vector<size_t> &after_padding_size, size_t start, size_t end) {

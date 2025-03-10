@@ -423,6 +423,12 @@ int AscendDeviceResManager::ResetParams(const std::vector<tensor::TensorPtr> &pa
   return ascend_res_manager_->ResetParams(params);
 }
 
+int AscendDeviceResManager::SyncParams(const std::vector<tensor::TensorPtr> &host_params,
+                                       const std::vector<tensor::TensorPtr> &device_params, bool host_to_device) const {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->SyncParams(host_params, device_params, host_to_device);
+}
+
 int AscendDeviceResManager::CleanTdtChannel() const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
