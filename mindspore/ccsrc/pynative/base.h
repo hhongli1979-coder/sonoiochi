@@ -176,10 +176,8 @@ using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 struct PyboostOpRunInfo {
   std::vector<Signature> signatures{};
   std::vector<ops::OP_DTYPE> source_type{};
-  std::vector<ValuePtr> input_value{};
 
   PrimitivePtr op_prim{nullptr};
-  ValuePtr out_value{nullptr};
   TypePtr mix_precision_type{nullptr};
   ValueSimpleInfoPtr output_value_simple_info{nullptr};
   stub::StubNodePtr stub_output{nullptr};

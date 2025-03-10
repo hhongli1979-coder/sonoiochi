@@ -57,11 +57,8 @@ auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim, args);
           // Do auto grad
           if (op_run_info->requires_grad) {
             // Refresh op prim, otherwish the size of inputs will be incorrect.
-            op_run_info->op_prim = op_prim;
-            op_run_info->input_value = {${grad_args}};
-            op_run_info->out_value = real_output;
-            auto op_grad_info = std::make_shared<OpGradInfo>(op_run_info->operator_type, op_run_info->op_prim,
-                                                             op_run_info->input_value, op_run_info->out_value);
+            auto op_grad_info = std::make_shared<OpGradInfo>(op_run_info->operator_type, op_prim,
+                                                             std::vector<ValuePtr>({${grad_args}}), real_output);
             op_grad_info->output_value_simple_info = op_run_info->output_value_simple_info;
             PyNativeAlgo::PyBoost::DoGrad(op, op_grad_info, op_run_info->async_status);
           }

@@ -74,11 +74,8 @@ py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const 
           : 0);
       // Do auto grad
       if (op_run_info->requires_grad) {
-        op_run_info->op_prim = op->primitive();
-        op_run_info->input_value = {cast_tensors_tensor_list};
-        op_run_info->out_value = real_out;
-        auto op_grad_info = std::make_shared<OpGradInfo>(op_run_info->operator_type, op_run_info->op_prim,
-                                                         op_run_info->input_value, op_run_info->out_value);
+        auto op_grad_info = std::make_shared<OpGradInfo>(op_run_info->operator_type, op->primitive(),
+                                                         std::vector<ValuePtr>({cast_tensors_tensor_list}), real_out);
         PyNativeAlgo::AutoGradUtil::SetInferOutputToGrad(op_grad_info, op);
         op_run_info->output_value_simple_info = op_grad_info->output_value_simple_info;
         PyNativeAlgo::PyBoost::DoGrad(op, op_grad_info, op_run_info->async_status);
