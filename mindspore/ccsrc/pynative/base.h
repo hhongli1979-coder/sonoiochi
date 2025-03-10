@@ -174,7 +174,6 @@ struct FrontendOpRunInfo {
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 
 struct PyboostOpRunInfo {
-  std::vector<Signature> signatures{};
   std::vector<ops::OP_DTYPE> source_type{};
 
   PrimitivePtr op_prim{nullptr};

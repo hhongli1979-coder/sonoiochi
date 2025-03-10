@@ -23,6 +23,7 @@
 #include <tuple>
 #include <map>
 #include <utility>
+#include "ops/op_def.h"
 #include "pynative/forward/cast_base.h"
 #include "frontend/operator/composite/do_signature.h"
 #include "include/common/utils/convert_utils.h"
@@ -144,63 +145,65 @@ class PyBoostCastOperation : public CastBaseOperation {
 
   // Implicit transform
   template <size_t N, typename... InputArgs>
-  auto DoImplicitCast(const PyboostOpRunInfoPtr &op_run_info, const std::vector<std::vector<size_t>> &same_type_table,
+  auto DoImplicitCast(const PyboostOpRunInfoPtr &op_run_info, const std::string &op_name,
+                      const std::vector<std::vector<size_t>> &same_type_table,
                       const std::tuple<InputArgs...> &input_args) {
     MS_EXCEPTION_IF_NULL(op_run_info);
     MS_LOG(DEBUG) << "Get signature " << same_type_table;
-    const auto &it = implicit_cast_map_.find(op_run_info->op_name);
+    const auto &it = implicit_cast_map_.find(op_name);
+    const auto &op_def = ops::GetOpDef(op_name);
     if (it == implicit_cast_map_.end()) {
       std::vector<SignatureEnumDType> dtypes;
       // Get current inputs signatures
-      bool has_dtype_sig = GetSignatureType(op_run_info->signatures, &dtypes);
+      bool has_dtype_sig = GetSignatureType(op_def->signatures_, &dtypes);
       if (dtypes.size() > op_run_info->input_size) {
         MS_LOG(EXCEPTION) << "Signature dtypes size[" << dtypes << "] is greater than input_args_size["
                           << op_run_info->input_size << "].";
       }
       if (!has_dtype_sig) {
         PrimSignature sig_value{has_dtype_sig, {}};
-        implicit_cast_map_[op_run_info->op_name] = sig_value;
-        MS_LOG(DEBUG) << "Op " << op_run_info->op_name << " has no signature";
+        implicit_cast_map_[op_name] = sig_value;
+        MS_LOG(DEBUG) << "Op " << op_name << " has no signature";
         return input_args;
       }
       PrimSignature sig_value{has_dtype_sig, dtypes};
-      implicit_cast_map_[op_run_info->op_name] = sig_value;
+      implicit_cast_map_[op_name] = sig_value;
 
       auto [args_type_id, args_has_tensor] =
         GetTypeInfo(op_run_info, input_args, std::make_index_sequence<sizeof...(InputArgs)>{});
       auto dst_type = GetSignatureTypeMap(dtypes, args_type_id, args_has_tensor);
-      return SetImplicitCast(op_run_info, dst_type, dtypes, input_args,
+      return SetImplicitCast(op_run_info, op_def->signatures_, dst_type, dtypes, input_args,
                              std::make_index_sequence<sizeof...(InputArgs)>{});
     } else {
       if (!it->second.has_dtype_sig) {
-        MS_LOG(DEBUG) << op_run_info->op_name << " have no dtype sig";
+        MS_LOG(DEBUG) << op_name << " have no dtype sig";
         return input_args;
       }
-      MS_LOG(DEBUG) << "Do signature for " << op_run_info->op_name << " with cache";
+      MS_LOG(DEBUG) << "Do signature for " << op_name << " with cache";
       auto [args_type_id, args_has_tensor] =
         GetTypeInfo(op_run_info, input_args, std::make_index_sequence<sizeof...(InputArgs)>{});
       auto dst_type = GetSignatureTypeMap(it->second.dtypes, args_type_id, args_has_tensor);
-      return SetImplicitCast(op_run_info, dst_type, it->second.dtypes, input_args,
+      return SetImplicitCast(op_run_info, op_def->signatures_, dst_type, it->second.dtypes, input_args,
                              std::make_index_sequence<sizeof...(InputArgs)>{});
     }
   }
 
  private:
   template <typename TupleInput, size_t... N>
-  auto SetImplicitCast(const PyboostOpRunInfoPtr &op_run_info,
+  auto SetImplicitCast(const PyboostOpRunInfoPtr &op_run_info, const std::vector<Signature> &signatures,
                        const std::map<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, const TupleInput &input_args,
                        std::index_sequence<N...>) const {
     MS_EXCEPTION_IF_NULL(op_run_info);
-    return std::make_tuple(DoSignatureCast(op_run_info, dst_type, dtypes, N, std::get<N>(input_args))...);
+    return std::make_tuple(
+      DoSignatureCast(op_run_info, signatures[N], dst_type, dtypes, N, std::get<N>(input_args))...);
   }
 
   template <typename Item>
-  Item DoSignatureCast(const PyboostOpRunInfoPtr &op_run_info,
+  Item DoSignatureCast(const PyboostOpRunInfoPtr &op_run_info, const Signature &signature,
                        const std::map<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, size_t index, const Item &t) const {
     // No need to implicit cast if no dtype.
-    const auto &signature = op_run_info->signatures;
     if (dtypes.empty() || index >= dtypes.size() || dtypes[index] == SignatureEnumDType::kDTypeEmptyDefaultValue) {
       MS_LOG(DEBUG) << "Get kDTypeEmptyDefaultValue, or index " << index << " larger than dtype size " << dtypes.size();
       return t;
@@ -222,9 +225,9 @@ class PyBoostCastOperation : public CastBaseOperation {
     if (arg_type_id != kTypeUnknown) {
       is_same_type = (arg_type_id == it->second.first);
     }
-    if (signature[index].rw == SignatureEnumRW::kRWWrite && arg_type_id != kTypeUnknown && !is_same_type) {
-      MS_EXCEPTION(TypeError) << prim::ErrorMessageForConvertRefDtype(
-        op_run_info->op_prim, TypeIdToString(arg_type_id), TypeIdToString(it->second.first), index);
+    if (signature.rw == SignatureEnumRW::kRWWrite && arg_type_id != kTypeUnknown && !is_same_type) {
+      MS_EXCEPTION(TypeError) << prim::ErrorMessageForConvertRefDtype(op_run_info->op_prim, TypeIdToString(arg_type_id),
+                                                                      TypeIdToString(it->second.first), index);
     }
     if (is_same_type) {
       MS_LOG(DEBUG) << "Get same dtype";
@@ -234,7 +237,7 @@ class PyBoostCastOperation : public CastBaseOperation {
     if (IsValueTypeInvalid(t)) {
       std::string type_str = t->type() == nullptr ? "None, value is \"" + t->ToString() + "\"" : t->type()->ToString();
       MS_EXCEPTION(TypeError) << "For '" << op_run_info->op_prim->name() << "', the " << (index + 1) << "th input "
-                              << signature[index].name << " can not be implicitly converted. "
+                              << signature.name << " can not be implicitly converted. "
                               << "Its type is " << type_str << ". Only support Tensor or Scalar.";
     }
     MS_LOG(DEBUG) << "Implicit cast for " << op_run_info->op_name << " " << index << "th input, from type "
@@ -245,14 +248,14 @@ class PyBoostCastOperation : public CastBaseOperation {
   }
 
   template <typename Item>
-  std::optional<Item> DoSignatureCast(const PyboostOpRunInfoPtr &op_run_info,
+  std::optional<Item> DoSignatureCast(const PyboostOpRunInfoPtr &op_run_info, const Signature &signature,
                                       const std::map<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                                       const std::vector<SignatureEnumDType> &dtypes, size_t index,
                                       const std::optional<Item> &t) const {
     if (!t.has_value()) {
       return std::nullopt;
     }
-    return std::make_optional(DoSignatureCast(op_run_info, dst_type, dtypes, index, t.value()));
+    return std::make_optional(DoSignatureCast(op_run_info, signature, dst_type, dtypes, index, t.value()));
   }
 
   template <class Item>

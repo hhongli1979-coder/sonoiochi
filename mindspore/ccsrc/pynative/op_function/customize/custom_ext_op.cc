@@ -32,7 +32,6 @@ py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const 
 #ifndef ENABLE_TEST
   MS_LOG(DEBUG) << "Run Pyboost_CustomExt start";
   auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim, args);
-  op_run_info->signatures = ops::gCustomExt.signatures_;
   static Converter converter(&ops::gCustomExt);
   converter.Parse(args);
   auto tensors = converter.ToTensorList<py::tuple>(args, kIndex0);
@@ -57,8 +56,8 @@ py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const 
 
       // Do mixed precision and implicit cast
       static const std::vector<std::vector<size_t>> same_type_table{};
-      auto [cast_tensors_tensor_list] =
-        PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<0>(op_run_info, same_type_table, tensors_tensor_list);
+      auto [cast_tensors_tensor_list] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<0>(
+        op_run_info, "CustomExt", same_type_table, tensors_tensor_list);
 
       // Create op
       auto op = CREATE_PYBOOST_OP(CustomExt, op_run_info->device_target);

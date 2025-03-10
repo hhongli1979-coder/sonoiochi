@@ -1,7 +1,6 @@
 py::object ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_DTYPE>& source_type, ${input_args}) {
   MS_LOG(DEBUG) << "Run ${func_name} start";
-auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim, args);
-  op_run_info->signatures = ops::${op_def_name}.signatures_;
+  auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim, args);
   std::string target;
   const auto &group_str = GetValue<std::string>(group);
   if (group_str.compare(0, 4, "mccl") == 0) {
@@ -41,7 +40,7 @@ auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim, args);
 
           // Do mixed precision and implicit cast
           static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
-          auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
+          auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, "${class_name}", same_type_table, ${call_args});
 
           // Run op
           (void)op->Call(${cast_args});
