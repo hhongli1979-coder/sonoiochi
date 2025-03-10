@@ -402,14 +402,19 @@ PyObject *RootTrace::RetrieveDeref(PTraceContext context) {
   int index = context->f_code_.FastLocalIndex(PyCodeWrapper::kCoFastCell, idx_);
   MS_EXCEPTION_IF_CHECK_FAIL(index >= 0, "Error trace");
   PyObject *cell = context->frame_.FastLocal()[index];
+
+#if IS_PYTHON_3_11_PLUS
   if (cell == nullptr) {
-    return nullptr;
-  }
-  if (PyCell_Check(cell)) {
-    ret = PyCell_GET(cell);
+    py::tuple free_vars = context->frame_.FreeVars();
+    size_t size = free_vars.size();
+    size_t off_end = context->f_code_.FastLocalSize() - index;
+    ret = size < off_end ? nullptr : PyCell_GET(PyTuple_GET_ITEM(free_vars.ptr(), size - off_end));
   } else {
     ret = cell;
   }
+#else
+  ret = PyCell_GET(cell);
+#endif
   Py_XINCREF(ret);
   return ret;
 }
@@ -419,11 +424,21 @@ PyObject *RootTrace::RetrieveClosure(PTraceContext context) {
   int index = context->f_code_.FastLocalIndex(PyCodeWrapper::kCoFastCell, idx_);
   MS_EXCEPTION_IF_CHECK_FAIL(index >= 0, "Error trace");
   PyObject *cell = context->frame_.FastLocal()[index];
-  if (cell == nullptr || !PyCell_Check(cell)) {
-    ret = PyCell_New(ret);
+
+#if IS_PYTHON_3_11_PLUS
+  if (cell == nullptr) {
+    py::tuple free_vars = context->frame_.FreeVars();
+    size_t size = free_vars.size();
+    size_t off_end = context->f_code_.FastLocalSize() - index;
+    ret = size < off_end ? PyCell_New(nullptr) : Py_NewRef(PyTuple_GET_ITEM(free_vars.ptr(), size - off_end));
   } else {
-    ret = Py_NewRef(ret);
+    ret = PyCell_New(cell);
   }
+#else
+  ret = cell;
+  Py_XINCREF(ret);
+#endif
+
   return ret;
 }
 
@@ -1128,7 +1143,7 @@ static PyObject *DoCall(const std::vector<PyObject *> &params, int op, const std
 
   size_t nargs = (params.size() - 1);
   size_t kw_cnt;
-  if (op == CALL_FUNCTION) {
+  if (Opcode(op).IsCallFunc()) {
     return PyObject_Vectorcall(params[0], params.data() + 1, nargs, NULL);
   } else if (op == CALL_FUNCTION_KW) {
     kw_cnt = PyTuple_GET_SIZE(params.back());
@@ -1483,26 +1498,24 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
     }}},
   {INPLACE_XOR,
    {ByteCodeTest(INPLACE_XOR),
-    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
-                                                                   * {
-                                                                     if (ByteCodeCheck(INPLACE_XOR, opargs, objs)) {
-                                                                       return PyNumber_InPlaceXor(objs[0], objs[1]);
-                                                                     } else {
-                                                                       Py_INCREF(objs[0]);
-                                                                       return objs[0];
-                                                                     }
-                                                                   }}},
+    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject * {
+      if (ByteCodeCheck(INPLACE_XOR, opargs, objs)) {
+        return PyNumber_InPlaceXor(objs[0], objs[1]);
+      } else {
+        Py_INCREF(objs[0]);
+        return objs[0];
+      }
+    }}},
   {INPLACE_OR,
    {ByteCodeTest(INPLACE_OR),
-    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
-                                                                   * {
-                                                                     if (ByteCodeCheck(INPLACE_OR, opargs, objs)) {
-                                                                       return PyNumber_InPlaceOr(objs[0], objs[1]);
-                                                                     } else {
-                                                                       Py_INCREF(objs[0]);
-                                                                       return objs[0];
-                                                                     }
-                                                                   }}},
+    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject * {
+      if (ByteCodeCheck(INPLACE_OR, opargs, objs)) {
+        return PyNumber_InPlaceOr(objs[0], objs[1]);
+      } else {
+        Py_INCREF(objs[0]);
+        return objs[0];
+      }
+    }}},
   {RETURN_VALUE, {ByteCodeUnsupported, nullptr}},
   {IMPORT_STAR, {ByteCodeUnsupported, nullptr}},
   {SETUP_ANNOTATIONS, {ByteCodeUnsupported, nullptr}},
@@ -1593,6 +1606,7 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
   {DELETE_FAST, {ByteCodeUnsupported, nullptr}},
   {RAISE_VARARGS, {ByteCodeUnsupported, nullptr}},
   {CALL_FUNCTION, {ByteCodeSupported, nullptr}},
+  {CALL, {ByteCodeSupported, nullptr}},
   {MAKE_FUNCTION, {ByteCodeUnsupported, nullptr}},
   {BUILD_SLICE,
    {ByteCodeSupported,
@@ -1817,7 +1831,7 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
 OpTrace::OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std::string name)
     : Trace(obj, nullptr), opcode_(opcode), opargs_(opargs), params_(params), name_(name), is_fold_(false) {
   curType_ = TraceType::Operation;
-  if (opcode_ == CALL_FUNCTION || opcode_ == CALL_FUNCTION_EX || opcode_ == CALL_FUNCTION_KW || opcode_ == LOAD_ATTR) {
+  if (Opcode(opcode_).IsCall() || opcode_ == LOAD_ATTR) {
     opargs_ = -1;
   }
   if (!std::any_of(params.begin(), params.end(), [](const TracePtr &item) { return !item->IsConst(); })) {
@@ -1887,7 +1901,7 @@ PyObject *OpTrace::Retrieve(PTraceContext context, bool perf) {
   } else if (opcode_ == LOAD_ATTR) {
     MS_EXCEPTION_IF_CHECK_FAIL(name_.size(), "check trace");
     ret = PyObject_GetAttrString(params[0], name_.c_str());
-  } else if (opcode_ == CALL_FUNCTION || opcode_ == CALL_FUNCTION_EX || opcode_ == CALL_FUNCTION_KW) {
+  } else if (Opcode(opcode_).IsCall()) {
     ret = DoCall(params, opcode_, name_);
   }
   for (auto p : params) {
@@ -1980,7 +1994,7 @@ TracePtr OpTrace::RemoveCastDuplicatePatternPass() {
   TracePtr next_op;
   TracePtr this_op;
   TracePtr ret_op;
-  if (opcode_ != CALL_FUNCTION || !IsCastFunc(name_) ||
+  if (!Opcode(opcode_).IsCallFunc() || !IsCastFunc(name_) ||
       (cast_op = CastTrace<OpTrace>(GetParam(kParamIndexTwo))) == nullptr || !IsCastFunc(cast_op->GetName()) ||
       (next_op = cast_op->GetParam(kParamIndexTwo)) == nullptr) {
     return nullptr;
@@ -2004,10 +2018,10 @@ TracePtr OpTrace::RemovePrimOutIsTensorPass() {
   RootTracePtr global_op;
   OpTracePtr call_op;
   TracePtr param_op;
-  if (opcode_ != CALL_FUNCTION || !(name_ == kIsInstance) ||
+  if (!Opcode(opcode_).IsCallFunc() || !(name_ == kIsInstance) ||
       (global_op = CastTrace<RootTrace>(GetParam(kParamIndexThree))) == nullptr ||
       global_op->GetTraceType() != TraceType::Global ||
-      (call_op = CastOpTrace(GetParam(kParamIndexTwo), CALL_FUNCTION)) == nullptr ||
+      (call_op = CastOpTrace(GetParam(kParamIndexTwo), IS_PYTHON_3_11_PLUS ? CALL : CALL_FUNCTION)) == nullptr ||
       (param_op = call_op->GetParam(kParamIndexOne)) == nullptr) {
     return nullptr;
   }
@@ -2031,7 +2045,7 @@ TracePtr OpTrace::RemovePrimOutIsTensorPass() {
 
 TracePtr OpTrace::RemoveCastPass() {
   TracePtr next_op;
-  if (opcode_ == CALL_FUNCTION && name_ == kCastToMSTensor && (next_op = GetParam(kParamIndexTwo)) != nullptr) {
+  if (Opcode(opcode_).IsCallFunc() && name_ == kCastToMSTensor && (next_op = GetParam(kParamIndexTwo)) != nullptr) {
     auto new_ret = next_op->Optimize();
     if (new_ret != nullptr) {
       return new_ret;
@@ -2085,7 +2099,7 @@ void OpTrace::JudgeDTypeChangePass() {
     return;
   }
   for (size_t i = 0; i < kParamCountTwo; ++i) {
-    OpTracePtr trace = CastOpTrace(GetParam(i), CALL_FUNCTION);
+    OpTracePtr trace = CastOpTrace(GetParam(i), IS_PYTHON_3_11_PLUS ? CALL : CALL_FUNCTION);
     ConstTracePtr const_op = trace ? CastConstTrace(trace->GetParam(kParamIndexOne)) : nullptr;
     PyObject *const_param = const_op ? const_op->GetObject() : nullptr;
     if (trace != nullptr && const_op != nullptr && const_param != nullptr &&
@@ -2115,7 +2129,7 @@ void OpTrace::JudgeDTypeScopePass() {
 }
 
 void OpTrace::JudgeDTypeTensorAttrPass() {
-  if (opcode_ != CALL_FUNCTION) {
+  if (!Opcode(opcode_).IsCallFunc()) {
     return;
   }
   RootTracePtr global_op;
@@ -2262,7 +2276,7 @@ void OpTrace::JudgeSubScrRandPass() {
   if (opcode_ != BINARY_SUBTRACT || params_.size() < kParamCountTwo) {
     return;
   }
-  auto call_op = CastOpTrace(params_[kParamIndexOne], CALL_FUNCTION);
+  auto call_op = CastOpTrace(params_[kParamIndexOne], IS_PYTHON_3_11_PLUS ? CALL : CALL_FUNCTION);
   ConstTracePtr prim;
   if (call_op != nullptr && call_op->params_.size() > kParamCountOne) {
     if ((prim = CastConstTrace(call_op->params_[kParamIndexOne])) != nullptr) {
@@ -2306,7 +2320,7 @@ static bool CheckRelaxGuardFunc(const py::object &callable) {
 }
 
 void OpTrace::JudgeRelaxGuardFuncPass() {
-  if (opcode_ != CALL_FUNCTION || params_.size() < kParamCountOne) {
+  if (!Opcode(opcode_).IsCallFunc() || params_.size() < kParamCountOne) {
     return;
   }
   if (CheckRelaxGuardFunc(py::cast<py::object>(params_[0]->GetObject()))) {
@@ -2322,7 +2336,7 @@ void OpTrace::CheckSpecialize() {
       break;
     }
   }
-  if (opcode_ == CALL_FUNCTION) {
+  if (Opcode(opcode_).IsCallFunc()) {
     if ((name_ == kShape_Name || name_ == kCastToAdapterTensor || name_ == kCastToMSTensor) &&
         !any_params_specialized) {
       is_specialized_ = true;
@@ -2663,9 +2677,8 @@ void UnsupportedTrace::Detach() {
 
 bool UnsupportedTrace::Support(TraceType tt) { return tt == TraceType::Unsupported; }
 
-PyObject *GetObjectFromTrace(const EvalFrameObject *frame, TracePtr trace, std::map<size_t, PyObject *> *cache,
-                             bool perf) {
-  PyFrameWrapper w(const_cast<EvalFrameObject *>(frame));
+PyObject *GetObjectFromTrace(PyFrameWrapper frame, TracePtr trace, std::map<size_t, PyObject *> *cache, bool perf) {
+  PyFrameWrapper w = frame;
   TraceContext context = {w, w.GetCode(), w.Globals(), w.Builtins(), w.Locals(), cache};
   if (trace != nullptr) {
     return trace->Retrieve(&context, perf);
