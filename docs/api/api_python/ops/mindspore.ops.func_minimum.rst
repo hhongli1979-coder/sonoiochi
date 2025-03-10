@@ -6,11 +6,11 @@ mindspore.ops.minimum
     逐元素计算两个输入Tensor中的最小值。
 
     .. note::
-        - 输入 `input` 和 `other` 遵循隐式类型转换规则，使数据类型保持一致。
-        - 当输入是两个Tensor时，它们的数据类型不能同时是bool。
-        - 当输入是一个Tensor和一个Scalar时，Scalar只能是一个常数。
-        - 支持广播。
-        - 如果一个元素和NaN比较，则返回NaN。
+        - 输入 `input` 和 `other` 遵循隐式类型转换规则，以保持数据类型一致。
+        - 当输入为两个Tensor时，它们的数据类型不能同时为bool类型。
+        - 当输入为一个Tensor和一个Scalar时，Scalar必须是常数。
+        - 支持广播操作。
+        - 如果一个元素与NaN进行比较，则返回NaN。
 
     .. math::
         output_i = \min(input_i, other_i)

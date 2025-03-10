@@ -4,7 +4,7 @@ mindspore.ops.igammac
 .. py:function:: mindspore.ops.igammac(input, other)
 
     计算正则化的上层不完全伽马函数。
-    如果我们将 `input` 比作 `a` ， `other` 比作 `x` ，则正规化的上层不完全伽马函数可以表示成：
+    如果我们将 `input` 比作 `a` ， `other` 比作 `x` ，则正则化的上层不完全伽马函数可以表示成：
 
     .. math::
         Q(a, x) = Gamma(a, x) / Gamma(a) = 1 - P(a, x)
@@ -16,7 +16,7 @@ mindspore.ops.igammac
 
     为上层不完全伽马函数。
 
-    :math:`P(a, x)` 则为正规化的下层完全伽马函数。   
+    :math:`P(a, x)` 则为正则化的下层完全伽马函数。   
  
     .. warning::
         这是一个实验性API，后续可能修改或删除。
