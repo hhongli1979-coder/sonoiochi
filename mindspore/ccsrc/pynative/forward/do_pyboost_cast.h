@@ -77,6 +77,61 @@ class PyBoostCastOperation : public CastBaseOperation {
     return t;
   }
 
+  void GetTypeIdInfo(const ops::OP_DTYPE &op_type, std::vector<TypeId> *args_type_id,
+                     std::vector<bool> *args_has_tensor, size_t i, const tensor::BaseTensorPtr &v) {
+    MS_EXCEPTION_IF_NULL(v);
+    MS_LOG(DEBUG) << "Get type info of " << v->ToString();
+    args_type_id->push_back(v->data_type());
+    // Indicate have do type cast
+    if (op_type == ops::OP_DTYPE::DT_BEGIN) {
+      args_has_tensor->push_back(true);
+    } else {
+      args_has_tensor->push_back(false);
+    }
+  }
+
+  void GetTypeIdInfo(const ops::OP_DTYPE &op_type, std::vector<TypeId> *args_type_id,
+                     std::vector<bool> *args_has_tensor, size_t i, const ScalarPtr &v) {
+    MS_EXCEPTION_IF_NULL(v);
+    MS_LOG(DEBUG) << "Get type info of " << v->ToString();
+    args_type_id->push_back(v->type()->type_id());
+    args_has_tensor->push_back(false);
+  }
+
+  void GetTypeIdInfo(const ops::OP_DTYPE &op_type, std::vector<TypeId> *args_type_id,
+                     std::vector<bool> *args_has_tensor, size_t i, const ValueSequencePtr &v) {
+    MS_EXCEPTION_IF_NULL(v);
+    MS_LOG(DEBUG) << "Get type info of " << v->ToString();
+    const auto &elements = v->value();
+    bool has_tensor = false;
+    // Not support tuple(tuple<Tensor>) yet.
+    for (const auto &element : elements) {
+      MS_EXCEPTION_IF_NULL(element);
+      MS_LOG(DEBUG) << "Get tuple element " << element->ToString();
+      if (element->template isa<tensor::BaseTensor>()) {
+        args_type_id->push_back(element->template cast<tensor::BaseTensorPtr>()->data_type());
+        // No tuple[int] to tuple[Tensor] type_cast yet.
+        args_has_tensor->push_back(true);
+        has_tensor = true;
+      }
+    }
+    // For tuple<scalar>
+    if (!has_tensor) {
+      args_type_id->push_back(kTypeUnknown);
+      args_has_tensor->push_back(false);
+    }
+  }
+
+  template <typename Item>
+  void GetTypeIdInfo(const ops::OP_DTYPE &op_type, std::vector<TypeId> *args_type_id,
+                     std::vector<bool> *args_has_tensor, size_t i, const Item &v) {
+    MS_EXCEPTION_IF_NULL(v);
+    MS_LOG(DEBUG) << "Get type info of " << v->ToString();
+    MS_LOG(DEBUG) << "Get value " << v->ToString();
+    args_type_id->push_back(kTypeUnknown);
+    args_has_tensor->push_back(false);
+  }
+
   template <typename Item>
   void GetTypeIdInfo(const PyboostOpRunInfoPtr &op_run_info, std::vector<TypeId> *args_type_id,
                      std::vector<bool> *args_has_tensor, size_t i, const Item &v) {
@@ -139,7 +194,7 @@ class PyBoostCastOperation : public CastBaseOperation {
 
     args_type_id.reserve(op_run_info->input_size);
     args_has_tensor.reserve(op_run_info->input_size);
-    (GetTypeIdInfo(op_run_info, &args_type_id, &args_has_tensor, Index, std::get<Index>(tuple_input)), ...);
+    (GetTypeIdInfo(op_run_info->source_type[Index], &args_type_id, &args_has_tensor, Index, std::get<Index>(tuple_input)), ...);
     return {args_type_id, args_has_tensor};
   }
 
