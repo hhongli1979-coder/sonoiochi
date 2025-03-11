@@ -57,8 +57,8 @@ class OPS_API AllToAllVGroupedMatmulFuncImpl : public OpFuncImpl {
     size_t world_size = 6;
     size_t send_counts = 7;
     size_t recv_counts = 8;
-    size_t transpose_gmm_x = 9;
-    size_t transpose_gmm_weight = 10;
+    size_t transpose_gmm_weight = 9;
+    size_t transpose_mm_weight = 10;
   } idxes_;
 };
 }  // namespace ops

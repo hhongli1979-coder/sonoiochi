@@ -16,53 +16,51 @@
 #include "kernel/ascend/opapi/aclnn/all_to_all_v_grouped_matmul_aclnn_kernel.h"
 #include <string>
 #include "include/common/utils/utils.h"
-#include "plugin/device/ascend/acl_ir/op_api_util.h"
+#include "kernel/ascend/acl_ir/op_api_util.h"
 namespace mindspore {
 namespace kernel {
 namespace {
 constexpr size_t kInputGMMXIdx = 0;
 constexpr size_t kInputGMMWeightIdx = 1;
-constexpr size_t kInputExpertTokenNum = 2;
+constexpr size_t kInputExpertTokenNumIdx = 2;
 constexpr size_t kInputMMXIdx = 3;
 constexpr size_t kInputMMWeightIdx = 4;
-
-// offset idx
-constexpr size_t kInputOffsetTransMMWeight = 1;
-constexpr size_t kInputOffsetTransGMMWeight = 2;
-constexpr size_t kInputOffsetRecvCounts = 3;
-constexpr size_t kInputOffsetSendCounts = 4;
-constexpr size_t kInputOffsetWorldSize = 5;
-constexpr size_t kInputOffsetGroup = 6;
+constexpr size_t kInputGroupIdx = 5;
+constexpr size_t kInputWorldSizeIdx = 6;
+constexpr size_t kInputSendCountsIdx = 7;
+constexpr size_t kInputRecvCountsIdx = 8;
+constexpr size_t kInputTransMMWeightIdx = 9;
+constexpr size_t kInputTransGMMWeightIdx = 10;
 }  // namespace
 
 void AllToAllVGroupedMatmulAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                     const std::vector<KernelTensor *> &outputs) {
-  auto group_tensor = inputs.at(inputs.size() - kInputOffsetGroup);
+  auto group_tensor = inputs.at(kInputGroupIdx);
   MS_EXCEPTION_IF_NULL(group_tensor);
   auto group = group_tensor->GetValueWithCheck<std::string>();
   group_ = mindspore::device::ascend::OpApiUtil::GetCommName(group);
 
-  auto world_size_tensor = inputs.at(inputs.size() - kInputOffsetWorldSize);
+  auto world_size_tensor = inputs.at(kInputWorldSizeIdx);
   MS_EXCEPTION_IF_NULL(world_size_tensor);
   world_size_ = world_size_tensor->GetValueWithCheck<int64_t>();
 
-  auto send_counts_tensor = inputs.at(inputs.size() - kInputOffsetSendCounts);
+  auto send_counts_tensor = inputs.at(kInputSendCountsIdx);
   MS_EXCEPTION_IF_NULL(send_counts_tensor);
   send_counts_ = send_counts_tensor->GetValueWithCheck<std::vector<int64_t>>();
 
-  auto recv_counts_tensor = inputs.at(inputs.size() - kInputOffsetRecvCounts);
+  auto recv_counts_tensor = inputs.at(kInputRecvCountsIdx);
   MS_EXCEPTION_IF_NULL(recv_counts_tensor);
   recv_counts_ = recv_counts_tensor->GetValueWithCheck<std::vector<int64_t>>();
 
-  auto transpose_gmm_weight_tensor = inputs.at(inputs.size() - kInputOffsetTransGMMWeight);
+  auto transpose_gmm_weight_tensor = inputs.at(kInputTransGMMWeightIdx);
   MS_EXCEPTION_IF_NULL(transpose_gmm_weight_tensor);
   trans_gmm_weight_ = transpose_gmm_weight_tensor->GetValueWithCheck<bool>();
 
-  auto transpose_mm_weight_tensor = inputs.at(inputs.size() - kInputOffsetTransMMWeight);
+  auto transpose_mm_weight_tensor = inputs.at(kInputTransMMWeightIdx);
   MS_EXCEPTION_IF_NULL(transpose_mm_weight_tensor);
   trans_mm_weight_ = transpose_mm_weight_tensor->GetValueWithCheck<bool>();
 
-  GetWorkspaceForResize(inputs[kInputGMMXIdx], inputs[kInputGMMWeightIdx], inputs[kInputExpertTokenNum],
+  GetWorkspaceForResize(inputs[kInputGMMXIdx], inputs[kInputGMMWeightIdx], inputs[kInputExpertTokenNumIdx],
                         inputs[kInputMMXIdx], inputs[kInputMMWeightIdx], group_, world_size_, send_counts_,
                         recv_counts_, trans_gmm_weight_, trans_mm_weight_, outputs);
 }
@@ -71,7 +69,7 @@ bool AllToAllVGroupedMatmulAscend::Launch(const std::vector<KernelTensor *> &inp
                                           const std::vector<KernelTensor *> &workspace,
                                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  RunOp(stream_ptr, workspace, inputs[kInputGMMXIdx], inputs[kInputGMMWeightIdx], inputs[kInputExpertTokenNum],
+  RunOp(stream_ptr, workspace, inputs[kInputGMMXIdx], inputs[kInputGMMWeightIdx], inputs[kInputExpertTokenNumIdx],
         inputs[kInputMMXIdx], inputs[kInputMMWeightIdx], group_, world_size_, send_counts_, recv_counts_,
         trans_gmm_weight_, trans_mm_weight_, outputs);
   return true;
