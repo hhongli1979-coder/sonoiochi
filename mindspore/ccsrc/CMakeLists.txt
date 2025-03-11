@@ -186,7 +186,6 @@ set(MS_BACKEND_SUB_COMP
         backend/common/session
         backend/common/graph_kernel
         backend/common/expander
-        runtime/collective
         runtime/data_queue
         runtime/device
         runtime/graph_scheduler

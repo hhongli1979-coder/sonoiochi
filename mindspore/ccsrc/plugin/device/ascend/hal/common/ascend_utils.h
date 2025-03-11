@@ -32,7 +32,6 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-
 bool EnableDvmComm();
 
 void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stream);

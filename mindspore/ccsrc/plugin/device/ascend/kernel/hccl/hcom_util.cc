@@ -28,14 +28,15 @@
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
 #include "ir/dtype/type.h"
+#include "plugin/res_manager/ascend/collective/utils.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
 
 namespace mindspore {
 ::HcclDataType HcomUtil::ConvertHcclType(TypeId type_id) {
-  auto iter = kConstOpHcomDataTypeMap.find(type_id);
-  if (iter == kConstOpHcomDataTypeMap.end()) {
+  auto iter = device::ascend::kConstOpHcomDataTypeMap.find(type_id);
+  if (iter == device::ascend::kConstOpHcomDataTypeMap.end()) {
     if (type_id == TypeId::kNumberTypeComplex64) {
       MS_LOG(INFO) << "HcomDataType Can't support Current Ascend Data Type : Complex64, Convert it to Float32";
       return HCCL_DATA_TYPE_FP32;

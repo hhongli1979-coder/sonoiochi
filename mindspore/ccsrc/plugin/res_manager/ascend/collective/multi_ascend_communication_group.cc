@@ -15,7 +15,9 @@
  */
 
 #include "plugin/res_manager/ascend/collective/multi_ascend_communication_group.h"
+#include "utils/utils.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace device {

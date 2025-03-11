@@ -5,6 +5,7 @@ set(ASCEND_COLLECTIVE_SRCS "ascend_collective_comm_lib.cc"
         "ccool_communication_group.cc"
         "leaper_trans.cc"
         "hccl_watch_dog_thread.cc"
+        "utils.cc"
         ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/collective/collective_communication_lib.cc
         ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/collective/dummy_collective_communication_lib.cc
         ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/collective/communication_group.cc)

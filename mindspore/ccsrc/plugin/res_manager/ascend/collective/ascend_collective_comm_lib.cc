@@ -16,10 +16,8 @@
 
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "include/common/utils/utils.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
-#include "plugin/device/ascend/kernel/hccl/hcom_util.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "plugin/res_manager/ascend/collective/utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
@@ -129,11 +127,6 @@ bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-  (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);
   try {
     if (!common::GetEnv(kSimulationLevel).empty()) {
       std::string rank_id_str = std::to_string(0);
@@ -344,7 +337,7 @@ bool AscendCollectiveCommLib::AllGather(const void *send_buff, void *recv_buff, 
   MS_EXCEPTION_IF_NULL(send_buff);
   MS_EXCEPTION_IF_NULL(recv_buff);
   MS_EXCEPTION_IF_NULL(stream);
-  const auto hccl_data_type = HcomUtil::ConvertHcclType(data_type);
+  const auto hccl_data_type = kConstOpHcomDataTypeMap[data_type];
   const auto comm = GetHcomByGroup(group_name);
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(const_cast<void *>(send_buff), recv_buff,
                                                                     send_count, hccl_data_type, stream, comm);
@@ -360,7 +353,7 @@ bool AscendCollectiveCommLib::AllReduce(const void *send_buff, void *recv_buff, 
   MS_EXCEPTION_IF_NULL(send_buff);
   MS_EXCEPTION_IF_NULL(recv_buff);
   MS_EXCEPTION_IF_NULL(stream);
-  const auto hccl_data_type = HcomUtil::ConvertHcclType(data_type);
+  const auto hccl_data_type = kConstOpHcomDataTypeMap[data_type];
   const auto comm = GetHcomByGroup(group_name);
   const auto &hccl_reduce_type_iter = kHcomOpReduceTypeMap.find(reduce_op);
   if (hccl_reduce_type_iter == kHcomOpReduceTypeMap.end()) {
@@ -382,7 +375,7 @@ bool AscendCollectiveCommLib::Broadcast(const void *send_buff, void *, size_t se
                                         uint32_t root_rank, const std::string &group_name, void *stream) {
   MS_EXCEPTION_IF_NULL(send_buff);
   MS_EXCEPTION_IF_NULL(stream);
-  const auto hccl_data_type = HcomUtil::ConvertHcclType(data_type);
+  const auto hccl_data_type = kConstOpHcomDataTypeMap[data_type];
   const auto comm = GetHcomByGroup(group_name);
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclBroadcast(const_cast<void *>(send_buff), send_count,
                                                                     hccl_data_type, root_rank, stream, comm);
@@ -399,7 +392,7 @@ bool AscendCollectiveCommLib::ReduceScatter(const void *send_buff, void *recv_bu
   MS_EXCEPTION_IF_NULL(send_buff);
   MS_EXCEPTION_IF_NULL(recv_buff);
   MS_EXCEPTION_IF_NULL(stream);
-  const auto hccl_data_type = HcomUtil::ConvertHcclType(data_type);
+  const auto hccl_data_type = kConstOpHcomDataTypeMap[data_type];
   const auto comm = GetHcomByGroup(group_name);
   const auto &hccl_reduce_type_iter = kHcomOpReduceTypeMap.find(reduce_op);
   if (hccl_reduce_type_iter == kHcomOpReduceTypeMap.end()) {
@@ -421,7 +414,7 @@ bool AscendCollectiveCommLib::Send(const void *send_buff, size_t count, TypeId d
                                    const std::string &group_name, void *stream) {
   MS_EXCEPTION_IF_NULL(send_buff);
   MS_EXCEPTION_IF_NULL(stream);
-  const auto hccl_data_type = HcomUtil::ConvertHcclType(data_type);
+  const auto hccl_data_type = kConstOpHcomDataTypeMap[data_type];
   const auto comm = GetHcomByGroup(group_name);
   auto hccl_result =
     hccl::HcclAdapter::GetInstance().HcclSend(const_cast<void *>(send_buff), count, hccl_data_type, peer, stream, comm);
@@ -436,7 +429,7 @@ bool AscendCollectiveCommLib::Recv(void *recv_buff, size_t count, TypeId data_ty
                                    const std::string &group_name, void *stream) {
   MS_EXCEPTION_IF_NULL(recv_buff);
   MS_EXCEPTION_IF_NULL(stream);
-  const auto hccl_data_type = HcomUtil::ConvertHcclType(data_type);
+  const auto hccl_data_type = kConstOpHcomDataTypeMap[data_type];
   const auto comm = GetHcomByGroup(group_name);
   MS_EXCEPTION_IF_NULL(comm);
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclRecv(recv_buff, count, hccl_data_type, peer, stream, comm);

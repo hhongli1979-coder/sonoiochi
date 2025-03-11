@@ -33,7 +33,7 @@
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #endif
-#include "runtime/hardware/device_context_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
 
@@ -172,11 +172,10 @@ void RecoveryContext::ObtainGlobalLatestCkptInfo() {
   }
 
   // 2. AllGather the latest checkpoint info of all nodes.
-  device::DeviceContextKey host_key = {"CPU", 0};
-  device::DeviceContext *host_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
-  MS_EXCEPTION_IF_NULL(host_context);
-  MS_EXCEPTION_IF_NULL(host_context->device_res_manager_);
-  device::CollectiveCommunicationLib *host_comm_lib_instance = host_context->device_res_manager_->collective_comm_lib();
+  device::ResKey res_key{device::GetDeviceTypeByName("CPU"), 0};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  device::CollectiveCommunicationLib *host_comm_lib_instance = res_manager->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance);
 
   if (global_rank_id_ >= global_rank_size_) {
