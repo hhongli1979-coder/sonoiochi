@@ -16,5 +16,4 @@ mindspore.ops.NonZero
         如果 `input` 的维数为 `D` ， `input` 中的非零个数为 `N` ，则输出的shape为 :math:`(N, D)` 。
 
     异常：
-        - **TypeError** - 如果 `input` 不是Tensor。
         - **RuntimeError** - 在CPU或者GPU或者Ascend的O2模式中，如果 `input` 的维度为0。
