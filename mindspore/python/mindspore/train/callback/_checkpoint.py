@@ -15,6 +15,7 @@
 """Checkpoint related classes and functions."""
 from __future__ import absolute_import
 
+import json
 import os
 import stat
 import time
@@ -725,6 +726,8 @@ class ModelCheckpoint(Callback):
 
                     def choice_func(x):
                         return save_param_names is not None and x in save_param_names
+                if self._config.format == "safetensors":
+                    self._append_dict["save_param_names"] = json.dumps(save_param_names)
                 save_checkpoint(network, cur_file, False, self._config.async_save,
                                 self._append_dict, self._config.enc_key, self._config.enc_mode,
                                 crc_check=self._config.crc_check, format=self._config.format,

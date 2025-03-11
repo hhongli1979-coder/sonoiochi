@@ -79,7 +79,8 @@ from mindspore.parallel._ps_context import _set_checkpoint_load_status, _store_w
 from mindspore.parallel.checkpoint_transform import sync_pipeline_shared_parameters
 from mindspore.parallel.transform_safetensors import _load_parallel_checkpoint, _get_device_num_from_strategy, \
     _extract_pipeline_stage_num
-from mindspore.train._utils import read_proto, get_parameter_redundancy, _progress_bar, _load_and_transform
+from mindspore.train._utils import read_proto, get_parameter_redundancy, _progress_bar, _load_and_transform, \
+    remove_param_redundancy
 from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_file, \
     split_mindir, split_dynamic_mindir
 from mindspore.common.generator import Generator
@@ -417,8 +418,13 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
             elif format == "safetensors":
                 save_dict = {}
                 crc_num = 0
+                metadata = {}
+                save_param_names = None
                 for name in sorted(data_list.keys()):
                     value = data_list[name]
+                    if name == "save_param_names":
+                        save_param_names = value[2]
+                        continue
                     if isinstance(value[2], np.ndarray):
                         save_dict[name] = value[2]
                     else:
@@ -430,10 +436,12 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                             bytes(save_dict[name]), crc_num)
                 safetensors_save_time_start = time.time()
                 if crc_check:
-                    save_file(save_dict, tmp_name, metadata={
-                        "crc_num": str(crc_num)})
+                    metadata[crc_num] = str(crc_num)
+                    save_file(save_dict, tmp_name, metadata=metadata)
                 else:
-                    save_file(save_dict, tmp_name)
+                    if save_param_names is not None:
+                        metadata["save_param_names"] = save_param_names
+                    save_file(save_dict, tmp_name, metadata=metadata)
                 safetensors_save_time_end = time.time()
                 cost_time = safetensors_save_time_end - safetensors_save_time_start
                 vlog_print("1", "ME", __file__, sys._getframe().f_lineno, f"Save safetensors io cost time:{cost_time}.")
@@ -1152,6 +1160,32 @@ def _check_param_type(param_config, key, target_type, requested):
     return None
 
 
+def _validate_redundancy_removal(net, ckpt_file_name, remove_redundancy, format):
+    """Check if the current network's redundancy removal strategy matches the safetensors file's recorded strategy."""
+    if net is not None and remove_redundancy and format == "safetensors":
+        rank_id = get_rank()
+        if net.parameter_layout_dict:
+            device_num = _get_device_num()
+            stage_num = _get_auto_parallel_context("pipeline_stages")
+            chunk_size = device_num // stage_num
+            initial_rank = (rank_id // chunk_size) * chunk_size
+            param_redundancy_dict = get_parameter_redundancy(net.parameter_layout_dict, initial_rank)
+            single_params = remove_param_redundancy(param_redundancy_dict)
+            save_param_names = single_params.get(rank_id)
+        else:
+            param_redundancy_dict = get_parameter_redundancy(net)
+            single_params = remove_param_redundancy(param_redundancy_dict)
+            save_param_names = single_params.get(rank_id)
+
+        with safe_open(ckpt_file_name, framework='np') as f:
+            if f.metadata() is not None or f.metadata().get("save_param_names") is not None:
+                origin_save_param_names = json.loads(f.metadata().get("save_param_names"))
+                if save_param_names != origin_save_param_names:
+                    logger.warning("The current network's redundancy removal strategy {} is inconsistent with "
+                                   "the recorded redundancy removal strategy {} in the safetensors, "
+                                   "which may lead to issues.".format(save_param_names, origin_save_param_names))
+
+
 def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter_prefix, choice_func, dec_key,
                           dec_mode, crc_check, format):
     """load parameter into parameter_dict"""
@@ -1337,6 +1371,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     crc_check = Validator.check_isinstance('crc_check', crc_check, bool)
     remove_redundancy = Validator.check_isinstance('remove_redundancy', remove_redundancy, bool)
     _check_load_checkpoint_upsupported_param(format, dec_key, dec_mode)
+    _validate_redundancy_removal(net, ckpt_file_name, remove_redundancy, format)
     logger.info("Execute the process of loading checkpoint files.")
 
     parameter_dict = {}
