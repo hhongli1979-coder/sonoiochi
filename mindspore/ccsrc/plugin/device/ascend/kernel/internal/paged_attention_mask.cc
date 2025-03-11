@@ -46,8 +46,8 @@ internal::InternalOpPtr InternalPagedAttentionMask::CreateKernel(const internal:
   param_.kv_cache_quant_mode = ms_inputs[kIndex11]->GetValueWithCheck<int64_t>();
   param_.mask_type = internal::PagedAttentionParam::MaskType::kMaskTypeNone;
 
-  (void)GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"q_seq_lens"}, &param_.q_seq_len);
-  (void)GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"batch_valid_length"}, &param_.kv_seq_len);
+  (void)ConvertSeqLenToVectorAndCheckUpadate(ms_inputs[kIndex8], &param_.q_seq_len);
+  (void)ConvertSeqLenToVectorAndCheckUpadate(ms_inputs[kIndex4], &param_.kv_seq_len);
 
   // input alibi_mask is not None
   if (!(ms_inputs[kIndex7]->GetType()->isa<TypeNone>())) {
@@ -66,8 +66,8 @@ bool InternalPagedAttentionMask::UpdateParam(const std::vector<KernelTensor *> &
     return true;
   }
 
-  bool q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"q_seq_lens"}, &param_.q_seq_len);
-  bool kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"batch_valid_length"}, &param_.kv_seq_len);
+  auto q_need_recreate = ConvertSeqLenToVectorAndCheckUpadate(inputs[kIndex8], &param_.q_seq_len);
+  auto kv_need_recreate = ConvertSeqLenToVectorAndCheckUpadate(inputs[kIndex4], &param_.kv_seq_len);
   if (q_need_recreate || kv_need_recreate) {
     auto ret = internal_op_->UpdateParam(&param_);
     if (ret != internal::kInternalOk) {
@@ -85,8 +85,8 @@ uint64_t InternalPagedAttentionMask::GenerateTilingKey(const std::vector<KernelT
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(PagedAttentionMask, internal::kInternalPagedAttentionOpName, InternalPagedAttentionMask);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttentionMask, INPUT_NUM_8, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4,
-                                     INDEX_5, INDEX_6, INDEX_7);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(PagedAttentionMask, INPUT_NUM_7, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_5,
+                                     INDEX_6, INDEX_7);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(PagedAttentionMask, OUTPUT_NUM_1, INDEX_0);
 }  // namespace kernel
 }  // namespace mindspore
