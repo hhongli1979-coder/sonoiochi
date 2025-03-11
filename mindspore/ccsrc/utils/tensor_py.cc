@@ -319,14 +319,11 @@ const py::object TensorPy::GetGradFn() const {
 
 void TensorPy::SetGradFn(const py::object &grad_fn) { grad_fn_ = grad_fn; }
 
-const py::object TensorPy::GetRequiresGrad() const {
-  if (!requires_grad_.check() || requires_grad_.is_none()) {
-    return py::none();
-  }
+const py::bool_ TensorPy::GetRequiresGrad() const {
   return requires_grad_;
 }
 
-void TensorPy::SetRequiresGrad(const py::object &requires_grad) { requires_grad_ = requires_grad; }
+void TensorPy::SetRequiresGrad(const py::bool_ &requires_grad) { requires_grad_ = requires_grad; }
 
 const py::object TensorPy::GetRetainGrad() const {
   if (!retain_grad_.check() || retain_grad_.is_none()) {
