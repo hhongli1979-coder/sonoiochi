@@ -24,6 +24,7 @@
 #include <fstream>
 
 namespace mindspore::device::ascend {
+int g_gen_count = 0;
 namespace {
 using InitHugeMemThreadLocalCast = int (*)(void *, bool);
 using UnInitHugeMemThreadLocalCast = void (*)(void *, bool);

@@ -285,6 +285,8 @@ class OPS_ASCEND_API AclnnKernelMod : public KernelMod {
     workspace_size_list_.clear();
   }
 
+  inline static int gen_count_ = 0;
+
  protected:
   template <typename T>
   T GetRequiredAttr(const std::string &attr_name) {
