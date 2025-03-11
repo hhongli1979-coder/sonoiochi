@@ -202,9 +202,8 @@ struct BACKEND_EXPORT MemStat {
 
   inline void UpdatePeakSize() {
     peak_size_ = std::max(peak_size_, used_size_);
-    if (used_size_ > temp_used_size_) {
-      temp_peak_size_ = std::max(temp_peak_size_, used_size_ - temp_used_size_);
-    }
+    temp_peak_size_ = std::max(temp_peak_size_, used_size_);
+    temp_alloc_size_ = std::max(temp_alloc_size_, alloc_size_);
   }
 
   std::string ToJson() const {

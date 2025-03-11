@@ -1444,8 +1444,7 @@ size_t DynamicMemPoolBestFit::MaxMemAllocatedStatistics() const {
   return common_mem_->mps_.temp_used_mem_peak_size_ + persistent_mem_->mps_.temp_used_mem_peak_size_;
 }
 size_t DynamicMemPoolBestFit::MaxMemReservedStatistics() const {
-  return common_mem_->mps_.total_mem_size_ + persistent_mem_->mps_.total_mem_size_ -
-         common_mem_->mps_.temp_total_mem_size_ - persistent_mem_->mps_.temp_total_mem_size_;
+  return common_mem_->mps_.temp_total_mem_size_ + persistent_mem_->mps_.temp_total_mem_size_;
 }
 size_t DynamicMemPoolBestFit::ActualPeakStatistics() const {
   if (IsEnableVmm()) {
@@ -1486,8 +1485,6 @@ void DynamicMemPoolBestFit::ResetMaxMemAllocated() {
   persistent_mem_->mps_.temp_total_used_mem_size_ = persistent_mem_->mps_.total_used_mem_size_;
   common_mem_->mps_.temp_total_used_by_event_mem_size_ = common_mem_->mps_.total_used_by_event_mem_size_;
   persistent_mem_->mps_.temp_total_used_by_event_mem_size_ = persistent_mem_->mps_.total_used_by_event_mem_size_;
-  common_mem_->mps_.temp_used_mem_peak_size_ = 0;
-  persistent_mem_->mps_.temp_used_mem_peak_size_ = 0;
 }
 }  // namespace device
 }  // namespace mindspore

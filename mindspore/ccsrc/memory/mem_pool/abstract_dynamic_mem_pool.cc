@@ -1031,9 +1031,7 @@ size_t AbstractDynamicMemPool::UsedMemPeakStatistics() const { return mem_stat_.
 
 size_t AbstractDynamicMemPool::MaxMemAllocatedStatistics() const { return mem_stat_.temp_peak_size_; }
 
-size_t AbstractDynamicMemPool::MaxMemReservedStatistics() const {
-  return mem_stat_.alloc_size_ - mem_stat_.temp_alloc_size_;
-}
+size_t AbstractDynamicMemPool::MaxMemReservedStatistics() const { return mem_stat_.temp_alloc_size_; }
 
 size_t AbstractDynamicMemPool::ActualPeakStatistics() const {
   if (IsEnableVmm()) {
@@ -1117,7 +1115,6 @@ void AbstractDynamicMemPool::ResetMaxMemAllocated() {
   LockGuard lock(lock_);
   mem_stat_.temp_used_size_ = mem_stat_.used_size_;
   mem_stat_.temp_used_by_event_size_ = mem_stat_.used_by_event_size_;
-  mem_stat_.temp_peak_size_ = 0;
 }
 
 AbstractEnhancedDynamicMemPool::AbstractEnhancedDynamicMemPool() {}
