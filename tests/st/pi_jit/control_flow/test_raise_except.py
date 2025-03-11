@@ -4,14 +4,7 @@ from mindspore import jit
 from mindspore._c_expression import get_code_extra
 import dis
 from tests.mark_utils import arg_mark
-import sys
 import pytest
-
-
-@pytest.fixture(autouse=True)
-def skip_if_python_version_too_high():
-    if sys.version_info >= (3, 11):
-        pytest.skip("Skipping tests on Python 3.11 and higher.")
 
 
 @arg_mark(
@@ -480,7 +473,7 @@ def test_except_case_15():
     def func():
         i = 1
         with MyFile():
-            i =2
+            i = 2
             raise ArithmeticError
         return i
 

@@ -616,6 +616,7 @@ Parameter操作算子
     mindspore.ops.AllGather
     mindspore.ops.AllReduce
     mindspore.ops.AlltoAll
+    mindspore.ops.AlltoAllV
     mindspore.ops.Barrier
     mindspore.ops.Broadcast
     mindspore.ops.CollectiveGather
@@ -670,6 +671,7 @@ Parameter操作算子
     mindspore.ops.HookBackward
     mindspore.ops.HyperMap
     mindspore.ops.InsertGradientOf
+    mindspore.ops.Morph
     mindspore.ops.Map
     mindspore.ops.MultitypeFuncGraph
     mindspore.ops.Partial

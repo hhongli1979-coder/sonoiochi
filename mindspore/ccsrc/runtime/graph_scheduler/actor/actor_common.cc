@@ -26,6 +26,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "include/common/runtime_conf/runtime_conf.h"
 #ifndef BUILD_LITE
 #include "runtime/graph_scheduler/parameter_store.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
@@ -34,7 +35,9 @@
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 #endif
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace runtime {
@@ -51,6 +54,8 @@ bool ActorDispatcher::enable_static_shape_ = false;
 bool ActorDispatcher::enable_trace_dynamic_memory_ = false;
 bool ActorDispatcher::enable_use_trace_memory_ = false;
 bool ActorDispatcher::enable_input_optimize_for_cur_actor_set_ = true;
+bool ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set_ = false;
+bool ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_step_ = false;
 
 bool IsSuperKernelActor(const AnfNodePtr &node, const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -59,19 +64,19 @@ bool IsSuperKernelActor(const AnfNodePtr &node, const KernelGraphPtr &kernel_gra
 }
 
 bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
-  if (UCEException::GetInstance().enable_uce()) {
-    if (UCEException::GetInstance().get_force_stop_flag()) {
+  if (UCEException::IsEnableUCE() || UCEException::GetInstance().enable_arf()) {
+    if (UCEException::GetInstance().get_force_stop_flag() && !UCEException::GetInstance().get_has_throw_error()) {
       if (context->error_info_.empty()) {
         const_cast<OpContext<DeviceTensor> *>(context)->error_info_ =
-          std::string("ForceStopError error occurs when execute.");
-        MS_LOG(EXCEPTION) << "ForceStopError error occurs when execute.";
+          std::string(UCEException::GetInstance().GetForceStopErrorMsg());
+        MS_LOG(EXCEPTION) << UCEException::GetInstance().GetForceStopErrorMsg();
       }
     }
-    if (UCEException::GetInstance().get_uce_flag()) {
+    if (UCEException::GetInstance().get_uce_flag() && !UCEException::GetInstance().get_has_throw_error()) {
       if (context->error_info_.empty()) {
         const_cast<OpContext<DeviceTensor> *>(context)->error_info_ =
-          std::string("UCEError error occurs when execute.");
-        MS_LOG(EXCEPTION) << "UCEError error occurs when execute.";
+          std::string(UCEException::GetInstance().GetUceErrorMsg());
+        MS_LOG(EXCEPTION) << UCEException::GetInstance().GetUceErrorMsg();
       }
     }
   }
@@ -120,20 +125,9 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
 bool IsGraphRootParameter(const AnfNodePtr &node, const KernelGraphPtr &graph,
                           const std::vector<AnfNodePtr> &host_parameters, GraphExecutionStrategy strategy) {
   MS_EXCEPTION_IF_NULL(node);
-  KernelWithIndex front_node_with_idx{nullptr, 0};
-  if (IsInternalParameter(node, graph)) {
-    front_node_with_idx = graph->GetFrontNodeByInternalParameter(node);
-  } else {
-    front_node_with_idx = graph->GetElementInTupleBackendFrontIndexMap(node);
-    if (front_node_with_idx.first == nullptr) {
-      front_node_with_idx = {AnfAlgo::FetchFrontNodeByBackendNode(node, *graph), 0};
-    }
-  }
-  auto front_node = front_node_with_idx.first;
-  MS_EXCEPTION_IF_NULL(front_node);
-  bool is_parameter_data = front_node->isa<Parameter>();
-  if (is_parameter_data) {
-    return true;
+
+  if (!node->isa<Parameter>()) {
+    return false;
   }
   // Need to be updated every step.
   if (node->has_user_data(kForwardOutput)) {
@@ -150,6 +144,7 @@ bool IsGraphRootParameter(const AnfNodePtr &node, const KernelGraphPtr &graph,
   }
 
   // In control flow, only the parameters of the root funcgraph are in the host data source.
+  const auto &front_node = graph->GetFrontAnfByBackendAnf(node);
   bool is_host = ((front_node == nullptr) ||
                   find(host_parameters.begin(), host_parameters.end(), front_node) != host_parameters.end());
 
@@ -246,17 +241,16 @@ bool IsMemoryActor(KernelTransformType actor_type) {
 }
 
 bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph) {
+  if (common::IsCompileSimulation()) {
+    return true;
+  }
   static std::string launch_skipped = "";
   static bool first_get_launch_skipped_env = true;
   static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
   if (first_get_launch_skipped_env) {
     launch_skipped = common::GetEnv(kLaunchSkippedEnv);
     first_get_launch_skipped_env = false;
-    if (launch_skipped.empty() && common::IsCompileSimulation()) {
-      launch_skipped = "ALL";
-    }
   }
-
   if (launch_skipped.empty()) {
     return false;
   }
@@ -274,7 +268,7 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
     return false;
   }
 
-  if ((launch_skipped == "ALL") || (launch_skipped == "all") || (launch_skipped == launch_name)) {
+  if (launch_skipped == launch_name) {
     MS_LOG(DEBUG) << "Skip the launch of " << full_name;
     return true;
   }
@@ -317,6 +311,9 @@ void ResetPipelineAndTraceMemoryStatus() {
   ActorDispatcher::set_enable_static_shape(false);
   ActorDispatcher::set_enable_trace_dynamic_memory(false);
   ActorDispatcher::set_enable_use_trace_memory(false);
+
+  ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(false);
+  ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_step(false);
 }
 
 bool EnableKbkSubGraphExecute() {
@@ -354,7 +351,7 @@ bool EnableInputOptimize() {
     return false;
   }
 
-  if (UCEException::GetInstance().enable_uce()) {
+  if (UCEException::IsEnableUCE() || UCEException::GetInstance().enable_arf()) {
     return false;
   }
 
@@ -384,6 +381,13 @@ bool EnableRuntimePipeline() {
 #endif
 
   return true;
+}
+
+bool EnableParallelDispatchKernel() {
+  auto runtime_conf_instance = runtime::RuntimeConf::GetInstance();
+  MS_EXCEPTION_IF_NULL(runtime_conf_instance);
+  static bool enable_parallel_dispatch_kernel = runtime_conf_instance->IsKernelLaunchGroupConfigured();
+  return enable_parallel_dispatch_kernel;
 }
 
 size_t GetDefragMemoryStepFreq() {
@@ -714,6 +718,13 @@ void MemoryTraceManager::PickMemoryTrackInfoForGraph(uint32_t graph_id) {
   }
   kernel_to_block_ = graph_to_kernel_blocks_[graph_id];
   MS_EXCEPTION_IF_NULL(kernel_to_block_);
+
+  if (graph_to_kernel_tensor_with_mem_blocks_.find(graph_id) == graph_to_kernel_tensor_with_mem_blocks_.end()) {
+    graph_to_kernel_tensor_with_mem_blocks_.emplace(
+      graph_id, std::make_shared<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>>());
+  }
+  kernel_tensor_to_kernel_mem_blocks_ = graph_to_kernel_tensor_with_mem_blocks_[graph_id];
+  MS_EXCEPTION_IF_NULL(kernel_tensor_to_kernel_mem_blocks_);
 }
 
 void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockPtr &block,
@@ -732,6 +743,11 @@ const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlo
 const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>
   &MemoryTraceManager::GetAllKernelBlocksnfo() {
   return kernel_to_block_;
+}
+
+const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>>
+  &MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
+  return kernel_tensor_to_kernel_mem_blocks_;
 }
 
 void MemoryTraceManager::MergeBlocks() {
@@ -791,13 +807,54 @@ void MemoryTraceManager::MergeBlocksForSameDeviceContext(
 
     kernel_mem_block->offset_in_memory_trace_block_ = kernel_mem_block->start_ - mem_block->start_;
     (*kernel_to_block_)[kernel_mem_block->kernel_].emplace_back(kernel_mem_block);
+    if (EnableParallelDispatchKernel() && kernel_mem_block->mem_type_ == kOutputMem) {
+      kernel_tensor_to_kernel_mem_blocks_->emplace(kernel_mem_block->kernel_tensor_, kernel_mem_block);
+    }
   }
 }
 
-void MemoryTraceManager::Clear() {
+void MemoryTraceManager::ClearExpiredCache() {
   kernel_memory_trace_blocks_->clear();
   merged_memory_trace_blocks_->clear();
   kernel_to_block_->clear();
+  if (EnableParallelDispatchKernel()) {
+    kernel_tensor_to_kernel_mem_blocks_->clear();
+  }
+}
+
+void MemoryTraceManager::ClearAllCache() {
+  for (auto &item : graph_to_kernel_memory_trace_blocks_) {
+    if (item.second) {
+      item.second->clear();
+    }
+  }
+  graph_to_kernel_memory_trace_blocks_.clear();
+
+  for (auto &item : graph_to_merged_memory_trace_blocks_) {
+    if (item.second) {
+      item.second->clear();
+    }
+  }
+  graph_to_merged_memory_trace_blocks_.clear();
+
+  for (auto &item : graph_to_kernel_blocks_) {
+    if (item.second) {
+      item.second->clear();
+    }
+  }
+  graph_to_kernel_blocks_.clear();
+
+  for (auto &item : graph_to_kernel_tensor_with_mem_blocks_) {
+    if (item.second) {
+      item.second->clear();
+    }
+  }
+  graph_to_kernel_tensor_with_mem_blocks_.clear();
+
+  kernel_memory_trace_blocks_ = nullptr;
+  merged_memory_trace_blocks_ = nullptr;
+  kernel_to_block_ = nullptr;
+  kernel_tensor_to_kernel_mem_blocks_ = nullptr;
 }
 
 std::unordered_map<AnfNode *, std::string> actor_ids;
@@ -948,12 +1005,17 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto device_tensors = graph_parameter_store->Fetch(outer_index, inner_index);
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "");
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "", false);
   }
   bool in_callback = false;
   for (const auto device_tensor : device_tensors) {
     // Update dynamic shape and size.
     MS_EXCEPTION_IF_NULL(device_tensor);
+    if (graph_parameter_store->GetUserCnt(outer_index, inner_index, device_tensor->GetDeviceType()) == 0) {
+      MS_LOG(DEBUG) << "Skip sync host to device for device tensor:" << device_tensor->PrintInfo()
+                    << " outer index:" << outer_index << " inner index:" << inner_index << " for user count:0.";
+      continue;
+    }
     UpdateDynamicShapeAndSize(tensor, device_tensor, outer_index, inner_index);
     graph_parameter_store->ResetAddrRefCount(outer_index, inner_index, device_tensor->GetDeviceType());
     if (TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
@@ -963,6 +1025,9 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
       continue;
     }
     if (device_tensor->GetSize() == 0) {
+      // The device tensor will not allocate a valid ptr, but it would be send to actor to decrease the ref count,
+      // so the ref count should be add.
+      device_tensor->IncreaseNewRefCount();
       MS_LOG(DEBUG) << from_aid.Name() << " input size is 0, outer index" << outer_index
                     << ", inner index: " << inner_index << ", address: " << device_tensor << ".";
       continue;
@@ -997,7 +1062,7 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto device_tensors = graph_parameter_store->Fetch(outer_index, inner_index);
   if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "");
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), from_aid.Name(), "", false);
   }
   bool in_callback = false;
   for (const auto device_tensor : device_tensors) {
@@ -1013,7 +1078,7 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
     if (device_tensor == tensor_address.get()) {
       continue;
     }
-    UpdateRefCount(device_tensor, true);
+    graph_parameter_store->ResetAddrRefCount(outer_index, inner_index, device_tensor->GetDeviceType());
 
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
@@ -1081,8 +1146,11 @@ DeviceTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size
   auto front_node = parameter_index.first;
   MS_EXCEPTION_IF_NULL(front_node.first);
   if (front_node.first->isa<Parameter>() &&
-      common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>())) {
+      (common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>()) ||
+       common::AnfAlgo::HasAbstractRef(front_node.first))) {
     tensor->set_device_address(device_tensor);
+    device_tensor->set_new_ref_count(SIZE_MAX);
+    MS_LOG(DEBUG) << "Set new ref count to max for device address:" << device_tensor;
   }
   graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
   return device_tensor;
@@ -1125,7 +1193,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
       }
       if (tensor_address->GetPtr() == nullptr) {
-        MS_LOG(EXCEPTION) << "Tensor address is not null, but got device ptr null.";
+        MS_LOG(EXCEPTION) << "Tensor address:" << tensor_address << " is not null, but got device ptr null.";
       }
       if (IsNeedSync(tensor)) {
         if (!tensor_address->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(),
@@ -1134,13 +1202,17 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         }
       }
 
-      UpdateRefCount(tensor_address.get(), true);
+      tensor_address->set_new_ref_count(SIZE_MAX);
+      MS_LOG(DEBUG) << "Set new ref count to max for device address:" << tensor_address;
       graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
       if (tensor_address == device_tensor) {
+        UpdateRefCount(tensor_address.get(), true);
         return tensor_address.get();
       }
       // Set tensor address to graph parameter store.
-      if (device_tensor == nullptr || tensor_address->GetDeviceType() == device_tensor->GetDeviceType()) {
+      if (device_tensor == nullptr || (tensor_address->GetDeviceType() == device_tensor->GetDeviceType() &&
+                                       AnfAlgo::IsEquivalentFormat(tensor_address->format(), device_tensor->format()) &&
+                                       tensor_address->type_id() == device_tensor->type_id())) {
         MS_LOG(DEBUG) << "Refresh store device tensor, from: " << tensor_address.get()
                       << ", to: " << device_tensor.get() << ", outer index: " << outer_index
                       << ", inner index: " << inner_index
@@ -1152,14 +1224,15 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
           tensor_address->SetNodeIndex(node_with_index.first, node_with_index.second);
           tensor_address->set_flag(device_tensor->flag());
         }
+        // device tensor may be null.
         device_tensor = tensor_address;
       }
       SyncDeviceTensorsInParameterStore(outer_index, inner_index, tensor_address, tensor, context, from_aid);
-      if (device_tensor != nullptr && tensor_address->GetDeviceType() != device_tensor->GetDeviceType() &&
-          front_node.first->isa<Parameter>() &&
+      tensor_address = device_tensor;
+      UpdateRefCount(tensor_address.get(), true);
+      if (tensor_address != nullptr && front_node.first->isa<Parameter>() &&
           common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>())) {
-        tensor->set_device_address(device_tensor);
-        return device_tensor.get();
+        tensor->set_device_address(tensor_address);
       }
 
       return tensor_address.get();
@@ -1185,18 +1258,33 @@ DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter
                              const AID &from_aid) {
   auto front_node = parameter_index.first.first;
   MS_EXCEPTION_IF_NULL(front_node);
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_LOG(DEBUG) << "Fetch parameter for actor: " << from_aid.Name() << ", front node: " << front_node->DebugString()
-                << ", with index: " << parameter_index.first.second << ", addr index: " << parameter_index.second
-                << ", device type: " << device_context->GetDeviceType();
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-  // Return device tensor from graph parameter store if data prepared.
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
+  DeviceContext *real_device_context = const_cast<DeviceContext *>(device_context);
+  // Control node may not have device context.
+  if (real_device_context == nullptr) {
+    auto device_tensors = graph_parameter_store->Fetch(outer_index, inner_index);
+    if (device_tensors.size() != 1) {
+      MS_LOG(EXCEPTION) << "Control node should have only one device tensor in graph parameter store when device "
+                           "context is null, but got "
+                        << device_tensors.size();
+    }
+    MS_EXCEPTION_IF_NULL(device_tensors[0]);
+    auto device_name = device_tensors[0]->device_name();
+    auto device_id = device_tensors[0]->device_id();
+    real_device_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+  }
+  MS_EXCEPTION_IF_NULL(real_device_context);
+  MS_LOG(DEBUG) << "Fetch parameter for actor: " << from_aid.Name() << ", front node: " << front_node->DebugString()
+                << ", with index: " << parameter_index.first.second << ", addr index: " << parameter_index.second
+                << ", device type: " << real_device_context->GetDeviceType();
 
+  // Return device tensor from graph parameter store if data prepared.
   static std::shared_mutex mtx;
   std::shared_lock<std::shared_mutex> read_lock(mtx);
-  auto device_tensor = graph_parameter_store->Fetch(outer_index, inner_index, device_context->GetDeviceType());
+  auto device_tensor = graph_parameter_store->Fetch(outer_index, inner_index, real_device_context->GetDeviceType());
   if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
     MS_EXCEPTION_IF_NULL(device_tensor);
     return device_tensor;
@@ -1204,7 +1292,7 @@ DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter
 
   read_lock.unlock();
   std::unique_lock<std::shared_mutex> write_lock(mtx);
-  auto prepared_device_tensor = PrepareParameter(parameter_index, device_context, context, from_aid);
+  auto prepared_device_tensor = PrepareParameter(parameter_index, real_device_context, context, from_aid);
   MS_EXCEPTION_IF_NULL(prepared_device_tensor);
   bool is_non_weight_parameter =
     front_node->isa<Parameter>() && (!common::AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>()));

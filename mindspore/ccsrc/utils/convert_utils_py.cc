@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,7 +35,7 @@
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "ir/param_info.h"
-#include "pybind_api/ir/base_ref_py.h"
+#include "frontend/ir/base_ref_py.h"
 #include "ir/dtype/tensor_type.h"
 #include "utils/ms_context.h"
 #include "include/common/fallback.h"
@@ -43,6 +43,7 @@
 #include "include/common/utils/convert_utils.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 #include "include/common/utils/tensor_py.h"
+#include "include/common/utils/tensor_py_wrapper.h"
 
 namespace mindspore {
 namespace {
@@ -199,11 +200,18 @@ py::object TensorToPyData(const tensor::BaseTensorPtr &tensor, const AbstractBas
   if (!py::isinstance<py::none>(scalar_obj)) {
     return scalar_obj;
   }
-  auto tensorpy = std::make_shared<tensor::TensorPy>(tensor);
-  py::tuple v(1);
-  v[0] = tensorpy;
-  v[0] = SetAdaptedAttrToTensor(v[0], abs);
-  return v[0];
+  py::object py_tensor_obj = PackTensorToPyObject(tensor);
+  return SetAdaptedAttrToTensor(py_tensor_obj, abs);
+}
+
+py::object TensorPyToPyData(const tensor::TensorPyPtr &tensorpy, const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(tensorpy);
+  auto scalar_obj = CheckAndConvertToScalar(tensorpy->GetBaseTensor(), abs);
+  if (!py::isinstance<py::none>(scalar_obj)) {
+    return scalar_obj;
+  }
+  py::object py_tensor_obj = PackTensorToPyObject(tensorpy->GetBaseTensor());
+  return SetAdaptedAttrToTensor(py_tensor_obj, abs);
 }
 
 py::object ScalarPtrToPyData(const ScalarPtr &value) {
@@ -355,6 +363,12 @@ static ValueNameToConverterVector value_name_to_converter = {
   {Scalar::kTypeId,
    [](const ValuePtr &value, const AbstractBasePtr &) -> py::object {
      return ScalarPtrToPyData(value->cast<ScalarPtr>());
+   }},
+  // TensorPy
+  {tensor::TensorPy::kTypeId,
+   [](const ValuePtr &value, const AbstractBasePtr &abs) -> py::object {
+     auto tensorpy = value->cast<tensor::TensorPyPtr>();
+     return TensorPyToPyData(tensorpy, abs);
    }},
   // Tensor
   {tensor::Tensor::kTypeId,
@@ -635,12 +649,11 @@ py::object VectorToPyData(const Any &value) {
   py::object ret;
   if (value.is<std::vector<tensor::TensorPtr>>()) {
     MS_LOG(DEBUG) << "vector_tensor";
-    std::vector<tensor::TensorPtr> outputs;
-    outputs = value.cast<std::vector<tensor::TensorPtr>>();
+    std::vector<tensor::TensorPyPtr> outputs;
+    outputs = value.cast<std::vector<tensor::TensorPyPtr>>();
     py::tuple tensor_tuple(outputs.size());
     for (std::size_t i = 0; i < outputs.size(); ++i) {
-      auto tensorpy = std::make_shared<tensor::TensorPy>(outputs[i]);
-      tensor_tuple[i] = *tensorpy;
+      tensor_tuple[i] = *outputs[i];
     }
     ret = tensor_tuple;
   } else {
@@ -777,9 +790,9 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &output, const py::tuple
       if (!param->has_default()) {
         MS_LOG(EXCEPTION) << "Can not determine value of Parameter " << index << " (" << param->name() << ")";
       }
-      tensor::TensorPtr tensor = std::dynamic_pointer_cast<tensor::Tensor>(param->default_param());
-      tensor::TensorPyPtr tensorpy = std::make_shared<tensor::TensorPy>(tensor);
-      *ret_val = py::cast(tensorpy);
+
+      auto tensorpy = tensor::GetTensorPyFromValue(param->default_param_raw());
+      *ret_val = tensorpy;
     }
     *ret_val = SetAdaptedAttrToTensor(*ret_val, output->abstract());
     auto abs = output->abstract();
@@ -908,7 +921,10 @@ py::object MakeCOOTensor(const VectorRef &value_list) {
   return ret[0];
 }
 
-bool IsStubTensor(const py::handle &obj) { return py::hasattr(obj, stub::PY_ATTR_STUB); }
+bool IsStubTensor(const py::handle &obj) {
+  static PyObject *attr_stub = PyUnicode_FromString(stub::PY_ATTR_STUB);
+  return PyObject_HasAttr(obj.ptr(), attr_stub);
+}
 
 tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
@@ -925,8 +941,8 @@ tensor::TensorPtr ConvertStubTensor(const py::handle &obj) {
   return tensor;
 }
 
-tensor::TensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
-  auto tensor = tensor::ConvertToTensor(obj);
+tensor::BaseTensorPtr ConvertTensorAndSyncCompiling(const py::handle &obj) {
+  auto tensor = tensor::ConvertToBaseTensor(obj);
   MS_EXCEPTION_IF_NULL(tensor);
   bool is_parameter = py::hasattr(obj, "__parameter__") && tensor::IsTensorPy(obj);
   if (JitCompiling() && !is_parameter) {
@@ -981,7 +997,7 @@ ValuePtr PyStubNodeCast(const py::handle &obj) {
   auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
   auto stub = py_stub.cast<stub::StubNodePtr>();
   if (stub == nullptr) {
-    auto tensor = tensor::ConvertToTensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
+    auto tensor = tensor::ConvertToBaseTensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     MS_EXCEPTION_IF_NULL(tensor);
     return tensor;
   }
@@ -993,7 +1009,7 @@ std::pair<ShapeVector, TypePtr> GetStubTensorInfo(const py::handle &obj) {
   ValuePtr stub = py_stub.cast<stub::StubNodePtr>();
   AbstractBasePtr stub_abs;
   if (stub == nullptr) {
-    auto tensor = tensor::ConvertToTensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
+    auto tensor = tensor::ConvertToBaseTensor(py::getattr(obj, stub::PY_ATTR_TENSOR));
     MS_EXCEPTION_IF_NULL(tensor);
     stub_abs = tensor->ToAbstract();
   } else {
@@ -1044,7 +1060,7 @@ ValuePtr ConvertPyObjectToCObject(const py::object &input_object, bool is_base_t
       output = ConvertStubTensor(input_object);
     }
   } else if (tensor::IsTensorPy(input_object)) {
-    output = tensor::ConvertToTensor(input_object);
+    output = tensor::ConvertToBaseTensor(input_object);
   } else if (py::isinstance<py::none>(input_object)) {
     output = kNone;
   } else if (py::isinstance<py::float_>(input_object)) {

@@ -36,8 +36,9 @@
 #include "include/common/debug/common.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/config_manager.h"
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "proto/debug_graph.pb.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 constexpr int kFailure = 1;
 constexpr int kQint4ShapeModify = 2;
@@ -88,8 +89,8 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
  * Runtime category: MindRT.
  * Description: Get Valid Tensor indexes.
  */
-vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input,
-                                 const DeviceContext *device_context) {
+std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input,
+                                      const DeviceContext *device_context) {
   std::vector<size_t> valid_indexes;
   valid_indexes.reserve(index_size);
   if (is_input) {
@@ -550,7 +551,14 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
     }
   };
 
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, stream_id, true);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  auto callback_ret = res_manager->LaunchCallback(callback_func, stream_id, true);
   if (!callback_ret) {
     MS_LOG(ERROR) << "Async dump callback launch fail.";
   }
@@ -737,6 +745,12 @@ void LaunchDeviceStatCallback(std::vector<TensorInfoForDump> *tensor_info_vec_pt
                               uint32_t stream_id, const TensorInfoCommForDump &tensor_info_comm) {
   const std::vector<std::string> &stat_name_list = DumpJsonParser::GetInstance().statistic_category();
   std::vector<TensorInfoForDump> &tensor_info_vec = *tensor_info_vec_ptr;
+  auto enable_stream_control = DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode();
+  auto &multi_stream_controller =
+    device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+  if (enable_stream_control && stream_id != kDefaultStreamIndex) {
+    multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
+  }
   // launch statistic kernel
   for (auto &tensor_info : tensor_info_vec) {
     auto kernel_tensor = tensor_info.device_tensor->kernel_tensor().get();
@@ -751,17 +765,20 @@ void LaunchDeviceStatCallback(std::vector<TensorInfoForDump> *tensor_info_vec_pt
       Write2File(tensor_info, stream_id, tensor_info_comm);
     }
   };
-  auto enable_stream_control = DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode();
-  auto multi_stream_controller = device::MultiStreamController::GetInstance();
-  if (enable_stream_control && stream_id != kDefaultStreamIndex) {
-    multi_stream_controller->DispatchRecordWaitEvent(device_context, stream_id, kDefaultStreamIndex);
-  }
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, stream_id);
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  auto callback_ret = res_manager->LaunchCallback(callback_func, stream_id);
   if (!callback_ret) {
     MS_LOG(ERROR) << "Async device statistic dump callback launch fail.";
   }
   if (enable_stream_control && stream_id != kDefaultStreamIndex) {
-    multi_stream_controller->DispatchRecordWaitEvent(device_context, kDefaultStreamIndex, stream_id);
+    multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
   }
 }
 

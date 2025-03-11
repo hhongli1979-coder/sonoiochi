@@ -81,6 +81,9 @@ class BACKEND_EXPORT CollectiveCommunicationLib {
   // Destroy the communication group.
   virtual bool DestroyCommunicationGroup(const std::string &group_name);
 
+  // Get the inner communicator name of the specified group.
+  virtual std::string CommName(const std::string &group_name) { return ""; }
+
   // Get the rank id of this process in the specified group.
   virtual uint32_t GetRankId(const std::string &group_name);
 
@@ -106,6 +109,8 @@ class BACKEND_EXPORT CollectiveCommunicationLib {
 
   // Broadcast the device root information to all nodes on host side, used to initialize collective communication.
   virtual bool BroadcastUniqueID(const std::string &group_name, size_t root_info_size, void *root_info) { return true; }
+
+  virtual void ClearUniqueID(const std::string &group_name) const {}
 
   // Primitive of collective operations.
   virtual bool AllGather(const void *send_buff, void *recv_buff, size_t send_count, TypeId data_type,

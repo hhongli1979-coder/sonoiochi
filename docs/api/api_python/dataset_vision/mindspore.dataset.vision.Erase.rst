@@ -1,7 +1,7 @@
 mindspore.dataset.vision.Erase
 ==============================
 
-.. py:class:: mindspore.dataset.vision.Erase(top, left, height, width, value=0, inplace=False)
+.. py:class:: mindspore.dataset.vision.Erase(top, left, height, width, value=0.0, inplace=False)
 
     擦除输入图像中指定的区域，并填充指定像素值 `value` 。
 
@@ -48,4 +48,4 @@ mindspore.dataset.vision.Erase
 
         异常：
             - **TypeError** - 当 `device_target` 的类型不为str。
-            - **ValueError** - 当 `device_target` 的取值不为 ``"CPU"`` / ``"Ascend"`` 。
+            - **ValueError** - 当 `device_target` 的取值不为[ ``"CPU"`` , ``"Ascend"`` ]。

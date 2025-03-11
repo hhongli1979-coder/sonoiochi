@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 #include "debug/hooker/hook_debugger.h"
 #include <string>
+#include <utility>
 #include "debug/hooker/adapter.h"
 
 namespace mindspore {
@@ -53,7 +54,7 @@ void HookDebugger::HookOnStepBegin(uint32_t device_id, const std::vector<KernelG
     if (step_count_num == 0) {
       registered_adapter->Load();
     }
-    registered_adapter->AdaptOnStepBegin(device_id, step_count_num, all_kernel_names, is_kbyk);
+    registered_adapter->AdaptOnStepBegin(device_id, step_count_num, std::move(all_kernel_names), is_kbyk);
   } else {
     MS_LOG(WARNING) << "Ascend Adapter is not found! Hook Dump not validate!";
     return;
@@ -82,7 +83,7 @@ void HookDebugger::HookOnStepBegin(uint32_t device_id, const KernelGraphPtr &gra
     if (step_count_num == 0) {
       registered_adapter->Load();
     }
-    registered_adapter->AdaptOnStepBegin(device_id, step_count_num, all_kernel_names, is_kbyk);
+    registered_adapter->AdaptOnStepBegin(device_id, step_count_num, std::move(all_kernel_names), is_kbyk);
   } else {
     MS_LOG(WARNING) << "Ascend Adapter is not found! Hook Dump not validate!";
     return;

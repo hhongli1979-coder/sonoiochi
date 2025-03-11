@@ -23,34 +23,31 @@
 #include <list>
 #include <regex>
 #include "backend/ge_backend/runtime/graph_scheduler.h"
-#include "runtime/device/device_address_utils.h"
-#include "include/backend/device_address.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "backend/ge_backend/utils/device_address_utils.h"
+#include "common/device_address.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/utils/convert_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
-#include "backend/common/optimizer/common_backend_optimization.h"
+#include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "utils/ms_context.h"
 #include "ir/tensor.h"
 #include "kernel/framework_utils.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "include/backend/optimizer/helper.h"
 #include "base/base_ref_utils.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/common/utils/parallel_context.h"
-#ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/optimizer/graph_optimizer.h"
-#include "include/common/profiler.h"
+#include "debug/profiler/profiler.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/phase.h"
 #include "pipeline/jit/ps/base.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/runtime_conf.h"
+#include "backend/ge_backend/executor/ge_graph_executor.h"
 
 namespace mindspore {
 namespace ge_backend {
@@ -110,27 +107,6 @@ bool IsEnableZeroCopy(bool run_in_pynative) {
   return true;
 }
 
-void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(device_context);
-
-  auto &compile_cache_context = CompileCacheContext::GetInstance();
-  uint64_t start_time = profiler::GetClockSyscnt();
-  compile_cache_context.SetFusionOpBuildInfoFlag(true);
-  device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
-  compile_cache_context.SetFusionOpBuildInfoFlag(false);
-  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, start_time,
-                                  profiler::GetClockSyscnt(), 1);
-
-  // Update needed dump kernels for mindRT.
-  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
-  if (graph->is_dynamic_shape()) {
-    auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
-    MS_EXCEPTION_IF_NULL(profiler_manage_inst);
-    profiler_manage_inst->SetNetDynamicShapeStatus();
-  }
-}
-
 void ResetNodeId(const std::vector<KernelGraphPtr> &graphs) {
   static mindspore::HashMap<std::string, int> node_ids;
   for (const auto &graph : graphs) {
@@ -172,32 +148,29 @@ void ResetNodeId(const std::vector<KernelGraphPtr> &graphs) {
 
 GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                                    const DeviceContext *device_context, device::RunMode run_mode,
+                                    const backend::BackendJitConfig &backend_jit_config, device::RunMode run_mode,
                                     bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(segment);
-  MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
-  auto device_target = device_context->GetDeviceType();
+  auto device_target = device::GetDeviceTypeByName(GetCNodeTarget(nodes[0]));
   // Generate kernel graph.
   uint64_t start_time = profiler::GetClockSyscnt();
   PROF_START(ConstructKernelGraph);
-  auto kernel_graph =
-    session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(run_in_pynative));
+  auto kernel_graph = session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, backend_jit_config, true,
+                                                     IsEnableZeroCopy(run_in_pynative));
   PROF_END(ConstructKernelGraph);
 
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, start_time,
                                   profiler::GetClockSyscnt(), 1);
   SetGraphDependency(kernel_graph, segment);
-  return CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
+  return CompileGraph(kernel_graph, io_nodes, run_mode, run_in_pynative);
 }
 
 GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
-                                    const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,
-                                    const DeviceContext *device_context, device::RunMode run_mode,
+                                    const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes, device::RunMode run_mode,
                                     bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(session_);
-  MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
   const auto &outputs = io_nodes.second;
@@ -209,18 +182,16 @@ GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
     kernel_graph->set_manager(manager);
   }
 
-  opt::OptimizationWithoutBackend(kernel_graph);
-  // Unify the MindIR, must be before of the kernel_graph optimization.
-  auto kernel_executor = device_context->GetKernelExecutor(false);
-  if (kernel_executor != nullptr) {
-    kernel_executor->AddMindIRPass(kernel_graph);
-  }
+  backend::ge_backend::opt::OptimizationWithoutBackend(kernel_graph);
+  backend::ge_backend::opt::GEUnifyMindIR(kernel_graph);
+
   kernel_graph->SetInputNodes();
   kernel_graph->SetExecOrderByDefault();
   session_->SetInputNodeUsage(kernel_graph, manager);
   kernel_graph->SetOptimizerFlag();
 
-  GraphId graph_id = CompileGraphImpl(kernel_graph, device_context, run_in_pynative);
+  GraphId graph_id = CompileGraphImpl(kernel_graph, run_in_pynative);
+
   kernel_graph->set_front_outputs(outputs);
   kernel_graph->set_root_graph_id(graph_id);
 
@@ -242,69 +213,56 @@ GraphCompilerInfo::~GraphCompilerInfo() {
   GraphScheduler::GetInstance().Clear(name_, graphs_, origin_parameters_order_, control_node_parser_);
 }
 
-GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
-                                        bool run_in_pynative) const {
+GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, bool run_in_pynative) const {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(session_);
   const auto &context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (use_cache_to_compile_graph_) {
-    UseCacheToCompileGraphImpl(graph, device_context);
-  } else {
+
 #ifdef ENABLE_DUMP_IR
-    if (context->CanDump(kIntroductory)) {
-      // Dump .pb graph before graph optimization.
-      DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
-    }
+  if (context->CanDump(kIntroductory)) {
+    // Dump .pb graph before graph optimization.
+    DumpIRProto(graph, "before_opt_" + std::to_string(graph->graph_id()));
+  }
 #endif
-    MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(false));
-    // Execute optimization pass.
-    uint64_t start_time = profiler::GetClockSyscnt();
-    PROF_START(OptimizeGraph);
-    device_context->GetKernelExecutor(false)->OptimizeGraph(graph);
-    PROF_END(OptimizeGraph);
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, start_time,
-                                    profiler::GetClockSyscnt(), 1);
-    // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
-    // 'KernelMod' is real executive object of kernel.
-    start_time = profiler::GetClockSyscnt();
-    PROF_START(CreateKernel);
-    graph->SetExecOrderByDefault();
-    device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
-    PROF_END(CreateKernel);
-    (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, start_time,
-                                    profiler::GetClockSyscnt(), 1);
+  // Execute optimization pass.
+  uint64_t start_time = profiler::GetClockSyscnt();
+  PROF_START(OptimizeGraph);
+  std::set<KernelGraphPtr> memo;
+  backend::ge_backend::opt::OptimizeGEGraph(graph, &memo);
+  PROF_END(OptimizeGraph);
+  (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageOptimizeGraph, start_time,
+                                  profiler::GetClockSyscnt(), 1);
 
-    // Read the output and input ref map and set to the kernel graph.
-    AnfAlgo::AddOutInRefToGraph(graph);
+  // Read the output and input ref map and set to the kernel graph.
+  AnfAlgo::AddOutInRefToGraph(graph);
 
-    session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
-    // Update needed dump kernels for mindRT.
-    DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
+  session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
 
-    // dynamic shape pass of graphmode
-    if (graph->is_dynamic_shape()) {
-      auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
-      MS_EXCEPTION_IF_NULL(profiler_manage_inst);
-      profiler_manage_inst->SetNetDynamicShapeStatus();
-    }
+  // dynamic shape pass of graphmode
+  if (graph->is_dynamic_shape()) {
+    auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
+    MS_EXCEPTION_IF_NULL(profiler_manage_inst);
+    profiler_manage_inst->SetNetDynamicShapeStatus();
   }
 
-  if (export_compile_cache_) {
-    session_->CacheKernelGraph({graph});
-  }
   // Adjust kernel graph before run graph.
+  start_time = profiler::GetClockSyscnt();
   PROF_START(PreprocessBeforeRun);
-  device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph);
+  if (!AnfAlgo::IsNoRealKernelGraph(graph)) {
+    MS_EXCEPTION_IF_NULL(graph_executor_);
+    graph_executor_->CompileGraph(std::dynamic_pointer_cast<FuncGraph>(graph), {});
+  }
   PROF_END(PreprocessBeforeRun);
+  (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
+                                  profiler::GetClockSyscnt(), 1);
   graph->UpdateInternalParameter();
   // Set device target for parameter affinity.
   AnfAlgo::SetParameterDeviceTarget(graph);
 
   PROF_START(CreateDeviceAddress);
   // Create device address for all anf nodes of graph.
-  CreateDeviceAddress(graph, device_context);
+  CreateDeviceAddress(graph);
   PROF_END(CreateDeviceAddress);
 
   SetSummaryNodesRefCount(graph.get());
@@ -312,17 +270,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   // Dump .pb graph after graph optimization.
   if (context->CanDump(kIntroductory)) {
     DumpIRProto(graph, "after_opt_" + std::to_string(graph->graph_id()));
-  }
-#endif
-
-#ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  MS_EXCEPTION_IF_NULL(debugger);
-  // Dump graph for GPU mindRT if dump is enabled.
-  debugger->DumpInGraphCompiler(graph);
-  if (debugger && debugger->DebuggerBackendEnabled()) {
-    // Load graphs for GPU and Ascend mindRT.
-    debugger->LoadGraphs(graph);
   }
 #endif
 
@@ -335,15 +282,11 @@ KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
   return session_->GetGraph(graph_id);
 }
 
-void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
+void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(INFO) << "Status record: start create device address. graph id: " << graph->graph_id();
-  DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
-  DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
-  DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, false);
-  DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
-  DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
-  DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
+  backend::ge_backend::DeviceAddressUtils::CreateParameterDeviceAddress(graph);
+  backend::ge_backend::DeviceAddressUtils::CreateValueNodeDeviceAddress(graph);
   MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
 }
 

@@ -1,5 +1,7 @@
 AddExt: 'aclnnAdd'
 AddScalar: 'aclnnAdds'
+AddcdivExt: 'aclnnAddcdiv'
+AddcmulExt: 'aclnnAddcmul'
 Bmm: 'aclnnBatchMatMul'
 BatchMatMulExt: 'aclnnBatchMatMul'
 Concat: 'aclnnCat'
@@ -13,6 +15,7 @@ MatMulExt: 'aclnnMatmul'
 GroupedMatmul: 'aclnnGroupedMatmulV3'
 MaskedFill: 'aclnnInplaceMaskedFillTensor'
 GreaterEqual: 'aclnnGeTensor'
+GreaterEqualScalar: 'aclnnGeScalar'
 UniformExt: 'aclnnInplaceUniform'
 InplaceScatterAdd: 'aclnnScatterAdd'
 MoeTokenUnpermuteGrad: 'aclnnMoeTokenUnpermuteGrad'
@@ -27,6 +30,7 @@ SubExt: 'aclnnSub'
 SubScalar: 'aclnnSubs'
 Sum: 'aclnnReduceSum'
 SigmoidGrad: 'aclnnSigmoidBackward'
+MoeTokenPermuteGrad: 'aclnnMoeTokenPermuteGrad'
 SiLUGrad: 'aclnnSiluBackward'
 GatherDGradV2: 'aclnnScatterAdd'
 GatherD: 'aclnnGather'
@@ -99,7 +103,8 @@ IndexFillTensor: 'aclnnIndexFillTensor'
 # 4
 CumminExt: 'aclnnCummin'
 # 5
-
+AvgPool3DExt: 'aclnnAvgPool3d'
+AvgPool3DGradExt: 'aclnnAvgPool3dBackward'
 # 6
 CumsumExt: 'aclnnCumsum'
 # 7
@@ -113,7 +118,7 @@ PReLUGrad: 'aclnnPreluBackward'
 # 10
 ArgSort: 'aclnnArgsort'
 # 11
-
+GeluExt: 'aclnnGeluV2'
 # 12
 
 # 13
@@ -358,6 +363,7 @@ HistcExt: 'aclnnHistc'
 
 # 553
 LogAddExp: 'aclnnLogAddExp'
+LogAddExp2: 'aclnnLogAddExp2'
 
 # 556
 LogSigmoid: 'aclnnLogSigmoidForward'

@@ -16,7 +16,7 @@
 #include <cstdint>
 #include <memory>
 #include "frontend/expander/bprop/bprop_irbuilder.h"
-#include "frontend/expander/bprop/common_utils.h"
+#include "grad/grad_utils.h"
 #include "include/common/expander/core/node.h"
 #include "include/common/utils/utils.h"
 #include "ir/value.h"
@@ -29,7 +29,6 @@
 #include "infer/ops_func_impl/embedding_table_find_and_init.h"
 #include "infer/ops_func_impl/fake_remote_lookup_uniqued.h"
 #include "utils/check_convert_utils.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "utils/ms_context.h"
 #include "mindapi/base/types.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
@@ -1789,6 +1788,39 @@ REG_BPROP_BUILDER("TopkExt").FreeUselessValues_IO({i3, i4}, {i0}).SetBody(BODYFU
           ib->OutZeros(ib->GetInput(kIndex3)), ib->OutZeros(ib->GetInput(kIndex4))};
 });
 
+REG_BPROP_BUILDER("Kthvalue").FreeUselessValues_IO({i1}, {i0}).SetBody(BODYFUNC(ib) {
+  // x, k, dim, keepdim, out(values, indices), dout(grad_values, grad_indices)
+  auto input_x = ib->GetInput(kIndex0);
+  auto keepdim = ib->GetInput(kIndex3);
+  auto keepdim_opt = mindspore::GetScalarValue<bool>(keepdim->BuildValue());
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+  auto indices = ib->TupleGetItem(out, kIndex1);
+  auto dout0 = ib->TupleGetItem(dout, kIndex0);
+  auto dim = ib->GetInput(kIndex2);
+  auto dim_opt = mindspore::GetScalarValue<int64_t>(dim->BuildValue());
+  auto zeros = ib->Emit("ZerosLikeExt", {input_x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input_x)))});
+  auto reduce = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
+  if (keepdim_opt.has_value()) {
+    if (!keepdim_opt.value()) {
+      auto dim_value = dim_opt.value();
+      indices = ib->ExpandDims(indices, dim_value);
+      dout0 = ib->ExpandDims(dout0, dim_value);
+    }
+  } else {
+    auto true_branch = [&indices, &dout0](Emitter *e) -> NodePtrList { return {indices, dout0}; };
+    auto false_branch = [&indices, &dout0, &dim](Emitter *e) -> NodePtrList {
+      return {e->Emit("ExpandDims", {indices, dim}), e->Emit("ExpandDims", {dout0, dim})};
+    };
+    auto unsqueezed_outputs = ib->Conditional(keepdim, true_branch, false_branch);
+    indices = ib->TupleGetItem(unsqueezed_outputs, 0);
+    dout0 = ib->TupleGetItem(unsqueezed_outputs, 1);
+  }
+  auto out_grad = ib->Emit("Scatter", {zeros, dim, indices, dout0, reduce});
+  return {out_grad, ib->OutZeros(ib->GetInput(kIndex1)), ib->OutZeros(ib->GetInput(kIndex2)),
+          ib->OutZeros(ib->GetInput(kIndex3))};
+});
+
 REG_BPROP_BUILDER("PReLU").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
@@ -2720,6 +2752,26 @@ REG_BPROP_BUILDER("AvgPool3D").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("AvgPool3DExt").SetUnusedInputs({i7}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto stride = ib->GetInput(kIndex2);
+  auto padding = ib->GetInput(kIndex3);
+  auto ceil_mode = ib->GetInput(kIndex4);
+  auto count_include_pad = ib->GetInput(kIndex5);
+  auto divisor_override = ib->GetInput(kIndex6);
+  auto dout = ib->GetInput(kIndex8);
+  auto dx = ib->Emit("AvgPool3DGradExt",
+                     {dout, input, kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override});
+  return {dx,
+          ib->OutZeros(kernel_size),
+          ib->OutZeros(stride),
+          ib->OutZeros(padding),
+          ib->OutZeros(ceil_mode),
+          ib->OutZeros(count_include_pad),
+          ib->OutZeros(divisor_override)};
+});
+
 REG_BPROP_BUILDER("Mish").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
@@ -3062,6 +3114,14 @@ REG_BPROP_BUILDER("TanhGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("GeLU").SetBody(GeLUBpropExpander);
 REG_BPROP_BUILDER("Gelu").SetBody(GeLUBpropExpander);
 
+REG_BPROP_BUILDER("GeluExt").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto approximate = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dinput = ib->GeluGradExt(dout, input, approximate);
+  return {dinput, ib->OutZeros(approximate)};
+});
+
 REG_BPROP_BUILDER("FastGeLU").SetUnusedInputs({i1}).SetBody(FastGeLUBpropExpander);
 REG_BPROP_BUILDER("FastGelu").SetUnusedInputs({i1}).SetBody(FastGeLUBpropExpander);
 
@@ -3166,6 +3226,43 @@ REG_BPROP_BUILDER("BatchNorm").FreeUselessValues_IO({i2}, {i0, i1}).SetBody(BODY
           ib->OutZeros(epsilon),
           ib->OutZeros(momentum),
           ib->OutZeros(data_format)};
+});
+
+DEF_PURE_SHAPE_CALC(moe_token_permute_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto indices_shape = inputs.at(kIndex0);
+    auto indices_shape_rank = indices_shape.size();
+    auto num_topk = 1;
+    if (indices_shape_rank == kDim2) {
+      num_topk = indices_shape[kIndex1];
+    }
+    return {indices_shape, {num_topk}};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &unknown_inputs) -> std::vector<int64_t> {
+    auto indices_shape = inputs.at(kIndex0);
+    if (!unknown_inputs.empty() || IsDynamicRank(indices_shape)) {
+      return {-1, 1};
+    }
+    auto size = SizeToLong(indices_shape.size());
+    return {size, 1};
+  });
+
+REG_BPROP_BUILDER("MoeTokenPermute").FreeUselessValues_IO({i0, i1, i2}, {i0}).SetBody(BODYFUNC(ib) {
+  auto indices = ib->GetInput(kIndex1);
+  auto num_out_tokens = ib->GetInput(kIndex2);
+  auto padded_mode = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+  auto sorted_indices = ib->TupleGetItem(out, kIndex1);
+  auto d_permuted_tokens = ib->TupleGetItem(dout, 0);
+  auto indices_shape = ib->GetShape(indices);
+  auto padded_mode_type = padded_mode->abstract()->BuildType();
+  NodePtr res_grad;
+  padded_mode = padded_mode_type->isa<TypeNone>() ? ib->Value<bool>(false) : padded_mode;
+  NodePtr num_topk = ib->Value<int64_t>(1);
+  num_topk = ib->TupleGetItem(ib->ShapeCalc(moe_token_permute_shapecalc, {indices})[kIndex1], kIndex0);
+  res_grad = ib->Emit("MoeTokenPermuteGrad", {d_permuted_tokens, sorted_indices, num_topk, padded_mode});
+  return {res_grad, ib->OutZeros(indices), ib->OutZeros(num_out_tokens), ib->OutZeros(padded_mode)};
 });
 
 REG_BPROP_BUILDER("BatchNormGradExt").SetUnusedInputs({i3, i4, i9}).SetBody(BODYFUNC(ib) {
@@ -3824,7 +3921,7 @@ REG_BPROP_BUILDER("AdaptiveAvgPool2D").SetUnusedInputs({i0, i1}).SetBody(BODYFUN
   return {dx};
 });
 
-DEF_PURE_SHAPE_CALC(g_adaptive_avg_pool1d_squeeze)
+DEF_PURE_SHAPE_CALC(g_adaptive_pool1d_squeeze)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
     auto x_shape = inputs.at(0);
     auto output_size = inputs.at(1);
@@ -3856,7 +3953,7 @@ REG_BPROP_BUILDER("AdaptiveAvgPool1D").SetUnusedInputs({i1, i2}).SetBody(BODYFUN
   auto dout_expand_dim = ib->ExpandDims(dout, -2);
   auto x_expand_dim = ib->ExpandDims(x, -2);
   auto dx = ib->Emit("AdaptiveAvgPool2DGradExt", {dout_expand_dim, x_expand_dim});
-  auto res_shape = ib->ShapeCalc(g_adaptive_avg_pool1d_squeeze, {dx, output_size}, {1});
+  auto res_shape = ib->ShapeCalc(g_adaptive_pool1d_squeeze, {dx, output_size}, {1});
   auto dx_squeeze = ib->Reshape(dx, res_shape[0]);
   return {dx_squeeze, ib->OutZeros(output_size)};
 });
@@ -3867,6 +3964,23 @@ REG_BPROP_BUILDER("AdaptiveAvgPool2DExt").SetUnusedInputs({i1, i2}).SetBody(BODY
   auto dout = ib->GetInput(kIndex3);
   auto dx = ib->Emit("AdaptiveAvgPool2DGradExt", {dout, x});
   return {dx, ib->OutZeros(output_size)};
+});
+
+REG_BPROP_BUILDER("AdaptiveMaxPool1D").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto output_size = ib->GetInput(kIndex1);
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  auto out_index = ib->TupleGetItem(out, kIndex1);
+  auto dy = ib->TupleGetItem(dout, kIndex0);
+
+  auto dy_expand_dim = ib->ExpandDims(dy, -2);
+  auto x_expand_dim = ib->ExpandDims(x, -2);
+  auto out_index_expand_dim = ib->ExpandDims(out_index, -2);
+  auto dx = ib->Emit("AdaptiveMaxPool2DGrad", {dy_expand_dim, x_expand_dim, out_index_expand_dim});
+  auto res_shape = ib->ShapeCalc(g_adaptive_pool1d_squeeze, {dx, output_size}, {1});
+  auto dx_squeeze = ib->Reshape(dx, res_shape[0]);
+  return {dx_squeeze, ib->OutZeros(output_size)};
 });
 
 REG_BPROP_BUILDER("FractionalMaxPool").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
@@ -4210,6 +4324,105 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   return {g_query,       g_key,        g_value,           g_pse_shift,        g_drop_mask,    g_padding_mask,
           g_attn_mask,   g_prefix,     g_actual_seq_qlen, g_actual_seq_kvlen, g_head_num,     g_keep_prob,
           g_scale_value, g_pre_tokens, g_next_tokens,     g_inner_precise,    g_input_layout, g_sparse_mode};
+}));
+
+REG_BPROP_BUILDER("SpeedFusionAttention").SetBody((BODYFUNC(ib) {
+  auto query = ib->GetInput(kIndex0);
+  auto key = ib->GetInput(kIndex1);
+  auto value = ib->GetInput(kIndex2);
+  auto head_num = ib->GetInput(kIndex3);
+  auto input_layout = ib->GetInput(kIndex4);
+  auto seed_in = ib->GetInput(kIndex5);
+  auto offset_in = ib->GetInput(kIndex6);
+  auto pse = ib->GetInput(kIndex7);
+  auto padding_mask = ib->GetInput(kIndex8);
+  auto atten_mask = ib->GetInput(kIndex9);
+  auto scale = ib->GetInput(kIndex10);
+  auto keep_prob = ib->GetInput(kIndex11);
+  auto pre_tokens = ib->GetInput(kIndex12);
+  auto next_tokens = ib->GetInput(kIndex13);
+  auto inner_precise = ib->GetInput(kIndex14);
+  auto prefix = ib->GetInput(kIndex15);
+  auto actual_seq_qlen = ib->GetInput(kIndex16);
+  auto actual_seq_kvlen = ib->GetInput(kIndex17);
+  auto sparse_mode = ib->GetInput(kIndex18);
+  auto gen_mask_parallel = ib->GetInput(kIndex19);
+  auto sync = ib->GetInput(kIndex20);
+  auto pse_type = ib->GetInput(kIndex21);
+  auto q_start_idx = ib->GetInput(kIndex22);
+  auto kv_start_idx = ib->GetInput(kIndex23);
+  auto out = ib->GetInput(kIndex24);
+  auto dout = ib->GetInput(kIndex25);
+
+  auto attention_out = ib->TupleGetItem(out, kIndex0);
+  auto softmax_max = ib->TupleGetItem(out, kIndex1);
+  auto softmax_sum = ib->TupleGetItem(out, kIndex2);
+  auto softmax_out = ib->TupleGetItem(out, kIndex3);
+  auto seed = ib->TupleGetItem(out, kIndex4);
+  auto offset = ib->TupleGetItem(out, kIndex5);
+  auto numels = ib->TupleGetItem(out, kIndex6);
+  auto dy = ib->TupleGetItem(dout, kIndex0);
+
+  auto ret = ib->Emit("SpeedFusionAttentionGrad", {query,
+                                                   key,
+                                                   value,
+                                                   dy,
+                                                   head_num,
+                                                   input_layout,
+                                                   pse,
+                                                   padding_mask,
+                                                   atten_mask,
+                                                   softmax_max,
+                                                   softmax_sum,
+                                                   softmax_out,
+                                                   attention_out,
+                                                   scale,
+                                                   keep_prob,
+                                                   pre_tokens,
+                                                   next_tokens,
+                                                   inner_precise,
+                                                   seed,
+                                                   offset,
+                                                   numels,
+                                                   prefix,
+                                                   actual_seq_qlen,
+                                                   actual_seq_kvlen,
+                                                   sparse_mode,
+                                                   gen_mask_parallel,
+                                                   sync,
+                                                   pse_type,
+                                                   q_start_idx,
+                                                   kv_start_idx});
+
+  auto dq = ib->TupleGetItem(ret, kIndex0);
+  auto dk = ib->TupleGetItem(ret, kIndex1);
+  auto dv = ib->TupleGetItem(ret, kIndex2);
+  auto dp = ib->TupleGetItem(ret, kIndex3);
+
+  return {dq,
+          dk,
+          dv,
+          ib->OutZeros(head_num),
+          ib->OutZeros(input_layout),
+          ib->OutZeros(seed_in),
+          ib->OutZeros(offset_in),
+          dp,
+          ib->OutZeros(padding_mask),
+          ib->OutZeros(atten_mask),
+          ib->OutZeros(scale),
+          ib->OutZeros(keep_prob),
+          ib->OutZeros(pre_tokens),
+          ib->OutZeros(next_tokens),
+          ib->OutZeros(inner_precise),
+          ib->OutZeros(prefix),
+          ib->OutZeros(actual_seq_qlen),
+          ib->OutZeros(actual_seq_kvlen),
+          ib->OutZeros(sparse_mode),
+          ib->OutZeros(gen_mask_parallel),
+          ib->OutZeros(sync),
+          ib->OutZeros(pse_type),
+          ib->OutZeros(q_start_idx),
+          ib->OutZeros(kv_start_idx)};
 }));
 
 REG_BPROP_BUILDER("RmsNorm").FreeUselessValues_IO({i2}, {i0}).SetBody((BODYFUNC(ib) {

@@ -19,6 +19,9 @@
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 namespace mindspore {
 namespace runtime {
 using namespace test;
@@ -79,7 +82,7 @@ TEST_F(GraphCompilerTest, CompileGraph) {
   DeviceContextKey device_context_key{"CPU", 0};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
   auto graph_id = compiler->CompileGraph(segment, std::make_pair(inputs, outputs), device_context.get(),
-                                         session::JitSetting(), device::RunMode::kKernelMode, false);
+                                         backend::BackendJitConfig(), device::RunMode::kKernelMode, false);
   const auto &kernel_graph = compiler->Fetch(graph_id);
   ASSERT_EQ(3, kernel_graph->execution_order().size());
 }

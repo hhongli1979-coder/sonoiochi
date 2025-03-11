@@ -24,7 +24,11 @@ from mindspore.ops.composite.multitype_ops._compile_utils import (
     sequence_to_tensor, _tensor_sub, _tensor_pow, _tensor_div, _tensor_floordiv
 )
 from mindspore.ops.auto_generate.gen_ops_prim import (
-    inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op
+    inplace_scatter_src_op, inplace_scatter_src_reduce_op, inplace_scatter_value_op, inplace_scatter_value_reduce_op,
+    inplace_copy_op
+)
+from mindspore.ops.auto_generate.gen_ops_prim import (
+    floor_div_op, floor_div_scalar_op
 )
 # 1 common import
 
@@ -36,7 +40,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common import COOTensor
 
 # 5 common import
-
+from mindspore.ops.function.nn_func import gelu
 # 6 common import
 
 # 7 common import
@@ -354,11 +358,10 @@ from mindspore.ops.auto_generate import isinf
 # 151 fmod
 from mindspore.ops.function.math_func import fmod
 # 152
-
+from mindspore.ops.auto_generate import logaddexp2
 # 153
 from mindspore.ops.auto_generate import acos_ext, acosh_ext, asin_ext, asinh_ext, atan_ext, dot
 # 154 isneginf
-from mindspore.ops.auto_generate import isneginf_ext
 
 # 155
 from mindspore.ops.function.math_func import median
@@ -366,9 +369,8 @@ from mindspore.ops.function.math_func import median
 # 156
 
 # 157
-from mindspore._c_expression import pyboost_empty
-
 from mindspore.ops.auto_generate import xlogy_op
+
 # 158
 
 # 159 histc
@@ -394,6 +396,10 @@ from mindspore.ops.auto_generate import cosh
 from mindspore.ops.auto_generate import sinc
 from mindspore.ops.auto_generate import sinh
 from mindspore.ops.function.array_func import unsqueeze
+
+# 186
+from mindspore.ops.function.math_func import addcdiv
+from mindspore.ops.auto_generate import addcdiv_ext_op
 
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
@@ -423,13 +429,21 @@ from mindspore.ops.auto_generate import lerp, lerp_scalar
 # 790 addmv
 from mindspore.ops.function.math_func import addmv
 
+# 916 index_add
+from mindspore.ops.primitive import constexpr
+from mindspore._checkparam import check_is_number
+
 # 1028
 from mindspore.ops.function.math_func import var_ext
 
 # 1029 exp_
 from mindspore.ops.auto_generate.gen_ops_prim import inplace_exp_op
 
+# 1030 log_
+from mindspore.ops.auto_generate.gen_ops_prim import inplace_log_op
 
+from .._checkparam import check_axis_in_range
+from ..ops.composite.multitype_ops import _compile_utils as compile_utils
 ########################################functions########################################
 def place_holder():
     logger.error(
@@ -438,7 +452,8 @@ def place_holder():
 
 unique_dim_ = UniqueDim()
 unique2_ = Unique2()
-
+tuple_slice = validator.tuple_slice
+expanded_shape = validator.expanded_shape
 
 # 1 to
 def tensor_to(input, dtype):
@@ -521,7 +536,7 @@ def deprecated_tensor_argmin(input, axis=None, keepdims=False):
 
 
 # 12 argsort
-def tensor_argsort(input, dim=-1, descending=False):
+def tensor_argsort(input, dim=-1, descending=False, stable=False):
     return argsort(input, dim, descending)
 
 
@@ -679,6 +694,10 @@ def tensor_greater(input, other):
 
 # 40 greater_equal
 def tensor_greater_equal(input, other):
+    return greater_equal(input, other)
+
+
+def deprecated_tensor_greater_equal(input, other):
     return greater_equal(input, other)
 
 
@@ -927,6 +946,9 @@ def deprecated_tensor_remainder(input, divisor):
 
 
 # 86 repeat
+def tensor_repeat(input, *repeats):
+    raise RuntimeError("'repeat' is not supported on this device.")
+
 
 # 87 repeat_interleave
 def deprecated_tensor_repeat_interleave(input, repeats, dim=None):
@@ -1249,6 +1271,10 @@ def tensor_inplace_fill_tensor_empty(input, value):
     raise ValueError("should not come here for fill_tensor method.")
 
 
+def tensor_inplace_fill_diagonal(input, fill_value, wrap=False):
+    raise ValueError("should not come here for fill_diagonal method.")
+
+
 # 125 floor_
 
 # 126 masked_fill_
@@ -1342,8 +1368,8 @@ def tensor_triu(input, diagonal=0):
 
 # 150 __eq__
 
-# 151 scatter_
 
+# 151 scatter_
 def tensor_inplace_scatter_src(input, dim, index, src):
     return inplace_scatter_src_op(input, dim, index, src)
 
@@ -1418,6 +1444,14 @@ def tensor_atanh(input):
     return F.atanh(input)
 
 
+def tensor_copy_(input, src):
+    raise ValueError("should not come here for copy_ method")
+
+
+def deprecated_tensor_copy_(input, src, non_blocking=False):
+    return inplace_copy_op(input, src)
+
+
 def tensor_tan(input):
     return F.tan(input)
 
@@ -1436,8 +1470,14 @@ def deprecated_tensor_logsumexp(input, dim, keepdim=False):
 
 # 154
 def tensor_isneginf(input):
-    return isneginf_ext(input)
+    inf_tensor = isinf(input)
+    neg_tensor = input < 0
+    return logical_and(inf_tensor, neg_tensor)
 
+def deprecated_tensor_isneginf(input):
+    inf_tensor = isinf(input)
+    neg_tensor = input < 0
+    return logical_and(inf_tensor, neg_tensor)
 
 # 155
 def deprecated_tensor_median(input, axis=-1, keepdims=False):
@@ -1453,15 +1493,23 @@ def tensor_median_dim(input, dim=-1, keepdim=False):
 
 
 # 156
+def tensor_logaddexp2(input, other):
+    return logaddexp2(input, other)
+
+def deprecated_tensor_logaddexp2(input, other):
+    return F.logaddexp2(input, other)
 
 # 157
 def tensor_empty(*size, dtype=None, device=None):
-    return pyboost_empty(size, dtype, device)
+    logger.error(
+        "This is a function for empty not should be called. Please check the implementation.")
 
 def deprecated_tensor_logaddexp(input, other):
     return F.logaddexp(input, other)
 
 def tensor_xlogy(input, other):
+    if isinstance(other, (float, int, bool)):
+        other = F.scalar_to_tensor(other)
     return xlogy_op(input, other)
 
 # 158
@@ -1498,6 +1546,12 @@ def tensor_logical_xor(input, other):
 def tensor_log10(input):
     return log10(input)
 
+# 186
+def deprecated_tensor_addcdiv(input, tensor1, tensor2, value=1):
+    return addcdiv(input, tensor1, tensor2, value=value)
+
+def tensor_addcdiv_ext(input, tensor1, tensor2, *, value=1):
+    return addcdiv_ext_op(input, tensor1, tensor2, value=value)
 
 # 501
 def tensor_addbmm(input, batch1, batch2, *, beta=1, alpha=1):
@@ -1523,6 +1577,11 @@ def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
     return addmm(input, mat1, mat2, beta=beta, alpha=alpha)
 
 
+# 543
+def tensor_put_(input, index, source, accumulate=False):
+    raise RuntimeError(f"There is no branch to go function tensor_put_!")
+
+
 # 790
 def tensor_addmv(input, mat, vec, *, beta=1, alpha=1):
     return addmv(input, mat, vec, beta=beta, alpha=alpha)
@@ -1546,6 +1605,44 @@ def deprecated_tensor_count_nonzero(input,
                              keep_dims=keep_dims,
                              dtype=mstype.int32)
     return count_nonzero(input, axis=axis, keep_dims=keep_dims, dtype=dtype)
+
+
+# 732
+def tensor_take(input, index):
+    return deprecated_tensor_take(input, index)
+
+
+def deprecated_tensor_take(x, indices, axis=None, mode='clip'):
+    """
+    Takes elements from a tensor along an axis.
+    """
+    if mode not in ('raise', 'wrap', 'clip'):
+        raise ValueError(f"For 'Tensor.take', the argument 'mode' should be one of in ['raise', 'wrap', 'clip'],"
+                         f" but got {mode}.")
+    if axis is None:
+        a = x.ravel()
+        axis = 0
+    else:
+        a = x
+    ndim = a.ndim
+    axis = check_axis_in_range(axis, ndim)
+
+    shape_a = a.shape
+    shape_indices = indices.shape
+    size_indices = indices.size
+    indices = compile_utils.check_indices(shape_a[axis], indices, mode)
+
+    # reshapes indices to shape (Ni..., Nj..., Nk)
+    shape_ni = tuple_slice(shape_a, None, axis)
+    shape_nk = tuple_slice(shape_a, axis + 1, None)
+    shape_out = shape_ni + shape_indices + shape_nk
+    shape_indices = expanded_shape(ndim, size_indices, axis)
+    indices = indices.reshape(shape_indices)
+    shape_indices = shape_ni + (indices.size,) + shape_nk
+    indices = F.broadcast_to(indices, shape_indices)
+
+    res = F.gather_d(a, axis, indices)
+    return res.reshape(shape_out)
 
 
 def tensor_clone(input):
@@ -1614,6 +1711,30 @@ def tensor_log1p(input):
     return log1p(input)
 
 
+def tensor_diag(input, diagonal=0):
+    return F.diag(input)
+
+
+def deprecated_tensor_diag(input):
+    return F.diag(input)
+
+
+# 916 index_add
+@constexpr
+def _check_index_add_alpha(alpha):
+    check_is_number(alpha, (int, float))
+
+
+def tensor_index_add(input, dim, index, source, *, alpha=1):
+    _check_index_add_alpha(alpha)
+    source = source * alpha
+    return F.index_add(input, indices=index, y=source, axis=dim)
+
+
+def deprecated_tensor_index_add(input, indices, y, axis, use_lock=True, check_index_bound=True):
+    return F.index_add(input, indices, y, axis, use_lock, check_index_bound)
+
+
 # 1028
 def tensor_var(input, dim=None, *, correction=1, keepdim=False):
     return var_ext(input, dim, correction=correction, keepdim=keepdim)
@@ -1648,6 +1769,8 @@ def deprecated_tensor_var(input, axis=None, ddof=0, keepdims=False):
             nums *= input.shape[ax]
     return _tensor_div(x_sum, nums - ddof)
 
+def tensor_kthvalue(input, k, dim=-1, keepdim=False):
+    raise ValueError("should not come here for kthvalue py_method.")
 
 def tensor_sub_empty_(input, other, alpha=1):
     raise ValueError("should not come here for sub_ method.")
@@ -1711,7 +1834,26 @@ def matmul_reduce_scatter(
     """
     raise NotImplementedError('matmul_reduce_scatter only supports Ascend.')
 
+# 1030
+def tensor_log_(input):
+    return inplace_log_op(input)
+
+def tensor_floor_div(input, other):
+    return floor_div_op(input, other)
+
+
+def tensor_floor_div_scalar(input, other):
+    return floor_div_scalar_op(input, other)
+
 
 # 1029
 def tensor_exp_(input):
     return inplace_exp_op(input)
+
+
+def tensor_gelu(input, *, approximate):
+    return gelu(input, approximate)
+
+
+def deprecated_pixel_shuffle(input, upscale_factor):
+    return F.pixel_shuffle(input, upscale_factor)

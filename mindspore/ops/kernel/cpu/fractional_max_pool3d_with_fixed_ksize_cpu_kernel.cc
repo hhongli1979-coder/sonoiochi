@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 #include <string>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -133,6 +133,9 @@ int FractionalMaxPool3DWithFixedKsizeCPUKernelMod::Resize(const std::vector<Kern
       inputH_ = input_shape_[kDimSize4FormatNDHWCIndexH];
       inputW_ = input_shape_[kDimSize4FormatNDHWCIndexW];
     }
+  }
+  if (outputD_ == 0 || outputH_ == 0 || outputW_ == 0) {
+    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', the value of shape must be greater than 0.";
   }
   if (outputD_ + kernelsizeD_ - 1 >= inputD_) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', out(): pool depth ," << kernelsizeD_

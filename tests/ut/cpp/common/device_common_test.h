@@ -29,8 +29,8 @@
 #include "backend/graph_compiler/backend.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "kernel/ops_utils.h"
-#include "kernel/common_utils.h"
+#include "common/kernel_utils.h"
+#include "common/common_utils.h"
 #include "kernel/framework_utils.h"
 #define private public
 #define protected public
@@ -132,7 +132,7 @@ class TestKernelExecutor : public device::KernelExecutor {
     auto kernel_graph = graph->cast<KernelGraphPtr>();
     MS_EXCEPTION_IF_NULL(kernel_graph);
     auto &nodes = kernel_graph->execution_order();
-    for (const auto node : nodes) {
+    for (const auto &node : nodes) {
       MS_EXCEPTION_IF_NULL(node);
       SetKernelInfo(node);
     }
@@ -145,7 +145,7 @@ class TestKernelExecutor : public device::KernelExecutor {
   }
 
   virtual void CreateKernel(const std::vector<CNodePtr> &nodes) const {
-    for (const auto node : nodes) {
+    for (const auto &node : nodes) {
       MS_EXCEPTION_IF_NULL(node);
       SetKernelInfo(node);
 

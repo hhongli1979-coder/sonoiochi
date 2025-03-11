@@ -25,7 +25,7 @@
 #include <utility>
 #include <tuple>
 #include "runtime/hardware/device_context.h"
-#include "runtime/device/memory_manager.h"
+#include "runtime/device/res_manager/memory_manager.h"
 #include "runtime/device/kernel_runtime.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 
@@ -61,7 +61,6 @@ class GeKernelExecutor : public KernelExecutor {
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
                     KernelMod *kernel_mod, void *stream) const override;
-  bool LaunchCallback(CallbackFunc callback_func, size_t stream_id, bool is_block = false) const;
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   void UnifyMindIR(const KernelGraphPtr &graph) const override;
@@ -96,14 +95,17 @@ class GeKernelExecutor : public KernelExecutor {
     const KernelGraphPtr &kernel_graph,
     const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order) const;
   // launch
-  bool MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
-                       const vector<KernelTensor *> &outputs) const;
+  bool MemoryCopyAsync(const CNodePtr &node, const std::vector<KernelTensor *> &inputs,
+                       const std::vector<KernelTensor *> &outputs, void *stream) const;
   void DoAsyncCkpt(const CNodePtr &kernel) const;
+  void SetArfError() const;
+  void SetUceError() const;
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
   // Maybe AscendDeviceResManager and GEDeviceResManager now
   DeviceResManager *res_manager_{nullptr};
   bool initialized_ = false;
+  mutable bool acl_option_initialized_ = false;
 };
 }  // namespace ascend
 }  // namespace device

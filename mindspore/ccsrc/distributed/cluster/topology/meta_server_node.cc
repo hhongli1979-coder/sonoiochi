@@ -94,7 +94,7 @@ bool MetaServerNode::Finalize(bool force) {
     return true;
   }
   if (topo_state_ != TopoState::kFinished && !force &&
-      (recovery::IsEnableRecovery() || (abnormal_node_num_ == 0 && !recovery::IsEnableRecovery()))) {
+      (recovery::IsEnableRepeatRegister() || (abnormal_node_num_ == 0 && !recovery::IsEnableRepeatRegister()))) {
     MS_LOG(WARNING) << "The meta server node can not be finalized because there are still " << nodes_.size()
                     << " alive nodes.";
     return false;
@@ -258,7 +258,7 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
                     << ", expected node number: " << total_node_num_;
     return message.release();
   } else {
-    if (!recovery::IsEnableRecovery()) {
+    if (!recovery::IsEnableRepeatRegister()) {
       MS_LOG(WARNING) << "Node " << node_id << " registered repeatedly. It's host ip is " << host_ip
                       << ". Reject this node.";
       RegistrationRespMessage reg_resp_msg;
@@ -513,7 +513,7 @@ void MetaServerNode::UpdateTopoState() {
           }
         }
         abnormal_node_num_ = abnormal_node_num;
-        if (abnormal_node_num_ > 0 && !recovery::IsEnableRecovery()) {
+        if (abnormal_node_num_ > 0 && !recovery::IsEnableRepeatRegister()) {
           MS_LOG(EXCEPTION) << "The total number of timed out node is " << abnormal_node_num_
                             << ". Timed out node list is: " << time_out_node_ids << ", worker " << time_out_node_ids[0]
                             << " is the first one timed out, please check its log.";

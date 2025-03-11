@@ -27,32 +27,39 @@
 #include "include/backend/optimizer/helper.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "kernel/ascend/opapi/aclnn_kernel_build.h"
-#include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
+#include "kernel/ascend/acl/acl_kernel_build.h"
+#include "plugin/device/ascend/kernel/atb/atb_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
-#include "kernel/kernel_build_info.h"
-#include "plugin/device/ascend/acl_ir/acl_helper.h"
-#include "plugin/device/ascend/acl_ir/op_api_util.h"
-#include "plugin/device/ascend/acl_ir/op_api_exec.h"
-#include "plugin/device/ascend/acl_ir/ge_adapter_info.h"
+#include "common/kernel_build_info.h"
+#include "kernel/ascend/acl_ir/acl_helper.h"
+#include "kernel/ascend/acl_ir/op_api_util.h"
+#include "kernel/ascend/acl_ir/op_api_exec.h"
+#include "kernel/ascend/acl_ir/ge_adapter_info.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "backend/common/pass/insert_type_transform_op.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "plugin/device/cpu/hal/device/kernel_select_cpu.h"
 #include "utils/anf_utils.h"
 #include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
 namespace {
 constexpr uint32_t kFirstItem = 0;
-constexpr size_t kOpTypeNumber = 6;
-constexpr const char *kOpSelectedType[] = {"GE kernel",    "internal kernel", "aclnn kernel",
-                                           "aclop kernel", "hccl kernel",     "host kernel"};
+constexpr size_t kOpTypeNumber = static_cast<size_t>(SelectedKernelType::NUM_KERNLE_TYPE);
+constexpr const char *kOpSelectedType[] = {"GE kernel",  "internal kernel", "aclnn kernel", "aclop kernel",
+                                           "atb kernel", "hccl kernel",     "host kernel"};
 
 std::string KernelSelectDebugString(const kernel::KernelBuildInfo *build_info,
                                     const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
@@ -471,7 +478,10 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
       output_object_type = cnode_output_object_type;
     }
   };
-  if (kernel_type == ACL_KERNEL) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+
+  if (kernel_type == KernelType::ACL_KERNEL) {
     device::ascend::AclHelper::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
                                                        &output_reshape_types);
     // NOTE: acl default output objecttype is tensor, here are 2 special case:
@@ -482,6 +492,19 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
     const auto &info = device::ascend::GeAdapterManager::GetInstance().GetInfo(name, true);
     auto adapter_output_num = info->GetNumStaticOutputsOfMsOpProto();
     process_tuple_output(kernel, true, adapter_output_num);
+  } else if (context_ptr->IsEnableInferBoost() && context_ptr->ascend_soc_version() == "ascend310p" &&
+             (kernel_type == KernelType::INTERNAL_KERNEL ||
+              IsOneOfPrimitiveCNode(kernel, {prim::kPrimReshapeExt, prim::kPrimReshape, prim::kPrimGroupedMatmul}))) {
+    input_formats.clear();
+    output_formats.clear();
+    input_reshape_types.clear();
+    output_reshape_types.clear();
+    input_formats.assign(input_num, kOpFormat_DEFAULT);
+    output_formats.assign(output_num, kOpFormat_DEFAULT);
+    input_reshape_types.assign(input_num, "");
+    output_reshape_types.assign(output_num, "");
+
+    kernel::GetValidKernelBuildInfoWithInternalFormat(kernel, &input_formats, &output_formats);
   } else {
     device::ascend::OpApiUtil::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
                                                        &output_reshape_types, kernel_type);
@@ -630,6 +653,12 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   if ((select_host_priorly.count(op_name) != 0) && AnfAlgo::IsNodeSupportKernelSelectBackoff(node, graph)) {
     MS_VLOG(VL_ASCEND_KERNEL_SELECT) << op_name << " select host kernel priorly.";
     return {false, op_name + " select host kernel priorly.", NotSupportError};
+  }
+
+  if (kernel::IsEnableAtb(graph, node)) {
+    GenerateKernelBuildInfo(node, KernelType::ATB_KERNEL);
+    CollectOpSelectedType(op_name, SelectedKernelType::ATB_KERNEL, op_selected_num, &op_selected_type);
+    return result;
   }
 
   if (IsEnableAclnn(graph, node)) {

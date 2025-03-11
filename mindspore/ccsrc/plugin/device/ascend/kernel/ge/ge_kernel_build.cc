@@ -22,12 +22,13 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "include/common/factory/ms_factory.h"
+#include "common/ms_factory.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/trace_base.h"
 #include "op_def/framework_ops.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 
 namespace mindspore {
 namespace kernel {
@@ -45,7 +46,7 @@ KernelModPtr GeOpBuild(const AnfNodePtr &anf_node) {
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
-  auto graph_executor = dynamic_cast<device::ascend::GeGraphExecutor *>(device_context->graph_executor_.get());
+  auto graph_executor = dynamic_cast<backend::ge_backend::GeGraphExecutor *>(device_context->graph_executor_.get());
   MS_EXCEPTION_IF_NULL(graph_executor);
 
   if (!common::AnfAlgo::CheckPrimitiveType(anf_node, prim::kPrimGEGraphOp)) {

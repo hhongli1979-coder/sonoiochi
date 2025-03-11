@@ -15,7 +15,7 @@
  */
 
 #include "kernel/cpu/crop_and_resize_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/infer/crop_and_resize.h"
 
 namespace mindspore {
@@ -369,16 +369,6 @@ std::vector<std::pair<KernelAttr, CropAndResizeCpuKernelMod::CropAndResizeFunc>>
       .AddInputAttr(kNumberTypeInt64)
       .AddOutputAttr(kNumberTypeFloat32),
     &CropAndResizeCpuKernelMod::LaunchKernel<uint16_t>}};
-
-void CropAndResizeCpuKernelMod::InitFunc(const CNodePtr &kernel_node) {
-  auto kernel_attr = GetKernelAttrFromNode(kernel_node);
-  auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
-  if (!is_match) {
-    MS_LOG(EXCEPTION) << "CropAndResize does not support this kernel data type: " << kernel_attr;
-  }
-
-  kernel_func_ = func_list_[index].second;
-}
 
 std::vector<KernelAttr> CropAndResizeCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

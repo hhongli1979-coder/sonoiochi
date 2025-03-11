@@ -25,14 +25,15 @@
 #include <unordered_set>
 #include "utils/log_adapter.h"
 #include "include/backend/visible.h"
-#include "include/backend/device_address.h"
+#include "common/device_address.h"
 #include "ir/device_event.h"
-#include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "include/common/utils/anfalgo.h"
 
 #include "runtime/collective/collective_communication_lib.h"
 #include "runtime/collective/collective_comm_lib_loader.h"
 #include "runtime/device/auto_mem_offload.h"
+#include "runtime/device/res_manager/swap_manager.h"
+#include "runtime/device/res_manager/memory_manager.h"
 #include "runtime/device/res_manager/utils/visible.h"
 #include "runtime/device/res_manager/utils/utils.h"
 
@@ -130,10 +131,6 @@ class RES_EXPORT HalResBase {
   virtual DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor, const std::string &to,
-                      bool blocking, bool *return_self) {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-  }
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                const Format &format, TypeId type_id, const std::string &device_name,
@@ -204,13 +201,15 @@ class RES_EXPORT HalResBase {
   virtual DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) { return nullptr; }
 
   // Create device event with flag.
-  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) { return nullptr; }
+  virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api = true) {
+    return nullptr;
+  }
 
   // Destroy specified device event.
-  virtual bool DestroyEvent(const DeviceEventPtr &event);
+  virtual bool DestroyEvent(const DeviceEventPtr &event) { return false; }
 
   // Destroy all device events.
-  virtual bool DestroyAllEvents();
+  virtual bool DestroyAllEvents() { return false; }
 
   // Detect stress.
   virtual int StressDetect() const { MS_LOG(EXCEPTION) << "Stress detection is not supported."; }
@@ -227,22 +226,24 @@ class RES_EXPORT HalResBase {
   virtual bool LoadCollectiveCommLib() { return true; }
 
   // Return collective communication object for caller to access
-  virtual CollectiveCommunicationLib *collective_comm_lib() { return nullptr; }
+  virtual CollectiveCommunicationLib *collective_comm_lib() const { return nullptr; }
 
   virtual std::shared_ptr<MemoryManager> mem_manager() { return nullptr; }
 
-  virtual std::pair<vector<size_t>, vector<size_t>> AllocDeviceMemoryForTensorList(
-    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
+  virtual std::shared_ptr<SwapManager> swap_manager() const { return nullptr; }
+
+  virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
+    const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  virtual tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
-                                                            const std::vector<size_t> &before_padding_size,
-                                                            const std::vector<size_t> &after_padding_size, size_t start,
-                                                            size_t end) {
+  virtual tensor::BaseTensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::BaseTensorPtr> &tensor_list,
+                                                                const std::vector<size_t> &before_padding_size,
+                                                                const std::vector<size_t> &after_padding_size,
+                                                                size_t start, size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
+  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
                                                          size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
@@ -256,11 +257,22 @@ class RES_EXPORT HalResBase {
     return true;
   }
 
+  // Interface for multi stream event control.
+  virtual bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                           const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                           const DeviceEventPtr &input_event) {
+    return false;
+  }
+
+  virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
+    return false;
+  }
+
+  virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) { return false; }
+
+  virtual bool SyncAllEvents() { return false; }
+
  protected:
-  std::mutex device_events_mutex_;
-
-  DeviceEventPtrList device_events_{};
-
   ResKey res_key_;
 };
 using HalResPtr = std::shared_ptr<HalResBase>;

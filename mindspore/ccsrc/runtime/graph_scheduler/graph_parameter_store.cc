@@ -22,6 +22,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
 #include "utils/llm_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -53,6 +54,19 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
     auto user_cnt = device_tensor_with_info.second.first;
     device_tensor->set_original_ref_count(user_cnt);
     device_tensor->ResetRefCount();
+    if (user_cnt > 0) {
+      // When allocate memory, the ref count would be increase, so it should be decrease here.
+      if (user_cnt == SIZE_MAX) {
+        device_tensor->set_new_ref_count(SIZE_MAX);
+      } else {
+        device_tensor->IncreaseNewRefCount(user_cnt - 1);
+      }
+      MS_LOG(DEBUG) << "Parameter store set new ref count:" << user_cnt - 1
+                    << " for device address:" << device_tensor->PrintInfo();
+    } else {
+      MS_LOG(DEBUG) << "User count:0 for parameter store outer index:" << outer_index << " inner index:" << inner_index
+                    << " for device address:" << device_tensor;
+    }
     return;
   }
 
@@ -62,6 +76,20 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
     auto user_cnt = heter_device_tensor_with_info.second;
     heter_device_tensor->set_original_ref_count(user_cnt);
     heter_device_tensor->ResetRefCount();
+    if (user_cnt > 0) {
+      // When allocate memory, the ref count would be increase, so it should be decrease here.
+      if (user_cnt == SIZE_MAX) {
+        heter_device_tensor->set_new_ref_count(SIZE_MAX);
+      } else {
+        heter_device_tensor->IncreaseNewRefCount(user_cnt - 1);
+      }
+
+      MS_LOG(DEBUG) << "Parameter store set new ref count:" << user_cnt - 1
+                    << " for device address:" << heter_device_tensor->PrintInfo();
+    } else {
+      MS_LOG(DEBUG) << "User count:0 for parameter store outer index:" << outer_index << " inner index:" << inner_index
+                    << " for device address:" << heter_device_tensor;
+    }
   }
 }
 
@@ -154,14 +182,12 @@ void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const Dev
     auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
     device_tensor_with_info.first = value;
     device_tensor_with_info.second.first = cnt;
-    RefreshRefDeviceTensor({{outer_index, inner_index}, value_type});
     return;
   }
 
   auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
   heter_device_tensor_with_info.first = value;
   heter_device_tensor_with_info.second = cnt;
-  RefreshRefDeviceTensor({{outer_index, inner_index}, value_type});
 }
 
 Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {
@@ -182,28 +208,14 @@ Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithInde
   return tensor.get();
 }
 
-bool GraphParameterStore::RecordGraphInputsAndIsDyn() {
+bool GraphParameterStore::RecordGraphInputsAndIsDyn(const std::vector<size_t> &input_index,
+                                                    const std::vector<ParameterPtr> &parameters) {
   bool isDyn = false;
   auto &llm_manager = LLMManager::GetInstance();
-  auto buffer_outer_size = buffers_.size();
-  auto tensor_shape_outer_size = host_tensors_shape_.size();
-  if (buffer_outer_size != tensor_shape_outer_size) {
-    MS_LOG(EXCEPTION) << "Buffer size " << buffer_outer_size << " is not same as host tensor size "
-                      << tensor_shape_outer_size;
-  }
-  for (size_t i = 0; i < buffer_outer_size; ++i) {
-    const auto &iter = index_to_front_node_.find(i);
-    if (iter == index_to_front_node_.end()) {
-      MS_LOG(INFO) << "Not found origin parameter in store by index " << i;
-      continue;
-    }
-    const auto &origin_parameter = iter->second;
+  for (size_t l = 0; l < input_index.size(); ++l) {
+    auto i = input_index[l];
+    auto origin_parameter = parameters[l];
     MS_EXCEPTION_IF_NULL(origin_parameter);
-    if (origin_parameter->isa<Parameter>() &&
-        common::AnfAlgo::IsParameterWeight(origin_parameter->cast<ParameterPtr>())) {
-      MS_LOG(DEBUG) << "Skip the prepare host data for parameter in store: " << origin_parameter->fullname_with_scope();
-      continue;
-    }
     auto buffer_inner_size = buffers_[i].size();
     // List tensor input do not compare shape.
     if (buffer_inner_size != 1) {
@@ -231,13 +243,15 @@ void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callba
   device::CallbackFunc callback_func = [tensor_data_in_callback, device_tensor_in_callback]() {
     // Clear buffer automatically.
   };
-  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  device::DeviceContextKey device_key = {device_name, device_id};
-  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
-  MS_EXCEPTION_IF_NULL(device_context);
-  device_context->device_res_manager_->BindDeviceToCurrentThread(false);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, kDefaultStreamIndex);
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  auto callback_ret = res_manager->LaunchCallback(callback_func, kDefaultStreamIndex);
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "Async Copy memory launch callback failed";
   }
@@ -315,34 +329,6 @@ std::pair<TypePtr, KernelWithIndex> GraphParameterStore::GetReleasePositionInfo(
                       << ", inner index: " << position.second << ", type: " << type;
   }
   return iter->second;
-}
-
-void GraphParameterStore::RefreshRefDeviceTensor(const DeviceTensorPosition &key) {
-  const auto &iter = ref_device_tensors_.find(key);
-  if (iter == ref_device_tensors_.end()) {
-    return;
-  }
-  const auto &ref_input_index = key.first;
-  const auto &ref_input_device_type = key.second;
-  DeviceTensorPtr ref_input_device_tensor = nullptr;
-  CheckIndexValid(ref_input_index.first, ref_input_index.second);
-  const auto &device_tensor_with_info = parameter_device_tensors_[ref_input_index.first][ref_input_index.second];
-  const auto &device_tensor = device_tensor_with_info.first;
-  const auto &heter_device_tensor_with_info = heter_device_tensors_[ref_input_index.first][ref_input_index.second];
-  const auto &heter_device_tensor = heter_device_tensor_with_info.first;
-  if (device_tensor != nullptr && device_tensor->GetDeviceType() == ref_input_device_type) {
-    ref_input_device_tensor = device_tensor;
-  }
-  if (heter_device_tensor != nullptr && heter_device_tensor->GetDeviceType() == ref_input_device_type) {
-    ref_input_device_tensor = heter_device_tensor;
-  }
-  MS_EXCEPTION_IF_NULL(ref_input_device_tensor);
-  for (const auto &ref_output_device_tensor : iter->second) {
-    ref_output_device_tensor->set_pointer_ref_count(ref_input_device_tensor->pointer_ref_count());
-    MS_LOG(DEBUG) << "Refresh ref device tensor, ref output device tensor: " << ref_output_device_tensor
-                  << ", ref input outer idx: " << ref_input_index.first << ", inner idx: " << ref_input_index.second
-                  << ", device tensor: " << ref_input_device_tensor.get();
-  }
 }
 }  // namespace runtime
 }  // namespace mindspore

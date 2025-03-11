@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/ascend/kernel/hccl/hcom_all_to_all_v.h"
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 
 namespace mindspore {
 namespace kernel {
@@ -102,6 +102,11 @@ int HcomAlltoAllVKernel::Resize(const std::vector<KernelTensor *> &inputs, const
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "Invalid hccl AlltoAllV input size " << inputs.size();
   }
+  auto block_size = GetValue<int64_t>(primitive_->GetAttr(kAttrBlockSize));
+  for (size_t i = 0; i < send_numel_list.size(); i++) {
+    send_numel_list[i] = send_numel_list[i] * block_size;
+    recv_numel_list[i] = recv_numel_list[i] * block_size;
+  }
   if (!GetAllToAllVParam(send_numel_list, recv_numel_list)) {
     MS_LOG(INTERNAL_EXCEPTION) << "GetAllToAllVParam failed.";
   }
@@ -138,6 +143,10 @@ bool HcomAlltoAllVKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
     MS_EXCEPTION_IF_NULL(recv_tensor);
     recv_buf = recv_tensor->device_ptr();
     MS_EXCEPTION_IF_NULL(recv_buf);
+  }
+  if (NeedReGetHcom(group_, hccl_inner_comm_name_)) {
+    MS_LOG(WARNING) << "Hccl inner name had changed, need re-get hcom";
+    comm_ = AscendCollectiveCommLib::GetInstance().GetHcomByGroup(group_);
   }
   auto hccl_result =
     hccl::HcclAdapter::GetInstance().HcclAlltoAllV(send_buf, recv_buf, params_, data_type_, stream_ptr, comm_);

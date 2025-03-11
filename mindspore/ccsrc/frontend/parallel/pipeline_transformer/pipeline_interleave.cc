@@ -48,6 +48,17 @@
 #include "utils/ms_context.h"
 #include "utils/tensor_construct_utils.h"
 #include "frontend/parallel/parallel_node_check.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 
 namespace mindspore {
 namespace parallel {
@@ -599,8 +610,10 @@ void PipelineInterleave::RemoveMonadNode() {
       auto node_users = node_users_map[node];
       for (auto &user_node : node_users) {
         auto monad_node = NewValueNode(kUMonad);
+        monad_node->set_abstract(kUMonad->ToAbstract());
         if (abs->isa<abstract::AbstractIOMonad>()) {
           monad_node = NewValueNode(kIOMonad);
+          monad_node->set_abstract(kIOMonad->ToAbstract());
         }
         manager_->SetEdge(user_node.first, user_node.second, monad_node);
       }
@@ -630,7 +643,8 @@ static AnfNodePtr CreateTupleZeroTensor(const FuncGraphPtr &graph, const AnfNode
   return temp_tuple;
 }
 
-void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNodePtr &user_node, int64_t order) {
+void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNodePtr &user_node, int64_t order,
+                                           int64_t index) {
   auto node_stage_info = node->user_data<NodeStageInfo>();
   auto user_node_stage_info = user_node->user_data<NodeStageInfo>();
   auto node_stage = node_stage_info->stage();
@@ -678,7 +692,7 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   if (micro != nullptr) {
     recv->AddPrimalAttr(MICRO, micro);
   }
-  manager_->Replace(node, recv);
+  manager_->SetEdge(user_node, index, recv);
 }
 
 void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNodePtr &node, int64_t *order) {
@@ -704,7 +718,7 @@ void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNo
       micro = MakeValue(int64_t(0));
     }
     if (node_stage != user_node_stage) {
-      InsertSendReceive(node, user_node, *order);
+      InsertSendReceive(node, user_node, *order, user_pair.second);
       (*order) += 1;
       if (send_param) {
         parameter_color_map_[pre_node].insert(user_node_stage);
@@ -726,6 +740,7 @@ void PipelineInterleave::RedundancyNode(const AnfNodePtr &node,
     }
     if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
       auto u_node = NewValueNode(kUMonad);
+      u_node->set_abstract(kUMonad->ToAbstract());
       manager_->SetEdge(cnode, node_user_pair.second, u_node);
       continue;
     }
@@ -1027,6 +1042,13 @@ AnfNodePtr PipelinePostProcess::GenerateMainGraphRecv(const AnfNodePtr &fg_node,
     auto param = crecv->user_data<AnfNode>(INPUT_PARAM);
     MS_EXCEPTION_IF_NULL(param);
     new_recv = GenNewNodeFromOld(recv, param, 0, 0);
+    auto param_node = param->cast<ParameterPtr>();
+    if (param_node != nullptr) {
+      const auto &recv_param_info = param_node->param_info();
+      if (recv_param_info != nullptr) {
+        recv_param_info->set_is_pipeline_shared_param(true);
+      }
+    }
   } else {
     auto index = cuser->GetPrimalAttr(INDEX);
     MS_EXCEPTION_IF_NULL(index);
@@ -1339,8 +1361,10 @@ void PipelineInterleave::FreezeGradient() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
     constexpr std::string_view optUCE = "UCE:1";
     constexpr std::string_view optTTP = "TTP:1";
+    constexpr std::string_view optARF = "ARF:1";
     bool enableTFT =
-      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos);
+      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos ||
+                          tftEnv.find(optARF) != std::string::npos);
     for (auto &node : nodes) {
       if (!IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatusV2) && !IsTFTAllReduce(node)) {
         continue;
@@ -1430,6 +1454,13 @@ bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optim
     auto csub_graph_output = sub_graph_output->cast<CNodePtr>();
     if (!IsPrimitiveCNode(csub_graph_output->input(1), prim::kPrimReceive)) {
       continue;
+    }
+    auto recv = csub_graph_output->input(1)->cast<CNodePtr>();
+    if (recv->HasPrimalAttr(FREEZE)) {
+      auto freeze_v = recv->GetPrimalAttr(FREEZE);
+      if (GetValue<bool>(freeze_v)) {
+        continue;
+      }
     }
     auto call_node_input = cnode->input(1);
     if (!IsValueNode<tensor::Tensor>(call_node_input)) {

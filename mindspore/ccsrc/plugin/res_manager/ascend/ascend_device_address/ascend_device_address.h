@@ -20,11 +20,10 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "include/backend/device_address.h"
-#include "runtime/device/loadable_device_address.h"
+#include "common/device_address.h"
+#include "runtime/device/res_manager/loadable_device_address.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_pool.h"
 #include "ir/dtype.h"
-#include "kernel/kernel.h"
 #include "utils/shape_utils.h"
 #include "acl/acl_rt.h"
 
@@ -32,7 +31,7 @@ namespace mindspore {
 namespace device {
 class LaunchKernel;
 namespace ascend {
-class AscendDeviceAddress : public LoadableDeviceAddress {
+class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddress {
  public:
   explicit AscendDeviceAddress(const KernelTensorPtr &kernel_tensor) : LoadableDeviceAddress(kernel_tensor) {
     SetDevicePtrDeleter();

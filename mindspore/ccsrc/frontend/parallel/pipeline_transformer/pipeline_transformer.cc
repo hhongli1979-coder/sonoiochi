@@ -50,6 +50,18 @@
 #include "utils/tensor_construct_utils.h"
 #include "frontend/parallel/parallel_node_check.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 
 namespace mindspore {
 namespace parallel {
@@ -884,6 +896,20 @@ AnfNodeIndexSet PipelineTransformer::GetParameterLoadUsers(const AnfNodePtr &nod
   return users;
 }
 
+static bool IsFreezedGradGraph(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (IsValueNode<FuncGraph>(cnode->input(0))) {
+    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+    if (graph->has_flag(FREEZE)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer::HandleSharedParameter() {
   auto parameters = root_->parameters();
   std::vector<AnfNodePtr> sends = {};
@@ -1042,8 +1068,10 @@ void PipelineTransformer::RemoveMonadNode() {
       auto node_users = node_users_map[node];
       for (auto &user_node : node_users) {
         auto monad_node = NewValueNode(kUMonad);
+        monad_node->set_abstract(kUMonad->ToAbstract());
         if (abs->isa<abstract::AbstractIOMonad>()) {
           monad_node = NewValueNode(kIOMonad);
+          monad_node->set_abstract(kIOMonad->ToAbstract());
         }
         manager_->SetEdge(user_node.first, user_node.second, monad_node);
       }
@@ -1143,6 +1171,8 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   }
   send->AddPrimalAttr(MICRO, value);
   send->AddPrimalAttr(DEST_RANK, MakeValue(user_node_stage));
+  auto is_freeze = IsFreezedGradGraph(parameter);
+  send->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
   auto abstract = parameter->abstract();
   if (care_node) {
     abstract = care_node->abstract();
@@ -1200,11 +1230,20 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
     recv->AddPrimalAttr(PIPELINE_PARAM, value);
     auto param = care_node ? care_node : node;
     recv->set_user_data<AnfNode>(INPUT_PARAM, param);
+    auto param_node = param->cast<ParameterPtr>();
+    if (param_node != nullptr) {
+      const auto &recv_param_info = param_node->param_info();
+      if (recv_param_info != nullptr) {
+        recv_param_info->set_is_pipeline_shared_param(true);
+      }
+    }
   } else {
     recv->AddPrimalAttr(PIPELINE_BEGIN, value);
   }
   recv->AddPrimalAttr(MICRO, value);
   recv->AddPrimalAttr(SRC_RANK, MakeValue(node_stage));
+  auto is_freeze = IsFreezedGradGraph(node);
+  recv->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
   auto node_abstract = node->abstract();
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
@@ -1588,6 +1627,9 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
   if (care_node) {
     abstract = care_node->abstract();
   }
+  if (old->HasPrimalAttr(FREEZE)) {
+    send->AddPrimalAttr(FREEZE, old->GetPrimalAttr(FREEZE));
+  }
   send->set_abstract(abstract);
   if (old->has_user_data<TensorLayout>()) {
     send->set_user_data<TensorLayout>(old->user_data<TensorLayout>());
@@ -1718,6 +1760,9 @@ AnfNodePtr PipelineTransformer::GenNewRecvFromOld(const AnfNodePtr &node, const 
   recv->set_abstract(abstract_clone);
 
   recv->AddPrimalAttr(MICRO, value);
+  if (cnode->HasPrimalAttr(FREEZE)) {
+    recv->AddPrimalAttr(FREEZE, cnode->GetPrimalAttr(FREEZE));
+  }
   recv->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(*tensor_layout));
   recv->set_user_data<OperatorInfo>(node->user_data<OperatorInfo>());
   return recv;
@@ -1981,8 +2026,10 @@ void PipelineTransformer::RedundancyNode(const AnfNodePtr &node,
       auto abs = cnode->abstract();
       MS_EXCEPTION_IF_NULL(abs);
       auto monad_node = NewValueNode(kUMonad);
+      monad_node->set_abstract(kUMonad->ToAbstract());
       if (abs->isa<abstract::AbstractIOMonad>()) {
         monad_node = NewValueNode(kIOMonad);
+        monad_node->set_abstract(kIOMonad->ToAbstract());
       }
       manager_->SetEdge(cnode, node_user_pair.second, monad_node);
       continue;
@@ -2080,8 +2127,10 @@ void PipelineTransformer::FreezeGradient() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
     constexpr std::string_view optUCE = "UCE:1";
     constexpr std::string_view optTTP = "TTP:1";
+    constexpr std::string_view optARF = "ARF:1";
     bool enableTFT =
-      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos);
+      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos ||
+                          tftEnv.find(optARF) != std::string::npos);
     for (auto &node : nodes) {
       if (!IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatusV2) && !IsTFTAllReduce(node)) {
         continue;

@@ -11,11 +11,13 @@ add:
     Note:
         - When `self` and `other` have different shapes,
           they must be able to broadcast to a common shape.
-        - `self`, `other` and alpha comply with the implicit type conversion rules to make the data types
+        - `self`, `other` and `alpha` comply with the implicit type conversion rules to make the data types
           consistent.
 
     Args:
-        input (Tensor): Input data, which type is Tensor.
+        input (Union[Tensor, number.Number, bool]): `input` is a number.Number or a bool or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
         other (Union[Tensor, number.Number, bool]): `other` is a number.Number or a bool or a tensor whose data type is
             `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
             `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.

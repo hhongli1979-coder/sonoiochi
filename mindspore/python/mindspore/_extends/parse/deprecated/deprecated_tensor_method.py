@@ -97,7 +97,7 @@ deprecated_tensor_method_map = {
     # 39 greater
 
     # 40 greater_equal
-
+    "greater_equal": "deprecated_tensor_greater_equal",
     # 41 gt
 
     # 42 half
@@ -338,6 +338,7 @@ deprecated_tensor_method_map = {
     "atan": "deprecated_tensor_atan",
     "arctan": "deprecated_tensor_arctan",
     "dot": "deprecated_tensor_dot",
+    "copy_": "deprecated_tensor_copy_",
 
     # 153
     "logsumexp": "deprecated_tensor_logsumexp",
@@ -345,11 +346,13 @@ deprecated_tensor_method_map = {
     # 154
 
     # 155
-
+    "isneginf": "deprecated_tensor_isneginf",
     # 156
 
     # 157
     "logaddexp": "deprecated_tensor_logaddexp",
+
+    "logaddexp2": "deprecated_tensor_logaddexp2",
 
     "xlogy": "tensor_xlogy",
 
@@ -370,6 +373,11 @@ deprecated_tensor_method_map = {
 
     # 162 log10
     "log10": "tensor_log10",
+    # 732
+    "take": "deprecated_tensor_take",
+
+    # 186
+    "addcdiv": "deprecated_tensor_addcdiv",
 
     # 501
     "addbmm": "deprecated_tensor_addbmm",
@@ -383,5 +391,4 @@ deprecated_tensor_method_map = {
     "count_nonzero": "deprecated_tensor_count_nonzero",
     # 1028
     "var": "deprecated_tensor_var",
-
 }

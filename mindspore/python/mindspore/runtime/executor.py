@@ -24,18 +24,14 @@ from mindspore import log as logger
 
 def launch_blocking():
     """
-    Whether to enable synchronous execution.
-    Default: ``False`` . When the value is set to ``False`` , the operator is executed asynchronously on the
-    device. When an error occurs in the execution of the operator, the specific error script code location
-    cannot be located. When this API is called , the value will be changed to true, the operator is executed
-    synchronously on the device. It will reduce the execution performance of the program. At this time, when
-    an error occurs in the execution of the operator, the location of the error script code can be located
-    according to the call stack of the error.
+    Indicates that synchronizing the execution of the startup device reduces the execution performance of the program.
 
-    Note:
-        - No parameters are required.
-        - By default, operations are executed asynchronously.
-        - Calling this function enables synchronous execution.
+    - In the initial state when this interface is not called, the operator executes asynchronously on the device.
+      In this case, when an error occurs in the execution of the operator,
+      it will not be possible to locate the position of the particular error script code.
+    - When this interface is called, the operator is executed in a synchronized manner on the device.
+      At this point, when an error occurs in the execution of the operator,
+      the location of the erroneous script code can be located based on the error call stack.
 
     Examples:
         >>> import mindspore as ms
@@ -146,3 +142,36 @@ def set_cpu_affinity(enable_affinity, affinity_cpu_list=None):
     else:
         RuntimeConf.get_instance().set_thread_bind_core_configured()
         return
+
+
+@args_type_check(thread_num=int, kernel_group_num=int)
+def set_kernel_launch_group(thread_num=2, kernel_group_num=8):
+    """
+    O0 mode supports operator batch parallel delivery interface, supports enabling
+    parallel delivery, and configures parallel number.
+
+    Args:
+        thread_num (int, optional): The number of concurrent threads, generally not recommended
+            to increase. The `thread_num` and the number of threads configured by the existing interface
+            mindspore.runtime.dispatch_threads_num are independent of each other. Default value is ``2``.
+        kernel_group_num (int, optional): Total number of operator groups,
+            kernel_group_num/thread_num groups per thread. Default value is ``8``.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.runtime.set_kernel_launch_group(thread_num=2, kernel_group_num=8)
+    """
+    if RuntimeConf.get_instance().is_kernel_launch_group_configured():
+        raise RuntimeError("The 'kernel_launch_group' can not be set repeatedly.")
+
+    if thread_num < 1:
+        raise ValueError(f"The value of thread_num should be at least 1, but got {thread_num}")
+
+    if kernel_group_num < 1:
+        raise ValueError(f"The value of kernel_group_num should be at least 1, but got {kernel_group_num}")
+
+    if (kernel_group_num % thread_num) != 0:
+        raise ValueError(f"Invalid parameter value, kernel_group_num: {kernel_group_num} cannot "
+                         f"be evenly divisible by thread_num: {thread_num}")
+
+    return RuntimeConf.get_instance().set_kernel_launch_group(thread_num, kernel_group_num)

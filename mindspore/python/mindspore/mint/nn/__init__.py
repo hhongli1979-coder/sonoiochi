@@ -126,7 +126,7 @@ from mindspore.mint.nn.layer.normalization import SyncBatchNorm
 # 45
 
 # 46
-from mindspore.mint.nn.layer.activation import SiLU, LogSigmoid
+from mindspore.mint.nn.layer.activation import SiLU, LogSigmoid, Sigmoid
 
 # 47
 
@@ -225,7 +225,7 @@ from mindspore.mint.nn.layer.activation import SiLU, LogSigmoid
 # 94
 
 # 95
-
+from mindspore.nn.layer import AvgPool3dExt as AvgPool3d
 # 96
 
 # 97
@@ -286,6 +286,8 @@ from mindspore.mint.nn.layer.normalization import BatchNorm2d
 # 676
 from mindspore.mint.nn.layer.normalization import BatchNorm3d
 
+from mindspore.mint.nn.layer.pooling import AdaptiveMaxPool1d
+
 from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool1d
 
 from mindspore.mint.nn.layer.pooling import AdaptiveAvgPool2d
@@ -313,7 +315,7 @@ class NLLLoss(Cell):
     :math:`N` is the batch size, :math:`c` belonging to :math:`[0, C-1]` is class index,
     where :math:`C` is the number of classes.
 
-    If `reduction` is not ``None`` (default ``'mean'``), then
+    If `reduction` is not ``'None'`` (default ``'mean'``), then
 
     .. math::
 
@@ -622,7 +624,7 @@ class GELU(Cell):
         :align: center
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend``
 
     Examples:
         >>> import mindspore
@@ -632,16 +634,23 @@ class GELU(Cell):
         >>> gelu = mint.nn.GELU()
         >>> output = gelu(input)
         >>> print(output)
-        [[-1.5880802e-01  3.9999299e+00 -3.1077917e-21]
-         [ 1.9545976e+00 -2.2918017e-07  9.0000000e+00]]
+        [[-1.58655241e-01  3.99987316e+00 -0.00000000e+00]
+         [ 1.95449972e+00 -1.41860323e-06  9.0000000e+00]]
+        >>> gelu = mint.nn.GELU(approximate="tanh")
+        >>> output = gelu(input)
+        >>> print(output)
+        [[-1.58808023e-01  3.99992990e+00 -3.10779147e-21]
+         [ 1.95459759e+00 -2.29180174e-07  9.0000000e+00]]
     """
 
-    def __init__(self):
+    def __init__(self, approximate="none"):
         """Initialize GELU"""
         super(GELU, self).__init__()
+        self.approximate = approximate
 
     def construct(self, input):
-        return F.gelu(input)
+        return F.gelu(input, approximate=self.approximate)
+
 
 
 class Hardtanh(Cell):
@@ -984,9 +993,6 @@ class KLDivLoss(Cell):
         - The output aligns with the mathematical definition of Kullback-Leibler divergence
           only when `reduction` is set to ``'batchmean'``.
 
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
     Args:
         reduction (str, optional): Specifies the reduction to be applied to the output. Default: ``'mean'``.
         log_target (bool, optional): Specifies whether `target` is passed in the log space. Default: ``False``.
@@ -1100,6 +1106,7 @@ class UpsamplingNearest2d(Cell):
     def construct(self, input):
         return upsample_nearest2d_op(input, self.size, self.scale_factor)
 
+
 class UpsamplingBilinear2d(Cell):
     r"""
     Performs upsampling with trilinear interpolation across 2dims for 4dim input Tensor.
@@ -1169,11 +1176,36 @@ class UpsamplingBilinear2d(Cell):
         return upsample_bilinear2d_op(input, self.size, self.scale_factor, True)
 
 
+class PixelShuffle(Cell):
+    r"""Rearrange elements in a tensor according to an upscaling factor.
+
+    For details, please refer to :func:`mindspore.mint.nn.functional.pixel_shuffle`.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> from mindspore import mint
+        >>> pixel_shuffle = mint.nn.PixelShuffle(3)
+        >>> input = mint.randn(1, 9, 4, 4)
+        >>> output = pixel_shuffle(input)
+        >>> print(output.shape())
+            [1, 1, 12, 12]
+    """
+
+    def __init__(self, upscale_factor):
+        super(PixelShuffle, self).__init__()
+        self.upscale_factor = upscale_factor
+
+    def construct(self, input):
+        return F.pixel_shuffle(input, self.upscale_factor)
+
+
 __all__ = [
     # 1
     'BCEWithLogitsLoss',
     # 2
-
+    'PixelShuffle',
     # 3
     'Identity',
     # 4
@@ -1374,9 +1406,9 @@ __all__ = [
     # 93
 
     # 94
-
+    'AdaptiveMaxPool1d',
     # 95
-
+    'AvgPool3d',
     # 96
     'AdaptiveAvgPool1d',
 
@@ -1434,6 +1466,7 @@ __all__ = [
     'KLDivLoss',
     # 556
     'LogSigmoid',
+    'Sigmoid',
     # 674
     'BatchNorm1d',
     # 675

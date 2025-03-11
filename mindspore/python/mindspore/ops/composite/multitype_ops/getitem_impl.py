@@ -265,7 +265,7 @@ def _string_getitem_by_number(data, number_index):
     Getting item of string by number index.
 
     Inputs:
-        data (String): A string.
+        data (str): A string.
         number_index (Number): Index in scalar.
 
     Outputs:
@@ -394,7 +394,8 @@ def _map_tensor_getitem(map_tensor, key_tensor):
     return _map_tensor_ops.MapTensorGet(True)(map_tensor, key_tensor)
 
 
-@getitem.register_default()
+# pylint: disable=protected-access
+@getitem._register_default()
 def default_getitem(x, y):
     """Default function for getitem."""
     return x[y]

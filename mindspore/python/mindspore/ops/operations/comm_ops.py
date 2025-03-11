@@ -883,7 +883,7 @@ class AlltoAll(PrimitiveWithInfer):
         split_count (int): On each process, divide blocks into split_count number.
         split_dim (int): On each process, split blocks along the split_dim.
         concat_dim (int): On each process, gather the received blocks along the concat_dimension.
-        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` .
+        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` .
 
     Inputs:
         - **input_x** (Tensor) - The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -1114,7 +1114,7 @@ class NeighborExchangeV2(Primitive):
 
 class CollectiveScatter(Primitive):
     r"""
-    Scatter tensor evently across the processes in the specified communication group.
+    Scatter input data evently across the processes in the specified communication group.
 
     Note:
         The interface behavior only support Tensor input and scatter evenly.
@@ -1924,23 +1924,27 @@ class BatchISendIRecv(PrimitiveWithInfer):
 
 class AlltoAllV(PrimitiveWithInfer):
     """
-    AllToAll which support uneven split.
+    AllToAllV which support uneven scatter and gather compared with AllToAll.
 
     Note:
         - Only support flatten tensor as input. input tensor should be flattened and
           concatenated before call this primitive.
 
     Args:
-        group (str): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``, which
-          means ``"hccl_world_group"`` in Ascend.
+        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP``, which
+            means ``"hccl_world_group"`` in Ascend.
+        block_size (int, optional): The basic units for scatter and gather numel by `send_numel_list` and `recv_numel_list`.
+            Default: ``1``.
 
     Inputs:
         - **input_x** (Tensor) - flatten tensor to scatter. The shape of tensor is :math:`(x_1)`.
-        send_numel_list(Union[tuple[int], list[int], Tensor]): split numel to scatter to different remote rank.
-        recv_numel_list(Union[tuple[int], list[int], Tensor]): split numel to gather from different remote rank.
+        - **send_numel_list** (Union[tuple[int], list[int], Tensor]) - split numel to scatter to different remote rank.
+          The actual distributed data numel is :math:`(send_numel_list * block_size * input_x.dtype)`.
+        - **recv_numel_list** (Union[tuple[int], list[int], Tensor]) - split numel to gather from different remote rank.
+          The actual aggregated data numel is :math:`(recv_numel_list * block_size * input_x.dtype)`.
 
     Outputs:
-        Tensor. flattened and concatenated tensor gather from remote ranks.
+        Tensor, flattened and concatenated tensor gather from remote ranks.
         If gather result is empty, it will return a Tensor with value 0, which has no actual meaning.
 
     Supported Platforms:
@@ -1976,13 +1980,13 @@ class AlltoAllV(PrimitiveWithInfer):
         >>> send_numel_list = []
         >>> recv_numel_list = []
         >>> if rank == 0:
-        >>>    send_tensor = Tensor([0, 1, 2.])
-        >>>    send_numel_list = [1, 2]
-        >>>    recv_numel_list = [1, 2]
+        ...    send_tensor = Tensor([0, 1, 2.])
+        ...    send_numel_list = [1, 2]
+        ...    recv_numel_list = [1, 2]
         >>> elif rank == 1:
-        >>>    send_tensor = Tensor([3, 4, 5.])
-        >>>    send_numel_list = [2, 1]
-        >>>    recv_numel_list = [2, 1]
+        ...    send_tensor = Tensor([3, 4, 5.])
+        ...    send_numel_list = [2, 1]
+        ...    recv_numel_list = [2, 1]
         >>> net = Net()
         >>> output = net(send_tensor, send_numel_list, recv_numel_list)
         >>> print(output)
@@ -1994,7 +1998,9 @@ class AlltoAllV(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, group=None):
+    def __init__(self, group=GlobalComm.WORLD_COMM_GROUP, block_size=1):
         self.group = GlobalComm.WORLD_COMM_GROUP if group is None else _get_group(group)
         self.rank_size = get_group_size(self.group)
         self.add_prim_attr('group', self.group)
+        validator.check_value_type("block_size", block_size, [int], self.name)
+        self.add_prim_attr('block_size', self.block_size)

@@ -22,19 +22,21 @@
 #include <utility>
 #include <vector>
 #include "pipeline/jit/pi/graph_capture/cfg.h"
-#include "pipeline/jit/pi/graph_capture/loop.h"
 #include "pipeline/jit/pi/graph_capture/node.h"
 #include "pipeline/jit/pi/utils/allocator.h"
 #include "pipeline/jit/pi/graph_guard/trace.h"
 #include "pipeline/jit/pi/graph_guard/guard.h"
 #include "pipeline/jit/pi/graph_capture/side_effect.h"
 #include "utils/convert_utils_base.h"
+#include "pipeline/jit/pi/utils/stop_trace_reason.h"
 
 namespace mindspore {
 namespace pijit {
 
 class OptCode;
 class GraphJitConfig;
+class FuncGraphBuilder;
+class GuardBuilder;
 
 class FrameStates {
  public:
@@ -113,8 +115,20 @@ class FrameStates {
 
 class Graph {
  public:
+  struct BreakInfo {
+    Instr *break_point_;
+    ValueNode *break_point_node_;
+    std::vector<int> alive_locals_;
+    std::vector<ValueNode *> alive_nodes_;  // Does not include side-effect alive nodes!
+    int bci_;
+    StopTraceReason reason_;
+  };
+
   Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf);
-  virtual ~Graph() {}
+  virtual ~Graph();
+
+  const BreakInfo &break_info() const { return break_info_; }
+  void set_break_info(const BreakInfo &info) { break_info_ = info; }
 
   ValueNode *GetGeneratorResult() const { return generator_result_; }
   void SetGeneratorResult(ValueNode *generator_result) { generator_result_ = generator_result; }
@@ -124,9 +138,12 @@ class Graph {
   PyCodeObject *GetCodeObj() const { return reinterpret_cast<PyCodeObject *>(co_.ptr()); }
   const py::object &GetGlobals() const { return f_globals_; }
 
-  void StopTraceAt(int bci, StopTraceReason reason) { stop_trace_info_ = {bci, reason}; }
-  int GetStopTraceBci() const { return stop_trace_info_.bci; }
-  StopTraceReason GetStopTraceReason() const { return stop_trace_info_.reason; }
+  void StopTraceAt(int bci, StopTraceReason reason) {
+    break_info_.bci_ = bci;
+    break_info_.reason_ = reason;
+  }
+  int GetStopTraceBci() const { return break_info_.bci_; }
+  StopTraceReason GetStopTraceReason() const { return break_info_.reason_; }
   const char *GetModuleName() const { return module_name_; }
 
   auto &GetCFG() { return cfg_; }
@@ -144,16 +161,18 @@ class Graph {
   CellVarNode *NewCellNode(AObject *, int op, int arg, const std::vector<ValueNode *> &inputs = {},
                            const std::string &name = "");
 
+  ParamNode *NewParamNode(AObject *, int index, const std::string &name = "");
   CallNode *NewCallNode(int op, int arg, const std::vector<ValueNode *> &);
-  const std::vector<LoopInfo *> &loops() const { return loops_; }
-  void AddLoop(LoopInfo *loop) { loops_.emplace_back(loop); }
 
   // only func name
   std::string GetCodeName() const {
     PyCodeObject *c = reinterpret_cast<PyCodeObject *>(co_.ptr());
-    return Utils::GetPyName(c->co_name);
+    return py::str(c->co_name);
   }
 
+  void GuardParameter(ValueNode *param);
+  void GuardGlobal(ValueNode *global_value);
+  void GuardAttribute(ValueNode *attr_value);
   bool GuardValueNode(ValueNode *, GuardLevel level = GuardLevel::GEqual);
   bool GuardValueNodeClosure(ValueNode *, GuardLevel level = GuardLevel::GDeduce);
   bool GuardType(ValueNode *);
@@ -164,20 +183,17 @@ class Graph {
   std::vector<TracePtr> TraceValueNodeClosure(ValueNode *, bool *ret, int max_trace_depth = -1);
   int GetPruneBranchCount() const { return prune_branch_count_; }
   void SetPruneBranchCount(int count) { prune_branch_count_ = count; }
-  const std::shared_ptr<OptCode> &GetGuard() const { return guard_; }
-  void SetGuard(const std::shared_ptr<OptCode> &guard) { guard_ = guard; }
+  const std::shared_ptr<OptCode> &GetGuardManager() const;
+  void SetGuard(const std::shared_ptr<OptCode> &guard);
 
   // (chaiyouheng): restore graph status at loop begin, clear trace values and operations and guards
   bool RestoreLoopStatus() const { return false; }
   bool IsBreakAtLoop() const;
   bool ShouldNeverCompile() const;
-  bool IsBreakAtLoopAfterUnrolling() const;
   const std::vector<ValueNode *> &GetTracedNodes() const { return traced_nodes_; }
   std::vector<ValueNode *> &GetTracedNodes() { return traced_nodes_; }
 
   std::string ToString(int depth = 0) const;
-
-  std::string DumpBreakInfo() const;
 
   void SetParent(Graph *parent) { parent_ = parent; }
   Graph *GetParent() const { return parent_; }
@@ -185,16 +201,27 @@ class Graph {
   const std::shared_ptr<SideEffect> &GetSideEffect() const;
   void SetSideEffect(const std::shared_ptr<SideEffect> &handler);
 
-  // collect alive node, output bitmap
-  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr, BitMap * = nullptr) const;
-
+  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr) const;
   // collect alive node, clear the bit if alive local is unbound
   static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);
+
   void FoundInnerClass() { found_inner_class = true; }
 
+  const auto &prepare() const { return prepare_; }
+  bool PrepareParameter(ValueNode *node);
+
+  // return true if has fail guard matched
+  bool NeedSymbolic(ValueNode *node);
+
+  void set_func_graph_builder(const std::shared_ptr<FuncGraphBuilder> &ptr) { func_graph_builder_ = ptr; }
+  const auto &func_graph_builder() const { return func_graph_builder_; }
+
  private:
+  void AddNodeInfo(ValueNode *node, AObject *obj_info, const std::string &name);
+  void DumpBreakInfo(std::ostream *out) const;
+  void PrintFrame(std::ostream *out, const std::string &prefix) const;
+
   std::unique_ptr<CFG> cfg_;
-  std::vector<LoopInfo *> loops_;
 
   // frame status
   std::map<int, std::unique_ptr<FrameStates>> frame_states_;
@@ -214,21 +241,32 @@ class Graph {
 
   const char *module_name_;
 
-  struct StopTraceInfo {
-    int bci;  // trace stopped bci
-    StopTraceReason reason;
-  } stop_trace_info_;
+  BreakInfo break_info_;
 
   Allocator alloc_;
 
   const GraphJitConfig &conf_;
 
-  std::shared_ptr<OptCode> guard_;
   int prune_branch_count_;
   Graph *parent_{nullptr};
   std::shared_ptr<SideEffect> side_effect_;
   bool found_inner_class = false;
+
+  struct PrepareInfo {
+    std::vector<ValueNode *> inputs_;
+    std::vector<ValueNode *> operations_;
+  } prepare_;
+  std::unique_ptr<GuardBuilder> guard_builder_;
+
+  std::shared_ptr<FuncGraphBuilder> func_graph_builder_;
 };
+
+// Return the file path of python code.
+std::string GetFileName(const Graph *graph);
+
+// Return a string in format: 'func_name' at "file_path:line_number"
+std::string GetNameAndLocation(const Graph *graph);
+
 }  // namespace pijit
 }  // namespace mindspore
 

@@ -27,7 +27,6 @@ from . import (
     linalg_func,
     clip_func,
     fft_func,
-    reshard_func
 )
 from .array_func import (
     unique,
@@ -70,6 +69,7 @@ from .array_func import (
     select_scatter,
     scalar_to_array,
     scalar_to_tensor,
+    take,
     tuple_to_array,
     expand_dims,
     squeeze,
@@ -468,6 +468,7 @@ from .nn_func import (
     avg_pool3d,
     max_pool2d,
     max_pool3d,
+    moe_token_permute,
     moe_token_unpermute,
     batch_norm,
     add_rms_norm,
@@ -490,6 +491,7 @@ from .nn_func import (
     flipud,
     fractional_max_pool2d,
     fractional_max_pool3d,
+    speed_fusion_attention,
     pixel_shuffle,
     pixel_unshuffle,
     hardshrink,
@@ -772,8 +774,9 @@ from .other_func import (
     partial,
     rotary_position_embedding,
 )
-from .reshard_func import (
-    reshard,
+
+from ._add_attr_func import (
+    _add_attr,
 )
 
 from ..operations.manually_defined import (rank, scalar_cast)
@@ -795,5 +798,5 @@ __all__.extend(sparse_unary_func.__all__)
 __all__.extend(clip_func.__all__)
 __all__.extend(fft_func.__all__)
 __all__.extend(other_func.__all__)
-__all__.extend(reshard_func.__all__)
+__all__.extend(_add_attr_func.__all__)
 __all__.sort()

@@ -21,7 +21,7 @@
 #include <string>
 #include <sstream>
 #include <mutex>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "plugin/device/ascend/kernel/dvm/dvm.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 
@@ -94,6 +94,7 @@ class DvmKernelMod : public KernelMod {
   std::ostringstream dump_buf_;
   std::string op_name_;
   std::string op_fullname_;
+  bool skip_launch_{false};
 };
 
 class SingleDvmKernelMod : public DvmKernelMod {

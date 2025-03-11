@@ -38,12 +38,14 @@ from mindspore.ops.auto_generate import Cummin, BatchMatMul, BernoulliExt, lin_s
 from mindspore.ops import auto_generate
 from mindspore.ops.operations.math_ops import STFT
 from mindspore.ops.operations.math_ops import LuUnpack
-from mindspore.ops.auto_generate.pyboost_inner_prim import cross_impl
+from mindspore.ops.auto_generate import addcmul_ext_op
+from mindspore.ops.auto_generate.pyboost_inner_prim import roll_impl, cross_impl
 from mindspore.ops.auto_generate.pyboost_inner_prim import reduce_max_impl, reduce_min_impl
 from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.math_ops import DivMod
 from mindspore.ops.auto_generate import multi_scale_deformable_attn_op
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
+# 1
 from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc, sinh, cummax, real, conj, add, sub, cos,
                                          cosh, nan_to_num, norm_op, lp_norm_v2_op, linalg_vector_norm_op, std_op,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
@@ -55,8 +57,45 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext, roll,
                                          bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
                                          frac_ext, pow_tensor_scalar_op, not_equal_op, isinf, addmv_op, cdist,
-                                         addbmm_op, addmm_op, grouped_matmul_v2, transpose_ext, grouped_matmul_v4)
+                                         addbmm_op, addmm_op, grouped_matmul_v2, transpose_ext, grouped_matmul_v4,
+                                         inplace_erfinv_op)
+# 2
 
+# 3
+
+# 4
+
+# 5
+
+# 6
+
+# 7
+
+# 8
+
+# 9
+
+# 10
+
+# 11
+
+# 12
+
+# 13
+
+# 14
+
+# 15
+
+# 16
+
+# 17
+
+# 18
+
+# 19
+
+# 20
 
 from mindspore.ops.auto_generate.gen_ops_def import add_ext, sub_ext, bmm_ext
 from mindspore.ops.auto_generate import tanh, tanh_
@@ -192,7 +231,6 @@ eps_ = P.Eps()
 erf_ = P.Erf()
 erfc_ = P.Erfc()
 erfinv_ext_ = P.Erfinv()
-inplace_erfinv_ = InplaceErfinv()
 exp2_ = P.Pow()
 expand_dims_ = P.ExpandDims()
 fill_v2_ = P.FillV2()
@@ -388,6 +426,52 @@ def addcmul(input, tensor1, tensor2, value=1):
     return addcuml_(input, tensor1, tensor2, Tensor(value))
 
 
+def addcmul_ext(input, tensor1, tensor2, *, value=1):
+    r"""
+    Performs the element-wise product of tensor tensor1 and tensor tensor2,
+    multiply the result by the scalar value and add it to input data.
+
+    .. math::
+        output[i] = input[i] + value * (tensor1[i] * tensor2[i])
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        input (Tensor): The tensor to be added.
+        tensor1 (Tensor): The tensor to be multiplied.
+        tensor2 (Tensor): The tensor to be multiplied.
+
+    Keyword Args:
+        value (Number, optional): The multiplier for tensor1*tensor2. Default: ``1`` .
+
+    Returns:
+        Tensor, has the same shape and dtype as tensor1*tensor2.
+
+    Raises:
+        TypeError: If dtype of `tensor1`, `tensor2`, `input` is not Tensor.
+        ValueError: If `tensor1` could not be broadcast to a tensor with shape of `tensor2`.
+        ValueError: If `input` could not be broadcast to tensors with shapes of `tensor1*tensor2`.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_data = Tensor(np.array([1, 1, 1]), mindspore.float32)
+        >>> x1 = Tensor(np.array([[1], [2], [3]]), mindspore.float32)
+        >>> x2 = Tensor(np.array([[1, 2, 3]]), mindspore.float32)
+        >>> y = ops.addcmul(input_data, x1, x2, value=1)
+        >>> print(y)
+        [[ 2.  3.  4.]
+         [ 3.  5.  7.]
+         [ 4.  7. 10.]]
+    """
+    return addcmul_ext_op(input, tensor1, tensor2, value=value)
+
+
 def bincount(input, weights=None, minlength=0):
     """
     Counts the number of occurrences of each value in `input`.
@@ -537,34 +621,39 @@ def exp2(input):
 
 def argmin(input, axis=None, keepdims=False):
     """
-    Returns the indices of the minimum value of a tensor across the axis.
-
-    If the shape of input tensor is :math:`(x_1, ..., x_N)`, the shape of the output tensor is
-    :math:`(x_1, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
+    Return the indices of the minimum values along a specified dimension of the tensor.
 
     Args:
-        input (Tensor): Input tensor.
-        axis (Union[int, None], optional): Axis where the Argmin operation applies to. Default: ``None`` .
-        keepdims (bool, optional): Whether the output tensor retains the specified
-            dimension. Ignored if `axis` is None. Default: ``False`` .
+        input (Tensor): The input tensor.
+        axis (Union[int, None], optional): Specify the dimension for computation. If ``None`` , compute all elements in
+            the `input` . Default ``None`` .
+        keepdims (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        Tensor, indices of the min value of input tensor across the axis.
-
-    Raises:
-        TypeError: If `axis` is not an int.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([2.0, 3.1, 1.2]), mindspore.float32)
-        >>> index = ops.argmin(input_x)
-        >>> print(index)
-        2
+        >>> input = mindspore.tensor([[2, 5, 1, 6],
+        ...                           [3, -7, -2, 4],
+        ...                           [8, -4, 1, -3]])
+        >>> # case 1: By default, compute the minimum indice of all elements.
+        >>> mindspore.ops.argmin(input)
+        Tensor(shape=[], dtype=Int32, value= 5)
+        >>>
+        >>> # case 2: Compute the minimum indices along axis 1.
+        >>> mindspore.ops.argmin(input, axis=1)
+        Tensor(shape=[3], dtype=Int32, value= [2, 1, 1])
+        >>>
+        >>> # case 3: If keepdims=True, the output shape will be same of that of the input.
+        >>> mindspore.ops.argmin(input, axis=1, keepdims=True)
+        Tensor(shape=[3, 1], dtype=Int32, value=
+        [[2],
+         [1],
+         [1]])
     """
     if not input.shape:
         return Tensor(0)
@@ -1043,9 +1132,9 @@ def inplace_update(x, v, indices):
         v (Tensor): A tensor with the same type as `x` and the same dimension size as `x` except
             the first dimension, which must be the same as the size of `indices`.
         indices (Union[int, tuple[int], Tensor]): Determines which rows of `x` to update with `v`,
-            should be several int. It is an int or tuple or tensor with one dimension,
-            whose value is in [-x.shape[0], x.shape[0]).
-            If it is a tuple or Tensor, the size of 'indices' should be the same as the first dimension of 'v'.
+            should be several int. It is an int or tuple or tensor with one dimension.
+            When it is a tuple or Tensor, the size is the same as the first dimension of `v`.
+            Takes values in the range [-N, N), where N is the size of the first dimension of `x`.
 
     Returns:
         Tensor, with the same type and shape as the input `x`.
@@ -1704,6 +1793,10 @@ def xlogy(input, other):
         >>> print(output)
         [-3.465736   0.        2.7725887]
     """
+    if isinstance(input, (float, int, bool)):
+        input = scalar_to_tensor_(input)
+    if isinstance(other, (float, int, bool)):
+        other = scalar_to_tensor_(other)
     if isinstance(input, Tensor) and isinstance(other, Tensor) and input.dtype == mstype.bool_ \
             and other.dtype == mstype.bool_:
         input = input.astype(mstype.float32)
@@ -2823,12 +2916,12 @@ def erfinv_(input):
         >>> print(output)
         [ 0.          0.47693613 -1.1630869 ]
     """
-    return inplace_erfinv_(input)
+    return inplace_erfinv_op(input)
 
 
 def linspace(start, end, steps):
     r"""
-    Generate `steps` evenly spaced numbers over interval [start, end].
+    Generate a one-dimensional tensor with `steps` elements, evenly distributed in the interval [start, end].
 
     .. math::
         \begin{aligned}
@@ -2868,8 +2961,7 @@ def linspace(start, end, steps):
 
 def linspace_ext(start, end, steps, *, dtype=None):
     r"""
-    Returns a Tensor whose value is `steps` evenly spaced in the interval `start` and `end` (including `start` and
-    `end`), and the length of the output Tensor is `steps`.
+    Generate a one-dimensional tensor with `steps` elements, evenly distributed in the interval [start, end].
 
     .. math::
         \begin{aligned}
@@ -2882,35 +2974,29 @@ def linspace_ext(start, end, steps, *, dtype=None):
 
     Args:
         start (Union[float, int]): Start value of interval.
-            It can be a float or integer.
         end (Union[float, int]): Last value of interval.
-            It can be a float or integer.
-        steps (int): Number of ticks in the interval, inclusive of start and end.
-            Must be positive integer.
+        steps (int): Number of elements.
 
     Keyword Args:
-        dtype (mindspore.dtype, optional): The output Tensor data type. Default: ``None`` ,
-            in which case the data type of output Tensor is float32.
+        dtype (mindspore.dtype, optional): The data type returned.
 
     Returns:
-        Tensor, has the shape of :math:`(steps,)`, with dtype specified by `dtype`.
-
-    Raises:
-        TypeError: If dtype of `start` or dtype of `end` is not supported.
-        ValueError: If `steps` is not positive integer.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> start = 1
-        >>> end = 10
-        >>> steps = 5
-        >>> output = ops.function.math_func.linspace_ext(start, end, steps, dtype=ms.float32)
+        >>> import mindspore
+        >>> output = mindspore.ops.function.math_func.linspace_ext(3, 10, 5)
         >>> print(output)
-        [ 1.    3.25  5.5   7.75 10.  ]
+        [ 3.    4.75  6.5   8.25 10.  ]
+        >>> output = mindspore.ops.function.math_func.linspace_ext(-10, 10, 5)
+        >>> print(output)
+        [-10.  -5.   0.   5.  10.]
+        >>> output = mindspore.ops.function.math_func.linspace_ext(-10, 10, 1)
+        >>> print(output)
+        [-10.]
     """
     return lin_space_ext_op(start, end, steps, dtype)
 
@@ -3034,7 +3120,8 @@ def matrix_solve(matrix, rhs, adjoint=False):  # pylint: disable=redefined-outer
     Args:
         matrix (Tensor): The shape of tensor is :math:`(..., M, M)` .
         rhs (Tensor): The shape of tensor is :math:`(..., M, K)` . `rhs` must have the same dtype as `matrix`.
-        adjoint(bool): Indicating whether to solve with matrix or its (block-wise) adjoint. Default: ``False`` .
+        adjoint(bool, optional): Indicating whether to solve with matrix or its (block-wise) adjoint.
+            Default: ``False`` .
 
     Returns:
         x (Tensor), The dtype and shape is the same as 'rhs'.
@@ -3892,7 +3979,7 @@ def median_ext(input, dim=None, keepdim=False):
 
 def median(input, axis=-1, keepdims=False):
     r"""
-    Computes the median and indices of input tensor.
+    Return the median(s) and indice(s) of the tensor along the specified axis.
 
     .. warning::
         - `indices` does not necessarily contain the first occurrence of each median value found in the `input`,
@@ -3900,36 +3987,37 @@ def median(input, axis=-1, keepdims=False):
           The results may be different on CPU and GPU.
 
     Args:
-        input (Tensor): A Tensor of any dimension whose data type is int16, int32, int64, float32 or float64.
-        axis (int, optional): The dimension need to reduce. Default: ``-1`` .
-        keepdims (bool, optional): Whether the output tensor need to retain `axis` dimension or not.
-            Default: ``False`` .
+        input (Tensor): The input tensor.
+        axis (int, optional): Specify the axis for computation. Default ``-1`` .
+        keepdims (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        y (Tensor), has the same dtype as the `input`. If `keepdims` is true,
-        the `y` has the same shape as the `input` except the shape of `y` in dimension `axis` is size 1.
-        Otherwise, the `y` lacks `axis` dimension than input.
-
-        indices (Tensor), has the same shape as the `y`, but dtype is int64.
-
-    Raises:
-        TypeError: If dtype of `input` is not one of the following: int16, int32, int64, float32, float64.
-        TypeError: If input `input` is not a Tensor.
-        TypeError: If `axis` is not an int.
-        TypeError: If `keepdims` is not a bool.
-        ValueError: If `axis` is not in range of [-x.dim, x.dim-1].
+        Tuple(median, median_indices) of 2 tensors.
 
     Supported Platforms:
         ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[0.57, 0.11, 0.21],[0.38, 0.50, 0.57], [0.36, 0.16, 0.44]]).astype(np.float32))
-        >>> y = ops.median(x, axis=0, keepdims=False)
-        >>> print(y)
-        (Tensor(shape=[3], dtype=Float32, value= [ 3.79999995e-01,  1.59999996e-01,  4.39999998e-01]),
-        Tensor(shape=[3], dtype=Int64, value= [1, 2, 2]))
+        >>> import mindspore
+        >>> input = mindspore.tensor([[9, 3, 4, 5],
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, 6]])
+        >>> # case 1: By default, compute the median along axis -1.
+        >>> mindspore.ops.prod(input)
+        (Tensor(shape=[3], dtype=Int64, value= [4, 4, 3]),
+        Tensor(shape=[3], dtype=Int64, value= [2, 3, 2]))
+        >>>
+        >>> # case 2: Compute the median along axis 1.
+        >>> mindspore.ops.prod(input, axis=1)
+        (Tensor(shape=[4], dtype=Int64, value= [8, 2, 4, 5]),
+         Tensor(shape=[4], dtype=Int64, value= [2, 1, 0, 0]))
+        >>>
+        >>> # case 3: If keepdims=True, the output shape will be same of that of the input.
+        >>> mindspore.ops.prod(input, axis=1, keepdims=True)
+        (Tensor(shape=[1, 4], dtype=Int64, value=
+         [[8, 2, 4, 5]]),
+         Tensor(shape=[1, 4], dtype=Int64, value=
+         [[2, 1, 0, 0]]))
     """
     median_ = _get_cache_prim(Median)(global_median=False, axis=axis, keep_dims=keepdims, ignore_nan=False)
     return median_(input)
@@ -4237,31 +4325,23 @@ def histc(input, bins=100, min=0., max=0.):
     Elements lower than min or higher than max are ignored.
 
     Args:
-        input (Tensor): the input tensor, type support list :math:`[float16, float32, int32]`.
-        bins (int, optional): Number of histogram bins, optional. If specified, must be positive. Default: ``100`` .
-        min (int, float, optional): An optional float of the lower end of the range (inclusive). Default: ``0.0`` .
-        max (int, float, optional): An optional float of the upper end of the range (inclusive). Default: ``0.0`` .
+        input (Tensor): The input tensor.
+        bins (int, optional): Number of histogram bins. Default ``100`` .
+        min (int, float, optional): Minimum value of the histogram data range. Default ``0.`` .
+        max (int, float, optional): Maximum value of the histogram data range. Default ``0.`` .
 
     Returns:
-        1-D Tensor. If the input is int32, the output returns int32, otherwise it returns float32.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `input` datetype not in support list.
-        TypeError: If attr `min` or `max` is not float or int.
-        TypeError: If attr `bins` is not int.
-        ValueError: If attr value `min` > `max`.
-        ValueError: If attr `bins` <= 0.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor([1., 2, 1])
-        >>> y = ops.histc(x, bins=4, min=0.0, max=3.0)
-        >>> print(y)
-        [0. 2. 1. 0.]
+        >>> import mindspore
+        >>> input = mindspore.tensor([1., 1, 2, 2, 2, 5, 8])
+        >>> output = mindspore.ops.histc(input, bins=5, min=0, max=9)
+        >>> print(output)
+        [2. 3. 1. 0. 1.]
     """
     if not isinstance(min, (int, float)):
         raise TypeError(f"For 'histc', parameter 'min' must be an int or float, but got {type(min)}.")
@@ -4327,7 +4407,7 @@ def logaddexp(input, other):
     r"""
     Computes the logarithm of the sum of exponentiations of the inputs.
     This function is useful in statistics where the calculated probabilities of events may be
-    so small as to exceed the range of normal floating point numbers.
+    too small (exceed the range of normal floating point numbers).
 
     .. math::
 
@@ -4615,55 +4695,62 @@ def std_ext(input, dim=None, *, correction=1, keepdim=False):
 
 def var(input, axis=None, ddof=0, keepdims=False):
     r"""
-    Returns the variance of each row of the input Tensor by default, or it can calculate them
-    in specified dimension `axis`. If `axis` is a list of dimensions, reduce over all of them.
-
-    Note:
-        If ddof is 0, 1, True or False, the supported device is only Ascend and CPU. In other cases,
-        the supported device is Ascend, GPU and CPU.
+    Compute the variance of the tensor along a specified axis.
 
     Args:
-        input (Tensor[Number]): Input Tensor with a dtype of number.Number, its shape should be :math:`(N, *)`
-            where :math:`*` means any number of additional dims.
-        axis (Union[int, tuple(int)], optional): The dimensions to reduce. Only constant value is allowed.
-            Must be in the range [-rank(`input`), rank(`input`)). Default: ``None`` , reduce all dimensions.
-        ddof (Union[int, bool], optional): Means Delta Degrees of Freedom.
-            If ddof is an integer, the divisor used in calculations is :math:`N - ddof`,
-            where :math:`N` represents the number of elements.
-            If ddof is True, will use the Bessel correction unbiased estimation.
-            If ddof is False, will through the biased estimation to calculate variance.
-            Default: ``0`` .
-        keepdims (bool, optional): Whether the output Tensor has dim retained or not.
-            If ``true`` , keep these reduced dimensions and the length is 1.
-            If false, don't keep these dimensions. Default: ``False`` .
+        input (Tensor[Number]): The input tensor.
+        axis (Union[int, tuple(int)], optional): Specify the axis for computation. If ``None`` , compute all elements
+            in the `input` . Default ``None`` .
+        ddof (Union[int, bool], optional): Means Delta Degrees of Freedom. Default ``0`` .
+
+          - If ddof is an integer, the divisor used in calculations is :math:`N - ddof`, where :math:`N` represents
+            the number of elements.
+          - If ddof is a boolean, ``True`` and ``False`` correspond to when ddof is an integer ``1`` and ``0``
+            respectively.
+          - If ddof is 0, 1, True or False, the supported device is only Ascend and CPU. In other cases,
+            the supported device is Ascend, GPU and CPU.
+        keepdims (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        Tensor, the variance.
-        Suppose the shape of `input` is :math:`(x_0, x_1, ..., x_R)`:
-
-        - If `axis` is () and `keepdims` is set to ``False`` , returns a 0-D Tensor, indicating
-          the standard deviation of all elements in `input`.
-        - If `axis` is int 1 and `keepdims` is set to ``False`` , then the returned Tensor
-          has shape :math:`(x_0, x_2, ..., x_R)`.
-        - If `axis` is tuple(int) or list(int), e.g. (1, 2) and `keepdims` is set to ``False`` ,
-          then the returned Tensor has shape :math:`(x_0, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `axis` is not one of the following: None, int, tuple.
-        TypeError: If `keepdims` is not a bool.
-        ValueError: If `axis` is out of range.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore as ms
-        >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
-        >>> output = ms.ops.var(input, 1, 2, True)
+        >>> import mindspore
+        >>> input = mindspore.tensor([[1., 3, 4, 2],
+        ...                           [4, 2, 5, 3],
+        ...                           [5, 4, 2, 3]])
+        >>> # case 1: By default, compute the variance of all elements.
+        >>> output = mindspore.ops.var(input)
         >>> print(output)
-        [[ 2.5]
-         [54.5]]
+        1.4722221
+        >>>
+        >>> # case 2: Compute the variance along axis 0.
+        >>> output = mindspore.ops.var(input, axis=0)
+        >>> print(output)
+        [2.8888888 0.6666667 1.5555557 0.2222222]
+        >>>
+        >>> # case 3: If keepdims=True, the output shape will be same of that of the input.
+        >>> output = mindspore.ops.var(input, axis=0, keepdims=True)
+        >>> print(output)
+        [[2.8888888 0.6666667 1.5555557 0.2222222]]
+        >>>
+        >>> # case 4: If ddof=1:
+        >>> output = mindspore.ops.var(input, axis=0, keepdims=True, ddof=1)
+        >>> print(output)
+        [[4.3333335 1.        2.3333335 0.3333333]]
+        >>>
+        >>> # case 5: If ddof=True, same as ddof=1:
+        >>> output = mindspore.ops.var(input, axis=0, keepdims=True, ddof=True)
+        >>> print(output)
+        [[4.3333335 1.        2.3333335 0.3333333]]
+        >>>
+        >>> # case 6: If ddof=False, same as ddof=0:
+        >>> output = mindspore.ops.var(input, axis=0, keepdims=True, ddof=False)
+        >>> print(output)
+        [[2.8888888 0.6666667 1.5555557 0.2222222]]
     """
     axis = _check_var_std_input(input, ddof, keepdims, axis, "var")
     output = var_mean(input, axis, ddof, keepdims)
@@ -4672,59 +4759,70 @@ def var(input, axis=None, ddof=0, keepdims=False):
 
 def var_mean(input, axis=None, ddof=0, keepdims=False):
     r"""
-    Returns the variance and mean of each row of the input Tensor by default,
-    or it can calculate them in specified dimension `axis`.
-    If `axis` is a list of dimensions, reduce over all of them.
-
-    Note:
-        If ddof is 0, 1, True or False, the supported device is only Ascend and CPU. In other cases,
-        the supported device is Ascend, GPU and CPU.
+    Compute the variance and the mean of the tensor along a specified axis.
 
     Args:
-        input (Tensor[Number]): Input Tensor with a dtype of number.Number, its shape should be :math:`(N, *)`
-            where :math:`*` means any number of additional dims.
-        axis (Union[int, tuple(int)], optional): The dimensions to reduce. Only constant value is allowed.
-            Must be in the range [-rank(`input`), rank(`input`)). Default: ``None`` , reduce all dimensions.
-        ddof (Union[int, bool], optional): Means Delta Degrees of Freedom.
-            If ddof is an integer, the divisor used in calculations is :math:`N - ddof`,
-            where :math:`N` represents the number of elements.
-            If ddof is True, will use the Bessel correction unbiased estimation.
-            If ddof is False, will through the biased estimation to calculate the variance.
-            Default: ``0`` .
-        keepdims (bool, optional): Whether the output Tensor has dim retained or not.
-            If true, keep these reduced dimensions and the length is 1.
-            If false, don't keep these dimensions. Default: ``False`` .
+        input (Tensor[Number]): The input tensor.
+        axis (Union[int, tuple(int)], optional): Specify the axis for computation. If ``None`` , compute all
+            elements in the `input` . Default ``None`` .
+        ddof (Union[int, bool], optional): Means Delta Degrees of Freedom. Default ``0`` .
+
+          - If ddof is an integer, the divisor used in calculations is :math:`N - ddof`, where :math:`N` represents
+            the number of elements.
+          - If ddof is a boolean, ``True`` and ``False`` correspond to when ddof is an integer ``1`` and ``0``
+            respectively.
+          - If ddof is 0, 1, True or False, the supported device is only Ascend and CPU. In other cases,
+            the supported device is Ascend, GPU and CPU.
+        keepdims (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        A tuple containing the variance and mean.
-        Suppose the shape of `input` is :math:`(x_0, x_1, ..., x_R)`:
-
-        - If `axis` is () and `keepdims` is set to ``False`` , returns a 0-D Tensor, indicating
-          the standard deviation of all elements in `input`.
-        - If `axis` is int 1 and `keepdims` is set to ``False`` , then the returned Tensor
-          has shape :math:`(x_0, x_2, ..., x_R)`.
-        - If `axis` is tuple(int) or list(int), e.g. (1, 2) and `keepdims` is set to ``False`` ,
-          then the returned Tensor has shape :math:`(x_0, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `axis` is not one of the following: None, int, tuple.
-        TypeError: If `keepdims` is not a bool.
-        ValueError: If `axis` is out of range.
+        Tuple(var, mean) of 2 tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore as ms
-        >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
-        >>> output_var, output_mean = ms.ops.var_mean(input, 1, 2, True)
-        >>> print(output_var)
-        [[ 2.5]
-         [54.5]]
-        >>> print(output_mean)
-        [[ 2.5]
-         [-1.5]]
+        >>> import mindspore
+        >>> x = mindspore.tensor([[1., 3, 4, 2],
+        >>>                       [4, 2, 5, 3],
+        >>>                       [5, 4, 2, 3]])
+        >>> # case 1: By default, compute the variance and mean of all elements.
+        >>> mindspore.ops.var_mean(x)
+        (Tensor(shape=[], dtype=Float32, value= 1.47222),
+         Tensor(shape=[], dtype=Float32, value= 3.16667))
+        >>>
+        >>> # case 2: Compute the variance and mean along axis 0.
+        >>> output = mindspore.ops.var_mean(x, axis=0)
+        (Tensor(shape=[4], dtype=Float32, value= [ 2.88888884e+00,  6.66666687e-01,  1.55555570e+00,  2.22222194e-01]),
+         Tensor(shape=[4], dtype=Float32, value= [ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]))
+        >>>
+        >>> # case 3: If keepdims=True, the output shape will be same of that of the input.
+        >>> output = mindspore.ops.var_mean(x, axis=0, keepdims=True)
+        (Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 2.88888884e+00,  6.66666687e-01,  1.55555570e+00,  2.22222194e-01]]),
+         Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]]))
+        >>>
+        >>> # case 4: If ddof=1:
+        >>> output = mindspore.ops.var_mean(x, axis=0, keepdims=True, ddof=1)
+        (Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 4.33333349e+00,  1.00000000e+00,  2.33333349e+00,  3.33333313e-01]]),
+         Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]]))
+        >>>
+        >>> # case 5: If ddof=True, same as ddof=1:
+        >>> output = mindspore.ops.var_mean(x, axis=0, keepdims=True, ddof=True)
+        (Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 4.33333349e+00,  1.00000000e+00,  2.33333349e+00,  3.33333313e-01]]),
+         Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]]))
+        >>>
+        >>> # case 6: If ddof=False, same as ddof=0:
+        >>> output = mindspore.ops.var_mean(x, axis=0, keepdims=True, ddof=False)
+        (Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 2.88888884e+00,  6.66666687e-01,  1.55555570e+00,  2.22222194e-01]]),
+         Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]]))
     """
     axis = _check_var_std_input(input, ddof, keepdims, axis, "var_mean")
     if ddof in (0, 1):
@@ -4746,55 +4844,62 @@ def var_mean(input, axis=None, ddof=0, keepdims=False):
 
 def std(input, axis=None, ddof=0, keepdims=False):
     r"""
-    Returns the standard-deviation of each row of the input Tensor by default, or it can calculate them
-    in specified dimension `axis`. If `axis` is a list of dimensions, reduce over all of them.
-
-    Note:
-        If ddof is 0, 1, True or False, the supported device is only Ascend and CPU. In other cases,
-        the supported device is Ascend, GPU and CPU.
+    Compute the standard deviation of the tensor along a specified axis.
 
     Args:
-        input (Tensor[Number]): Input Tensor with a dtype of number.Number, its shape should be :math:`(N, *)`
-            where :math:`*` means any number of additional dims.
-        axis (Union[int, tuple(int)], optional): The dimensions to reduce. Only constant value is allowed.
-            Must be in the range [-rank(`input`), rank(`input`)). Default: ``None`` , reduce all dimensions.
-        ddof (Union[int, bool], optional): Means Delta Degrees of Freedom.
-            If ddof is an integer, the divisor used in calculations is :math:`N - ddof`,
-            where :math:`N` represents the number of elements.
-            If ddof is True, will use the Bessel correction unbiased estimation.
-            If ddof is False, will through the biased estimation to calculate the standard deviation.
-            Default: ``0`` .
-        keepdims (bool, optional): Whether the output Tensor has dim retained or not.
-            If true, keep these reduced dimensions and the length is 1.
-            If false, don't keep these dimensions. Default: ``False`` .
+        input (Tensor[Number]): The input tensor.
+        axis (Union[int, tuple(int)], optional): Specify the axis for computation. If ``None`` , compute all elements
+            in the `input` . Default ``None`` .
+        ddof (Union[int, bool], optional): Means Delta Degrees of Freedom. Default ``0`` .
+
+          - If ddof is an integer, the divisor used in calculations is :math:`N - ddof`, where :math:`N` represents
+            the number of elements.
+          - If ddof is a boolean, ``True`` and ``False`` correspond to when ddof is an integer ``1`` and ``0``
+            respectively.
+          - If ddof is 0, 1, True or False, the supported device is only Ascend and CPU. In other cases,
+            the supported device is Ascend, GPU and CPU.
+        keepdims (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        Tensor, the standard deviation.
-        Suppose the shape of `input` is :math:`(x_0, x_1, ..., x_R)`:
-
-        - If `axis` is () and `keepdims` is set to False, returns a 0-D Tensor, indicating
-          the standard deviation of all elements in `input`.
-        - If `axis` is int 1 and `keepdims` is set to False, then the returned Tensor
-          has shape :math:`(x_0, x_2, ..., x_R)`.
-        - If `axis` is tuple(int) or list(int), e.g. (1, 2) and `keepdims` is set to False,
-          then the returned Tensor has shape :math:`(x_0, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `axis` is not one of the following: None, int, tuple.
-        TypeError: If `keepdims` is not a bool.
-        ValueError: If `axis` is out of range.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore as ms
-        >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
-        >>> output = ms.ops.std(input, 1, 2, True)
+        >>> import mindspore
+        >>> input = mindspore.tensor([[1., 3, 4, 2],
+        ...                           [4, 2, 5, 3],
+        ...                           [5, 4, 2, 3]])
+        >>> # case 1: By default, compute the standard deviation of all elements.
+        >>> output = mindspore.ops.std(input)
         >>> print(output)
-        [[1.5811388]
-         [7.3824115]]
+        1.2133516
+        >>>
+        >>> # case 2: Compute the standard deviation along axis 0.
+        >>> output = mindspore.ops.std(input, axis=0)
+        >>> print(output)
+        [1.6996732 0.8164966 1.2472192 0.4714045]
+        >>>
+        >>> # case 3: If keepdims=True, the output shape will be same of that of the input.
+        >>> output = mindspore.ops.std(input, axis=0, keepdims=True)
+        >>> print(output)
+        [[1.6996732 0.8164966 1.2472192 0.4714045]]
+        >>>
+        >>> # case 4: If ddof=1:
+        >>> output = mindspore.ops.std(input, axis=0, keepdims=True, ddof=1)
+        >>> print(output)
+        [[2.081666   1.         1.5275253  0.57735026]]
+        >>>
+        >>> # case 5: If ddof=True, same as ddof=1:
+        >>> output = mindspore.ops.std(input, axis=0, keepdims=True, ddof=True)
+        >>> print(output)
+        [[2.081666   1.         1.5275253  0.57735026]]
+        >>>
+        >>> # case 6: If ddof=False, same as ddof=0:
+        >>> output = mindspore.ops.std(input, axis=0, keepdims=True, ddof=False)
+        >>> print(output)
+        [[1.6996732 0.8164966 1.2472192 0.4714045]]
     """
     axis = _check_var_std_input(input, ddof, keepdims, axis, "std")
     output = std_mean(input, axis, ddof, keepdims)
@@ -4803,60 +4908,70 @@ def std(input, axis=None, ddof=0, keepdims=False):
 
 def std_mean(input, axis=None, ddof=0, keepdims=False):
     r"""
-    Returns the standard-deviation and mean of each row of the input Tensor by default,
-    or it can calculate them in specified dimension `axis`.
-    If `axis` is a list of dimensions, reduce over all of them.
-
-    Note:
-        If ddof is 0, 1, True or False, the supported device is only Ascend and CPU. In other cases,
-        the supported device is Ascend, GPU and CPU.
+    Compute the standard deviation and the mean of the tensor along a specified axis.
 
     Args:
-        input (Tensor[Number]): Input Tensor with a dtype of number.Number, its shape should be :math:`(N, *)`
-            where :math:`*` means any number of additional dims.
-        axis (Union[int, tuple(int)], optional): Specifies the dimensions from which to calculate the standard
-            deviation and mean. Only constant value is allowed. Must be in the range [-rank(`input`), rank(`input`)).
-            Default: ``None`` , reduce all dimensions.
-        ddof (Union[int, bool], optional): Means Delta Degrees of Freedom.
-            If ddof is an integer, the divisor used in calculations is :math:`N - ddof`,
-            where :math:`N` represents the number of elements.
-            If ddof is True, will use the Bessel correction unbiased estimation.
-            If ddof is False, will through the biased estimation to calculate the standard deviation.
-            Default: ``0`` .
-        keepdims (bool, optional): Whether the output Tensor has dim retained or not.
-            If true, keep these reduced dimensions and the length is 1.
-            If false, don't keep these dimensions. Default: ``False`` .
+        input (Tensor[Number]): The input tensor.
+        axis (Union[int, tuple(int)], optional): Specify the axis for computation. If ``None`` , compute all
+            elements in the `input` . Default ``None`` .
+        ddof (Union[int, bool], optional): Means Delta Degrees of Freedom. Default ``0`` .
+
+          - If ddof is an integer, the divisor used in calculations is :math:`N - ddof`, where :math:`N` represents
+            the number of elements.
+          - If ddof is a boolean, ``True`` and ``False`` correspond to when ddof is an integer ``1`` and ``0``
+            respectively.
+          - If ddof is 0, 1, True or False, the supported device is only Ascend and CPU. In other cases,
+            the supported device is Ascend, GPU and CPU.
+        keepdims (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        A tuple containing the standard deviation and mean.
-        Suppose the shape of `input` is :math:`(x_0, x_1, ..., x_R)`:
-
-        - If `axis` is () and `keepdims` is set to ``False`` , returns a 0-D Tensor, indicating
-          the standard deviation of all elements in `input`.
-        - If `axis` is int 1 and `keepdims` is set to ``False`` , then the returned Tensor
-          has shape :math:`(x_0, x_2, ..., x_R)`.
-        - If `axis` is tuple(int) or list(int), e.g. (1, 2) and `keepdims` is set to ``False`` ,
-          then the returned Tensor has shape :math:`(x_0, x_2, ..., x_R)`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `axis` is not one of the following: None, int, tuple.
-        TypeError: If `keepdims` is not a bool.
-        ValueError: If `axis` is out of range.
+        Tuple(std, mean) of 2 tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore as ms
-        >>> input = ms.Tensor([[1, 2, 3, 4], [-1, 1, 4, -10]], ms.float32)
-        >>> output_std, output_mean = ms.ops.std_mean(input, 1, 2, True)
-        >>> print(output_std)
-        [[1.5811388]
-         [7.3824115]]
-        >>> print(output_mean)
-        [[ 2.5]
-         [-1.5]]
+        >>> import mindspore
+        >>> x = mindspore.tensor([[1., 3, 4, 2],
+        >>>                       [4, 2, 5, 3],
+        >>>                       [5, 4, 2, 3]])
+        >>> # case 1: By default, compute the standard deviation and mean of all elements.
+        >>> mindspore.ops.std(x)
+        (Tensor(shape=[], dtype=Float32, value= 1.21335),
+         Tensor(shape=[], dtype=Float32, value= 3.16667))
+        >>>
+        >>> # case 2: Compute the standard deviation and mean along axis 0.
+        >>> output = mindspore.ops.std(x, axis=0)
+        (Tensor(shape=[4], dtype=Float32, value= [ 1.69967318e+00,  8.16496611e-01,  1.24721920e+00,  4.71404493e-01]),
+         Tensor(shape=[4], dtype=Float32, value= [ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]))
+        >>>
+        >>> # case 3: If keepdims=True, the output shape will be same of that of the input.
+        >>> output = mindspore.ops.std(x, axis=0, keepdims=True)
+        (Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 1.69967318e+00,  8.16496611e-01,  1.24721920e+00,  4.71404493e-01]]),
+         Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]]))
+        >>>
+        >>> # case 4: If ddof=1:
+        >>> output = mindspore.ops.std(x, axis=0, keepdims=True, ddof=1)
+        (Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 2.08166599e+00,  1.00000000e+00,  1.52752531e+00,  5.77350259e-01]]),
+         Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]]))
+        >>>
+        >>> # case 5: If ddof=True, same as ddof=1:
+        >>> output = mindspore.ops.std(x, axis=0, keepdims=True, ddof=True)
+        (Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 2.08166599e+00,  1.00000000e+00,  1.52752531e+00,  5.77350259e-01]]),
+         Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]]))
+        >>>
+        >>> # case 6: If ddof=False, same as ddof=0:
+        >>> output = mindspore.ops.std(x, axis=0, keepdims=True, ddof=False)
+        (Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 1.69967318e+00,  8.16496611e-01,  1.24721920e+00,  4.71404493e-01]]),
+         Tensor(shape=[1, 4], dtype=Float32, value=
+         [[ 3.33333325e+00,  3.00000000e+00,  3.66666675e+00,  2.66666675e+00]]))
     """
     axis = _check_var_std_input(input, ddof, keepdims, axis, "std_mean")
     if ddof in (0, 1):
@@ -5210,7 +5325,7 @@ def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): matrix to be added, the shape must be broadcastable with mat1 @ mat2.
+        input (Tensor): matrix to be added, the shape must be broadcastable with :math:`mat1 @ mat2`.
         mat1 (Tensor): the first matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
         mat2 (Tensor): the second matrix to be matrix multiplied, must be 2-D Tensor, with the same shape of the input.
 
@@ -5219,7 +5334,7 @@ def addmm_ext(input, mat1, mat2, *, beta=1, alpha=1):
         alpha (Union[float, int], optional): multiplier for :math:`mat1 @ mat2`. Default: ``1`` .
 
     Returns:
-        Tensor, with the same dtype as `input` and the same shape as mat1 @ mat2.
+        Tensor, with the same dtype as `input` and the same shape as :math:`mat1 @ mat2`.
 
     Raises:
         TypeError: If the type of `input`, `mat1` or `mat2` is not Tensor.
@@ -5463,9 +5578,9 @@ def addr(x, vec1, vec2, *, beta=1, alpha=1):
         Tensor, the shape of the output tensor is :math:`(N, M)`, has the same dtype as `x`.
 
     Raises:
-        TypeError: If `x`, `vec1`, `vec2` is not a Tensor.
+        TypeError: If `x`, `vec1`, or `vec2` is not a Tensor.
         TypeError: If inputs `vec1`, `vec2` are not the same dtype.
-        ValueError: If `vec1`, `vec2` is not a 1-D Tensor.
+        ValueError: If `vec1` or `vec2` is not a 1-D Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5989,8 +6104,7 @@ def _create_cummin_perm(axis, x_shape):
 
 def cummin(input, axis):
     r"""
-    Returns a tuple (values,indices) where 'values' is the cumulative minimum value of input Tensor `input`
-    along the dimension `axis`, and `indices` is the index location of each minimum value.
+    Return the cumulative minimum values and their indices along the given axis of the tensor.
 
     .. math::
         \begin{array}{ll} \\
@@ -5998,19 +6112,11 @@ def cummin(input, axis):
         \end{array}
 
     Args:
-        input (Tensor): The input Tensor, rank of `input` > 0.
-        axis (int): The dimension to do the operation over. The value of `axis` must be in the range
-            `[-input.ndim, input.ndim - 1]`.
+        input (Tensor): The input tensor.
+        axis (int): Specify the axis for computation.
 
     Returns:
-        tuple [Tensor], tuple of 2 Tensors, containing the cumulative minimum of elements and the index.
-        The shape of each output tensor is the same as input `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `input` is a Tensor, but the type is complex or bool.
-        TypeError: If `axis` is not an int.
-        ValueError: If `axis` is out the range of `[-input.ndim, input.ndim - 1]`.
+        Tuple(min, min_indices) of 2 tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6042,54 +6148,35 @@ def cummin(input, axis):
 
 def cumsum(x, axis, dtype=None):
     """
-    Computes the cumulative sum of input Tensor along `axis`.
+    Return the cumulative sum along the given axis of the tensor.
 
     .. math::
 
         y_i = x_1 + x_2 + x_3 + ... + x_i
 
-    Note:
-        On Ascend, the dtype of `x` only support :int8, uint8, int32, float16 or float32 in case of static shape.
-        For the case of dynamic shape, the dtype of `x` only support int32, float16 or float32.
-
     Args:
-        x (Tensor): The input Tensor of shape :math:`(N, *)` where :math:`*` means, any number
-            of additional dimensions.
-        axis (int): Axis along which the cumulative sum is computed.
-        dtype (:class:`mindspore.dtype`, optional): The desired dtype of returned Tensor. If specified,
-            the input Tensor will be cast to `dtype` before the computation. This is useful for preventing overflows.
-            If not specified, stay the same as original Tensor. Default: ``None`` .
+        x (Tensor): The input tensor.
+        axis (int): Specify the axis for computation.
+        dtype (:class:`mindspore.dtype`, optional): The data type returned. Default ``None`` .
 
     Returns:
-        Tensor, the shape of the output Tensor is consistent with the input Tensor's.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        ValueError: If the axis is out of range.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> x = Tensor(np.array([[3, 4, 6, 10], [1, 6, 7, 9], [4, 3, 8, 7], [1, 3, 7, 9]]).astype(np.float32))
-        >>> # case 1: along the axis 0
-        >>> y = ops.cumsum(x, 0)
-        >>> print(y)
-        [[ 3.  4.  6. 10.]
-         [ 4. 10. 13. 19.]
-         [ 8. 13. 21. 26.]
-         [ 9. 16. 28. 35.]]
-        >>> # case 2: along the axis 1
-        >>> y = ops.cumsum(x, 1)
-        >>> print(y)
-        [[ 3.  7. 13. 23.]
-         [ 1.  7. 14. 23.]
-         [ 4.  7. 15. 22.]
-         [ 1.  4. 11. 20.]]
+        >>> input = mindspore.tensor([[1, 2, 3],
+        >>>                           [4, 5, 6]])
+        >>> mindspore.ops.cumsum(input, axis=0)
+        Tensor(shape=[2, 3], dtype=Int64, value=
+        [[1, 2, 3],
+         [5, 7, 9]])
+        >>> mindspore.ops.cumsum(input, axis=1)
+        Tensor(shape=[2, 3], dtype=Int64, value=
+        [[ 1,  3,  6],
+         [ 4,  9, 15]])
     """
     if dtype is not None and x.dtype != dtype:
         x = x.astype(dtype, copy=False)
@@ -7138,38 +7225,39 @@ def _type_convert(force, obj):
 
 def logcumsumexp(input, axis):
     """
-    Compute the cumulative log-sum-exp of the input tensor `input` along `axis` .
-    For example, if `input` is a tensor [a, b, c] and `axis` is 0, the output will be [a, log(exp(a) + exp(b)),
-    log(exp(a) + exp(b) + exp(c))].
+    Calculate the log of cumulative summed exponentials of the tensor along a specified dimension.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor) - The input tensor. Must be one of the following types: float16, float32, float64.
-        axis (int) - Describing the dimension to compute the cumulative product.
-            Must be in the range [-rank(input), rank(input)).
+        input (Tensor): The input tensor.
+        axis (int): Specify the axis for computation.
 
     Returns:
-        Tensor, has the same dtype and shape as the `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not in [float16, float32, float64].
-        TypeError: If dtype of `axis` is not int.
-        ValueError: If `axis` is out of range [-rank(input), rank(input)).
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``CPU`` ``GPU``
 
     Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> import numpy as np
-        >>> x = ms.Tensor(np.array([1.0, 2.0, 3.0]).astype(np.float32))
-        >>> output = ops.logcumsumexp(x, 0)
+        >>> import mindspore
+        >>> input = mindspore.tensor([[9., 3, 4, 5],
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, 6]])
+        >>> # case 1: Compute the log of cumulative summed exponential along dim 0.
+        >>> output = mindspore.ops.logcumsumexp(input, 0)
         >>> print(output)
-        [1.        2.3132617 3.407606 ]
+        [[9.        3.        4.        5.       ]
+         [9.01815   3.3132617 7.0485873 5.3132615]
+         [9.326563  3.407606  7.065884  6.407606 ]]
+        >>>
+        >>> # case 2: Compute the log of cumulative summed exponential along dim 1.
+        >>> output = mindspore.ops.logcumsumexp(input, 1)
+        >>> print(output)
+        [[9.        9.002476  9.009174  9.02716  ]
+         [5.        5.0485873 7.1328454 7.175515 ]
+         [8.        8.000912  8.007621  8.133643 ]]
     """
     if not isinstance(axis, int):
         raise TypeError(
@@ -7180,40 +7268,45 @@ def logcumsumexp(input, axis):
 
 def logsumexp(input, dim, keepdim=False):
     r"""
-    Reduces a dimension of a tensor by calculating exponential for all elements in the dimension,
-    then calculate logarithm of the sum.
+    Calculate the log of summed exponentials of the tensor along a specified dimension.
 
     .. math::
 
         logsumexp(input) = \log(\sum(e^{input-input_{max}})) + input_{max}
 
     Args:
-        input (Tensor): The input tensor. With float16 or float32 data type.
-        dim (Union[int, tuple(int), list(int)]): The dimensions to reduce. Only constant value is allowed.
-        keepdim (bool, optional): If True, keep these reduced dimensions and the length is 1.
-            If ``False`` , don't keep these dimensions.
-            Default : ``False`` .
+        input (Tensor): The input tensor.
+        dim (Union[int, tuple(int), list(int)]): Specify the dimension for computation. If ``()`` , compute all
+            elements in the `input` .
+        keepdim (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        Tensor, has the same dtype as the `input`.
-
-        - If dim is (), and keepdim is False,
-          the output is a 0-D tensor representing the sum of all elements in the input tensor.
-        - If dim is int, set as 2, and keepdim is False,
-          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
-        - If dim is tuple(int), set as (2, 3), and keepdim is False,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.logsumexp(x, 1, keepdim=True)
-        >>> print(output.shape)
-        (3, 1, 5, 6)
+        >>> import mindspore
+        >>> input = mindspore.tensor([[9., 3, 4, 5],
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, 6]])
+        >>> # case 1: By default, compute the log of summed exponential of all elements.
+        >>> output = mindspore.ops.logsumexp(input, ())
+        >>> print(output)
+        9.475807
+        >>>
+        >>> # case 2: Compute the log of summed exponential along dim 0.
+        >>> output = mindspore.ops.logsumexp(input, 0)
+        >>> print(output)
+        [9.326562  3.4076054 7.065884  6.4076056]
+        >>>
+        >>> # case 3: If keepdim=True, the output shape will be same of that of the input.
+        >>> output = mindspore.ops.logsumexp(input, 1, True)
+        >>> print(output)
+        [[9.02716 ]
+         [7.175515]
+         [8.133643]]
     """
     input_max = ops.ReduceMax(keep_dims=True)(input, dim)
     input_exp = tensor_exp(input - input_max)
@@ -7600,84 +7693,39 @@ def amin_ext(input, dim=(), keepdim=False):
 
 def mean(x, axis=None, keep_dims=False):
     r"""
-    Reduces all dimension of a tensor by averaging all elements in the dimension, by default.
-    And reduce a dimension of `x` along the specified `axis`. `keep_dims`
-    determines whether the dimensions of the output and input are the same.
-
-    Note:
-        The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
+    Compute the mean(s) of the tensor along the specified axis(axes).
 
     Args:
-        x (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
-          :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        axis (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce. Default: ``None`` ,
-            reduce all dimensions. Only constant value is allowed. Assume the rank of `x` is r,
-            and the value range is [-r,r).
-        keep_dims (bool): If true, keep these reduced dimensions and the length is 1.
-                          If false, don't keep these dimensions. Default: ``False`` .
+        x (Tensor[Number]): The input tensor.
+        axis (Union[int, tuple(int), list(int), Tensor]): Specify the axis(axes) for computation. If ``None`` , compute
+            all elements in the `input` .
+        keep_dims (bool): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        Tensor, has the same data type as input tensor.
-
-        - If `axis` is None, and `keep_dims` is False,
-          the output is a 0-D tensor representing the product of all elements in the input tensor.
-        - If `axis` is int, set as 1, and `keep_dims` is False,
-          the shape of output is :math:`(x_0, x_2, ..., x_R)`.
-        - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(x_0, x_3, ..., x_R)`.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-        TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
-        TypeError: If `keep_dims` is not a bool.
-        ValueError: If `axis` is out of range.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.mean(x, 1, keep_dims=True)
-        >>> result = output.shape
-        >>> print(result)
-        (3, 1, 5, 6)
-        >>> # case 1: Reduces a dimension by averaging all elements in the dimension.
-        >>> x = Tensor(np.array([[[2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2], [2, 2, 2, 2, 2, 2]],
-        ... [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
-        ... [[6, 6, 6, 6, 6, 6], [8, 8, 8, 8, 8, 8], [10, 10, 10, 10, 10, 10]]]),
-        ... mindspore.float32)
-        >>> output = ops.mean(x)
-        >>> print(output)
-        5.0
-        >>> print(output.shape)
-        ()
-        >>> # case 2: Reduces a dimension along the axis 0
-        >>> output = ops.mean(x, 0, True)
-        >>> print(output)
-        [[[4. 4. 4. 4. 4. 4.]
-          [5. 5. 5. 5. 5. 5.]
-          [6. 6. 6. 6. 6. 6.]]]
-        >>> # case 3: Reduces a dimension along the axis 1
-        >>> output = ops.mean(x, 1, True)
-        >>> print(output)
-        [[[2. 2. 2. 2. 2. 2.]]
-         [[5. 5. 5. 5. 5. 5.]]
-         [[8. 8. 8. 8. 8. 8.]]]
-        >>> # case 4: Reduces a dimension along the axis 2
-        >>> output = ops.mean(x, 2, True)
-        >>> print(output)
-        [[[ 2.]
-          [ 2.]
-          [ 2.]]
-         [[ 4.]
-          [ 5.]
-          [ 6.]]
-         [[ 6.]
-          [ 8.]
-          [10.]]]
+        >>> input = mindspore.tensor([[9, 3, 4, 5],
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, 6]])
+        >>> # case 1: By default, compute the mean of all elements.
+        >>> mindspore.ops.mean(input)
+        Tensor(shape=[], dtype=Int64, value= 4)
+        >>>
+        >>> # case 2: Compute the mean along axis 1.
+        >>> mindspore.ops.mean(input, axis=1)
+        Tensor(shape=[3], dtype=Int64, value= [5, 4, 4])
+        >>>
+        >>> # case 3: If keep_dims=True, the output shape will be same of that of the input.
+        >>> mindspore.ops.mean(input, axis=1, keep_dims=True)
+        Tensor(shape=[3, 1], dtype=Int64, value=
+        [[5],
+         [4],
+         [4]])
     """
     if axis is None:
         axis = ()
@@ -7773,85 +7821,40 @@ def mean_ext(input, axis=None, keep_dims=False, dtype=None):
 
 def prod(input, axis=None, keep_dims=False, dtype=None):
     r"""
-    Reduces a dimension of a tensor by multiplying all elements in the dimension, by default. And also can
-    reduce a dimension of `input` along the `axis`. Determine whether the dimensions of the output and input are the
-    same by controlling `keep_dims`.
-
-    Note:
-        The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
+    Return the product(s) of the tensor along the specified axis(axes).
 
     Args:
-        input (Tensor[Number]): The input tensor. The dtype of the tensor to be reduced is number.
-            :math:`(N, *)` where :math:`*` means, any number of additional dimensions.
-        axis (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce. Default: ``None`` , reduce all
-            dimensions. Only constant value is allowed. Assume the rank of `x` is r, and the value range is [-r,r).
-        keep_dims (bool): If ``True`` , keep these reduced dimensions and the length is 1.
-            If ``False`` , don't keep these dimensions. Default: ``False`` .
-        dtype (:class:`mindspore.dtype`): The desired data type of returned Tensor. Default: ``None`` .
+        input (Tensor[Number]): The input tensor.
+        axis (Union[int, tuple(int), list(int), Tensor]): Specify the axis(axes) for computation. If ``None`` , compute
+            all elements in the `input` . Default ``None`` .
+        keep_dims (bool): Whether the output tensor has dim retained. Default ``False`` .
+        dtype (:class:`mindspore.dtype`): The data type returned. Default ``None`` .
 
     Returns:
-        Tensor, has the same data type as the `input`.
-
-        - If `axis` is ``None`` , and `keep_dims` is ``False`` ,
-          the output is a 0-D tensor representing the product of all elements in the input tensor.
-        - If `axis` is int, set as 1, and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(input_0, input_2, ..., input_R)`.
-        - If `axis` is tuple(int), set as (1, 2), and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(input_0, input_3, ..., input_R)`.
-        - If `axis` is 1-D Tensor, set as [1, 2], and `keep_dims` is ``False`` ,
-          the shape of output is :math:`(input_0, input_3, ..., input_R)`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `axis` is not one of the following: int, tuple, list or Tensor.
-        TypeError: If `keep_dims` is not a bool.
-        ValueError: If `axis` is out of range.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.randn(3, 4, 5, 6).astype(np.float32))
-        >>> output = ops.prod(x, 1, keep_dims=True)
-        >>> result = output.shape
-        >>> print(result)
-        (3, 1, 5, 6)
-        >>> # case 1: Reduces a dimension by multiplying all elements in the dimension.
-        >>> x = Tensor(np.array([[[1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2], [3, 3, 3, 3, 3, 3]],
-        ...                      [[4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5], [6, 6, 6, 6, 6, 6]],
-        ...                      [[7, 7, 7, 7, 7, 7], [8, 8, 8, 8, 8, 8], [9, 9, 9, 9, 9, 9]]]), mindspore.float32)
-        >>> output = ops.prod(x)
-        >>> print(output)
-        2.2833798e+33
-        >>> print(output.shape)
-        ()
-        >>> # case 2: Reduces a dimension along axis 0.
-        >>> output = ops.prod(x, 0, True)
-        >>> print(output)
-        [[[ 28.  28.  28.  28.  28.  28.]
-          [ 80.  80.  80.  80.  80.  80.]
-          [162. 162. 162. 162. 162. 162.]]]
-        >>> # case 3: Reduces a dimension along axis 1.
-        >>> output = ops.prod(x, 1, True)
-        >>> print(output)
-        [[[  6.   6.   6.   6.   6.   6.]]
-         [[120. 120. 120. 120. 120. 120.]]
-         [[504. 504. 504. 504. 504. 504.]]]
-        >>> # case 4: Reduces a dimension along axis 2.
-        >>> output = ops.prod(x, 2, True)
-        >>> print(output)
-        [[[1.00000e+00]
-          [6.40000e+01]
-          [7.29000e+02]]
-         [[4.09600e+03]
-          [1.56250e+04]
-          [4.66560e+04]]
-         [[1.17649e+05]
-          [2.62144e+05]
-          [5.31441e+05]]]
+        >>> input = mindspore.tensor([[9, 3, 4, 5],
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, 6]])
+        >>> # case 1: By default, compute the product of all elements.
+        >>> mindspore.ops.prod(input)
+        Tensor(shape=[], dtype=Int64, value= 21772800)
+        >>>
+        >>> # case 2: Compute the product along axis 1.
+        >>> mindspore.ops.prod(input, axis=1)
+        Tensor(shape=[3], dtype=Int64, value= [540, 280, 144])
+        >>>
+        >>> # case 3: If keep_dims=True, the output shape will be same of that of the input.
+        >>> mindspore.ops.prod(input, axis=1, keep_dims=True)
+        Tensor(shape=[3, 1], dtype=Int64, value=
+        [[540],
+         [280],
+         [144]])
     """
     if not isinstance(axis, (tuple, list, Tensor)):
         return prod_ext_op(input, axis, keep_dims, dtype)
@@ -7963,7 +7966,7 @@ def _complex_square(A):
 
 def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
     r"""
-    Returns the matrix norm or vector norm of a given tensor.
+    Compute the matrix norm or vector norm of the tensor along a specified dimension.
 
     `ord` is the calculation mode of norm. The following norm modes are supported.
 
@@ -7984,38 +7987,27 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
     ====================== ================================ ==========================================
 
     Args:
-        A (Tensor): Tensor of shape :math:`(*, n)` or :math:`(*, m, n)` where * is zero or more batch dimensions.
-        ord (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. refer to the table above for
-            behavior. Default: ``None`` .
-        dim (Union[int, Tuple(int)], optional): calculate the dimension of vector norm or matrix norm.
-            Default: ``None`` .
+        A (Tensor): The input tensor.
+        ord (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): Specify the kind of norm to take. Default
+            ``None`` .
+        dim (Union[int, Tuple(int)], optional): Specify the dimension for computation. Default ``None`` .
 
-            - When `dim` is int, it will be calculated by vector norm.
+            - If `dim` is int, calculate the vector norm.
 
-            - When `dim` is a 2-tuple, it will be calculated by matrix norm.
+            - if `dim` is a 2-tuple, calculate the matrix norm.
 
-            - If `dim` is None and `ord` is None, `A` will be flattened to 1D and the 2-norm
-              of the vector will be calculated.
+            - If `dim` is None and `ord` is ``None`` , flattened `A` to 1D and calculate 2-norm of the vector.
 
-            - If `dim` is None and `ord` is not None, `A` must be 1D or 2D.
+            - If `dim` is None and `ord` is not ``None``, `A` must be 1D or 2D.
 
-        keepdim (bool): whether the output Tensor retains the original dimension. Default: ``False`` .
+        keepdim (bool): Whether the output tensor has dim retained. Default ``False`` .
 
     Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): When set, `A` will be converted to the specified type,
-            `dtype`, before execution, and dtype of returned Tensor will also be `dtype`. Default: ``None`` .
+        dtype (:class:`mindspore.dtype`, optional): The data type returned. The data type returned. When set, `A` will
+            be converted to the specified data type, before calculaing. Default ``None`` .
 
     Returns:
-        Tensor, the result of norm calculation on the specified dimension, `dim`, has the same dtype as `A`.
-
-    Raises:
-        ValueError: If `dim` is out of range.
-        TypeError: If `dim` is neither an int nor a tuple of int.
-        TypeError: If `A` is a vector and `ord` is a str.
-        ValueError: If `A` is a matrices and `ord` is not in valid mode.
-        ValueError: If `A` is a matrices and `ord` is an integer but not in [1, -1, 2, -2].
-        ValueError: If two elements of `dim` is same after normalize.
-        ValueError: If any elements of `dim` is out of range.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -8024,66 +8016,29 @@ def norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
         Currently, complex numbers are not supported.
 
     Examples:
-        >>> import mindspore as ms
-        >>> from mindspore import ops
-        >>> data_range = ops.arange(-13, 13, dtype=ms.float32)
-        >>> # Exclude 0 from original data for 0 is invalid input when `ord` is negative.
-        >>> x = data_range[data_range != 0]
-        >>> y = x.reshape(5, 5)
-        >>> print(ops.norm(x))
-        38.327538
-        >>> print(ops.norm(x, float('inf')))
-        13.0
-        >>> print(ops.norm(x, float('-inf')))
-        1.0
-        >>> print(ops.norm(x, 0))
-        25.0
-        >>> print(ops.norm(x, 1))
-        169.0
-        >>> print(ops.norm(x, -1))
-        0.15915091
-        >>> print(ops.norm(x, 2))
-        38.327538
-        >>> print(ops.norm(x, -2))
-        0.5647041
-        >>> print(ops.norm(x, 3))
-        24.309084
-        >>> print(ops.norm(x, -3))
-        0.74708974
-        >>> print(ops.norm(y))
-        38.327538
-        >>> print(ops.norm(y, 'fro'))
-        38.327538
-        >>> print(ops.norm(y, 'nuc'))
-        45.56681
-        >>> print(ops.norm(y, float('inf')))
-        55.0
-        >>> print(ops.norm(y, float('-inf')))
-        9.0
-        >>> print(ops.norm(y, 1))
-        35.0
-        >>> print(ops.norm(y, -1))
-        33.0
-        >>> print(ops.norm(y, 2))
-        37.57774
-        >>> print(ops.norm(y, -2))
-        1.590545e-07
-        >>> m = ms.Tensor([[1., -1., 2.], [-2., 3., -4.]])
-        >>> print(ops.norm(m, dim=0))
-        [2.236068  3.1622777 4.472136 ]
-        >>> print(ops.norm(m, dim=1))
-        [2.4494898 5.3851647]
-        >>> print(ops.norm(m, ord=1, dim=1))
-        [4. 9.]
-        >>> print(ops.norm(m, ord=-2, dim=0))
-        [0.8944272  0.94868326 1.7888544 ]
-        >>> print(ops.norm(m, ord=2, dim=1))
-        [2.4494898 5.3851647]
-        >>> n = ops.arange(27, dtype=ms.float32).reshape(3, 3, 3)
-        >>> print(ops.norm(n, dim=(1, 2)))
-        [14.282857 39.76179  66.45299 ]
-        >>> print(ops.norm(n[0, :, :]), ops.norm(n[1, :, :]), ops.norm(n[2, :, :]))
-        14.282857 39.76179 66.45299
+        >>> import mindspore
+        >>> # Vector norms:
+        >>> A = mindspore.tensor([3., 4., 12.])
+        >>> mindspore.ops.norm(A)
+        Tensor(shape=[], dtype=Float32, value= 13)
+        >>> mindspore.ops.norm(A, ord=1)
+        Tensor(shape=[], dtype=Float32, value= 19)
+        >>> mindspore.ops.norm(A, ord=0)
+        Tensor(shape=[], dtype=Float32, value= 3)
+        >>>
+        >>> # Matrix norms:
+        >>> A = mindspore.tensor([[1., 2., 3.],
+        ...                       [4., 5., 7.]])
+        >>> mindspore.ops.norm(A)  # Frobenius norm
+        Tensor(shape=[], dtype=Float32, value= 10.198)
+        >>> mindspore.ops.norm(A, ord='nuc')  # nuclear norm
+        Tensor(shape=[], dtype=Float32, value= 10.7625)
+        >>> mindspore.ops.norm(A, ord=1)  # 1-norm
+        Tensor(shape=[], dtype=Float32, value= 10)
+        >>>
+        >>> # Batched vector norm:
+        >>> mindspore.ops.norm(A, dim=1)
+        Tensor(shape=[2], dtype=Float32, value= [ 3.74165726e+00,  9.48683262e+00])
     """
     ndim = A.ndim
     dim, immediate = _check_axis(dim, ord, ndim)
@@ -8454,7 +8409,7 @@ def linalg_norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
 
     Args:
         A (Tensor): Tensor of shape :math:`(*, n)` or :math:`(*, m, n)` where * is zero or more batch dimensions.
-        ord (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. refer to the table above for
+        ord (Union[int, float, inf, -inf, 'fro', 'nuc'], optional): norm's mode. Refer to the table above for
             behavior. Default: ``None`` .
         dim (Union[int, Tuple(int)], optional): calculate the dimension of vector norm or matrix norm.
             Default: ``None`` .
@@ -8463,10 +8418,10 @@ def linalg_norm(A, ord=None, dim=None, keepdim=False, *, dtype=None):
 
             - When `dim` is a 2-tuple, it will be calculated by matrix norm.
 
-            - If `dim` is None and `ord` is None, `A` will be flattened to 1D and the 2-norm
+            - If `dim` is ``None`` and `ord` is ``None``, `A` will be flattened to 1D and the 2-norm
               of the vector will be calculated.
 
-            - If `dim` is None and `ord` is not None, `A` must be 1D or 2D.
+            - If `dim` is ``None`` and `ord` is not ``None``, `A` must be 1D or 2D.
 
         keepdim (bool): whether the output Tensor retains the original dimension. Default: ``False`` .
 
@@ -9719,7 +9674,7 @@ def log2(input):
         >>> print(output)
         [1. 2. 3.]
     """
-    if input.dtype == mstype.bool_:
+    if isinstance(input, Tensor) and input.dtype == mstype.bool_:
         input = input.astype(mstype.int64)
     x_dtype = dtype_(input)
     denominator = log_(_make_tensor(2, x_dtype))
@@ -9997,13 +9952,13 @@ def _check_is_tensor(param_name, input, cls_name):
 
 def any(input, axis=None, keep_dims=False):
     r"""
-    Tests if any element in input evaluates to True along the given axes.
+    Tests if any element in `input` evaluates to `True` along the given axes.
 
     Args:
-        input (Tensor): Input Tensor.
-        axis (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. Default: ``None`` , all
-            dimensions are reduced.
-        keep_dims (bool, optional): whether the output tensor has dim retained or not. Default : ``False`` .
+        input (Tensor): The input tensor.
+        axis (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. If ``None`` ,
+                all dimensions are reduced. Default ``None`` .
+        keep_dims (bool, optional): Whether the output tensor has dim retained or not. Default ``False`` .
 
     Returns:
         Tensor
@@ -10019,15 +9974,15 @@ def any(input, axis=None, keep_dims=False):
         >>> mindspore.ops.any(input)
         Tensor(shape=[], dtype=Bool, value= True)
         >>>
-        >>> # case 2: Reduces a dimension along axis 2, with keep_dims False.
+        >>> # case 2: Reduces a dimension along axis 1, with keep_dims False.
         >>> mindspore.ops.any(input, axis=1)
         Tensor(shape=[2], dtype=Bool, value= [ True,  True])
         >>>
-        >>> # case 3: Reduces a dimension along axis (2, 3), with keep_dims False.
+        >>> # case 3: Reduces a dimension along axis (0, 1), with keep_dims False.
         >>> mindspore.ops.any(input, axis=(0,1))
         Tensor(shape=[], dtype=Bool, value= True)
         >>>
-        >>> # case 4: Reduces a dimension along axis [2, 3], with keep_dims True.
+        >>> # case 4: Reduces a dimension along axis [0, 1], with keep_dims True.
         >>> mindspore.ops.any(input, axis=[0,1], keep_dims=True)
         Tensor(shape=[1, 1], dtype=Bool, value=
         [[ True]])
@@ -10200,7 +10155,7 @@ def iou(anchor_boxes, gt_boxes, mode='iou'):
         gt_boxes (Tensor): Ground truth boxes, tensor of shape :math:`(M, 4)` . :math:`M` indicates the number
             of ground truth boxes, and the value :math:`4` refers to four boundary coordinates of the truth
             area "x0", "y0", "x1", and "y1". Data type must be either float16, float32 or float64.
-        mode (string): The mode is used to specify the calculation method,
+        mode (str): The mode is used to specify the calculation method,
             now supporting 'iou' (intersection over union) or 'iof' (intersection over foreground) mode.
             Default: ``'iou'`` .
 
@@ -11224,8 +11179,7 @@ def einsum_ext(equation, *operands):
 
 def cumprod(input, dim, dtype=None):
     r"""
-    Computes the cumulative product of the `input` tensor along dimension `dim`.
-    For example, if `input` is a vector of size `N`, the result will also be a vector of size `N`, with elements.
+    Return the cumulative product along the given dimension of the tensor.
 
     .. math::
 
@@ -11233,29 +11187,27 @@ def cumprod(input, dim, dtype=None):
 
     Args:
         input (Tensor): The input tensor.
-            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-        dim (int): The dimensions to compute the cumulative product. Only constant value is allowed.
-        dtype (:class:`mindspore.dtype`, optional): The desired data type of output.
-            If not specified, remains the same as the original Tensor. Default: ``None`` .
+        dim (int): Specify the dimension for computation.
+        dtype (:class:`mindspore.dtype`, optional): The data type returned. Default ``None`` .
 
     Returns:
-        Tensor, has the same shape and dtype as the `input` unless `dtype` is specified.
-
-    Raises:
-        TypeError: If `dim` is not an int.
-        TypeError: If `dtype` conversion is not acceptable.
-        ValueError: If `dim` is None.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([1, 2, 3], np.float32))
-        >>> output = ops.cumprod(x, 0)
-        >>> print(output)
-        [1. 2. 6.]
+        >>> import mindspore
+        >>> input = mindspore.tensor([[1, 2, 3],
+        >>>                           [4, 5, 6]])
+        >>> mindspore.ops.cumprod(input, dim=0)
+        Tensor(shape=[2, 3], dtype=Int64, value=
+        [[ 1,  2,  3],
+         [ 4, 10, 18]])
+        >>> mindspore.ops.cumprod(input, dim=1)
+        Tensor(shape=[2, 3], dtype=Int64, value=
+        [[  1,   2,   6],
+         [  4,  20, 120]])
     """
     output = cumprod_(input, dim)
     if dtype:
@@ -13532,7 +13484,7 @@ def mul_ext(input, other):
             `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
 
     Returns:
-        Tensor with a shape that is the same as the broadcasted shape of the input `input` and `other`,
+        Tensor, the shape is the same as the one after broadcasting,
         and the data type is the one with higher precision or higher digits among the two inputs.
 
     Raises:

@@ -48,6 +48,13 @@
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
 #include "frontend/operator/composite/composite.h"
 #include "ops/op_def.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace abstract {
@@ -1365,6 +1372,13 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<ShardTransfo
   return std::make_shared<ShardEvaluator>(primal_evaluator, primal_func);
 }
 
+EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<AddAttrTransformedAbstractClosure> &func) {
+  MS_EXCEPTION_IF_NULL(func);
+  const auto &primal_func = func->fn();
+  auto primal_evaluator = GetEvaluatorFor(primal_func);
+  return std::make_shared<AddAttrEvaluator>(primal_evaluator, primal_func);
+}
+
 EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<VirtualAbstractClosure> &func) {
   MS_EXCEPTION_IF_NULL(func);
   return std::make_shared<VirtualEvaluator>(func->args_abs_list(), func->output());
@@ -1414,6 +1428,9 @@ EvaluatorPtr AnalysisEngine::GetEvaluatorFor(const AbstractFunctionPtr &func) {
   }
   if (func->isa<ShardTransformedAbstractClosure>()) {
     return _GetEvaluatorFor(std::static_pointer_cast<ShardTransformedAbstractClosure>(func));
+  }
+  if (func->isa<AddAttrTransformedAbstractClosure>()) {
+    return _GetEvaluatorFor(std::static_pointer_cast<AddAttrTransformedAbstractClosure>(func));
   }
   if (func->isa<VirtualAbstractClosure>()) {
     return _GetEvaluatorFor(std::static_pointer_cast<VirtualAbstractClosure>(func));

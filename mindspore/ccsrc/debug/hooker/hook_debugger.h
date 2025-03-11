@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_CCSRC_DEBUG_HOOKER_HOOK_DEBUGGER_H_
+#define MINDSPORE_CCSRC_DEBUG_HOOKER_HOOK_DEBUGGER_H_
 #include <vector>
 #include "include/backend/kernel_graph.h"
 
@@ -50,3 +52,4 @@ class BACKEND_EXPORT HookDebugger {
 };
 }  // namespace hooker
 }  // namespace mindspore
+#endif

@@ -33,6 +33,13 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -265,6 +272,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"max", std::string("max")},                                        // P.reduce_max()
        {"min", std::string("min")},                                        // P.reduce_min()
        {"pow", std::string("pow")},                                        // P.Pow()
+       {"put_", std::string("put_")},                                      // P.InplacePut()
        {"log", std::string("log")},                                        // P.Log()
        {"nelement", std::string("numel")},                                 // numel()
        {"numel", std::string("numel")},                                    // numel()
@@ -293,6 +301,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"fills", std::string("fills")},                                    // P.fills
        {"fill_diagonal", std::string("fill_diagonal")},                    // P.FillDiagonal()
        {"uniform", std::string("uniform")},                                // P.UniformExt()
+       {"uniform_", std::string("uniform_")},                              // inplace_uniform_op()
        {"ptp", std::string("ptp")},                                        // P.reduce_max() - P.reduce_min()
        {"clamp", std::string("clamp")},                                    // clamp()
        {"clamp_", std::string("clamp_")},                                  // clamp_()
@@ -435,6 +444,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"conj", std::string("conj")},                                      // conj()
        {"cross", std::string("cross")},                                    // cross()
        {"erfinv", std::string("erfinv")},                                  // erfinv()
+       {"erfinv_", std::string("erfinv_")},                                // inplace_erfinv_op()
        {"less_equal", std::string("less_equal")},                          // less_equal()
        {"fold", std::string("fold")},                                      // fold()
        {"unfold", std::string("unfold")},                                  // unfold()
@@ -707,9 +717,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
       MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
       return;
     }
-    if (!common::UseHostCollective()) {
-      context.set_init_compile_cache(true);
-    }
+    context.set_init_compile_cache(true);
     compile_cache_manager_->InitCompileCacheHash(compile_cache_dep_files);
     *compile_cache_consistent = compile_cache_manager_->CanLoadCache();
     if (!*compile_cache_consistent) {

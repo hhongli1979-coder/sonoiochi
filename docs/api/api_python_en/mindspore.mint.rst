@@ -57,6 +57,7 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.concat
     mindspore.mint.count_nonzero
     mindspore.mint.gather
+    mindspore.mint.index_add
     mindspore.mint.index_select
     mindspore.mint.masked_select
     mindspore.mint.permute
@@ -148,6 +149,7 @@ Pointwise Operations
     mindspore.mint.log2
     mindspore.mint.log10
     mindspore.mint.logaddexp
+    mindspore.mint.logaddexp2
     mindspore.mint.logical_and
     mindspore.mint.logical_not
     mindspore.mint.logical_or
@@ -193,6 +195,7 @@ Reduction Operations
     mindspore.mint.amin
     mindspore.mint.argmax
     mindspore.mint.argmin
+    mindspore.mint.argsort
     mindspore.mint.all
     mindspore.mint.any
     mindspore.mint.cumprod
@@ -274,6 +277,7 @@ Other Operations
     mindspore.mint.cummax
     mindspore.mint.cummin
     mindspore.mint.cumsum
+    mindspore.mint.diag
     mindspore.mint.flatten
     mindspore.mint.flip
     mindspore.mint.repeat_interleave
@@ -333,6 +337,7 @@ Non-linear Activations (weighted sum, nonlinearity)
 
     mindspore.mint.nn.ELU
     mindspore.mint.nn.GELU
+    mindspore.mint.nn.GLU
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
@@ -344,6 +349,7 @@ Non-linear Activations (weighted sum, nonlinearity)
     mindspore.mint.nn.ReLU6
     mindspore.mint.nn.SELU
     mindspore.mint.nn.SiLU
+    mindspore.mint.nn.Sigmoid
     mindspore.mint.nn.Softmax
     mindspore.mint.nn.Softshrink
     mindspore.mint.nn.Tanh
@@ -390,7 +396,9 @@ Pooling Layers
     mindspore.mint.nn.AdaptiveAvgPool1d
     mindspore.mint.nn.AdaptiveAvgPool2d
     mindspore.mint.nn.AdaptiveAvgPool3d
+    mindspore.mint.nn.AdaptiveMaxPool1d
     mindspore.mint.nn.AvgPool2d
+    mindspore.mint.nn.AvgPool3d
     mindspore.mint.nn.MaxUnpool2d
 
 Padding Layers
@@ -425,11 +433,12 @@ Loss Functions
     mindspore.mint.nn.BCELoss
     mindspore.mint.nn.BCEWithLogitsLoss
     mindspore.mint.nn.CrossEntropyLoss
+    mindspore.mint.nn.KLDivLoss
     mindspore.mint.nn.MSELoss
     mindspore.mint.nn.NLLLoss
     mindspore.mint.nn.SmoothL1Loss
 
-Image Processing Layer
+Vision Layer
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. msplatwarnautosummary::
@@ -437,6 +446,7 @@ Image Processing Layer
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.mint.nn.PixelShuffle
     mindspore.mint.nn.Upsample
 
 Tools
@@ -476,8 +486,11 @@ Pooling functions
 
     mindspore.mint.nn.functional.adaptive_avg_pool1d
     mindspore.mint.nn.functional.adaptive_avg_pool2d
+    mindspore.mint.nn.functional.adaptive_avg_pool3d
+    mindspore.mint.nn.functional.adaptive_max_pool1d
     mindspore.mint.nn.functional.avg_pool1d
     mindspore.mint.nn.functional.avg_pool2d
+    mindspore.mint.nn.functional.avg_pool3d
     mindspore.mint.nn.functional.max_pool2d
     mindspore.mint.nn.functional.max_unpool2d
 
@@ -493,6 +506,7 @@ Non-linear activation functions
     mindspore.mint.nn.functional.elu
     mindspore.mint.nn.functional.elu_
     mindspore.mint.nn.functional.gelu
+    mindspore.mint.nn.functional.glu
     mindspore.mint.nn.functional.group_norm
     mindspore.mint.nn.functional.hardshrink
     mindspore.mint.nn.functional.hardsigmoid
@@ -566,6 +580,7 @@ Loss Functions
 
     mindspore.mint.nn.functional.binary_cross_entropy
     mindspore.mint.nn.functional.binary_cross_entropy_with_logits
+    mindspore.mint.nn.functional.kl_div
     mindspore.mint.nn.functional.l1_loss
     mindspore.mint.nn.functional.mse_loss
     mindspore.mint.nn.functional.nll_loss
@@ -582,6 +597,7 @@ Vision functions
     mindspore.mint.nn.functional.interpolate
     mindspore.mint.nn.functional.grid_sample
     mindspore.mint.nn.functional.pad
+    mindspore.mint.nn.functional.pixel_shuffle
 
 mindspore.mint.optim
 ---------------------
@@ -593,6 +609,7 @@ mindspore.mint.optim
 
     mindspore.mint.optim.Adam
     mindspore.mint.optim.AdamW
+    mindspore.mint.optim.SGD
 
 mindspore.mint.linalg
 ----------------------

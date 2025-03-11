@@ -18,6 +18,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <map>
+#include <set>
 #include "debug/debugger/debugger_utils.h"
 #include "include/common/debug/common.h"
 #include "debug/data_dump/device_statistic/kernel_factory.h"
@@ -25,7 +27,9 @@
 namespace mindspore {
 namespace datadump {
 
-vector<KernelTensor *> CheckOverflowKernel::CheckInputs(vector<KernelTensor *> inputs) {
+std::map<std::uint32_t, DeviceAddressPtr> CheckOverflowKernel::cache_;
+
+std::vector<KernelTensor *> CheckOverflowKernel::CheckInputs(std::vector<KernelTensor *> inputs) {
   std::vector<KernelTensor *> check_kernel_tensors;
   static std::set<TypeId> warning_once;
 
@@ -46,15 +50,19 @@ vector<KernelTensor *> CheckOverflowKernel::CheckInputs(vector<KernelTensor *> i
   return check_kernel_tensors;
 }
 
-DeviceAddressPtr CheckOverflowKernel::LaunchKernelAsync(vector<KernelTensor *> inputs, const std::uint32_t stream_id) {
+DeviceAddressPtr CheckOverflowKernel::LaunchKernelAsync(std::vector<KernelTensor *> inputs,
+                                                        const std::uint32_t stream_id) {
   stream_id_ = stream_id;
-  vector<KernelTensor *> selected_inputs = CheckInputs(inputs);
+  std::vector<KernelTensor *> selected_inputs = CheckInputs(inputs);
   if (selected_inputs.empty()) {
     return nullptr;
   }
 
-  auto output_addr = GetOutputDeviceAddress(kNumberTypeBool);
-  vector<KernelTensor *> outputs{output_addr->kernel_tensor().get()};
+  if (cache_.find(stream_id) == cache_.end()) {
+    cache_[stream_id] = GetOutputDeviceAddress(kNumberTypeBool);
+  }
+  auto output_addr = cache_[stream_id];
+  std::vector<KernelTensor *> outputs{output_addr->kernel_tensor().get()};
 
   MS_EXCEPTION_IF_NULL(output_addr);
   MS_EXCEPTION_IF_NULL(kernel_mod_);

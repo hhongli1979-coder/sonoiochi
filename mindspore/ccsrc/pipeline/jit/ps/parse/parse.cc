@@ -48,6 +48,14 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_w.h"
 
 namespace mindspore {
 namespace parse {
@@ -1587,11 +1595,21 @@ bool Parser::CompareNotEqual(const FunctionBlockPtr &block, const py::object &le
 
 bool Parser::CompareGreater(const FunctionBlockPtr &, const py::object &left_obj, const py::object &comparator_obj,
                             bool *bool_res) const {
-  auto comparator_type_name = ast_->GetNodeType(comparator_obj)->node_name();
-  if (comparator_type_name != "Num" || (!py::isinstance<py::int_>(left_obj) && !py::isinstance<py::float_>(left_obj))) {
+  if (!py::isinstance<py::int_>(left_obj) && !py::isinstance<py::float_>(left_obj)) {
+    MS_LOG(DEBUG) << "left_obj is not int or float.";
     return false;
   }
-  py::object num_value = python_adapter::GetPyObjAttr(comparator_obj, "n");
+  py::object num_value;
+  auto comparator_type_name = ast_->GetNodeType(comparator_obj)->node_name();
+  if (comparator_type_name == "Num") {
+    num_value = python_adapter::GetPyObjAttr(comparator_obj, "n");
+  } else if (comparator_type_name == "Constant") {
+    // The type_name is "Constant" in py3.9.
+    num_value = python_adapter::GetPyObjAttr(comparator_obj, "value");
+  } else {
+    MS_LOG(DEBUG) << "comparator_type_name is not Num or Constant.";
+    return false;
+  }
   MS_LOG(DEBUG) << "num_value: " << py::str(num_value);
 
   if (!py::isinstance<py::int_>(num_value) && !py::isinstance<py::float_>(num_value)) {
@@ -4883,7 +4901,7 @@ bool ParseFunctionAst::InitParseAstInfo(const std::string &python_mod_get_parse_
   if (type == RESOLVE_TYPE_FUNCTION) {
     target_type_ = PARSE_TARGET_FUNCTION;
     function_ = obj_;
-  } else if (type == RESOLVE_TYPE_METHOD) {
+  } else if (type == RESOLVE_TYPE_METHOD || type == RESOLVE_TYPE_BUILTIN_METHOD) {
     // Process the method ,need get the method's self obj
     target_type_ = PARSE_TARGET_METHOD;
     py::object method_object = python_adapter::GetPyObjAttr(obj_, PYTHON_GET_METHOD_SELF_CLASS);

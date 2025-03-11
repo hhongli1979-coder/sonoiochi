@@ -374,7 +374,7 @@ PrimEvaluatorMap &GetPrimEvaluatorConstructors();
 // Check whether type x is a subtype of model.
 bool IsSubtype(const AbstractBasePtr x, const TypePtr model);
 
-void ClearPrimEvaluatorMap();
+FRONTEND_EXPORT void ClearPrimEvaluatorMap();
 
 py::dict ConvertAbstractToPython(const AbstractBasePtr &abs_base, bool only_convert_value = false);
 ME_EXPORT py::tuple PreparePyInputs(const AbstractBasePtrList &args);
@@ -401,6 +401,8 @@ void GetKeywordArgsMap(const AbstractBasePtr &input_abs, const std::vector<ops::
 CNodePtr GeneratePrimitiveCNode(const PrimitivePtr &primitive, const ops::OpDef *op_def, const FuncGraphPtr &graph,
                                 const AnfNodePtrList &init_args_nodes, const AnfNodePtrList &call_args_nodes,
                                 const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func);
+
+std::shared_ptr<Functional> BuildMethodFunctional(const std::string &name);
 }  // namespace abstract
 }  // namespace mindspore
 

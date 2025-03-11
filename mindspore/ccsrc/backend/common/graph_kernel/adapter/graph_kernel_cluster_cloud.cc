@@ -15,14 +15,8 @@
  */
 #include "backend/common/graph_kernel/adapter/graph_kernel_cluster_cloud.h"
 #include <set>
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
-#include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
-#include "mindspore/ops/op_def/lite_ops.h"
-#include "mindspore/ops/op_def/comparison_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
@@ -31,6 +25,24 @@
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/core/value_depend_op_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
+#include "backend/common/graph_kernel/adapter/graph_kernel_comm_info_manager.h"
+#include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_o.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -93,6 +105,29 @@ class DvmSupportChecker {
       auto node_output_type = GetNodeOutputType(node);
       return node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32;
     };
+    auto collective_comm_op_check = [](const AnfNodePtr &node) {
+      auto cb = Callback::Instance();
+      auto node_input_type = cb->GetInputType(node, 0);
+      // only support fp16 and fp32 at present
+      if (node_input_type != kNumberTypeFloat16 && node_input_type != kNumberTypeFloat32) {
+        return false;
+      }
+      const auto &node_input_shape = cb->GetInputShape(node, 0);
+      auto input_size =
+        std::accumulate(node_input_shape.begin(), node_input_shape.end(), 1, std::multiplies<int64_t>());
+      if (input_size == 1) {
+        return false;
+      }
+      const std::string &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+      auto comm_info = GraphKernelCommInfoManager::Instance().GetCommInfo(device_target);
+      if (comm_info == nullptr) {
+        return false;
+      }
+      if (comm_info->IsTargetCommOp(node)) {
+        return true;
+      }
+      return false;
+    };
     // cast op
     check_func_["Cast"] = {cast_check};
     // reducesum op
@@ -129,6 +164,8 @@ class DvmSupportChecker {
     check_func_["BatchMatMul"] = {DvmSupportChecker::DvmMatMulSupported, input_check_all};
     // transpose op
     check_func_["Transpose"] = {transpose_op_check, input_check_all};
+    // collective comm op
+    check_func_["AllReduce"] = {collective_comm_op_check};
   }
 
   static TypeId GetNodeOutputType(const AnfNodePtr &node) {
@@ -220,6 +257,7 @@ class DvmSupportChecker {
   static bool DvmMatMulSupported(const AnfNodePtr &node) {
     auto node_output_type = GetNodeOutputType(node);
     constexpr int64_t MAX_GM_STRIDE = UINT16_MAX;
+    constexpr int64_t MIN_DIM = 512;
     if (common::AnfAlgo::IsDynamicShape(node)) {
       return false;
     }
@@ -232,6 +270,10 @@ class DvmSupportChecker {
     auto b_shape = GetShape(cnode->input(kIndex2));
     auto c_shape = GetShape(node);
     if (a_shape.back() > MAX_GM_STRIDE || b_shape.back() > MAX_GM_STRIDE) {
+      return false;
+    }
+    if (IsPrimitiveCNode(node, prim::kPrimMatMul) && c_shape.back() <= MIN_DIM &&
+        c_shape[c_shape.size() - kSizeTwo] <= MIN_DIM) {
       return false;
     }
     if (IsPrimitiveCNode(node, prim::kPrimBatchMatMul) && c_shape.size() > kSizeFour) {

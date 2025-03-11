@@ -32,8 +32,47 @@ from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.operations._sequence_ops import TensorToList
+# 1
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
     Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
+# 2
+
+# 3
+
+# 4
+
+# 5
+
+# 6
+
+# 7
+
+# 8
+
+# 9
+
+# 10
+
+# 11
+
+# 12
+
+# 13
+
+# 14
+
+# 15
+
+# 16
+
+# 17
+
+# 18
+
+# 19
+
+# 20
+
 from mindspore.ops.auto_generate.gen_ops_prim import SplitTensor, Meshgrid
 from mindspore.ops.auto_generate.gen_ops_prim import SplitWithSize, RepeatInterleaveInt, RepeatInterleaveTensor
 from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostSearchSortedPrim, meshgrid_impl, concat_impl, \
@@ -67,10 +106,10 @@ from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, \
     expand_as, unstack_ext_op, full_like_op, \
     index_fill_scalar, index_fill_tensor
-from mindspore.ops.auto_generate import tensor_scatter_elements as tensor_scatter_elements_ext
-from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op
+from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
+from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, tril_ext_op
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
-from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim, tril_ext_impl
+from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
 from mindspore._c_expression import pyboost_empty
 from mindspore._c_expression import pyboost_empty_like
 from mindspore._c_expression import pyboost_new_empty
@@ -2649,7 +2688,7 @@ def scatter_nd_add(input_x, indices, updates, use_locking=False):
             The rank of indices must be at least 2 and `indices.shape[-1] <= len(shape)`.
         updates (Tensor): The tensor doing the addition operation with `input_x`,
             the data type is same as `input_x`, the shape is `indices.shape[:-1] + x.shape[indices.shape[-1]:]`.
-        use_locking (bool): Whether to protect the assignment by a lock. Default: ``False`` .
+        use_locking (bool, optional): Whether to protect the assignment by a lock. Default: ``False`` .
 
     Returns:
         Tensor, the updated `input_x`, has the same shape and type as `input_x`.
@@ -4313,7 +4352,7 @@ def meshgrid(*inputs, indexing='xy'):
     coordinate tensors for evaluating expressions on an N-D grid.
 
     Args:
-        inputs (Union(tuple[Tensor], list[Tensor])): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
+        inputs (Union[tuple[Tensor], list[Tensor]]): In GRAPH_MODE, a tuple of N 1-D Tensor objects and
             the length of input should be greater than 1. In PYNATIVE_MODE, a tuple of N 0-D or 1-D Tensor objects
             and the length of input should be greater than 0. The data type is Number.
 
@@ -5040,7 +5079,7 @@ def diagflat(input, offset=0):
 
     Args:
         input (Tensor): Input Tensor.
-        offset (int, optional): Diagonal offset. Default: ``0`` .
+        offset (int, optional): Diagonal offset. Default ``0`` .
 
             - When `offset` is a positive integer, shift the diagonal upward.
             - When `offset` is a negative integer, shift the diagonal downward.
@@ -5424,7 +5463,7 @@ def tril_ext(input, diagonal=0):
          [10 11  0  0]
          [14 15 16  0]]
     """
-    return tril_ext_impl(input, diagonal)
+    return tril_ext_op(input, diagonal)
 
 
 @_primexpr
@@ -5700,28 +5739,51 @@ def hsplit(input, indices_or_sections):
 
 def dsplit(input, indices_or_sections):
     """
-    Splits a tensor into multiple sub-tensors along the 3rd axis.
+    Splits a tensor along the 3rd axis.
     It is equivalent to `ops.tensor_split` with :math:`axis=2` .
 
     Args:
-        input (Tensor): A Tensor to be divided.
-        indices_or_sections (Union[int, tuple(int), list(int)]): See argument in :func:`mindspore.ops.tensor_split`.
+        input (Tensor): A tensor to be divided.
+        indices_or_sections (Union[int, tuple(int), list(int)]): See `indices_or_sections` argument in
+            :func:`mindspore.ops.tensor_split`.
 
     Returns:
-        A list of sub-tensors.
+        Tuple of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = np.arange(6).reshape((1, 2, 3)).astype('float32')
-        >>> output = ops.dsplit(Tensor(input_x), 3)
+        >>> import mindspore
+        >>> input = mindspore.ops.arange(16.0).reshape(2, 2, 4)
+        >>> print(input)
+        [[[ 0.  1.  2.  3.]
+          [ 4.  5.  6.  7.]]
+         [[ 8.  9. 10. 11.]
+          [12. 13. 14. 15.]]]
+        >>> output = mindspore.ops.dsplit(input, 2)
         >>> print(output)
-        (Tensor(shape=[1, 2, 1], dtype=Float32, value=[[[ 0.00000000e+00], [ 3.00000000e+00]]]),
-         Tensor(shape=[1, 2, 1], dtype=Float32, value=[[[ 1.00000000e+00], [ 4.00000000e+00]]]),
-         Tensor(shape=[1, 2, 1], dtype=Float32, value=[[[ 2.00000000e+00], [ 5.00000000e+00]]]))
+        (Tensor(shape=[2, 2, 2], dtype=Float32, value=
+        [[[ 0.00000000e+00,  1.00000000e+00],
+          [ 4.00000000e+00,  5.00000000e+00]],
+         [[ 8.00000000e+00,  9.00000000e+00],
+          [ 1.20000000e+01,  1.30000000e+01]]]), Tensor(shape=[2, 2, 2], dtype=Float32, value=
+        [[[ 2.00000000e+00,  3.00000000e+00],
+          [ 6.00000000e+00,  7.00000000e+00]],
+         [[ 1.00000000e+01,  1.10000000e+01],
+          [ 1.40000000e+01,  1.50000000e+01]]]))
+        >>> output = mindspore.ops.dsplit(input, [3, 6])
+        >>> print(output)
+        (Tensor(shape=[2, 2, 3], dtype=Float32, value=
+        [[[ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00],
+          [ 4.00000000e+00,  5.00000000e+00,  6.00000000e+00]],
+         [[ 8.00000000e+00,  9.00000000e+00,  1.00000000e+01],
+          [ 1.20000000e+01,  1.30000000e+01,  1.40000000e+01]]]), Tensor(shape=[2, 2, 1], dtype=Float32, value=
+        [[[ 3.00000000e+00],
+          [ 7.00000000e+00]],
+         [[ 1.10000000e+01],
+          [ 1.50000000e+01]]]), Tensor(shape=[2, 2, 0], dtype=Float32, value=
+        ))
     """
     if not isinstance(input, Tensor):
         raise TypeError(f'expect `x` is a Tensor, but got {type(input)}')
@@ -5831,32 +5893,39 @@ def max(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
 
 def argmax(input, dim=None, keepdim=False):
     """
-    Return the indices of the maximum values of a tensor across a dimension.
+    Return the indices of the maximum values along a specified dimension of the tensor.
 
     Args:
-        input (Tensor): Input tensor.
-        dim (Union[int, None], optional): The dimension to reduce. If `dim` is ``None`` , the indices of the maximum
-            value within the flattened input will be returned. Default: ``None`` .
-        keepdim (bool, optional): Whether the output tensor retains the specified
-            dimension. Ignored if `dim` is None. Default: ``False`` .
+        input (Tensor): The input tensor.
+        dim (Union[int, None], optional): Specify the dimension for computation. If ``None`` , compute all elements in
+            the `input` . Default ``None`` .
+        keepdim (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        Tensor, indices of the maximum values across a dimension.
-
-    Raises:
-        TypeError: If `keepdim` is not bool.
-        ValueError: If `dim` is out of range.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[1, 20, 5], [67, 8, 9], [130, 24, 15]]).astype(np.float32))
-        >>> output = ops.argmax(x, dim=-1)
-        >>> print(output)
-        [1 0 0]
+        >>> import mindspore
+        >>> input = mindspore.tensor([[9, 3, 4, 5],
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, 6]])
+        >>> # case 1: By default, compute the maximum indice of all elements.
+        >>> mindspore.ops.argmax(input)
+        Tensor(shape=[], dtype=Int64, value= 0)
+        >>>
+        >>> # case 2: Compute maximum indice along dim 1.
+        >>> mindspore.ops.argmax(input, dim=1)
+        Tensor(shape=[3], dtype=Int64, value= [0, 2, 0])
+        >>>
+        >>> # case 3: If keepdim=True, the output shape will be same of that of the input.
+        >>> mindspore.ops.argmax(input, dim=1, keepdim=True)
+        Tensor(shape=[3, 1], dtype=Int64, value=
+        [[0],
+         [2],
+         [0]])
     """
     _check_attr_dtype("keepdim", keepdim, [bool], "argmax")
     if not input.shape:
@@ -5948,50 +6017,47 @@ def min(input, axis=None, keepdims=False, *, initial=None, where=None):  # pylin
 
 def aminmax(input, *, axis=0, keepdims=False):
     """
-    It returns the minimum and maximum value along the given axis of input tensor.
+    Return the minimum values and maximum values along the given axes of the tensor.
 
     Args:
-        input (Tensor): The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)` .
+        input (Tensor): The input tensor.
 
     Keyword Args:
-        axis (int, optional): The dimension to reduce. The value range of `axis` is [-rank, rank),
-            where "rank" is the dimension of `input`. If `axis` is None, computes the minimum and maximum value
-            along the entire input tensor. Default: ``0`` .
-        keepdims (bool, optional): Whether to maintain dimension. When set to True, the output will keep the same
-            dimension as the input, or the dimension specified by `axis` is reduced. Default: ``False`` .
+        axis (int, optional): Specify the axis for computation. If ``None`` , compute all elements in the `input` .
+            Default ``0`` .
+        keepdims (bool, optional): Whether the output tensor has dim retained. Default ``False`` .
 
     Returns:
-        tuple (Tensor), containing the minimum value and maximum value of the input tensor.
-
-        - If `keepdims` is True, the shape of output tensors is
-          :math:`(x_1, x_2, ..., x_{axis-1}, 1, x_{axis+1}, ..., x_N)`.
-        - If `keepdims` is False, the shape of output tensors is
-          :math:`(x_1, x_2, ..., x_{axis-1}, x_{axis+1}, ..., x_N)`.
-
-    Raises:
-        TypeError: If `keepdims` is not a bool.
-        TypeError: If `axis` is not an int and not None.
-        ValueError: If `axis` is not in range [-rank, rank).
+        Tuple(min, max) of 2 tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([0.0, 0.4, 0.6, 0.7, 0.1]), mindspore.float32)
-        >>> output0, output1 = ops.aminmax(x)
-        >>> print(output0, output1)
-        0.0 0.7
-        >>> output2, output3 = ops.aminmax(x, axis=-1, keepdims=True)
-        >>> print(output2, output3)
-        [0.] [0.7]
-        >>> x = Tensor(np.array([[0.0, 0.4, 0.6, 0.7, 0.1], [0.78, 0.97, 0.5, 0.82, 0.99]]), mindspore.float32)
-        >>> output4, output5 = ops.aminmax(x, axis=None, keepdims=True)
-        >>> print(output4, output5)
-        [[0.]] [[0.99]]
+        >>> input = mindspore.tensor([[9, 3, 4, 5],
+        >>>                           [5, 2, 7, 4],
+        >>>                           [8, 1, 3, 6]])
+        >>>
+        >>> # case 1: By default, compute along axis 0.
+        >>> mindspore.ops.aminmax(input)
+        (Tensor(shape=[4], dtype=Int64, value= [5, 1, 3, 4]),
+         Tensor(shape=[4], dtype=Int64, value= [9, 3, 7, 6]))
+        >>>
+        >>> # case 2: Disregard NaN (Not a Number) values present in the input during computation.
+        >>> input = mindspore.tensor([[9, 3, 4, 5],
+        >>>                           [5, 2, 7, 4],
+        >>>                           [8, 1, 3, float('nan')]])
+        >>> mindspore.ops.aminmax(input, axis=None)
+        (Tensor(shape=[], dtype=Float32, value= 1),
+         Tensor(shape=[], dtype=Float32, value= 9))
+        >>>
+        >>> # case 3: If keepdims=True, the output shape will be same of that of the input.
+        >>> mindspore.ops.aminmax(input, axis=None, keepdims=True)
+        (Tensor(shape=[1, 1], dtype=Float32, value=
+         [[ 1.00000000e+00]]),
+         Tensor(shape=[1, 1], dtype=Float32, value=
+         [[ 9.00000000e+00]]))
     """
     if axis is None:
         output0, _ = ops.min(input, axis, keepdims)
@@ -6268,7 +6334,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     tensor of shape :math:`(N, C \times \prod(\text{kernel_size}), L)`, where
     :math:`C \times \prod(\text{kernel_size})` is the total number of values
     within each block (a block has :math:`\prod(\text{kernel_size})` spatial
-    locations each containing a `C`-channeled vector), and :math:`L` is
+    locations, each containing a `C`-channeled vector), and :math:`L` is
     the total number of such blocks:
 
     .. math::
@@ -7023,10 +7089,36 @@ def repeat_interleave(input, repeats, axis=None):
     if axis is None:
         input = input.reshape(-1)
         axis = 0
+    elif not isinstance(axis, int):
+        raise TypeError(f"For 'repeat_interleave', the argument 'axis' should be int, but got {type(axis)}.")
     if isinstance(repeats, Tensor):
         repeats = TensorToList()(repeats)
-    output = input.repeat(repeats, axis)
-    return output
+    if not isinstance(repeats, (tuple, list)):
+        repeats = (repeats,)
+    for index, element in enumerate(repeats):
+        if not isinstance(element, int):
+            raise TypeError(f"For 'repeat_interleave', each element in {repeats} should be int, but got "
+                            f"{type(element)} at index {index}.")
+
+    validator.check_axis_in_range(axis, input.ndim)
+    axis = axis + input.ndim if axis < 0 else axis
+
+    if len(repeats) == 1:
+        repeats = repeats[0]
+        if repeats == 0:
+            return Tensor(input.dtype, (0,))
+        return repeat_elements(input, repeats, axis=axis)
+    size = input.shape[axis]
+    if len(repeats) != size:
+        raise ValueError(f"For 'repeat_interleave', the length of 'repeats' must be the same as the shape "
+                         f"of the original tensor in the 'axis' dimension, but got the length of 'repeats' "
+                         f"{len(repeats)}, the shape of the original tensor in the 'axis' dimension {size}.")
+    subs = tensor_split(input, size, axis=axis)
+    repeated_subs = []
+    for sub, rep in zip(subs, repeats):
+        if rep != 0:
+            repeated_subs.append(repeat_elements(sub, rep, axis=axis))
+    return concat(repeated_subs, axis=axis)
 
 
 def repeat_interleave_ext(input, repeats, dim=None, output_size=None):
@@ -7403,7 +7495,7 @@ def one_hot_ext(tensor, num_classes):
 def from_numpy(array):
     r"""
     Convert numpy array to Tensor.
-    If the data is not C contiguous, the data will be copied to C contiguous to construct the tensor.
+    If the data is not C contiguous, the data will be copied to C contiguous, then construct the tensor.
     Otherwise, the tensor will be constructed using this numpy array without copy.
 
     Args:
@@ -7421,6 +7513,7 @@ def from_numpy(array):
         [1 2]
     """
     return Tensor.from_numpy(array)
+
 
 
 def type_as(input, other):
@@ -7477,6 +7570,7 @@ __all__ = [
     'fill',
     'fills',
     'tile',
+    'take',
     'size',
     'ger',
     'ones',

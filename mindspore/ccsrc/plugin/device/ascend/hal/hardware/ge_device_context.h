@@ -21,11 +21,11 @@
 #include <map>
 #include "plugin/device/ascend/hal/hardware/ascend_deprecated_interface.h"
 #include "runtime/hardware/device_context.h"
-#include "runtime/device/memory_manager.h"
+#include "runtime/device/res_manager/memory_manager.h"
 #include "utils/ms_context.h"
-#include "plugin/device/ascend/hal/hardware/ascend_collective_comm/ascend_collective_comm_lib.h"
+#include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
-#include "plugin/device/ascend/hal/hardware/ge/ge_graph_executor.h"
+#include "backend/ge_backend/executor/ge_graph_executor.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 
 namespace mindspore {
@@ -41,12 +41,15 @@ struct AscendDeviceProperties {
   size_t free_memory;
 };
 
-class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeKernelExecutor, AscendDeviceResManager> {
+class GeDeviceContext
+    : public DeviceInterface<backend::ge_backend::GeGraphExecutor, GeKernelExecutor, AscendDeviceResManager> {
  public:
   explicit GeDeviceContext(const DeviceContextKey &device_context_key) : DeviceInterface(device_context_key) {}
   ~GeDeviceContext() override = default;
 
   void Initialize() override;
+
+  void GeInitialize() const;
 
   void Destroy() override;
 
@@ -67,9 +70,9 @@ class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeKernelExecutor
   DISABLE_COPY_AND_ASSIGN(GeDeviceContext);
 
   void InitDump() const;
-  void FinalizeDump() const;
 
   std::unique_ptr<AscendDeprecatedInterface> deprecated_interface_;
+  mutable bool ge_initialized_{false};
 };
 }  // namespace ascend
 }  // namespace device

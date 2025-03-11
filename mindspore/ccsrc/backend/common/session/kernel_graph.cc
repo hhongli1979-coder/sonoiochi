@@ -24,9 +24,9 @@
 #include "include/backend/kernel_info.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
 #include "kernel/framework_utils.h"
-#include "kernel/kernel_build_info.h"
+#include "common/kernel_build_info.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "ops/op_def.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -37,6 +37,14 @@
 #include "utils/anf_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/hash_set.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace session {
@@ -452,7 +460,7 @@ ParameterPtr KernelGraph::NewParameter(const ParameterPtr &parameter) {
   if (parameter != nullptr) {
     new_parameter->set_name(parameter->name());
     if (common::AnfAlgo::IsParameterWeight(parameter)) {
-      new_parameter->set_default_param(parameter->default_param());
+      new_parameter->set_default_param(parameter->default_param_raw());
     }
   } else {
     // The created parameter name is empty, so set name to ensure that the parameter name is unique.
@@ -1295,7 +1303,7 @@ void KernelGraph::SetKernelObjectTypesForUnrealNodes() const {
     if (output_kernel_object_types.empty() && input_kernel_object_types.empty()) {
       return;
     }
-    kernel::SetKernelObjectTypeBuildInfo(node, input_kernel_object_types, output_kernel_object_types);
+    AnfAlgo::SetKernelObjectTypeBuildInfo(node, input_kernel_object_types, output_kernel_object_types);
   };
 
   auto node_list = TopoSort(get_return());

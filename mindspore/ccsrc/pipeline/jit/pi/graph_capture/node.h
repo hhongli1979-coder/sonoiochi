@@ -26,10 +26,10 @@
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pi/graph_capture/abstract_object.h"
 #include "pipeline/jit/pi/graph_capture/constant_info.h"
-#include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/pi/graph_guard/trace.h"
 #include "pipeline/jit/pi/graph_capture/abstract_wrapper.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
+#include "pipeline/jit/pi/utils/inline_reason.h"
 
 namespace mindspore {
 namespace pijit {
@@ -117,7 +117,7 @@ class ValueNode : public InstrNode {
   void ClearInputs() { inputs_.clear(); }
 
   void SetVobj(AObject *vobj);
-  const auto &GetVobj() const { return vobj_; }
+  const auto GetVobj() const { return vobj_ == nullptr ? vobj_ : vobj_->GetLatestVersion(); }
 
   AObject *get_attr(const std::string &nam);
 
@@ -201,6 +201,11 @@ class CallNode : public ValueNode {
 
   Graph *GetSubGraph() const { return sub_graph_; }
   void SetSubGraph(Graph *n);
+
+  // The input arguments when calling subgraph's FuncGraph.
+  const std::vector<AbstractWrapperPtr> &subgraph_args() const { return subgraph_args_; }
+  void set_subgraph_args(const std::vector<AbstractWrapperPtr> &subgraph_args) { subgraph_args_ = subgraph_args; }
+
   std::string ToString() const override;
   void SetInlineReason(InlineReason r) { reason_ = r; }
   InlineReason GetInlineReason() { return reason_; }
@@ -223,13 +228,34 @@ class CallNode : public ValueNode {
  private:
   // sub-graph if traced function
   Graph *sub_graph_;
+  // The input arguments when calling subgraph's FuncGraph.
+  std::vector<AbstractWrapperPtr> subgraph_args_{};
 
   InlineReason reason_ = InlineReason::kInlineUnknown;
 
   std::vector<ValueNode *> params_;  // extra values for inline function
 };
 
+class IterNode : public ValueNode {
+ public:
+  IterNode(ValueNode *iterable, AObject *vobj, int opcode, int oparg, const std::vector<ValueNode *> &inputs = {})
+      : ValueNode(vobj, opcode, oparg, inputs), iterable_(iterable), index_(0) {}
+  ~IterNode() override = default;
+
+  ValueNode *iterable() const { return iterable_; }
+  void set_iterable(ValueNode *iterable_node) { iterable_ = iterable_node; }
+  size_t index() const { return index_; }
+  void set_index(size_t idx) { index_ = idx; }
+
+ private:
+  ValueNode *iterable_;
+  size_t index_;
+};
+
 bool IsNonLocalValue(ValueNode *i);
+
+std::string ToString(const pijit::AbstractNode *node);
+
 }  // namespace pijit
 }  // namespace mindspore
 

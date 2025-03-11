@@ -21,7 +21,6 @@ import mindspore.nn as nn
 from mindspore import context, ops
 from mindspore.common import Tensor
 from mindspore.common.api import jit
-import mindspore.mint.nn.functional as Func
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.ops import operations as P
 from mindspore.ops import composite as C
@@ -682,7 +681,7 @@ def test_kwargs_with_no_sens():
     """
     inputs = Tensor([1., 2., 3.])
     kwargs = {"approximate": "tanh"}
-    grad_fn = GradOperation(get_all=True, sens_param=False)(Func.gelu)
+    grad_fn = GradOperation(get_all=True, sens_param=False)(ops.gelu)
     grad_fn(inputs, **kwargs)
 
 
@@ -699,7 +698,7 @@ def test_kwargs_with_sens_not_in_kwargs():
     inputs = Tensor([1., 2., 3.])
     gradiente_inputs = Tensor([1., 2., 3.])
     kwargs = {"approximate": "tanh"}
-    grad_fn = GradOperation(get_all=True, sens_param=True)(Func.gelu)
+    grad_fn = GradOperation(get_all=True, sens_param=True)(ops.gelu)
     grad_fn(inputs, gradiente_inputs, **kwargs)
 
 
@@ -715,7 +714,7 @@ def test_kwargs_with_sens_in_kwargs():
     """
     inputs = Tensor([1., 2., 3.])
     kwargs = {'sens': Tensor([1., 2., 3.]), "approximate": "tanh"}
-    grad_fn = GradOperation(get_all=True, sens_param=True)(Func.gelu)
+    grad_fn = GradOperation(get_all=True, sens_param=True)(ops.gelu)
     grad_fn(inputs, **kwargs)
 
 
@@ -978,3 +977,28 @@ def test_auto_grad_stop_gradient_inplace_view_error():
     grad_op = ops.GradOperation(get_all=True)
     with pytest.raises(RuntimeError, match="Cannot stop_gradient view inplace"):
         grad_op(net)(x)
+
+
+class AuxNet(nn.Cell):
+    def construct(self, x):
+        y = x * x
+        z = y + y
+        h = x * x
+        return y, z, h
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_value_and_grad_has_aux():
+    """
+    Feature: Test hax aux.
+    Description: Test value_and_grad has aux.
+    Expectation: Success.
+    """
+    x = Tensor([2.0], ms.float32)
+    net = AuxNet()
+    grad_op = ops.value_and_grad(net, 0, None, True)
+    _, grads = grad_op(x)
+    assert np.allclose(grads.asnumpy(), np.array([4.0], dtype=np.float32), 0.00001, 0.00001)

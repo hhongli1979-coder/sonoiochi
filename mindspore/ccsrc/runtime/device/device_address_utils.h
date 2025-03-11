@@ -23,8 +23,9 @@
 #include <utility>
 #include "runtime/hardware/device_context.h"
 #include "runtime/pynative/op_compiler.h"
-#include "runtime/device/multi_stream_controller.h"
-#include "kernel/kernel.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/device/res_manager/multi_stream_controller.h"
+#include "common/kernel.h"
 #include "mindapi/base/type_traits.h"
 
 template <typename T>
@@ -52,9 +53,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph,
                                               bool is_gradient_out);
 
-  static vector<device::DeviceAddressPtr> CreateGraphOutputDeviceAddress(const OpCompilerInfoPtr &op_compiler_info,
-                                                                         const abstract::AbstractBasePtr &out_abstract,
-                                                                         size_t stream_id);
+  static std::vector<device::DeviceAddressPtr> CreateGraphOutputDeviceAddress(
+    const OpCompilerInfoPtr &op_compiler_info, const abstract::AbstractBasePtr &out_abstract, size_t stream_id);
 
   static void CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
   static void CreateDeviceAddressByMapTensorNode(const DeviceContext *device_context, const AnfNodePtr &node,
@@ -116,6 +116,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     device_address->set_from_persistent_mem(true);
+    device_address->set_new_ref_count(SIZE_MAX);
 
     if (device_address->GetPtr() == nullptr) {
       CopyNoneTensorDataToDevice(device_context, device_address);
@@ -168,13 +169,12 @@ class BACKEND_EXPORT DeviceAddressUtils {
       return;
     }
 
-    device::MultiStreamController::GetInstance()->Refresh(device_context);
-    auto task_id_on_stream =
-      device::MultiStreamController::GetInstance()->LaunchTaskIdOnStream(device_context, op_stream_id);
+    auto &controller = device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+    controller->Refresh();
+    auto task_id_on_stream = controller->LaunchTaskIdOnStream(op_stream_id);
     MS_LOG(DEBUG) << "Launch stream_id:" << op_stream_id << ", task id:" << task_id_on_stream << ", op_name:" << op_name
                   << ", cross_stream_addresses size:" << cross_stream_addresses.size();
-    device::MultiStreamController::GetInstance()->RecordEvent(device_context, task_id_on_stream, op_stream_id,
-                                                              cross_stream_addresses);
+    controller->RecordEvent(task_id_on_stream, op_stream_id, cross_stream_addresses);
   }
 
   template <typename... T>
@@ -187,13 +187,12 @@ class BACKEND_EXPORT DeviceAddressUtils {
       return;
     }
 
-    device::MultiStreamController::GetInstance()->Refresh(device_context);
-    auto task_id_on_stream =
-      device::MultiStreamController::GetInstance()->LaunchTaskIdOnStream(device_context, op_stream_id);
+    auto &controller = device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+    controller->Refresh();
+    auto task_id_on_stream = controller->LaunchTaskIdOnStream(op_stream_id);
     MS_LOG(DEBUG) << "Launch stream_id:" << op_stream_id << ", task id:" << task_id_on_stream << ", op_name:" << op_name
                   << ", cross_stream_addresses size:" << cross_stream_addresses.size();
-    device::MultiStreamController::GetInstance()->RecordEvent(device_context, task_id_on_stream, op_stream_id,
-                                                              cross_stream_addresses, event);
+    (void)controller->RecordEvent(task_id_on_stream, op_stream_id, cross_stream_addresses, event);
   }
 
  private:

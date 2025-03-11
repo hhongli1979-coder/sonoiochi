@@ -21,9 +21,13 @@
 #include "mindapi/base/types.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/nn_ops.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "infer/renorm.h"
 #include "infer/scatter_update.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace expander {
@@ -945,12 +949,17 @@ REG_FALLBACK_BUILDER("InplaceIndexPut").SetBody(BODYFUNC(ib) {
                                    << srcIdx;
         }
       }
-      // The InnerNonZero(input) output shape is (rank) * (non zero number)
-      auto nonzero_tensor = ib->Emit("InnerNonZero", {tensor});
-      auto unstack_tensor = ib->Emit("Unstack", {nonzero_tensor}, {{"axis", MakeValue<int64_t>(0LL)}});
-      // The nonzero and unstack will generation tuple[tensor], the tuple size is input's rank
-      for (int64_t j = 0; j < rank; j++) {
-        new_indices.emplace_back(ib->TupleGetItem(unstack_tensor, j));
+      // For aclnnIndexPutImpl op, the indices element dtype supports bool.
+      if (type_id == kNumberTypeUInt8) {
+        // The InnerNonZero(input) output shape is (rank) * (non zero number)
+        auto nonzero_tensor = ib->Emit("InnerNonZero", {tensor});
+        auto unstack_tensor = ib->Emit("Unstack", {nonzero_tensor}, {{"axis", MakeValue<int64_t>(0LL)}});
+        // The nonzero and unstack will generation tuple[tensor], the tuple size is input's rank
+        for (int64_t j = 0; j < rank; j++) {
+          new_indices.emplace_back(ib->TupleGetItem(unstack_tensor, j));
+        }
+      } else {
+        new_indices.emplace_back(tensor);
       }
     } else {
       new_indices.emplace_back(tensor);

@@ -74,6 +74,22 @@
 #include "utils/shape_utils.h"
 #include "utils/symbolic.h"
 #include "utils/compile_config.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_w.h"
 
 namespace mindspore {
 using ClassTypePtr = std::shared_ptr<parse::ClassType>;
@@ -2200,8 +2216,7 @@ EvalResultPtr GetEvaluatedValueForFunctionalMethod(const AnalysisEnginePtr &engi
   MS_EXCEPTION_IF_NULL(out_conf->node());
   FuncGraphPtr func_graph = out_conf->node()->func_graph();
   // Create node: {Partial, Functional(method_name), Tensor}
-  auto functional = std::make_shared<Functional>(method_name);
-  functional->set_is_method(true);
+  const auto &functional = BuildMethodFunctional(method_name);
   auto data_node_conf = dyn_cast_ptr<abstract::AnfNodeConfig>(data_conf);
   MS_EXCEPTION_IF_NULL(data_node_conf);
   auto data_node = data_node_conf->node();
@@ -3049,8 +3064,8 @@ EvalResultPtr PrimitiveToMetaEvaluator::EvalPrim(const AnalysisEnginePtr &engine
 
   const auto &op_name = prim_->name();
   const auto &meta_op = prim::CreateMetaImpl(op_name);
-  meta_op->set_prim(prim_);
   MS_EXCEPTION_IF_NULL(meta_op);
+  meta_op->set_prim(prim_);
   AnfNodePtrList op_inputs{NewValueNode(meta_op)};
   constexpr size_t index_data = 1;
   (void)std::transform(cnode->weak_inputs().begin() + index_data, cnode->weak_inputs().end(),
@@ -4412,7 +4427,11 @@ class WhileLoopEvaluator : public Evaluator {
                            MS_EXCEPTION_IF_NULL(config);
                            const auto &eval_result = config->ObtainEvalResult();
                            MS_EXCEPTION_IF_NULL(eval_result);
-                           return eval_result->abstract();
+                           const auto &abs = eval_result->abstract();
+                           if (abs->isa<abstract::AbstractSequence>()) {
+                             SetSequenceElementsUseFlagsRecursively(abs, true);
+                           }
+                           return abs;
                          });
 
     // Get conditiona and loop func graph
@@ -4515,7 +4534,11 @@ class ScanEvaluator : public Evaluator {
                            MS_EXCEPTION_IF_NULL(config);
                            const auto &eval_result = config->ObtainEvalResult();
                            MS_EXCEPTION_IF_NULL(eval_result);
-                           return eval_result->abstract();
+                           const auto &abs = eval_result->abstract();
+                           if (abs->isa<abstract::AbstractSequence>()) {
+                             SetSequenceElementsUseFlagsRecursively(abs, true);
+                           }
+                           return abs;
                          });
 
     // CNode: {kPrimScan, f, init, xs, length, unroll}
@@ -5376,8 +5399,7 @@ class DoUnpackCallEvaluator : public TransitionPrimEvaluator {
         return nullptr;
       }
       const auto &method_name = partial_fn_abs->cast<FunctionalAbstractClosurePtr>()->name();
-      auto functional = std::make_shared<Functional>(method_name);
-      functional->set_is_method(true);
+      const auto &functional = BuildMethodFunctional(method_name);
       // Get x.
       constexpr auto index_input = 1;
       auto op_node = cnode->input(index_input);
@@ -5525,9 +5547,21 @@ class TraceGraphEvaluator : public TransitionPrimEvaluator {
     const auto &obj_value = GetValueNode<parse::InterpretedObjectPtr>(obj_value_node);
     MS_EXCEPTION_IF_NULL(obj_value);
     const py::object &func_obj = obj_value->obj();
+    py::object cell_obj = py::none();
+    if (trace_prim_cnode->inputs().size() == 5) {
+      constexpr auto cell_index = 4;
+      const auto &cell_node = trace_prim_cnode->input(cell_index);
+      if (!cell_node->isa<ValueNode>()) {
+        MS_LOG(EXCEPTION) << "Trace node missing cell object.";
+      }
+      const auto &cell_value_node = cell_node->cast<ValueNodePtr>();
+      const auto &cell_value = GetValueNode<parse::InterpretedObjectPtr>(cell_value_node);
+      MS_EXCEPTION_IF_NULL(cell_value);
+      cell_obj = cell_value->obj();
+    }
     py::tuple output;
     try {
-      output = python_adapter::CallPyFn("mindspore.common.jit_trace", "nested_run", func_obj, *py_inputs);
+      output = python_adapter::CallPyFn("mindspore.common.jit_trace", "nested_run", func_obj, cell_obj, *py_inputs);
     } catch (const std::exception &e) {
       MS_LOG(EXCEPTION) << "Encounter error: " << e.what() << " When compiling nested trace graph.";
     }
@@ -5814,6 +5848,12 @@ CNodePtr GeneratePrimitiveCNode(const PrimitivePtr &primitive, const ops::OpDef 
 
   MS_LOG(INFO) << "Convert primitive args: " << primitive->name() << ", new node: " << new_cnode->DebugString();
   return new_cnode;
+}
+
+std::shared_ptr<Functional> BuildMethodFunctional(const std::string &name) {
+  auto functional = std::make_shared<Functional>(name);
+  functional->set_is_method(true);
+  return functional;
 }
 }  // namespace abstract
 }  // namespace mindspore

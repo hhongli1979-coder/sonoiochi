@@ -35,9 +35,9 @@ namespace ascend {
 
 bool EnableLccl();
 
-void InitializeAcl();
+bool EnableDvmComm();
 
-BACKEND_EXPORT std::string GetFormatMode();
+void InitializeAcl();
 
 void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stream);
 }  // namespace ascend

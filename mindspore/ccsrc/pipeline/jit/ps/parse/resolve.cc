@@ -44,6 +44,13 @@
 #include "include/common/debug/anf_dump_utils.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/tensor_py.h"
+#include "include/common/utils/tensor_py_wrapper.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace parse {
@@ -154,7 +161,7 @@ ValuePtr GetParameterValue(const py::object &param_obj) {
     return map_tensor;
   }
 
-  return tensor::ConvertToTensor(param_obj);
+  return tensor::ConvertToTensorPyWrapper(param_obj);
 }
 
 namespace {
@@ -286,34 +293,6 @@ AnfNodePtr TransformFuncValueNode(const FuncGraphManagerPtr &manager, const Func
   return nullptr;
 }
 
-bool IsParameterObject(const py::object &obj) { return py::hasattr(obj, "__parameter__") && tensor::IsTensorPy(obj); }
-
-bool ContainsParameter(const py::object &obj) {
-  if (IsParameterObject(obj) || py::hasattr(obj, "__parameter_tuple__")) {
-    return true;
-  }
-  if ((py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) && py::len(obj) != 0) {
-    // NamedTuple
-    if (py::hasattr(obj, "_fields")) {
-      return false;
-    }
-    auto tuple = obj.cast<py::tuple>();
-    for (size_t i = 0; i < tuple.size(); ++i) {
-      if (ContainsParameter(tuple[i])) {
-        return true;
-      }
-    }
-  } else if (py::isinstance<py::dict>(obj)) {
-    auto dict = obj.cast<py::dict>();
-    for (auto item : dict) {
-      auto item_value = py::cast<py::object>(item.second);
-      if (ContainsParameter(item_value)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
 }  // namespace
 
 void Resolver::ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
@@ -458,6 +437,40 @@ AnfNodePtr Resolver::ResolveObjectAndAddToManager(const FuncGraphManagerPtr &man
   return resolved_node;
 }
 
+bool IsParameterObject(const py::object &obj) {
+  return obj.ptr() != nullptr && py::hasattr(obj, "__parameter__") && tensor::IsTensorPy(obj);
+}
+
+bool ContainsParameter(const py::object &obj) {
+  if (obj.ptr() == nullptr) {
+    return false;
+  }
+  if (IsParameterObject(obj) || py::hasattr(obj, "__parameter_tuple__")) {
+    return true;
+  }
+  if ((py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) && py::len(obj) != 0) {
+    // NamedTuple
+    if (py::hasattr(obj, "_fields")) {
+      return false;
+    }
+    auto tuple = obj.cast<py::tuple>();
+    for (size_t i = 0; i < tuple.size(); ++i) {
+      if (ContainsParameter(tuple[i])) {
+        return true;
+      }
+    }
+  } else if (py::isinstance<py::dict>(obj)) {
+    auto dict = obj.cast<py::dict>();
+    for (auto item : dict) {
+      auto item_value = py::cast<py::object>(item.second);
+      if (ContainsParameter(item_value)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool Resolver::ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, AnfNodePtr *const node,
                                    bool is_element_obj) {
   MS_EXCEPTION_IF_NULL(origin_node);
@@ -589,6 +602,13 @@ AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const Nam
   TraceGuard trace_guard(MakeTraceInfo<TraceResolve>(trace::GetSourceCodeDebugInfo(node->debug_info())));
   auto obj = GetSymbolObject(name_space, symbol, node);
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
+  if (IsPrimitive(resolved_node, prim::kPrimTraceGraph)) {
+    auto cell_obj = name_space->module_obj();
+    if (py::isinstance<Cell>(cell_obj)) {
+      auto cell_interpteted = std::make_shared<InterpretedObject>(cell_obj);
+      dyn_cast<CNode>(node)->add_input(NewValueNode(cell_interpteted));
+    }
+  }
   if (IsValueNode<NameSpace>(resolved_node) && !py::isinstance<py::none>(name_space->module_obj())) {
     auto name_value = GetValueNode(resolved_node);
     auto nameptr = name_value->cast<NameSpacePtr>();

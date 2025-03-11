@@ -22,25 +22,23 @@
 #include <vector>
 #include "backend/ge_backend/runtime/actor/actor_common.h"
 #include "backend/ge_backend/runtime/device_tensor_store.h"
-#include "runtime/hardware/device_context.h"
-#include "include/backend/debug/profiler/profiling.h"
-#include "kernel/kernel.h"
+#include "debug/profiler/profiling.h"
+#include "common/kernel.h"
 
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::device::DeviceContext;
 using mindspore::kernel::KernelLaunchAddr;
 using mindspore::kernel::KernelTensor;
 
 // The recorder actor is used to record kernel info.
 class RecorderActor : public ActorBase {
  public:
-  RecorderActor() : ActorBase("RecorderActor") {}
+  RecorderActor() : ActorBase("GERecorderActor") {}
   ~RecorderActor() override = default;
 
   // The memory recorder of each node.
-  void RecordInfo(const std::string op_name, const KernelLaunchAddr *launch_info, const DeviceContext *device_context,
+  void RecordInfo(const std::string op_name, const KernelLaunchAddr *launch_info,
                   OpContext<DeviceTensor> *const op_context);
 
   // Clear memory recorder at the step end.

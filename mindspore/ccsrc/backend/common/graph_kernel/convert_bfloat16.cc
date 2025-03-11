@@ -22,7 +22,12 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -127,9 +132,16 @@ const HashMap<std::string, std::vector<size_t>> kNeedKeepBF16Ops = {{ops::kNameA
                                                                     {ops::kNameBatchMatMul, {kIndex1, kIndex2}},
                                                                     {ops::kNameCast, {kIndex1}}};
 
+const HashSet<std::string> kCanKeepBF16Ops = {ops::kNameReshape, kTransposeOpName};
+
 inline bool NeedKeepBF16(const CNodePtr &cnode) {
   const auto &prim = GetCNodePrimitive(cnode);
   return prim != nullptr && kNeedKeepBF16Ops.find(prim->name()) != kNeedKeepBF16Ops.end();
+}
+
+inline bool CanKeepBF16(const CNodePtr &cnode) {
+  const auto &prim = GetCNodePrimitive(cnode);
+  return prim != nullptr && kCanKeepBF16Ops.find(prim->name()) != kCanKeepBF16Ops.end();
 }
 }  // namespace
 
@@ -249,13 +261,21 @@ bool ConvertBFloat16::Process(const FuncGraphPtr &func_graph) {
       break;
     }
     // For other nodes, add cast for its input and update its abstract and build info
-    //   add cast for node's output if node is sub-graph's output
+    // add cast for node's output if node is sub-graph's output
     bool need_update = false;
+    bool can_keep_bf16 = CanKeepBF16(cnode);
     for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(cnode); ++i) {
-      auto orig_input_type = cb->GetInputType(cnode, i);
-      if (orig_input_type == kNumberTypeBFloat16) {
-        need_update = true;
-        changed = true;
+      auto ori_input_type = cb->GetInputType(cnode, i);
+      if (ori_input_type != kNumberTypeBFloat16) {
+        continue;
+      }
+      if (can_keep_bf16) {
+        auto cur_input_type = cb->GetOutputType(cnode->input(i + 1), 0);
+        if (cur_input_type != ori_input_type) {
+          need_update = changed = true;
+        }
+      } else {
+        need_update = changed = true;
         CastInput(cnode, i, func_graph);
       }
     }

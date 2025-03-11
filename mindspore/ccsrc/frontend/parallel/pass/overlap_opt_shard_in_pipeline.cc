@@ -29,6 +29,11 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/comm_manager.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace parallel {
@@ -165,6 +170,10 @@ static std::vector<CNodePtr> GetOptShardReduceScatter(const std::vector<AnfNodeP
 void OverlapOptShardGradInPipeline(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
+    return;
+  }
+  if (parallel::ParallelContext::GetInstance()->grad_accumulation_shard() ||
+      parallel::ParallelContext::GetInstance()->zero3()) {
     return;
   }
   if (parallel::g_device_manager == nullptr) {

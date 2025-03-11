@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace ops {
 static constexpr ShapeValueDType kShapeRankAny = mindspore::abstract::Shape::kShapeRankAny;
-static constexpr ShapeValueDType kShapeDimAny = mindspore::abstract::Shape::kShapeDimAny;
+static constexpr ShapeValueDType kShapeDimAnyGather = mindspore::abstract::Shape::kShapeDimAny;
 
 ShapeArray AllGatherMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                const InferInfoPtrList &input_infos) const {
@@ -33,7 +33,6 @@ ShapeArray AllGatherMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto &x2_tensor = input_infos[kAllGatherMatmulInputX2Index];
   auto trans_input_optional = input_infos[kAllGatherMatmulInputTransInputIndex]->GetScalarValue<bool>();
   auto trans_x2_optional = input_infos[kAllGatherMatmulInputTransX2Index]->GetScalarValue<bool>();
-  auto group_optional = input_infos[kAllGatherMatmulInputGroupIndex]->GetScalarValue<std::string>();
   auto world_size_optional = input_infos[kAllGatherMatmulInputWorldSizeIndex]->GetScalarValue<int64_t>();
   auto gather_output_optional = input_infos[kAllGatherMatmulInputGatherOutputIndex]->GetScalarValue<bool>();
 
@@ -66,19 +65,16 @@ ShapeArray AllGatherMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   MS_ASSERT(world_size_optional.has_value());
   auto world_size = world_size_optional.value();
-  MS_ASSERT(group_optional.has_value());
-  auto group = group_optional.value();
-  CheckWorldSize(group, world_size, op_name);
 
   ShapeVector output_shape(2);  // The rank of output is 2.
-  output_shape[0] = input_row_known ? input_shape[input_row] * world_size : kShapeDimAny;
-  output_shape[1] = x2_col_known ? x2_shape[x2_col] : kShapeDimAny;
+  output_shape[0] = input_row_known ? input_shape[input_row] * world_size : kShapeDimAnyGather;
+  output_shape[1] = x2_col_known ? x2_shape[x2_col] : kShapeDimAnyGather;
 
   ShapeVector gather_out_shape = {kShapeRankAny};
   if (gather_output_optional.has_value()) {
     gather_out_shape = {0};
     if (gather_output_optional.value()) {
-      gather_out_shape = {kShapeDimAny, kShapeDimAny};
+      gather_out_shape = {kShapeDimAnyGather, kShapeDimAnyGather};
       if (input_row_known) {
         gather_out_shape[0] = input_shape[input_row] * world_size;
       }

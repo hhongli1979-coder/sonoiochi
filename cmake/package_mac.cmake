@@ -37,6 +37,7 @@ set(INSTALL_BASE_DIR ".")
 set(INSTALL_BIN_DIR "bin")
 set(INSTALL_CFG_DIR "config")
 set(INSTALL_LIB_DIR "lib")
+set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
 # set package files
 install(
     TARGETS _c_expression
@@ -45,8 +46,9 @@ install(
 )
 
 install(
-    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
-        mindspore_res_manager
+    TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
+        mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_ops_kernel_common
+        mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -99,12 +101,12 @@ if(ENABLE_MINDDATA)
     install(FILES ${tinyxml2_LIBPATH}/libtinyxml2.10.0.0.dylib
         DESTINATION ${INSTALL_LIB_DIR} RENAME libtinyxml2.10.dylib COMPONENT mindspore)
 
-    install(FILES ${icu4c_LIBPATH}/libicuuc.69.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicuuc.69.dylib COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicudata.69.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicudata.69.dylib COMPONENT mindspore)
-    install(FILES ${icu4c_LIBPATH}/libicui18n.69.1.dylib
-        DESTINATION ${INSTALL_LIB_DIR} RENAME libicui18n.69.dylib COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicuuc.74.1.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libicuuc.74.dylib COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicudata.74.1.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libicudata.74.dylib COMPONENT mindspore)
+    install(FILES ${icu4c_LIBPATH}/libicui18n.74.1.dylib
+        DESTINATION ${INSTALL_LIB_DIR} RENAME libicui18n.74.dylib COMPONENT mindspore)
 
     if(ENABLE_FFMPEG)
         install(FILES ${ffmpeg_LIBPATH}/libavcodec.59.37.100.dylib

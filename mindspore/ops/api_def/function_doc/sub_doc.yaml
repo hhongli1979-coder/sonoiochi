@@ -15,9 +15,10 @@ sub:
           consistent.
     
     Args:
-        input (Tensor): Input data, which type is Tensor.
-        other (Union[Tensor, number.Number, bool]): The second self, is a number.Number or
-            a bool or a tensor whose data type is
+        input (Union[Tensor, number.Number, bool]): `input` is a number.Number or a bool or a tensor whose data type is
+            `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
+            `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
+        other (Union[Tensor, number.Number, bool]): `other` is a number.Number or a bool or a tensor whose data type is
             `number <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_ or
             `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.dtype.html>`_.
 
@@ -30,8 +31,8 @@ sub:
     
     Raises:
         TypeError: If the type of `other` or `alpha` is not one of the following: Tensor, number.Number, bool.
-        TypeError: If `alpha` is of type float but `self` and `other` are not of type float.
-        TypeError: If `alpha` is of type bool but `self` and `other` are not of type bool.
+        TypeError: If `alpha` is of type float but `input` and `other` are not of type float.
+        TypeError: If `alpha` is of type bool but `input` and `other` are not of type bool.
     
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

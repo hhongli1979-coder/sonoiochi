@@ -25,6 +25,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+// todo: delete BACKEND_EXPORT after mv GEMindIRPass
 class GEGraphOptimization {
  public:
   static GEGraphOptimization &GetInstance() {

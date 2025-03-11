@@ -20,7 +20,7 @@
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
 #include "kernel/ascend/opapi/aclnn/batchmatmul_reduce_scatter_all_to_all_aclnn_kernel.h"
-#include "plugin/device/ascend/acl_ir/op_api_util.h"
+#include "kernel/ascend/acl_ir/op_api_util.h"
 namespace mindspore {
 namespace kernel {
 void BatchMatMulReduceScatterAlltoAllAscend::InitializeCommunicationAttributes() {
@@ -59,6 +59,11 @@ bool BatchMatMulReduceScatterAlltoAllAscend::Launch(const std::vector<KernelTens
                                                     const std::vector<KernelTensor *> &workspace,
                                                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  if (mindspore::device::ascend::OpApiUtil::NeedRebuildWorkspaceSize(group_ep_, hccl_inner_comm_ep_name_) ||
+      mindspore::device::ascend::OpApiUtil::NeedRebuildWorkspaceSize(group_tp_, hccl_inner_comm_tp_name_)) {
+    MS_LOG(WARNING) << "Hccl inner name had changed, need rebuild workspace size";
+    GetWorkSpaceInfo(inputs, outputs);
+  }
 
   input_x_.first = inputs[kIndex0];
   input_weight_.first = inputs[kIndex1];

@@ -22,8 +22,9 @@ set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
 
 # set package files
 install(
-        TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost
-            mindspore_backend_manager mindspore_res_manager
+        TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
+            mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_profiler mindspore_memory_pool
+            mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
 )
@@ -39,6 +40,11 @@ endif()
 
 if(ENABLE_D)
     install(
+        TARGETS mindspore_ge_backend mindspore_ascend_res_manager
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
+    install(
         TARGETS mindspore_ascend
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
@@ -47,7 +53,7 @@ endif()
 
 if(ENABLE_GPU)
     install(
-        TARGETS mindspore_gpu
+        TARGETS mindspore_gpu mindspore_gpu_res_manager
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
     )

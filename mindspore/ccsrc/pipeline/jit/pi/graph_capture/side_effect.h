@@ -93,6 +93,7 @@ class SideEffect {
     kSetGlobal,
     kBuiltinFunction,
     kBuiltinMethod,
+    kTensorOptMethod,  // optimize side effect restore. Now only for tensor, extend this flag later
   };
 
   struct CacheResult {
@@ -131,7 +132,7 @@ class SideEffect {
   // reset the record if record not find in final nodes set
   void ResetRecord(const std::set<ValueNode *> &traced_nodes);
 
-  // return the original node(source) if it's replaced, else return the node
+  // return the original node(source, oldest version) if it's replaced, else return the node
   ValueNode *GetSource(ValueNode *node) const;
 
   // optimize the side-effect data, remove modify operations of dead local variable
@@ -139,6 +140,10 @@ class SideEffect {
 
   // return the side-effect handler required nodes
   const std::set<ValueNode *> &GetRequiredNodes() const;
+
+  // The argument `node` is a side-effect node, and the function returns the required nodes used to restore
+  // this side-effect operation.
+  std::vector<ValueNode *> GetKeepAlive(ValueNode *node) const;
 
  private:
   struct Entry {
@@ -160,13 +165,15 @@ class SideEffect {
   void RestoreEntry(CodeGenerator *cg, const Entry &) const;
 
   // restore attribute
-  void RestoreAttrs(CodeGenerator *cg) const;
+  void RestoreAttr(CodeGenerator *cg, const Entry &) const;
 
   // restore global
   void RestoreGlobal(CodeGenerator *cg) const;
 
   // restore list, dict, or other specialized object function call
   void RestoreBuiltinMethod(CodeGenerator *cg, const Entry &) const;
+
+  void MergeTensorOperations();
 
   // shared from other side-effect recorder
   std::shared_ptr<SideEffectData> data_;
