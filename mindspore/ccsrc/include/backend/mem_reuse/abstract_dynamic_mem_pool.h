@@ -198,10 +198,14 @@ struct BACKEND_EXPORT MemStat {
 
   inline size_t IdleSize() const { return alloc_size_ - used_size_; }
 
-  inline void UpdatePeakSize() {
+  inline void UpdatePeakSize(const bool is_enable_vmm, size_t vmm_used_mem_size) {
     peak_size_ = std::max(peak_size_, used_size_);
     iter_used_peak_size_ = std::max(iter_used_peak_size_, used_size_);
-    iter_alloc_peak_size_ = std::max(iter_alloc_peak_size_, alloc_size_);
+    if (is_enable_vmm) {
+      iter_alloc_peak_size_ = std::max(iter_alloc_peak_size_, vmm_used_mem_size);
+    } else {
+      iter_alloc_peak_size_ = std::max(iter_alloc_peak_size_, alloc_size_);
+    }
   }
 
   std::string ToJson() const {
