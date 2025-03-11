@@ -34,6 +34,7 @@ using ReleaseExecutorCast = int (*)(aclOpExecutor *);
 static std::mutex init_mutex;
 static bool aclnn_init = false;
 std::vector<std::pair<void *, std::string>> opapi_lib_handle;
+std::set<std::string> sync_launch_api;
 
 void *GetOpApiFunc(const char *api_name) {
   static thread_local std::unordered_map<std::string, void *> opapi_cache;

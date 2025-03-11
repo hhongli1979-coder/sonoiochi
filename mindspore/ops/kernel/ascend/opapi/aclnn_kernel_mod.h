@@ -58,11 +58,11 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
     auto iter = hash_map_.find(hash_id_##FUNC_NAME##_);                                                              \
     size_t cur_workspace = 0;                                                                                        \
     if (iter != hash_map_.end()) {                                                                                   \
-      MS_LOG(DEBUG) << "op " << op_type_##FUNC_NAME##_ << " hit cache with hash id: " << hash_id_##FUNC_NAME##_;     \
+      MS_LOG(INFO) << "Op " << op_type_##FUNC_NAME##_ << " hit cache with hash id: " << hash_id_##FUNC_NAME##_;      \
       hash_cache_.splice(hash_cache_.begin(), hash_cache_, iter->second);                                            \
       cur_workspace = std::get<3>(hash_cache_.front());                                                              \
     } else {                                                                                                         \
-      MS_LOG(DEBUG) << "op " << op_type_##FUNC_NAME##_ << " miss cache with hash id: " << hash_id_##FUNC_NAME##_;    \
+      MS_LOG(INFO) << "Op " << op_type_##FUNC_NAME##_ << " miss cache with hash id: " << hash_id_##FUNC_NAME##_;     \
       auto [workspace, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(op_type_##FUNC_NAME##_, args...);      \
       cur_workspace = workspace;                                                                                     \
       if (!fail_cache) {                                                                                             \
@@ -91,12 +91,14 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   std::pair<aclOpExecutor *, std::function<void()>> GetExecutor##FUNC_NAME(const Args &... args) {                   \
     auto iter = hash_map_.find(hash_id_##FUNC_NAME##_);                                                              \
     if (capacity_ == 0 || hash_id_##FUNC_NAME##_ == 0 || iter == hash_map_.end()) {                                  \
+      MS_LOG(INFO) << "Op " << op_type_##FUNC_NAME##_ << " miss cache, hash id: " << hash_id_##FUNC_NAME##_;         \
       aclOpExecutor *executor;                                                                                       \
       std::function<void()> release_func;                                                                            \
-      std::tie(std::ignore, executor, release_func, hash_id_##FUNC_NAME##_, std::ignore) =                           \
+      std::tie(std::ignore, executor, std::ignore, release_func, hash_id_##FUNC_NAME##_, std::ignore) =              \
         GEN_EXECUTOR_BOOST(op_type_##FUNC_NAME##_, hash_id_##FUNC_NAME##_, args...);                                 \
       return std::make_pair(executor, release_func);                                                                 \
     }                                                                                                                \
+    MS_LOG(INFO) << "Op " << op_type_##FUNC_NAME##_ << " hit cache, hash id: " << hash_id_##FUNC_NAME##_;            \
     const auto &cur_run = *(iter->second);                                                                           \
     UPDATE_TENSOR_FOR_LAUNCH(std::get<2>(cur_run), args...);                                                         \
     const auto &executor = std::get<1>(cur_run);                                                                     \
@@ -125,95 +127,121 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
     }                                                                                                                \
   }
 
-#define DEFINE_GET_WORKSPACE_FOR_RESIZE()                                                                       \
-  template <typename... Args>                                                                                   \
-  void GetWorkspaceForResize(const Args &... args) {                                                            \
-    hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                    \
-    size_t cur_workspace = 0;                                                                                   \
-    auto iter = hash_map_.find(hash_id_);                                                                       \
-    if (iter != hash_map_.end()) {                                                                              \
-      MS_LOG(DEBUG) << "op " << op_type_ << " hit cache with hash id: " << hash_id_;                            \
-      hash_cache_.splice(hash_cache_.begin(), hash_cache_, iter->second);                                       \
-      cur_workspace = std::get<3>(hash_cache_.front());                                                         \
-    } else {                                                                                                    \
-      MS_LOG(DEBUG) << "op " << op_type_ << " miss cache with hash id: " << hash_id_;                           \
-      auto [workspace, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(op_type_, args...);               \
-      cur_workspace = workspace;                                                                                \
-      if (!fail_cache) {                                                                                        \
-        hash_cache_.emplace_front(hash_id_, executor, cache, workspace);                                        \
-        hash_map_[hash_id_] = hash_cache_.begin();                                                              \
-        if (hash_cache_.size() > capacity_) {                                                                   \
-          hash_map_.erase(std::get<0>(hash_cache_.back()));                                                     \
-          auto release_func = std::get<2>(hash_cache_.back());                                                  \
-          release_func(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});                        \
-          hash_cache_.pop_back();                                                                               \
-        }                                                                                                       \
-      } else {                                                                                                  \
-        hash_id_ = 0;                                                                                           \
-        cache(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});                                 \
-      }                                                                                                         \
-    }                                                                                                           \
-                                                                                                                \
-    if (cur_workspace != 0) {                                                                                   \
-      std::vector<size_t> workspace_size_list = {cur_workspace};                                                \
-      SetWorkspaceSizeList(workspace_size_list);                                                                \
-    }                                                                                                           \
-  }                                                                                                             \
-                                                                                                                \
-  template <typename... Args>                                                                                   \
-  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor(const Args &... args) {                         \
-    auto iter = hash_map_.find(hash_id_);                                                                       \
-    if (capacity_ == 0 || hash_id_ == 0 || iter == hash_map_.end()) {                                           \
-      aclOpExecutor *executor;                                                                                  \
-      std::function<void()> release_func;                                                                       \
-      std::tie(std::ignore, executor, release_func, hash_id_, std::ignore) =                                    \
-        GEN_EXECUTOR_BOOST(op_type_, hash_id_, args...);                                                        \
-      return std::make_pair(executor, release_func);                                                            \
-    }                                                                                                           \
-    const auto &cur_run = *(iter->second);                                                                      \
-    UPDATE_TENSOR_FOR_LAUNCH(std::get<2>(cur_run), args...);                                                    \
-    const auto &executor = std::get<1>(cur_run);                                                                \
-    return std::make_pair(executor, nullptr);                                                                   \
-  }                                                                                                             \
-                                                                                                                \
-  template <typename... Args>                                                                                   \
-  void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {            \
-    auto [executor, release_func] = GetExecutor(args...);                                                       \
-    if (workspace_size_list_.empty()) {                                                                         \
-      RUN_OP_API_ASYNC(op_type_, nullptr, 0, executor, stream_ptr, release_func);                               \
-    } else {                                                                                                    \
-      if (workspace.empty()) {                                                                                  \
-        MS_LOG(EXCEPTION) << "Failed to allocate workspace tensor!";                                            \
-      }                                                                                                         \
-      auto workspace_tensor = workspace[0];                                                                     \
-      if (workspace_tensor->size() != workspace_size_list_[0]) {                                                \
-        MS_LOG(EXCEPTION) << "Please check 'GetWorkSpaceInfo' and 'Launch' func. Expected workspace size is"    \
-                          << workspace_size_list_[0] << ", but get " << workspace_tensor->size();               \
-      }                                                                                                         \
-      RUN_OP_API_ASYNC(op_type_, workspace_tensor->device_ptr(), workspace_size_list_[0], executor, stream_ptr, \
-                       release_func);                                                                           \
-    }                                                                                                           \
-  }                                                                                                             \
-                                                                                                                \
-  template <typename... Args>                                                                                   \
-  void RunOpSync(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {        \
-    aclOpExecutor *executor = executor_;                                                                        \
-    if (executor == nullptr) {                                                                                  \
-      std::tie(executor, std::ignore) = GetExecutor(args...);                                                   \
-    }                                                                                                           \
-    if (workspace_size_list_.empty()) {                                                                         \
-      RUN_OP_API_SYNC(op_type_, nullptr, 0, executor, stream_ptr);                                              \
-    } else {                                                                                                    \
-      if (workspace.empty()) {                                                                                  \
-        MS_LOG(EXCEPTION) << "Failed to allocate workspace tensor!";                                            \
-      }                                                                                                         \
-      auto workspace_tensor = workspace[0];                                                                     \
-      if (workspace_tensor->size() != workspace_size_list_[0]) {                                                \
-        MS_LOG(EXCEPTION) << "Please check 'GetWorkSpaceInfo' and 'Launch' func. Expected workspace size is"    \
-                          << workspace_size_list_[0] << ", but get " << workspace_tensor->size();               \
-      }                                                                                                         \
-      RUN_OP_API_SYNC(op_type_, workspace_tensor->device_ptr(), workspace_size_list_[0], executor, stream_ptr); \
-    }                                                                                                           \
+#define DEFINE_GET_WORKSPACE_FOR_RESIZE()                                                                           \
+  template <typename... Args>                                                                                       \
+  void GetWorkspaceForResize(const Args &... args) {                                                                \
+    hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                        \
+    size_t cur_workspace = 0;                                                                                       \
+    auto iter = hash_map_.find(hash_id_);                                                                           \
+    if (iter != hash_map_.end()) {                                                                                  \
+      MS_LOG(INFO) << "op " << op_type_ << " hit cache with hash id: " << hash_id_;                                 \
+      hash_cache_.splice(hash_cache_.begin(), hash_cache_, iter->second);                                           \
+      cur_workspace = std::get<3>(hash_cache_.front());                                                             \
+    } else {                                                                                                        \
+      MS_LOG(INFO) << "op " << op_type_ << " miss cache with hash id: " << hash_id_;                                \
+      auto [workspace, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(op_type_, args...);                   \
+      cur_workspace = workspace;                                                                                    \
+      if (!fail_cache) {                                                                                            \
+        hash_cache_.emplace_front(hash_id_, executor, cache, workspace);                                            \
+        hash_map_[hash_id_] = hash_cache_.begin();                                                                  \
+        if (hash_cache_.size() > capacity_) {                                                                       \
+          hash_map_.erase(std::get<0>(hash_cache_.back()));                                                         \
+          auto release_func = std::get<2>(hash_cache_.back());                                                      \
+          release_func(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});                            \
+          hash_cache_.pop_back();                                                                                   \
+        }                                                                                                           \
+      } else {                                                                                                      \
+        hash_id_ = 0;                                                                                               \
+        cache(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});                                     \
+      }                                                                                                             \
+    }                                                                                                               \
+                                                                                                                    \
+    if (cur_workspace != 0) {                                                                                       \
+      std::vector<size_t> workspace_size_list = {cur_workspace};                                                    \
+      SetWorkspaceSizeList(workspace_size_list);                                                                    \
+    }                                                                                                               \
+  }                                                                                                                 \
+                                                                                                                    \
+  template <typename... Args>                                                                                       \
+  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor(const Args &... args) {                             \
+    auto iter = hash_map_.find(hash_id_);                                                                           \
+    if (capacity_ == 0 || hash_id_ == 0 || iter == hash_map_.end()) {                                               \
+      MS_LOG(INFO) << "Op " << op_type_ << " miss cache, hash id: " << hash_id_;                                    \
+      aclOpExecutor *executor;                                                                                      \
+      std::function<void()> release_func;                                                                           \
+      std::tie(std::ignore, executor, std::ignore, release_func, hash_id_, std::ignore) =                           \
+        GEN_EXECUTOR_BOOST(op_type_, hash_id_, args...);                                                            \
+      return std::make_pair(executor, release_func);                                                                \
+    }                                                                                                               \
+    MS_LOG(INFO) << "Op " << op_type_ << " hit cache, hash id: " << hash_id_;                                       \
+    const auto &cur_run = *(iter->second);                                                                          \
+    UPDATE_TENSOR_FOR_LAUNCH(std::get<2>(cur_run), args...);                                                        \
+    const auto &executor = std::get<1>(cur_run);                                                                    \
+    return std::make_pair(executor, nullptr);                                                                       \
+  }                                                                                                                 \
+                                                                                                                    \
+  template <typename... Args>                                                                                       \
+  void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {                \
+    auto [executor, release_func] = GetExecutor(args...);                                                           \
+    if (workspace_size_list_.empty()) {                                                                             \
+      RUN_OP_API_ASYNC(op_type_, nullptr, 0, executor, stream_ptr, release_func);                                   \
+    } else {                                                                                                        \
+      if (workspace.empty()) {                                                                                      \
+        MS_LOG(EXCEPTION) << "Failed to allocate workspace tensor!";                                                \
+      }                                                                                                             \
+      auto workspace_tensor = workspace[0];                                                                         \
+      if (workspace_tensor->size() != workspace_size_list_[0]) {                                                    \
+        MS_LOG(EXCEPTION) << "Please check 'GetWorkSpaceInfo' and 'Launch' func. Expected workspace size is"        \
+                          << workspace_size_list_[0] << ", but get " << workspace_tensor->size();                   \
+      }                                                                                                             \
+      RUN_OP_API_ASYNC(op_type_, workspace_tensor->device_ptr(), workspace_size_list_[0], executor, stream_ptr,     \
+                       release_func);                                                                               \
+    }                                                                                                               \
+  }                                                                                                                 \
+                                                                                                                    \
+  template <typename... Args>                                                                                       \
+  std::tuple<aclOpExecutor *, device::ascend::ProcessCache, std::function<void()>> SyncExec(const Args &... args) { \
+    auto iter = hash_map_.find(hash_id_);                                                                           \
+    if (capacity_ == 0 || hash_id_ == 0 || iter == hash_map_.end()) {                                               \
+      MS_LOG(INFO) << "Op " << op_type_ << " miss cache, hash id: " << hash_id_;                                    \
+      aclOpExecutor *executor;                                                                                      \
+      device::ascend::ProcessCache cache_func_ptr;                                                                  \
+      std::function<void()> release_func;                                                                           \
+      std::tie(std::ignore, executor, cache_func_ptr, release_func, hash_id_, std::ignore) =                        \
+        GEN_EXECUTOR_BOOST(op_type_, hash_id_, args...);                                                            \
+      return std::make_tuple(executor, cache_func_ptr, release_func);                                               \
+    }                                                                                                               \
+    MS_LOG(INFO) << "Op " << op_type_ << " hit cache, hash id: " << hash_id_;                                       \
+    const auto &cur_run = *(iter->second);                                                                          \
+    const auto &cache_func_ptr = std::get<2>(cur_run);                                                              \
+    UPDATE_TENSOR_FOR_LAUNCH(cache_func_ptr, args...);                                                              \
+    const auto &executor = std::get<1>(cur_run);                                                                    \
+    return std::make_tuple(executor, cache_func_ptr, nullptr);                                                      \
+  }                                                                                                                 \
+                                                                                                                    \
+  template <typename... Args>                                                                                       \
+  std::vector<ShapeVector> RunOpSync(void *stream_ptr, const std::vector<KernelTensor *> &workspace,                \
+                                     const Args &... args) {                                                        \
+    REGISTER_SYNC_OP(op_type_);                                                                                     \
+    auto [executor, cache_func_ptr, release_func] = SyncExec(args...);                                              \
+    if (workspace_size_list_.empty()) {                                                                             \
+      RUN_OP_API_SYNC(op_type_, nullptr, 0, executor, stream_ptr);                                                  \
+    } else {                                                                                                        \
+      if (workspace.empty()) {                                                                                      \
+        MS_LOG(EXCEPTION) << "Failed to allocate workspace tensor!";                                                \
+      }                                                                                                             \
+      auto workspace_tensor = workspace[0];                                                                         \
+      if (workspace_tensor->size() != workspace_size_list_[0]) {                                                    \
+        MS_LOG(EXCEPTION) << "Please check 'GetWorkSpaceInfo' and 'Launch' func. Expected workspace size is"        \
+                          << workspace_size_list_[0] << ", but get " << workspace_tensor->size();                   \
+      }                                                                                                             \
+      RUN_OP_API_SYNC(op_type_, workspace_tensor->device_ptr(), workspace_size_list_[0], executor, stream_ptr);     \
+    }                                                                                                               \
+    const auto &all_acl_tensor = cache_func_ptr(device::ascend::ProcessCacheType::kGetOutputShape, {});             \
+    if (release_func) {                                                                                             \
+      release_func();                                                                                               \
+    }                                                                                                               \
+    return all_acl_tensor;                                                                                          \
   }
 
 class EmptyKernelTensor {
