@@ -40,11 +40,11 @@
 #include "backend/common/optimizer/common_backend_optimization.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/optimizer/op_adaptation_info_factory.h"
-#include "runtime/device/kernel_runtime_manager.h"
-#include "runtime/pynative/op_compiler.h"
+#include "pynative/base.h"
 #include "utils/ms_utils.h"
 #include "ir/anf.h"
 #include "ir/func_graph_cloner.h"
+#include "ir/tensor.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
@@ -60,20 +60,14 @@
 #include "abstract/abstract_value.h"
 #endif
 #include "backend/common/session/session_factory.h"
-#include "runtime/pynative/op_executor.h"
-#ifdef ENABLE_DEBUGGER
-#include "debug/tensor_load.h"
-#include "debug/debugger/proto_exporter.h"
-#endif
 #include "include/backend/debug/debugger/proto_exporter.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_exec_order_recorder.h"
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "debug/rdr/graph_recorder.h"
-#include "runtime/hardware/device_context_manager.h"
 #endif
+#include "include/backend/debug/data_dump/dump_utils.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "include/backend/debug/data_dump/e2e_dump.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -375,6 +369,17 @@ ValuePtrList ConvertVectorRefOutputs(const VectorRef &op_outputs) {
     (void)op_ouputs.emplace_back(utils::cast<ValuePtr>(value));
   }
   return op_ouputs;
+}
+
+bool UseMemScheduler() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (!context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
+    return false;
+  }
+  // Not use MemScheduler when running single op
+  return (!context_ptr->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER) &&
+          (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode));
 }
 }  // namespace
 
@@ -742,7 +747,8 @@ ValuePtr SessionBasic::GetValueNodeOutput(const AnfNodePtr &node, size_t output_
   } else if (value->isa<StringImm>()) {
     auto value_string = GetValue<std::string>(value);
     const ShapeVector shape = {1, SizeToLong(value_string.size())};
-    TensorPtr tensor = std::make_shared<Tensor>(kObjectTypeString, shape, value_string.data(), value_string.size());
+    tensor::TensorPtr tensor =
+      std::make_shared<tensor::Tensor>(kObjectTypeString, shape, value_string.data(), value_string.size());
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_sync_status(kNeedSyncHostToDevice);
     return tensor;
@@ -755,9 +761,9 @@ ValuePtr SessionBasic::GetValueNodeOutput(const AnfNodePtr &node, size_t output_
   return value;
 }
 
-TensorPtr SessionBasic::GetParameterOutputTensor(const AnfNodePtr &node,
-                                                 const std::map<AnfNodePtr, size_t> &parameter_index,
-                                                 const std::vector<tensor::TensorPtr> &graph_inputs) const {
+tensor::TensorPtr SessionBasic::GetParameterOutputTensor(const AnfNodePtr &node,
+                                                         const std::map<AnfNodePtr, size_t> &parameter_index,
+                                                         const std::vector<tensor::TensorPtr> &graph_inputs) const {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<Parameter>()) {
     return nullptr;
@@ -1056,7 +1062,7 @@ void SessionBasic::UpdateOutputTensors(const VectorRef *outputs,
                                        std::map<DeviceAddressPtr, DeviceAddressPtr> *) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (device::KernelRuntime::UseMemScheduler()) {
+  if (UseMemScheduler()) {
     return;
   }
   MS_EXCEPTION_IF_NULL(outputs);

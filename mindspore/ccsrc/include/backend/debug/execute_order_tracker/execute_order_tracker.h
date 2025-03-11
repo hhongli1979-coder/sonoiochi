@@ -62,7 +62,7 @@ struct CommOrderInfo {
 
 using CommOrderInfoPtr = std::shared_ptr<CommOrderInfo>;
 
-bool EnableExecuteOrderDump();
+BACKEND_EXPORT bool EnableExecuteOrderDump();
 
 class BACKEND_EXPORT ExecuteOrderTracker {
  public:

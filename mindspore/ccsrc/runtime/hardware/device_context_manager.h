@@ -50,7 +50,7 @@ using DeviceContextCreator = std::function<std::shared_ptr<DeviceContext>(const 
 // This callback registers stateless functions to _c_expression. It is set by different device contexts.
 using RegisterStatelessFuncCb = std::function<void(py::module *m)>;
 
-const DeviceContext *FetchRealDeviceContext(const AnfNodePtr &node, const DeviceContext *device_context);
+BACKEND_EXPORT const DeviceContext *FetchRealDeviceContext(const AnfNodePtr &node, const DeviceContext *device_context);
 
 class BACKEND_EXPORT DeviceContextManager {
  public:

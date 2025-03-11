@@ -242,7 +242,7 @@ BACKEND_EXPORT bool GetBoolAttr(const AnfNodePtr &node, const std::string &attr_
 BACKEND_EXPORT bool CheckSupportDataType(const AnfNodePtr &node, const std::set<TypeId> &supported_data_type_set);
 
 // Create a new value node of func graph, not kernel graph
-ValueNodePtr MakeValueNode(const ValueNodePtr &value_node);
+BACKEND_EXPORT ValueNodePtr MakeValueNode(const ValueNodePtr &value_node);
 
 // Transfer depend or updatestate to the new node
 BACKEND_EXPORT void TransferDependOrUpdateState(const CNodePtr &old_node, const FuncGraphPtr &graph,

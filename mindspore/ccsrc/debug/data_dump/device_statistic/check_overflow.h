@@ -29,7 +29,7 @@ namespace datadump {
 
 inline const std::set<TypeId> overflow_supported_dtype{kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeBFloat16};
 
-class CheckOverflowKernel : public StatisticKernel {
+class BACKEND_EXPORT CheckOverflowKernel : public StatisticKernel {
  public:
   explicit CheckOverflowKernel(const DeviceContext *device_context)
       : StatisticKernel(device_context, kAllFiniteOpName, overflow_supported_dtype) {}

@@ -20,6 +20,8 @@
 #if (defined(_WIN32) || defined(__WIN32__) || defined(WIN32) || defined(__CYGWIN__))
 #ifdef BACKEND_DLL
 #define BACKEND_EXPORT __declspec(dllexport)
+#elif defined BACKEND_COMMON_DLL
+#define BACKEND_EXPORT __declspec(dllexport)
 #else
 #define BACKEND_EXPORT __declspec(dllimport)
 #endif

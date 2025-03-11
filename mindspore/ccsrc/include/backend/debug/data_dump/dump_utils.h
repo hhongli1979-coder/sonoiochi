@@ -59,9 +59,9 @@ BACKEND_EXPORT void SplitUint1x8ToUint8s(const void *in_data, size_t in_data_len
  * 1) tensor/statistic: /dump_path/rank_{rank_id}/{net_name}/{graph_id}/{iter_num}.
  * 2) constant data: /dump_path/rank_{rank_id}/{net_name}/{graph_id}/constants/.
  */
-std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id = 0, bool is_cst = false);
+BACKEND_EXPORT std::string GenerateDumpPath(uint32_t graph_id, uint32_t rank_id = 0, bool is_cst = false);
 
-void GetFileKernelName(NotNull<std::string *> kernel_name);
+BACKEND_EXPORT void GetFileKernelName(NotNull<std::string *> kernel_name);
 
 /*
  * Feature group: Dump.
@@ -69,11 +69,12 @@ void GetFileKernelName(NotNull<std::string *> kernel_name);
  * Runtime category: Old runtime, MindRT.
  * Description: Get the actual tensor shape for dumping based on trans_flag option in configuration json file.
  */
-void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *> const int_shapes,
-                     bool trans_flag = false);
+BACKEND_EXPORT void GetDumpIntShape(const AnfNodePtr &node, size_t index, NotNull<ShapeVector *> const int_shapes,
+                                    bool trans_flag = false);
 
-const DeviceTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVector *> const int_shapes,
-                                       NotNull<TypeId *> const host_type, NotNull<TypeId *> const device_type);
+BACKEND_EXPORT const DeviceTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVector *> const int_shapes,
+                                                      NotNull<TypeId *> const host_type,
+                                                      NotNull<TypeId *> const device_type);
 
 /*
  * Feature group: Dump.
@@ -81,8 +82,8 @@ const DeviceTensorPtr GetParameterInfo(const AnfNodePtr &node, NotNull<ShapeVect
  * Runtime category: Old runtime, MindRT.
  * Description: Dump the data in memory into file path.
  */
-void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &addr, const ShapeVector &int_shapes,
-                   const TypeId &type, bool trans_flag = false);
+BACKEND_EXPORT void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &addr,
+                                  const ShapeVector &int_shapes, const TypeId &type, bool trans_flag = false);
 
 /*
  * Feature group: Dump.
@@ -90,9 +91,10 @@ void DumpMemToFile(const std::string &file_path, const device::DeviceAddress &ad
  * Runtime category: MSBackend
  * Description: Load the device data into host mem.
  */
-bool LoadMemToHost(const device::DeviceAddress &addr, const std::string &tensor_name, int execution_order,
-                   const std::string &host_fmt, const ShapeVector &host_shape, TypeId host_type, size_t slot,
-                   bool keep_prev, uint32_t root_graph_id, bool force_update, bool trans_flag, bool async_copy = True);
+BACKEND_EXPORT bool LoadMemToHost(const device::DeviceAddress &addr, const std::string &tensor_name,
+                                  int execution_order, const std::string &host_fmt, const ShapeVector &host_shape,
+                                  TypeId host_type, size_t slot, bool keep_prev, uint32_t root_graph_id,
+                                  bool force_update, bool trans_flag, bool async_copy = True);
 
 /*
  * Feature group: Dump.
