@@ -711,23 +711,18 @@ def numel(input):
     Returns a Scalar of type int that represents the total number of elements in the Tensor.
 
     Args:
-        input (Tensor): Input Tensor.
+        input (Tensor): Input tensor.
 
     Returns:
-        int. A scalar representing the total of elements in the Tensor.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
+        int. A scalar representing the total of elements in the tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[2, 2], [2, 2]]), mindspore.float32)
-        >>> print(ops.numel(input_x))
+        >>> input_x = mindspore.tensor([[2, 2], [2, 2]], mindspore.float32)
+        >>> print(mindspore.ops.numel(input_x))
         4
     """
     _check_is_tensor("input", input, "numel")
@@ -754,11 +749,9 @@ def permute(input, axis):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), mindspore.float32)
+        >>> input_x = mindspore.tensor([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]], mindspore.float32)
         >>> input_perm = (0, 2, 1)
-        >>> print(ops.permute(input_x, input_perm))
+        >>> print(mindspore.ops.permute(input_x, input_perm))
         [[[ 1.  4.]
           [ 2.  5.]
           [ 3.  6.]]
@@ -4044,23 +4037,15 @@ def nanmedian(input, axis=-1, keepdims=False):
 
         indices (Tensor), median index, dtype is int64.
 
-    Raises:
-        TypeError: If dtype of `input` is not one of the following: int16, int32, int64, float32, float64.
-        TypeError: If input `input` is not a Tensor.
-        TypeError: If `axis` is not int.
-        TypeError: If `keepdims` is not bool.
-        ValueError: If `axis` is not in range of [-r, r) which `r` means the rank of `input`.
-
     Supported Platforms:
         ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor([[0.57, 0.11, float("nan")],
+        >>> x = mindspore.tensor([[0.57, 0.11, float("nan")],
         ...             [0.38, float("nan"), float("nan")],
         ...             [0.36, 0.16, float("nan")]], mindspore.float32)
-        >>> y, idx = ops.nanmedian(x, axis=0, keepdims=False)
+        >>> y, idx = mindspore.ops.nanmedian(x, axis=0, keepdims=False)
         >>> print(y)
         [0.38 0.11  nan]
         >>> print(idx)
@@ -4076,7 +4061,7 @@ def nanmean(input, axis=None, keepdims=False, *, dtype=None):
     If all elements in the specified dimensions are NaN, the result will be NaN.
 
     Args:
-        input (Tensor): The input tensor to calculate the mean.
+        input (Tensor): The input tensor.
         axis (int, optional): The dimension need to reduce. Default: ``None``, all dimensions are reduced.
         keepdims (bool, optional): Whether the output tensor needs to retain dimension or not.
             Default: ``False``, not to retain dimensions.
@@ -4086,22 +4071,14 @@ def nanmean(input, axis=None, keepdims=False, *, dtype=None):
             Tensor is same as the input.
 
     Returns:
-        Tensor, the mean of input `input` in the given dimension axis, while ignoring NaNs.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `axis` is not int.
-        TypeError: If `keepdims` is not bool.
-        TypeError: If `dtype` is not mindspore dtype.
-        ValueError: If `axis` is not in range of [-r, r) which `r` means the rank of `input`.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor([[0.5, -1.1, float('nan')], [3.4, float('nan'), float('nan')]], mindspore.float32)
+        >>> x = mindspore.tensor([[0.5, -1.1, float('nan')], [3.4, float('nan'), float('nan')]], mindspore.float32)
         >>> y = ops.nanmean(x, axis=0, keepdims=False)
         >>> print(y)
         [ 1.95 -1.1    nan]
@@ -11593,44 +11570,40 @@ def nansum(input, axis=None, keepdims=False, *, dtype=None):
     Computes sum of `input` over a given dimension, treating NaNs as zero.
 
     Args:
-        input (Tensor): The input Tensor.
+        input (Tensor): The input tensor.
         axis (Union[int, tuple(int)], optional): The dimensions to reduce. Supposed the rank of `input` is r,
-            axis must be in the range [-rank(input), rank(input)). Default: ``None``, all dimensions are reduced.
-        keepdims (bool, optional): Whether the output Tensor keeps dimensions or not. Default: ``False``.
+            axis must be in the range [-rank(input), rank(input)). Default ``None``, all dimensions are reduced.
+        keepdims (bool, optional): Whether the output tensor keeps has dim retained. Default ``False``.
 
     Keyword Args:
-        dtype (:class:`mindspore.dtype`, optional): The dtype of output Tensor. Default: ``None``.
+        dtype (:class:`mindspore.dtype`, optional): The dtype of output Tensor. Default ``None``.
 
     Returns:
-        Tensor, the sum of input `input` in the given dimension dim, treating NaNs as zero.
-
-        - If axis is None, keepdims is False,
-          the output is a 0-D Tensor representing the sum of all elements in the input Tensor.
-        - If axis is int, set as 2, and keepdims is False,
-          the shape of output is :math:`(input_1, input_3, ..., input_R)`.
-        - If axis is tuple(int) or list(int), set as (2, 3), and keepdims is False,
-          the shape of output is :math:`(input_1, input_4, ..., input_R)`.
-
-    Raises:
-        TypeError: If `input` is not Tensor.
-        TypeError: If `keepdims` is not a bool.
-        TypeError: If the dtype of `input` or `dtype` is complex type.
-        ValueError: If 'axis' not in [-rank(`input`), rank(`input`)).
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[float("nan"), 2, 3], [1, 2, float("nan")]]), mindspore.float32)
-        >>> output1 = ops.nansum(x, axis=0, keepdims=False, dtype=mindspore.float32)
-        >>> output2 = ops.nansum(x, axis=0, keepdims=True, dtype=mindspore.float32)
+        >>> x = mindspore.tensor([[float("nan"), 2, 3], [1, float("nan"), 3], [1, 2, float("nan")]], mindspore.float32)
+        >>> # case1: axis is None, keepdims is False,
+        >>> output1 = mindspore.ops.nansum(x, axis=None, dtype=mindspore.float32)
         >>> print(output1)
-        [1. 4. 3.]
+        12.0
+        >>> # case2: axis is int, set as 0, and keepdims is False
+        >>> output2 = mindspore.ops.nansum(x, axis=0, dtype=mindspore.float32)
         >>> print(output2)
-        [[1. 4. 3.]]
+        [2. 4. 6.]
+        >>> # case3: axis is int, set as 0, and keepdims is False
+        >>> output3 = mindspore.ops.nansum(x, axis=0, keepdims=True, dtype=mindspore.float32)
+        >>> print(output3)
+        [[2. 4. 6.]]
+        >>> # case4: axis is tuple(int) or list(int), set as (0, 1), and keepdims is False
+        >>> output4 = mindspore.ops.nansum(x, axis=(0, 1), dtype=mindspore.float32)
+        >>> print(output4)
+        12.0
     """
     _check_is_tensor("input", input, "nansum")
     _check_repeat_in_axis(axis, input.ndim, "nansum")
