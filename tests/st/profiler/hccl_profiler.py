@@ -45,6 +45,7 @@ def test_allreduce():
         input_x = np.ones([3, 4]).astype(np.float32)
         net(Tensor(input_x, mstype.float32))
         profiler.stop()
+
         ascend_ms_dir = glob.glob(f"{tmpdir}/*_ascend_ms")[0]
         assert "profiler_metadata.json" in os.listdir(ascend_ms_dir)
         with open(os.path.join(ascend_ms_dir, "profiler_metadata.json"), "r") as f:
