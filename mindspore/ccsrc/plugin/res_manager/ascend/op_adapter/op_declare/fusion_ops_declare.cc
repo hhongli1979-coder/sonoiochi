@@ -26,10 +26,10 @@ INPUT_MAP(PromptFlashAttention) = {
   {kIndex1, INPUT_DESC(query)},
   {kIndex2, INPUT_DESC(key)},
   {kIndex3, INPUT_DESC(value)},
-  {kIndex4, INPUT_DESC(atten_mask)},             // optional input
+  {kIndex4, INPUT_DESC(pse_shift)},              // optional input
   {kIndex5, INPUT_DESC(actual_seq_lengths)},     // optional input
   {kIndex6, INPUT_DESC(actual_seq_lengths_kv)},  // optional input
-  {kIndex7, INPUT_DESC(pse_shift)},              // optional input
+  {kIndex7, INPUT_DESC(atten_mask)},             // optional input
   {kIndex8, INPUT_DESC(deq_scale1)},             // optional input
   {kIndex9, INPUT_DESC(quant_scale1)},           // optional input
   {kIndex10, INPUT_DESC(deq_scale2)},            // optional input
