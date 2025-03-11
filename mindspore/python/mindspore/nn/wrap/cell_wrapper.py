@@ -21,6 +21,7 @@ from __future__ import division
 import os
 from types import FunctionType, MethodType
 
+import mindspore as ms
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
     _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel
@@ -855,3 +856,39 @@ class _BroadCastCell(Cell):
         params = self.broadcast(params)
         new_params = self.map_(F.partial(_cast_datatype), datatypes, params)
         return new_params
+
+
+class PipelineCell:
+    """ Slice MiniBatch into finer-grained MicroBatch for use in pipeline-parallel training. """
+    def __init__(self, network, micro_size, stage_config=None):
+        self._nn_pipeline_cell = ms.parallel.nn.PipelineCell(network, micro_size, stage_config)
+
+    def __getattr__(self, name):
+        return getattr(self._nn_pipeline_cell, name)
+
+    def __setattr__(self, name, value):
+        if name == '_nn_pipeline_cell':
+            super().__setattr__(name, value)
+        else:
+            setattr(self._nn_pipeline_cell, name, value)
+
+
+class MicroBatchInterleaved:
+    """
+    This function splits the input at the 0th into interleave_num pieces and then performs
+    the computation of the wrapped cell. Application scenario: When there is model parallelism in semi-automatic mode
+    and network, if the first slice data is calculating forward, the second slice data will execute the
+    communication operators at the same time, to achieve the performance acceleration of communication and computing
+    concurrency."
+    """
+    def __init__(self, network, interleave_num=2):
+        self._nn_micro_batch_interleaved = ms.parallel.nn.MicroBatchInterleaved(network, interleave_num)
+
+    def __getattr__(self, name):
+        return getattr(self._nn_micro_batch_interleaved, name)
+
+    def __setattr__(self, name, value):
+        if name == '_nn_micro_batch_interleaved':
+            super().__setattr__(name, value)
+        else:
+            setattr(self._nn_micro_batch_interleaved, name, value)

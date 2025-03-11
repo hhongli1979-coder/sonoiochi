@@ -15,6 +15,7 @@
 """grad reducer cell for distributed training"""
 from __future__ import absolute_import
 
+import mindspore as ms
 from mindspore import context
 from mindspore import log as logger
 from mindspore.nn.cell import Cell
@@ -465,3 +466,18 @@ class DistributedGradReducer(Cell):
         if context.get_context('mode') == context.GRAPH_MODE and parallel_mode in (
                 context.ParallelMode.SEMI_AUTO_PARALLEL, context.ParallelMode.AUTO_PARALLEL):
             raise RuntimeError("{} can not use DistributedGradReducer in graph mode".format(parallel_mode))
+
+
+class PipelineGradReducer:
+    """ PipelineGradReducer is a gradient reducer for pipeline parallelism. """
+    def __init__(self, parameters, scale_sense=1.0, opt_shard=None):
+        self._nn_pipeline_grad_reducer = ms.parallel.nn.PipelineGradReducer(parameters, scale_sense, opt_shard)
+
+    def __getattr__(self, name):
+        return getattr(self._nn_pipeline_grad_reducer, name)
+
+    def __setattr__(self, name, value):
+        if name == '_nn_pipeline_grad_reducer':
+            super().__setattr__(name, value)
+        else:
+            setattr(self._nn_pipeline_grad_reducer, name, value)
