@@ -221,7 +221,7 @@ AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const Abstra
                                  const std::vector<int64_t> &inplace_indexes) {
   // Convert input tensor to ref if this tensor is rw_write.
   for (const auto &index : rw_write_indexes) {
-    if (!input_args[index]->isa<AbstractRefTensor>()) {
+    if (!input_args[index]->isa<AbstractRefTensor>() || input_args[index]->isa<abstract::AbstractNone>()) {
       auto ref_tensor = ConvertTensorToRef(input_args[index]);
       input_args[index]->set_inplace_abstract(ref_tensor);
     }
