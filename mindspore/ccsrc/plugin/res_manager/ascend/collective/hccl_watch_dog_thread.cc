@@ -85,17 +85,19 @@ void HcclWatchDogHandler::SetException(std::string *error_info, bool *disable) {
   MS_LOG(DEBUG) << "Watch dog checking for hcom: " << hcom_ << ", group name: " << group_name_
                 << ", rank id: " << rank_id_;
   std::unique_lock<std::mutex> lock(mutex_);
-  can_stop_.store(false, std::memory_order_acq_rel);
-  auto ret = hccl::HcclAdapter::GetInstance().HcclWatchdogThread(hcom_, error_info, disable);
-  if (!ret) {
-    std::ostringstream param_oss;
-    param_oss << "HcclWatchdogThread catch an error: " << *error_info << ", rank id: " << rank_id_
-              << ", group name: " << group_name_;
-    auto exception_ptr = std::make_exception_ptr(std::runtime_error(param_oss.str()));
-    exception_ = exception_ptr;
+  {
+    can_stop_.store(false, std::memory_order_acq_rel);
+    auto ret = hccl::HcclAdapter::GetInstance().HcclWatchdogThread(hcom_, error_info, disable);
+    if (!ret) {
+      std::ostringstream param_oss;
+      param_oss << "HcclWatchdogThread catch an error: " << *error_info << ", rank id: " << rank_id_
+                << ", group name: " << group_name_;
+      auto exception_ptr = std::make_exception_ptr(std::runtime_error(param_oss.str()));
+      exception_ = exception_ptr;
+    }
+    // could stop watchdog after check.
+    can_stop_.store(true, std::memory_order_acq_rel);
   }
-  // could stop watchdog after check.
-  can_stop_.store(true, std::memory_order_acq_rel);
 }
 
 bool HcclWatchDogHandler::can_stop(bool stop) {
@@ -115,7 +117,13 @@ void HcclWatchDogHandler::HandleException() {
   }
 }
 
-void HcclWatchDogHandler::Terminate() { terminate_.store(true, std::memory_order_acq_rel); }
+void HcclWatchDogHandler::Terminate() {
+  std::unique_lock<std::mutex> lock(mutex_);
+  {
+    MS_LOG(INFO) << "Try to terminate hccl watchdog thread, hcom: " << hcom_ << ", group name: " << group_name_;
+    terminate_.store(true, std::memory_order_acq_rel);
+  }
+}
 
 void HcclWatchDogHandler::DoProcess() {
   std::string error_info;
