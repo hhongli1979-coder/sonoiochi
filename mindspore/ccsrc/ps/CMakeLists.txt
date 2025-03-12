@@ -41,9 +41,14 @@ if(NOT ENABLE_CPU OR WIN32)
     list(REMOVE_ITEM _PS_SRC_FILES "core/collective_ops_impl.cc")
 endif()
 
-
 list(REMOVE_ITEM _PS_SRC_FILES "ps_cache/ps_data/ps_data_prefetch.cc")
 list(REMOVE_ITEM _PS_SRC_FILES "ps_cache/ps_data/ps_data_channel.cc")
+
+add_library(_mindspore_ps_proto_obj OBJECT ${CMAKE_BINARY_DIR}/proto/ps.pb.cc ${CMAKE_BINARY_DIR}/proto/comm.pb.cc)
+if(NOT MSVC)
+    set_target_properties(_mindspore_ps_proto_obj PROPERTIES COMPILE_FLAGS "-Wno-array-bounds")
+endif()
+
 add_subdirectory(ps_cache)
 
 set_property(SOURCE ${_PS_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PS)

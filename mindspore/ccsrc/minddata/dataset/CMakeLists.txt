@@ -204,7 +204,7 @@ endif()
 
 ################# Link with external libraries ########################
 if(NOT MSLITE_ENABLE_CLOUD_MIND_DATA)
-    target_link_libraries(_c_dataengine PRIVATE proto_input mindspore::sentencepiece)
+    target_link_libraries(_c_dataengine PRIVATE mindspore::sentencepiece)
 endif()
 
 if(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
@@ -255,9 +255,10 @@ else()
     endif()
 endif()
 
+target_link_libraries(_c_dataengine PRIVATE mindspore::protobuf)
+
 if(MSLITE_ENABLE_CLOUD_MIND_DATA)
     target_link_libraries(_c_dataengine PRIVATE mindspore::grpc++)
-    target_link_libraries(_c_dataengine PUBLIC mindspore::protobuf)
 else()
     target_link_libraries(_c_dataengine PRIVATE mindspore_core)
 endif()

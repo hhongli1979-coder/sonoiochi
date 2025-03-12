@@ -9,7 +9,12 @@ endif()
 if(ENABLE_DUMP_PROTO)
     list(REMOVE_ITEM _PARALLEL_SRC_FILES "parallel/strategy_checkpoint/parallel_strategy_checkpoint.cc")
     list(REMOVE_ITEM _PARALLEL_SRC_FILES "parallel/strategy_checkpoint/strategy_checkpoint_info.cc")
+    list(APPEND _PARALLEL_SRC_FILES "${CMAKE_BINARY_DIR}/proto_py/proto/profiling_parallel.pb.cc")
+    list(APPEND _PARALLEL_SRC_FILES "${CMAKE_BINARY_DIR}/proto_py/proto/node_strategy.pb.cc")
+    list(APPEND _PARALLEL_SRC_FILES "${CMAKE_BINARY_DIR}/proto_py/proto/anf_ir.pb.cc")
 endif()
+
+list(APPEND _PARALLEL_SRC_FILES "${CMAKE_BINARY_DIR}/proto/mind_ir.pb.cc")
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor")

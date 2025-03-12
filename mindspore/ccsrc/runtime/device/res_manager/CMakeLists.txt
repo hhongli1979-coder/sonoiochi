@@ -15,6 +15,7 @@ set_property(SOURCE ${RES_MANAGER_LIST} PROPERTY COMPILE_DEFINITIONS SUBMODULE_I
 add_library(mindspore_res_manager SHARED ${RES_MANAGER_LIST})
 target_link_libraries(mindspore_res_manager PRIVATE mindspore_core mindspore_ops mindspore_common
         mindspore_ops_kernel_common mindspore_memory_pool)
+target_link_libraries(mindspore_res_manager PRIVATE mindspore::protobuf)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         target_compile_definitions(mindspore_res_manager PRIVATE RES_MANAGER_DLL)
 endif()

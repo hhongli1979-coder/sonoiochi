@@ -62,7 +62,7 @@ foreach(_comp ${SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core mindspore_ops mindspore_ms_backend)
+        add_dependencies(_mindspore_${sub}_obj mindspore_core mindspore_ops mindspore_ms_backend)
     endif()
     if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         target_compile_definitions(_mindspore_${sub}_obj PRIVATE FRONTEND_DLL BUILDING_ME_DLL BUILDING_NP_DTYPE_DLL)
@@ -78,7 +78,7 @@ set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID
 add_library(mindspore_frontend SHARED ${SUB_OBJECTS_SRC})
 target_link_libraries(mindspore_frontend PRIVATE mindspore_ms_backend mindspore_core mindspore::pybind11_module
                       mindspore_pyboost mindspore_common mindspore_ops mindspore_ops_kernel_common
-                      mindspore_backend_manager proto_input mindspore_profiler mindspore_memory_pool
+                      mindspore_backend_manager mindspore_profiler mindspore_memory_pool
                       mindspore_runtime_pipeline)
 # for PYBIND_SRC
 target_compile_definitions(mindspore_frontend PRIVATE FRONTEND_DLL BUILDING_ME_DLL BUILDING_NP_DTYPE_DLL)
@@ -94,7 +94,7 @@ foreach(_comp ${PROFILER_SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND PROFILER_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core)
+        add_dependencies(_mindspore_${sub}_obj mindspore_core)
         if(CMAKE_SYSTEM_NAME MATCHES "Windows")
             target_compile_definitions(_mindspore_${sub}_obj PRIVATE PROFILER_DLL)
         endif()
@@ -102,7 +102,7 @@ foreach(_comp ${PROFILER_SUB_COMP})
 endforeach()
 
 add_library(mindspore_profiler SHARED ${PROFILER_SUB_OBJECTS_SRC})
-target_link_libraries(mindspore_profiler PRIVATE mindspore_core proto_input)
+target_link_libraries(mindspore_profiler PRIVATE mindspore_core)
 set_target_properties(mindspore_profiler PROPERTIES INSTALL_RPATH $ORIGIN)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_profiler PRIVATE mindspore::pybind11_module)
@@ -125,7 +125,7 @@ foreach(_comp ${COMMON_SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND COMMON_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core)
+        add_dependencies(_mindspore_${sub}_obj mindspore_core)
         if(CMAKE_SYSTEM_NAME MATCHES "Windows")
             target_compile_definitions(_mindspore_${sub}_obj PRIVATE COMMON_DLL)
         endif()
@@ -134,7 +134,8 @@ endforeach()
 
 
 add_library(mindspore_common SHARED ${COMMON_SUB_OBJECTS_SRC})
-target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input securec mindspore_profiler)
+target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops securec mindspore_profiler)
+target_link_libraries(mindspore_common PRIVATE mindspore::protobuf)
 set_target_properties(mindspore_common PROPERTIES INSTALL_RPATH $ORIGIN)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
@@ -156,7 +157,6 @@ foreach(_comp ${BACKEND_COMMON_SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND BACKEND_COMMON_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input)
         if(CMAKE_SYSTEM_NAME MATCHES "Windows")
             target_compile_definitions(_mindspore_${sub}_obj PRIVATE BACKEND_DLL)
         endif()
@@ -207,25 +207,25 @@ foreach(_comp ${MS_BACKEND_SUB_COMP})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND MS_BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
-        add_dependencies(_mindspore_${sub}_obj proto_input)
         if(CMAKE_SYSTEM_NAME MATCHES "Windows")
             target_compile_definitions(_mindspore_${sub}_obj PRIVATE BACKEND_DLL)
         endif()
     endif()
 endforeach()
 
-
+list(APPEND MS_BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ps_proto_obj>)
+list(APPEND MS_BACKEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_distributed_proto_obj>)
 set_property(SOURCE ${MS_BACKEND_SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS
         SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
 add_library(mindspore_ms_backend SHARED ${MS_BACKEND_SUB_OBJECTS_SRC})
-
+target_link_libraries(mindspore_ms_backend PRIVATE mindspore::protobuf)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     target_link_libraries(mindspore_ms_backend PRIVATE mindspore::pybind11_module)
 endif()
 
 target_link_libraries(mindspore_ms_backend PRIVATE mindspore_core mindspore_ops
-        mindspore_common mindspore_ops_kernel_common mindspore_backend_manager proto_input mindspore_res_manager
+        mindspore_common mindspore_ops_kernel_common mindspore_backend_manager mindspore_res_manager
         mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common)
 target_link_libraries(mindspore_ms_backend PRIVATE securec)
 
@@ -264,15 +264,15 @@ endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     if(MSVC)
-        target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf)
+        target_link_libraries(mindspore_frontend PUBLIC mindspore::protobuf)
     else()
-        target_link_libraries(mindspore_frontend PUBLIC -Wl,--start-group proto_input mindspore::protobuf
+        target_link_libraries(mindspore_frontend PUBLIC -Wl,--start-group mindspore::protobuf
                 -Wl,--end-group)
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore_frontend PUBLIC -Wl proto_input mindspore::protobuf -Wl)
+    target_link_libraries(mindspore_frontend PUBLIC -Wl mindspore::protobuf -Wl)
 else()
-    target_link_libraries(mindspore_frontend PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
+    target_link_libraries(mindspore_frontend PUBLIC -Wl,--start-group mindspore::protobuf -Wl,--end-group)
 endif()
 
 # set c_expression building
@@ -311,18 +311,18 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         target_link_options(_c_expression PRIVATE "/WHOLEARCHIVE:mindspore_ops_grad.lib")
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
-    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore_ops_grad proto_input -Wl,-noall_load
+    target_link_libraries(mindspore_frontend PUBLIC mindspore::protobuf mindspore::eigen mindspore::json)
+    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore_ops_grad -Wl,-noall_load
         mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_backend_manager
         mindspore_ops_kernel_common mindspore_res_manager mindspore_frontend mindspore_pynative mindspore_profiler
         mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump)
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
-        target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf mindspore::eigen
+        target_link_libraries(mindspore_frontend PUBLIC mindspore::protobuf mindspore::eigen
                 mindspore::json)
     endif()
-    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore_ops_grad proto_input
+    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore_ops_grad
             -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_ops_kernel_common
             mindspore_ms_backend mindspore_frontend mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump
             mindspore_pyboost mindspore_pynative mindspore_backend_manager mindspore_res_manager mindspore_profiler)

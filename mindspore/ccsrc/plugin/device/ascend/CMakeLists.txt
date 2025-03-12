@@ -41,11 +41,9 @@ foreach(a_comp ${ASCEND_SUB_COMP})
     string(REPLACE "/" "_" sub ${a_comp})
     if(TARGET _mindspore_plugin_device_ascend_${sub}_obj)
         list(APPEND ASCEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_obj proto_input)
     endif()
     if(TARGET _mindspore_plugin_device_ascend_${sub}_910b_obj)
         list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_910b_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_910b_obj proto_input)
     endif()
 endforeach()
 
@@ -60,7 +58,6 @@ foreach(a_comp ${ASCEND_COMMON_SUB})
     string(REPLACE "/" "_" sub ${a_comp})
     if(TARGET _mindspore_plugin_device_ascend_${sub}_obj)
         list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_obj proto_input)
     endif()
 endforeach()
 
@@ -68,14 +65,29 @@ list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_grap
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ge_utils_obj>)
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ascend_res_manager_obj>)
 
+list(APPEND ASCEND_PROTO_OBJECTS_SRC ${CMAKE_BINARY_DIR}/proto_py/proto/memory_profiling.pb.cc)
+list(APPEND ASCEND_PROTO_OBJECTS_SRC ${CMAKE_BINARY_DIR}/proto/topology.pb.cc)
+if(ENABLE_DEBUGGER)
+    list(APPEND ASCEND_PROTO_OBJECTS_SRC ${CMAKE_BINARY_DIR}/proto/dump_data.pb.cc)
+endif()
+
+if(ENABLE_DUMP_PROTO)
+    list(APPEND ASCEND_PROTO_OBJECTS_SRC ${CMAKE_BINARY_DIR}/proto_py/proto/anf_ir.pb.cc)
+    list(APPEND ASCEND_PROTO_OBJECTS_SRC ${CMAKE_BINARY_DIR}/proto_py/proto/print.pb.cc)
+    list(APPEND ASCEND_PROTO_OBJECTS_SRC ${CMAKE_BINARY_DIR}/proto_py/proto/profiling_parallel.pb.cc)
+endif()
+add_library(ascend_proto_obj OBJECT ${ASCEND_PROTO_OBJECTS_SRC})
+set_target_properties(ascend_proto_obj PROPERTIES COMPILE_FLAGS "-Wno-array-bounds")
+
 # to delete
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ge_pass_obj>)
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_ge_executor_obj>)
 
 list(APPEND ASCEND_910B_OBJ_SRC ${ASCEND_COMMON_OBJECTS_SRC})
+list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:ascend_proto_obj>)
+
 add_library(mindspore_ascend SHARED ${ASCEND_910B_OBJ_SRC})
 set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
-
 set(MS_KERNELS_INTERNAL_LIB_PATH
     ${ORIGIN_PATH}/ascend/ms_kernels_internal/internal_kernel/lib)
 
@@ -84,7 +96,7 @@ target_link_libraries(mindspore_ascend PRIVATE mindspore_backend_common mindspor
                       mindspore_runtime_pipeline mindspore_ms_backend)
 target_link_libraries(mindspore_ascend PRIVATE mindspore_ascend_res_manager)
 target_link_libraries(mindspore_ascend PRIVATE -Wl,--no-as-needed mindspore_pyboost -Wl,--as-needed)
-target_link_libraries(mindspore_ascend PRIVATE proto_input mindspore::protobuf)
+target_link_libraries(mindspore_ascend PRIVATE mindspore::protobuf)
 target_link_libraries(mindspore_ascend PRIVATE securec d_collective)
 target_link_libraries(mindspore_ascend PRIVATE multi_ascend_collective)
 target_link_libraries(mindspore_ascend PRIVATE mindspore::ssl mindspore::crypto)
