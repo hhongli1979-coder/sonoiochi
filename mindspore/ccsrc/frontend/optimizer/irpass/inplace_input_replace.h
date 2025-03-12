@@ -18,10 +18,12 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_INPLACE_INPUT_REPLACE_H_
 
 #include <map>
+#include <vector>
 
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/optimizer/irpass.h"
 #include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/core/include/ops/op_def.h"
 
 namespace mindspore {
 namespace opt {
@@ -38,6 +40,18 @@ class InplaceInputReplace {
   }
 
  private:
+  std::vector<int64_t> inplace_input_indexes(const PrimitivePtr &prim) const {
+    auto op_def = mindspore::ops::GetOpDef(prim->name());
+    MS_EXCEPTION_IF_NULL(op_def);
+    size_t output_size = op_def->returns_.size();
+    std::vector<int64_t> indexes;
+    for (size_t index = 0; index < output_size; ++index) {
+      auto inplace_index = op_def->returns_[index].inplace_input_index_;
+      (void)indexes.emplace_back(inplace_index);
+    }
+    return indexes;
+  }
+
   // Change from:
   // %0 = InplaceOp(param_x, param_y)
   // %1 = UpdataState(U, %0)
@@ -76,9 +90,12 @@ class InplaceInputReplace {
         change = true;
       }
       const auto &prim = GetCNodePrimitive(cnode);
-      if (prim != nullptr && prim->inplace_prim() && prim->rw_write_input_indexes().size() == 1) {
-        size_t index = prim->rw_write_input_indexes()[0];
-        inplace_input[cnode->input(index + 1)] = cnode;
+      if (prim != nullptr && prim->inplace_prim()) {
+        const auto &indexes = inplace_input_indexes(prim);
+        if (indexes.size() != 1) {
+          continue;
+        }
+        inplace_input[cnode->input(LongToSize(indexes[0] + 1))] = cnode;
         MS_LOG(INFO) << "Record cnode as inplace node: " << cnode->DebugString();
       }
     }
