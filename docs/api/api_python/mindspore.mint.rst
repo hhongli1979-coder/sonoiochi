@@ -439,6 +439,7 @@ Dropout层
     mindspore.mint.nn.MSELoss
     mindspore.mint.nn.NLLLoss
     mindspore.mint.nn.SmoothL1Loss
+    mindspore.mint.nn.CosineEmbeddingLoss
 
 图像处理层
 ^^^^^^^^^^^^^^^
@@ -586,6 +587,7 @@ Dropout函数
     mindspore.mint.nn.functional.mse_loss
     mindspore.mint.nn.functional.nll_loss
     mindspore.mint.nn.functional.smooth_l1_loss
+    mindspore.mint.nn.functional.cosine_embedding_loss
 
 Vision函数
 ^^^^^^^^^^^^^^^^^^
