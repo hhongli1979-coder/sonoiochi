@@ -10,16 +10,9 @@ mindspore.ops.nanmedian
 
     参数：
         - **input** (Tensor) - 计算中值和索引的输入Tensor。
-        - **axis** (int, 可选) - 求中值和索引的维度。默认值：``-1`` ，计算最后一维。
-        - **keepdims** (bool, 可选) - 输出Tensor是否保持维度。默认值： ``False`` ，不保留维度。
+        - **axis** (int, 可选) - 求中值和索引的维度。默认 ``-1`` ，计算最后一维。
+        - **keepdims** (bool, 可选) - 输出Tensor是否保持维度。默认 ``False`` 。
 
     返回：
         - **y** (Tensor) - 指定维度输入的中值，数据类型与 `input` 相同。
         - **indices** (bool) - 中值索引。数据类型为int64。
-
-    异常：
-        - **TypeError** - `input` 的数据类型不是: int16、int32、int64、float32、float64。
-        - **TypeError** - `input` 不是Tensor。
-        - **TypeError** - `axis` 不是int类型。
-        - **TypeError** - `keepdims` 不是bool类型。
-        - **ValueError** - `axis` 的范围不在[-r, r)，`r` 表示 `input` 的rank。
