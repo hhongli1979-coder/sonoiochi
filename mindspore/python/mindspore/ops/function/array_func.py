@@ -6345,7 +6345,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     of input `x` (:math:`*` above), and :math:`d` is over all spatial
     dimensions.
 
-    Therefore, indexing `output` at the last dimension (column dimension)
+    Therefore, indexing output at the last dimension (column dimension)
     gives all values within a certain block.
 
     The `dilation`, `padding` and `stride` arguments specify
@@ -6357,38 +6357,30 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
         - This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): 4-D Tensor, supported dtypes: float16, float32, float64, complex64 and complex128.
-        kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
+        input (Tensor): 4-D tensor.
+        kernel_size (Union[int, tuple[int], list[int]]): The size of the sliding blocks, should be two int
             for height and width. If type is int, it means that height equal with width. Must be specified.
         dilation (Union[int, tuple[int], list[int]], optional): The dilation of the window, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
+            for height and width. If type is int, it means that height equal with width. Default ``1`` .
         padding (Union[int, tuple[int], list[int]], optional): The pad of the window, that must be
-            a tuple/list of one or two `int` for height and width. Default: ``0`` .
+            a tuple/list of one or two `int` for height and width. Default ``0`` .
 
             - If one int, pad_height = pad_width.
             - If two int, pad_height = padding[0], pad_width = padding[1].
 
         stride (Union[int, tuple[int], list[int]], optional): The stride of the window, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
+            for height and width. If type is int, it means that height equal with width. Default ``1`` .
 
     Returns:
-        A Tensor, with same type as `input` . And its shape is as described above.
-
-    Raises:
-        TypeError: If any data type of `kernel_size`, `stride`, `dilation`, `padding` is not int, tuple or list.
-        ValueError: If `kernel_size`, `dilation`, `stride` value is not
-            greater than zero or elements number more than `2`.
-        ValueError: If `padding` value is less than zero.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
-        >>> output = ops.unfold(x, kernel_size=3, dilation=1, stride=1)
+        >>> x = mindspore.tensor(mindspore.ops.rand(4, 4, 32, 32), mindspore.float64)
+        >>> output = mindspore.ops.unfold(x, kernel_size=3, dilation=1, stride=1)
         >>> print(output.shape)
         (4, 36, 900)
     """
