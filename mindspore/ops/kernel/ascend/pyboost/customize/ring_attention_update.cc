@@ -85,38 +85,38 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
   if (input_layout_str != "SBH" && input_layout_str != "TND") {
     MS_EXCEPTION(ValueError) << "For RingAttentionUpdate, the value of 'input_layout' must be SBH/TND.";
   }
-  BaseTensorPtr actual_seq_qlen_tensor;
-  std::vector<int64_t> actual_seq_qlen_vector;
-  actual_seq_qlen_vector = RAUConvertTensorToVector("RingAttentionUpdate", "actual_seq_qlen", actual_seq_qlen);
-  if (actual_seq_qlen.has_value()) {
-    actual_seq_qlen_tensor = actual_seq_qlen.value();
-  } else if (!actual_seq_qlen.has_value() && input_layout_str == "SBH") {
-    ScalarPtr placeholder = std::make_shared<Int64Imm>(0);
-    actual_seq_qlen_tensor = ScalarToTensor(placeholder);
-  }
-  if (input_layout_str == "TND" && !CheckQlenList(actual_seq_qlen_vector, prev_attn_out->shape_c())) {
-    MS_LOG(EXCEPTION) << "For 'RingAttentionUpdate', 'actual_seq_qlen' must be non-decreasing array starts with 0 and "
-                         "the last number is equal to T.";
-  }
+  // BaseTensorPtr actual_seq_qlen_tensor;
+  // // std::vector<int64_t> actual_seq_qlen_vector;
+  // // actual_seq_qlen_vector = RAUConvertTensorToVector("RingAttentionUpdate", "actual_seq_qlen", actual_seq_qlen);
+  // if (actual_seq_qlen.has_value()) {
+  //   actual_seq_qlen_tensor = actual_seq_qlen.value();
+  // } else if (!actual_seq_qlen.has_value() && input_layout_str == "SBH") {
+  //   ScalarPtr placeholder = std::make_shared<Int64Imm>(0);
+  //   actual_seq_qlen_tensor = ScalarToTensor(placeholder);
+  // }
+  // if (input_layout_str == "TND" && !CheckQlenList(actual_seq_qlen_vector, prev_attn_out->shape_c())) {
+  //   MS_LOG(EXCEPTION) << "For 'RingAttentionUpdate', 'actual_seq_qlen' must be non-decreasing array starts with 0 and "
+  //                        "the last number is equal to T.";
+  // }
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), prev_attn_out, prev_softmax_max,
                                 prev_softmax_sum, cur_attn_out, cur_softmax_max, cur_softmax_sum,
-                                actual_seq_qlen_tensor);
+                                actual_seq_qlen);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
     [op, prev_attn_out, prev_softmax_max, prev_softmax_sum, cur_attn_out, cur_softmax_max, cur_softmax_sum,
-     actual_seq_qlen_tensor, input_layout_str]() {
+     actual_seq_qlen, input_layout_str]() {
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
       PyBoostUtils::MallocOpInputs(device_context, prev_attn_out, prev_softmax_max, prev_softmax_sum, cur_attn_out,
-                                   cur_softmax_max, cur_softmax_sum, actual_seq_qlen_tensor);
+                                   cur_softmax_max, cur_softmax_sum, actual_seq_qlen);
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
       MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
       LAUNCH_ACLNN(aclnnRingAttentionUpdate, device_context, op->stream_id(), prev_attn_out, prev_softmax_max,
-                   prev_softmax_sum, cur_attn_out, cur_softmax_max, cur_softmax_sum, actual_seq_qlen_tensor,
+                   prev_softmax_sum, cur_attn_out, cur_softmax_max, cur_softmax_sum, actual_seq_qlen,
                    input_layout_str, outputs[0], outputs[1], outputs[2]);
       MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
     }));

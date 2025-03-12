@@ -206,7 +206,7 @@ BaseShapePtr FlashAttentionScoreGradFuncImpl::InferShape(const PrimitivePtr &pri
   output_shape_ptr_list[kFASGradOutputDkIndex] = std::make_shared<abstract::Shape>(key_shape);
   auto value_shape = input_args[kFASGradInputValueIndex]->GetShape()->GetShapeVector();
   output_shape_ptr_list[kFASGradOutputDvIndex] = std::make_shared<abstract::Shape>(value_shape);
-  ShapeVector pse_shape{0};
+  ShapeVector pse_shape{};
   if (!IsFlashAttentionScoreGradOptionalInputNotPass(input_args[kFASGradInputPseShiftIndex])) {
     pse_shape = input_args[kFASGradInputPseShiftIndex]->GetShape()->GetShapeVector();
   }

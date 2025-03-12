@@ -953,6 +953,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor,
                                         bool is_view) {
   MS_EXCEPTION_IF_NULL(tensor);
+  MS_LOG(ERROR) << "=========== Tensor shape: " << tensor->shape();
   const auto &device_sync = tensor->device_address();
   auto device_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
   MS_EXCEPTION_IF_NULL(device_address);
@@ -984,9 +985,10 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
-
+  MS_LOG(ERROR) << "=========== MallocForInput: ";
   auto tensor_size = LongToSize(tensor->data().nbytes());
   if (device_address->GetDeviceType() == device::DeviceType::kAscend) {
+    MS_LOG(ERROR) << "=========== MallocForInput: ";
     OpExecutor::DispatchLaunchTask([=]() {
       if (!device_address->SyncHostToDevice(tensor->shape(), tensor_size, tensor->data_type(), device_address->format(),
                                             tensor->data_ptr())) {
@@ -994,18 +996,22 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
       }
     });
   } else {
+    MS_LOG(ERROR) << "=========== MallocForInput: ";
     if (!device_address->SyncHostToDevice(tensor->shape(), tensor_size, tensor->data_type(), device_address->format(),
                                           tensor->data_ptr())) {
       MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
     }
   }
+  MS_LOG(ERROR) << "=========== MallocForInput: ";
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
                                         const std::vector<tensor::BaseTensorPtr> &tensors, bool is_view) {
+  MS_LOG(ERROR) << "=========== MallocForInput: ";
   for (const auto &tensor : tensors) {
     MallocForInput(device_context, tensor, is_view);
   }
+  MS_LOG(ERROR) << "=========== MallocForInput: ";
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
