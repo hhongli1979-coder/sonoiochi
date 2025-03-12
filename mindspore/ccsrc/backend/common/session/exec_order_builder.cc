@@ -21,6 +21,7 @@
 #include "ir/core_ops_primitive.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 
 namespace mindspore::session {
 const size_t kDefaultContainerSize = 5000;
@@ -50,7 +51,7 @@ bool NeedOptimize(const AnfNodePtr &node, const std::string &optimized_comm_grou
 }
 
 std::string GetExecOrderAlgo(KernelGraph *graph) {
-  std::string ret = graph->jit_setting().exec_order;
+  std::string ret = graph->backend_jit_config().exec_order;
   if (ret.empty()) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);

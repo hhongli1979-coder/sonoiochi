@@ -221,15 +221,17 @@ Debugging and Tuning
     :nosignatures:
     :template: classtemplate.rst
 
-    mindspore.Profiler
+    mindspore.profiler.profile
+    mindspore.profiler._ExperimentalConfig
     mindspore.profiler.mstx
     mindspore.profiler.DynamicProfilerMonitor
     mindspore.profiler.schedule
-    mindspore.profiler.tensor_board_trace_handler
+    mindspore.profiler.tensorboard_trace_handler
     mindspore.SummaryCollector
     mindspore.SummaryLandscape
     mindspore.SummaryRecord
-    mindspore.set_dump 
+    mindspore.set_dump
+    mindspore.Profiler
 
 Log
 ^^^^

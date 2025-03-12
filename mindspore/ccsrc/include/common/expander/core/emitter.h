@@ -34,7 +34,6 @@
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "infer/shape_calc.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace expander {
@@ -63,12 +62,12 @@ class COMMON_EXPORT Emitter {
   }
   virtual NodePtr TupleGetItem(const NodePtr &input, const NodePtr &i) { return Emit(kTupleGetItemOpName, {input, i}); }
   NodePtr Len(const NodePtr &input) { return Emit(kSequenceLenOpName, {input}); }
-  NodePtr ScalarAdd(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarAdd, {lhs, rhs}); }
-  NodePtr ScalarSub(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarSub, {lhs, rhs}); }
-  NodePtr ScalarMul(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarMul, {lhs, rhs}); }
-  NodePtr ScalarDiv(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarDiv, {lhs, rhs}); }
-  NodePtr ScalarFloorDiv(const NodePtr &lhs, const NodePtr &rhs) { return Emit(ops::kNameScalarFloorDiv, {lhs, rhs}); }
-  NodePtr ScalarNeg(const NodePtr &node) { return Emit(ops::kNameScalarUsub, {node}); }
+  NodePtr ScalarAdd(const NodePtr &lhs, const NodePtr &rhs);
+  NodePtr ScalarSub(const NodePtr &lhs, const NodePtr &rhs);
+  NodePtr ScalarMul(const NodePtr &lhs, const NodePtr &rhs);
+  NodePtr ScalarDiv(const NodePtr &lhs, const NodePtr &rhs);
+  NodePtr ScalarFloorDiv(const NodePtr &lhs, const NodePtr &rhs);
+  NodePtr ScalarNeg(const NodePtr &node);
   virtual NodePtr Cast(const NodePtr &node, const TypePtr &type);
   NodePtr Cast(const NodePtr &node, TypeId type_id) { return Cast(node, TypeIdToType(type_id)); }
 
@@ -96,6 +95,7 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr Mul(const NodePtr &lhs, const NodePtr &rhs) {
     return UnifyDtypeAndEmit(mindspore::kMulOpName, lhs, rhs);
   }
+  virtual NodePtr Muls(const NodePtr &input, const NodePtr &other) { return Emit("Muls", {input, other}); }
   virtual NodePtr Div(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kDivOpName, lhs, rhs); }
   NodePtr RealDiv(const NodePtr &lhs, const NodePtr &rhs) {
     return UnifyDtypeAndEmit(mindspore::kRealDivOpName, lhs, rhs);
@@ -595,9 +595,9 @@ class COMMON_EXPORT Emitter {
                             const NodePtr &padding, const NodePtr &stride) {
     return Emit("Im2ColExt", {input, kernel_size, dilation, padding, stride});
   }
-  virtual NodePtr IndexAddExt(const NodePtr &input, const NodePtr &index, const NodePtr &source, const NodePtr &axis,
+  virtual NodePtr IndexAddExt(const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &source,
                               const NodePtr &alpha) {
-    return Emit("IndexAddExt", {input, index, source, axis, alpha});
+    return Emit("IndexAddExt", {input, dim, index, source, alpha});
   }
   virtual NodePtr IndexSelect(const NodePtr &input, const NodePtr &dim, const NodePtr &index) {
     return Emit("IndexSelect", {input, dim, index});

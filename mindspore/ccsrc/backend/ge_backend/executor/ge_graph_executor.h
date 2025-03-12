@@ -22,12 +22,13 @@
 #include <map>
 #include <set>
 #include <unordered_set>
-#include "runtime/hardware/device_context.h"
 #include "utils/ms_context.h"
 #include "backend/ge_backend/graph_ir/types.h"
 #include "backend/ge_backend/executor/ge_device_res_manager.h"
 #include "backend/ge_backend/executor/ge_summary.h"
 #include "backend/ge_backend/executor/ge_memory_manager.h"
+#include "include/backend/kernel_graph.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore {
 namespace backend {
@@ -88,6 +89,7 @@ class BACKEND_EXPORT GeGraphExecutor : public device::GraphExecutor {
  public:
   ~GeGraphExecutor() override = default;
   void Initialize() override;
+  void InitializeGe();
   void Finalize() override;
   void OptimizeBeforeCompileGraph(const KernelGraphPtr &graph);
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
@@ -124,8 +126,6 @@ class BACKEND_EXPORT GeGraphExecutor : public device::GraphExecutor {
   device::DeviceAddressPtr CreateDeviceAddress(const kernel::KernelTensorPtr &kernel_tensor,
                                                bool is_need_alloc_mem) const;
   void AllocInputMemory(const device::DeviceAddressPtr &input_address) const;
-
-  void RunCheckpointGraph(const KernelGraphPtr &graph) override;
 
   std::unordered_set<std::string> GetInferParameterNames() override;
 

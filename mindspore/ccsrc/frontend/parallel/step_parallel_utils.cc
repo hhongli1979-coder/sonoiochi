@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2024 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -59,7 +59,19 @@
 #include "utils/symbolic.h"
 #include "utils/trace_base.h"
 #include "symbolic_shape/int_symbol.h"
-#include "runtime/runtime_conf/runtime_conf.h"
+#include "include/common/runtime_conf/runtime_conf.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 
 namespace mindspore {
 namespace parallel {
@@ -547,14 +559,23 @@ void RedistributionNextNodeInMakeTuple(
     }
     MS_LOG(DEBUG) << "use_cnode name: " << common::AnfAlgo::GetCNodeName(use_cnode) << " ,node_pos: " << node_pos;
     auto real_node = GetRealKernelNode(use_cnode->input(node_pos), -1, nullptr);
-    if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple)) {
+    if (IsPrimitiveCNode(real_node.first, prim::kPrimMakeTuple) &&
+        std::find_if(next_nodes->begin(), next_nodes->end(), [&](const auto n_pair) {
+          return n_pair.first.first == real_node.first && n_pair.first.second == (*make_tuple_index) + 1 &&
+                 n_pair.second == modified_get_item_idx;
+        }) == next_nodes->end()) {
       next_nodes->push_back(
         std::make_pair(std::make_pair(real_node.first, (*make_tuple_index) + 1), modified_get_item_idx));
       *make_tuple_index = -1;
       return;
     }
   }
-  next_nodes->push_back(std::make_pair(node_pair, modified_get_item_idx));
+  if (std::find_if(next_nodes->begin(), next_nodes->end(), [&](const auto n_pair) {
+        return n_pair.first.first == node_pair.first && n_pair.first.second == node_pair.second &&
+               n_pair.second == modified_get_item_idx;
+      }) == next_nodes->end()) {
+    next_nodes->push_back(std::make_pair(node_pair, modified_get_item_idx));
+  }
 }
 
 void SetAnfNode(const AnfNodePtr &param,
@@ -594,7 +615,11 @@ void FindFuncGraphNextNode(const CNodePtr &use_cnode, const std::pair<AnfNodePtr
   auto fg_parameters = fg->parameters();
   auto param = fg_parameters[IntToSize(node_pair.second - 1)];
   MS_EXCEPTION_IF_NULL(param);
-  if (param->has_user_data<OperatorInfo>()) {
+  if (param->has_user_data<OperatorInfo>() &&
+      std::find_if(next_nodes->begin(), next_nodes->end(), [&](const auto n_pair) {
+        return n_pair.first.first == node_pair.first && n_pair.first.second == node_pair.second &&
+               n_pair.second == RemovePlaceholderIdx(get_item_index);
+      }) == next_nodes->end()) {
     next_nodes->push_back(std::make_pair(node_pair, RemovePlaceholderIdx(get_item_index)));
     return;
   }
@@ -1246,36 +1271,38 @@ bool IsSplittableOperator(const std::string &op_name) {
   // clang-format off
   static const std::set<std::string> splittable_op =
     {MATMUL, TRANSPOSE, GELU, FAST_GELU, TANH, SOFTMAX, SUB, MUL, DIV, RESHAPE, GREATER, LOG_SOFTMAX, ACTIVATION, PRELU,
-     BATCH_MATMUL_EXT, MATMUL_EXT, LAYER_NORM_V3, FLOORDIV, L2_NORMALIZE, ADD, MAXPOOL,
+     BATCH_MATMUL_EXT, MATMUL_EXT, LAYER_NORM_V3, FLOORDIV, L2_NORMALIZE, ADD, MAX, MAXDIM, MAXPOOL, OUTER,
      AVGPOOL, MAXPOOLV2, INDEX_INFO, VIRTUAL_DATA_SET, RELU, ONEHOT, DROPOUT_DO_MASK,
-     REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, CONV2D, FUSE_BATCH_NORM, POOLING, STACK_EXT,
+     REDUCE_MAX, REDUCE_MIN, ARGMAXWITHVALUE, ARGMINWITHVALUE, REDUCE_SUM, SUM_EXT,
+     CONV2D, FUSE_BATCH_NORM, POOLING, STACK_EXT, LEAKYRELU_EXT, SOFTPLUS_EXT,
      MAX_POOL_WITH_ARGMAX, SIMPLE_MEAN, FLATTEN, BATCH_NORM, LAYER_NORM, BIAS_ADD, ASSIGN_SUB, COS, ACOS, EXP, STACK,
      LOG, REDUCE_MEAN, REAL_DIV, SIGMOID, POW, MAXIMUM, MINIMUM, EQUAL, NOT_EQUAL, LOGICALNOT, GATHERV2, SQRT, CONCAT,
      STRIDEDSLICE, GET_NEXT, CAST, NEG, SQUARE, BATCH_MATMUL, EXPAND_DIMS, SQUEEZE, SPARSE_GATHERV2, TILE, DROPOUT,
      SOFTMAX_CROSS_ENTROPY_WITH_LOGITS, SIGMOID_CROSS_ENTROPY_WITH_LOGITS, SPARSE_SOFTMAX_CROSS_ENTROPY_WITH_LOGITS,
      EMBEDDING_LOOKUP, FUSE_BATCH_NORM_EX, SPLIT, BROADCAST_TO, ABS, ACOSH, ASIN, ASINH, ATAN, ATANH, CEIL, COSH,
      EXPM1, LOG1P, SIN, SINH, TAN, RSQRT, INV, RECIPROCAL, ROUND, FLOOR, SIGN, ERF, ERFC, ZEROSLIKE, ONESLIKE,
-     BESSELI0E, BESSELI1E, FLOORMOD, ASSIGN, ASSIGN_ADD, ATAN2, DIVNONAN, LOGICALAND, LOGICALOR, ELU, RELU6,
-     SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
+     BESSELI0E, BESSELI1E, FLOORMOD, ASSIGN, ASSIGN_ADD, ATAN2, DIVNONAN, LOGICALAND, LOGICALOR, ELU, ELU_EXT,
+     RELU6, SOFTPLUS, SOFTSIGN, GREATEREQUAL, LESSEQUAL, LESS, APPROXIMATEEQUAL, MOD, UNIQUE, UNSORTED_SEGMENT_SUM,
      UNSORTED_SEGMENT_MIN, REPEAT_ELEMENTS, TENSOR_DOT, RANGE, UNIFORM_CANDIDATE_SAMPLER, SLICE, SLICE_EXT, SELECT,
      GATHERD, UNSORTED_SEGMENT_MAX, GATHER_ND, TOPK, SCATTER_UPDATE, SCATTER_ND_UPDATE, SCATTER_ND_ADD, SCATTER_ND_SUB,
      TENSOR_SCATTER_UPDATE, TENSOR_SCATTER_ADD, TENSOR_SCATTER_SUB, TENSOR_SCATTER_MAX, TENSOR_SCATTER_MIN, WKV,
-     TENSOR_SCATTER_MUL, TENSOR_SCATTER_DIV, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE, SORT, PAD_V3,
+     TENSOR_SCATTER_MUL, TENSOR_SCATTER_DIV, VIRTUAL_OUTPUT, CONV2D_BACK_PROP_INPUT, CONV2D_TRANSPOSE, SORT, SORT_EXT,
      MATMUL_DDS, DSD_MATMUL, UNIFORMREAL, STANDARD_NORMAL, RESIZE_BILINEAR_V2, RESIZE_NEAREST_NEIGHBOR, FAST_GELU, IOU,
      BOUNDING_BOX_ENCODE, UNSORTED_SEGMENT_PROD, SQUARE_SUM_ALL, UNIQUE_CONSECUTIVE, SILU, INDEX_SELECT, CLAMP_SCALAR,
      RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE, ROI_ALIGN, REDUCE_PROD, REDUCE_ANY, REDUCE_ALL, ARGMAX, ARGMIN, ARGMINV2,
      RESIZE_NEAREST_NEIGHBOR, CUM_SUM, FAST_GELU, IOU, BOUNDING_BOX_ENCODE, RANDOM_CHOICE_WITH_MASK, CROP_AND_RESIZE,
      ROI_ALIGN, IS_FINITE, RINT, HSHRINK, HSIGMOID, MISH, SELU, SOFT_SHRINK, XLOGY, XDIVY, CUM_PROD, BITWISE_AND,
-     BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, INPLACE_UPDATE,
+     BITWISE_OR, BITWISE_XOR, MUL_NO_NAN, TRUNCATE_DIV, TRUNCATE_MOD, INPLACE_ADD, INPLACE_SUB, INPLACE_UPDATE, PAD_V3,
      L2_LOSS, LERP, ADDN, CDIST, SQUARED_DIFFERENCE, ERFINV, MASKED_FILL, SPLITV, GAMMA, KLDIV_LOSS, LIN_SPACE,
      CHECK_VALID, INVERT, SCATTER_ADD, SCATTER_DIV, SCATTER_MUL, SCATTER_MAX, SCATTER_MIN, SCATTER_SUB, UNIQUE_WITH_PAD,
      POPULATION_COUNT, IDENTITY, BESSELI0, BESSELI1, BESSELJ0, BESSELJ1, CUM_MAX, CUM_MIN, HYPOT, IGAMMA, IGAMMAC,
      LEFT_SHIFT, RIGHT_SHIFT, NEXT_AFTER, ZETA, REVERSEV2, LGAMMA, TRUNC, BETAINC, GCD, CHOLESKY, CONV3D, MAXPOOL_3D,
      AVGPOOL_3D, FILLV2, FAKE_QUANT_PER_LAYER, FAKE_QUANT_PER_CHANNEL, MIN_MAX_UPDATE_PER_LAYER, ASCEND_QUANTV2,
      MIN_MAX_UPDATE_PER_CHANNEL, FFN, FLASH_ATTENTION_SCORE, ASCEND_QUANT, ASCEND_DEQUANT, GRID_SAMPLER_2D, ANTI_QUANT,
-     CONVOLUTION, LIN_SPACE_EXT, ONEHOTEXT, FFTSHIFT, IFFTSHIFT, FFT, IFFT, FFT2, IFFT2, FFTN, IFFTN,
+     CONVOLUTION, LIN_SPACE_EXT, ONEHOTEXT, FFTSHIFT, IFFTSHIFT, FFT, IFFT, FFT2, IFFT2, FFTN, IFFTN, CUM_SUM_EXT,
      RFFT, IRFFT, RFFT2, IRFFT2, RFFTN, IRFFTN, HFFT, IHFFT, HFFT2, IHFFT2, HFFTN, IHFFTN, DCT, IDCT, DCTN, IDCTN,
-     SOLVE_TRIANGULAR, TRACEV2, LSTSQV2, GENERATEEODMASKV2};
+     NANTONUM, ZEROS, ISCLOSE, POLAR, REMAINDER_TENSOR_TENSOR, REMAINDER_TENSOR_SCALAR, REMAINDER_SCALAR_TENSOR,
+     SOLVE_TRIANGULAR, TRACEV2, LSTSQV2, GENERATEEODMASKV2, MEANEXT, REPEAT_INTERLEAVE_INT, REPEAT_INTERLEAVE_TENSOR};
   // clang-format on
 
   auto iter = splittable_op.find(op_name);
@@ -1361,6 +1388,11 @@ OperatorInfoPtr OperatorInstanceByName(const std::string &name, const PrimitiveA
   }
   std::string origin_name = op_info->name();
   op_info->set_name(origin_name + std::to_string(TOTAL_OPS));
+  if (origin_name.find("VirtualDataset") != std::string::npos) {
+    op_info->set_topo_index(TOTAL_OPS_MAX);
+  } else {
+    op_info->set_topo_index(TOTAL_OPS);
+  }
   MS_LOG(INFO) << "Successfully created operator " << origin_name;
   ++TOTAL_OPS;
   return op_info;
@@ -1452,7 +1484,13 @@ std::pair<std::vector<NewShapes>, std::vector<Symbols>> ExtractNewShapeAndSymbol
     Shapes input_shapes;
     Symbols input_symbols;
     AnfNodePtr input = all_inputs[i];
-    MS_LOG(DEBUG) << "The " << i << "th input shape of " << node->DebugString() << " is " << input->Shape()->ToString();
+    if (input->Shape() == nullptr) {
+      MS_LOG(DEBUG) << "The " << i << "th input shape of " << node->DebugString() << " is null";
+      continue;
+    } else {
+      MS_LOG(DEBUG) << "The " << i << "th input shape of " << node->DebugString() << " is "
+                    << input->Shape()->ToString();
+    }
     if (HasAbstractMonad(input)) {
       continue;
     }
@@ -2170,26 +2208,50 @@ ShapeVector ToFullShape(const ShapeVector &input_shape, size_t index) {
     return input_shape;
   }
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
-  if (ParallelContext::GetInstance()->dataset_strategy().empty()) {
-    auto shape_value = input_shape;
-    if (!parallel::ParallelContext::GetInstance()->full_batch()) {
-      auto comm_info = parallel::GetCommInfo();
-      auto world_rank_size = comm_info.device_num / ParallelContext::GetInstance()->pipeline_stage_split_num();
-      if (shape_value[0] > 0) {
-        shape_value[0] = shape_value[0] * SizeToLong(world_rank_size);  // only for static shape
+  auto has_devmat = !ParallelContext::GetInstance()->dataset_strategy_devmat().empty();
+  auto has_tensor_map = !ParallelContext::GetInstance()->dataset_strategy_tensormap().empty();
+  std::vector<int64_t> dataset_strategy_item;
+  if (has_devmat && has_tensor_map) {
+    MS_LOG(INFO) << "Use layout dataset strategy, device matrix is " << has_devmat << ", tensor map is "
+                 << has_tensor_map;
+    // (2, 2, 2)
+    auto corresponding_devmat = ParallelContext::GetInstance()->dataset_strategy_devmat().at(index);
+    // ((2), (1), (0))
+    auto corresponding_tensormap = ParallelContext::GetInstance()->dataset_strategy_tensormap().at(index);
+    for (const auto &tensormap : corresponding_tensormap) {
+      int64_t stra = 1;
+      for (const auto &value : tensormap) {
+        if (value != -1) {
+          auto dev_mat_idx = corresponding_devmat.size() - value - 1;
+          stra *= corresponding_devmat.at(dev_mat_idx);
+        }
       }
+      dataset_strategy_item.push_back(stra);
     }
-    return shape_value;
+    MS_LOG(INFO) << "The dataset strategy is " << dataset_strategy_item;
+  } else {
+    if (ParallelContext::GetInstance()->dataset_strategy().empty()) {
+      auto shape_value = input_shape;
+      if (!parallel::ParallelContext::GetInstance()->full_batch()) {
+        auto comm_info = parallel::GetCommInfo();
+        auto world_rank_size = comm_info.device_num / ParallelContext::GetInstance()->pipeline_stage_split_num();
+        if (shape_value[0] > 0) {
+          shape_value[0] = shape_value[0] * SizeToLong(world_rank_size);  // only for static shape
+        }
+      }
+      return shape_value;
+    }
+    auto dataset_strategy = ParallelContext::GetInstance()->dataset_strategy();
+    if (index >= dataset_strategy.size()) {
+      MS_LOG(EXCEPTION) << "The input shapes size is not equal to dataset strategy size " << dataset_strategy.size();
+    }
+    dataset_strategy_item = dataset_strategy[index];
+    if (input_shape.size() != dataset_strategy_item.size()) {
+      MS_LOG(EXCEPTION) << "The input_shapes[" << index << "]'s size" << input_shape.size()
+                        << " is not equal to dataset_strategy[" << index << "]'s size " << dataset_strategy_item.size();
+    }
   }
-  auto dataset_strategy = ParallelContext::GetInstance()->dataset_strategy();
-  if (index >= dataset_strategy.size()) {
-    MS_LOG(EXCEPTION) << "The input shapes size is not equal to dataset strategy size " << dataset_strategy.size();
-  }
-  auto dataset_strategy_item = dataset_strategy[index];
-  if (input_shape.size() != dataset_strategy_item.size()) {
-    MS_LOG(EXCEPTION) << "The input_shapes[" << index << "]'s size" << input_shape.size()
-                      << " is not equal to dataset_strategy[" << index << "]'s size " << dataset_strategy_item.size();
-  }
+
   ShapeVector shape_value;
   for (size_t i = 0; i < dataset_strategy_item.size(); ++i) {
     if (input_shape[i] > 0) {
@@ -3625,6 +3687,30 @@ static FuncGraphPtr PynativeParallelGraph(const FuncGraphPtr &root, const std::v
   return real_graph;
 }
 
+Shapes ConvertDatasetLayoutToStrategy() {
+  Shapes dataset_strategy;
+  auto all_tensor_map = ParallelContext::GetInstance()->dataset_strategy_tensormap();
+  auto all_dev_mat = ParallelContext::GetInstance()->dataset_strategy_devmat();
+  for (size_t i = 0; i < all_tensor_map.size(); ++i) {
+    Shape local_stra;
+    auto cur_tensor_map = all_tensor_map.at(i);
+    auto cur_dev_mat = all_dev_mat.at(i);
+    for (size_t j = 0; j < cur_tensor_map.size(); ++j) {
+      size_t shard_size = 1;
+      for (size_t k = 0; k < cur_tensor_map.at(j).size(); ++k) {
+        auto val = cur_tensor_map.at(j).at(k);
+        if (val != -1) {
+          auto real_idx = cur_dev_mat.size() - val - 1;
+          shard_size *= cur_dev_mat.at(real_idx);
+        }
+      }
+      local_stra.push_back(shard_size);
+    }
+    dataset_strategy.push_back(local_stra);
+  }
+  return dataset_strategy;
+}
+
 void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
   auto real_graph = PynativeParallelGraph(root, all_nodes);
   auto out_pair = GetRealKernelNode(real_graph->output(), -1, nullptr, false);
@@ -3689,6 +3775,14 @@ int64_t LongAdd(int64_t base, int64_t shift) {
     }
   }
   return result;
+}
+
+bool IsCommunicateNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  static const PrimitiveSet comm_op_type = {prim::kPrimAllReduce, prim::kPrimReduceScatter, prim::kPrimAllGather,
+                                            prim::kPrimBroadcast, prim::kPrimAlltoAll,      prim::kPrimAlltoAllV,
+                                            prim::kPrimSend,      prim::kPrimReceive};
+  return IsOneOfPrimitiveCNode(node, comm_op_type);
 }
 }  // namespace parallel
 }  // namespace mindspore

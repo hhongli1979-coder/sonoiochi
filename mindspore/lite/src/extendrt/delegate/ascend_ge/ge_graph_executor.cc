@@ -24,8 +24,8 @@
 #include "include/api/context.h"
 #include "include/api/status.h"
 #include "backend/ge_backend/graph_ir/utils.h"
-#include "include/backend/device_type.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "common/device_type.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "src/common/common.h"
 #include "src/common/file_utils.h"
 #include "cxx_api/acl_utils.h"
@@ -56,6 +56,8 @@
 #include "mindspore/lite/tools/optimizer/graph/attr_to_args_pass.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include <nlohmann/json.hpp>
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 
 namespace mindspore {
 namespace {

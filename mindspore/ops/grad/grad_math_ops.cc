@@ -15,12 +15,15 @@
  */
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include <cmath>
 
 #include "frontend/expander/bprop/bprop_irbuilder.h"
-#include "frontend/expander/bprop/common_utils.h"
+#include "grad/grad_utils.h"
 #include "include/common/expander/core/node.h"
 #include "include/common/utils/utils.h"
 #include "ir/functor.h"
@@ -29,8 +32,38 @@
 #include "ops_utils/op_utils.h"
 #include "abstract/dshape.h"
 #include "utils/ms_context.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
 
 namespace mindspore::expander::bprop {
+namespace {
+double PowFetchScalarValue(const ValuePtr &value_ptr, const std::string &arg_name, const std::string &op_name) {
+  using value_func = std::function<double(const ValuePtr &value_ptr)>;
+  const std::unordered_map<TypeId, value_func> func_map{{kNumberTypeBool,
+                                                         [](const ValuePtr &value_ptr) -> double {
+                                                           auto value_opt = mindspore::GetScalarValue<bool>(value_ptr);
+                                                           return static_cast<double>(value_opt.value());
+                                                         }},
+                                                        {kNumberTypeInt64,
+                                                         [](const ValuePtr &value_ptr) -> double {
+                                                           auto value_opt =
+                                                             mindspore::GetScalarValue<int64_t>(value_ptr);
+                                                           return static_cast<double>(value_opt.value());
+                                                         }},
+                                                        {kNumberTypeFloat32, [](const ValuePtr &value_ptr) -> double {
+                                                           auto fp32imm_ptr = value_ptr->cast<FP32ImmPtr>();
+                                                           MS_EXCEPTION_IF_NULL(fp32imm_ptr);
+                                                           return ops::GetDoubleValueFromScalar(fp32imm_ptr);
+                                                         }}};
+
+  auto type_id = value_ptr->type()->type_id();
+  auto it = func_map.find(type_id);
+  if (it == func_map.end()) {
+    MS_LOG_EXCEPTION << "For " << op_name << ", got an invalid '" << arg_name << "' type: " << TypeIdToString(type_id);
+  }
+  return it->second(value_ptr);
+}
+}  // namespace
 NodePtrList AddnGradFunc(BpropBuilder *ib) {
   auto dout = ib->GetInput(kIndex2);
   auto x_abs = ib->GetInput(kIndex0)->abstract();
@@ -186,6 +219,26 @@ NodePtrList CumMaxMinGrad(BpropBuilder *ib) {
   auto dout0 = ib->TupleGetItem(dout, kIndex0);
   auto zero_cum = ib->Emit("ZerosLikeExt", {x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(x)))});
   return {ib->Emit("ScatterAddExt", {zero_cum, axis, indices, dout0}), ib->OutZeros(axis)};
+}
+
+NodePtrList IndexAddGrad(BpropBuilder *ib) {
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto source = ib->GetInput(kIndex3);
+  auto alpha = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  if (source->need_compute_grad_out()) {
+    NodePtr dsource;
+    if (ib->GetShape(source).size() > 0) {
+      dsource = ib->Emit("ExpandAs", {ib->Emit("IndexSelect", {dout, dim, index}), source});
+    } else {
+      ShapeVector axis{0};
+      dsource = ib->Emit("IndexSelect", {dout, dim, ib->Squeeze(index, MakeValue(axis))});
+    }
+    dsource = MaybeMultiply(ib, ib->GetDtype(source), dsource, alpha, "alpha");
+    return {dout, ib->OutZeros(dim), ib->OutZeros(index), dsource, ib->OutZeros(alpha)};
+  }
+  return {dout, ib->OutZeros(dim), ib->OutZeros(index), ib->OutZeros(source), ib->OutZeros(alpha)};
 }
 
 ShapeArray MatrixDeterminantShapeFunc(const ShapeArray &inputs) {
@@ -2012,67 +2065,72 @@ REG_BPROP_BUILDER("Pow").SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("PowScalarTensor").SetBody(BODYFUNC(ib) {
-  auto input_x = ib->GetInput(kIndex0);
+  auto input = ib->GetInput(kIndex0);
   auto exponent = ib->GetInput(kIndex1);
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
 
-  auto input_x_ptr = input_x->BuildValue();
-  auto type_id = input_x_ptr->type()->type_id();
-  double input_value;
-
-  if (type_id == kNumberTypeBool) {
-    auto input_opt = mindspore::GetScalarValue<bool>(input_x_ptr);
-    input_value = static_cast<double>(input_opt.value());
-  } else if (type_id == kNumberTypeInt64) {
-    auto input_opt = mindspore::GetScalarValue<int64_t>(input_x_ptr);
-    input_value = static_cast<double>(input_opt.value());
-  } else if (type_id == kNumberTypeFloat32) {
-    auto input_opt = mindspore::GetScalarValue<float>(input_x_ptr);
-    input_value = static_cast<double>(input_opt.value());
+  NodePtr dexponent{nullptr};
+  auto input_ptr = input->BuildValue();
+  if (input_ptr->isa<ValueAny>()) {
+    auto double_input = ib->Emit("ScalarCast", {input, ib->Value(static_cast<int64_t>(kNumberTypeFloat64))});
+    auto log_input = ib->Emit("ScalarLog", {double_input});
+    auto grad_lambda = ib->Muls(out, log_input);
+    auto cond = ib->Equal(double_input, ib->Value<double>(0));
+    auto true_branch = [&](Emitter *e) -> NodePtrList {
+      auto exp_positive = e->GreaterEqual(exponent, e->Tensor(0, exponent->dtype()));
+      auto zero_tensor = e->Emit("ZerosLikeExt", {exponent, e->EmitValue(kNone)});
+      return {e->Select(exp_positive, zero_tensor, grad_lambda)};
+    };
+    auto false_branch = [&](Emitter *e) -> NodePtrList { return {grad_lambda}; };
+    dexponent = ib->Conditional(cond, true_branch, false_branch);
   } else {
-    MS_LOG_EXCEPTION << "For PowScalarTensor, got an invalid 'input' type: " << TypeIdToString(type_id);
+    double input_value = PowFetchScalarValue(input_ptr, "input", "PowScalarTensor");
+    auto grad_lambda = ib->Muls(out, ib->Value<double>(std::log(input_value)));
+    if (fabs(input_value) < 1e-15) {
+      auto exp_positive = ib->GreaterEqual(exponent, ib->Tensor(0, ib->GetDtype(exponent)));
+      auto zero_tensor = ib->Emit("ZerosLikeExt", {exponent, ib->EmitValue(kNone)});
+      dexponent = ib->Select(exp_positive, zero_tensor, grad_lambda);
+    } else {
+      dexponent = grad_lambda;
+    }
   }
-
-  auto log_input = log(input_value);
-  auto dexponent = ib->Mul(out, ib->Tensor(log_input, ib->GetDtype(out)));
-  if (fabs(input_value) < 1e-15) {
-    auto exp_positive = ib->GreaterEqual(exponent, ib->Tensor(0, ib->GetDtype(exponent)));
-    auto zero_tensor = ib->Emit("ZerosLikeExt", {exponent, ib->Value(static_cast<int64_t>(ib->GetDtypeId(exponent)))});
-    dexponent = ib->Select(exp_positive, zero_tensor, dexponent);
-  }
-
   dexponent = ib->Mul(dout, dexponent);
-  return {ib->OutZeros(input_x), dexponent};
+
+  return {ib->OutZeros(input), dexponent};
 });
 
 REG_BPROP_BUILDER("PowTensorScalar").FreeUselessValues_O({}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto exponent = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
+
+  NodePtr grad_input{nullptr};
   auto exponent_ptr = exponent->BuildValue();
-  auto type_id = exponent_ptr->type()->type_id();
-  double exp_value;
-  if (type_id == kNumberTypeBool) {
-    auto exp_opt = mindspore::GetScalarValue<bool>(exponent_ptr);
-    exp_value = static_cast<double>(exp_opt.value());
-  } else if (type_id == kNumberTypeInt64) {
-    auto exp_opt = mindspore::GetScalarValue<int64_t>(exponent_ptr);
-    exp_value = static_cast<double>(exp_opt.value());
-  } else if (type_id == kNumberTypeFloat32) {
-    auto exp_opt = mindspore::GetScalarValue<float>(exponent_ptr);
-    exp_value = static_cast<double>(exp_opt.value());
+  if (exponent_ptr->isa<ValueAny>()) {
+    auto double_exponent = ib->Emit("ScalarCast", {exponent, ib->Value(static_cast<int64_t>(kNumberTypeFloat64))});
+    auto cond = ib->Equal(double_exponent, ib->Value<double>(0));
+    auto true_branch = [&](Emitter *e) -> NodePtrList {
+      auto grad_input = e->Emit("ZerosLikeExt", {input_x, e->EmitValue(kNone)});
+      return {grad_input};
+    };
+    auto false_branch = [&](Emitter *e) -> NodePtrList {
+      // grad_input = grad * (exp * input.pow(exp - 1))
+      auto y = e->Emit("PowTensorScalar", {input_x, e->Emit("ScalarSub", {double_exponent, ib->Value<double>(1)})});
+      auto grad_input = e->Mul(dout, e->Muls(y, exponent));
+      return {grad_input};
+    };
+    grad_input = ib->Conditional(cond, true_branch, false_branch);
   } else {
-    MS_LOG_EXCEPTION << "For PowTensorScalar, got an invalid 'exponent' type: " << TypeIdToString(type_id);
+    double exp_value = PowFetchScalarValue(exponent_ptr, "exponent", "PowTensorScalar");
+    if (fabs(exp_value) < 1e-15) {
+      grad_input = ib->Emit("ZerosLikeExt", {input_x, ib->EmitValue(kNone)});
+    } else {
+      auto y = ib->Emit("PowTensorScalar", {input_x, ib->Value<double>(exp_value - 1)});
+      grad_input = ib->Mul(dout, ib->Muls(y, ib->Value<double>(exp_value)));
+    }
   }
 
-  if (fabs(exp_value) < 1e-15) {
-    auto zero_tensor = ib->Emit("ZerosLikeExt", {input_x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(input_x)))});
-    return {zero_tensor, ib->OutZeros(exponent)};
-  }
-
-  auto grad_input = ib->Mul(
-    dout, ib->Emit("Muls", {ib->Emit("PowTensorScalar", {input_x, ib->Value<float>(exp_value - 1)}), exponent}));
   return {grad_input, ib->OutZeros(exponent)};
 });
 
@@ -2668,6 +2726,8 @@ REG_BPROP_BUILDER("Xdivy").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
 
 REG_BPROP_BUILDER("FloorDiv").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 
+REG_BPROP_BUILDER("FloorDivScalar").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
+
 REG_BPROP_BUILDER("InplaceFloorDivide").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("InplaceFloorDivides").SetUnusedInputs({i0, i1, i2, i3}).SetBody(ReturnZeros);
@@ -2828,12 +2888,28 @@ REG_BPROP_BUILDER("RsqrtGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("Reciprocal").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  return {-dout * (out * out)};
+  auto dtype = ib->GetDtypeId(out);
+  bool is_complex = (dtype == kNumberTypeComplex64 || dtype == kNumberTypeComplex128);
+  return {is_complex ? -dout * ib->Conj(out * out) : -dout * (out * out)};
 });
 
 REG_BPROP_BUILDER("Log").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
+  auto x_dtype_id = ib->GetDtypeId(x);
+  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'Log', gradient not support for complex type currently.";
+  }
+  return {ib->Div(dout, x)};
+});
+
+REG_BPROP_BUILDER("InplaceLog").CloneInplaceInput().SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_dtype_id = ib->GetDtypeId(x);
+  if (x_dtype_id == kNumberTypeComplex64 || x_dtype_id == kNumberTypeComplex128) {
+    MS_EXCEPTION(TypeError) << "For 'InplaceLog', gradient not support for complex type currently.";
+  }
   return {ib->Div(dout, x)};
 });
 
@@ -3075,13 +3151,12 @@ REG_BPROP_BUILDER("TraceExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
 });
 
 REG_BPROP_BUILDER("Erfinv").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto out_type = ib->GetDtype(dout);
-  auto sqrt = ib->Sqrt(ib->Tensor(pi, out_type));
-  auto root_pi_over_two = ib->RealDiv(sqrt, ib->Tensor(2, ib->GetDtype(sqrt)));
-  auto out_square = ib->Square(out);
-  auto dx = ib->Mul((ib->Mul(dout, root_pi_over_two)), (ib->Exp(out_square)));
+  auto x_type = ib->GetDtype(x);
+  auto pow = ib->Exp(ib->PowTensorScalar(out, ib->Value(2)));
+  auto dx = ib->Mul(ib->Mul(ib->Tensor(sqrt(pi) / 2, x_type), pow), dout);
   return {dx};
 });
 
@@ -3767,7 +3842,62 @@ REG_BPROP_BUILDER("AddV2").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
 
 REG_BPROP_BUILDER("Addcdiv").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcdiv"); });
 
+REG_BPROP_BUILDER("AddcdivExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto tensor1 = ib->GetInput(kIndex1);
+  auto tensor2 = ib->GetInput(kIndex2);
+  auto value = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+
+  auto shape = ib->GetShape(tensor2);
+  auto dtype = ib->GetDtype(tensor2)->type_id();
+  auto bc_dinput = dout;
+
+  if (input->need_compute_grad_out()) {
+    bc_dinput = BinopGradCommon(ib, out, input, dout, bc_dinput)[1];
+  } else {
+    bc_dinput = ib->OutZeros(input);
+  }
+  auto bc_dtensor1 =
+    tensor1->need_compute_grad_out()
+      ? BinopGradCommon(
+          ib, out, tensor1, dout,
+          ib->Mul(dout, ib->Div(ib->FillScalar(ib->Value(shape), value, ib->Value((int64_t)dtype)), tensor2)))[1]
+      : ib->OutZeros(tensor1);
+  auto bc_dtensor2 =
+    tensor2->need_compute_grad_out()
+      ? BinopGradCommon(
+          ib, out, tensor2, dout,
+          ib->Neg(ib->Div(ib->Mul(dout, ib->Emit("Muls", {tensor1, value})), ib->Mul(tensor2, tensor2))))[1]
+      : ib->OutZeros(tensor2);
+  return {bc_dinput, bc_dtensor1, bc_dtensor2, ib->OutZeros(value)};
+});
+
 REG_BPROP_BUILDER("Addcmul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) { return BpropAddcCommon(ib, "Addcmul"); });
+
+REG_BPROP_BUILDER("AddcmulExt").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
+  auto input_data = ib->GetInput(kIndex0);
+  auto x = ib->GetInput(kIndex1);
+  auto y = ib->GetInput(kIndex2);
+  auto value = ib->GetInput(kIndex3);
+  auto inner_out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+  auto dinput_data = dout;
+  auto dout_typeptr = ib->GetDtype(dout);
+  if (input_data->need_compute_grad_out()) {
+    dinput_data = BinopGradCommon(ib, inner_out, input_data, dout, dinput_data)[kIndex1];
+  } else {
+    dinput_data = ib->OutZeros(input_data);
+  }
+  auto dx = x->need_compute_grad_out()
+              ? BinopGradCommon(ib, inner_out, x, dout, ib->Mul(dout, ib->Emit("Muls", {y, value})))[kIndex1]
+              : ib->OutZeros(x);
+  auto dy = y->need_compute_grad_out()
+              ? BinopGradCommon(ib, inner_out, y, dout, ib->Mul(dout, ib->Emit("Muls", {x, value})))[kIndex1]
+              : ib->OutZeros(y);
+  return {dinput_data, dx, dy, ib->OutZeros(value)};
+});
 
 REG_BPROP_BUILDER("LpNorm").SetBody(BODYFUNC(ib) {
   auto p = GetValue<int64_t>(ib->GetAttr("p"));
@@ -4316,22 +4446,9 @@ REG_BPROP_BUILDER("Addmm").SetUnusedInputs({i5}).SetBody(BODYFUNC(ib) {
   return {input_grad, mat1_grad, mat2_grad, ib->OutZeros(beta), ib->OutZeros(alpha)};
 });
 
-REG_BPROP_BUILDER("InplaceIndexAddExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) {
-  auto dim = ib->GetInput(kIndex1);
-  auto index = ib->GetInput(kIndex2);
-  auto source = ib->GetInput(kIndex3);
-  auto alpha = ib->GetInput(kIndex4);
-  auto dout = ib->GetInput(kIndex6);
-  NodePtr dsource;
-  if (ib->GetShape(source).size() > 0) {
-    dsource = ib->Emit("ExpandAs", {ib->Emit("IndexSelect", {dout, dim, index}), source});
-  } else {
-    ShapeVector axis{0};
-    dsource = ib->Emit("IndexSelect", {dout, dim, ib->Squeeze(index, MakeValue(axis))});
-  }
-  dsource = MaybeMultiply(ib, ib->GetDtype(source), dsource, alpha, "alpha");
-  return {dout, ib->OutZeros(dim), ib->OutZeros(index), dsource, ib->OutZeros(alpha)};
-});
+REG_BPROP_BUILDER("IndexAddExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) { return IndexAddGrad(ib); });
+
+REG_BPROP_BUILDER("InplaceIndexAddExt").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) { return IndexAddGrad(ib); });
 
 REG_BPROP_BUILDER("InplaceAddmm").SetUnusedInputs({i0, i3, i5}).SetBody(BODYFUNC(ib) {
   auto mat1 = ib->GetInput(kIndex1);

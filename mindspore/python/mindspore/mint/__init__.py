@@ -156,7 +156,7 @@ from mindspore.ops.functional import tile
 # 51
 
 # 52
-
+from mindspore.ops.functional_overload import addcdiv
 # 53
 
 # 54
@@ -308,6 +308,8 @@ from mindspore.ops.function.math_func import arccos_ext as arccos
 from mindspore.ops.function.math_func import acosh_ext as acosh
 from mindspore.ops.function.math_func import arccosh_ext as arccosh
 # 172
+from mindspore.ops.function.math_func import addcmul_ext as addcmul
+
 from mindspore.ops.function.math_func import asin_ext as asin
 from mindspore.ops.function.math_func import arcsin_ext as arcsin
 # 173
@@ -415,7 +417,8 @@ from mindspore.ops.function.math_func import frac_ext as frac
 
 # 538
 from mindspore.ops.function.math_func import histc_ext as histc
-
+# 549
+from mindspore.ops.functional_overload import kthvalue
 # 552
 from mindspore.ops.auto_generate import log10_ext as log10
 
@@ -465,11 +468,17 @@ from mindspore.ops.functional_overload import sub
 # 739
 from mindspore.ops.function.array_func import hstack
 
+# 826
+from mindspore.ops.functional_overload import floor_divide
+
 # 887
 from mindspore.ops.auto_generate import log2_ext as log2
 
 # 889
 from mindspore.ops.function.math_func import isnan_ext as isnan
+
+# 916
+from mindspore.ops.auto_generate import index_add_ext as index_add
 
 # 1007
 from mindspore.ops.auto_generate import t_ext as t
@@ -488,8 +497,8 @@ def any(input, dim=None, keepdim=False):
     Args:
         input (Tensor): The input tensor.
         dim (Union[int, tuple(int), list(int), Tensor], optional): The dimensions to reduce. If ``None`` ,
-                all dimensions are reduced.
-        keepdim (bool, optional): Whether the output tensor has dim retained or not..
+                all dimensions are reduced. Default ``None`` .
+        keepdim (bool, optional): Whether the output tensor has dim retained or not. Default ``False`` .
 
     Returns:
         Tensor
@@ -554,8 +563,8 @@ def all(input, dim=None, keepdim=False):
     Args:
         input (Tensor): The input tensor.
         dim (Union[int, tuple(int), list(int), Tensor]): The dimensions to reduce. If ``None`` ,
-                all dimensions are reduced.
-        keepdim (bool, optional): Whether the output tensor has dim retained or not.
+                all dimensions are reduced. Default ``None`` .
+        keepdim (bool, optional): Whether the output tensor has dim retained or not. Default ``False`` .
 
     Returns:
         Tensor
@@ -1736,7 +1745,7 @@ __all__ = [
     # 51
     'permute',
     # 52
-
+    'addcdiv',
     # 53
 
     # 54
@@ -2006,6 +2015,9 @@ __all__ = [
     # 538
     'histc',
 
+    # 549
+    'kthvalue',
+
     # 552
     'log10',
 
@@ -2052,6 +2064,9 @@ __all__ = [
     # 739
     'hstack',
 
+    # 826
+    'floor_divide',
+
     # 887
     'log2',
 
@@ -2079,6 +2094,9 @@ __all__ = [
     # 899
 
     # 900
+
+    # 916
+    'index_add',
 
     # 1007
     't',

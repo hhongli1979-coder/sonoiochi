@@ -26,8 +26,8 @@
 #include <utility>
 #include "pybind11/pybind11.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "pipeline/jit/pi/auto_grad/function_node.h"
 #include "pipeline/jit/pi/external.h"
+#include "pipeline/jit/pi/graph_build/parameter_manager.h"
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
 #include "pipeline/jit/pi/graph_capture/graph_analyzer.h"
 #include "pipeline/jit/pi/graph_compiler/abstract_type_deducer.h"
@@ -41,20 +41,19 @@
 #include "pipeline/jit/pi/graph_guard/strategy.h"
 #include "pipeline/jit/pi/graph_guard/shape_ctx.h"
 #include "pipeline/jit/pi/capture_context.h"
-#include "pipeline/pynative/pynative_utils.h"
-#include "runtime/pynative/op_executor.h"
+#include "pipeline/jit/ps/pipeline_jit.h"
+#include "runtime/pipeline/pipeline.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/pi/graph_capture/code_generator.h"
 #include "utils/convert_utils_base.h"
 #include "pipeline/jit/pi/eval_frame_hook.h"
 #include "include/common/utils/tensor_py.h"
+#include "include/common/pynative/grad_state.h"
 
 namespace mindspore {
 namespace pijit {
 
 void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard);
-void AddGuardForParam(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
-void AddGuardForGlobals(const PyFrameWrapper &f, OptGuardPtr guard, bool detach);
 static void AddGradFlagForParam(const OptGuardPtr &guard, bool detach);
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode);
 
@@ -75,7 +74,7 @@ class RunEnvironment {
     task_sink_ = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
 
     auto jit_level = jcr->conf()->getJitLevel();
-    auto grad_flag = pynative::PyNativeExecutor::GetInstance()->grad_flag();
+    auto grad_flag = pynative::GradState::Get().grad_flag();
     auto run_mode = jit_level == "O2" && !grad_flag ? kGraphMode : kPynativeMode;
     auto task_sink = jit_level == "O2" && !grad_flag;
     ms_context->set_param(MS_CTX_EXECUTION_MODE, run_mode);
@@ -327,16 +326,10 @@ int Traceback::FindMaxNameLength(const std::list<Element> &tbs) const {
 static void GuardForFrame(const PyFrameWrapper &f, const OptCodePtr &oc, const GraphJitConfig &conf) {
   const char *code_name = f.GetCode().Name();
   AddConfigToGuard(conf, oc->GetGuard());
-  AddGuardForParam(f, oc->GetGuard(), conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
+  // parameter guard is delay to graph parameter build
   AddGradFlagForParam(oc->GetGuard(), conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
-  if (conf.GetBoolConfig(GraphJitConfig::kPrintGuard)) {
-    GRAPH_JIT_LOG_F("Guard on %s by %s!\n", code_name, oc->GetGuard()->GetDescript().c_str());
-    return;
-  }
-  if (IS_OUTPUT_ON(mindspore::kDebug)) {
-    // It tooks too much time in Guard's GetDescript function when trace depth is too large.
-    MS_LOG(DEBUG) << "Guard on " << code_name << " by " << oc->GetGuard()->GetDescript() << "!" << std::endl;
-  }
+  // It tooks too much time in Guard's GetDescript function when trace depth is too large.
+  MS_LOG(DEBUG) << "Guard on " << code_name << " by " << oc->GetGuard()->GetDescript() << "!" << std::endl;
 }
 
 static void ValidateCompiledResults(const JitCompileResults *c) {
@@ -399,10 +392,11 @@ static bool TryLoopBodyReCapture(JitCompileResults *jcr, const GraphBuilderPtr &
 
 static auto HandleBreakAtLoop(JitCompileResults *jcr, const GraphBuilderPtr &g) {
   // one stage need adapter
-  if (g->GetGraph()->IsBreakAtLoopAfterUnrolling()) {
+  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kLoopUnrolling) && g->GetGraph()->IsBreakAtLoop()) {
     if (jcr->conf()->GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
       GRAPH_JIT_LOG_F("===> graph break after loop unrolling\n%s\n", g->GetGraph()->ToString(1).c_str());
     }
+    MS_LOG(INFO) << "Top graph is graph break at loop after unrolling. Disable loop unrolling and re-capture graph";
     // reset guard
     jcr->code()->SetGuard(std::make_shared<OptGuard>());
     AddConfigToGuard(*jcr->conf(), jcr->code()->GetGuard());
@@ -427,6 +421,7 @@ static auto HandleUnsupportedSyntax(JitCompileResults *jcr, const GraphBuilderPt
     break_op == WITH_CLEANUP_START || break_op == WITH_CLEANUP_FINISH || break_op == END_FINALLY || break_op == RERAISE;
   if (g->StackSize() > 0 || unsupported) {
     // something happened in with syntax
+    MS_LOG(DEBUG) << "Break at unsupported syntax";
     jcr->code()->SetGuard(std::make_shared<OptGuard>());
     AddConfigToGuard(*jcr->conf(), jcr->code()->GetGuard());
     jcr->conf()->SetBool<GraphJitConfig::kSkipException>(Py_True);
@@ -471,6 +466,7 @@ static void GraphCapture(JitCompileResults *jcr) {
     if (jcr->conf()->GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
       GRAPH_JIT_LOG_F("===> graph break after loop unrolling\n%s\n", g->GetGraph()->ToString(1).c_str());
     }
+    MS_LOG(INFO) << "Cannot capture graph, mark it as NEVER_COMPILE: " << ToString(jcr->origin_frame().GetCode());
     jcr->set_stat(JitCompileResults::NEVER_COMPILE);
     return;
   }
@@ -494,6 +490,7 @@ static void GraphCapture(JitCompileResults *jcr) {
   }
 
   if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+    PY_PRINTF("*** Dump ByteCode After CodeGen on [%A] ***", new_code.ptr());
     Utils::DisFuncObject(new_code.ptr());
     GRAPH_JIT_LOG_F("\n\n");
   }
@@ -522,105 +519,12 @@ void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
   guard->UpdateConfig(bool_cfg, int_cfg);
 }
 
-void AddGuardForParam(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
-#if IS_PYTHON_3_11_PLUS
-  MS_LOG(ERROR) << "not implement in python3.11";
-#else
-  auto jcr = GetJitCompileResults(wrapper.GetCode().ptr());
-  auto lh = [&guard, &detach, &jcr](PyObject *value, int fast_index) {
-    RootTracePtr ptr = std::make_shared<RootTrace>(value, mindspore::pijit::TraceType::Param, fast_index);
-    // The GDeduce Guard by default generates an EqualGuard for Scalar types; for the loop encapsulation scenario,
-    // change it to a TypeGuard.
-    if (fast_index == 0 && jcr->is_for_loop_body_wrapper() && CheckScalar(value)) {
-      guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GType, false);
-    } else if (value != nullptr && PyList_Check(value)) {
-      guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GEqual, true);
-    } else {
-      guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
-    }
-    if (detach) {
-      ptr->Detach();
-    }
-  };
-  auto ch = [&wrapper, &guard, &detach](PyObject *cell_or_local, int fast_index) {
-    bool is_cell = PyCell_Check(cell_or_local);
-    auto value = is_cell ? PyCell_GET(cell_or_local) : cell_or_local;
-    auto type = is_cell ? TraceType::Deref : TraceType::Param;
-#if IS_PYTHON_3_11_PLUS
-    int guard_retrieve_index = fast_index;
-    MS_LOG(ERROR) << "not implement in python3.11, retrieve deref index is error";
-#else
-    int guard_retrieve_index = fast_index - wrapper.GetCode().LocalSize();
-#endif
-    RootTracePtr ptr = std::make_shared<RootTrace>(value, type, guard_retrieve_index);
-    guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
-    if (detach) {
-      ptr->Detach();
-    }
-  };
-  wrapper.ForEachFastLocal(lh, ch, ch);
-#endif
-}
-
-void AddGuardForGlobals(const PyFrameWrapper &wrapper, OptGuardPtr guard, bool detach) {
-#if IS_PYTHON_3_11_PLUS
-  MS_LOG(ERROR) << "not implement in python3.11";
-#else
-  EvalFrameObject *f = wrapper.frame();
-  PyCodeObject *co = wrapper.GetCode().ptr();
-  const _Py_CODEUNIT *bytecodes = _PyCode_CODE(co);
-  int size = static_cast<size_t>(_PyCode_NBYTES(co)) / sizeof(_Py_CODEUNIT);
-  unsigned int exarg = 0;
-  for (int bci = 0; bci < size; ++bci) {
-    int opcode = _Py_OPCODE(bytecodes[bci]);
-    int oparg = (exarg << 8) | _Py_OPARG(bytecodes[bci]);
-    exarg = static_cast<unsigned>((opcode == EXTENDED_ARG) ? oparg : 0);
-    if (opcode != LOAD_GLOBAL) {
-      continue;
-    }
-    PyObject *k = PyTuple_GET_ITEM(co->co_names, oparg);
-    PyObject *v = PyDict_GetItem(f->f_globals, k);
-    std::string key = PyUnicode_AsUTF8(k);
-    if (v == nullptr) {
-      PyErr_Clear();
-      continue;
-    }
-
-    TracePtr ptr = std::make_shared<RootTrace>(v, TraceType::Global, -1, key);
-
-    AObject::Type t = AObject::GetPyType(v);
-    GuardLevel level = GuardLevel::GType;
-    if (t == AObject::kTypeCell || t == AObject::kTypePrimitive || t == AObject::kTypeMSDType) {
-      level = GuardLevel::GDeduce;
-    } else if (t == AObject::kTypeFunction) {
-      ptr = std::make_shared<OpTrace>(PyFunction_GET_CODE(v), LOAD_ATTR, -1, std::vector<TracePtr>({ptr}), "__code__");
-      level = GuardLevel::GId;
-    } else if (t == AObject::kTypeTuple || t == AObject::kTypeList || t == AObject::kTypeDict) {
-      /**
-       * graph treat tuple, list, dict as constant variable.
-       * add container guard and check it, check contains Tensor
-       */
-      continue;
-    }
-
-    guard->GuardOn(ptr, level, false);
-    if (detach) {
-      ptr->Detach();
-    }
-  }
-#endif
-}
-
 static void AddGradFlagForParam(const OptGuardPtr &guard, bool detach) {
-  bool grad_flag = pynative::PyNativeExecutor::GetInstance()->RequiresGrad();
+  bool grad_flag = pynative::GradState::Get().RequiresGrad();
   CustomizedTracePtr ptr = std::make_shared<CustomizedTrace>(
     grad_flag ? Py_True : Py_False,
     [](PTraceContext context) -> PyObject * {
-      static pynative::PyNativeExecutor *pynative_exec = nullptr;
-      if (pynative_exec == nullptr) {
-        pynative_exec = pynative::PyNativeExecutor::GetInstance().get();
-      }
-      PyObject *ret = pynative_exec->RequiresGrad() ? Py_True : Py_False;
+      PyObject *ret = pynative::GradState::Get().RequiresGrad() ? Py_True : Py_False;
       Py_INCREF(ret);
       return ret;
     },
@@ -645,8 +549,9 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     return false;
   }
   ShapeContext sc(c->origin_frame().frame(), c->input_signature().ptr());
-  MS_LOG(DEBUG) << "---start compile " << py::str(reinterpret_cast<PyObject *>(code)) << "---";
+  MS_LOG(INFO) << "Start compile " << ToString(frame.GetCode());
 
+  ParameterManager::ScopedCleaner param_auto_cleaner;
   // new guard code
   c->set_code(c->codehub()->AddOptTarget(OptOption::CreateOptionByPoint(c)));
   AddConfigToGuard(*c->conf(), c->code()->GetGuard());
@@ -664,6 +569,8 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
                                 c->conf()->getIntConfig(GraphJitConfig::kLimitGraphCount), enable_dynamicshape,
                                 c->code());
     if (enable_dynamicshape) {
+      // this is dynamic symbolic tensor shape. if shape guard failed, use dynamic shape recompile
+      // move this to graph builder ...
       backup = c->code()->GetGuard()->ApplyDynamicShape(frame.frame());
 #if !IS_PYTHON_3_11_PLUS
       PyFrame_FastToLocals(frame.frame());
@@ -673,12 +580,14 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     GraphCapture(c);
 
     if (enable_dynamicshape) {
+      // move this to graph builder ...
       c->code()->GetGuard()->RevertDynamicShape(frame.frame(), backup);
 #if !IS_PYTHON_3_11_PLUS
       PyFrame_FastToLocals(frame.frame());
 #endif
     }
-    AddGuardForGlobals(frame, c->code()->GetGuard(), c->conf()->GetBoolConfig(GraphJitConfig::kGuardDetachObject));
+    // global guard is generated while graph build
+    c->code()->guard_status() = nullptr;
     aobject_resource.Release();
   }
   sc.ApplySignature();
@@ -855,6 +764,15 @@ static bool CheckGuard(JitCompileResults *c, const PyFrameWrapper &f) {
   return c->code() != nullptr;
 }
 
+static void InitCompileConfig() {
+  static bool initialized = false;
+  if (!initialized) {
+    MS_LOG(INFO) << "Init compile config";
+    CompileConfigManager::GetInstance().CollectCompileConfig();
+    initialized = true;
+  }
+}
+
 static bool JitCompileWithTry(PyThreadState *tstate, JitCompileResults *c) {
   TimeRecorder time_recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
 
@@ -862,6 +780,7 @@ static bool JitCompileWithTry(PyThreadState *tstate, JitCompileResults *c) {
   JitSyntaxLevelScope jit_syntax_level_scope;
   StaticAnalysisExceptionCleaner exception_cleaner;
   CaptureContext::DisableScope compiler_disable_scope;
+  InitCompileConfig();
 
   if (!c->conf()->GetBoolConfig(GraphJitConfig::kCompileWithTry)) {
     return JitCompile(tstate, c);
@@ -986,6 +905,7 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, EvalFram
       MS_LOG(EXCEPTION) << "shouldn't reach here";
       break;
   }
+  MS_LOG(INFO) << "Fall back to python execute: " << ToString(PyFrameWrapper(frame).GetCode());
   c->set_origin_frame(nullptr);
   PyObject *res = _PyEval_EvalFrameDefault(tstate, frame, 0);
   return py::reinterpret_steal<py::object>(res);
@@ -1003,7 +923,7 @@ PyObject *CallCodeHook(PyThreadState *tstate, EvalFrameObject *f, JitCompileResu
   return res.inc_ref().ptr();
 }
 
-py::list CollectGradientArguments(PyCodeObject *co, PyObject **fast_locals) {
+py::list CollectGradientArguments(PyCodeObject *co, PyObject *const *fast_locals) {
   py::list arguments;
   bool has_va;
   bool has_kw_va;
@@ -1028,45 +948,6 @@ py::list CollectGradientArguments(PyCodeObject *co, PyObject **fast_locals) {
   }
 
   return arguments;
-}
-
-void AutoGrad(EvalFrameObject *frame, PyObject *ret) {
-  // improve performance for infer
-  if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kInferOnly)) {
-    return;
-  }
-  PyFrameWrapper f(frame);
-  auto co_wrapper = f.GetCode();
-  // must have a return value and prim must have argument
-  if (ret == nullptr || co_wrapper.FastLocalSize() <= 0) {
-    return;
-  }
-  PyCodeObject *co = co_wrapper.ptr();
-  const char *co_name = PyUnicode_AsUTF8(co->co_name);
-  // the call function of primitive
-  if (std::string(co_name) != "__call__") {
-    return;
-  }
-  // only record primitive now
-  PyObject **f_localsplus = f.FastLocal();
-  if (f_localsplus[0] == nullptr) {
-    return;
-  }
-  if (!py::isinstance<Primitive>(f_localsplus[0]) && !py::isinstance<PrimitivePy>(f_localsplus[0]) &&
-      !py::isinstance<PrimitivePyAdapter>(f_localsplus[0])) {
-    return;
-  }
-  // gradient info check
-  if (!grad::FunctionNode::HasAttrReqGrad(ret) && !py::isinstance<py::tuple>(ret)) {
-    return;
-  }
-  MS_EXCEPTION_IF_CHECK_FAIL(co->co_kwonlyargcount == 0, "Must not have kw only args.");
-  auto inputs = CollectGradientArguments(co, f_localsplus);
-  if (!std::any_of(inputs.begin(), inputs.end(),
-                   [](const auto &input) { return grad::FunctionNode::IsRequiresGradient(input); })) {
-    return;
-  }
-  grad::FunctionNode::RecordPrimitive(py::cast<py::object>(f_localsplus[0]), py::cast<py::object>(ret), inputs);
 }
 
 PyObject *EvalFrame(PY_FRAME_EVAL_FUNCTION_SIGNATURE) {
@@ -1218,25 +1099,48 @@ py::object get_code_extra(const py::object &func) {
   return result;
 }
 
-size_t FunctionId(const py::object &callable) {
-  // filter special cpp function
-  auto py_cfunction_filter = [](PyObject *op) -> void * {
-    // pybind11::cpp_function::dispatcher;
-    static PyCFunction pybind_dispatcher = PyCFunction_GET_FUNCTION(py::cpp_function([]() {}).ptr());
-    PyCFunction result = PyCFunction_GET_FUNCTION(op);
-    return result == pybind_dispatcher ? op : reinterpret_cast<void *>(result);
-  };
-  PyObject *op = callable.ptr();
-  if (PyMethod_Check(op)) {
-    op = PyMethod_GET_FUNCTION(op);
+// op must be PyCFunctionObject
+static void *GetCFunctionId(PyObject *op) {
+  void *result = reinterpret_cast<void *>(PyCFunction_GET_FUNCTION(op));
+  PyObject *self = PyCFunction_GET_SELF(op);
+  if (self == nullptr || !PyCapsule_CheckExact(self)) {
+    return result;
   }
-  if (PyInstanceMethod_Check(op)) {
-    op = PyInstanceMethod_GET_FUNCTION(op);
+  PyObject *m = (reinterpret_cast<PyCFunctionObject *>(op))->m_module;
+  constexpr std::string_view ms_name("mindspore");
+  if (m == nullptr || !PyUnicode_Check(m) ||
+      ms_name.compare(0, ms_name.size(), PyUnicode_AsUTF8(m), 0, ms_name.size()) != 0) {
+    MS_LOG(DEBUG) << "got capsule method which is not mindspore defined: " << py::str(op) << " addr: " << op
+                  << " func_ptr: " << result << " module is: " << (m ? std::string(py::str(m)) : "<NULL>")
+                  << " capsule name: " << (PyCapsule_GetName(self) ? PyCapsule_GetName(self) : "<NULL>");
+    return result;
+  }
+  const char *doc = (reinterpret_cast<PyCFunctionObject *>(op))->m_ml->ml_doc;
+  const char *end = strchr(doc, '\n');
+  MS_LOG(DEBUG) << "got mindspore defined capsule method: " << py::str(op) << " addr: " << op << " func_ptr: " << result
+                << " module is: " << PyUnicode_AsUTF8(m)
+                << " capsule name: " << (PyCapsule_GetName(self) ? PyCapsule_GetName(self) : "<NULL>")
+                << " first line doc is: " << (end ? std::string(doc, end) : "<NULL>");
+
+  // pybind signature regex `function_name(args...) -> return\n`
+  if (!end || !std::regex_match(doc, end, std::regex("^\\w+\\(.*\\) *->[\\( ]*\\w+.*"))) {
+    // cpython use `function_name(args...)\n--\n\n` as `builtin_func.__text_signature__`
+    MS_LOG(DEBUG) << "mindspore function without signature";  // maybe not pybind11 defined
+  }
+  return op;
+}
+
+size_t FunctionId(const py::object &callable) {
+  PyObject *op = callable.ptr();
+  // limit max reference depth
+  for (int limit = 10; limit && (PyMethod_Check(op) || PyInstanceMethod_Check(op)); --limit) {
+    op = PyMethod_Check(op) ? PyMethod_GET_FUNCTION(op) : op;
+    op = PyInstanceMethod_Check(op) ? PyInstanceMethod_GET_FUNCTION(op) : op;
   }
   void *result = op;
   if (PyCFunction_Check(op)) {
     // types.BuiltinFunctionType = type(len) same as types.BuiltinMethodType = type(list().append)
-    result = py_cfunction_filter(op);
+    result = GetCFunctionId(op);
   } else if (Py_IS_TYPE(op, &PyMethodDescr_Type)) {
     // types.MethodDescriptorType = type(list.append)
     PyCFunction func = reinterpret_cast<PyMethodDescrObject *>(op)->d_method->ml_meth;

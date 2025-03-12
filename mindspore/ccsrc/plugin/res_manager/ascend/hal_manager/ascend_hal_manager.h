@@ -20,11 +20,12 @@
 #include <map>
 #include <set>
 #include "acl/acl_rt.h"
+#include "plugin/res_manager/ascend/visible.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-class AscendHalManager {
+class ASCEND_RES_MANAGER_EXPORT AscendHalManager {
  public:
   static AscendHalManager &GetInstance();
 
@@ -35,6 +36,9 @@ class AscendHalManager {
   uint32_t GetDeviceCount();
   void InitDevice(uint32_t device_id);
   void ResetDevice(uint32_t device_id);
+  void SetDeviceSatMode(const aclrtFloatOverflowMode &overflow_mode);
+  void SetOpWaitTimeout(uint32_t op_wait_timeout);
+  void SetOpExecuteTimeOut(uint32_t op_execute_timeout);
 
   // context
   aclrtContext CreateContext(uint32_t device_id);

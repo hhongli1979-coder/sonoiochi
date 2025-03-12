@@ -33,6 +33,13 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -710,9 +717,7 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
       MS_LOG(WARNING) << "Check the consistency of dependency files hash failed. Execute all the compilation actions.";
       return;
     }
-    if (!common::UseHostCollective()) {
-      context.set_init_compile_cache(true);
-    }
+    context.set_init_compile_cache(true);
     compile_cache_manager_->InitCompileCacheHash(compile_cache_dep_files);
     *compile_cache_consistent = compile_cache_manager_->CanLoadCache();
     if (!*compile_cache_consistent) {

@@ -15,24 +15,8 @@
  */
 #include "runtime/device/res_manager/utils/utils.h"
 
+#include <unordered_set>
+
 namespace mindspore {
-namespace device {
-
-std::string DeviceTypeToString(const DeviceTargetType &target) {
-  switch (target) {
-    case DeviceTargetType::kAscend:
-      return "Ascend";
-    case DeviceTargetType::kCPU:
-      return "CPU";
-    case DeviceTargetType::kGPU:
-      return "GPU";
-    case DeviceTargetType::kUnknown:
-      return "Unknown";
-    default:
-      return "";
-  }
-  return "";
-}
-
-}  // namespace device
+namespace device {}  // namespace device
 }  // namespace mindspore

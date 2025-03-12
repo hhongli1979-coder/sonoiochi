@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,9 +51,9 @@ namespace py = pybind11;
 
 const char kStepParallelGraph[] = "step_parallel";
 const char kOutput[] = "output";
-const char kBuildBackenkType[] = "backend_type";
-const char kBuildBackenkOutput[] = "backend_output";
-const char kCkptOutput[] = "checkpoint_output";
+const char kBuildBackendType[] = "backend_type";
+const char kBuildBackendOutput[] = "backend_output";
+const char kNoBackend[] = "no_backend";
 const char kPynativeGraphId[] = "graph_id";
 const char kActorInfo[] = "actor_info";
 const char kCompiler[] = "Compiler";
@@ -67,6 +67,7 @@ const char kPreCConv[] = "pre_cconv";
 const char kTypeInference[] = "type_inference";
 const char kAutoMonad[] = "auto_monad";
 const char kInline[] = "inline";
+const char kAddAttr[] = "add_attr";
 const char kPreAutoParallel[] = "pre_auto_parallel";
 const char kPipelineSplit[] = "pipeline_split";
 const char kPipelineParallelScheduler[] = "pipeline_parallel_scheduler";
@@ -74,7 +75,7 @@ const char kOptimize[] = "optimize";
 const char kAutoMonadReorder[] = "auto_monad_reorder";
 const char kGetJitBpropGraph[] = "get_jit_bprop_graph";
 const char kRewriterAfterJitBprop[] = "rewriter_after_jit_bprop_graph";
-const char kEliminateSpecialOpNode[] = "eliminate_special_op_node";
+const char kOptAfterJitGrad[] = "opt_after_jit_grad";
 const char kWaitDistCommInitDone[] = "wait_dist_comm_init_done";
 const char kValidate[] = "validate";
 const char kLoadMindir[] = "load_mindir";
@@ -89,7 +90,11 @@ const char kCreateBackend[] = "create_backend";
 const char kPipelineClean[] = "pipeline_clean";
 const char kPyInterpretToExecute[] = "py_interpret_to_execute";
 const char kRewriterBeforeOptA[] = "rewriter_before_opt_a";
+const char kAddAttrWithInline[] = "add_attr_with_inline";
 const char kExpandDumpFlag[] = "expand_dump_flag";
+const char kSwitchSimplifyFlag[] = "switch_simplify";
+const char kMetaFgExpandFlag[] = "meta_fg_expand";
+const char kSetForwardCommIdForCommNodePass[] = "set_forward_comm_id_for_comm_node_pass";
 const char kJitOptA[] = "jit_opt_a";
 const char kJitOptB[] = "jit_opt_b";
 const char kPyInterpretToExecuteAfterOptA[] = "py_interpret_to_execute_after_opt_a";
@@ -108,9 +113,9 @@ const char kCseAfterRecomputation[] = "cse_after_recomputation";
 
 using BuiltInTypeMap = mindspore::HashMap<int64_t, mindspore::HashMap<std::string, Any>>;
 
-BuiltInTypeMap &GetMethodMap();
+FRONTEND_EXPORT BuiltInTypeMap &GetMethodMap();
 
-BuiltInTypeMap &GetAttrMap();
+FRONTEND_EXPORT BuiltInTypeMap &GetAttrMap();
 
 enum PiplineLevel : int {
   // Not running in jit pipeline or graph pipeline.
@@ -123,9 +128,9 @@ enum PiplineLevel : int {
 
 class Resource : public ResourceBase {
  public:
-  explicit Resource(const py::object &obj = py::none());
+  FRONTEND_EXPORT explicit Resource(const py::object &obj = py::none());
 
-  ~Resource() override;
+  FRONTEND_EXPORT ~Resource() override;
 
   abstract::AnalysisEnginePtr engine() { return engine_; }
 
@@ -170,7 +175,7 @@ class Resource : public ResourceBase {
   // Reclaim resource and clear the cache.
   // ExecutorPy::Compile() can be called multiple times, so cache
   // should be cleared.
-  void Clean();
+  FRONTEND_EXPORT void Clean();
 
   // Get the backend object. if the backend is being initialized, wait until it completes.
   compile::BackendPtr GetBackend() const;
@@ -179,7 +184,7 @@ class Resource : public ResourceBase {
 
   // Set backend asynchronously, the input function should return a Backend pointer,
   // and it will be called in a background thread.
-  void SetBackendAsync(std::function<compile::BackendPtr()> func);
+  FRONTEND_EXPORT void SetBackendAsync(std::function<compile::BackendPtr()> func);
 
   // Get the mutex for backend initializing.
   static std::mutex &GetBackendInitMutex() { return backend_init_mutex_; }

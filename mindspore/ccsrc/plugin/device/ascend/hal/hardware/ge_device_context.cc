@@ -21,6 +21,7 @@
 #include <map>
 #include <set>
 #include "backend/ge_backend/graph_ir/utils.h"
+#include "backend/ge_backend/executor/ge_graph_executor.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
 #include "include/common/debug/anf_ir_dump.h"
@@ -30,16 +31,15 @@
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_precision_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
+#include "debug/profiler/profiling.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "backend/ge_backend/pass/ge_backend_optimization.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
@@ -47,6 +47,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_compiler_symbol.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore {
 namespace device {
@@ -181,13 +182,11 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (common::AnfAlgo::IsDynamicShapeFuncGraph(func_graph)) {
-    if (context->get_param<std::string>(MS_CTX_JIT_LEVEL) == "O2" &&
-        context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
+    if (AnfAlgo::GetBackend(func_graph) == kBackendGE) {
       MS_LOG(INFO) << "set dynamic shape RunMode::kGraphMode";
       return RunMode::kGraphMode;
     }
-    MS_LOG(INFO) << "dynamic shape default RunMode::kKernelMode";
-    // Dynamic shape runs in kbk mode, not support ge graph sink mode.
+    MS_LOG(INFO) << "set dynamic shape RunMode::kKernelMode";
     auto set_ctx = [&context](bool task_sink, bool is_multi_graph_sink, bool enable_loop_sink) {
       context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, task_sink);
       context->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, is_multi_graph_sink);
@@ -210,6 +209,18 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
     MS_LOG(INFO) << "RunMode::kGraphMode, graph: " << func_graph->ToString();
     return RunMode::kGraphMode;
   }
+}
+
+void GeDeviceContext::GeInitialize() const {
+  if (ge_initialized_) {
+    return;
+  }
+  if (!UseSimulationApi()) {
+    dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->InitializeGe();
+  }
+  // should be called after ge initialize.
+  SetAclOpDebugOption();
+  ge_initialized_ = true;
 }
 
 void GeDeviceContext::Initialize() {
@@ -249,8 +260,9 @@ void GeDeviceContext::Initialize() {
     graph_executor_->Initialize();
   }
 
-  // should be called after ge initialize.
-  SetAclOpDebugOption();
+  if (ms_context->GetJitLevel() == "O2" || ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    GeInitialize();
+  }
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(true));
@@ -292,7 +304,6 @@ void GeDeviceContext::Destroy() {
   if (op_tuning_conf->EnableAoeOnline()) {
     backend::ge_backend::DestroyAoeUtil();
   }
-  FinalizeDump();
   if (graph_executor_ == nullptr) {
     return;
   }
@@ -315,30 +326,12 @@ void GeDeviceContext::Destroy() {
 }
 
 void GeDeviceContext::InitDump() const {
-  auto &dump_parser = DumpJsonParser::GetInstance();
-  dump_parser.Parse();
-  if (!dump_parser.async_dump_enabled()) {
+  if (common::AnfAlgo::IsBackendGe()) {
+    MS_LOG(INFO) << "In the ge backend, dump is initialized at the same time as the backend.";
     return;
   }
-  if (dump_parser.FileFormatIsNpy()) {
-    if (dump_parser.IsCallbackRegistered()) {
-      MS_LOG(INFO) << "DumpDataCallback already registered, no need to register again.";
-      return;
-    }
-    (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
-    dump_parser.SetCallbackRegistered();
-  }
-}
-
-void GeDeviceContext::FinalizeDump() const {
   auto &dump_parser = DumpJsonParser::GetInstance();
   dump_parser.Parse();
-  if (!dump_parser.async_dump_enabled()) {
-    return;
-  }
-  if (dump_parser.FileFormatIsNpy() && dump_parser.IsTensorDump()) {
-    mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
-  }
 }
 
 DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
@@ -401,7 +394,7 @@ void SetContextSocVersion(MsContext *ctx) {
     {"Ascend910B4", "ascend910b"},      {"Ascend910_9391", "ascend910_93"}, {"Ascend910_9392", "ascend910_93"},
     {"Ascend910_9381", "ascend910_93"}, {"Ascend910_9382", "ascend910_93"}, {"Ascend910_9372", "ascend910_93"},
     {"Ascend910_9361", "ascend910_93"}, {"Ascend310P", "ascend310p"},       {"Ascend310P3", "ascend310p"},
-    {"Ascend310B4", "ascend310b"},      {"Ascend310B1", "ascend310b"}};
+    {"Ascend310B4", "ascend310b"},      {"Ascend310B1", "ascend310b"},      {"Ascend310", "ascend310"}};
   const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     MS_LOG(ERROR) << "Get soc name failed.";

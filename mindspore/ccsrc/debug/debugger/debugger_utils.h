@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 #include "include/backend/debug/debugger/debugger.h"
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
 
@@ -31,8 +31,8 @@ using mindspore::kernel::KernelTensor;
 namespace mindspore {
 std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &output_size);
 
-vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input,
-                                 const DeviceContext *device_context);
+std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, bool is_input,
+                                      const DeviceContext *device_context);
 
 // when used in abnormal dump, the async_copy should set to false
 void LoadInputs(const CNodePtr &cnode, std::vector<device::DeviceAddress *> device_tensors, uint32_t exec_order,

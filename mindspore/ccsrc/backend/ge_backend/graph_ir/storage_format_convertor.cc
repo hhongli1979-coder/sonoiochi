@@ -28,10 +28,15 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_info.h"
 #include "plugin/res_manager/ascend/op_adapter/transform_util.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore::backend::ge_backend {
 namespace {
@@ -157,7 +162,7 @@ bool StorageFormatConvertor::SetupStorageFormat(const AnfGraphPtr &anf_graph, co
   MS_EXCEPTION_IF_NULL(anf_graph);
   MS_EXCEPTION_IF_NULL(param);
   MS_EXCEPTION_IF_NULL(desc);
-  if (device::ascend::GetFormatMode() == "1" || !IsEnableRefMode()) {
+  if (GetFormatMode() == "1") {
     MS_LOG(DEBUG) << "Enable format mode or disable ref mode, no need to set storage format";
     return true;
   }

@@ -27,9 +27,9 @@
 #include <memory>
 #include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/pipeline.h"
-#include "runtime/runtime_conf/runtime_conf.h"
-#include "plugin/device/ascend/acl_ir/op_api_exec.h"
-#include "plugin/device/ascend/acl_ir/op_api_convert.h"
+#include "include/common/runtime_conf/runtime_conf.h"
+#include "kernel/ascend/acl_ir/op_api_exec.h"
+#include "kernel/ascend/acl_ir/op_api_convert.h"
 
 using ProcessCache = mindspore::device::ascend::ProcessCache;
 using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor *, ProcessCache, size_t>;
@@ -154,7 +154,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
       DISPATCH_LAUNCH_KERNEL_NO_WS(device_context, aclnn_name, executor_handle, stream_ptr, release_function,     \
                                    update_function);                                                              \
     } else {                                                                                                      \
-      auto work_ptr = std::make_shared<MemBlock>(device_context, ws_size, stream_id);                             \
+      auto work_ptr = std::make_shared<kernel::pyboost::MemBlock>(device_context, ws_size, stream_id);            \
       DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, work_ptr->ptr_, ws_size, executor_handle, stream_ptr,    \
                              release_function, update_function);                                                  \
     }                                                                                                             \
@@ -208,7 +208,7 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     if (ws_size == 0) {                                                                                       \
       LAUNCH_KERNEL(aclnn_name, nullptr, 0, executor_handle, stream_ptr, update_function);                    \
     } else {                                                                                                  \
-      auto work_ptr = std::make_shared<MemBlock>(device_context, ws_size, real_stream_id);                    \
+      auto work_ptr = std::make_shared<kernel::pyboost::MemBlock>(device_context, ws_size, real_stream_id);   \
       LAUNCH_KERNEL(aclnn_name, work_ptr->ptr_, ws_size, executor_handle, stream_ptr, update_function);       \
     }                                                                                                         \
     if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {                                   \

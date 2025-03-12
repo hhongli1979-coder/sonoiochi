@@ -1,5 +1,5 @@
 /**
- * Copyright 2023-2024 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,48 +22,50 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
 #include "include/backend/optimizer/optimizer.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "include/common/utils/parallel_context.h"
 #include "backend/common/pass/erase_visit_attr.h"
 #include "backend/common/pass/communication_op_fusion.h"
 #include "backend/common/pass/concat_outputs_for_all_gather.h"
 #include "backend/common/pass/split_inputs_for_reduce_scatter.h"
-#include "plugin/device/ascend/optimizer/ir_fission/cdist_fission.h"
+#include "backend/common/pass/ir_fission/cdist_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/tensor_scatter_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/adam_weight_decay_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/batch_norm_grad_infer_fission.h"
 #include "plugin/device/ascend/optimizer/ir_fission/bn_split.h"
 #include "plugin/device/ascend/optimizer/ir_fission/bn_grad_split.h"
-#include "plugin/device/ascend/optimizer/ir_fission/ascend_convert_tuple_input_to_dynamic_input.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/batchnorm_to_bninfer.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/batchnormgrad_to_bninfergrad.h"
-#include "plugin/device/ascend/optimizer/mindir/add_depend_for_adamw.h"
+#include "backend/common/pass/ir_fission/ascend_convert_tuple_input_to_dynamic_input.h"
+#include "backend/common/pass/ir_fusion/batchnorm_to_bninfer.h"
+#include "backend/common/pass/ir_fusion/batchnormgrad_to_bninfergrad.h"
+#include "backend/common/pass/mindir/add_depend_for_adamw.h"
 #include "plugin/device/ascend/optimizer/mindir/ascend_mindir_op_adapter.h"
-#include "plugin/device/ascend/optimizer/mindir/renorm_split.h"
+#include "backend/common/pass/mindir/renorm_split.h"
 #include "plugin/device/ascend/optimizer/mindir/optimizer_unify_output.h"
-#include "plugin/device/ascend/optimizer/mindir/space_batch_nd_attr_update.h"
-#include "plugin/device/ascend/optimizer/mindir/bn_grad_unify_mindir.h"
+#include "backend/common/pass/mindir/space_batch_nd_attr_update.h"
+#include "backend/common/pass/mindir/bn_grad_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_v_unify_mindir.h"
-#include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
-#include "plugin/device/ascend/optimizer/mindir/reduce_axis_update.h"
-#include "plugin/device/ascend/optimizer/mindir/clip_by_norm_fission.h"
-#include "plugin/device/ascend/optimizer/mindir/dropout_unify_mindir.h"
-#include "plugin/device/ascend/optimizer/mindir/sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
-#include "plugin/device/ascend/optimizer/mindir/adam_weight_decay_unify_mindir.h"
-#include "plugin/device/ascend/optimizer/ge/lamb_fission.h"
-#include "plugin/device/ascend/optimizer/ge/adjust_print_for_ge.h"
-#include "plugin/device/ascend/optimizer/ge/add_attr_to_dump.h"
-#include "plugin/device/ascend/optimizer/ge/getnext_for_ge.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/adaptive_max_pool2d_fusion.h"
+#include "backend/common/pass/mindir/neighbor_exchange_v2_unify_mindir.h"
+#include "backend/common/pass/mindir/reduce_axis_update.h"
+#include "backend/common/pass/mindir/clip_by_norm_fission.h"
+#include "backend/common/pass/mindir/dropout_unify_mindir.h"
+#include "backend/common/pass/mindir/sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
+#include "backend/common/pass/mindir/adam_weight_decay_unify_mindir.h"
+#include "backend/common/pass/other/lamb_fission.h"
+#include "backend/common/pass/other/adjust_print_for_ge.h"
+#include "backend/common/pass/other/add_attr_to_dump.h"
+#include "backend/common/pass/other/getnext_for_ge.h"
+#include "backend/common/pass/ir_fusion/adaptive_max_pool2d_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/flash_attention_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/grouped_matmul_assignadd_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/add_layer_norm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/add_rms_norm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/rms_norm_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/add_rms_norm_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/add_cast_rms_norm_cast_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/add_cast_rms_norm_cast_fusion.h"
-#include "plugin/device/ascend/optimizer/ge/avg_pool_grad_for_ge.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/transpose_batch_matmul_transpose_fusion.h"
+#include "backend/common/pass/other/avg_pool_grad_for_ge.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/mc2_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/insert_depend_for_all_gather.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/shape_reshape_fusion.h"
@@ -74,7 +76,10 @@
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_add_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_allreduce_add_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_allreduce_add_rmsnorm_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/qbmm_allreduce_convert_bias.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_sigmoid_add_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_sigmoid_cast_add_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_elemwise_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/remove_fa_tensor_to_tuple_ops.h"
 #include "utils/phase.h"
@@ -157,6 +162,9 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<opt::FlashAttentionFusionV2>());
   pm->AddFusionPass(std::make_shared<opt::QuantBatchMatmulAllReduceFusion>());
   pm->AddFusionPass(std::make_shared<opt::MatMulAllReduceFusion>());
+#ifdef ENABLE_ATB
+  pm->AddFusionPass(std::make_shared<opt::GroupedMatmulAssignaddFusion>(), false);
+#endif
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -171,16 +179,20 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<opt::InferenceSwiGLUFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::InferenceMatmulSplitFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddRmsNormDynamicQuantFusion>(), infer_boost);
-  pm->AddFusionPass(std::make_shared<opt::ShapeReshapeFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddRmsNormQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddCastRmsNormCastQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::RmsNormQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddRmsNormFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddCastRmsNormCastFusion>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::ShapeReshapeFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::SplitConcatFusion>());
+  pm->AddFusionPass(std::make_shared<opt::MatMulSigmoidAddFusion>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::MatMulSigmoidCastAddFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::MatmulElemFusion>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::QbmmAllReduceConvertBias>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::QbmmAllReduceAddFusion>());
   pm->AddFusionPass(std::make_shared<opt::RemoveFATensorToTupleOps>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::TransposeBatchMatmulTranspose>(), infer_boost);
 #endif  // ENABLE_INTERNAL_KERNELS
 
   if (ms_context->IsKByKExecutorMode()) {

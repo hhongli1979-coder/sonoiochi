@@ -33,6 +33,11 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
 #include "include/common/utils/tensor_py.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 namespace pijit {
@@ -479,7 +484,10 @@ AObject *AbstractObjectBase::MakeFunction(const std::vector<AObject *> &args, co
   std::vector<py::object> pyarg;
   std::transform(args.begin(), args.end(), std::back_inserter(pyarg), [](AObject *i) { return i->GetPyObject(); });
   auto iter = pyarg.end() - 1;
-  PyObject *qualname = (*iter--).ptr();
+  PyObject *qualname = nullptr;
+#if !IS_PYTHON_3_11_PLUS
+  qualname = (*iter--).ptr();
+#endif
   PyObject *code = (*iter--).ptr();
   py::object f_handle = py::reinterpret_steal<py::object>(PyFunction_NewWithQualName(code, globals.ptr(), qualname));
   PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(f_handle.ptr());
@@ -548,7 +556,8 @@ py::object AbstractObjectBase::BuildOperations(const std::vector<py::object> &ar
   return py::reinterpret_steal<py::object>(res);
 }
 
-AObject *AbstractObjectBase::BuildOperations(const std::vector<AObject *> &inputs, int opcode) {
+AObject *AbstractObjectBase::BuildOperations(const std::vector<AObject *> &inputs, int opcode,
+                                             const AbstractWrapperPtr &wrapper) {
   AObject *res = nullptr;
   if (opcode == BUILD_LIST || opcode == BUILD_TUPLE) {
     auto type = opcode == BUILD_LIST ? kTypeList : kTypeTuple;
@@ -564,14 +573,8 @@ AObject *AbstractObjectBase::BuildOperations(const std::vector<AObject *> &input
     res = MakeAObject(kTypeDict, &PyDict_Type, nullptr, key_values);
   } else if (opcode == BUILD_MAP) {
     res = MakeAObject(kTypeDict, &PyDict_Type, nullptr, inputs);
-  } else if (opcode == BUILD_STRING) {
-    res = MakeAObject(kTypeString);
-  } else if (opcode == BUILD_SLICE) {
-    res = MakeAObject(kTypeSlice);
-  } else if (opcode == BUILD_SET) {
-    res = MakeAObject(kTypeSet);
   } else {
-    return MakeAObject(kTypeAnyValue);
+    return AObject::Convert(wrapper);
   }
   return res;
 }
@@ -1425,7 +1428,7 @@ AObject *AbstractDict::GetItem(AObject *k) {
     res->AddUser(this);
     return res;
   }
-  for (const auto [key, value] : key_values_) {
+  for (const auto &[key, value] : key_values_) {
     if (key == k) {
       return value;
     }
@@ -1604,8 +1607,8 @@ py::object TensorInferBinary(const AbstractBasePtr &left, const AbstractBasePtr 
   MS_EXCEPTION_IF_NULL(shape_ptr);
   auto shape = shape_ptr->cast<mindspore::abstract::ShapePtr>()->shape();
   auto dtype = dtype_ptr->type_id();
-  auto tensorpy = std::make_shared<mindspore::tensor::TensorPy>(dtype, shape);
-  return py::cast(tensorpy);
+  py::object tensorpyObject = PackTensorToPyObject(std::make_shared<mindspore::tensor::Tensor>(dtype, shape));
+  return tensorpyObject;
 }
 
 py::object AbstractTensor::Binary(int op, const py::object &l_tensor, const py::object &r_tensor) {

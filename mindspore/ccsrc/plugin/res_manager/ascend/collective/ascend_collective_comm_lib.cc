@@ -17,7 +17,7 @@
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/convert_utils_base.h"
@@ -274,7 +274,7 @@ HcclComm AscendCollectiveCommLib::GetHcomByGroup(const std::string &group_name) 
   return iter->second;
 }
 
-std::string AscendCollectiveCommLib::HcclInnerCommName(const std::string &group_name) {
+std::string AscendCollectiveCommLib::CommName(const std::string &group_name) {
   if (!common::UseHostCollective() || hccl::HcclAdapter::GetInstance().UseHcclCM()) {
     return "";
   }

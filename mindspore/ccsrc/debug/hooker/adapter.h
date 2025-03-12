@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,18 +14,21 @@
  * limitations under the License.
  */
 
+#ifndef MINDSPORE_CCSRC_DEBUG_HOOKER_ADAPTER_H_
+#define MINDSPORE_CCSRC_DEBUG_HOOKER_ADAPTER_H_
+
 #include <string>
 #include <vector>
 #include <map>
 #include <memory>
 #include "include/backend/visible.h"
-#include "include/backend/device_type.h"
-
-constexpr auto kMSHookEnable = "MS_HOOK_ENABLE";
-constexpr auto kEnable = "on";
+#include "common/device_type.h"
 
 namespace mindspore {
 namespace hooker {
+
+constexpr auto kMSHookEnable = "MS_HOOK_ENABLE";
+constexpr auto kEnable = "on";
 
 class BACKEND_EXPORT Adapter {
  public:
@@ -33,7 +36,7 @@ class BACKEND_EXPORT Adapter {
 
   virtual ~Adapter() {}
 
-  virtual void AdaptOnStepBegin(uint32_t device_id, int step_count_num, std::vector<std::string> all_kernel_names,
+  virtual void AdaptOnStepBegin(uint32_t device_id, int step_count_num, std::vector<std::string> &&all_kernel_names,
                                 bool is_kbyk) = 0;
 
   virtual void AdaptOnStepEnd() = 0;
@@ -69,3 +72,4 @@ class BACKEND_EXPORT AdapterManager {
 
 }  // namespace hooker
 }  // namespace mindspore
+#endif

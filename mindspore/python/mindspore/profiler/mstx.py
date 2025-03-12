@@ -16,6 +16,7 @@
 import mindspore
 import mindspore._c_expression as c_expression
 
+from mindspore import context
 from mindspore import log as logging
 from mindspore.runtime import Stream
 from mindspore.profiler.common.constant import DeviceTarget
@@ -45,7 +46,7 @@ class Mstx:
             >>> from mindspore import nn
             >>> import mindspore.dataset as ds
             >>> from mindspore import Profiler
-            >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, schedule, tensor_board_trace_handler
+            >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, schedule, tensorboard_trace_handler
             >>> from mindspore.profiler import mstx
             >>>
             >>> class Net(nn.Cell):
@@ -78,7 +79,7 @@ class Mstx:
             ...     ms.set_device(device_target="Ascend", device_id=0)
             ...     # Init Profiler
             ...     with Profiler(profiler_level=ProfilerLevel.LevelNone,
-            ...                   on_trace_ready=tensor_board_trace_handler,
+            ...                   on_trace_ready=tensorboard_trace_handler,
             ...                   activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
             ...                   schedule=schedule(wait=0, warmup=0, active=3, repeat=1, skip_first=0),
             ...                   mstx=True) as profiler:
@@ -87,6 +88,11 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
+        if context.get_context('device_target') != DeviceTarget.NPU.value:
+            return
+        if not Mstx.NPU_PROFILER:
+            logging.warning("Invalid npu profiler for mstx, please check.")
+            return
         if not message or not isinstance(message, str):
             logging.warning("Invalid message for mstx.mark func. Please input valid message string.")
             return
@@ -120,7 +126,7 @@ class Mstx:
             >>> from mindspore import nn
             >>> import mindspore.dataset as ds
             >>> from mindspore import Profiler
-            >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, schedule, tensor_board_trace_handler
+            >>> from mindspore.profiler import ProfilerLevel, ProfilerActivity, schedule, tensorboard_trace_handler
             >>> from mindspore.profiler import mstx
             >>>
             >>> class Net(nn.Cell):
@@ -152,7 +158,7 @@ class Mstx:
             ...     ms.set_context(mode=ms.PYNATIVE_MODE)
             ...     ms.set_device(device_target="Ascend", device_id=0)
             ...     with Profiler(profiler_level=ProfilerLevel.LevelNone,
-            ...                   on_trace_ready=tensor_board_trace_handler,
+            ...                   on_trace_ready=tensorboard_trace_handler,
             ...                   activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
             ...                   schedule=schedule(wait=0, warmup=0, active=3, repeat=1, skip_first=0),
             ...                   mstx=True) as profiler:
@@ -161,6 +167,11 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
+        if context.get_context('device_target') != DeviceTarget.NPU.value:
+            return 0
+        if not Mstx.NPU_PROFILER:
+            logging.warning("Invalid npu profiler for mstx, please check.")
+            return 0
         if not message or not isinstance(message, str):
             logging.warning("Invalid message for mstx.range_start func. Please input valid message string.")
             return 0
@@ -191,6 +202,11 @@ class Mstx:
             >>> # model.train(1, data)
             >>> # mstx.range_end(range_id)
         """
+        if context.get_context('device_target') != DeviceTarget.NPU.value:
+            return
+        if not Mstx.NPU_PROFILER:
+            logging.warning("Invalid npu profiler for mstx, please check.")
+            return
         if not isinstance(range_id, int):
             logging.warning(
                 "Invalid message for mstx.range_start func. Please input return value from mstx.range_start."

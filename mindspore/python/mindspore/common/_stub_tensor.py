@@ -18,6 +18,7 @@ import inspect
 from functools import reduce
 from mindspore.common.tensor import Tensor
 from mindspore.common.dtype import type_size_in_bytes
+import mindspore._c_expression as c_expression
 from mindspore._c_expression import TensorNode, SequenceNode, NoneTypeNode, AnyTypeNode
 from mindspore._c_expression import TensorPy as Tensor_
 from mindspore.common.api import _convert_python_data
@@ -62,11 +63,6 @@ class StubTensor:
     index_of_parent_ = _stub_member("index_of_parent_", None)
     slice_num_of_persistent_data_ = _stub_member("slice_num_of_persistent_data_", None)
     slice_shape_of_persistent_data_ = _stub_member("slice_shape_of_persistent_data_", None)
-    # auto gradient information
-    _grad = _stub_member("_grad", None)
-    _grad_fn = _stub_member("_grad_fn", None)
-    _requires_grad = _stub_member("_requires_grad", False)
-    _retain_grad = _stub_member("_retain_grad", False)
 
     def __init__(self, stub=None, tensor=None):
         self.stub = stub
@@ -211,7 +207,7 @@ def _init_stub_tensor_api():
 
 
 _init_stub_tensor_api()
-
+c_expression.addStubTensorMethods()
 
 def _convert_stub(stub):
     "convert stub to StubNode or Value"

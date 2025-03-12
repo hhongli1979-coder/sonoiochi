@@ -34,6 +34,10 @@
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "utils/ms_context.h"
+#include "ir/tensor.h"
+#include "ir/anf.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 
 namespace mindspore {
 namespace parallel {
@@ -80,7 +84,9 @@ static void GetInputNodes(const FuncGraphPtr &func_graph, std::vector<AnfNodePtr
     if (parameter->abstract()->isa<abstract::AbstractMonad>()) {
       continue;
     }
-    input_nodes->push_back(parameter);
+    if (IsValueNode<mindspore::tensor::Tensor>(parameter) || parameter->isa<Parameter>()) {
+      input_nodes->push_back(parameter);
+    }
   }
 }
 
@@ -288,6 +294,80 @@ static void CheckInputStrategy(const std::vector<std::vector<int64_t>> &input_st
   }
 }
 
+static AnfNodePtr FindCellLastNode(const FuncGraphPtr &func_graph) {
+  auto ret = func_graph->get_return();
+  auto input_ret = ret->input(1);
+  MS_EXCEPTION_IF_NULL(input_ret);
+  auto cnode_input_ret = input_ret->cast<CNodePtr>();
+  auto filter_func = [&](const CNodePtr &cnode) {
+    bool filter = IsPrimitiveCNode(cnode, prim::kPrimDepend);
+    return std::make_pair(filter, 1);
+  };
+  auto real_input = GetInputNodeWithFilter(cnode_input_ret, filter_func);
+  MS_EXCEPTION_IF_NULL(real_input);
+  auto cnode_real_input = real_input->cast<CNodePtr>();
+  if (utils::isa<CNodePtr>(cnode_real_input)) {
+    auto input0 = cnode_real_input->input(0);
+    auto input0_cnode = input0->cast<CNodePtr>();
+    if (input0_cnode != nullptr && input0_cnode->size() > 1) {
+      auto input1 = input0_cnode->input(1);
+      if (AnfAlgo::NodeValueIsFuncGraph(input1)) {
+        return nullptr;
+      }
+    }
+    return cnode_real_input;
+  }
+  return nullptr;
+}
+
+static void SetOutputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &out_strategy, const int64_t device_num) {
+  auto out_strategy_tuple = out_strategy->cast<ValueNodePtr>();
+  bool need_default_strategy = false;
+  size_t out_strategy_size = 0;
+  PreCheckStrategy(out_strategy_tuple, &need_default_strategy, &out_strategy_size);
+
+  if (out_strategy_size != 1) {
+    MS_LOG_WITH_NODE(EXCEPTION, out_strategy) << "Numbers of out strategy should be 1.";
+  }
+
+  // Get strategy in ValueTuple.
+  std::vector<ValuePtr> layout_value_vector;
+  auto &out_strategy_value = out_strategy_tuple->value();
+  if (!out_strategy_value->isa<ValueTuple>()) {
+    MS_LOG_WITH_NODE(EXCEPTION, out_strategy)
+      << "Parse out_strategy to ValueType failed. Please check out_strategy format.";
+  }
+  layout_value_vector = out_strategy_value->cast<ValueTuplePtr>()->value();
+
+  // Check strategy type, it can only be "tuple" or "layout".
+  std::string strategy_type = TUPLE;
+  if (!need_default_strategy) {
+    updateStrategyType(layout_value_vector, &strategy_type);
+  }
+
+  auto cell_last_node = FindCellLastNode(func_graph);
+  if (cell_last_node == nullptr) {
+    MS_LOG(WARNING) << "Out strategy set failed.";
+    return;
+  }
+  // Get strategy either in input_strategy (given tuple) or input_layout (given layout).
+  std::vector<std::vector<int64_t>> output_strategy;
+  std::vector<ValuePtr> output_layout;
+  if (strategy_type == TUPLE) {
+    output_strategy = GetValue<std::vector<std::vector<int64_t>>>(out_strategy_tuple->value());
+    if (!CheckDeviceNum(output_strategy, device_num)) {
+      MS_LOG_WITH_NODE(EXCEPTION, out_strategy) << "check device number failed";
+    }
+    common::AnfAlgo::SetNodeAttr(parallel::OUT_STRATEGY, out_strategy_value, cell_last_node);
+  }
+  if (strategy_type == LAYOUT) {
+    GetInputLayout(&output_layout, layout_value_vector);
+    auto current_layout = std::make_shared<ValueTuple>(std::vector<ValuePtr>(output_layout));
+    common::AnfAlgo::SetNodeAttr(parallel::OUT_LAYOUT, current_layout, cell_last_node);
+  }
+  common::AnfAlgo::SetNodeAttr(parallel::CELL_SHARD_OP, MakeValue(True), cell_last_node);
+}
+
 static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_strategy, const int64_t device_num) {
   auto in_strategy_tuple = in_strategy->cast<ValueNodePtr>();
   bool need_default_strategy = false;
@@ -472,6 +552,7 @@ static bool SetStrategyForShard(const FuncGraphPtr &root, const std::vector<AnfN
                                 const int64_t device_num) {
   constexpr size_t kShardFnIndex = 1;
   constexpr size_t kShardInStrategyIndex = 2;
+  constexpr size_t kShardOutStrategyIndex = 3;
   auto set_success = false;
   auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
   for (auto &node : all_nodes) {
@@ -482,6 +563,7 @@ static bool SetStrategyForShard(const FuncGraphPtr &root, const std::vector<AnfN
       auto cnode = node->cast<CNodePtr>();
       auto vnode = cnode->input(kShardFnIndex)->cast<ValueNodePtr>();
       auto in_strategy = cnode->input(kShardInStrategyIndex);
+      auto out_strategy = cnode->input(kShardOutStrategyIndex);
       ScopeGuard scope_guard(vnode->scope());
       auto func_graph = GetValueNode<FuncGraphPtr>(vnode);
       MS_EXCEPTION_IF_NULL(func_graph);
@@ -493,12 +575,14 @@ static bool SetStrategyForShard(const FuncGraphPtr &root, const std::vector<AnfN
                                            << "PyNative mode currently, | FuncGraph: " << func_graph->ToString();
       }
       // get input nodes
-      std::vector<AnfNodePtr> input_nodes;
-      GetInputNodes(func_graph, &input_nodes);
       if (HasNestedMetaFg(func_graph)) {
         return set_success;
       }
       SetInputLayout(func_graph, in_strategy, device_num);
+      auto output_value = out_strategy->cast<ValueNodePtr>()->value();
+      if (!output_value->isa<None>()) {
+        SetOutputLayout(func_graph, out_strategy, device_num);
+      }
       func_graph->set_flag(kSharded, true);
       set_success = true;
     }
@@ -574,5 +658,134 @@ bool Shard(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
 #endif
   return change;
 }
+
+static std::vector<std::pair<std::string, ValuePtr>> GetPrimAttrFromAddAttrNode(const AnfNodePtr &addattr_node) {
+  const size_t kAddAttrAttrPairIndex = 2;
+  std::vector<std::pair<std::string, ValuePtr>> kv_pair_vec;
+  if (!addattr_node || !addattr_node->isa<CNode>() || !IsPrimitiveCNode(addattr_node, prim::kPrimAddAttr)) {
+    return kv_pair_vec;
+  }
+  CNodePtr addattr_cnode = addattr_node->cast<CNodePtr>();
+  AnfNodePtr attr_pair_node = addattr_cnode->input(kAddAttrAttrPairIndex);
+  MS_EXCEPTION_IF_NULL(attr_pair_node);
+  ValueNodePtr attr_pair_vnode = attr_pair_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(attr_pair_vnode->value());
+  if (!attr_pair_vnode->value()->isa<ValueTuple>()) {
+    MS_LOG_WITH_NODE(EXCEPTION, addattr_node) << "Parse attr_pair to ValueTuple failed. Please check attr_pair format.";
+  }
+  std::vector<ValuePtr> attr_pair_vals = attr_pair_vnode->value()->cast<ValueTuplePtr>()->value();
+  MS_LOG(INFO) << "In HandleAddAttr, Parse attr pairs success.";
+  for (const ValuePtr &val : attr_pair_vals) {
+    if (!val->isa<ValueTuple>()) {
+      continue;
+    }
+    auto pair_value_tuple = GetValueSequence(val);
+    if (pair_value_tuple.size() != 2) {
+      MS_LOG(EXCEPTION) << "attr key-value pair length should be 2, but got: " << pair_value_tuple.size();
+    }
+    auto primitive_key_value = pair_value_tuple.at(kIndex0);
+    auto primitive_value_value = pair_value_tuple.at(kIndex1);
+    std::string prim_key = GetValue<std::string>(primitive_key_value);
+    kv_pair_vec.emplace_back(prim_key, primitive_value_value);
+    MS_LOG(INFO) << "Obtain key: " << prim_key << ", value: " << primitive_value_value->ToString();
+  }
+  return kv_pair_vec;
+}
+
+static void GetNestedAddAttrPrims(const AnfNodePtr &addattr_node,
+                                  std::vector<std::pair<std::string, ValuePtr>> *kv_pairs) {
+  if (!addattr_node || !addattr_node->isa<CNode>() || !IsPrimitiveCNode(addattr_node, prim::kPrimAddAttr)) {
+    return;
+  }
+  const size_t kAddAttrFnIndex = 1;
+  CNodePtr addattr_cnode = addattr_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(addattr_cnode);
+  AnfNodePtr fn_node = addattr_cnode->input(kAddAttrFnIndex);
+  MS_EXCEPTION_IF_NULL(fn_node);
+  ValueNodePtr fn_vnode = fn_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(fn_vnode);
+  FuncGraphPtr graph_need_inline = GetValueNode<FuncGraphPtr>(fn_vnode);
+  MS_EXCEPTION_IF_NULL(graph_need_inline);
+  MS_LOG(DEBUG) << "Find graph need inline: " << graph_need_inline->ToString();
+  // Collect prim attr from addattr_node into kv_pairs
+  auto kv_vec = GetPrimAttrFromAddAttrNode(addattr_node);
+  std::copy(kv_vec.begin(), kv_vec.end(), std::back_inserter(*kv_pairs));
+  auto addattr_iter = std::find_if(graph_need_inline->nodes().begin(), graph_need_inline->nodes().end(),
+                                   [](const AnfNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimAddAttr); });
+  if (addattr_iter != graph_need_inline->nodes().end()) {
+    GetNestedAddAttrPrims(*addattr_iter, kv_pairs);
+  }
+  return;
+}
+
+static void GetNodesToTagAttr(const AnfNodePtr &addattr_node, AnfNodePtrList *nodes_to_tag) {
+  if (!addattr_node || !addattr_node->isa<CNode>() || !IsPrimitiveCNode(addattr_node, prim::kPrimAddAttr)) {
+    return;
+  }
+  const size_t kAddAttrFnIndex = 1;
+  CNodePtr addattr_cnode = addattr_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(addattr_cnode);
+  AnfNodePtr fn_node = addattr_cnode->input(kAddAttrFnIndex);
+  MS_EXCEPTION_IF_NULL(fn_node);
+  ValueNodePtr fn_vnode = fn_node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(fn_vnode);
+  FuncGraphPtr graph_need_inline = GetValueNode<FuncGraphPtr>(fn_vnode);
+  MS_EXCEPTION_IF_NULL(graph_need_inline);
+  auto addattr_iter = std::find_if(graph_need_inline->nodes().begin(), graph_need_inline->nodes().end(),
+                                   [](const AnfNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimAddAttr); });
+  graph_need_inline->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
+  if (addattr_iter != graph_need_inline->nodes().end()) {
+    GetNodesToTagAttr(*addattr_iter, nodes_to_tag);
+  } else {
+    // collect nodes to tag
+    std::copy_if(graph_need_inline->nodes().begin(), graph_need_inline->nodes().end(),
+                 std::back_inserter(*nodes_to_tag), [](const AnfNodePtr &node) {
+                   return !IsPrimitiveCNode(node, prim::kPrimDepend) &&
+                          !IsPrimitiveCNode(node, prim::kPrimUpdateState) && !IsPrimitiveCNode(node, prim::kPrimReturn);
+                 });
+  }
+  return;
+}
+
+bool HandleAddAttr(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
+  MS_EXCEPTION_IF_NULL(root);
+  MS_LOG(INFO) << "HandleAddAttr pass start.";
+  bool change = false;
+  AnfNodePtr ret = root->get_return();
+  std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
+  for (auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimAddAttr)) {
+      continue;
+    }
+    change = true;
+    std::vector<std::pair<std::string, ValuePtr>> kv_pair_vec;
+    AnfNodePtrList nodes_to_tag;
+    (void)GetNestedAddAttrPrims(node, &kv_pair_vec);
+    (void)GetNodesToTagAttr(node, &nodes_to_tag);
+    for (AnfNodePtr &node_to_tag : nodes_to_tag) {
+      if (!node_to_tag->isa<CNode>()) {
+        continue;
+      }
+      CNodePtr cnode_to_tag = node_to_tag->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode_to_tag);
+      PrimitivePtr prim = GetCNodePrimitive(cnode_to_tag);
+      if (!prim) {
+        continue;
+      }
+      prim = prim->Clone();
+      MS_EXCEPTION_IF_NULL(prim);
+      for (const auto &p : kv_pair_vec) {
+        prim->AddAttr(p.first, p.second);
+      }
+      FuncGraphPtr fg = node->func_graph();
+      MS_EXCEPTION_IF_NULL(fg);
+      FuncGraphManagerPtr fg_mng = fg->manager();
+      MS_EXCEPTION_IF_NULL(fg_mng);
+      (void)fg_mng->SetEdge(cnode_to_tag, kIndex0, NewValueNode(prim));
+    }
+  }
+  return change;
+}
+
 }  // namespace parallel
 }  // namespace mindspore

@@ -178,8 +178,6 @@ def check_parameter_available(func):
         Wrapper. If not available, raise Error.
     """
     def wrapper(*args, **kargs):
-        if not GlobalComm.INITED:
-            raise RuntimeError("Distributed Communication has not been inited")
         group = None
         if "group" in kargs.keys():
             group = kargs.get("group")
@@ -499,6 +497,18 @@ def _destroy_group_helper(group):
         hccl.create_group(group)
     else:
         CollectiveManager.get_instance().destroy_group(group)
+
+
+@check_parameter_available
+def _get_comm_name_helper(group):
+    """
+    The Helper to get inner_comm_name.
+
+    Args:
+        group (str): The user communication group.
+
+    """
+    return CollectiveManager.get_instance().get_comm_name(group)
 
 
 def _get_group_map():

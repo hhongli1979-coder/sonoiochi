@@ -28,25 +28,27 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "abstract/abstract_value.h"
 #include "include/backend/kernel_graph.h"
-#include "runtime/device/ms_device_shape_transfer.h"
-#include "runtime/device/device_address_utils.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
+#include "backend/ge_backend/utils/device_address_utils.h"
 #include "backend/ge_backend/executor/ge_memory_manager.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_synchronizer.h"
-#include "include/backend/debug/profiler/profiling.h"
+#include "debug/profiler/profiling.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
-#include "kernel/kernel_build_info.h"
+#include "common/kernel_build_info.h"
 #include "ops/array_ops.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace backend {
 namespace ge_backend {
 namespace {
 constexpr size_t kNeedRecycleOutput = 5;
+using mindspore::session::KernelWithIndex;
 
 void UpdateTracker(const std::string &task_name, const std::string &node_name, const std::string &graph_str,
-                   size_t size, void *device_ptr, device::tracker::MemType mem_type) {
-  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, task_name, node_name, graph_str);
+                   size_t size, void *device_ptr, memory::mem_pool::MemType mem_type) {
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, task_name, node_name, graph_str, false);
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, task_name, size, device_ptr, mem_type);
 }
 
@@ -130,7 +132,7 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
   auto real_index = output_node->isa<ValueNode>() ? 0 : output_with_index.second;
   TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(output_node, real_index);
   size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
-  auto shapes = trans::GetRuntimePaddingShape(output_node, real_index);
+  auto shapes = AnfAlgo::GetRuntimePaddingShape(output_node, real_index);
   auto tensor_size =
     shapes.empty() ? type_size : std::accumulate(shapes.begin(), shapes.end(), type_size, std::multiplies<size_t>());
   // When ValueNode is a graph output, runtime does not manage this memory
@@ -148,7 +150,7 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
   }
   if (!need_not_alloc) {
     UpdateTracker("ValueNodeOutput", output_node->fullname_with_scope(), kernel_graph->ToString(), tensor_size, mem,
-                  device::tracker::MemType::kConstantValue);
+                  memory::mem_pool::MemType::kConstantValue);
   }
 
   const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
@@ -176,15 +178,13 @@ device::DeviceAddressPtr CreateOutputDeviceAddress(const KernelGraphPtr &kernel_
   return output_device_addr;
 }
 
-void AllocParameterMemory(const KernelGraphPtr &kernel_graph, DeviceContext *device_context,
-                          std::set<KernelGraphPtr> *memo) {
+void AllocParameterMemory(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *memo) {
   // Set Device Type to be same as Host Type, AssignStaticMemoryInput will ignore parameters without DeviceType
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(device_context);
   if (memo == nullptr) {
     MS_LOG(INFO) << "Start AllocParameterMemory, kernel graph: " << kernel_graph->ToString();
     std::set<KernelGraphPtr> memo_set;
-    AllocParameterMemory(kernel_graph, device_context, &memo_set);
+    AllocParameterMemory(kernel_graph, &memo_set);
     MS_LOG(INFO) << "AllocParameterMemory finish.";
     return;
   } else if (memo->find(kernel_graph) != memo->end()) {
@@ -199,7 +199,7 @@ void AllocParameterMemory(const KernelGraphPtr &kernel_graph, DeviceContext *dev
     }
     SetKernelInfo(parameter);
   }
-  runtime::DeviceAddressUtils::CreateParameterDeviceAddress(device_context, kernel_graph);
+  DeviceAddressUtils::CreateParameterDeviceAddress(kernel_graph);
 }
 
 void AllocOutputMemory(const KernelGraphPtr &kernel_graph, GeDeviceResManagerPtr res_manager) {
@@ -314,7 +314,7 @@ void AllocConstMemory(const backend::ge_backend::RunOptions &options, const Kern
                     << ", graph: " << graph->ToString() << ", device address addr: " << memory;
   }
   UpdateTracker("AllocConstMemory", "ConstMemory", graph->ToString(), memory_size, memory,
-                device::tracker::MemType::kGeConst);
+                memory::mem_pool::MemType::kGeConst);
   auto graph_runner = backend::ge_backend::GetGraphRunner();
   MS_EXCEPTION_IF_NULL(graph_runner);
   auto ret = graph_runner->SetConstMemory(options, memory, memory_size);
@@ -346,83 +346,6 @@ void AllocFeatureMemory(const backend::ge_backend::RunOptions &options, size_t m
 }
 }  // namespace
 
-void GEMemoryAllocator::AllocInputHostMemory(const KernelGraphPtr &kernel_graph, DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(device_context);
-  const auto &inputs = kernel_graph->inputs();
-  auto device_id = device_context->device_context_key().device_id_;
-  for (const auto &input : inputs) {
-    auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-    builder->SetOutputsFormat({kOpFormat_DEFAULT});
-    std::vector<TypeId> output_type = {common::AnfAlgo::GetOutputInferDataType(input, 0)};
-    builder->SetOutputsDeviceType(output_type);
-    AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), input.get());
-  }
-
-  for (const auto &input_node : inputs) {
-    if (!input_node->isa<Parameter>()) {
-      MS_LOG(DEBUG) << input_node->fullname_with_scope() << " is not parameter, continue";
-      continue;
-    }
-    TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(input_node, 0);
-
-    size_t tensor_size;
-    if (kernel_graph->is_dynamic_shape()) {
-      tensor_size = 0;
-    } else {
-      std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));
-      size_t type_size = GetTypeByte(TypeIdToType(output_type_id));
-      tensor_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>());
-    }
-
-    auto input_with_index = std::make_pair(input_node, 0);
-    const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-      input_with_index, nullptr, tensor_size, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
-    auto device_address_ptr = std::make_shared<GeHostAddress>(kernel_tensor);
-    device_address_ptr->set_is_ptr_persisted(false);
-    AnfAlgo::SetOutputAddr(device_address_ptr, 0, input_node.get());
-  }
-}
-
-void GEMemoryAllocator::AllocOutputHostMemory(const KernelGraphPtr &kernel_graph, DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
-  auto device_id = device_context->device_context_key().device_id_;
-  for (const auto &output : outputs) {
-    const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
-    auto &output_node = output_with_index.first;
-    MS_EXCEPTION_IF_NULL(output_node);
-    SetKernelInfo(output_node);
-
-    // Parameter's memory is allocated earlier, and there is no need to reallocate memory if Parameter is output.
-    if (output_node->isa<Parameter>()) {
-      continue;
-    }
-
-    auto i = output_with_index.second;
-    TypeId output_type_id = common::AnfAlgo::GetOutputInferDataType(output_node, i);
-    const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-      output_with_index, nullptr, 0, kOpFormat_DEFAULT, output_type_id, {}, kAscendDevice, device_id);
-    auto output_device_addr = std::make_shared<GeHostAddress>(kernel_tensor);
-    AnfAlgo::SetOutputAddr(output_device_addr, i, output_node.get());
-
-    if (common::AnfAlgo::IsNopNode(output_node)) {
-      auto [real_node, real_idx] = common::AnfAlgo::GetPrevNodeOutput(output_node, i, true);
-      if (real_node != output_node || real_idx != i) {
-        // set output addr size if the input node is output.
-        const auto &inputs = kernel_graph->inputs();
-        if (std::any_of(inputs.begin(), inputs.end(),
-                        [&real_node](const AnfNodePtr &input_node) { return real_node == input_node; })) {
-          auto real_node_addr = AnfAlgo::GetMutableOutputAddr(real_node, real_idx);
-          output_device_addr->SetSize(real_node_addr->GetSize());
-        }
-        AnfAlgo::SetOutputAddr(output_device_addr, real_idx, real_node.get());
-      }
-    }
-  }
-}
-
 void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, const AnfNodePtr &input_node,
                                         device::DeviceAddress *output_addr, GeDeviceResManagerPtr res_manager) {
   std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));
@@ -439,7 +362,7 @@ void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, cons
                     << ", device address addr: " << memory;
   }
   UpdateTracker("UnusedInput", input_node->fullname_with_scope(), kernel_graph->ToString(), memory_size, memory,
-                device::tracker::MemType::kOther);
+                memory::mem_pool::MemType::kOther);
 }
 
 void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, kernel::KernelTensor *tensor,
@@ -453,12 +376,12 @@ void GEMemoryAllocator::AllocUnuseInput(const KernelGraphPtr &kernel_graph, kern
                     << ", graph: " << kernel_graph->ToString() << ", device address addr: " << memory;
   }
   UpdateTracker("UnusedInput", kernel_graph->ToString(), kernel_graph->ToString(), tensor->size(), memory,
-                device::tracker::MemType::kOther);
+                memory::mem_pool::MemType::kOther);
 }
 
-void GEMemoryAllocator::ProcessGraphDeviceAddress(const KernelGraphPtr &kernel_graph, DeviceContext *device_context,
+void GEMemoryAllocator::ProcessGraphDeviceAddress(const KernelGraphPtr &kernel_graph,
                                                   GeDeviceResManagerPtr res_manager) {
-  AllocParameterMemory(kernel_graph, device_context, nullptr);
+  AllocParameterMemory(kernel_graph, nullptr);
   AllocOutputMemory(kernel_graph, res_manager);
   EnableGraphInputZeroCopy(kernel_graph);
   EnableGraphOutputZeroCopy(kernel_graph);

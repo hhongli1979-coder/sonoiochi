@@ -31,6 +31,7 @@
 #include "pipeline/jit/ps/action.h"
 #include "ir/anf.h"
 #include "ir/manager.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 
 namespace mindspore {
 namespace {
@@ -134,7 +135,7 @@ std::shared_ptr<session::KernelGraph> BackendCommon::Compile(const FuncGraphPtr 
 
   auto compiler = std::make_shared<compile::GraphCompiler>();
   auto graph_id = compiler->CompileGraph(segment, std::make_pair(inputs, outputs), device_context.get(),
-                                         session::JitSetting(), device::RunMode::kKernelMode, false);
+                                         backend::BackendJitConfig(), device::RunMode::kKernelMode, false);
   return compiler->Fetch(graph_id);
 }
 }  // namespace mindspore

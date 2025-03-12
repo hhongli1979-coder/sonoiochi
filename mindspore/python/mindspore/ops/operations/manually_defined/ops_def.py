@@ -571,13 +571,16 @@ class BatchNorm(Primitive):
         - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
 
     Args:
-        is_training (bool): If `is_training` is ``True`` , `mean` and `variance` are computed during training.
+        is_training (bool, optional): If `is_training` is ``True`` ,
+            `mean` and `variance` are computed during training.
             If `is_training` is ``False`` , they're loaded from checkpoint during inference. Default: ``False`` .
-        epsilon (float): A small value added for numerical stability. Default: ``1e-5``, value must be (0, 1] .
-        momentum (float): The hyper parameter to compute moving average for running_mean and running_var
+        epsilon (float, optional): A small value added for numerical stability.
+            Default: ``1e-5``, value must be (0, 1] .
+        momentum (float, optional): The hyper parameter to compute moving average for running_mean and running_var
             (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
             Momentum value must be [0, 1]. Default: ``0.1`` .
-        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``, and the ``'NHWC'`` format
+        data_format (str, optional): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``,
+            and the ``'NHWC'`` format
             is only supported in GPU target. Default: ``"NCHW"`` .
 
     Inputs:
@@ -1591,20 +1594,6 @@ def infer_value_for_Concat(tensors, axis):
     return Tensor(np.concatenate(tensor_to_concat, axis), dtype=tensors[0].dtype)
 
 
-def infer_value_for_SliceExt(input, dim, start, end, step):
-    """Infer value for SliceExt op."""
-    if input is None or dim is None or start is None or end is None or step is None:
-        return None
-
-    input_np = input.asnumpy()
-    condition = np.zeros(input_np.shape[dim])
-    if start < 0:
-        start += input_np.shape[dim]
-    condition[start:end:step] = 1
-    output = np.compress(condition, input_np, axis=dim)
-    return Tensor(output, dtype=input.dtype)
-
-
 def infer_value_for_GatherD(input, dim, index):
     """Infer value for GatherD op."""
     if input is None or dim is None or index is None:
@@ -1619,14 +1608,6 @@ def infer_value_for_GatherD(input, dim, index):
 
     output = input_np[tuple(multi_index)]
     return Tensor(output, dtype=input.dtype)
-
-
-def infer_value_for_TransposeExt(input, dim0, dim1):
-    """Infer value for TransposeExt op."""
-    if input is None or dim0 is None or dim1 is None:
-        return None
-
-    return Tensor(input.asnumpy().swapaxes(dim0, dim1), dtype=input.dtype)
 
 
 def infer_value_for_Softmax(input, axis):
@@ -1684,6 +1665,20 @@ def _infer_value_for_Reduce(input_x, axis, keep_dims, prim_name):
             value = np.array(value)
             value = Tensor(value)
     return value
+
+
+def infer_value_for_Arange(start, end, step, dtype=None):
+    """Infer value for Arange op."""
+    if start is None or end is None or step is None:
+        return None
+    np_dtype = np.int64
+    if dtype is None:
+        has_float = any(isinstance(i, float) for i in [start, end, step])
+        if has_float:
+            np_dtype = np.float32
+    else:
+        np_dtype = mstype.dtype_to_nptype(typing.type_id_to_type(dtype))
+    return Tensor(np.arange(start, end, step, dtype=np_dtype))
 
 
 def _infer_value_for_ReduceExtand(input_x, axis, keep_dims, dtype, prim_name):
@@ -1756,6 +1751,90 @@ def infer_value_for_Cast(x, dst_type_enum=None):
         value = Tensor_(x.asnumpy().astype(np_dst_type), dtype=dst_type)
     return value
 
+
+def infer_value_for_LinalgVectorNorm(input_x, ord, dim, keepdim, dtype):
+    """Infer value for linalg_vector_norm op.
+       Current version numpy is not support numpy.linalg.vector_norm.
+       So using numpy.linalg.norm.
+    """
+    if input_x is None or ord is None:
+        return None
+    if ord != 0:
+        out = np.power(np.sum(np.power(np.abs(input_x.asnumpy()), ord), axis=dim, keepdims=keepdim), 1/ord)
+    else:
+        out = np.sum(input_x.asnumpy() != 0, axis=dim, keepdims=keepdim)
+    if dtype is None:
+        return Tensor(out)
+    dtype_for_ms = typing.type_id_to_type(dtype)
+    return Tensor(out, dtype=dtype_for_ms)
+
+
+def infer_value_for_LpNormV2(input_x, p=2, dim=None, keepdim=False, eps=1e-12):
+    """Infer value for linalg_vector_norm op.
+       Current version numpy is not support numpy.linalg.vector_norm.
+       So using numpy.linalg.norm.
+    """
+    if input_x is None:
+        return None
+    return Tensor(np.linalg.norm(input_x.asnumpy(), axis=dim, keepdims=keepdim,
+                                 ord=p))
+
+
+def infer_value_for_Svd(input_x, full_matrices, compute_uv):
+    """Infer value for Svd op."""
+    if input_x is None:
+        return None
+    s, u, v = np.linalg.svd(input_x.asnumpy(), full_matrices=full_matrices, compute_uv=compute_uv)
+    return Tensor(s), Tensor(u), Tensor(v)
+
+
+def infer_value_for_Div(input_x, other_x):
+    """Infer value for Div op."""
+    if input_x is None or other_x is None:
+        return None
+    return Tensor(np.true_divide(input_x.asnumpy(), other_x.asnumpy()))
+
+
+def infer_value_for_Divs(input_x, other_x):
+    """Infer value for Divs op."""
+    if input_x is None or other_x is None:
+        return None
+    tmp = np.true_divide(input_x.asnumpy(), other_x)
+    if not input_x.shape:
+        # tensor scalar has a special rule for data type promote
+        if input_x.dtype in (mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64, mstype.int8, mstype.int16,
+                             mstype.int32, mstype.int64):
+            res = Tensor(tmp, dtype=mstype.float32)
+        else:
+            res = Tensor(tmp, dtype=input_x.dtype)
+    else:
+        res = Tensor(tmp)
+    return res
+
+
+def infer_value_for_DivMod(input_x, other_x, rounding_mode):
+    """Infer value for DivMod op."""
+    if input_x is None or other_x is None:
+        return None
+    if rounding_mode == 1:
+        # trunc
+        return Tensor(np.trunc(np.true_divide(input_x.asnumpy(), other_x.asnumpy())))
+    if rounding_mode == 2:
+        # floor
+        return Tensor(np.floor_divide(input_x.asnumpy(), other_x.asnumpy()))
+    return None
+
+def infer_value_for_DivMods(input_x, other_x, rounding_mode):
+    """Infer value for DivMods op."""
+    if input_x is None or other_x is None:
+        return None
+    if rounding_mode == 1:
+        # trunc
+        return Tensor(np.trunc(np.true_divide(input_x.asnumpy(), other_x)))
+    if rounding_mode == 2:
+        # floor
+        return Tensor(np.floor_divide(input_x.asnumpy(), other_x))
+    return None
 
 def infer_value_for_ReduceMax(input_x, axis, keep_dims):
     """Infer value for ReduceMax op."""
@@ -2094,7 +2173,7 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
         keep_prob (double, optional): The keep probability of dropout. Value range is (0.0, 1.0]. When `keep_prob`
             is 1.0, `drop_mask` should be None.
             Default: ``1.0``.
-        scale_value (double, optional): The scale factor of score. Generally, the value is 1.0 / (D ** 0.5).
+        scalar_value (double, optional): The scale factor of score. Generally, the value is 1.0 / (D ** 0.5).
             Default: ``1.0``.
         pre_tokens (int, optional): Parameter for sparse computation, represents how many tokens are counted forward.
             When `sparse_mode` is set to 1, 2, 3, or 5, this parameter does not take effect.
@@ -2165,7 +2244,7 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
         TypeError: `query`, `key` and `value` don't have the same dtype.
         TypeError: Dtype of `attn_mask` is not bool or uint8.
         TypeError: Dtype of `real_shift` has a different dtype as `query`.
-        TypeError: `scale_value` or `keep_prob` is not a double number.
+        TypeError: `scalar_value` or `keep_prob` is not a double number.
         TypeError: `input_layout` is not a string.
         TypeError: `num_key_value_heads` is not an int.
         TypeError: `sparse_mode` is not an int.
@@ -2820,7 +2899,7 @@ class Scan(Primitive):
 
 class ForiLoop(Primitive):
     """
-    Provide a useful op for loop from lower to upper.
+    Performs a loop operation within the specified range.
     The execution logic of the ForiLoop operator can be roughly represented by the following code:
 
     .. code-block:: python

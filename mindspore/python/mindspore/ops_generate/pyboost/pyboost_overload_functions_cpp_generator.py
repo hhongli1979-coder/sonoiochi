@@ -70,7 +70,10 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
         self.pyboost_return_template = Template(
             '${arg_handler_processor}\n'
             'MS_LOG(INFO) << "Call Tensor${class_name}";\n'
-            'return mindspore::tensor::ToPython(${pyboost_base_func_name}_Base(${prim_name}, arg_list));\n'
+            'auto res = mindspore::tensor::ToPython('
+            '${pyboost_base_func_name}_OP(${prim_name}, parse_args.src_types_, ${convert_args}));\n'
+            'trace::Capture(parse_args.arg_list_, "${class_name}", &res);\n'
+            'return res;\n'
         )
         self.callback_python_template = Template(
             'MS_LOG(INFO) << "Callback python method: ${py_method}";\n'
@@ -114,8 +117,9 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
         """
 
         mint_classes_def_list = []
-
-        _, single_mint_func_data, overload_mint_func_data = op_api_proto.categorize_func_data(mint_func_protos_data)
+        ops_inc_head_set = set()
+        _, single_mint_func_data, overload_mint_func_data, op_class_name_set = op_api_proto.categorize_func_data(
+            mint_func_protos_data)
         single_func_call_body_list, single_cpp_class_name_list = (
             self._get_single_func_call_body_list(single_mint_func_data))
         overload_func_call_body_list, overload_cpp_class_name_list = (
@@ -127,9 +131,11 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
         cpp_class_name_list = single_cpp_class_name_list + overload_cpp_class_name_list
         mint_classes_reg_list = (
             self._get_mint_func_reg_list(single_mint_func_data, overload_mint_func_data, cpp_class_name_list))
-
+        for op_class_name in op_class_name_set:
+            ops_inc_head_set.add(template.OP_DEF_INC_HEAD_TEMPLATE.replace(prefix_char=op_class_name[0].lower()))
         pyboost_overload_file_str = (
-            self.PYBOOST_OVERLOAD_FUNCTIONS_TEMPLATE.replace(mint_func_classes_def=mint_classes_def_list,
+            self.PYBOOST_OVERLOAD_FUNCTIONS_TEMPLATE.replace(ops_inc=list(sorted(ops_inc_head_set)),
+                                                             mint_func_classes_def=mint_classes_def_list,
                                                              pybind_register_code=mint_classes_reg_list))
         save_path = os.path.join(work_path, K.PIPELINE_PYBOOST_FUNC_GEN_PATH)
         file_name = "pyboost_overload_functions.cc"
@@ -308,13 +314,15 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
         func_proto_device = getattr(func_proto, device)
         if func_proto_device == 'pyboost':
             arg_handler_processor_str = self._get_arg_handler_processor(func_proto.func_name, func_proto.op_proto)
+            convert_args_str = self._get_convert_args_str(func_proto.op_proto)
             op_parser = OpTemplateParser(func_proto.op_proto)
             op_pyboost_func_name = op_parser.get_pyboost_func_name()
             prim_name = f"prim::kPrim{func_proto.op_proto.op_class.name}"
             return self.pyboost_return_template.replace(arg_handler_processor=arg_handler_processor_str,
                                                         class_name=func_proto.op_proto.op_class.name,
                                                         prim_name=prim_name,
-                                                        pyboost_base_func_name=op_pyboost_func_name)
+                                                        pyboost_base_func_name=op_pyboost_func_name,
+                                                        convert_args=convert_args_str)
         if func_proto_device == 'py_method':
             return self.callback_python_template.replace(py_method=func_proto.py_method)
 
@@ -323,6 +331,10 @@ class PyboostOverloadFunctionsGenerator(BaseGenerator):
     def _get_arg_handler_processor(self, func_name, op_proto):
         op_parser = OpTemplateParser(op_proto)
         return op_parser.get_arg_handler_processor(func_name, op_proto, is_tensor_api=False)
+
+    def _get_convert_args_str(self, op_proto):
+        op_parser = OpTemplateParser(op_proto)
+        return op_parser.get_convert_args_str(op_proto, is_tensor_api=False)
 
     def _get_mint_func_reg_list(self, single_mint_func_data, overload_mint_func_data, cpp_class_names):
         """

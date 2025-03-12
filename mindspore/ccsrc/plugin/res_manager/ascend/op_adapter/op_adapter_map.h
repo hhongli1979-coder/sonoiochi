@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 
 #include "utils/hash_map.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter.h"
+#include "plugin/res_manager/ascend/visible.h"
 
 namespace mindspore::device::ascend {
 constexpr const char kNameApplyRotaryPosEmb[] = "ApplyRotaryPosEmb";
@@ -45,6 +46,7 @@ constexpr const char kNameCollectiveScatter[] = "CollectiveScatter";
 constexpr const char kNameCollectiveGather[] = "CollectiveGather";
 constexpr const char kNameReduceScatter[] = "ReduceScatter";
 constexpr const char kNameReduceSum[] = "ReduceSum";
+constexpr const char kNameSum[] = "SumExt";
 constexpr const char kNameIsFinite[] = "IsFinite";
 constexpr const char kNameReciprocal[] = "Reciprocal";
 constexpr const char kNameRsqrt[] = "Rsqrt";
@@ -121,14 +123,17 @@ constexpr const char kNameApplyPowerSign[] = "ApplyPowerSign";
 constexpr const char kNameApplyPowerSignD[] = "ApplyPowerSignD";
 constexpr const char kNameApplyProximalGradientDescent[] = "ApplyProximalGradientDescent";
 constexpr const char kNameExtractImagePatches[] = "ExtractImagePatches";
+constexpr const char kNameReLU[] = "ReLU";
 constexpr const char kNameReLU6[] = "ReLU6";
 constexpr const char kNameReLU6Grad[] = "ReLU6Grad";
 constexpr const char kNameSwiglu[] = "Swiglu";
 constexpr const char kNameSwigluGrad[] = "SwigluGrad";
 constexpr const char kNameSoftplus[] = "Softplus";
+constexpr const char kNameSoftplusExt[] = "SoftplusExt";
 constexpr const char kNameSoftplusGrad[] = "SoftplusGrad";
 constexpr const char kNameElu[] = "Elu";
 constexpr const char kNameEluExt[] = "EluExt";
+constexpr const char kNameLeakyReLUExt[] = "LeakyReLUExt";
 constexpr const char kNameEluGrad[] = "EluGrad";
 constexpr const char kNameEluGradExt[] = "EluGradExt";
 constexpr const char kNameTensorScatterUpdate[] = "TensorScatterUpdate";
@@ -166,6 +171,7 @@ constexpr const char kNameArgmax[] = "Argmax";
 constexpr const char kNameArgmin[] = "Argmin";
 constexpr const char kNameArgMaxWithValue[] = "ArgMaxWithValue";
 constexpr const char kNameArgMinWithValue[] = "ArgMinWithValue";
+constexpr const char kNameKthvalue[] = "Kthvalue";
 constexpr const char kNameReduceProd[] = "ReduceProd";
 constexpr const char kNameDynamicReduceProd[] = "DynamicReduceProd";
 constexpr const char kNameCumprod[] = "Cumprod";
@@ -215,6 +221,7 @@ constexpr const char kNameLRN[] = "LRN";
 constexpr const char kNameLRNGrad[] = "LRNGrad";
 constexpr const char kNameLSTMInputGrad[] = "LSTMInputGrad";
 constexpr const char kNameMatMul[] = "MatMul";
+constexpr const char kNameOuter[] = "Outer";
 constexpr const char kNameMatrixDiag[] = "MatrixDiag";
 constexpr const char kNameMatrixDiagV3[] = "MatrixDiagV3";
 constexpr const char kNameMatrixDiagPartD[] = "MatrixDiagPartD";
@@ -251,6 +258,7 @@ constexpr const char kNameScatterNonAliasingAdd[] = "ScatterNonAliasingAdd";
 constexpr const char kNameSeLU[] = "SeLU";
 constexpr const char kNameSoftsign[] = "Softsign";
 constexpr const char kNameSort[] = "Sort";
+constexpr const char kNameSortExt[] = "SortExt";
 constexpr const char kNameSpaceToBatchNDD[] = "SpaceToBatchNDD";
 constexpr const char kNameSparseApplyFtrlV2[] = "SparseApplyFtrlV2";
 constexpr const char kNameSparseApplyProximalAdagrad[] = "SparseApplyProximalAdagrad";
@@ -315,6 +323,7 @@ constexpr const char kNameHuberLoss[] = "HuberLoss";
 constexpr const char kNameCumSum[] = "CumSum";
 constexpr const char kNameCumsumD[] = "CumsumD";
 constexpr const char kNameCumsum[] = "Cumsum";
+constexpr const char kNameCumsumExt[] = "CumsumExt";
 constexpr const char kNameHuberLossGrad[] = "HuberLossGrad";
 constexpr const char kNameSparseSoftmaxCrossEntropy[] = "SparseSoftmaxCrossEntropy";
 constexpr const char kNameSparseSoftmaxCrossEntropyGrad[] = "SparseSoftmaxCrossEntropyGrad";
@@ -322,6 +331,8 @@ constexpr const char kNameNLLLoss[] = "NLLLoss";
 constexpr const char kNameNLLLossGrad[] = "NLLLossGrad";
 constexpr const char kNameTopK[] = "TopK";
 constexpr const char kNameSoftmaxGrad[] = "SoftmaxGrad";
+constexpr const char kNameMax[] = "Max";
+constexpr const char kNameMaxDim[] = "MaxDim";
 constexpr const char kNameMaxPool[] = "MaxPool";
 constexpr const char kNameAvgPool[] = "AvgPool";
 constexpr const char kNameMaxPoolWithArgmax[] = "MaxPoolWithArgmax";
@@ -381,6 +392,7 @@ constexpr const char kNameAscendQuant[] = "Quant";
 constexpr const char kNameAscendQuantV2[] = "QuantV2";
 constexpr const char kNameAscendDequant[] = "Dequant";
 constexpr const char kNameQuantBatchMatmul[] = "QuantBatchMatmul";
+constexpr const char kNameQuantConv2D[] = "QuantConv2D";
 constexpr const char kNameWeightQuantBatchMatmul[] = "WeightQuantBatchMatmul";
 constexpr const char kNameDynamicQuantExt[] = "DynamicQuantExt";
 constexpr const char kNameAscendAntiQuantV2[] = "AntiQuant";
@@ -500,6 +512,8 @@ constexpr const char kNameLeftShift[] = "LeftShift";
 constexpr const char kNameRightShift[] = "RightShift";
 constexpr const char kNameReduceLogSumExp[] = "ReduceLogSumExp";
 constexpr const char kNameReduceLogSum[] = "ReduceLogSum";
+constexpr const char kNameRepeatInterleaveInt[] = "RepeatInterleaveInt";
+constexpr const char kNameRepeatInterleaveTensor[] = "RepeatInterleaveTensor";
 constexpr const char kNameSize[] = "Size";
 constexpr const char kNameTfIdfVectorizer[] = "TfIdfVectorizer";
 constexpr const char kNameMVNV2[] = "MVNV2";
@@ -566,17 +580,23 @@ constexpr const char kNameEmbeddingComputeVarImport[] = "EmbeddingComputeVarImpo
 constexpr const char kNameEmbeddingTableExport[] = "EmbeddingTableExport";
 constexpr const char kNameFakeRemoteLookupUniqued[] = "FakeRemoteLookupUniqued";
 constexpr const char kNameNonMaxSuppression[] = "NonMaxSuppression";
+constexpr const char kNameZeros[] = "Zeros";
+constexpr const char kNameIsClose[] = "IsClose";
+constexpr const char kNameRemainderTensorTensor[] = "RemainderTensorTensor";
+constexpr const char kNameRemainderTensorScalar[] = "RemainderTensorScalar";
+constexpr const char kNameRemainderScalarTensor[] = "RemainderScalarTensor";
 constexpr const char kNameAlltoAllAllGatherBatchMatMul[] = "AlltoAllAllGatherBatchMatMul";
 constexpr const char kNameBatchMatMulReduceScatterAlltoAll[] = "BatchMatMulReduceScatterAlltoAll";
+constexpr const char kNameMeanExt[] = "MeanExt";
 
 class OpAdapterDesc;
 
-class OpAdapterMap {
+class ASCEND_RES_MANAGER_EXPORT OpAdapterMap {
  public:
   static mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &get();
 };
 
-OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
-OpAdapterPtr FindAdapter(AnfNodePtr node, bool train = false);
+ASCEND_RES_MANAGER_EXPORT OpAdapterPtr FindAdapter(const std::string &op_name, bool train = false);
+ASCEND_RES_MANAGER_EXPORT OpAdapterPtr FindAdapter(AnfNodePtr node, bool train = false);
 }  // namespace mindspore::device::ascend
 #endif  // MINDSPORE_CCSRC_INCLUDE_TRANSFORM_GRAPH_IR_OP_ADAPTER_MAP_H_

@@ -56,6 +56,13 @@
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 
 using mindspore::tensor::Tensor;
 
@@ -586,7 +593,7 @@ static CNodePtr SkipTrivialNodesMoveUp(CNodePtr node) {
   MS_EXCEPTION_IF_NULL(node);
   while (True) {
     if (IsPrimitiveCNode(node, prim::kPrimLoad) || IsInTrivialNodeList(node) || IsInAllGatherNodeList(node)) {
-      if (IsPrimitiveCNode(node->input(1), prim::kPrimMicroStepAllGather)) {
+      if (IsPrimitiveCNode(node->input(1), prim::kPrimMicroStepAllGather) && !ParallelContext::GetInstance()->zero3()) {
         return node;
       }
       if (node->input(1)->isa<Parameter>()) {
@@ -637,6 +644,28 @@ static bool NeedGradient(const ParameterPtr &param_ptr) {
   return false;
 }
 
+OperatorVector MirrorOpInOptShard(const ParameterPtr &param_ptr) {
+  OperatorVector backward_op;
+  std::string opt_shard_mirror_group;
+  if (param_ptr->user_data<TensorLayout>()) {
+    opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
+  }
+  if (!opt_shard_mirror_group.empty()) {
+    // mirror ops is covered in not fully use opt shard case
+    uint32_t group_rank_size = 0;
+    if (!CommManager::GetInstance().GetRankSize(opt_shard_mirror_group, &group_rank_size)) {
+      MS_LOG(EXCEPTION) << "Got the group size from the group " << opt_shard_mirror_group << " failed";
+    }
+    backward_op = CreateMirrorOps(opt_shard_mirror_group, static_cast<size_t>(group_rank_size));
+  } else if (ParallelContext::GetInstance()->zero3() &&
+             !param_ptr->user_data<TensorLayout>()->opt_shard_group().empty()) {
+    Group local_rank_group;
+    (void)g_device_manager->CreateGroup({g_device_manager->global_rank()}, &local_rank_group);
+    backward_op = CreateMirrorOps(local_rank_group.name(), 1);
+  }
+  return backward_op;
+}
+
 static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
   FuncGraphPtr func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -667,18 +696,12 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
         MS_LOG(INFO) << param_name << " do not need gradient. Skip inserting mirror.";
         continue;
       }
-      std::string opt_shard_mirror_group;
       if (param_ptr->user_data<TensorLayout>()) {
-        opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
         is_shared_param = param_ptr->user_data<TensorLayout>()->is_shared_param();
       }
-      if (!opt_shard_mirror_group.empty()) {
-        // mirror ops is covered in not fully use opt shard case
-        uint32_t group_rank_size = 0;
-        if (!CommManager::GetInstance().GetRankSize(opt_shard_mirror_group, &group_rank_size)) {
-          MS_LOG(EXCEPTION) << "Got the group size from the group " << opt_shard_mirror_group << " failed";
-        }
-        backward_op = CreateMirrorOps(opt_shard_mirror_group, static_cast<size_t>(group_rank_size));
+      auto opt_shard_mirror = MirrorOpInOptShard(param_ptr);
+      if (!opt_shard_mirror.empty()) {
+        backward_op = opt_shard_mirror;
       }
     }
     // not a RefKey
@@ -713,8 +736,15 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
       // assume Load is inserted next to parameter
       // skip Load moving up and insert mirror next to the parameter
       CNodePtr load_node = SkipTrivialNodesMoveUp(pre_node->cast<CNodePtr>());
-      InsertNode(op, load_node, 1, load_node->input(1), func_graph, mirror_op_name, param_name, root);
-      auto comm_op = load_node->input(1)->cast<CNodePtr>();
+
+      CNodePtr comm_op = nullptr;
+      if (IsPrimitiveCNode(load_node, prim::kPrimMicroStepAllGather)) {
+        InsertNode(op, node, index, pre_node, func_graph, mirror_op_name, param_name, root);
+        comm_op = node->input(index)->cast<CNodePtr>();
+      } else {
+        InsertNode(op, load_node, 1, load_node->input(1), func_graph, mirror_op_name, param_name, root);
+        comm_op = load_node->input(1)->cast<CNodePtr>();
+      }
       // add fusion flag
       auto fusion_id = AddCommOpFusionType(comm_op, param_node_pair.first);
       MS_LOG(INFO) << "Find parameter " << param_name << " for node " << GetPrimName(node->cast<CNodePtr>())
@@ -1089,6 +1119,13 @@ static void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
       auto do_recompute = GetValue<bool>(origin_prim_attrs[RECOMPUTE_COMM_OP]);
       MS_LOG(INFO) << "The redistribution node in reshape would not be recomputed.";
       prim->set_attr(RECOMPUTE, MakeValue(do_recompute));
+    }
+    if (GetPrimitiveFlag(origin_prim, kAttrOffload)) {
+      prim->set_attr(kAttrOffload, MakeValue(true));
+      const auto &backward_prefetch_iter = origin_prim_attrs.find(kAttrBackwardPrefetch);
+      if (backward_prefetch_iter != origin_prim_attrs.end()) {
+        prim->set_attr(kAttrBackwardPrefetch, backward_prefetch_iter->second);
+      }
     }
     if (prim->name() == GET_NEXT && origin_prim_attrs.find(SYMBOLS) != origin_prim_attrs.end()) {
       prim->set_attr(SYMBOLS, origin_prim_attrs[SYMBOLS]);

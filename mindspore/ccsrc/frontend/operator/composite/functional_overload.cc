@@ -23,6 +23,7 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
+#include "include/common/pybind_api/api_register.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "ops/op_def.h"
 #include "ir/core_ops_primitive.h"
@@ -33,7 +34,8 @@
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/pynative/op_function/auto_generate/functional_map.h"
+#include "frontend/operator/composite/auto_generate/functional_map.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 void RegFunctional(const py::module *m) {
@@ -383,14 +385,19 @@ std::string BuildArgsTypeString(const TypePtr &arg_type) {
   return BuildOtherTypeString(arg_type);
 }
 
-std::string BuildFunctionalErrorMsg(const std::string &function_name, const std::vector<std::string> &arg_info_list,
-                                    bool is_method) {
+std::stringstream BuildApiInputInfo(const std::string &function_name, const std::vector<std::string> &arg_info_list) {
+  std::stringstream ss;
   std::string result = std::accumulate(
     arg_info_list.begin(), arg_info_list.end(), std::string(),
     [](const std::string &a, const std::string &b) -> std::string { return a.empty() ? b : a + ", " + b; });
-  std::stringstream ss;
   ss << "Failed calling " << function_name << " with \"" << function_name << "(" << result << ")\".\n";
   ss << "The valid calling should be:\n";
+  return ss;
+}
+
+std::string BuildFunctionalErrorMsg(const std::string &function_name, const std::vector<std::string> &arg_info_list,
+                                    bool is_method) {
+  std::stringstream ss = BuildApiInputInfo(function_name, arg_info_list);
   const auto &signature_map =
     is_method ? ops::tensor_method_overload_signature_map : ops::function_overload_signature_map;
   auto it = signature_map.find(function_name);

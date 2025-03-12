@@ -836,14 +836,22 @@ class _Context:
                              f"'parallel_speed_up_json_path' is correct.")
         try:
             valid_option = {"recompute_comm_overlap": (ms_ctx_param.recompute_comm_overlap, bool),
+                            "recomputation_communication_overlap": (ms_ctx_param.recompute_comm_overlap, bool),
                             "matmul_grad_comm_overlap": (ms_ctx_param.matmul_grad_comm_overlap, bool),
+                            "grad_matmul_communication_overlap": (ms_ctx_param.matmul_grad_comm_overlap, bool),
                             "enable_task_opt": (ms_ctx_param.enable_task_opt, bool),
+                            "enable_communication_fusion": (ms_ctx_param.enable_task_opt, bool),
                             "enable_grad_comm_opt": (ms_ctx_param.enable_grad_comm_opt, bool),
+                            "grad_computation_allreduce_overlap": (ms_ctx_param.enable_grad_comm_opt, bool),
                             "recompute_allgather_overlap_fagrad":
+                                (ms_ctx_param.recompute_allgather_overlap_fagrad, bool),
+                            "grad_fa_allgather_overlap":
                                 (ms_ctx_param.recompute_allgather_overlap_fagrad, bool),
                             "interleaved_matmul_comm": (ms_ctx_param.interleaved_matmul_comm, bool),
                             "bias_add_comm_swap": (ms_ctx_param.bias_add_comm_swap, bool),
+                            "allreduce_and_biasadd_swap": (ms_ctx_param.bias_add_comm_swap, bool),
                             "enable_opt_shard_comm_opt": (ms_ctx_param.enable_opt_shard_comm_opt, bool),
+                            "computation_allgather_overlap": (ms_ctx_param.enable_opt_shard_comm_opt, bool),
                             "enable_begin_end_inline_opt": (ms_ctx_param.enable_begin_end_inline_opt, bool),
                             "enable_concat_eliminate_opt": (ms_ctx_param.enable_concat_eliminate_opt, bool),
                             "interleaved_layernorm_comm": (ms_ctx_param.interleaved_layernorm_comm, bool),
@@ -856,10 +864,24 @@ class _Context:
                             "enable_offloading_packed_experts": (ms_ctx_param.enable_offloading_packed_experts, bool),
                             "compute_communicate_fusion_level":
                                 (ms_ctx_param.compute_communicate_fusion_level, int),
+                            "computation_communication_fusion_level":
+                                (ms_ctx_param.compute_communicate_fusion_level, int),
                             "enable_flash_attention_load_balance":
                                 (ms_ctx_param.enable_flash_attention_load_balance, bool),
+                            "pp_1f1b_overlap":
+                                (ms_ctx_param.pp_1f1b_overlap, str),
                             "dataset_broadcast_opt_level":
                                 (ms_ctx_param.dataset_broadcast_opt_level, int)}
+            name_replace = {
+                "recompute_comm_overlap": "recomputation_communication_overlap",
+                "matmul_grad_comm_overlap": "grad_matmul_communication_overlap",
+                "recompute_allgather_overlap_fagrad": "grad_fa_allgather_overlap",
+                "enable_task_opt": "enable_communication_fusion",
+                "enable_grad_comm_opt": "grad_computation_allreduce_overlap",
+                "enable_opt_shard_comm_opt": "computation_allgather_overlap",
+                "compute_communicate_fusion_level": "computation_communication_fusion_level",
+                "dataset_broadcast_opt_level": "dataset_broadcast_opt_level",
+                "bias_add_comm_swap": "allreduce_and_biasadd_swap"}
             with open(speedup_config_real_path, 'r') as f:
                 speedup_config = json.load(f)
                 for key, value in speedup_config.items():
@@ -867,10 +889,18 @@ class _Context:
                         raise TypeError("key {} is not a str".format(key))
                     if key not in valid_option:
                         raise ValueError("key {} should be one of {}.".format(key, valid_option.keys()))
+                    if key in name_replace:
+                        logger.warning(f"For 'context.set_context', '{key}' parameter is deprecated, "
+                                       "and will be removed in the next version, "
+                                       f"Please use '{name_replace.get(key)}' instead.")
                     set_func, valid_type = valid_option.get(key)
                     if not isinstance(value, valid_type):
                         raise TypeError(f"The value type of {key} must be {valid_type}, "
                                         f"but got value is {value} and type is {type(value)}.")
+                    if key == "pp_1f1b_overlap":
+                        values = value.split(",")
+                        if not set(values).issubset(set(["AlltoAll", "AlltoAllV"])):
+                            raise ValueError("{} 's value should be one of ['AlltoAll'].".format(key))
                     self.set_param(set_func, value)
         except (TypeError, ValueError) as exo:
             raise ValueError(str(exo) + "\nFor 'context.set_context', "
@@ -1001,7 +1031,8 @@ def set_auto_parallel_context(**kwargs):
                        equal to full_batch=True. For execution mode is 'GRAPH_MODE' and dataset load into net by model
                        parallel strategy likes ds_stra ((1, 8), (1, 8)), it requires using
                        set_auto_parallel_context(dataset_strategy=ds_stra). The dataset sharding strategy is not
-                       affected by the currently configured parallel mode.
+                       affected by the currently configured parallel mode. parallel strategy also supports tuple of
+                       Layout.
         enable_parallel_optimizer (bool): This is a developing feature, which shards the weight update computation for
                        data parallel training in the benefit of time and memory saving. Currently, auto and semi auto
                        parallel mode support all optimizers in both Ascend and GPU. Data parallel mode only supports
@@ -1025,14 +1056,17 @@ def set_auto_parallel_context(**kwargs):
 
                         - pipeline_interleave(bool): Indicates whether to enable the interleaved execution mode.
                         - pipeline_scheduler(str): Indicates the scheduling mode for pipeline parallelism. Only support
-                          ``gpipe/1f1b/seqpipe``.
+                          ``gpipe/1f1b/seqpipe/seqvpp/seqsmartvpp``. When applying seqsmartvpp, the pipeline parallel
+                          must be an even number.
         parallel_optimizer_config (dict): A dict contains the keys and values for setting the parallel optimizer
                         configure. The configure provides more detailed behavior control about parallel training
                         when parallel optimizer is enabled. The configure will be effective when we use
                         mindspore.set_auto_parallel_context(enable_parallel_optimizer=True).
                         It supports the following keys.
 
-                        - gradient_accumulation_shard(bool): If ``true`` , the accumulation gradient parameters will be
+                        - gradient_accumulation_shard(bool): Please using optimizer_level: ``level2`` to replace
+                          this config.
+                          If ``true`` , the accumulation gradient parameters will be
                           sharded across the data parallel devices. This will
                           introduce additional communication(ReduceScatter) at
                           each step when accumulate the gradients, but saves a
@@ -1043,7 +1077,8 @@ def set_auto_parallel_context(**kwargs):
 
                         - parallel_optimizer_threshold(int): Set the threshold of parallel optimizer. When parallel
                           optimizer is enabled, parameters with size smaller than this threshold will not be sharded
-                          across the devices. Parameter size = shape[0] \* ... \* shape[n] \* size(dtype). Non-negative.
+                          across the devices. Parameter size is calculated as:
+                          shape[0] \* ... \* shape[n] \* size(dtype). Non-negative.
                           Unit: KB. Default: ``64`` .
 
                         - optimizer_weight_shard_size(int): Set the optimizer weight shard group size, if you want to
@@ -1053,6 +1088,17 @@ def set_auto_parallel_context(**kwargs):
                           of the parameter cannot be divided by `optimizer_weight_shard_size`, then the specified
                           communication group size will not take effect. Default value is ``-1`` , which means the
                           optimizer weight shard group size will be the size of data parallel group of each parameter.
+
+                        - optimizer_level(str, optional): optimizer_level configuration is used to specify
+                          the splitting level for optimizer sharding. It is important to note that the implementation
+                          of optimizer sharding in static graph is inconsistent with dynamic graph like megatron,
+                          but the memory optimization effect is the same. When optimizer_level= ``level1`` ,
+                          splitting is performed on weights and optimizer state. When optimizer_level= ``level2`` ,
+                          splitting is performed on weights, optimizer state, and gradients.
+                          When optimizer_level= ``level3`` , splitting is performed on weights, optimizer state,
+                          gradients, additionally, before the backward pass, the weights are further applied with
+                          allgather communication to release the memory used by the forward pass allgather.
+                          It must be one of [``level1``, ``level2``, ``level3``]. Default: ``level1``.
 
         comm_fusion (dict): A dict contains the types and configurations for setting the communication fusion. each
                         communication fusion config has two keys: "mode" and "config".
@@ -1128,7 +1174,7 @@ def set_auto_parallel_context(**kwargs):
         >>> ms.set_auto_parallel_context(pipeline_stages=2)
         >>> ms.set_auto_parallel_context(pipeline_stages=2, pipeline_result_broadcast=True)
         >>> parallel_config = {"gradient_accumulation_shard": True, "parallel_optimizer_threshold": 24,
-        ...                    "optimizer_weight_shard_size": 2}
+        ...                    "optimizer_weight_shard_size": 2, "optimizer_level": "level3"}
         >>> ms.set_auto_parallel_context(parallel_optimizer_config=parallel_config, enable_parallel_optimizer=True)
         >>> config = {"allreduce": {"mode": "size", "config": 32}, "allgather": {"mode": "size", "config": 32}}
         >>> ms.set_auto_parallel_context(comm_fusion=config)
@@ -2117,7 +2163,7 @@ def set_ps_context(**kwargs):
         enable_ps (bool): Whether to enable parameter server training mode.
                           Only after enable_ps is set True, the environment variables will be effective.
                           Default: ``False`` .
-        config_file_path (string): Configuration file path used by recovery, parameter server training mode only
+        config_file_path (str): Configuration file path used by recovery, parameter server training mode only
                                    supports Server disaster recovery currently. Default: ``''`` .
         scheduler_manage_port (int): Scheduler manage port used to scale out/in. Default: ``11202`` .
         enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: ``False`` .
@@ -2142,7 +2188,7 @@ def get_ps_context(attr_key):
         attr_key (str): The key of the attribute:
 
             - enable_ps (bool): Whether to enable parameter server training mode. Default: ``False`` .
-            - config_file_path (string): Configuration file path used by recovery, parameter server training mode only
+            - config_file_path (str): Configuration file path used by recovery, parameter server training mode only
               supports Server disaster recovery currently. Default: ``''`` .
             - scheduler_manage_port (int): Scheduler manage port used to scale out/in. Default: ``11202`` .
             - enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: ``False`` .

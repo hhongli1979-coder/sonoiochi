@@ -40,6 +40,17 @@
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "frontend/parallel/parallel_node_check.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_z.h"
 
 namespace mindspore {
 namespace parallel {
@@ -133,13 +144,6 @@ static bool EnableShareCell() {
   if (!comm_reuse_env.empty() && cell_reuse) {
     MS_LOG(EXCEPTION) << "The cell reuse cannot be used with communication reuse,"
                          " please unset environment variable 'MS_COMM_COMPILER_OPT'";
-  }
-  MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
-  bool grad_accumulation_shard = ParallelContext::GetInstance()->grad_accumulation_shard();
-  if (grad_accumulation_shard && cell_reuse) {
-    MS_LOG(EXCEPTION)
-      << "The cell reuse cannot be used with sharding accumulate grad parameter with optimizer parallel,"
-         " please set_auto_parallel_context(parallel_optimizer_config={'gradient_accumulation_shard':False})";
   }
   return cell_reuse;
 }
@@ -342,8 +346,14 @@ void SetStridedSliceStrategy(const AnfNodePtr &node) {
     for (size_t j = 0; j < shape_list[0][i].size(); j++) {
       input_strategy.push_back(1);
     }
+    std::vector<std::vector<int64_t>> data_stra;
     static const auto skip_redis = (common::GetEnv("PIPELINE_SLICE_SKIP_REDISTRIBUTION") == "1");
-    auto data_stra = ParallelContext::GetInstance()->dataset_strategy();
+    if (!ParallelContext::GetInstance()->dataset_strategy_tensormap().empty() &&
+        !ParallelContext::GetInstance()->dataset_strategy_devmat().empty()) {
+      data_stra = ConvertDatasetLayoutToStrategy();
+    } else {
+      data_stra = ParallelContext::GetInstance()->dataset_strategy();
+    }
     if (skip_redis && !full_batch && input_strategy.size() > 0) {
       auto dim = shape_list[1][0][0];
       if (!data_stra.empty()) {
@@ -403,7 +413,7 @@ bool IsSourceUsedByMirror(const CNodePtr &node, const NodeUsersMap &node_user_ma
     return false;
   }
   auto parameter_node = node->input(1);
-  if (parameter_node->cast<ParameterPtr>()) {
+  if (parameter_node->cast<ParameterPtr>() || IsPrimitiveCNode(parameter_node, prim::kPrimMicroStepAllGather)) {
     for (auto &item : node_user_map.at(parameter_node)) {
       if (IsPrimitiveCNode(item.first, prim::kPrimMirrorMicroStep)) {
         return true;
@@ -447,6 +457,9 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
     }
   }
   args1 = MakeValue(param_ptr->user_data<TensorLayout>()->opt_shard_group());
+  if (ParallelContext::GetInstance()->zero3()) {
+    args1 = MakeValue("");
+  }
   args2 = MakeValue(LongToSize(param_ptr->param_info()->comm_fusion()) + LongToSize(step) * PIPELINE_FUSTION_OFFSET);
   OperatorAttrs attrs = {};
   auto py_instance = CreateOpInstance(attrs, VIRTUAL_ASSIGN_ADD, VIRTUAL_ASSIGN_ADD);
@@ -455,6 +468,7 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   auto new_prim = GetValueNode<PrimitivePtr>(value_node);
   MS_EXCEPTION_IF_NULL(new_prim);
   auto attrs_prim = new_prim->attrs();
+
   attrs_prim[GROUP] = args1;
   attrs_prim[kAttrFusion] = args2;
   if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
@@ -539,9 +553,12 @@ std::set<std::pair<AnfNodePtr, int>> FuncNodeUsersSet(const AnfNodePtr &paramete
   std::set<std::pair<AnfNodePtr, int>> all_node_users;
   for (auto &n_pair : node_users) {
     auto users_skip_virtual_nodes =
-      FindNextNode(n_pair, node_users_map,
-                   {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name(),
-                    prim::kPrimCast->name()});
+      !ParallelContext::GetInstance()->zero3()
+        ? FindNextNode(n_pair, node_users_map,
+                       {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(),
+                        prim::kPrimLoad->name(), prim::kPrimCast->name()})
+        : FindNextNode(n_pair, node_users_map,
+                       {prim::kPrimMirrorMicroStep->name(), prim::kPrimLoad->name(), prim::kPrimCast->name()});
     for (const auto &node_pair : users_skip_virtual_nodes) {
       auto func_node_users = FuncGraphNodeUsers(node_pair);
       if (func_node_users.empty()) {
@@ -630,13 +647,19 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
       if (IsPrimitiveCNode(temp_node.first, prim::kPrimCast)) {
         temp_node = *node_users_map[temp_node.first].begin();
       }
+      bool insert_before_ag_in_zero3 =
+        ParallelContext::GetInstance()->zero3() && IsPrimitiveCNode(temp_node.first, prim::kPrimMicroStepAllGather);
       if (!IsSomePrimitiveList(
             temp_node.first->cast<CNodePtr>(),
-            {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
+            {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()}) ||
+          insert_before_ag_in_zero3) {
         InsertVirtualAssignAdd(temp_node, root->manager(), accu_parameter, node_users_map);
         continue;
       }
-      auto node_set = FindNextNode(temp_node, node_users_map);
+      auto node_set =
+        !ParallelContext::GetInstance()->zero3()
+          ? FindNextNode(temp_node, node_users_map)
+          : FindNextNode(temp_node, node_users_map, {prim::kPrimMirrorMicroStep->name(), prim::kPrimLoad->name()});
       for (auto &node_user : node_set) {
         InsertVirtualAssignAdd(node_user, root->manager(), accu_parameter, node_users_map);
       }
@@ -1170,6 +1193,14 @@ AnfNodePtr GetActualOp(const AnfNodePtr &node) {
   return node;
 }
 
+bool static IsBorderNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
+      IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    return false;
+  }
+  return true;
+}
+
 void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePtr> *forward_end,
                    std::vector<AnfNodePtr> *backward_start, std::vector<AnfNodePtr> *backward_end,
                    std::vector<AnfNodePtr> *forward_params, std::vector<AnfNodePtr> *backward_params,
@@ -1178,8 +1209,7 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
   int64_t slice_index = 0;
   auto all_nodes = DeepScopedGraphSearch(root->get_return());
   for (auto &node : all_nodes) {
-    if (!node->isa<CNode>() || IsPrimitiveCNode(node, prim::kPrimDepend) ||
-        IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    if (!IsBorderNode(node)) {
       continue;
     }
     auto prim = GetCNodePrimitive(node);
@@ -1190,6 +1220,12 @@ void GetBorderNode(std::vector<AnfNodePtr> *forward_start, std::vector<AnfNodePt
       backward_end->push_back(node);
     }
     if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
+      if (cnode->HasPrimalAttr(FREEZE)) {
+        auto freeze_v = cnode->GetPrimalAttr(FREEZE);
+        if (GetValue<bool>(freeze_v)) {
+          continue;
+        }
+      }
       auto forward_node_name = cnode->GetPrimalAttr(kPrimalAttrForwardNodeName);
       if (std::find(name_list.begin(), name_list.end(), forward_node_name) != name_list.end()) {
         continue;

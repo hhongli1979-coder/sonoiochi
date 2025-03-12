@@ -45,6 +45,19 @@
     :exclude-members: infer_value, infer_shape, infer_dtype, get_bprop
     :members:
 
+{% elif fullname=="mindspore.profiler.profile" %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :members:
+    :exclude-members:
+
+{% elif fullname=="mindspore.profiler._ExperimentalConfig" %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :members:
+
 {% elif fullname=="mindspore.profiler.DynamicProfilerMonitor" %}
 {{ fullname | underline }}
 
@@ -58,6 +71,13 @@
 
 .. autoclass:: {{ name }}
     :exclude-members: infer_value, infer_shape, infer_dtype
+    :members:
+
+{% elif fullname=="mindspore.train.TrainFaultTolerance" %}
+{{ fullname | underline }}
+
+.. autoclass:: {{ name }}
+    :exclude-members: tft_register
     :members:
 
 {% elif objname[0].istitle() %}

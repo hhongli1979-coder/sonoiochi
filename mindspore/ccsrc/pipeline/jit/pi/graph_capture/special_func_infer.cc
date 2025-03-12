@@ -28,6 +28,7 @@
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/graph_capture/side_effect.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 
 namespace mindspore {
 namespace pijit {
@@ -159,7 +160,7 @@ bool GuardConstCallNodeParam(CallNode *call_node, Graph *sub_graph, int max_guar
     }
     traces.push_back({tr, level});
   }
-  const auto &guard = sub_graph->GetGuard()->GetGuard();
+  const auto &guard = sub_graph->GetGuardManager()->GetGuard();
   guard->Backup();
   for (const auto &i : traces) {
     if (!guard->GuardOn(i.first, i.second)) {

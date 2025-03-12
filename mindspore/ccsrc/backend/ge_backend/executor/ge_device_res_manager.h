@@ -18,22 +18,12 @@
 
 #include <memory>
 #include <string>
-#include "runtime/device/kernel_runtime.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "external/ge/ge_allocator.h"
+#include "runtime/device/res_manager/hal_res_base.h"
 
 namespace mindspore {
 namespace backend {
 namespace ge_backend {
-class GeHostAddress : public device::cpu::CPUDeviceAddress {
- public:
-  GeHostAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
-                uint32_t device_id)
-      : CPUDeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
-  explicit GeHostAddress(const kernel::KernelTensorPtr &kernel_tensor) : CPUDeviceAddress(kernel_tensor) {}
-  device::DeviceType GetDeviceType() const override { return device::DeviceType::kAscend; }
-};
-
 class GeDeviceResManager {
  public:
   GeDeviceResManager() {}
@@ -59,9 +49,8 @@ class GeDeviceResManager {
 
  private:
   bool initialized_ = false;
-  device::KernelRuntime *runtime_instance_ = nullptr;
   std::shared_ptr<device::MemoryManager> mem_manager_{nullptr};
-  bool is_use_cpu_memory_ = false;
+  device::HalResBase *res_manager_ = nullptr;
 };
 using GeDeviceResManagerPtr = std::shared_ptr<GeDeviceResManager>;
 
