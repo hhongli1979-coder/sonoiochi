@@ -29,7 +29,7 @@ namespace pyboost {
 tensor::BaseTensorPtr MultilabelSoftMarginLossAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                                               const BaseTensorPtr &input_tensor,
                                                               const BaseTensorPtr &target_tensor,
-                                                              const BaseTensorPtr &weight,
+                                                              const std::optional<BaseTensorPtr> &weight,
                                                               const Int64ImmPtr &reduction);
 }  // namespace pyboost
 }  // namespace kernel

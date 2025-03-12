@@ -1363,6 +1363,25 @@ REG_BPROP_BUILDER("SubScalar").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   return {dout, ib->OutZeros(other), ib->OutZeros(alpha)};
 });
 
+REG_BPROP_BUILDER("Rsubs").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto other = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+
+  auto dtype_input = ib->GetDtype(input);
+  bool is_complex_input = (*dtype_input) == (*kComplex64) || (*dtype_input) == (*kComplex128);
+
+  auto dtype_dout = ib->GetDtype(dout);
+  bool is_complex_dout = (*dtype_dout) == (*kComplex64) || (*dtype_dout) == (*kComplex128);
+
+  if (!is_complex_input && is_complex_dout) {
+    return {-ib->Real(dout), ib->OutZeros(other), ib->OutZeros(alpha)};
+  }
+
+  return {-dout, ib->OutZeros(other), ib->OutZeros(alpha)};
+});
+
 REG_BPROP_BUILDER("SubExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
@@ -5157,9 +5176,7 @@ DEF_PURE_SHAPE_CALC(g_correlate)
     }
     return {size_arr, begin_arr, end_arr};
   })
-  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
-    return {1, 1, 1};
-  });
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> { return {1, 1, 1}; });
 
 REG_BPROP_BUILDER("Correlate").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto a = ib->GetInput(kIndex0);

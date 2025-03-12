@@ -19,15 +19,13 @@
 #include "ops_utils/op_constants.h"
 
 namespace mindspore::ops {
-ShapeArray MultilabelSoftMarginLossFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                                        const InferInfoPtrList &input_infos) const {
-  auto out_shape = input_infos[kInputIndex1]->GetShape();
+ShapeArray RsubsFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  auto out_shape = input_infos[kInputIndex0]->GetShape();
   return {out_shape};
 }
 
-std::vector<TypeId> MultilabelSoftMarginLossFuncImpl::InferType(const PrimitivePtr &primitive,
-                                                                const InferInfoPtrList &input_infos) const {
-  auto input_type = input_infos[kInputIndex1]->GetDtype();
+std::vector<TypeId> RsubsFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  auto input_type = input_infos[kInputIndex0]->GetType();
   return {input_type};
 }
 }  // namespace mindspore::ops

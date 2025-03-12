@@ -49,8 +49,8 @@ def compare_result(actual, expected):
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.parametrize("mode", [context.PYNATIVE_MODE])
-def test_avg_pool1d(mode):
+@pytest.mark.parametrize("mode", [context.PYNATIVE_MODE, ms.GRAPH_MODE])
+def test_multilabel_soft_margin_loss(mode):
     """
     Feature: Ops
     Description: test op avg_pool1d
@@ -65,22 +65,21 @@ def test_avg_pool1d(mode):
     weight = Tensor(np.array([1, 2, 3, 4, 5]).astype(np.float32))
     out = multilabel_soft_margin_loss_forward_func(input_x, y, weight, "none")
 
-    expected = np.array([[-0.5229, -5.4931, -6.0468],
-                         [-1.7650, 9.0618, -9.9522],
-                         [1.6534, 4.6873, -5.9618],
-                         [-4.3000, 7.8443, -5.4861]]).astype(np.float32)
+    expected = np.array([23.16580582, 20.51115036, 11.07560539, 12.33383179]).astype(np.float32)
     compare_result(out, expected)
 
-    grad = multilabel_soft_margin_loss_backward_func(input_x, y, weight, "none")
-    expected = np.array([[0.5000, 0.5000, 0.5000, 0.5000, 0.5000],
-                         [0.5000, 0.5000, 0.5000, 0.5000, 0.5000],
-                         [0.5000, 0.5000, 0.5000, 0.5000, 0.5000],
-                         [0.5000, 0.5000, 0.5000, 0.5000, 0.5000]]).astype(np.float32)
+    grad = multilabel_soft_margin_loss_backward_func(input_x, y, weight, "mean")
+    expected = np.array(
+                        [[-3.69993411e-02, -7.47222512e-05, -1.50000006e-01, -1.60841450e-01, -2.49994248e-01],
+                         [-4.85764705e-02, -4.79462301e-08, -4.09615180e-03, -1.62027389e-01, -2.50000000e-01],
+                         [-1.76693243e-03, -2.51683036e-06, -1.15687951e-01, -1.99974105e-01, -2.37823263e-01],
+                         [-4.99907993e-02, -7.26750659e-05, -3.16798178e-05, -1.80244818e-01, -2.49960840e-01]]
+                        ).astype(np.float32)
     compare_result(grad, expected)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-def test_avg_pool1d_dynamic():
+def test_multilabel_soft_margin_loss_dynamic():
     """
     Feature: test dynamic by TEST_OP.
     Description: test op AvgPool1D.
@@ -96,7 +95,7 @@ def test_avg_pool1d_dynamic():
         multilabel_soft_margin_loss_forward_func,
         [
             [input_case1, targegt_case1, None, "none"],
-            [input_case2, targegt_case2, None, "mean"],
+            [input_case2, targegt_case2, None, "sum"],
         ],
-        'avg_pool1d', disable_input_check=True, disable_mode=['GRAPH_MODE'],
+        'multilabel_soft_margin_loss', disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'],
     )

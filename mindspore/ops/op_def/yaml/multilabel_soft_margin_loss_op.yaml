@@ -18,7 +18,8 @@ multilabel_soft_margin_loss:
   function:
     name: multilabel_soft_margin_loss
   class:
-    name: MultiLabelSoftMarginLoss
+    name: MultilabelSoftMarginLoss
+  bprop_expander: False
   dispatch:
     enable: True
-    Ascend: MultiLabelSoftMarginLossAscend
+    Ascend: MultilabelSoftMarginLossAscend

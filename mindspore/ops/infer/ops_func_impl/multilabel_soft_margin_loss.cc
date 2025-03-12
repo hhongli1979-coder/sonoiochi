@@ -21,19 +21,50 @@
 namespace mindspore::ops {
 ShapeArray MultilabelSoftMarginLossFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                         const InferInfoPtrList &input_infos) const {
-  auto reduction = input_infos[kInputIndex2]->GetScalarValue<int64_t>();
-  ShapeVector out_shape = {};
-  if (reduction.has_value() && static_cast<Reduction>(reduction.value()) == Reduction::NONE) {
-    auto input_shape = input_infos[kInputIndex0]->GetShape();
-    out_shape.push_back(input_shape[kIndex0]);
-    return {out_shape};
+  auto input_shape = input_infos[kInputIndex0]->GetShape();
+  auto target_shape = input_infos[kInputIndex1]->GetShape();
+
+  auto reduction = input_infos[kInputIndex3]->GetScalarValue<int64_t>();
+  ShapeVector reduction_shape = {};
+  if (!(reduction.has_value() && static_cast<Reduction>(reduction.value()) == Reduction::NONE)) {
+    return {reduction_shape};
   }
-  return (ShapeVector{});
+
+  if (input_infos[kInputIndex0]->IsDynamicRank() || input_infos[kInputIndex1]->IsDynamicRank()) {
+    return {ShapeVector{-2}};
+  }
+
+  if (input_shape.size() != target_shape.size()) {
+    MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                             << ", shape of inputs should be the same, but get shape of input[0] : " << input_shape
+                             << " , shape of input[1] : " << target_shape << " .";
+  }
+
+  auto output_shape = input_shape;
+  if (input_infos[kInputIndex0]->IsDynamic() || input_infos[kInputIndex1]->IsDynamic()) {
+    for (size_t idx = 0; idx < output_shape.size(); ++idx) {
+      output_shape[idx] = (output_shape[idx] == -1) ? target_shape[idx] : output_shape[idx];
+    }
+    return {output_shape};
+  }
+
+  // broadcast
+  for (size_t idx = 0; idx < output_shape.size(); ++idx) {
+    output_shape[idx] = (output_shape[idx] == 1) ? target_shape[idx] : output_shape[idx];
+    if (output_shape[idx] != target_shape[idx] && target_shape[idx] != 1) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                               << ", shape of inputs should be the same, but get shape of input[0] : " << input_shape
+                               << " , shape of input[1] : " << target_shape << " .";
+    }
+  }
+
+  (void)std::transform(output_shape.begin(), output_shape.end() - 1, std::back_inserter(reduction_shape), LongToSize);
+  return {reduction_shape};
 }
 
 std::vector<TypeId> MultilabelSoftMarginLossFuncImpl::InferType(const PrimitivePtr &primitive,
                                                                 const InferInfoPtrList &input_infos) const {
-  auto input_type = input_infos[kInputIndex0]->GetDtype();
+  auto input_type = input_infos[kInputIndex0]->GetType();
   return {input_type};
 }
 }  // namespace mindspore::ops

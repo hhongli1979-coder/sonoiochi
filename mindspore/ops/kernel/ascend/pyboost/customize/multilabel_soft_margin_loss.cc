@@ -31,33 +31,51 @@ tensor::BaseTensorPtr MultilabelSoftMarginLossAscendCustomize(const std::shared_
                                                               const BaseTensorPtr &target_tensor,
                                                               const std::optional<BaseTensorPtr> &weight,
                                                               const Int64ImmPtr &reduction) {
-  OpRunner::InferOpOutput(op, input_tensor, input_tensor, target_tensor, weight, reduction);
+  OpRunner::InferOpOutput(op, input_tensor, target_tensor, weight, reduction);
 
   // auto out = -(target_tensor * LogSigmoid(input_tensor) + (1 - target) * LogSigmoid(-input_tensor));
-  auto out = neg(mul(target_tensor, log_sigmoid(input_tensor)) +
-                 mul(rsubs(1, target_tensor), log_sigmoid(neg(input_tensor)))) if (weight.has_value()) {
-    out = out * weight.value();
+  auto left_part = mul(target_tensor, std::get<0>(logsigmoid(input_tensor)));
+  auto rsubs_out = rsubs(target_tensor, std::make_shared<FP32Imm>(1.0), std::make_shared<FP32Imm>(1.0));
+  auto right_part = mul(rsubs_out, std::get<0>(logsigmoid(neg(input_tensor))));
+  auto out = neg(add(left_part, right_part));
+
+  if (weight.has_value()) {
+    out = mul(out, weight.value());
   }
 
-  auto input_shape = input_tensor.shape();
+  auto input_shape = input_tensor->shape();
   auto class_dim = input_shape.size() - 1;
   auto C = input_shape[class_dim];
-  auto loss = sum(out, class_dim) / C;
+  std::vector<ValuePtr> dim_value_ptr = {MakeValue<int64_t>(class_dim)};
+  auto loss =
+    divs(sum_ext(out, std::make_shared<ValueTuple>(dim_value_ptr), std::make_shared<BoolImm>(false), std::nullopt),
+         std::make_shared<Int64Imm>(C));
 
   auto reduction_imm = static_cast<Reduction>(GetValue<int64_t>(reduction));
+  // std::vector<ValuePtr> reduction_dim_value_ptr = {MakeValue<int64_t>(-1)};
+  // std::transform(other_shape.begin(), other_shape.end(), std::back_inserter(reduction_dim_value_ptr),
+  //               [](int64_t x) { return MakeValue(x); });
+  std::vector<ValuePtr> reduction_dim_value_ptr = {};
+  for (size_t dim_idx = 0; dim_idx < class_dim; ++dim_idx) {
+    reduction_dim_value_ptr.emplace_back(MakeValue<int64_t>(dim_idx));
+  }
+
   switch (reduction_imm) {
-    case Reduction::kMean:
-      loss = mean(loss);
+    case Reduction::MEAN:
+      loss = mean_ext(loss, std::make_shared<ValueTuple>(reduction_dim_value_ptr), std::make_shared<BoolImm>(false),
+                      std::nullopt);
       break;
-    case Reduction::kSum:
-      loss = sum(loss);
-    case Reduction::kNone:
+    case Reduction::REDUCTION_SUM:
+      loss = sum_ext(loss, std::make_shared<ValueTuple>(reduction_dim_value_ptr), std::make_shared<BoolImm>(false),
+                     std::nullopt);
+    case Reduction::NONE:
       break;
     default:
       MS_LOG(EXCEPTION) << "Unsupported reduction type: " << reduction_imm;
       break;
   }
-  op->set_output_value(loss);
+
+  op->set_outputs({loss});
   return loss;
 }
 }  // namespace pyboost
