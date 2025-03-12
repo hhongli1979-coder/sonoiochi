@@ -33,7 +33,6 @@
 #include "ir/tensor.h"
 #include "utils/any.h"
 #include "include/common/utils/contract.h"
-#include "include/backend/kernel_info.h"
 #include "utils/ms_context.h"
 #include "pynative/base.h"
 
@@ -41,7 +40,6 @@
 #include "include/backend/debug/debugger/debugger.h"
 #endif
 #include "mindspore/ccsrc/debug/summary/summary.h"
-#include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {

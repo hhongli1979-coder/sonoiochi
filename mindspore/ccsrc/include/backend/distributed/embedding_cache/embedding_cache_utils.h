@@ -85,7 +85,7 @@ struct HashTableInfo {
 // ids information that needs to be exchanged with the local host cache. Note that the following information of
 // all embedding cache tables on the device side is same: hash mapping, and feature ids of feature vectors that need
 // to be swapped with the local host cache.
-struct EmbeddingDeviceCache {
+struct BACKEND_EXPORT EmbeddingDeviceCache {
   explicit EmbeddingDeviceCache(size_t batch_ids_num);
 
   std::unique_ptr<int[]> device_to_host_index;
@@ -98,7 +98,7 @@ struct EmbeddingDeviceCache {
 // information that needs to be exchanged with the remote cache and device cache. Note that the following information of
 // all embedding cache tables on the local host side is same: hash mapping, and feature ids of feature vectors that need
 // to be swapped with the remote cache and device cache.
-struct EmbeddingHostCache {
+struct BACKEND_EXPORT EmbeddingHostCache {
   explicit EmbeddingHostCache(size_t batch_ids_num);
 
   std::unique_ptr<int[]> host_to_server_index;

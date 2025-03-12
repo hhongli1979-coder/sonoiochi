@@ -33,7 +33,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "runtime/hardware/deprecated_interface.h"
-#include "runtime/device/auto_mem_offload.h"
+#include "runtime/device/res_manager/auto_mem_offload.h"
 #include "runtime/device/res_manager/memory_manager.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #include "runtime/pipeline/task/task.h"
@@ -85,7 +85,7 @@ inline pid_t GetCurrentPID() {
 }
 
 // DeviceContext is unified interface of interaction with device.
-class DeviceContext {
+class BACKEND_EXPORT DeviceContext {
  public:
   explicit DeviceContext(const DeviceContextKey &device_context_key)
       : device_context_key_(device_context_key), initialized_(false), pid_(GetCurrentPID()) {}
