@@ -40,9 +40,7 @@ void reshape_and_cache(const BaseTensorPtr &key, const std::optional<BaseTensorP
     inputs = BaseTensorPtrList{key, keyCache, slotMapping};
     outputs.push_back(keyCache);
   }
-  atb::Operation *op = nullptr;
-  auto st = atb::CreateOperation(reshapeparam, &op);
-  CHECK_ATB_RET(op, st, CreateOperation);
+  auto op = atb::OpParamCache<ReshapeAndCacheParam>::getInstance().getOperation(reshapeparam, "ReshapeAndCache");
   MsRunAtbOp(op, inputs, outputs);
 }
 

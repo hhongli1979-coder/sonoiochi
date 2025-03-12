@@ -54,9 +54,7 @@ BaseTensorPtr npu_rms_norm(const BaseTensorPtr &x, const BaseTensorPtr &gamma, f
 
   // ParamSetter paramsetter;
   // paramsetter.Input(x).Input(gamma).Output(tensor_y).Output(tensor_rstd);
-  atb::Operation *op = nullptr;
-  auto st = atb::CreateOperation(ropeparam, &op);
-  CHECK_ATB_RET(op, st, CreateOperation);
+  auto op = atb::OpParamCache<atb::infer::RmsNormParam>::getInstance().getOperation(param, "RmsNorm");
   MsRunAtbOp(op, {x, gamma}, {tensor_y, tensor_rstd});
   return tensor_y;
 }

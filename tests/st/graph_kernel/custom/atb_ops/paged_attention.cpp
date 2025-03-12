@@ -76,9 +76,7 @@ void npu_pagedattention(const BaseTensorPtr &query, const BaseTensorPtr &keyCach
     auto value_t = valueCache.has_value() ? valueCache.value() : nullptr;
     inputs = BaseTensorPtrList{query, keyCache, value_t, blockTables, contextLens};
   }
-  atb::Operation *op = nullptr;
-  auto st = atb::CreateOperation(pagedparam, &op);
-  CHECK_ATB_RET(op, st, CreateOperation);
+  auto op = atb::OpParamCache<PagedAttentionParam>::getInstance().getOperation(pagedparam, "PagedAttention");
   MsRunAtbOp(op, inputs, outputs);
 }
 

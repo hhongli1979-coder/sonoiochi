@@ -71,9 +71,7 @@ void npu_selfattention(const BaseTensorPtr &query, const BaseTensorPtr &key, con
     auto mask_t = mask.has_value() ? mask.value() : nullptr;
     inputs = BaseTensorPtrList{query, key, value, mask_t, seqLen};
   }
-  atb::Operation *op = nullptr;
-  auto st = atb::CreateOperation(selfattentionparam, &op);
-  CHECK_ATB_RET(op, st, CreateOperation);
+  auto op = atb::OpParamCache<SelfAttentionParam>::getInstance().getOperation(selfattentionparam, "SelfAttention");
   MsRunAtbOp(op, inputs, outputs);
 }
 

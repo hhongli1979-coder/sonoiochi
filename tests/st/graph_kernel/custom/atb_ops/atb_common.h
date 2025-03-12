@@ -5,7 +5,7 @@
 #include <acl/acl.h>
 #include <atb/atb_infer.h>
 #include <atb/infer_op_params.h>
-
+#include "operation_create.h"
 // ms inner files
 #include "ir/dtype/type_id.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
@@ -26,11 +26,11 @@ class ParamSetter {
   atb::VariantPack variantPack;
 };
 
-#define CHECK_ATB_RET(op, st, func)                                                              \
-  do {                                                                                           \
-    if (st != 0) {                                                                               \
-      MS_LOG(EXCEPTION) << "ATB function " #func " result error. st=" << st << ", op is " << op; \
-    }                                                                                            \
+#define CHECK_ATB_RET(op, st, func)                                                                \
+  do {                                                                                             \
+    if (st != 0) {                                                                                 \
+      MS_LOG(EXCEPTION) << "ATB function [" #func "] result error. st=" << st << ", op is " << op; \
+    }                                                                                              \
   } while (0);
 
 void MsRunAtbOp(atb::Operation *op, const BaseTensorPtrList &inputs, const BaseTensorPtrList &outputs);

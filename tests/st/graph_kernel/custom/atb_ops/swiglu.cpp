@@ -36,9 +36,7 @@ BaseTensorPtr npu_swiglu(const BaseTensorPtr &x, int32_t dim = -1) {
   param.activationType = atb::infer::ActivationType::ACTIVATION_SWIGLU_FORWARD;
   param.dim = dim;
 
-  atb::Operation *op = nullptr;
-  auto st = atb::CreateOperation(param, &op);
-  CHECK_ATB_RET(op, st, CreateOperation);
+  auto op = atb::OpParamCache<atb::infer::ActivationParam>::getInstance().getOperation(param, "Swiglu");
   MsRunAtbOp(op, {x}, {y});
   return y;
 }

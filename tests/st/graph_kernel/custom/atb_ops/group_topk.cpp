@@ -21,19 +21,17 @@ using GroupTopkParam = atb::infer::GroupTopkParam;
 // at::Tensor& npu_group_topk_out(const at::Tensor &self, int64_t k, int64_t group_num, int64_t n, at::Tensor &out)
 BaseTensorPtr &npu_group_topk_out(const BaseTensorPtr &self, int64_t k, int64_t group_num, int64_t n,
                                   BaseTensorPtr &out) {
-  GroupTopkParam GroupTopkParam;
-  GroupTopkParam.groupNum = static_cast<int32_t>(group_num);
-  GroupTopkParam.k = static_cast<int32_t>(k);
-  GroupTopkParam.n = static_cast<uint16_t>(n);
+  GroupTopkParam param;
+  param.groupNum = static_cast<int32_t>(group_num);
+  param.k = static_cast<int32_t>(k);
+  param.n = static_cast<uint16_t>(n);
 
   out = self;
   std::vector<int32_t> v(1024);
   std::iota(v.begin(), v.end(), 0);
   auto idx = std::make_shared<Tensor>(v);
 
-  atb::Operation *op = nullptr;
-  auto st = atb::CreateOperation(GroupTopkParam, &op);
-  CHECK_ATB_RET(op, st, CreateOperation);
+  auto op = atb::OpParamCache<GroupTopkParam>::getInstance().getOperation(param, "GroupTopK");
 
   // paramsetter.Input(self).Input(idx).Output(out);
   MsRunAtbOp(op, {self, idx}, {out});

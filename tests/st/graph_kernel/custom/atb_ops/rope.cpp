@@ -69,8 +69,7 @@ void npu_rope(const BaseTensorPtr &positions, BaseTensorPtr &query, BaseTensorPt
   BaseTensorPtrList inputs = {query, key, cos, sin, sequenceLength};
   BaseTensorPtrList outputs = {query, key};
 
-  atb::Operation *op = nullptr;
-  auto st = atb::CreateOperation(ropeparam, &op);
+  auto op = atb::OpParamCache<RopeParam>::getInstance().getOperation(ropeparam, "Rope");
   MsRunAtbOp(op, inputs, outputs);
 }
 

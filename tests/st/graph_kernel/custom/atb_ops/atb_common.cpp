@@ -109,6 +109,36 @@ ParamSetter &ParamSetter::Output(const BaseTensorPtr &output) {
   return *this;
 }
 
+class ContextManager {
+ public:
+  static ContextManager &GetInstance() {
+    static ContextManager instance;
+    return instance;
+  }
+  atb::Context *GetContext(void *stream) {
+    auto &ctx = ctx_map_[stream];
+    if (ctx == nullptr) {
+      auto st = atb::CreateContext(&ctx);
+      CHECK_ATB_RET("", st, CreateContext);
+      st = ctx->SetExecuteStream(static_cast<aclrtStream>(stream));
+      CHECK_ATB_RET("", st, SetExecuteStream);
+    }
+    return ctx;
+  }
+  ~ContextManager() {
+    for (auto &iter : ctx_map_) {
+      auto st = atb::DestroyContext(iter.second);
+      CHECK_ATB_RET("", st, DestroyContext);
+    }
+  }
+  ContextManager(const ContextManager &) = delete;
+  ContextManager &operator=(const ContextManager &) = delete;
+
+ private:
+  ContextManager() = default;
+  std::unordered_map<void *, atb::Context *> ctx_map_;
+};
+
 BaseTensorPtrList RemoveNull(const BaseTensorPtrList &inputs) {
   BaseTensorPtrList inputs_no_null;
   inputs_no_null.reserve(inputs.size());
@@ -168,23 +198,32 @@ void MsRunAtbOp(atb::Operation *op, const BaseTensorPtrList &inputs, const BaseT
         paramsetter.Output(outputs[i]);
       }
     }
-
-    atb::Context *context = nullptr;
     atb::Status st;
+
+    // atb::Context *context = nullptr;
+    // {
+    //   ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+    //                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+    //                                   op_name + "_2_CreateContext");
+    //   st = atb::CreateContext(&context);
+    //   CHECK_ATB_RET(op, st, CreateContext);
+    //   MS_EXCEPTION_IF_NULL(context);
+    // }
+    // {
+    //   ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+    //                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+    //                                   op_name + "_3_SetExecuteStream");
+    //   context->SetExecuteStream(static_cast<aclrtStream>(device_context->device_res_manager_->GetStream(stream_id)));
+    // }
+    atb::Context *context = nullptr;
     {
       ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
                                       mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                      op_name + "_2_CreateContext");
-      st = atb::CreateContext(&context);
-      CHECK_ATB_RET(op, st, CreateContext);
+                                      op_name + "_2_GetContext");
+      context = ContextManager::GetInstance().GetContext(device_context->device_res_manager_->GetStream(stream_id));
       MS_EXCEPTION_IF_NULL(context);
     }
-    {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                      op_name + "_3_SetExecuteStream");
-      context->SetExecuteStream(static_cast<aclrtStream>(device_context->device_res_manager_->GetStream(stream_id)));
-    }
+
     uint64_t workspaceSize = 0;
     {
       ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
@@ -222,20 +261,20 @@ void MsRunAtbOp(atb::Operation *op, const BaseTensorPtrList &inputs, const BaseT
         MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name;
       }
     }
-    {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                      op_name + "_9_DestroyOperation");
-      st = atb::DestroyOperation(op);
-      CHECK_ATB_RET(op, st, DestroyOperation);
-    }
-    {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                      op_name + "_10_DestroyContext");
-      st = atb::DestroyContext(context);
-      CHECK_ATB_RET(op, st, DestroyContext);
-    }
+    // {
+    //   ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+    //                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+    //                                   op_name + "_9_DestroyOperation");
+    //   st = atb::DestroyOperation(op);
+    //   CHECK_ATB_RET(op, st, DestroyOperation);
+    // }
+    // {
+    //   ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+    //                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+    //                                   op_name + "_10_DestroyContext");
+    //   st = atb::DestroyContext(context);
+    //   CHECK_ATB_RET(op, st, DestroyContext);
+    // }
   };
 
   PyBoostUtils::DispatchRun(std::make_shared<mindspore::runtime::PyBoostDeviceTask>(

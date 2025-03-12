@@ -20,6 +20,7 @@ def test_launch_atb(op):
     ldflags = f'-L{atb_home}/lib -l atb'
     src = [
         './atb_common.cpp',
+        './operation_cache_compute.cpp',
     ]
     if op == 1:
         src.append('./reshape_and_cache.cpp')
