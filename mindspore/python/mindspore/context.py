@@ -1000,7 +1000,7 @@ def set_auto_parallel_context(**kwargs):
 
                      - auto_parallel: Achieving parallelism automatically.
         search_mode (str): There are three kinds of shard strategy search modes: ``"recursive_programming"`` ,
-                     ``"sharding_propagation"`` and ``"dynamic_programming"`` (Not recommended).
+                     ``"sharding_propagation"`` .
                      Default: ``"recursive_programming"`` .
 
                      - recursive_programming: Recursive programming search mode. In order to obtain optimal performance,
@@ -1008,8 +1008,6 @@ def set_auto_parallel_context(**kwargs):
                        the number of devices and the number of multi-copy parallelism.
 
                      - sharding_propagation: Propagate shardings from configured ops to non-configured ops.
-
-                     - dynamic_programming: Dynamic programming search mode.
         auto_parallel_search_mode (str): This is the old version of 'search_mode'. Here, remaining this attribute is
                      for forward compatibility, and this attribute will be deleted in a future MindSpore version.
         parameter_broadcast (bool): Whether to broadcast parameters before training. Before training, in order to have

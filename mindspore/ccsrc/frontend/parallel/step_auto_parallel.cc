@@ -72,7 +72,7 @@ void SearchParallelStrategy(const std::string &strategy_search_mode, const FuncG
     }
     MS_LOG(EXCEPTION) << "Load strategies failed, please check whether your config is changed.";
   }
-  if ((strategy_search_mode == kDynamicProgramming) || (strategy_search_mode == kShardingPropagation)) {
+  if (strategy_search_mode == kShardingPropagation) {
     PROF_START(parallel_strategy_search);
     if (ParallelStrategySearch(all_nodes, root) != SUCCESS) {
       MS_LOG(EXCEPTION) << "Auto-parallel strategy search failed when using " << strategy_search_mode
@@ -123,8 +123,7 @@ bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_se
     return true;
   }
 
-  if ((is_pre_action && strategy_search_mode == kDynamicProgramming) ||
-      (!is_pre_action && strategy_search_mode != kDynamicProgramming)) {
+  if (!is_pre_action) {
     return true;
   }
   return false;

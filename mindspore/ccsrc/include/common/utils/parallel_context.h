@@ -38,7 +38,6 @@ constexpr char kHybridParallel[] = "hybrid_parallel";
 constexpr char kAutoParallel[] = "auto_parallel";
 constexpr char kSemiAutoParallel[] = "semi_auto_parallel";
 
-constexpr char kDynamicProgramming[] = "dynamic_programming";
 constexpr char kRecursiveProgramming[] = "recursive_programming";
 constexpr char kShardingPropagation[] = "sharding_propagation";
 
