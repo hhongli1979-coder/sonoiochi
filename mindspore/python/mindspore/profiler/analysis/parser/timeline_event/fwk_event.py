@@ -332,6 +332,13 @@ class FwkCompleteEvent(FwkEventMixin, CompleteEvent):
         return bool(self.fix_size_data[OpRangeStructField.IS_STACK.value])
 
     @property
+    def is_launch_event(self) -> bool:
+        """Get is launch event"""
+        return FwkProfileDataField.get_event_value(
+            self.fix_size_data[OpRangeStructField.EVENT_INDEX.value]
+            ) in EventConstant.KERNEL_LAUNCH_KEYWORDS
+
+    @property
     def cat(self) -> str:
         """Get event category."""
         return EventConstant.STACK_EVENT_CAT if self.is_stack else ""

@@ -117,7 +117,7 @@ class AscendTimelineAssembler(BaseTimelineAssembler):
 
         # Collect kernel launch events
         for event in fwk_pool.get_complete_events():
-            if any(keyword in event.name for keyword in EventConstant.KERNEL_LAUNCH_KEYWORDS):
+            if not event.is_stack and event.is_launch_event:
                 self.trace_view_container.kernel_launch_op_event[event.tid].append(event)
 
         # Create and add fwk to hardware flows
