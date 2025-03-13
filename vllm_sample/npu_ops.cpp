@@ -57,33 +57,32 @@ uint8_t *GetDataPtr(const BaseTensorPtr &t) {
 
 using PyBoostUtils = mindspore::kernel::pyboost::PyBoostUtils;
 
-void AdvStepFlashAscendC(BaseTensorPtr sampledTokenIds, BaseTensorPtr blockTables, BaseTensorPtr seqLensInput,
-                         BaseTensorPtr inputTokens, BaseTensorPtr inputPositions, BaseTensorPtr seqLensOut,
-                         BaseTensorPtr slotMapping, int32_t num_seqs, int32_t block_size, int32_t block_tables_stride) {
+void AdvStepFlashAscendC(BaseTensorPtr sampledTokenIds, BaseTensorPtr blockTables, BaseTensorPtr seqLens,
+                         BaseTensorPtr inputTokens, BaseTensorPtr inputPositions, BaseTensorPtr slotMapping,
+                         int32_t num_seqs, int32_t block_size, int32_t block_tables_stride) {
   auto stream_id = PyBoostUtils::cur_stream_id();
   auto device_context = mindspore::runtime::OpRunner::GetDeviceContext("Ascend");
-  PyBoostUtils::PrepareOpInputs(device_context, stream_id, sampledTokenIds, blockTables, seqLensInput, inputTokens,
-                                inputPositions, seqLensOut, slotMapping);
+  PyBoostUtils::PrepareOpInputs(device_context, stream_id, sampledTokenIds, blockTables, seqLens, inputTokens,
+                                inputPositions, slotMapping);
   //   PyBoostUtils::PrepareOpOutputs(device_context, stream_id, outputs);
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([=]() {
     PyBoostUtils::MallocOpInputs(device_context, sampledTokenIds, blockTables, seqLensInput, inputTokens,
-                                 inputPositions, seqLensOut, slotMapping);
+                                 inputPositions, slotMapping);
     //   PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
     uint8_t *sampledTokenIdsPtr = GetDataPtr(sampledTokenIds);
     uint8_t *blockTablesPtr = GetDataPtr(blockTables);
-    uint8_t *seqLensInputPtr = GetDataPtr(seqLensInput);
+    uint8_t *seqLensPtr = GetDataPtr(seqLens);
     uint8_t *inputTokensPtr = GetDataPtr(inputTokens);
     uint8_t *inputPositionsPtr = GetDataPtr(inputPositions);
-    uint8_t *seqLensOutPtr = GetDataPtr(seqLensOut);
     uint8_t *slotMappingPtr = GetDataPtr(slotMapping);
     auto aclStream = device_context->device_res_manager_->GetStream(stream_id);
 
     mindspore::runtime::OpExecutor::DispatchLaunchTask([=]() {
       uint32_t blockDims = 1;
       void *l2ctrl = nullptr;
-      AdvStepFlashKernelEntry(blockDims, l2ctrl, aclStream, sampledTokenIdsPtr, blockTablesPtr, seqLensInputPtr,
-                              inputTokensPtr, inputPositionsPtr, seqLensOutPtr, slotMappingPtr, num_seqs, block_size,
+      AdvStepFlashKernelEntry(blockDims, l2ctrl, aclStream, sampledTokenIdsPtr, blockTablesPtr, seqLensPtr,
+                              inputTokensPtr, inputPositionsPtr, seqLensPtr, slotMappingPtr, num_seqs, block_size,
                               block_tables_stride);
     });
   }));
@@ -91,7 +90,7 @@ void AdvStepFlashAscendC(BaseTensorPtr sampledTokenIds, BaseTensorPtr blockTable
 
 PYBIND11_MODULE(MS_EXTENSION_NAME, m) {
   m.def("adv_step_flash", &AdvStepFlashAscendC, "adv_step_flash_ascendc", pybind11::arg("sampledTokenIds"),
-        pybind11::arg("blockTables"), pybind11::arg("seqLensInput"), pybind11::arg("inputTokens"),
-        pybind11::arg("inputPositions"), pybind11::arg("seqLensOut"), pybind11::arg("slotMapping"),
-        pybind11::arg("num_seqs"), pybind11::arg("block_size"), pybind11::arg("block_tables_stride"));
+        pybind11::arg("blockTables"), pybind11::arg("seqLens"), pybind11::arg("inputTokens"),
+        pybind11::arg("inputPositions"), pybind11::arg("slotMapping"), pybind11::arg("num_seqs"),
+        pybind11::arg("block_size"), pybind11::arg("block_tables_stride"));
 }

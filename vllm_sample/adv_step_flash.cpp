@@ -246,7 +246,7 @@ void AdvStepFlashKernelEntry(uint32_t blockDims, void *l2ctrl, void *aclStream, 
                              uint8_t *blockTables, uint8_t *seqLensInput, uint8_t *inputTokens, uint8_t *inputPositions,
                              uint8_t *seqLensOut, uint8_t *slotMapping, int32_t num_seqs, int32_t block_size,
                              int32_t block_tables_stride) {
-  adv_step_flash_impl<<<blockDims, l2ctrl, aclStream>>>(sampledTokenIds blockTables, seqLensInput, inputTokens,
+  adv_step_flash_impl<<<blockDims, l2ctrl, aclStream>>>(sampledTokenIds, blockTables, seqLensInput, inputTokens,
                                                         inputPositions, seqLensOut, slotMapping, num_seqs, block_size,
                                                         block_tables_stride);
 }
