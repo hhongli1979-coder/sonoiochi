@@ -511,7 +511,7 @@ void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type
     if (iter != task_map_.end()) {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(iter->second->node_name, type);
     } else {
-      MS_LOG(INFO) << "Find task : " << task_name << " failed.";
+      MS_LOG(WARNING) << "Find task : " << task_name << " failed.";
     }
   }
 }
@@ -947,9 +947,7 @@ void MemoryTrackerDisabled::AddTask(const std::string &task_name, const std::str
                                     const std::string &graph_name, const bool to_graph, const std::string &file_name,
                                     size_t line_num) {
   if (MS_UNLIKELY(enable_memory_debug_info_)) {
-    if (task_map_.count(task_name) == 0) {
-      (void)task_map_.emplace(task_name, node_name);
-    }
+    task_map_[task_name] = node_name;
   }
 }
 
@@ -959,7 +957,7 @@ void MemoryTrackerDisabled::AddMemInfo(const std::string &task_name, MemType typ
   if (MS_UNLIKELY(enable_memory_debug_info_)) {
     auto &&iter = task_map_.find(task_name);
     if (iter == task_map_.end()) {
-      MS_LOG(INFO) << "Find task : " << task_name << " failed.";
+      MS_LOG(WARNING) << "Find task : " << task_name << " failed.";
     } else {
       DynamicMemAllocatorDebugInfo::SetDebugInfo(iter->second, type);
     }

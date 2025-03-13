@@ -283,6 +283,11 @@ bool EnableAsyncInfer() {
 }
 
 bool EnableTraceMemory() {
+  static const bool enable_mem_tracker = common::IsEnableAllocConfig(common::kAllocMemoryTracker);
+  if (enable_mem_tracker) {
+    return false;
+  }
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   static const bool enable_infer_boost = ms_context->IsEnableInferBoost();

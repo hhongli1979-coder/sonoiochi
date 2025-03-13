@@ -377,8 +377,7 @@ class BACKEND_EXPORT GraphTracker {
 class BACKEND_EXPORT MemTrackerManager {
  public:
   static MemTracker &GetInstance() {
-    static bool enable_trace_mem = common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
-                                   MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM);
+    static bool enable_trace_mem = common::IsEnableAllocConfig(common::kAllocMemoryTracker);
     if (enable_trace_mem) {
       return MemoryTrackerEnabled::getInstance();
     } else {
