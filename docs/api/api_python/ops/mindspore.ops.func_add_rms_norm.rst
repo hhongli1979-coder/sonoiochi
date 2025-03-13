@@ -3,7 +3,7 @@ mindspore.ops.add_rms_norm
 
 .. py:function:: mindspore.ops.add_rms_norm(x1, x2, gamma, epsilon=1e-6)
 
-    AddRmsNorm是一个融合算子，它将RmsNorm和位于其前面的Add算子融合起来，减少数据搬入搬出的时间。
+    AddRmsNorm是一个融合算子，它将RmsNorm和位于其前面的Add算子融合起来，减少了数据搬入搬出的时间。
     其公式如下：
 
     .. math::
@@ -13,12 +13,12 @@ mindspore.ops.add_rms_norm
         \end{array}
 
     .. warning::
-        这是一个实验性API，后续可能会被修改或删除。该API目前仅支持在Atlas A2训练系列产品上使用。
+        这是一个实验性API，后续可能修改或删除。该API目前只支持在Atlas A2训练系列产品上使用。
 
     参数：
-        - **x1** (Tensor) - AddRmsNorm的输入，支持的数据类型为：float16、float32、bfloat16。
-        - **x2** (Tensor) - AddRmsNorm的输入，支持的数据类型为：float16、float32、bfloat16。
-        - **gamma** (Tensor) - 可训练参数（:math:`\gamma`），支持的数据类型为：float16、float32、bfloat16。
+        - **x1** (Tensor) - AddRmsNorm的输入, 支持的数据类型为: float16、float32、bfloat16。
+        - **x2** (Tensor) - AddRmsNorm的输入, 支持的数据类型为: float16、float32、bfloat16。
+        - **gamma** (Tensor) - 可训练参数（:math:`\gamma`），支持的数据类型： float16、float32、bfloat16。
         - **epsilon** (float, 可选) - 一个取值范围为(0, 1]的浮点值，用于避免除零。默认值： ``1e-6`` 。
 
     返回：

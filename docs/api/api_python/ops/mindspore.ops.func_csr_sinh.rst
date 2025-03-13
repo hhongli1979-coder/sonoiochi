@@ -9,7 +9,7 @@ mindspore.ops.csr_sinh
         out_i = \sinh(x_i)
 
     参数：
-        - **x** (CSRTensor) - 输入的CSRTensor，用于计算双曲正弦。
+        - **x** (CSRTensor) - csr_sinh的输入CSRTensor。
 
     返回：
         CSRTensor，shape与 `x` 相同。

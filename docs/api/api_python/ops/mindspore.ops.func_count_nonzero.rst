@@ -16,4 +16,4 @@ mindspore.ops.count_nonzero
 
     异常：
         - **TypeError** - `axis` 不是int、tuple或者list。
-        - **ValueError** - 如果 `axis` 中的任何值不在 [-x_dims, x_dims) 范围内。
+        - **ValueError** - 如果 `aixs` 中的任何值不在 [-x_dims, x_dims) 范围内。
