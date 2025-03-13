@@ -13,7 +13,7 @@ if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel)
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include)
-    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include/lcal)
+    # include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include/lcal)
 
     link_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/lib)
     link_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/lib)

@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include "lcal.h"
+#include "lcal/lcal.h"
 #include "runtime/collective/communication_group.h"
 #include "utils/dlopen_macro.h"
 
