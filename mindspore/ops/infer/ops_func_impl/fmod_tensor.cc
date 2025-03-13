@@ -30,26 +30,39 @@
 
 namespace mindspore {
 namespace ops {
-BaseShapePtr FmodTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args) const {
-  return BroadCastInferShape(primitive->name(), input_args);
+ShapeArray FmodTensorFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  auto input_shape = input_infos[kIndex0]->GetShape();
+  auto other_shape = input_infos[kIndex1]->GetShape();
+  return {CalBroadCastShape(input_shape, other_shape, primitive->name())};
 }
 
-TypePtr FmodTensorFuncImpl::InferType(const PrimitivePtr &primitive,
-                                      const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex0]->GetType();
-}
+std::vector<TypeId> FmodTensorFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                  const InferInfoPtrList &input_infos) const {
+  const std::unordered_set<TypeId> kIntBoolTypes{
+    kNumberTypeInt8,
+    kNumberTypeInt16,
+    kNumberTypeInt32,
+    kNumberTypeInt64,
+    kNumberTypeUInt8,
+    kNumberTypeBool
+  };
+  auto IsIntBoolType = [&kIntBoolTypes](TypeId type) {
+    return kIntBoolTypes.find(type) != kIntBoolTypes.end();
+  };
 
-TypePtrList FmodTensorFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(x_tensor);
-  const auto &input_type = x_tensor->Dtype();
-  return {input_type};
-}
+  auto input_type = input_infos[kIndex0]->GetType();
+  auto other_type = input_infos[kIndex1]->GetType();
+  TypeId out_type;
 
-ShapeArray FmodTensorFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  return {BroadCastInferShape(primitive->name(), input_values)};
+  if (IsIntBoolType(input_type) && other_type == kNumberTypeFloat32) {
+    out_type = kNumberTypeFloat32;
+  } else if (input_type == kNumberTypeBool && IsIntBoolType(other_type)) {
+    out_type = kNumberTypeInt64;
+  } else {
+    out_type = input_type;
+  }
+
+  return {out_type};
 }
-REGISTER_SIMPLE_INFER(kNameFmodTensor, FmodTensorFuncImpl)
 }  // namespace ops
 }  // namespace mindspore

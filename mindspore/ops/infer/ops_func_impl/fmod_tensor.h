@@ -21,16 +21,14 @@
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
-namespace ops {
-class OPS_API FmodTensorFuncImpl : public OpFuncImpl {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  // simply infer
-  ShapeArray InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
-  TypePtrList InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const override;
-};
-}  // namespace ops
-}  // namespace mindspore
+  namespace ops {
+  class OPS_API FmodTensorFuncImpl : public OpFuncImpl {
+   public:
+   ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+   std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+   bool GeneralInferRegistered() const override { return true; }
+  };
+  }  // namespace ops
+  }  // namespace mindspore
 
 #endif  // MINDSPORE_OPS_INFER_OPS_FUNC_IMPL_FMOD_TENSOR_H_
