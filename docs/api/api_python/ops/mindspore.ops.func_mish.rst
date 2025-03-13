@@ -3,7 +3,7 @@ mindspore.ops.mish
 
 .. py:function:: mindspore.ops.mish(x)
 
-    逐元素计算输入Tensor的MISH（A Self Regularized Non-Monotonic Neural Activation Function 自正则化非单调神经激活函数）。
+    逐元素计算输入的MISH（A Self Regularized Non-Monotonic Neural Activation Function 自正则化非单调神经激活函数）值。
 
     公式如下：
 
@@ -18,14 +18,7 @@ mindspore.ops.mish
         :align: center
 
     参数：
-        - **x** (Tensor) - Mish的输入。
-          支持数据类型：
-
-          - GPU/CPU：float16、float32、float64。
-          - Ascend：float16、float32。
+        - **x** (Tensor) - 输入tensor。
 
     返回：
-        Tensor，与 `x` 的shape和数据类型相同。
-
-    异常：
-        - **TypeError** - `x` 的数据类型不是float16、float32或float64。
+        Tensor

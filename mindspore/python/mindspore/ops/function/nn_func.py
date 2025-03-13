@@ -3418,7 +3418,7 @@ def selu(input_x):
 
 def logsigmoid(x):
     r"""
-    Applies LogSigmoid activation element-wise. The input is a Tensor with any valid shape.
+    Computes the LogSigmoid activation function values of the input element-wise.
 
     Logsigmoid is defined as:
 
@@ -3433,24 +3433,19 @@ def logsigmoid(x):
         :align: center
 
     Args:
-        x (Tensor): The input of LogSigmoid with data type of float16 or float32.
+        x (Tensor): The input tensor.
           The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Returns:
-        Tensor, with the same type and shape as the `x`.
-
-    Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU``  ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
-        >>> output = ops.logsigmoid(x)
+        >>> x = mindspore.tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> output = mindspore.ops.logsigmoid(x)
         >>> print(output)
         [-0.31326166 -0.12692806 -0.04858734]
     """
@@ -4924,7 +4919,7 @@ def threshold(input, thr, value):
 
 def leaky_relu(input, alpha=0.2):
     r"""
-    leaky_relu activation function. The element of `input` less than 0 times `alpha` .
+    Computes the leaky_relu activation function values of the input element-wise.
 
     The activation function is defined as:
 
@@ -4943,26 +4938,20 @@ def leaky_relu(input, alpha=0.2):
         :align: center
 
     Args:
-        input (Tensor): The input of leaky_relu is a Tensor of any dimension.
+        input (Tensor): The input tensor.
         alpha (Union[int, float], optional): Slope of the activation function when
-            the element of `input` is less than 0. Default: ``0.2`` .
+            the element of `input` is less than 0. Default ``0.2`` .
 
     Returns:
-        Tensor, has the same type and shape as the `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `alpha` is not a float or an int.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> print(ops.leaky_relu(x, alpha=0.2))
+        >>> x = mindspore.tensor([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]], mindspore.float32)
+        >>> print(mindspore.ops.leaky_relu(x, alpha=0.2))
         [[-0.2  4.  -1.6]
          [ 2.  -1.   9. ]]
     """
@@ -5070,7 +5059,7 @@ def lrn(x, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CH
 
 def mish(x):
     r"""
-    Computes MISH(A Self Regularized Non-Monotonic Neural Activation Function) of input tensors element-wise.
+    Computes the MISH (A Self Regularized Non-Monotonic Neural Activation Function) values of input element-wise.
 
     The function is shown as follows:
 
@@ -5087,32 +5076,23 @@ def mish(x):
         :align: center
 
     Args:
-        x (Tensor): The input Tensor.
-            Supported dtypes:
-
-            - GPU/CPU: float16, float32, float64.
-            - Ascend: float16, float32.
+        x (Tensor): The input tensor.
 
     Returns:
-        Tensor, with the same type and shape as the `x`.
-
-    Raises:
-        TypeError: If dtype of `x` is not float16, float32 or float64.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> output = ops.mish(input_x)
+        >>> input_x = mindspore.tensor([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]], mindspore.float32)
+        >>> output = mindspore.ops.mish(input_x)
         >>> print(output)
         [[-3.0340147e-01  3.9974129e+00 -2.68311895e-03]
          [ 1.9439590e+00  -3.3576239e-02 8.99999990e+00]]
-        >>> input_x = Tensor(2.1, mindspore.float32)
-        >>> output = ops.mish(input_x)
+        >>> input_x = mindspore.tensor(2.1, mindspore.float32)
+        >>> output = mindspore.ops.mish(input_x)
         >>> print(output)
         2.050599
     """
