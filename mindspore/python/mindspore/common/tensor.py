@@ -1457,7 +1457,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         r"""
         For details, please refer to :func:`mindspore.ops.is_complex`.
         """
-        return tensor_operator_registry.get('is_complex')(self)
+        return TensorPy_.is_complex(self)
 
     def inv(self):
         r"""
@@ -3511,7 +3511,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> print(output2)
             False
         """
-        return self.dtype in mstype.signed_type
+        return TensorPy_.is_signed(self)
 
     def lstsq(self, A):
         r"""
