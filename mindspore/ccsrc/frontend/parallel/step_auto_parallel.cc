@@ -130,22 +130,6 @@ bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_se
   return false;
 }
 
-void SetTagFuncGraphRhs(const std::vector<AnfNodePtr> &all_nodes) {
-  for (auto &node : all_nodes) {
-    if (node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0))) {
-      node->cast<CNodePtr>()->AddAttr(kAttrTopoSortRhsFirst, MakeValue(true));
-    }
-  }
-}
-
-void UnsetTagFuncGraphRhs(const std::vector<AnfNodePtr> &all_nodes) {
-  for (auto &node : all_nodes) {
-    if (node->isa<CNode>() && IsValueNode<FuncGraph>(node->cast<CNodePtr>()->input(0))) {
-      node->cast<CNodePtr>()->EraseAttr(kAttrTopoSortRhsFirst);
-    }
-  }
-}
-
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   MSLogTime msTime;
   msTime.Start();
@@ -197,8 +181,6 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   std::vector<AnfNodePtr> all_nodes;
   if (CheckShardingPropagation()) {
     all_nodes = TopoSort(ret, SuccDeeperSimple);
-    SetTagFuncGraphRhs(all_nodes);
-    all_nodes = TopoSort(ret, SuccDeeperSimple);
   } else {
     all_nodes = DeepScopedGraphSearch(ret);
   }
@@ -213,7 +195,6 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   // redo deepscoped search again to connected the Virtual Dataset into the graph
   if (CheckShardingPropagation()) {
     all_nodes = TopoSort(ret, SuccDeeperSimple);
-    UnsetTagFuncGraphRhs(all_nodes);
   } else {
     all_nodes = DeepScopedGraphSearch(ret);
   }
@@ -222,6 +203,10 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
       ((g_device_manager->DeviceNum() & (g_device_manager->DeviceNum() - 1)) != 0)) {
     MS_LOG(EXCEPTION)
       << "The recursive auto parallel strategy searching mode requires the device num be the power of 2.";
+  }
+
+  if (strategy_search_mode == kDynamicProgramming) {
+    MS_LOG(WARNING) << "The dynamic programming auto parallel strategy searching mode will soon not be used.";
   }
 
   // set grad accumulation step

@@ -1,5 +1,7 @@
 pixel_shuffle:
     description: |
+        pixel_shuffle(input, upscale_factor) -> Tensor
+
         Rearrange elements in a tensor according to an upscaling factor.
 
         Rearranges elements in a tensor of shape :math:`(*, C \times r^2, H, W)`
@@ -9,7 +11,7 @@ pixel_shuffle:
         with a stride of :math:`1/r`.
 
         For detailed introduction to the pixel_shuffle algorithm, refer to
-        `Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional Neural Network <https://arxiv.org/abs/1609.05158>`.
+        `Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional Neural Network <https://arxiv.org/abs/1609.05158>`_ .
 
         .. warning::
             This is an experimental API that is subject to change or deletion.
@@ -31,7 +33,7 @@ pixel_shuffle:
         Supported Platforms:
             ``Ascend``
 
-        Examples::
+        Examples:
             >>> from mindspore import mint
             >>> input = mint.randn(1, 9, 4, 4)
             >>> output = mint.nn.functional.pixel_shuffle(input, 3)

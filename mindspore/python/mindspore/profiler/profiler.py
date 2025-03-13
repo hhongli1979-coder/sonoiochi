@@ -121,7 +121,7 @@ def tensorboard_trace_handler(dir_name: str = None, worker_name: str = None,
 
 class Profiler:
     r"""
-    The current interface is deprecated, please use: class: ` mindspore.profiler.profile ` instead.
+    The current interface is deprecated, please use: :class:`mindspore.profiler.profile` instead.
     This class to enable the profiling of MindSpore neural networks.
     MindSpore users can import the mindspore.Profiler, initialize the Profiler object to start profiling,
     and use Profiler.analyse() to stop profiling and analyse the results.
@@ -1110,8 +1110,8 @@ def analyse(profiler_path: str, max_process_number: int = os.cpu_count() // 2, p
     Analyze training performance data offline, which is invoked after performance data collection is completed.
 
     Args:
-        profiler_path (str): The profiling data path which need to be analyzed offline.
-            There needs to be a profiler directory in this path.
+        profiler_path (str): The path to profiling data that needs to be analyzed offline,
+            specified to the upper directory ``*_ascend_ms``.
         max_process_number (int, optional): Maximum number of processes.
             The default value is ``os.cpu_count() // 2``.
         pretty (bool, optional): Format the JSON file. Default: ``False``,

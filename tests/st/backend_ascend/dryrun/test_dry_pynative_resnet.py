@@ -36,6 +36,7 @@ def get_used_max_memory(log_file_path):
     used_peak = 0
     with open(log_file_path, 'r') as file:
         for line in file:
+            print(f"log debug: {log_file_path}, {line}", flush=True)
             if "Used peak memory" in line:
                 match = re.search(r'\d+', line)
                 if match:
@@ -52,7 +53,7 @@ def check_file_exists_and_not_empty(file_path):
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='allcards',
           essential_mark='essential')
 def test_dry_pynative_resnet50_ascend_8p():
