@@ -3,7 +3,7 @@ mindspore.ops.elu
 
 .. py:function:: mindspore.ops.elu(input_x, alpha=1.0)
 
-    逐元素计算输入的指数线性单元（ELU）激活函数值。
+    逐元素计算输入的指数线性单元（Exponential Linear Unit）激活函数值。
 
     该激活函数定义如下：
 

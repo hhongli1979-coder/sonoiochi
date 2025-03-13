@@ -3,7 +3,7 @@
 
 .. py:function:: mindspore.ops.fast_gelu(x)
 
-    逐元素计算输入的快速高斯误差线性单元激活函数值。
+    逐元素计算输入的快速高斯误差线性单元（Fast Gaussian Error Linear Unit）激活函数值。
 
     FastGeLU定义如下：
 

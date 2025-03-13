@@ -3,7 +3,7 @@ mindspore.ops.hardswish
 
 .. py:function:: mindspore.ops.hardswish(input)
 
-    Hard Swish激活函数。输入是一个Tensor，具有任何有效的shape。
+    逐元素计算输入的Hard Swish激活函数值。
 
     Hard Swish定义如下：
 
@@ -21,11 +21,7 @@ mindspore.ops.hardswish
         :align: center
 
     参数：
-        - **input** (Tensor) - Hard Swish的输入。
+        - **input** (Tensor) - 输入tensor。
 
     返回：
-        Tensor，shape和数据类型与输入相同。
-
-    异常：
-        - **TypeError** - `input` 不是一个Tensor。
-        - **TypeError** - `input` 不是int或者float类型。
+        Tensor

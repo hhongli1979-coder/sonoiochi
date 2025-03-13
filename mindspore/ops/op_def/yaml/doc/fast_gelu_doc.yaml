@@ -1,13 +1,13 @@
 fast_gelu:
     description: |
-        Compute the Fast Gaussian Error Linear Units activation function values of the input element-wise.
+        Computes the Fast Gaussian Error Linear Units (FastGELU) activation function values of the input element-wise.
 
-        FastGeLU is defined as follows:
+        FastGELU is defined as follows:
 
         .. math::
             \text{output} = \frac {x} {1 + \exp(-1.702 * \left| x \right|)} * \exp(0.851 * (x - \left| x \right|)),
 
-        FastGelu function graph:
+        FastGELU function graph:
 
         .. image:: ../images/FastGelu.png
             :align: center

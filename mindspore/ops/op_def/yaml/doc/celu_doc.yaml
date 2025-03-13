@@ -1,6 +1,6 @@
 celu:
     description: |
-        Compute the CELU activation function values of the input element-wise.
+        Computes the Fast Gaussian Error Linear Unit (CELU) activation function values of the input element-wise.
 
         The activation function is defined as:
     

@@ -8922,39 +8922,32 @@ def _check_logits_shape(logits):
 def gumbel_softmax(logits, tau=1.0, hard=False, dim=-1):
     r"""
     Returns the samples from the Gumbel-Softmax distribution and optionally discretizes.
-    If `hard` is ``True``, the returned
-    samples will be one-hot, otherwise it will be probability distributions that sum to 1 across `dim`.
 
     Args:
-        logits (Tensor): Unnormalized log probabilities. The data type must be float16 or float32.
-        tau (float, optional): The scalar temperature, which is a positive number. Default: ``1.0`` .
+        logits (Tensor): Unnormalized log probabilities.
+        tau (float, optional): non-negative scalar temperature. Default: ``1.0`` .
         hard (bool, optional): If ``True``, the returned samples will be discretized as one-hot vectors,
-            but will be differentiated
-            as if it is the soft sample in autograd. Default: ``False`` .
-        dim (int, optional): Dim for softmax to compute. Default: ``-1`` .
+            otherwise, otherwise they will be probability distributions that sum to 1 across dim.
+            but will be differentiated as if it is the soft sample in autograd. Default ``False`` .
+        dim (int, optional): Dim for softmax to compute. Default ``-1`` .
 
     Returns:
-        Tensor, has the same dtype and shape as `logits`.
-
-    Raises:
-        TypeError: If `logits` is not a Tensor.
-        TypeError: If dtype of `logits` is not one of: float16, float32.
-        TypeError: If `tau` is not a float.
-        TypeError: If `hard` is not a bool.
-        TypeError: If `dim` is not an int.
-        ValueError: If If `tau` is not positive.
+        Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> output = ops.gumbel_softmax(input_x, 1.0, True, -1)
-        >>> print(output.shape)
-        (2, 3)
+        >>> input_x = mindspore.tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], mindspore.float32)
+        >>> output = mindspore.ops.gumbel_softmax(input_x, 1.0, True, -1)
+        >>> print(output)
+        [[0. 0. 1.]
+        [0. 1. 0.]]
+        >>> output = mindspore.ops.gumbel_softmax(input_x, 1.0, False, -1)
+        >>> print(output)
+        [[0.00531458 0.0168867  0.97779876]
+        [0.2982774  0.6971333  0.00458933]]
     """
     _check_logits_tensor(logits)
     _check_logits_shape(logits)
