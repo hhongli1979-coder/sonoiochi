@@ -15,6 +15,8 @@
  */
 
 #include "include/common/pybind_api/api_register.h"
+#include "include/common/utils/tensor_py.h"
+#include "include/common/utils/tensor_utils.h"
 #include "pynative/grad/grad_utils.h"
 #include "pynative/pynative_utils.h"
 #include "pynative/op_function/converter.h"
@@ -31,24 +33,26 @@ namespace mindspore::pynative {
 py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const py::list &args) {
 #ifndef ENABLE_TEST
   MS_LOG(DEBUG) << "Run Pyboost_CustomExt start";
-  auto op_run_info = PyNativeAlgo::PyBoost::Init(prim);
-  op_run_info->signatures = ops::gCustomExt.signatures_;
+  auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim);
   static Converter converter(&ops::gCustomExt);
   converter.Parse(args);
   auto tensors = converter.ToTensorList<py::tuple>(args, kIndex0);
+  auto py_output = tensor::MakeTuple<tensor::TensorWrapper, 1>();
+  auto promises = tensor::TransformPromise(py_output);
 
-  static auto top_type = PredictOutType(op_run_info);
+  const auto type = GetPredictOutTypeByName("CustomExt");
+  static auto top_type = GetPredictOutTypeByOutputNum(op_run_info->op_prim, type);
   auto node = stub::MakeTopNode(top_type);
   GilReleaseWithCheck release_gil;
   static auto op_type = kernel::pyboost::GetOpTypeFromOpdef(ops::gCustomExt);
   op_run_info->stub_output = node.second;
   op_run_info->source_type = converter.source_type();
-  op_run_info->op_grad_info->operator_type = op_type;
-  DispatchOp(std::make_shared<FrontendTask>(
-    [tensors, prim](const FrontendOpRunInfoPtr &op_run_info) {
+  op_run_info->operator_type = op_type;
+  DispatchOp(std::make_shared<PyboostTask>(
+    [tensors, prim, promises](const PyboostOpRunInfoPtr &op_run_info) {
       MS_LOG(DEBUG) << "Run frontend task Pyboost_CustomExt start";
       auto old_stream_id = kernel::pyboost::PyBoostUtils::cur_stream_id();
-      kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->base_op_run_info.stream_id);
+      kernel::pyboost::PyBoostUtils::set_cur_stream_id(op_run_info->stream_id);
 
       // stub tensor to tensor.
       auto tensors_tensor_list =
@@ -56,11 +60,11 @@ py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const 
 
       // Do mixed precision and implicit cast
       static const std::vector<std::vector<size_t>> same_type_table{};
-      auto [cast_tensors_tensor_list] =
-        PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<0>(op_run_info, same_type_table, tensors_tensor_list);
+      auto [cast_tensors_tensor_list] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<0>(
+        op_run_info, "CustomExt", same_type_table, tensors_tensor_list);
 
       // Create op
-      auto op = CREATE_PYBOOST_OP(CustomExt, op_run_info->base_op_run_info.device_target);
+      auto op = CREATE_PYBOOST_OP(CustomExt, op_run_info->device_target);
       op->set_primitive(prim);
       // Run op
       (void)op->Call(cast_tensors_tensor_list);
@@ -73,11 +77,11 @@ py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const 
           : 0);
       // Do auto grad
       if (op_run_info->requires_grad) {
-        op_run_info->op_grad_info->op_prim = op->primitive();
-        op_run_info->op_grad_info->input_value = {cast_tensors_tensor_list};
-        op_run_info->op_grad_info->out_value = real_out;
-        PyNativeAlgo::AutoGradUtil::SetInferMultiOutputToGrad(op_run_info->op_grad_info, op);
-        PyNativeAlgo::PyBoost::DoGrad(op, op_run_info->op_grad_info, op_run_info->async_status);
+        auto op_grad_info = std::make_shared<OpGradInfo>(op_run_info->operator_type, op->primitive(),
+                                                         std::vector<ValuePtr>({cast_tensors_tensor_list}), real_out);
+        PyNativeAlgo::AutoGradUtil::SetInferOutputToGrad(op_grad_info, op);
+        op_run_info->output_value_simple_info = op_grad_info->output_value_simple_info;
+        PyNativeAlgo::PyBoost::DoGrad(op, op_grad_info, op_run_info->async_status);
       } else if (op_type == OperatorType::kInplaceOp) {
         PyNativeAlgo::PyBoost::BumpVersionAsync(op->outputs()[0]);
       }
@@ -89,8 +93,10 @@ py::object PYNATIVE_EXPORT PyboostCustomExtBase(const PrimitivePtr &prim, const 
       kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
 
       MS_LOG(DEBUG) << "Run frontend task Pyboost_CustomExt end";
-    },
-    op_run_info));
+      tensor::SetPromise(promises, op->outputs()[0]);
+    }, [promises]() {
+      tensor::SetException(promises);
+      }, op_run_info));
   MS_LOG(DEBUG) << "Run Pyboost_CustomExt end";
   return node.first;
 #else

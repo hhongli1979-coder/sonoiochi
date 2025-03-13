@@ -28,6 +28,23 @@
 
 namespace mindspore {
 namespace pynative {
+
+class PyboostTask : public runtime::AsyncTask {
+ public:
+  PyboostTask(std::function<void(const PyboostOpRunInfoPtr &op_run_info)> run_func,
+              std::function<void()> set_exception_func, PyboostOpRunInfoPtr op_run_info)
+      : AsyncTask(runtime::kFrontendTask), run_func_(std::move(run_func)),
+        set_exception_func_(std::move(set_exception_func)), op_run_info_(std::move(op_run_info)) {}
+  void SetException(const std::exception_ptr &e) override;
+  ~PyboostTask() override = default;
+  void Run() override;
+
+ private:
+  std::function<void(const PyboostOpRunInfoPtr &op_run_info)> run_func_;
+  std::function<void()> set_exception_func_;
+  PyboostOpRunInfoPtr op_run_info_;
+};
+
 class FrontendTask : public runtime::AsyncTask {
  public:
   FrontendTask(std::function<void(const FrontendOpRunInfoPtr &op_run_info)> run_func, FrontendOpRunInfoPtr op_run_info)
