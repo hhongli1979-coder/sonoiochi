@@ -66,8 +66,8 @@ void AdvStepFlashAscendC(BaseTensorPtr sampledTokenIds, BaseTensorPtr blockTable
                                 inputPositions, slotMapping);
   //   PyBoostUtils::PrepareOpOutputs(device_context, stream_id, outputs);
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([=]() {
-    PyBoostUtils::MallocOpInputs(device_context, sampledTokenIds, blockTables, seqLensInput, inputTokens,
-                                 inputPositions, slotMapping);
+    PyBoostUtils::MallocOpInputs(device_context, sampledTokenIds, blockTables, seqLens, inputTokens, inputPositions,
+                                 slotMapping);
     //   PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
     uint8_t *sampledTokenIdsPtr = GetDataPtr(sampledTokenIds);
