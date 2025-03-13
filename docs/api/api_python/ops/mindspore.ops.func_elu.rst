@@ -3,9 +3,9 @@ mindspore.ops.elu
 
 .. py:function:: mindspore.ops.elu(input_x, alpha=1.0)
 
-    指数线性单元激活函数。
+    逐元素计算输入的指数线性单元（ELU）激活函数值。
 
-    对输入的每个元素计算ELU。该激活函数定义如下：
+    该激活函数定义如下：
 
     .. math::
 
@@ -23,13 +23,8 @@ mindspore.ops.elu
         :align: center
 
     参数：
-        - **input_x** (Tensor) - ELU的输入，为任意维度的Tensor，数据类型为float16或float32。
-        - **alpha** (float, 可选) - ELU的alpha值，数据类型为float，目前仅支持1.0。默认值： ``1.0`` 。
+        - **input_x** (Tensor) - ELU的输入。
+        - **alpha** (float, 可选) - ELU的alpha值，目前仅支持1.0。默认 ``1.0`` 。
 
     返回：
-        Tensor，输出的shape和数据类型与 `input_x` 相同。
-
-    异常：
-        - **TypeError** - 如果 `alpha` 不是float。
-        - **TypeError** - 如果 `input_x` 的数据类型既不是float16，也不是float32。
-        - **ValueError** - 如果 `alpha` 不等于1.0。
+        Tensor
