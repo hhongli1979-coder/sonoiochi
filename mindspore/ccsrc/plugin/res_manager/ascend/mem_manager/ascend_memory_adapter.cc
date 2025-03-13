@@ -107,7 +107,34 @@ bool AscendMemAdapter::Initialize() {
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM_HUGE, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_HBM_MEM_HUGE return " << device_hbm_free_size_ << ", "
+                << device_hbm_total_size_;
+  (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM_NORMAL, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_HBM_MEM_NORMAL return " << device_hbm_free_size_ << ", "
+                << device_hbm_total_size_;
+  (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_DDR_MEM_HUGE, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_DDR_MEM_HUGE return " << device_hbm_free_size_ << ", "
+                << device_hbm_total_size_;
+  (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_DDR_MEM_NORMAL, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_DDR_MEM_NORMAL return " << device_hbm_free_size_ << ", "
+                << device_hbm_total_size_;
+  (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_DDR_MEM_P2P_HUGE, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_DDR_MEM_P2P_HUGE return " << device_hbm_free_size_ << ", "
+                << device_hbm_total_size_;
+  (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_DDR_MEM_P2P_NORMAL, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_DDR_MEM_P2P_NORMAL return " << device_hbm_free_size_ << ", "
+                << device_hbm_total_size_;
+  (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM_P2P_HUGE, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_HBM_MEM_P2P_HUGE return " << device_hbm_free_size_ << ", "
+                << device_hbm_total_size_;
+  (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM_P2P_NORMAL, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_HBM_MEM_P2P_NORMAL return " << device_hbm_free_size_ << ", "
+                << device_hbm_total_size_;
+  auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_DDR_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_DDR_MEM return " << device_hbm_free_size_ << ", " << device_hbm_total_size_;
   auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
+  MS_LOG(ERROR) << "aclrtGetMemInfo ACL_HBM_MEM return " << device_hbm_free_size_ << ", " << device_hbm_total_size_;
   if (ret != ACL_ERROR_NONE || device_hbm_total_size_ == 0) {
     MS_LOG(EXCEPTION) << "Internal Error: Get Device MOC memory size failed, ret = " << ret
                       << ", total MOC size :" << device_hbm_total_size_;
