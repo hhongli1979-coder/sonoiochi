@@ -430,6 +430,7 @@ parse_args.arg_list_[${idx}]))->value());\n"
                                 "to_kernel_size": "ops::OP_DTYPE::DT_TUPLE_INT",
                                 "to_strides": "ops::OP_DTYPE::DT_TUPLE_INT",
                                 "str_to_enum": "ops::OP_DTYPE::DT_INT",
+                                "normalize_int_sequence": "ops::OP_DTYPE::DT_TUPLE_INT",
                                 "to_pair": "ops::OP_DTYPE::DT_TUPLE_INT",
                                 "to_dilations": "ops::OP_DTYPE::DT_TUPLE_INT",
                                 "to_output_padding": "ops::OP_DTYPE::DT_TUPLE_INT",

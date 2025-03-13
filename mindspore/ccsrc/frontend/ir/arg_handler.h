@@ -54,6 +54,9 @@ FRONTEND_EXPORT std::vector<int> ToOutputPadding(const std::string &op_name, con
 FRONTEND_EXPORT std::vector<int> ToRates(const std::string &op_name, const std::string &arg_name,
                                          const py::object &rates);
 
+FRONTEND_EXPORT std::vector<int> NormalizeIntSequence(const std::string &op_name, const std::string &arg_name,
+                                                      const py::object &arg_val);
+
 }  // namespace pynative
 }  // namespace mindspore
 
