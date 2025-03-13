@@ -105,6 +105,13 @@ const TensorPtr TensorPy::GetTensor() const {
   TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(base_tensor);
   if (tensor == nullptr) {
     tensor = std::make_shared<Tensor>(*base_tensor);
+    MS_LOG(INFO) << "Copy tensor " << tensor_->id() << " and detach!";
+    auto new_tensor = std::make_shared<Tensor>(*tensor_);
+    const_cast<BaseTensorPtr &>(tensor_) = new_tensor;
+    if (stub_ != nullptr) {
+      stub_->SetValue(new_tensor);
+    }
+    return new_tensor;
   }
   return tensor;
 }
