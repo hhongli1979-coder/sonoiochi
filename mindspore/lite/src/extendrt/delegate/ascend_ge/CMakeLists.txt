@@ -20,7 +20,8 @@ file(GLOB GE_EXECUTOR_SRC
     ${TOP_DIR}/mindspore/lite/tools/converter/adapter/acl/common/utils.cc
     )
 list(APPEND GE_EXECUTOR_SRC $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>
-    $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>)
+    $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>
+    $<TARGET_OBJECTS:_mindspore_ascend_context_conf_obj>)
 
 
 add_library(ascend_ge_plugin SHARED ${GE_EXECUTOR_SRC})
@@ -43,4 +44,4 @@ target_link_libraries(ascend_ge_plugin ${ge_graph} ${ge_compiler} ${acl_retr} ${
     ${acl_runtime} ${libplatform} ${libcompress} ${libopskernel} ${libaicore_utils}
     ${libaicpu_engine_common} ${acl} ${ge_runner} mindspore_converter mindspore_core mindspore_ops)
 
-target_link_libraries(ascend_ge_plugin mindspore-extendrt)
+target_link_libraries(ascend_ge_plugin mindspore-extendrt mindspore::pybind11_module)
