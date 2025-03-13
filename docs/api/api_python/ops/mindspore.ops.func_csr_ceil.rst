@@ -3,7 +3,7 @@ mindspore.ops.csr_ceil
 
 .. py:function:: mindspore.ops.csr_ceil(x: CSRTensor)
 
-    CSRTensor向上取整函数。
+    对CSRTensor中的元素向上取整。
 
     .. math::
         out_i = \lceil x_i \rceil = \lfloor x_i \rfloor + 1
