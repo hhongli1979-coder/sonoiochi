@@ -25,4 +25,4 @@ mindspore.ops.clamp
         - **max** (Union(Tensor, float, int)，可选) - 指定最大值。默认 ``None`` 。
 
     返回：
-        Tensor
+        Tensor。

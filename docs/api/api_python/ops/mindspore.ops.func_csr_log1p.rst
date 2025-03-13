@@ -3,14 +3,14 @@ mindspore.ops.csr_log1p
 
 .. py:function:: mindspore.ops.csr_log1p(x: CSRTensor)
 
-    对输入CSRTensor逐元素加一后计算自然对数。
+    对输入CSRTensor的每个元素加一后计算自然对数。
 
     .. math::
         out_i = \text{log_e}(x_i + 1)
 
     参数：
-        - **x** (CSRTensor) - 输入CSRTensor。数据类型为float16或float32。
-          该值必须大于-1。
+        - **x** (CSRTensor) - 输入CSRTensor，数据类型为float16或float32。
+          其中元素值必须大于-1。
 
     返回：
         CSRTensor，与 `x` 的shape相同。

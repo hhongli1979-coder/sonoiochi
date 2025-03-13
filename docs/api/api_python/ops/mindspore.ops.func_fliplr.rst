@@ -3,7 +3,7 @@ mindspore.ops.fliplr
 
 .. py:function:: mindspore.ops.fliplr(input)
 
-    将输入Tensor中每一行的元素沿左右进行翻转，但保持矩阵的列不变。
+    将输入Tensor中每一行的元素沿水平方向进行翻转，同时保持矩阵的列数不变。
 
     参数：
         - **input** (Tensor) - 输入Tensor。

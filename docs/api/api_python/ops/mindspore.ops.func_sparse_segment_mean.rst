@@ -10,7 +10,7 @@ mindspore.ops.sparse_segment_mean
         - 在GPU平台，对于 `segment_ids` 未排序和 `indices` 越界则不抛出错误。如果，无序的 `segment_ids` 会导致安全但未指定的行为，而超出范围的 `indices` 将被忽略。
 
     参数：
-        - **x** (Tensor) - Tensor，其维度必须大于或等于1。
+        - **x** (Tensor) - 输入Tensor，其维度必须大于或等于1。
         - **indices** (Tensor) - 一维Tensor，数据类型为int32或int64。
         - **segment_ids** (Tensor) - 一维Tensor，与 `indices` 有同样的数据类型。索引值应当是已排序的，并且可以重复。
 

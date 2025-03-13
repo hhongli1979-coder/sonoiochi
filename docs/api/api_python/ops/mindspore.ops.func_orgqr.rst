@@ -24,8 +24,8 @@ mindspore.ops.orgqr
 
     异常：
         - **TypeError** - `input` 或者 `input2` 不是Tensor。
-        - **TypeError** -  `input` 和 `input2` 的数据类型不是float64、float32、complex64或者complex128。
-        - **ValueError** -  `input` 和 `input2` 的batch维度不同。
+        - **TypeError** - `input` 和 `input2` 的数据类型不是float64、float32、complex64或者complex128。
+        - **ValueError** - `input` 和 `input2` 的batch维度不同。
         - **ValueError** - `input`.shape[-2] < `input`.shape[-1]。
         - **ValueError** - `input`.shape[-1] < `input2`.shape[-1]。
         - **ValueError** - rank(`input`) - rank(`input2`) != 1。
