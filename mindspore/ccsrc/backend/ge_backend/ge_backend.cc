@@ -69,7 +69,7 @@
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
-#include "runtime/hardware/device_context_manager.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace backend {
@@ -334,20 +334,7 @@ mindspore::HashSet<const tensor::Tensor *> GEBackend::weights_need_reprepare_ = 
 BackendGraphId GEBackend::backend_graph_id_ = 0;
 
 GEBackend::GEBackend() {
-  // Init();
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
-  MS_EXCEPTION_IF_NULL(device_context);
-  device_context->Initialize();
-  graph_executor_ = device_context->graph_executor_;
-
-  const std::vector<PrimitivePtr> cut_list = {prim::kPrimReturn,    prim::kPrimPartial,  prim::kPrimSwitch,
-                                              prim::kPrimMakeTuple, prim::kPrimBpropCut, prim::kPrimSwitchLayer};
-  graph_partition_ = std::make_shared<compile::GraphPartition>(cut_list, "ge");
+  Init();
   graph_compiler_ = std::make_shared<mindspore::ge_backend::runtime::GraphCompiler>(graph_executor_);
   mindspore::ge_backend::runtime::GraphScheduler::GetInstance().Initialize();
 #ifndef ENABLE_SECURITY
@@ -361,7 +348,7 @@ void GEBackend::Init() {
   }
   GilReleaseWithCheck gil_release;
   std::lock_guard<std::mutex> lock(init_mutex_);
-  // graph_executor_ = std::make_shared<GeGraphExecutor>();
+  graph_executor_ = std::make_shared<GeGraphExecutor>();
 
   MS_LOG(INFO) << "Start initializing device context.";
   if (UseSimulationApi()) {
@@ -435,11 +422,10 @@ void GEBackend::Init() {
     backend::ge_backend::EnableAoeOffline();
   }
   // open tsd
-  if (!common::UseDynamicCluster()) {
-    if (!OpenTsd(ms_context)) {
-      MS_LOG(EXCEPTION) << "Open tsd failed";
-    }
+  if (!OpenTsd(ms_context)) {
+    MS_LOG(EXCEPTION) << "Open tsd failed";
   }
+
   is_initialized_ = true;
   MS_LOG(INFO) << "End initializing device context.";
 }
