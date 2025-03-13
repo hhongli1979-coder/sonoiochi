@@ -30,6 +30,10 @@
 
 namespace mindspore {
 namespace ops {
+static inline bool IsIntBoolType(TypePtr t) {
+  return t == kInt8 || t == kInt16 || t == kInt32 || t == kInt64 || t == kUInt8 || t == kBool;
+}
+
 BaseShapePtr FmodScalarFuncImpl::InferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
@@ -42,7 +46,16 @@ TypePtr FmodScalarFuncImpl::InferType(const PrimitivePtr &primitive,
   auto other_type = input_args[kInputIndex1]->GetType();
   MS_EXCEPTION_IF_NULL(input_type);
   MS_EXCEPTION_IF_NULL(other_type);
-  auto out_type = PromoteType(input_type, other_type, primitive->name());
+  TypePtr out_type;
+
+  if (IsIntBoolType(input_type) && other_type == kFloat32) {
+    out_type = kFloat32;
+  } else if (input_type == kBool && IsIntBoolType(other_type)) {
+    out_type = kInt64;
+  } else {
+    out_type = input_type;
+  }
+
   return std::make_shared<TensorType>(out_type);
 }
 
@@ -53,7 +66,17 @@ TypePtrList FmodScalarFuncImpl::InferType(const PrimitivePtr &primitive, const V
   MS_EXCEPTION_IF_NULL(other_value);
   const auto &input_type = input_tensor->Dtype();
   const auto &other_type = other_value->type();
-  return {PromoteType(input_type, other_type, primitive->name())};
+  TypePtr out_type;
+
+  if (IsIntBoolType(input_type) && other_type == kFloat32) {
+    out_type = kFloat32;
+  } else if (input_type == kBool && IsIntBoolType(other_type)) {
+    out_type = kInt64;
+  } else {
+    out_type = input_type;
+  }
+
+  return {out_type};
 }
 
 ShapeArray FmodScalarFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
