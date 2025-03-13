@@ -45,22 +45,9 @@ class OpTemplateParser:
 
     def __init__(self, op_proto: OpProto):
         self.op_proto = op_proto
-        self.tensor_arg_handler_prt_template = Template(
-            "parse_args.arg_list_[${idx}] = "
-            "py::cast((*pynative::${func_str}(\"${func_name}\", \"${op_arg_name}\", "
-            "parse_args.arg_list_[${idx}]))->value());\n"
-            "parse_args.src_types_[${idx}] = ops::OP_DTYPE::DT_BEGIN;\n"
-            "parse_args.dst_types_[${idx}] = ${new_type};\n"
-        )
-        self.function_arg_handler_prt_template = Template(
-            "parse_args.arg_list_[${idx}] = "
-            "py::cast((*${func_str}(\"${func_name}\", \"${op_arg_name}\", parse_args.arg_list_[${idx}]))->value());\n"
-            "parse_args.src_types_[${idx}] = ops::OP_DTYPE::DT_BEGIN;\n"
-            "parse_args.dst_types_[${idx}] = ${new_type};\n"
-        )
         self.arg_handler_template = Template(
             "parse_args.arg_list_[${idx}] = "
-            "py::cast(pynative::${func_str}(\"${func_name}\", \"${op_arg_name}\", parse_args.arg_list_[${idx}]));\n"
+            "pynative::${func_str}(\"${func_name}\", \"${op_arg_name}\", parse_args.arg_list_[${idx}]);\n"
             "parse_args.src_types_[${idx}] = ops::OP_DTYPE::DT_BEGIN;\n"
             "parse_args.dst_types_[${idx}] = ${new_type};\n"
         )
@@ -74,6 +61,10 @@ class OpTemplateParser:
                                      "to_kernel_size": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_strides": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "str_to_enum": "ops::OP_DTYPE::DT_INT",
+                                     "normalize_int_sequence": "ops::OP_DTYPE::DT_TUPLE_INT",
+                                     "scalar_tensor_to_int": "ops::OP_DTYPE::DT_INT",
+                                     "scalar_tensor_to_float": "ops::OP_DTYPE::DT_FLOAT",
+                                     "scalar_tensor_to_scalar": "ops::OP_DTYPE::DT_NUMBER",
                                      "to_pair": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_dilations": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_output_padding": "ops::OP_DTYPE::DT_TUPLE_INT",
@@ -439,9 +430,6 @@ class OpTemplateParser:
         Returns:
             str: Generated argument handler processing code.
         """
-        arg_handler_prt_template = (
-            self.tensor_arg_handler_prt_template) if is_tensor_api else self.function_arg_handler_prt_template
-
         arg_handler_processor = []
         op_args = op_proto.op_args
         for idx, op_arg in enumerate(op_args):
@@ -451,18 +439,11 @@ class OpTemplateParser:
             if arg_handler:
                 op_arg_name = op_arg.arg_name
                 new_type = self.arg_handler_type_map.get(arg_handler, "Not exist")
-                if func_str in ("StrToEnum", "DtypeToTypeId"):
-                    arg_handler_str = arg_handler_prt_template.replace(func_str=func_str,
-                                                                       func_name=func_name,
-                                                                       op_arg_name=op_arg_name,
-                                                                       idx=idx,
-                                                                       new_type=new_type)
-                else:
-                    arg_handler_str = self.arg_handler_template.replace(func_str=func_str,
-                                                                        func_name=func_name,
-                                                                        op_arg_name=op_arg_name,
-                                                                        idx=idx,
-                                                                        new_type=new_type)
+                arg_handler_str = self.arg_handler_template.replace(func_str=func_str,
+                                                                    func_name=func_name,
+                                                                    op_arg_name=op_arg_name,
+                                                                    idx=idx,
+                                                                    new_type=new_type)
 
                 if op_arg.default == "None":
                     arg_handler_str = self.arg_handler_optional_template.replace(idx=idx,
