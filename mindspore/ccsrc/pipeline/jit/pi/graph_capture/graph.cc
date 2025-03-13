@@ -400,17 +400,16 @@ TracePtr GuardBuilder::GetTrace(ValueNode *node, int depth) {
       break;
     case AbstractNode::Type::Call:
       if (!has_unsupported) {
+#if IS_PYTHON_3_11_PLUS
+        MS_EXCEPTION_IF_CHECK_FAIL(static_cast<CallNode *>(node)->kw_names().ptr() == nullptr, "adapter later");
+#endif
         const std::string &func_name = node->input(0)->GetName();
         ret = CreateOpTrace(obj, opcode, oparg, tv, module_name, func_name, strict, print);
       }
       break;
     case AbstractNode::Type::Param:
-      if (oparg == -1) {
-        return nullptr;
-      }
-      ret = std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
+      ret = oparg == -1 ? nullptr : std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
       break;
-    case AbstractNode::Type::kUnbound:
     default:
       break;
   }
@@ -645,8 +644,8 @@ bool Graph::GuardSequenceNodeLength(ValueNode *sequence_node, Py_ssize_t sequenc
   PyObject *builtin_len = PyDict_GetItemString(PyEval_GetBuiltins(), "len");
   MS_EXCEPTION_IF_NULL(builtin_len);
   TracePtr len_func = CreateOpTrace(builtin_len, LOAD_CONST, -1, {}, "", "", strict);
-  TracePtr len_trace =
-    CreateOpTrace(py::int_(sequence_size).ptr(), CALL_FUNCTION, 1, {len_func, tr}, "", "len", strict);
+  TracePtr len_trace = CreateOpTrace(py::int_(sequence_size).ptr(), IS_PYTHON_3_11_PLUS ? CALL : CALL_FUNCTION, 1,
+                                     {len_func, tr}, "", "len", strict);
   guard->GuardOn(len_trace, GuardLevel::GEqual, true);
 
   sequence_node->MakeConstantInfo()->set_len(sequence_size);
@@ -893,8 +892,7 @@ void Graph::DumpBreakInfo(std::ostream *out) const {
     Opcode op(instrs[break_bci]->op());
     int arg = instrs[break_bci]->arg();
     DumpUnsupportedByteCodeInfo(s, op, arg);
-    if (op == POP_JUMP_IF_FALSE || op == POP_JUMP_IF_TRUE || op == JUMP_IF_FALSE_OR_POP || op == JUMP_IF_TRUE_OR_POP ||
-        op == FOR_ITER || op == UNPACK_SEQUENCE || op == UNPACK_EX) {
+    if (op.IsConditionJump() || op == FOR_ITER || op == UNPACK_SEQUENCE || op == UNPACK_EX) {
       arg = 0;
     } else if (op == CALL_FUNCTION_EX) {
       arg = (arg & 0x01) + 1;
