@@ -6358,7 +6358,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
 
     Args:
         input (Tensor): 4-D tensor.
-        kernel_size (Union[int, tuple[int], list[int]]): The size of the sliding blocks, should be two int
+        kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
             for height and width. If type is int, it means that height equal with width. Must be specified.
         dilation (Union[int, tuple[int], list[int]], optional): The dilation of the window, should be two int
             for height and width. If type is int, it means that height equal with width. Default ``1`` .

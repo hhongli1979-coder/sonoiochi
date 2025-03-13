@@ -1453,8 +1453,11 @@ def max_unpool3d(x, indices, kernel_size, stride=None, padding=0, output_size=No
 
 def binary_cross_entropy_with_logits(input, target, weight=None, pos_weight=None, reduction='mean'):
     r"""
-    Adds sigmoid activation function to input `input` as logits, and uses the given logits to compute binary cross
-    entropy between the `input` and the `target`.
+    Calculate the binary cross-entropy loss between the target values and
+    the predictions obtained by passing the input tensor through a sigmoid layer.
+
+    .. note::
+        - Only Atlas A2 series products are supported.
 
     Sets input `input` as :math:`X`, input `target` as :math:`Y`, input `weight` as :math:`W`, output as :math:`L`.
     Then,
@@ -1466,7 +1469,9 @@ def binary_cross_entropy_with_logits(input, target, weight=None, pos_weight=None
             L_{ij} = -[Y_{ij}log(p_{ij}) + (1 - Y_{ij})log(1 - p_{ij})]
         \end{array}
 
-    :math:`i` indicates the :math:`i^{th}` sample, :math:`j` indicates the category. Then,
+    :math:`i` indicates the :math:`i^{th}` sample, :math:`j` indicates the category.
+
+    The method of calculating the loss:
 
     .. math::
         \ell(x, y) = \begin{cases}
@@ -1474,11 +1479,6 @@ def binary_cross_entropy_with_logits(input, target, weight=None, pos_weight=None
         \operatorname{mean}(L), & \text{if reduction} = \text{'mean';}\\
         \operatorname{sum}(L),  & \text{if reduction} = \text{'sum'.}
         \end{cases}
-
-    :math:`\ell` indicates the method of calculating the loss. There are three methods:
-    the first method is to provide the loss value directly,
-    the second method is to calculate the average value of all losses,
-    and the third method is to calculate the sum of all losses.
 
     This operator will multiply the output by the corresponding weight.
     The tensor :math:`weight` assigns different weights to each piece of data in the batch,
@@ -1494,55 +1494,43 @@ def binary_cross_entropy_with_logits(input, target, weight=None, pos_weight=None
         \end{array}
 
     where c is the class number (c>1 for multi-label binary classification, c=1 for single-label binary classification),
-    n is the number of the sample in the batch and :math:`P_c` is the weight of the positive answer for the class c.
+    and :math:`P_c` is the weight of the positive answer for the class c.
     :math:`P_c>1` increases the recall, :math:`P_c<1` increases the precision.
 
     Args:
-        input (Tensor): Input `input`. Data type must be float16, float32 or bfloat16(only Atlas A2 series products
-          are supported).
-        target (Tensor): Ground truth label, has the same shape as `input`.
-          Data type must be float16, float32 or bfloat16(only Atlas A2 series products
-          are supported).
-        weight (Tensor, optional): A rescaling weight applied to the loss of each batch element. It can be
-          broadcast to a tensor with shape of `input`. Data type must be float16, float32 or bfloat16(only Atlas A2
-          series products are supported).
-          Default: ``None``, it equals to `weight` is a Tensor whose value is ``1``.
-        pos_weight (Tensor, optional): A weight of positive examples. Must be a vector with length equal to the
-          number of classes. It can be broadcast to a tensor with shape of `input`.
-          Data type must be float16, float32 or bfloat16(only Atlas A2 series products are supported).
-          Default: ``None``, it equals to `pos_weight` is a Tensor whose value is ``1``.
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
+        input (Tensor): The input tensor.
+        target (Tensor): Ground truth label.
+        weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
+          Default ``None``, it equals to `weight` is a tensor whose value is ``1``.
+        pos_weight (Tensor, optional): A weight of positive examples.
+          Default ``None``, it equals to `pos_weight` is a tensor whose value is ``1``.
+        reduction (str, optional): Apply specific reduction method to the output: Default ``'mean'`` .
 
             - ``'none'``: no reduction will be applied.
             - ``'mean'``: compute and return the weighted mean of elements in the output.
             - ``'sum'``: the output elements will be summed.
 
     Returns:
-        Tensor or Scalar, if `reduction` is ``'none'``, it's a tensor with the same shape and type as input `input`.
-        Otherwise, the output is a scalar.
-
-    Raises:
-        TypeError: If input `input`, `target`, `weight`, `pos_weight` is not Tensor.
-        TypeError: If data type of input `input`, `target`, `weight`, `pos_weight` is not float16, float32 or bfloat16.
-        TypeError: If data type of input `reduction` is not string.
-        ValueError: If `weight` or `pos_weight` can not be broadcast to a tensor with shape of `input`.
-        ValueError: If `reduction` is not one of ``'none'``, ``'mean'`` or ``'sum'``.
+        Tensor or Scalar.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]]), mindspore.float32)
-        >>> target = Tensor(np.array([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]]), mindspore.float32)
-        >>> weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> pos_weight = Tensor(np.array([1.0, 1.0, 1.0]), mindspore.float32)
-        >>> output = ops.binary_cross_entropy_with_logits(input, target, weight, pos_weight)
+        >>> input = mindspore.tensor([[-0.8, 1.2, 0.7], [-0.1, -0.4, 0.7]], mindspore.float32)
+        >>> target = mindspore.tensor([[0.3, 0.8, 1.2], [-0.6, 0.1, 2.2]], mindspore.float32)
+        >>> weight = mindspore.tensor([1.0, 1.0, 1.0], mindspore.float32)
+        >>> pos_weight = mindspore.tensor([1.0, 1.0, 1.0], mindspore.float32)
+        >>> output = mindspore.ops.binary_cross_entropy_with_logits(input, target, weight, pos_weight)
         >>> print(output)
         0.3463612
+        >>> # If `reduction` is ``'none'``, its shape is the same as `target`.
+        >>> # Otherwise, a scalar value will be returned.
+        >>> output = mindspore.ops.binary_cross_entropy_with_logits(input, target, weight, pos_weight, 'None')
+        >>> print(output)
+        [[ 0.6111006   0.5032824   0.26318604]
+        [ 0.58439666  0.55301523 -0.43681395]]
     """
 
     bce_with_logits_loss_op = _get_cache_prim(NN_OPS.BCEWithLogitsLoss)(reduction)
@@ -5250,41 +5238,35 @@ def cosine_embedding_loss(input1, input2, target, margin=0.0, reduction="mean"):
         \end{cases}
 
     Args:
-        input1 (Tensor): Tensor of shape :math:`(N, *)` where :math:`*` means, any number
-          of additional dimensions.
-        input2 (Tensor): Tensor of shape :math:`(N, *)`, same shape and dtype as `input1`.
-        target (Tensor): Contains value 1 or -1. Suppose the shape of `input1` is
-          :math:`(x_1, x_2, x_3, ..., x_R)`, then the shape of `target` must be :math:`(x_1, x_3, x_4, ..., x_R)`.
-        margin (float, optional): Should be in [-1.0, 1.0]. Default: ``0.0``.
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
+        input1 (Tensor): The input tensor.
+        input2 (Tensor): The input tensor.
+        target (Tensor): Contains value 1 or -1.
+        margin (float, optional): Should be in [-1.0, 1.0]. Default ``0.0``.
+        reduction (str, optional): Apply specific reduction method to the output. Default ``'mean'`` .
 
             - ``'none'``: no reduction will be applied.
             - ``'mean'``: compute and return the mean of elements in the output.
             - ``'sum'``: the output elements will be summed.
 
     Returns:
-        Tensor or Scalar, if `reduction` is ``"none"``, its shape is the same as `target`.
-        Otherwise, a scalar value will be returned.
-
-    Raises:
-        TypeError: If `margin` is not a float.
-        ValueError: If `reduction` is not one of ``'none'``, ``'mean'``, ``'sum'``.
-        ValueError: If `margin` is not in range [-1.0, 1.0].
+        Tensor or Scalar.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> intput1 = Tensor(np.array([[0.3, 0.8], [0.4, 0.3]]), mindspore.float32)
-        >>> intput2 = Tensor(np.array([[0.4, 1.2], [-0.4, -0.9]]), mindspore.float32)
-        >>> target = Tensor(np.array([1, -1]), mindspore.int32)
-        >>> output = ops.cosine_embedding_loss(intput1, intput2, target)
+        >>> intput1 = mindspore.tensor([[0.3, 0.8], [0.4, 0.3]], mindspore.float32)
+        >>> intput2 = mindspore.tensor([[0.4, 1.2], [-0.4, -0.9]], mindspore.float32)
+        >>> target = mindspore.tensor([1, -1], mindspore.int32)
+        >>> output = mindspore.ops.cosine_embedding_loss(intput1, intput2, target)
         >>> print(output)
         0.0003425479
+        >>> # If `reduction` is ``'none'``, its shape is the same as `target`.
+        >>> # Otherwise, a scalar value will be returned.
+        >>> output = mindspore.ops.cosine_embedding_loss(intput1, intput2, target, margin=-1, reduction='none')
+        >>> print(output)
+        [0.0006851  0.12680227]
     """
 
     _check_is_tensor('input1', input1, "ops.cosine_embedding_loss")
@@ -7132,7 +7114,6 @@ def bias_add(input_x, bias):
     bias_add_op = _get_cache_prim(P.BiasAdd)(data_format="NCHW")
     return bias_add_op(input_x, bias)
 
-
 def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
     r"""
     Computes the binary cross entropy(Measure the difference information between two probability distributions) between
@@ -7160,45 +7141,37 @@ def binary_cross_entropy(logits, labels, weight=None, reduction='mean'):
         - The value of `logits` must range from `0` to `l`.
 
     Args:
-        logits (Tensor): The predictive value whose data type must be float16 or float32.
-        labels (Tensor): The target value which has the same shape and data type as `logits`.
-            And the data type is float16 or float32.
+        logits (Tensor): The predictive value.
+        labels (Tensor): The target value.
         weight (Tensor, optional): A rescaling weight applied to the loss of each batch element.
-            Its shape must be able to broadcast to that of `logits` and `labels`.
-            And it must have the same shape and data type as `logits`. Default: ``None`` . If set to ``None`` ,
-            the loss function
-            will not consider any sample weights, and each sample will be treated as having equal importance
+            Default ``None`` . If set to ``None`` ,
+            the loss function will not consider any sample weights, and each sample will be treated as having equal importance
             when calculating the loss.
-        reduction (str, optional): Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
-            ``'sum'`` . Default: ``'mean'`` .
+        reduction (str, optional): Apply specific reduction method to the output: Default ``'mean'`` .
 
             - ``'none'``: no reduction will be applied.
             - ``'mean'``: compute and return the weighted mean of elements in the output.
             - ``'sum'``: the output elements will be summed.
 
     Returns:
-        Tensor or Scalar. Returns Tensor that has the same dtype and shape as `logits` if `reduction` is ``'none'``.
-        Otherwise, returns a scalar Tensor.
-
-    Raises:
-        TypeError: If `logits`, `labels` or `weight` is not a Tensor.
-        TypeError: If dtype of `logits`, `labels` or `weight` (if given) is neither float16 nor float32.
-        ValueError: If `reduction` is not one of ``'none'``, ``'mean'`` or ``'sum'``.
-        ValueError: If shape of `labels` is not the same as `logits` or `weight` (if given).
+        Tensor or Scalar.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> logits = Tensor(np.array([0.2, 0.7, 0.1]), mindspore.float32)
-        >>> labels = Tensor(np.array([0., 1., 0.]), mindspore.float32)
-        >>> weight = Tensor(np.array([1, 2, 2]), mindspore.float32)
-        >>> output = ops.binary_cross_entropy(logits, labels, weight)
+        >>> logits = mindspore.tensor([0.2, 0.7, 0.1], mindspore.float32)
+        >>> labels = mindspore.tensor([0., 1., 0.], mindspore.float32)
+        >>> weight = mindspore.tensor([1, 2, 2], mindspore.float32)
+        >>> output = mindspore.ops.binary_cross_entropy(logits, labels, weight)
         >>> print(output)
         0.38240486
+        >>> # If `reduction` is ``'none'``, its shape is the same as `target`.
+        >>> # Otherwise, a scalar value will be returned.
+        >>> output = mindspore.ops.binary_cross_entropy(logits, labels, weight, 'None')
+        >>> print(output)
+        [0.22314353 0.71334994 0.21072109]
     """
     binary_cross_entropy_op = _get_cache_prim(P.BinaryCrossEntropy)(reduction=reduction)
     return binary_cross_entropy_op(logits, labels, weight)
