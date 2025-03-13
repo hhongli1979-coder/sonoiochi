@@ -14,7 +14,7 @@ mindspore.ops.unbind
         - **dim** (int) - 指定矩阵分解的轴。取值范围为[-R, R)，默认值： ``0`` 。
 
     返回：
-        Tensor对象组成的tuple。每个Tensor对象的shape相同。
+        由Tensor对象组成的tuple。每个Tensor对象的shape相同。
 
     异常：
         - **ValueError** - `dim` 超出[-R, R)范围。

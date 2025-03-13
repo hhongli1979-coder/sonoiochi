@@ -10,7 +10,7 @@ mindspore.ops.kl_div
     .. math::
         L(x, target) = target \cdot (\log target - x)
 
-    可得
+    可得：
 
     .. math::
         \ell(x, target) = \begin{cases}
@@ -20,13 +20,13 @@ mindspore.ops.kl_div
         \operatorname{sum}(L(x, target)),  & \text{if reduction} = \text{'sum'.}
         \end{cases}
 
-    其中 :math:`x` 代表 `logits` 。
-    :math:`target` 代表 `labels` 。
+    其中， :math:`x` 代表 `logits` ，
+    :math:`target` 代表 `labels` ，
     :math:`\ell(x, target)` 为 `output` 。
 
     .. note::
         - 目前Ascend平台不支持数据类型float64。
-        - 仅当 `reduction` 设置为 ``"batchmean"`` 时输出才与Kullback-Leibler散度的数学定义一致。
+        - 仅当 `reduction` 设置为 ``"batchmean"`` 时，输出才与Kullback-Leibler散度的数学定义一致。
 
     参数：
         - **logits** (Tensor) - 数据类型支持float16、float32或float64。
