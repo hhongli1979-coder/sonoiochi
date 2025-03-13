@@ -640,15 +640,7 @@ static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
     return nullptr;
   }
   py::array input = py::cast<py::array>(numpy_array);
-  TensorPyPtr tensor = TensorPyImpl::MakeTensorOfNumpy(input);
-  PyType<TensorPy> *result = (PyType<TensorPy> *)TensorPyType->tp_alloc(TensorPyType, 0);
-  if (result == nullptr) {
-    PyErr_SetString(PyExc_RuntimeError, "Failed to create TensorPy object");
-    return nullptr;
-  }
-  new (&result->value) TensorPy(tensor->GetTensor());
-  result->value.SetInitFinished(true);
-  return reinterpret_cast<PyObject *>(result);
+  return tensor::PackTensor(TensorPybind::MakeTensorOfNumpy(input));
   HANDLE_MS_EXCEPTION_END
 }
 
@@ -1026,12 +1018,14 @@ static PyObject *TensorPython_ToString(PyObject *self, PyObject *) {
 
 static PyObject *TensorPython_SetOffload(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
-  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  auto tensorTmp = tensor->value.GetBaseTensor();
-  bool release;
-  if (!PyArg_ParseTuple(args, "p", &release)) {
+  PyObject *tensor_obj;
+  PyObject *releaseObj;
+  if (!PyArg_ParseTuple(args, "OO", &tensor_obj, &releaseObj)) {
     return NULL;
   }
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
+  bool release = (PyObject_IsTrue(releaseObj) == 1);
+  auto tensorTmp = tensor->value.GetBaseTensor();
   TensorPybind::Offload(tensorTmp, release);
   Py_RETURN_NONE;
   HANDLE_MS_EXCEPTION_END
@@ -1040,15 +1034,15 @@ static PyObject *TensorPython_SetOffload(PyObject *self, PyObject *args) {
 static PyObject *TensorPython_set_device_address(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   uintptr_t addr;
+  ShapeVector shape;
   PyObject *shape_obj;
   PyObject *type_ptr_obj;
 
-  if (!PyArg_ParseTuple(args, "kO!O!", &addr, &PyList_Type, &shape_obj, &PyCapsule_Type, &type_ptr_obj)) {
+  if (!PyArg_ParseTuple(args, "KOO", &addr, &shape_obj, &type_ptr_obj)) {
     return nullptr;
   }
-  ShapeVector shape;
-  for (Py_ssize_t i = 0; i < PyList_Size(shape_obj); ++i) {
-    PyObject *item = PyList_GetItem(shape_obj, i);
+  for (Py_ssize_t i = 0; i < PyTuple_Size(shape_obj); ++i) {
+    PyObject *item = PyTuple_GET_ITEM(shape_obj, i);
     shape.push_back(PyLong_AsLong(item));
   }
   TypePtr type_ptr = py::cast<TypePtr>(py::handle(type_ptr_obj));
@@ -1239,7 +1233,9 @@ static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject 
 static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObject *kwargs) {
   HANDLE_MS_EXCEPTION
   PyObject *tensor_obj;
-  if (!PyArg_ParseTuple(args, "O", &tensor_obj)) {
+  if (self != nullptr) {
+    tensor_obj = self;
+  } else if (!PyArg_ParseTuple(args, "O", &tensor_obj)) {
     return nullptr;
   }
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)tensor_obj;
@@ -1281,7 +1277,12 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyObject *state;
   PyObject *tensor;
-  if (!PyArg_ParseTuple(args, "OO", &tensor, &state)) {
+  if (self != nullptr) {
+    tensor = self;
+    if (!PyArg_ParseTuple(args, "O", &state)) {
+      return nullptr;
+    }
+  } else if (!PyArg_ParseTuple(args, "OO", &tensor, &state)) {
     return nullptr;
   }
   if (!PyTuple_Check(state) || PyTuple_Size(state) != 1) {
@@ -1529,10 +1530,8 @@ static PyMethodDef Tensor_methods[] = {
   {"set_device_address", TensorPython_set_device_address, METH_VARARGS, "Set the device address for the tensor."},
   {"__getitem__", (PyCFunction)TensorPython_GetItem, METH_VARARGS, "Get item from TensorPy"},
   {"__setitem__", (PyCFunction)TensorPython_SetItem, METH_VARARGS, "Set item to TensorPy"},
-  {"__getstate__", (PyCFunction)TensorPython_getstate, METH_STATIC | METH_VARARGS,
-   "Get the state of the TensorPy object"},
-  {"__setstate__", (PyCFunction)TensorPython_setstate, METH_STATIC | METH_VARARGS,
-   "Set the state of the TensorPy object"},
+  {"__getstate__", (PyCFunction)TensorPython_getstate, METH_VARARGS, "Get the state of the TensorPy object"},
+  {"__setstate__", (PyCFunction)TensorPython_setstate, METH_VARARGS, "Set the state of the TensorPy object"},
   {"_get_flattened_tensors", (PyCFunction)TensorPython_GetFlattenTensors, METH_STATIC | METH_VARARGS,
    "Flatten the input tensors."},
   {"_flatten_tensors", (PyCFunction)TensorPython_FlattenTensors, METH_STATIC | METH_VARARGS | METH_KEYWORDS,
@@ -1569,7 +1568,7 @@ static PyMethodDef Tensor_methods[] = {
                                 )mydelimiter"},
   {"_has_auto_grad", (PyCFunction)TensorPython_HasAutoGrad, METH_VARARGS | METH_KEYWORDS, "HasAutoGrad."},
   {"hooks", (PyCFunction)TensorPython_GetHooks, METH_VARARGS | METH_KEYWORDS, "get hooks."},
-  {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_STATIC | METH_VARARGS, "get Data ptr."},
+  {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS, "get Data ptr."},
   {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
   {NULL, NULL, 0, NULL}};
 

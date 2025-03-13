@@ -1092,10 +1092,10 @@ def set_auto_parallel_context(**kwargs):
                         - optimizer_level(str, optional): optimizer_level configuration is used to specify
                           the splitting level for optimizer sharding. It is important to note that the implementation
                           of optimizer sharding in static graph is inconsistent with dynamic graph like megatron,
-                          but the memory optimization effect is the same. When optimizer_level=``level1``,
-                          splitting is performed on weights and optimizer state. When optimizer_level=``level2``,
+                          but the memory optimization effect is the same. When optimizer_level= ``level1`` ,
+                          splitting is performed on weights and optimizer state. When optimizer_level= ``level2`` ,
                           splitting is performed on weights, optimizer state, and gradients.
-                          When optimizer_level=``level3``, splitting is performed on weights, optimizer state,
+                          When optimizer_level= ``level3`` , splitting is performed on weights, optimizer state,
                           gradients, additionally, before the backward pass, the weights are further applied with
                           allgather communication to release the memory used by the forward pass allgather.
                           It must be one of [``level1``, ``level2``, ``level3``]. Default: ``level1``.
@@ -2187,14 +2187,15 @@ def get_ps_context(attr_key):
     Args:
         attr_key (str): The key of the attribute:
 
-            - enable_ps (bool): Whether to enable parameter server training mode. Default: ``False`` .
-            - config_file_path (str): Configuration file path used by recovery, parameter server training mode only
+            - enable_ps (bool, optional): Whether to enable parameter server training mode. Default: ``False`` .
+            - config_file_path (str, optional): Configuration file path used by recovery,
+              parameter server training mode only
               supports Server disaster recovery currently. Default: ``''`` .
-            - scheduler_manage_port (int): Scheduler manage port used to scale out/in. Default: ``11202`` .
-            - enable_ssl (bool): Set PS SSL mode enabled or disabled. Default: ``False`` .
-            - client_password (str): Password to decrypt the secret key stored in the client certificate.
+            - scheduler_manage_port (int, optional): Scheduler manage port used to scale out/in. Default: ``11202`` .
+            - enable_ssl (bool, optional): Set PS SSL mode enabled or disabled. Default: ``False`` .
+            - client_password (str, optional): Password to decrypt the secret key stored in the client certificate.
               Default: ``''`` .
-            - server_password (str): Password to decrypt the secret key stored in the server certificate.
+            - server_password (str, optional): Password to decrypt the secret key stored in the server certificate.
               Default: ``''`` .
 
     Returns:

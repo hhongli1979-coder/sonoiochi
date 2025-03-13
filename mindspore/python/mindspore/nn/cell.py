@@ -50,7 +50,6 @@ from mindspore.common.api import _convert_python_data, _get_args_for_run_predict
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
-from mindspore.common._stub_tensor import StubTensor
 from mindspore.ops.operations import Cast
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
@@ -526,11 +525,7 @@ class Cell(Cell_):
             output = hook(self, name, tensor)
             if output is not None:
                 tensor = output
-            if isinstance(tensor, StubTensor):
-                tensor = tensor.stub_sync()
-        if isinstance(tensor, StubTensor):
-            tensor = tensor.stub_sync()
-        self._buffers[name] = tensor if isinstance(tensor, Buffer) else Buffer(tensor)
+        self._buffers[name] = tensor if tensor is None or isinstance(tensor, Buffer) else Buffer(tensor)
         if persistent:
             self._non_persistent_buffers_set.discard(name)
         else:
@@ -1305,6 +1300,9 @@ class Cell(Cell_):
         else:
             self._set_attr_for_object(name, value)
 
+    def _get_name(self):
+        return self.__class__.__name__
+
     def extend_repr(self):
         """
         Expand the description of Cell.
@@ -1317,19 +1315,28 @@ class Cell(Cell_):
         return self.__repr__()
 
     def __repr__(self):
-        extra_str = self.extend_repr()
-        info_str = self.__class__.__name__ + '<'
-        if self._cells:
-            sub_str = '\n'
-            if extra_str:
-                sub_str += '{}\n'.format(self.extend_repr())
-            for key, value in self._cells.items():
-                sub_str += '({}): {}\n'.format(key, repr(value))
-            sub_str = sub_str.replace('\n', '\n  ') + '>'
-            info_str += sub_str
-        else:
-            info_str += extra_str + '>'
-        return info_str
+        extra_lines = []
+        extend_repr = self.extend_repr()
+        # empty string will be split into list ['']
+        if extend_repr:
+            extra_lines = extend_repr.split("\n")
+        child_lines = []
+        for key, cell in self._cells.items():
+            cell_str = repr(cell)
+            cell_str = _addindent(cell_str, 2)
+            child_lines.append("(" + key + "): " + cell_str)
+        lines = extra_lines + child_lines
+
+        main_str = self._get_name() + "("
+        if lines:
+            # simple one-liner info, which most builtin Modules will use
+            if len(extra_lines) == 1 and not child_lines:
+                main_str += extra_lines[0]
+            else:
+                main_str += "\n  " + "\n  ".join(lines) + "\n"
+
+        main_str += ")"
+        return main_str
 
     def load_parameter_slice(self, params):
         """
@@ -2859,7 +2866,6 @@ class Cell(Cell_):
                 a dictionary containing a whole state of the cell
 
         Example::
-
             >>> # xdoctest: +SKIP("undefined vars")
             >>> cell.state_dict().keys()
             ['bias', 'weight']
@@ -2944,8 +2950,8 @@ class Cell(Cell_):
 
         Returns:
             :class:`mindspore.nn.hooks.RemovableHandle`:
-                a handle that can be used to remove the added hook by calling
-                ``handle.remove()``
+            a handle that can be used to remove the added hook by calling
+            ``handle.remove()``
         """
         handle = RemovableHandle(self._load_state_dict_post_hooks)
         self._load_state_dict_post_hooks[handle.id] = hook
@@ -3067,9 +3073,7 @@ class Cell(Cell_):
                         unexpected_keys.append(key)
 
     @jit_forbidden_register
-    def load_state_dict(
-            self, state_dict: Mapping[str, Any], strict: bool = True, assign: bool = False
-    ):
+    def load_state_dict(self, state_dict: Mapping[str, Any], strict: bool = True):
         r"""Copy parameters and buffers from :attr:`state_dict` into this cell and its descendants.
 
         If :attr:`strict` is ``True``, then
@@ -3589,6 +3593,7 @@ class Cell(Cell_):
                 cell._parameters_forward_hook = forward_hook
                 cell._parameters_backward_hook = backward_hook
 
+
 class GraphCell(Cell):
     """
     Base class for running the graph loaded from a MindIR.
@@ -3675,3 +3680,15 @@ def _is_parameter_list_or_tuple(value):
                 return False
         return True
     return False
+
+
+def _addindent(s_, numSpaces):
+    s = s_.split("\n")
+    # don't do anything for single-line stuff
+    if len(s) == 1:
+        return s_
+    first = s.pop(0)
+    s = [(numSpaces * " ") + line for line in s]
+    s = "\n".join(s)
+    s = first + "\n" + s
+    return s

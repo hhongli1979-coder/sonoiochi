@@ -1349,11 +1349,7 @@ bool OptInlineAction(const ResourcePtr &resource) {
 }
 
 bool OptAddAttrWithInlineAction(const ResourcePtr &resource) {
-  if (parallel::ParallelContext::GetInstance()->parallel_mode() == "semi_auto_parallel" ||
-      parallel::ParallelContext::GetInstance()->parallel_mode() == "auto_parallel") {
-    return OptimizeAction(resource, kAddAttrWithInlinePass);
-  }
-  return true;
+  return OptimizeAction(resource, kAddAttrWithInlinePass);
 }
 
 bool VmOptimizeAction(const ResourcePtr &resource) {
@@ -2227,6 +2223,8 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
   if (common::GetEnv(kSimulationLevel) == kSimulationLevelCompileGraph) {
     return actions;
   }
+
+  (void)actions.emplace_back(std::make_pair(kBackendPass, BackendPass));
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
