@@ -3,9 +3,14 @@ include_directories(${CMAKE_BINARY_DIR})
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ops)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/core/include)
+include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/collective)
 
 file(GLOB RES_MANAGER_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "*.cc")
+
+file(GLOB COLLECTIVE_BASE_SRC ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/collective/*.cc)
+list(APPEND RES_MANAGER_LIST ${COLLECTIVE_BASE_SRC})
+
 add_subdirectory(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/device/res_manager/utils)
 list(APPEND RES_MANAGER_LIST $<TARGET_OBJECTS:_mindspore_runtime_device_res_manager_utils_obj>)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")

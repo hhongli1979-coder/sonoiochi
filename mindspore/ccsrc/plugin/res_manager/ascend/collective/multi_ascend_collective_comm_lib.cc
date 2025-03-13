@@ -15,6 +15,8 @@
  */
 
 #include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
+#include "plugin/res_manager/ascend/collective/utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 
