@@ -1,0 +1,299 @@
+diff --git a/mindspore/ccsrc/common/profiler.cc b/mindspore/ccsrc/common/profiler.cc
+index 97e0a454b2757d5ff30aa61f41da2fa1f004f90f..212dea7836e902b690e3c62a4b03f0c0c965ca62 100644
+--- a/mindspore/ccsrc/common/profiler.cc
++++ b/mindspore/ccsrc/common/profiler.cc
+@@ -242,9 +242,15 @@ std::string ProfilerAnalyzer::GetBriefName(const std::string &scope_name) const
+ void ProfilerAnalyzer::RecordData(const ProfilerDataPtr &data) noexcept {
+ #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+   MS_EXCEPTION_IF_NULL(data);
++
++  auto& profiler = ProfilerAnalyzer::GetInstance();
++  auto start = profiler.GetTimeStamp();
+   std::unique_lock<SpinLock> lock(data_mutex_);
++  auto lock_wait = std::make_shared<ProfilerData>(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWait,
++      "LockWait", "LockWait", false, start, profiler.GetTimeStamp(), UINT64_MAX);
+   if (profiler_enable_) {
+     (void)data_.emplace_back(data);
++    (void)data_.emplace_back(lock_wait);
+   }
+   if (mi_profiler_enable_) {
+ #if defined(ENABLE_DEBUGGER)
+diff --git a/mindspore/ccsrc/include/common/destruct_profiler.h b/mindspore/ccsrc/include/common/destruct_profiler.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..35fb2e190afaf90beb8c8eec6a3a19bb0e63740f
+--- /dev/null
++++ b/mindspore/ccsrc/include/common/destruct_profiler.h
+@@ -0,0 +1,71 @@
++/**
++ * Copyright 2023 Huawei Technologies Co., Ltd
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#ifndef MINDSPORE_CCSRC_RUNTIME_DESTRUCT_PROFILER_H_
++#define MINDSPORE_CCSRC_RUNTIME_DESTRUCT_PROFILER_H_
++
++#include <typeinfo>
++#include <utility>
++#include "include/common/profiler.h"
++#include "base/base.h"
++
++template <typename T>
++bool CheckUseCount(const T& value) {
++  using DecayedT = std::decay_t<T>;
++  if constexpr (mindspore::is_shared_ptr<DecayedT>::value) {
++    MS_LOG(INFO) << "[" << typeid(value).name() << "] this is a shared ptr, use_count: " << value.use_count();
++    return value.use_count() == 1;
++  } else {
++    MS_LOG(INFO) << "[" << typeid(value).name() << "] this is not a shared ptr";
++    return false;
++  }
++}
++
++template <typename T>
++void DestructProfile(T& value) {
++  if (!CheckUseCount(value)) {
++    return;
++  }
++
++  MS_LOG(INFO) << "[" << typeid(value).name() << "] destructing...";
++  mindspore::runtime::ProfilerRecorder profiler(mindspore::runtime::ProfilerModule::kPynative,
++                                                mindspore::runtime::ProfilerEvent::kPostLaunch, typeid(value).name(),
++                                                false);
++  {
++    auto tmp = std::move(value);
++    (void)tmp;
++  }
++  CheckUseCount(value);
++}
++
++template <typename... Ts>
++void DestructProfileArgs(Ts&&... args);
++
++template <typename T1, typename... Ts>
++void DestructProfileArgs(T1& arg, Ts&&... args) {
++  DestructProfile(const_cast<std::remove_const_t<T1>&>(arg));
++  DestructProfileArgs(args...);
++}
++
++template <>
++inline void DestructProfileArgs() {}
++
++inline void Mark(const char *name) {
++  mindspore::runtime::ProfilerRecorder profiler(mindspore::runtime::ProfilerModule::kPynative,
++                                                mindspore::runtime::ProfilerEvent::kPostLaunch, name, false);
++}
++
++#endif  // MINDSPORE_CCSRC_RUNTIME_DESTRUCT_PROFILER_H_
+diff --git a/mindspore/ccsrc/pyboost/op_runner.h b/mindspore/ccsrc/pyboost/op_runner.h
+index 57ee727a5737d150e74a817bb8938efc8f86e77f..2262633c5ee8d78d1885821862dc1bf10706c583 100644
+--- a/mindspore/ccsrc/pyboost/op_runner.h
++++ b/mindspore/ccsrc/pyboost/op_runner.h
+@@ -36,6 +36,7 @@
+ #include "include/backend/mem_reuse/mem_tracker.h"
+ #include "mindspore/ccsrc/pyboost/comm_handle.h"
+ #include "runtime/pipeline/pipeline.h"
++#include "include/common/destruct_profiler.h"
+ 
+ namespace mindspore {
+ namespace tensor {
+@@ -52,7 +53,40 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
+  public:
+   OpRunner(PrimitivePtr primitive, const DeviceContext *device_context)
+       : primitive_(std::move(primitive)), device_context_(device_context) {}
+-  virtual ~OpRunner() = default;
++  virtual ~OpRunner() {
++    if (primitive_) {
++      MS_LOG(INFO) << "destruct primitive_";
++      DestructProfileArgs(primitive_);
++    }
++    for (size_t i = 0; i < input_abs_.size(); i++) {
++      MS_LOG(INFO) << "destruct input_abs_:" << i;
++      DestructProfileArgs(input_abs_[i]);
++    }
++    if (output_abs_) {
++      MS_LOG(INFO) << "destruct output_abs_";
++      DestructProfileArgs(output_abs_);
++    }
++    if (comm_handle_) {
++      MS_LOG(INFO) << "destruct comm_handle_";
++      DestructProfileArgs(comm_handle_);
++    }
++    if (clone_tensor_) {
++      MS_LOG(INFO) << "destruct clone_tensor_";
++      DestructProfileArgs(clone_tensor_);
++    }
++    for (size_t i = 0; i < outputs_.size(); i++) {
++      MS_LOG(INFO) << "destruct outputs_:" << i;
++      DestructProfileArgs(outputs_[i]);
++    }
++    for (size_t i = 0; i < device_sync_promises_.size(); i++) {
++      MS_LOG(INFO) << "destruct device_sync_promises_:" << i;
++      DestructProfileArgs(device_sync_promises_[i]);
++    }
++    if (output_value_simple_info_) {
++      MS_LOG(INFO) << "destruct output_value_simple_info_";
++      DestructProfileArgs(output_value_simple_info_);
++    }
++  }
+ 
+   // For users to implement custom call functions in the "customize" directory.
+   std::shared_ptr<OpRunner> get_op() { return shared_from_this(); }
+diff --git a/mindspore/ccsrc/pyboost/pyboost_utils.h b/mindspore/ccsrc/pyboost/pyboost_utils.h
+index 732161fc130e2c57cbf233fb31495321f7c6a483..040e2f72a3ceb742a4dee39bc500e87b13fdfd89 100644
+--- a/mindspore/ccsrc/pyboost/pyboost_utils.h
++++ b/mindspore/ccsrc/pyboost/pyboost_utils.h
+@@ -68,6 +68,8 @@ class PYBOOST_API PyBoostUtils {
+   // Create input device address without kernel tensor
+   template <typename... Args>
+   static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &... args) {
++    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
++                                       "PrepareOpInputs", false);
+     size_t index = 0;
+     auto add_index = [&index]() { return index++; };
+     (runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, stream_id, add_index(), args), ...);
+@@ -177,6 +179,8 @@ class PYBOOST_API PyBoostUtils {
+   // Create output tensor device address without kernel tensor
+   static void PrepareOpOutputs(const DeviceContext *device_context, size_t stream_id,
+                                const std::vector<tensor::BaseTensorPtr> &outputs) {
++    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
++                                       "PrepareOpOutputs", false);
+     runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, stream_id, outputs);
+   }
+ 
+diff --git a/mindspore/ccsrc/pynative/op_function/template/function_body.tpl b/mindspore/ccsrc/pynative/op_function/template/function_body.tpl
+index 0180e38d72d396bc4ff710034bdad33ce9709e06..92938bae63d4b64157fbac1bc6e99daac389367b 100644
+--- a/mindspore/ccsrc/pynative/op_function/template/function_body.tpl
++++ b/mindspore/ccsrc/pynative/op_function/template/function_body.tpl
+@@ -1,4 +1,6 @@
+ ${return_type} ${op_name}(${input_args_with_type}) {
++  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
++                                    "${op_name}", false);
+   MS_LOG(DEBUG) << "In ${op_name} function";
+ 
+   const auto &device_target = GetDeviceTarget();
+diff --git a/mindspore/ccsrc/pynative/op_function/template/functions_cc.tpl b/mindspore/ccsrc/pynative/op_function/template/functions_cc.tpl
+index 7d66af290b6115bd40b40c5ec16c140b41cca5e5..b0ee2bea8b0680706ef15ec66a5a96b637f5ea48 100644
+--- a/mindspore/ccsrc/pynative/op_function/template/functions_cc.tpl
++++ b/mindspore/ccsrc/pynative/op_function/template/functions_cc.tpl
+@@ -22,6 +22,7 @@
+ #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
+ #include "frontend/expander/bprop/bprop_irbuilder.h"
+ #include "op_def/auto_generate/gen_ops_def.h"
++#include "include/common/profiler.h"
+ ${pyboost_op_header_include}
+ 
+ namespace mindspore {
+diff --git a/mindspore/ccsrc/pynative/op_function/template/pyboost_comm_function.tpl b/mindspore/ccsrc/pynative/op_function/template/pyboost_comm_function.tpl
+index ba0d025d2c4a5d56af8bf40995d32514e4739267..a58d648176e90a7fe76d41f8e6e4788f35ac0c57 100644
+--- a/mindspore/ccsrc/pynative/op_function/template/pyboost_comm_function.tpl
++++ b/mindspore/ccsrc/pynative/op_function/template/pyboost_comm_function.tpl
+@@ -69,6 +69,8 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
+             kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
+ 
+             MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
++            DestructProfileArgs(op_run_info);
++            Mark("ExitFunc");
+           },
+           op_run_info
+         )
+diff --git a/mindspore/ccsrc/pynative/op_function/template/pyboost_function.tpl b/mindspore/ccsrc/pynative/op_function/template/pyboost_function.tpl
+index ccc3592223b550ee071a9320e456456e7dcafa06..065b0b829f3e612c52c1af7169aa7a30c6c5910c 100644
+--- a/mindspore/ccsrc/pynative/op_function/template/pyboost_function.tpl
++++ b/mindspore/ccsrc/pynative/op_function/template/pyboost_function.tpl
+@@ -46,6 +46,8 @@ py::object PYNATIVE_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py:
+             kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
+ 
+             MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
++            DestructProfileArgs(op_run_info);
++            Mark("ExitFunc");
+           },
+           op_run_info
+         )
+diff --git a/mindspore/ccsrc/pynative/op_function/template/pyboost_functions_cc.tpl b/mindspore/ccsrc/pynative/op_function/template/pyboost_functions_cc.tpl
+index 02395062842e9374edda9fa60e02f6d843ec5c26..57795779f18acc793b0acac105bf14c027e6879f 100644
+--- a/mindspore/ccsrc/pynative/op_function/template/pyboost_functions_cc.tpl
++++ b/mindspore/ccsrc/pynative/op_function/template/pyboost_functions_cc.tpl
+@@ -29,6 +29,8 @@
+ #include "frontend/expander/bprop/bprop_irbuilder.h"
+ #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
+ #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
++#include "include/common/profiler.h"
++#include "include/common/destruct_profiler.h"
+ ${include_op_header}
+ 
+ namespace mindspore::pynative {
+diff --git a/mindspore/ccsrc/runtime/pipeline/async_rqueue.cc b/mindspore/ccsrc/runtime/pipeline/async_rqueue.cc
+index d8512a7deb6b07d0fa79f22fc3fab9a660f70786..e123133c1a91b38b24fc5319f5a3acaa45f22c09 100644
+--- a/mindspore/ccsrc/runtime/pipeline/async_rqueue.cc
++++ b/mindspore/ccsrc/runtime/pipeline/async_rqueue.cc
+@@ -83,6 +83,8 @@ void AsyncRQueue::WorkerLoop() {
+   BindCoreForThread();
+ 
+   while (true) {
++    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
++                                       name_, false);
+     std::shared_ptr<AsyncTask> task = tasks_queue_.Head();
+ 
+     MS_LOG(DEBUG) << "Get task";
+@@ -94,6 +96,8 @@ void AsyncRQueue::WorkerLoop() {
+     }
+ 
+     try {
++      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
++                                       name_, false);
+       task->Run();
+       tasks_queue_.Dequeue();
+     } catch (const std::exception &e) {
+diff --git a/mindspore/ops/kernel/ascend/pyboost/template/pyboost_aclnn_source_template.tpl b/mindspore/ops/kernel/ascend/pyboost/template/pyboost_aclnn_source_template.tpl
+index 45a0b19558659654c6edc5ddf119bc4eae96497a..310a06f485386189e32d5f8a4ec7e86af3ce8b92 100644
+--- a/mindspore/ops/kernel/ascend/pyboost/template/pyboost_aclnn_source_template.tpl
++++ b/mindspore/ops/kernel/ascend/pyboost/template/pyboost_aclnn_source_template.tpl
+@@ -18,6 +18,8 @@
+ #include "runtime/hardware/device_context_manager.h"
+ #include "kernel/ascend/pyboost/aclnn_utils.h"
+ #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
++#include "include/common/profiler.h"
++#include "include/common/destruct_profiler.h"
+ ${merge_op_header}
+ 
+ namespace mindspore {
+diff --git a/mindspore/ops/kernel/ascend/pyboost/template/pyboost_ascend_call_template.tpl b/mindspore/ops/kernel/ascend/pyboost/template/pyboost_ascend_call_template.tpl
+index 3ecdfcce69698a71bd432038092736fbfff9ae47..73cd136870cdff134a9028320f57bcbb25646f3b 100644
+--- a/mindspore/ops/kernel/ascend/pyboost/template/pyboost_ascend_call_template.tpl
++++ b/mindspore/ops/kernel/ascend/pyboost/template/pyboost_ascend_call_template.tpl
+@@ -1,3 +1,5 @@
++runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
++                                   op_name(), false);
+ MS_LOG(DEBUG) << op_name() << " call start";
+ InferOutput(${call_args});
+ // ValueTuple to std::vector
+@@ -26,6 +28,7 @@ std::make_shared<runtime::PyBoostDeviceTask>(
+     ${get_cube_math_type}
+     LAUNCH_ACLNN(${aclnn_name}, device_context, op->stream_id(), ${real_call_args}${outputs}${cube_math_type});
+     MS_LOG(DEBUG) << "Run device task " << op_name() << " end";
++    Mark("ExitFunc");
+   }
+ )
+ );
+diff --git a/mindspore/ops/kernel/ascend/pyboost/template/pyboost_ascend_customize_call_template.tpl b/mindspore/ops/kernel/ascend/pyboost/template/pyboost_ascend_customize_call_template.tpl
+index c8f05af4a0756c3436a4e3269566a8c16b15b405..a8811c6dfe685a595197804e5b4aa0cd69c1a505 100644
+--- a/mindspore/ops/kernel/ascend/pyboost/template/pyboost_ascend_customize_call_template.tpl
++++ b/mindspore/ops/kernel/ascend/pyboost/template/pyboost_ascend_customize_call_template.tpl
+@@ -1,3 +1,5 @@
++  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
++                                   get_op()->primitive()->name(), false);
+   ProfileTrackerTask();
+   ${check_expression}
+   ${customize_func}(get_op(), ${call_args});
+

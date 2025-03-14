@@ -116,6 +116,8 @@ void AsyncRQueue::WorkerLoop() {
   BindCoreForThread();
 
   while (true) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch, name_,
+                                       false);
     std::shared_ptr<AsyncTask> task = tasks_queue_->Head();
 
     MS_LOG(DEBUG) << "Get task";
@@ -127,6 +129,8 @@ void AsyncRQueue::WorkerLoop() {
     }
 
     try {
+      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
+                                         name_, false);
       task->Run();
       tasks_queue_->Dequeue();
     } catch (const std::exception &e) {

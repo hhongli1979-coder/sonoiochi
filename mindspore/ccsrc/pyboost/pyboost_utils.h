@@ -68,6 +68,8 @@ class PYBOOST_API PyBoostUtils {
   // Create input device address without kernel tensor
   template <typename... Args>
   static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &... args) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
+                                       "PrepareOpInputs", false);
     size_t index = 0;
     auto add_index = [&index]() { return index++; };
     (runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, stream_id, add_index(), args), ...);
@@ -177,6 +179,8 @@ class PYBOOST_API PyBoostUtils {
   // Create output tensor device address without kernel tensor
   static void PrepareOpOutputs(const DeviceContext *device_context, size_t stream_id,
                                const std::vector<tensor::BaseTensorPtr> &outputs) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
+                                       "PrepareOpOutputs", false);
     runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, stream_id, outputs);
   }
 

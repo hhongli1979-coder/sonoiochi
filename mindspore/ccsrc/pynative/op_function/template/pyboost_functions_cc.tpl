@@ -31,6 +31,8 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
+#include "include/common/destruct_profiler.h"
+#include "debug/profiler/profiler.h"
 ${ops_inc}
 ${include_op_header}
 
