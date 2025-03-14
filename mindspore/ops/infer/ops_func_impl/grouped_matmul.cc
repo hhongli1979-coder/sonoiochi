@@ -17,6 +17,7 @@
 #include "infer/ops_func_impl/grouped_matmul.h"
 
 #include <vector>
+#include <algorithm>
 
 #include "ops/ops_func_impl/op_func_impl.h"
 #include "ops_utils/op_utils.h"
@@ -56,13 +57,40 @@ void GroupedMatmulFuncImpl::FetchGroupInfo(const PrimitivePtr &primitive, const 
   primitive->set_attr("group_info", MakeValue(dyn_input_sizes));  // len of tuple input
 }
 
+int64_t GroupedMatmulFuncImpl::FetchGroupListIndex(const PrimitivePtr &primitive,
+                                                   const InferInfoPtrList &input_infos) const {
+  const auto input_num = SizeToLong(input_infos.size());
+  return input_num + group_list_offset_;
+}
+
 int64_t GroupedMatmulFuncImpl::FetchGroupListSize(const PrimitivePtr &primitive,
                                                   const InferInfoPtrList &input_infos) const {
-  const auto &group_list_shape = input_infos[idxes_.group_list]->GetShape();
+  const auto group_list_idx = FetchGroupListIndex(primitive, input_infos);
+  const auto &group_list_shape = input_infos.at(group_list_idx)->GetShape();
   MS_CHECK_VALUE(group_list_shape.size() == kIndex1,
                  CheckAndConvertUtils::FormatCheckIntegerMsg("group_list's rank", group_list_shape.size(), kEqual,
                                                              kIndex1, primitive));
-  return input_infos[idxes_.group_list]->IsDynamic() ? abstract::Shape::kShapeDimAny : group_list_shape[kIndex0];
+  return input_infos[group_list_idx]->IsDynamic() ? abstract::Shape::kShapeDimAny : group_list_shape[kIndex0];
+}
+
+bool GroupedMatmulFuncImpl::IsEnableInferBoost() const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  bool enable_infer_boost_310p =
+    ms_context->IsEnableInferBoost() && ms_context->ascend_soc_version() == kAscendVersion310p;
+  return enable_infer_boost_310p;
+}
+
+TypeIdList GroupedMatmulFuncImpl::InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+  if (IsEnableInferBoost()) {
+    return {kNumberTypeFloat16};
+  }
+
+  const auto &x_tensors = input_infos[idxes_.x]->GetSequenceElements();
+  TypeIdList output_types;
+  std::transform(x_tensors.begin(), x_tensors.end(), std::back_inserter(output_types),
+                 [](const InferInfoPtr &info) { return info->GetType(); });
+  return output_types;
 }
 
 int32_t GroupedMatmulFuncImpl::PrivateCheckValidation(const PrimitivePtr &primitive,
@@ -71,23 +99,10 @@ int32_t GroupedMatmulFuncImpl::PrivateCheckValidation(const PrimitivePtr &primit
     return OP_CHECK_SUCCESS;
   }
 
-  // check the value of group_list
-  ShapeVector x_shape;
-  if (input_infos[idxes_.x]->IsSequence()) {
-    x_shape = input_infos[idxes_.x]->GetSequenceElements().at(kIndex0)->GetShape();
-  } else {
-    x_shape = input_infos[idxes_.x]->GetShape();
-  }
-
-  const auto &group_list_info = input_infos[idxes_.group_list];
-
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  bool enable_infer_boost_310p =
-    ms_context->IsEnableInferBoost() && ms_context->ascend_soc_version() == kAscendVersion310p;
-  if (enable_infer_boost_310p) {
-    auto transpose_a = GetTransposeValue(input_infos, idxes_.transpose_a);
-    auto transpose_b = GetTransposeValue(input_infos, idxes_.transpose_b);
+  const auto input_num = SizeToLong(input_infos.size());
+  auto transpose_a = GetTransposeValue(input_infos, input_num + idxes_.transpose_a_offset);
+  auto transpose_b = GetTransposeValue(input_infos, input_num + idxes_.transpose_b_offset);
+  if (IsEnableInferBoost()) {
     if (MS_UNLIKELY(transpose_a || !transpose_b)) {
       MS_EXCEPTION(ValueError) << "For internal_op'" << primitive->name()
                                << "', transpose_a should be False, transpose_b should be True, but got " << transpose_a
@@ -99,43 +114,29 @@ int32_t GroupedMatmulFuncImpl::PrivateCheckValidation(const PrimitivePtr &primit
                                << group_type;
     }
 
+    const auto &group_list_info = input_infos[FetchGroupListSize(primitive, input_infos)];
     if (MS_UNLIKELY(group_list_info->IsNone() ||
                     (!group_list_info->IsSequence() && group_list_info->GetType() != kNumberTypeInt32))) {
-      MS_EXCEPTION(ValueError) << "For internal_op'" << primitive->name()
-                               << "', when group_list should be 1-D Tensor or List with int32 elements, but got "
-                               << group_list_info->DebugInfo();
+      MS_EXCEPTION(ValueError)
+        << "For internal_op'" << primitive->name()
+        << "', when group_type is not -1, group_list should be 1-D Tensor with int32 elements, but got "
+        << group_list_info->DebugInfo();
     }
-  }
-
-  auto group_list_opt = group_list_info->GetArrayValue<int64_t>();
-  if (MS_UNLIKELY(IsDynamic(x_shape) || !group_list_opt.has_value() || group_list_opt.value().HasUnknownValue())) {
-    return OP_CHECK_RETRY;
-  }
-
-  const auto &group_list = group_list_opt.value().ToVector();
-  for (size_t i = 0; i < group_list.size(); ++i) {
-    if (i == kIndex0) {
-      MS_CHECK_VALUE(group_list[i] >= 0, CheckAndConvertUtils::FormatCheckIntegerMsg(
-                                           "first element of group_list", group_list[i], kGreaterEqual, 0, primitive));
-    } else {
-      if (MS_UNLIKELY(group_list[i] < group_list[i - 1])) {
-        MS_EXCEPTION(ValueError) << "For '" << primitive->name()
-                                 << "', the group_list must be an incrementing sequence, but got " << group_list;
-      }
+  } else {
+    if (MS_UNLIKELY(transpose_a || transpose_b)) {
+      MS_EXCEPTION(ValueError) << "For '" << primitive->name()
+                               << "', transpose_a and transpose_b should be both be alse, but got " << transpose_a
+                               << " and " << transpose_b;
     }
-  }
-  if (!enable_infer_boost_310p) {
-    auto expect_sum = group_type == 0 ? x_shape.front() : x_shape.back();
-    MS_CHECK_VALUE(group_list.back() == expect_sum,
-                   CheckAndConvertUtils::FormatCheckIntegerMsg("group_list's last element ", group_list.back(), kEqual,
-                                                               expect_sum, primitive));
   }
 
   return OP_CHECK_SUCCESS;
 }
 
-bool GroupedMatmulFuncImpl::GetTransposeValue(const InferInfoPtrList &input_infos, size_t transpose_index) const {
-  return static_cast<bool>(input_infos[transpose_index]->GetScalarValue<bool>().value());
+bool GroupedMatmulFuncImpl::GetTransposeValue(const InferInfoPtrList &input_infos, int64_t transpose_index) const {
+  auto transpose_opt = input_infos[transpose_index]->GetScalarValue<bool>();
+  MS_ASSERT(transpose_opt.has_value());
+  return transpose_opt.value();
 }
 }  // namespace ops
 }  // namespace mindspore

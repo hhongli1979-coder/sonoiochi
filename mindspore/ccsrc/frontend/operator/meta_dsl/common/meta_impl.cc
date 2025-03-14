@@ -148,6 +148,12 @@ NodePtr MetaImpl::IfCond(const NodePtr &condition, const BlockFunc &true_branch,
   return NewNode(node_list);
 }
 
+NodePtr MetaImpl::MakeTuple(const std::vector<NodePtr> &nodes) {
+  auto cnode_inputs(nodes);
+  cnode_inputs.insert(cnode_inputs.begin(), NewValueNode(prim::kPrimMakeTuple));
+  return NewNode(cnode_inputs);
+}
+
 NodePtr MetaImpl::Equal(const NodePtr &x, const NodePtr &y) { return NewNode({GetMultitypeOps("equal"), x, y}); }
 
 NodePtr MetaImpl::NotEqual(const NodePtr &x, const NodePtr &y) { return NewNode({GetMultitypeOps("not_equal"), x, y}); }
