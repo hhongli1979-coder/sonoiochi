@@ -55,6 +55,9 @@ void InternalKernelInfoFlashAttentionScore::Call(
   std::vector<BaseTensorPtr> inputs = {query, key, value, real_shift.has_value() ? real_shift.value() : nullptr,
                                        attn_mask.has_value() ? attn_mask.value() : nullptr};
   std::vector<BaseTensorPtr> outputs = {op->outputs()[kIndex3]};
+  pyboost::PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), query, key, value, real_shift,
+                                         attn_mask);
+  pyboost::PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), outputs);
   internal_inputs_shape_.resize(inputs.size());
   internal_outputs_shape_.resize(outputs.size());
   TransInternalShapes(internal_inputs_shape_, inputs);

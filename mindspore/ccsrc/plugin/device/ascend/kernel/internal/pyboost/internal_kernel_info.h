@@ -131,7 +131,7 @@ using InternalKernelInfoPtr = std::shared_ptr<InternalKernelInfo>;
         device_ctx->device_res_manager_->BindDeviceToCurrentThread(false);                                          \
         internal_op->SetTilingInfo(tiling_ptr->tiling_info_);                                                       \
         auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());                          \
-        internal::WsAddrList internal_wss_addr_ = internal_wss_addr;                                                \
+        auto &internal_wss_addr_ = const_cast<internal::WsAddrList &>(internal_wss_addr);                           \
         internal::InternalStatus status =                                                                           \
           internal_op->Launch(inputs_addr, outputs_addr, internal_wss_addr_, stream_ptr, kernel_name);              \
         InternalKernelInfo::FreeWorkspace(device_context, internal_wss_addr_);                                      \
@@ -153,22 +153,13 @@ using InternalKernelInfoPtr = std::shared_ptr<InternalKernelInfo>;
     pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(                            \
       [kernel_name, op, internal_op, inputs, outputs, tiling_ptr]() {                                           \
         auto device_context = op->device_context();                                                             \
-        for (auto &input : inputs) {                                                                            \
-          if (input != nullptr) {                                                                               \
-            pyboost::PyBoostUtils::MallocOpInputs(device_context, input);                                       \
-          }                                                                                                     \
-        }                                                                                                       \
-        for (auto &output : outputs) {                                                                          \
-          if (output != nullptr) {                                                                              \
-            pyboost::PyBoostUtils::MallocOpOutputs(device_context, {output});                                   \
-          }                                                                                                     \
-        }                                                                                                       \
+        pyboost::PyBoostUtils::MallocInternalOpInputs(device_context, inputs);                                  \
+        pyboost::PyBoostUtils::MallocOpOutputs(device_context, outputs);                                        \
         internal::InputsAddrList inputs_addr;                                                                   \
         internal::OutputsAddrList outputs_addr;                                                                 \
         InternalKernelInfo::UpdateAddr(inputs_addr, inputs);                                                    \
         InternalKernelInfo::UpdateAddr(outputs_addr, outputs);                                                  \
         internal::WsAddrList internal_wss_addr;                                                                 \
-        runtime::Pipeline::Get().launch_stage()->Wait();                                                        \
         InternalKernelInfo::MallocWorkspace(device_context, op->stream_id(), internal_op, internal_wss_addr);   \
         LAUNCH_INTERNAL_KERNEL(op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr,          \
                                internal_wss_addr, kernel_name);                                                 \

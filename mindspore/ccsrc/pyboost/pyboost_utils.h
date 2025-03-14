@@ -67,7 +67,7 @@ class PYBOOST_API PyBoostUtils {
 
   // Create input device address without kernel tensor
   template <typename... Args>
-  static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &... args) {
+  static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &...args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
                                        "PrepareOpInputs", false);
     size_t index = 0;
@@ -76,14 +76,25 @@ class PYBOOST_API PyBoostUtils {
   }
 
   template <typename... T>
-  static void MallocOpInputs(const DeviceContext *device_context, const T &... args) {
+  static void MallocOpInputs(const DeviceContext *device_context, const T &...args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
     (runtime::DeviceAddressUtils::MallocForInput(device_context, args, false), ...);
   }
 
+  static void MallocInternalOpInputs(const DeviceContext *device_context,
+                                     const std::vector<tensor::BaseTensorPtr> &tensors) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
+                                       runtime::ProfilerRecorder::kNoName, false);
+    for (const auto &tensor : tensors) {
+      if (tensor != nullptr) {
+        runtime::DeviceAddressUtils::MallocForInput(device_context, tensor, false);
+      }
+    }
+  }
+
   template <typename... T>
-  static void MallocOpInputsForView(const DeviceContext *device_context, const T &... args) {
+  static void MallocOpInputsForView(const DeviceContext *device_context, const T &...args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
     (runtime::DeviceAddressUtils::MallocForInput(device_context, args, true), ...);
@@ -94,14 +105,14 @@ class PYBOOST_API PyBoostUtils {
                                    const std::vector<AbstractBasePtr> &input_abs,
                                    std::vector<kernel::KernelTensor *> *kernel_tensor_list,
                                    device::DeviceAddressPtrList *device_address_list, std::index_sequence<Index...>,
-                                   const T &... args) {
+                                   const T &...args) {
     (GetKernelTensor(device_context, stream_id, input_abs[Index], Index, kernel_tensor_list, device_address_list, args),
      ...);
   }
 
   template <typename... T>
   static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, size_t stream_id,
-                                        const std::vector<AbstractBasePtr> &input_abs, const T &... args) {
+                                        const std::vector<AbstractBasePtr> &input_abs, const T &...args) {
     std::vector<kernel::KernelTensor *> kernel_tensor_list;
     // Kernel tensor is a raw ppointer, device address need to be returned.
     device::DeviceAddressPtrList device_address_list;
@@ -220,7 +231,7 @@ class PYBOOST_API PyBoostUtils {
   static std::pair<bool, KernelAttr> SelectKernel(AbstractConverter *converter, const DeviceContext *device_context,
                                                   const std::string &op_name,
                                                   const ValueSimpleInfoPtr &output_value_simple_info,
-                                                  const T &... args) {
+                                                  const T &...args) {
     // Get inputs abstract
     std::vector<AbstractBasePtr> input_abs;
     ((void)input_abs.emplace_back(converter->ConvertAbstract(args)), ...);

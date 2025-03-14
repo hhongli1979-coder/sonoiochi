@@ -62,6 +62,10 @@ void InternalKernelInfoPagedAttention::Call(
                                        attn_mask.has_value() ? attn_mask.value() : nullptr,
                                        alibi_mask.has_value() ? alibi_mask.value() : nullptr};
   std::vector<BaseTensorPtr> outputs = op->outputs();
+  pyboost::PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), query, key_cache, value_cache,
+                                         block_tabels, context_lens, antiquant_scale, antiquant_offset, attn_mask,
+                                         alibi_mask);
+  pyboost::PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), outputs);
   internal_inputs_shape_.resize(inputs.size());
   internal_outputs_shape_.resize(outputs.size());
   TransInternalShapes(internal_inputs_shape_, inputs);

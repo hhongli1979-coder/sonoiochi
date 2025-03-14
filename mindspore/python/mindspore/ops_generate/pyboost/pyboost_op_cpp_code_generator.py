@@ -596,6 +596,7 @@ class InternalOpCppCodeGenerator():
 
     MS_INTERNAL_KERNEL_LIST = ["MatMul", "Add", "Cast", "ApplyRotaryPosEmb", "FlashAttentionScore", "Gather", "GeLu",
                                "Mul", "PagedAttention", "ReshapeAndCache", "RmsNorm", "Sub", "Swiglu", "Transpose"]
+    SPECIAL_INTERNAL_KERNEL_LIST = ["FlashAttentionScore", "PagedAttention"]
 
     def __init__(self):
         """
@@ -655,7 +656,9 @@ class InternalOpCppCodeGenerator():
     def _create_input_and_output_address(self, op_parser: OpTemplateParser, op_proto):
         need_malloc_tensors, _, _ = op_parser.parse_need_malloc_tensors()
         create_input_address = ''
-        create_output_address = 'PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);\n'
+        create_output_address = ''
+        if op_proto.op_class.name in InternalOpCppCodeGenerator.SPECIAL_INTERNAL_KERNEL_LIST:
+            return create_input_address, create_output_address
         args_list = ''
         for item in need_malloc_tensors:
             args_list += f'{item}, '
@@ -664,6 +667,8 @@ class InternalOpCppCodeGenerator():
             create_input_address = f'PyBoostUtils::PrepareOpInputs(device_context_, op->stream_id(), {args_list});\n'
         if op_proto.op_args_signature and op_proto.op_args_signature.rw_write:
             create_output_address = ''
+        else:
+            create_output_address = 'PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);\n'
 
         return create_input_address, create_output_address
 

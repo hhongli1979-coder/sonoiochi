@@ -1,4 +1,4 @@
-if (internal_op_set.count(op_name()) != 0) {
+if (IsEnableInternalKernel() && internal_op_set.count(op_name()) != 0) {
     auto op = get_op();
     InferOutput(${internal_call_args});
     ${value_tuple_convert}

@@ -34,7 +34,7 @@ void InternalKernelInfoReshapeAndCache::Call(const std::shared_ptr<pyboost::OpRu
   std::vector<BaseTensorPtr> inputs = {
     key, value.has_value() ? value.value() : nullptr, key_cache.has_value() ? key_cache.value() : nullptr,
     value_cache.has_value() ? value_cache.value() : nullptr, slot_mapping.has_value() ? slot_mapping.value() : nullptr};
-  std::vector<BaseTensorPtr> outputs = {inputs[kIndex2], inputs[kIndex3]};
+  std::vector<BaseTensorPtr> outputs;
   internal_inputs_shape_.resize(inputs.size());
   internal_outputs_shape_.resize(outputs.size());
   TransInternalShapes(internal_inputs_shape_, inputs);
