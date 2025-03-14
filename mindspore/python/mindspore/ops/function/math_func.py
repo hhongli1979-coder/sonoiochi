@@ -11521,7 +11521,7 @@ def nansum(input, axis=None, keepdims=False, *, dtype=None):
         ValueError: If 'axis' not in [-rank(`input`), rank(`input`)).
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``diag_embed
 
     Examples:
         >>> import mindspore

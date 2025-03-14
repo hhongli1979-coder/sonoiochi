@@ -1033,57 +1033,48 @@ class Tile(Primitive):
 
 def tile(input, dims):
     r"""
-    Creates a new tensor by repeating `input` `dims` times. The i'th dimension of
-    output tensor has `input.shape[i] * dims[i]` elements, and the values of `input`
-    are repeated `dims[i]` times along the i'th dimension.
+    Creates a new tensor by repeating `input` `dims` times.
 
     Note:
         On Ascend, the number of `dims` should not exceed 8, and currently does not support scenarios
         where more than 4 dimensions are repeated simultaneously.
 
     Args:
-        input (Tensor): The tensor whose elements need to be repeated. Set the shape of input tensor as
-            :math:`(x_1, x_2, ..., x_S)` .
-
-        dims (tuple[int]): The parameter that specifies the number of replications,
-            the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
-            Only constant value is allowed.
+        - **input** (Tensor) - The tensor whose elements need to be repeated.
+        - **dims** (tuple[int]) - The parameter that specifies the number of replications.
 
     Returns:
         Tensor, has the same data type as the `input`. Suppose the length of `dims` is `d`,
-        the dimension of `input` is `input.dim`, and the shape of `input` is :math:`(x_1, x_2, ..., x_S)`.
+        the dimension of `input` is `input.dim` .
 
-        - If `input.dim = d`, then the shape of their corresponding positions can be multiplied, and
-          the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_S)`.
+        - If `input.dim = d`, then the shape of their corresponding positions can be multiplied like
+         `input.shape[i] * dims[i]`
         - If `input.dim < d`, prepend 1 to the shape of `input` until their lengths are consistent.
-          Such as set the shape of `input` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
-          then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
-          :math:`(1*y_1, ..., x_R*y_R, x_S*y_S)`.
+          For example, if shape of `input` is (2, 2, 2, 2) and `dims` is (2, 2), then `dims` is treated as (1, 1, 2, 2).
         - If `input.dim > d`, prepend 1 to `dims` until their lengths are consistent. Such as set the
-          `dims` as :math:`(1, ..., y_1, y_2, ..., y_S)`, then the shape of their corresponding positions
-          can be multiplied, and the shape of Outputs is :math:`(x_1*1, ..., x_R*y_R, x_S*y_S)`.
-
-    Raises:
-        TypeError: If `dims` is not a tuple or its elements are not all int.
-        ValueError: If the elements of `dims` are not all greater than or equal to 0.
+          For example, if shape of `input` is (2, 2) and `dims` is (2, 2, 2, 2), the shape of `input` is
+          treated as (1, 1, 2, 2).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.array([[1, 2], [3, 4]]), mindspore.float32)
+        >>> # shape of input is (2, 2)
+        >>> input = mindspore.tensor([[1, 2], [3, 4]], mindspore.float32)
+        >>> # case1: input.dim = dims.length
         >>> dims = (2, 3)
-        >>> output = ops.tile(input, dims)
+        >>> output = mindspore.ops.tile(input, dims)
+        >>> # shape of output will be (4, 6)
         >>> print(output)
-        [[1.  2.  1.  2.  1.  2.]
-         [3.  4.  3.  4.  3.  4.]
-         [1.  2.  1.  2.  1.  2.]
-         [3.  4.  3.  4.  3.  4.]]
+        [[1. 2. 1. 2. 1. 2.]
+         [3. 4. 3. 4. 3. 4.]
+         [1. 2. 1. 2. 1. 2.]
+         [3. 4. 3. 4. 3. 4.]]
+        >>> # case2: input.dim < dims.length
         >>> dims = (2, 3, 2)
-        >>> output = ops.tile(input, dims)
+        >>> output = mindspore.ops.tile(input, dims)
+        >>> # shape of input is treated as (1, 2, 2), and shape of output will be (2, 6, 4)
         >>> print(output)
         [[[1. 2. 1. 2.]
           [3. 4. 3. 4.]
@@ -1097,6 +1088,13 @@ def tile(input, dims):
           [3. 4. 3. 4.]
           [1. 2. 1. 2.]
           [3. 4. 3. 4.]]]
+        >>> # case3: input.dim > dims.length
+        >>> dims = (2,)
+        >>> output = mindspore.ops.tile(input, dims)
+        >>> # dims is treated as (1, 2), and shape of output will be (2, 4)
+        >>> print(output)
+        [[1. 2. 1. 2.]
+         [3. 4. 3. 4.]]
     """
     tile_op = _get_cache_prim(Tile)()
     return tile_op(input, dims)
