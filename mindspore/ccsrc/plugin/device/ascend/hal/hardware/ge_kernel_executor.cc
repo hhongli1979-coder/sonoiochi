@@ -1345,7 +1345,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
       }
     }
     if (!acl_option_initialized_ && dynamic_cast<kernel::AclKernelMod *>(kernel_mod) != nullptr) {
-      if(!UseNewBackend()){
+      if (!UseNewBackend()) {
         dynamic_cast<GeDeviceContext *>(device_context_)->GeInitialize();
       }
 
