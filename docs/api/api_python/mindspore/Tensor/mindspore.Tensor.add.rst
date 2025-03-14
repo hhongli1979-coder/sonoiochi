@@ -9,6 +9,7 @@ mindspore.Tensor.add
 
         out_{i} = self_{i} + other_{i}
 
+
     .. note::
         - 当 `self` 和 `other` 具有不同的shape时，它们的shape必须要能广播为一个共同的shape。
         - `self` 和 `other` 不能同时为bool类型。[True, Tensor(True, bool\_), Tensor(np.array([True]), bool\_)]等都为bool类型。
