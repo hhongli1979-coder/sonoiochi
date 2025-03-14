@@ -210,6 +210,7 @@ void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::Device
     runtime::DeviceAddressUtils::CopyNoneTensorDataToDevice(device_context, node_address, shape);
   }
   MS_LOG(DEBUG) << "End";
+  MS_LOG(DEBUG) << "End";
 }
 
 void UpdateAddressSizeForDynamicShapeTensor(const tensor::BaseTensorPtr &input_tensor) {
