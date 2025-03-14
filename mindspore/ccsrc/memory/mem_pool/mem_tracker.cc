@@ -954,8 +954,8 @@ void MemoryTrackerDisabled::AddTask(const std::string &task_name, const std::str
                                     const std::string &graph_name, const bool to_graph, const std::string &file_name,
                                     size_t line_num) {
   MS_LOG(ERROR) << "Add task : " << task_name << ", node name : " << node_name
-                << ", enable_memory_debug_info_ : " << enable_memory_debug_info_ < < < <
-    ", file_name : " << file_name << ", line : " << line_num;
+                << ", enable_memory_debug_info_ : " << enable_memory_debug_info_ << ", file_name : " << file_name
+                << ", line : " << line_num;
   if (MS_UNLIKELY(enable_memory_debug_info_)) {
     task_map_[task_name] = node_name;
   }
