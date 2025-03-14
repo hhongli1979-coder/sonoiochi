@@ -1300,6 +1300,43 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         TensorPy_._flush_from_cache(self)
 
+    def addcdiv(self, tensor1, tensor2, value=1):
+        r"""
+        For details, please refer to :func:`mindspore.ops.addcdiv`.
+        """
+        return tensor_operator_registry.get('addcdiv')(self, tensor1, tensor2, value)
+
+    def acos_(self):
+        r"""
+        Computes arccosine of `self` element-wise.
+
+        .. math::
+            out_i = \cos^{-1}(self_i)
+
+        .. warning::
+            - This is an experimental API that is subject ot change or deletion.
+
+        Returns:
+            Tensor, has the same shape as `self`. The dtype of output is float32 when dtype of `self` is in bool, int8,
+            uint8, int16, int32, int64. Otherwise output has the same dtype as `self`.
+
+        Raises:
+            TypeError: If `self` is not a Tensor.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.array([0.74, 0.04, 0.30, 0.56]), mindspore.float32)
+            >>> output = Tensor.acos_(x)  # x.acos_()
+            >>> print(output)
+            [0.7377037  1.5307857 1.2661037 0.9764114]
+        """
+        return tensor_operator_registry.get('acos_')(self)
+
     def addcmul(self, tensor1, tensor2, value=1):
         r"""
         For details, please refer to :func:`mindspore.ops.addcmul`.

@@ -3853,6 +3853,13 @@ def acos(x):
     return F.acos(x)
 
 
+def acos_(x):
+    r"""
+    Computes arccosine of input tensors element-wise.
+    """
+    return F.acos_(x)
+
+
 def asin(x):
     r"""
     Computes arcsine of input tensors element-wise.
