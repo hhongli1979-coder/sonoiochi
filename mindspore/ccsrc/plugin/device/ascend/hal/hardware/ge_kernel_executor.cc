@@ -1205,7 +1205,7 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   }
 
   // use GE, delete when delete disable_ge_kernel
-  if (kernel_graph->is_graph_run_mode()) {
+  if (kernel_graph->is_graph_run_mode() && !UseNewBackend()) {
     if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
       return;
     }

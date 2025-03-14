@@ -256,7 +256,7 @@ void GeDeviceContext::Initialize() {
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
-  if (!UseSimulationApi()) {
+  if (!UseSimulationApi() && !UseNewBackend()) {
     graph_executor_->Initialize();
   }
 
