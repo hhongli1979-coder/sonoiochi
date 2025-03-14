@@ -53,6 +53,7 @@ class GraphKernelOptimizer {
   bool is_ascend{false};
   bool is_cpu{false};
   bool is_dvm{false};
+  bool is_ge{false};
 };
 
 BACKEND_EXPORT void GraphKernelOptimize(const KernelGraphPtr &kernel_graph);
