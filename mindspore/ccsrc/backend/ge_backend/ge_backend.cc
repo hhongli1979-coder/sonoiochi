@@ -328,7 +328,6 @@ void UnifyIR(const CNodePtr &cnode) {
     op_name = iter->second;
   }
 }
-
 }  // namespace
 mindspore::HashSet<const tensor::Tensor *> GEBackend::weights_need_reprepare_ = {};
 BackendGraphId GEBackend::backend_graph_id_ = 0;
@@ -577,6 +576,10 @@ bool GEBackend::CloseTsd(bool force) {
 BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config) {
   WaitTaskFinish();
   MS_EXCEPTION_IF_NULL(func_graph);
+  // Clear the temp members of last graph.
+  graph_ids_.clear();
+  func_graph_to_kernel_graph_ids_.clear();
+  control_nodes_.clear();
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
   uint64_t start_time = profiler::GetClockSyscnt();
   PROF_START(compile_backend_graph);
@@ -739,7 +742,7 @@ CompileType GEBackend::CheckGraph(const FuncGraphPtr &func_graph) const {
       if (GetCNodePrimitive(node) == nullptr) {
         continue;
       }
-      if (is_dynamic_graph) {
+      if (is_dynamic_graph && common::AnfAlgo::IsDynamic(node)) {
         if (!ConvertCheck(node)) {
           MS_LOG(ERROR) << node->fullname_with_scope() << " can not find adpt.";
           return CompileType::NotSupport;
