@@ -306,6 +306,9 @@ std::tuple<std::string, std::string, std::string> MemoryTrackerEnabled::GetPath(
 void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::string &node_name,
                                    const std::string &graph_name, const bool to_graph, const std::string &file_name,
                                    size_t line_num) {
+  MS_LOG(ERROR) << "Add task : " << task_name << ", node name : " << node_name
+                << ", enable_memory_debug_info_ : " << enable_memory_debug_info_ << ", file name : " << file_name
+                << ", line : " << line_num;
   std::string python_stack;
   if (IsPyNative()) {
     python_stack = GetPythonStackStr();
@@ -476,6 +479,7 @@ MemInfoPtr MemoryTrackerEnabled::NewMemInfo(const std::string &task_name, MemTyp
   }
 
   const auto &node_name = iter->second->node_name;
+  MS_LOG(ERROR) << "Set debug info : " << node_name << ".";
   DynamicMemAllocatorDebugInfo::SetDebugInfo(node_name, type);
 
   mem_info->producer_task = iter->second;
@@ -494,6 +498,8 @@ void MemoryTrackerEnabled::AddMemInfoForKernelTensor(const std::string &task_nam
 
 void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type, size_t size,
                                       DeviceAddress *device_address, const std::string &file_name, size_t line_num) {
+  MS_LOG(ERROR) << "Add mme info : " << task_name << ", enable_memory_debug_info_ : " << enable_memory_debug_info_
+                << ", file name : " << file_name << ", line : " << line_num;
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDeviceType() == DeviceType::kCPU) {
     return;
@@ -509,9 +515,10 @@ void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type
   if (MS_UNLIKELY(enable_memory_debug_info_)) {
     auto &&iter = task_map_.find(task_name);
     if (iter != task_map_.end()) {
+      MS_LOG(ERROR) << "Set debug info : " << iter->second->node_name << ".";
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(iter->second->node_name, type);
     } else {
-      MS_LOG(INFO) << "Find task : " << task_name << " failed.";
+      MS_LOG(WARNING) << "Find task : " << task_name << " failed.";
     }
   }
 }
@@ -946,21 +953,25 @@ void MemoryTrackerDisabled::AddTask(const std::string &task_name, const std::str
 void MemoryTrackerDisabled::AddTask(const std::string &task_name, const std::string &node_name,
                                     const std::string &graph_name, const bool to_graph, const std::string &file_name,
                                     size_t line_num) {
+  MS_LOG(ERROR) << "Add task : " << task_name << ", node name : " << node_name
+                << ", enable_memory_debug_info_ : " << enable_memory_debug_info_ << ", file_name : " << file_name
+                << ", line : " << line_num;
   if (MS_UNLIKELY(enable_memory_debug_info_)) {
-    if (task_map_.count(task_name) == 0) {
-      (void)task_map_.emplace(task_name, node_name);
-    }
+    task_map_[task_name] = node_name;
   }
 }
 
 void MemoryTrackerDisabled::AddMemInfo(const std::string &task_name, MemType type, size_t size,
                                        DeviceAddress *device_address, const std::string &file_name,
                                        const size_t line_num) {
+  MS_LOG(ERROR) << "Add mme info : " << task_name << ", enable_memory_debug_info_ : " << enable_memory_debug_info_
+                << ", file_name : " << file_name << ", line : " << line_num;
   if (MS_UNLIKELY(enable_memory_debug_info_)) {
     auto &&iter = task_map_.find(task_name);
     if (iter == task_map_.end()) {
-      MS_LOG(INFO) << "Find task : " << task_name << " failed.";
+      MS_LOG(WARNING) << "Find task : " << task_name << " failed.";
     } else {
+      MS_LOG(ERROR) << "Set debug info : " << iter->second << ".";
       DynamicMemAllocatorDebugInfo::SetDebugInfo(iter->second, type);
     }
   }

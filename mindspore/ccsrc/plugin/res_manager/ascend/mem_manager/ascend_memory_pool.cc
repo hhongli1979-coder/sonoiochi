@@ -557,7 +557,6 @@ bool AscendMemoryPool::UseEnhancedMemoryPool() {
   bool enable_pre_act_log = ParseDebugConfig(submodule, "PRE_ACT") == "0";
   bool enable_debug_log = common::GetEnv("GLOG_v") == "0";
   return enable_debugger || enable_pre_act_log || enable_debug_log ||
-         MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PROF_MEM) ||
          common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
          common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) || common::IsDryRun();
 }
