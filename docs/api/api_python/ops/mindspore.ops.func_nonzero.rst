@@ -15,8 +15,8 @@ mindspore.ops.nonzero
         - **as_tuple** (bool, 可选) - 是否以tuple形式输出。默认 ``False`` 。
 
     返回：
-        - 当as_tuple=False，输出tensor，维度为2，类型为int64，表示输入中所有非零元素的下标。
-        - 当as_tuple=True，输出Tuple[Tensor]，类型为int64，长度为输入张量的维度，每一元素是输入张量在该维度下所有非零元素的下标的1D张量。
+        - 当as_tuple=False，返回tensor。
+        - 当as_tuple=True，返回由tensor组成的tuple。
 
     异常：
         - **RuntimeError** - 在CPU或者GPU或者Ascend的O2模式中，如果 `input` 的维度为0。

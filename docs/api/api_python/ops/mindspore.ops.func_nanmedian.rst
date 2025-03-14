@@ -14,5 +14,5 @@ mindspore.ops.nanmedian
         - **keepdims** (bool, 可选) - 输出tensor是否保持维度。默认 ``False`` 。
 
     返回：
-        - **y** (Tensor) - 中值，数据类型与 `input` 相同。
-        - **indices** (bool) - 中值索引。数据类型为int64。
+        - **y** (Tensor) - 中值。
+        - **indices** (bool) - 中值索引。

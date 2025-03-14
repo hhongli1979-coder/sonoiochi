@@ -3989,9 +3989,9 @@ def nanmedian(input, axis=-1, keepdims=False):
             Default: ``False``, not to retain dimensions.
 
     Returns:
-        Tensor, the median of input along the specified dimension, has the same dtype as `input`.
+        Tensor, the median of input along the specified dimension.
 
-        indices (Tensor), median index, dtype is int64.
+        indices (Tensor), median index.
 
     Supported Platforms:
         ``CPU``

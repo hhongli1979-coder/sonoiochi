@@ -6612,12 +6612,8 @@ def nonzero(input, *, as_tuple=False):
         as_tuple (bool, optional): Whether the output is tuple. Default ``False`` .
 
     Returns:
-        - If `as_tuple` is ``False``, return the tensor, a 2-D tensor whose data type is int64,
-          containing the positions of all non-zero values of the input.
-        - If `as_tuple` is ``True``, return the tuple of tensor and data type is int64.
-          The Tuple length is the dimension of the input tensor,
-          and each element is the 1D tensor of the subscript of all non-zero elements of
-          the input tensor in that dimension.
+        - If `as_tuple` is ``False``, return a tensor.
+        - If `as_tuple` is ``True``, return the tuple of tensor.
 
     Raises:
         RuntimeError: On GPU or CPU or Ascend O2 mode, if dim of `input` equals to 0.
