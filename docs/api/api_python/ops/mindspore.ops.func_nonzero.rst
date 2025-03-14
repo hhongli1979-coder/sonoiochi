@@ -12,7 +12,7 @@ mindspore.ops.nonzero
           - CPU/GPU: 其秩应大于等于1。
 
     关键字参数：
-        - **as_tuple** (bool, 可选) - 是否以tuple形式输出。如果为 ``False`` ，输出tensor，如果为 ``True`` ，输出Tuple[Tensor]， 只支持 ``Ascend`` 。默认 ``False`` 。
+        - **as_tuple** (bool, 可选) - 是否以tuple形式输出。默认 ``False`` 。
 
     返回：
         - 当as_tuple=False，输出tensor，维度为2，类型为int64，表示输入中所有非零元素的下标。

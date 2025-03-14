@@ -6609,9 +6609,7 @@ def nonzero(input, *, as_tuple=False):
             - CPU/GPU: its rank should be greater than or eaqual to 1.
 
     Keyword Args:
-        as_tuple (bool, optional): Whether the output is tuple.
-            If ``False`` , return tensor. Default ``False`` .
-            If ``True`` , return tuple of tensor, only support ``Ascend`` .
+        as_tuple (bool, optional): Whether the output is tuple. Default ``False`` .
 
     Returns:
         - If `as_tuple` is ``False``, return the tensor, a 2-D tensor whose data type is int64,
