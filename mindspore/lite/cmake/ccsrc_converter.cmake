@@ -41,7 +41,7 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
                 ${OPS_DIR}/kernel/common/kernel_build_info.cc
                 ${OPS_DIR}/kernel/common/oplib/oplib.cc
-                ${CCSRC_DIR}/runtime/device/kernel_info.cc
+                ${CCSRC_DIR}/kernel/kernel_info.cc
                 ${CCSRC_DIR}/runtime/device/res_manager/utils/convert_tensor_utils.cc
                 ${CCSRC_DIR}/utils/ms_device_shape_transfer.cc
                 ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
@@ -112,6 +112,7 @@ if(MSLITE_ENABLE_CONVERTER)
         add_dependencies(ccsrc_src_mid mindspore-lite-proto)
     endif()
     target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_DLL)
+    target_compile_definitions(ccsrc_src_mid PRIVATE BACKEND_COMMON_DLL)
     target_compile_definitions(ccsrc_src_mid PRIVATE COMMON_DLL)
     target_compile_definitions(ccsrc_src_mid PRIVATE OPS_KERNEL_COMMON_DLL)
 endif()
