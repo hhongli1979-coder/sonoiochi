@@ -40,6 +40,7 @@ from mindspore.ops._utils.arg_dtype_cast import DtypeToEnum
 from mindspore.ops.operations.manually_defined.ops_def import scalar_div, scalar_mod, scalar_add, scalar_mul, \
     scalar_sub, scalar_gt, scalar_ge, scalar_le, scalar_lt, scalar_eq, scalar_floordiv, scalar_log, scalar_pow, \
     scalar_uadd, scalar_usub
+from mindspore.ops.functional_overload import rmod
 
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
@@ -188,6 +189,7 @@ setattr(tensor_operator_registry, 'numel', numel)
 setattr(tensor_operator_registry, 'positive', positive)
 setattr(tensor_operator_registry, 'permute', permute)
 setattr(tensor_operator_registry, 'remainder', remainder)
+setattr(tensor_operator_registry, '__rmod__', rmod)
 setattr(tensor_operator_registry, 'index_fill', index_fill)
 setattr(tensor_operator_registry, 'index_select', index_select)
 setattr(tensor_operator_registry, 'flip', flip)

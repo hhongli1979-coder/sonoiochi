@@ -426,14 +426,11 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
     def __rtruediv__(self, other):
         return tensor_operator_registry.get('__truediv__')(other, self)
 
-    def __mod__(self, other):
-        return tensor_operator_registry.get('__mod__')(self, other)
-
     def __rmod__(self, other):
-        return tensor_operator_registry.get('__mod__')(other, self)
+        return tensor_operator_registry.get('__rmod__')(other, self)
 
     def __imod__(self, other):
-        return self.__mod__(other)
+        return tensor_operator_registry.get('__mod__')(self, other)
 
     def __rpow__(self, other):
         return tensor_operator_registry.get('__rpow__')(self, other)
