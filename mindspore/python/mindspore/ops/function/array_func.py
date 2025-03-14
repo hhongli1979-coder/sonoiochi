@@ -3371,14 +3371,7 @@ def tensor_scatter_add(input_x, indices, updates):
 def tensor_scatter_sub(input_x, indices, updates):
     r"""
     Creates a new tensor by subtracting the values from the positions in `input_x` indicated by
-    `indices`, with values from `updates`. When multiple values are provided for the same
-    index, the result of the update will be to subtract these values respectively. This operation is almost
-    equivalent to using :class:`mindspore.ops.ScatterNdSub` , except that the updates are applied on output `Tensor`
-    instead of input `Parameter`.
-
-    The last axis of `indices` is the depth of each index vectors. For each index vector,
-    there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of `input_x[indices]`. For more details, see Examples.
+    `indices`, with values from `updates`.
 
     .. math::
         output[indices] = input\_x - update
@@ -3391,16 +3384,14 @@ def tensor_scatter_sub(input_x, indices, updates):
 
     Args:
         input_x (Tensor): The input tensor. The dimension of input_x must be no less than indices.shape[-1].
-        indices (Tensor): The index of input tensor whose data type is int32 or int64.
-            The rank must be at least 2.
+        indices (Tensor): The index of input tensor. Its rank must be at least 2.
         updates (Tensor): The tensor to update the input tensor, has the same type as `input_x`,
             and the shape of `updates` should be equal to indices.shape[:-1] + input_x.shape[indices.shape[-1]:].
 
     Returns:
-        Tensor, has the same shape and type as `input_x`.
+        Tensor
 
     Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
         RuntimeError: If a value of `indices` is not in `input_x`.
 
@@ -3409,16 +3400,23 @@ def tensor_scatter_sub(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
-        >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
-        >>> output = ops.tensor_scatter_sub(input_x, indices, updates)
+        >>> input_x = mindspore.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 0], [0, 0], [1, 0]], mindspore.int32)
+        >>> updates = mindspore.tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> # Demonstrate the approximate operation process of this operator:
+        >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0], indices[2] = [1, 0]
+        >>> # 2, And input_x[0, 0] = 1.0, input_x[1, 0] = 4.0
+        >>> # 3, So input_x[indices] = [1.0, 4.0]
+        >>> output = mindspore.ops.tensor_scatter_sub(input_x, indices, updates)
+        >>> # 4, Perform the sub operation for the first time:
+        >>> #      first_input_x = Mul(input_x[0][0], updates[0]) = [[0.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
+        >>> # 5, Perform the sub operation for the second time:
+        >>> #      second_input_x = Mul(input_x[0][0], updates[1]) = [[-2.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
+        >>> # 6, Perform the sub operation for the third time:
+        >>> #      second_input_x = Mul(input_x[1][0], updates[2]) = [[-2.0, 2.0, 3.0], [1.0, 5.0, 6.0]]
         >>> print(output)
-        [[-3.3000002  0.3        3.6      ]
-         [ 0.4        0.5       -3.2      ]]
+        [[-2.  2.  3.]
+         [ 1.  5.  6.]]
     """
 
     return tensor_scatter_sub_(input_x, indices, updates)
@@ -3428,10 +3426,6 @@ def tensor_scatter_max(input_x, indices, updates):
     r"""
     By comparing the value at the position indicated by `indices` in `input_x` with the value in the `updates`,
     the value at the index will eventually be equal to the largest one to create a new tensor.
-
-    The last axis of the index is the depth of each index vector. For each index vector,
-    there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of input_x[indices].
 
     .. math::
         output\left [indices  \right ] = \max(input\_x, update)
@@ -3445,16 +3439,14 @@ def tensor_scatter_max(input_x, indices, updates):
 
     Args:
         input_x (Tensor): The input tensor. The dimension of `input_x` must be no less than indices.shape[-1].
-        indices (Tensor): The index of input tensor whose data type must be int32 or int64.
-            The rank must be at least 2.
+        indices (Tensor): The index of input tensor. Its rank must be at least 2.
         updates (Tensor): The tensor to update the `input_x` tensor, has the same type as input,
             and updates.shape should be equal to :math:`indices.shape[:-1] + input\_x.shape[indices.shape[-1]:]`.
 
     Returns:
-        Tensor, has the same shape and type as `input_x`.
+        Tensor
 
     Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
         RuntimeError: If a value of `indices` is not in `input_x` on CPU backend.
 
@@ -3463,23 +3455,21 @@ def tensor_scatter_max(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
-        >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
-        >>> # Next, demonstrate the approximate operation process of this operator:
-        >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
-        >>> # 2, And input_x[0, 0] = -0.1
-        >>> # 3, So input_x[indices] = [-0.1, -0.1]
+        >>> input_x = mindspore.tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 0], [1, 0]], mindspore.int32)
+        >>> updates = mindspore.tensor([1.0, 0.3], mindspore.float32)
+        >>> # Demonstrate the approximate operation process of this operator:
+        >>> # 1, indices[0] = [0, 0], indices[1] = [1, 0]
+        >>> # 2, And input_x[0, 0] = -0.1, input_x[1, 0] = 0.4
+        >>> # 3, So input_x[indices] = [-0.1, 0.4]
         >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == updates.shape=(2)
-        >>> output = ops.tensor_scatter_max(input_x, indices, updates)
+        >>> output = mindspore.ops.tensor_scatter_max(input_x, indices, updates)
         >>> # 5, Perform the max operation for the first time:
         >>> #      first_input_x = Max(input_x[0][0], updates[0]) = [[1.0, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> # 6, Perform the max operation for the second time:
-        >>> #      second_input_x = Max(input_x[0][0], updates[1]) = [[2.2, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> #      second_input_x = Max(input_x[1][0], updates[1]) = [[1.0, 0.3, 3.6], [0.4, 0.5, -3.2]]
         >>> print(output)
-        [[ 2.2  0.3  3.6]
+        [[ 1.0  0.3  3.6]
          [ 0.4  0.5 -3.2]]
     """
     return tensor_scatter_max_(input_x, indices, updates)
@@ -3489,10 +3479,6 @@ def tensor_scatter_min(input_x, indices, updates):
     r"""
     By comparing the value at the position indicated by `indices` in `input_x` with the value in the `updates`,
     the value at the index will eventually be equal to the smallest one to create a new tensor.
-
-    The last axis of the index is the depth of each index vector. For each index vector,
-    there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of `input_x[indices]`. For more details, see case below.
 
     .. math::
         output\left [indices  \right ] = \min(input\_x, update)
@@ -3506,17 +3492,15 @@ def tensor_scatter_min(input_x, indices, updates):
 
     Args:
         input_x (Tensor): The input tensor. The dimension of `input_x` must be no less than indices.shape[-1].
-        indices (Tensor): The index of input tensor whose data type is int32 or int64.
-            The rank must be at least 2.
+        indices (Tensor): The index of input tensor. Its rank must be at least 2.
         updates (Tensor): The tensor to update the input tensor, has the same type as `input_x`
             And the shape of `updates` should be
             equal to :math:`indices.shape[:-1] + input\_x.shape[indices.shape[-1]:]`.
 
     Returns:
-        Tensor, has the same shape and type as `input_x`.
+        Tensor
 
     Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
         RuntimeError: If a value of `indices` is not in `input_x` on CPU backend.
 
@@ -3525,16 +3509,22 @@ def tensor_scatter_min(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
-        >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
-        >>> output = ops.tensor_scatter_min(input_x, indices, updates)
+        >>> input_x = mindspore.tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 0], [1, 0]], mindspore.int32)
+        >>> updates = mindspore.tensor([1.0, 0.3], mindspore.float32)
+        >>> # Demonstrate the approximate operation process of this operator:
+        >>> # 1, indices[0] = [0, 0], indices[1] = [1, 0]
+        >>> # 2, And input_x[0, 0] = -0.1, input_x[1, 0] = 0.4
+        >>> # 3, So input_x[indices] = [-0.1, 0.4]
+        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == updates.shape=(2)
+        >>> output = mindspore.ops.tensor_scatter_min(input_x, indices, updates)
+        >>> # 5, Perform the min operation for the first time:
+        >>> #      first_input_x = Min(input_x[0][0], updates[0]) = [[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> # 6, Perform the min operation for the second time:
+        >>> #      second_input_x = Min(input_x[1][0], updates[1]) = [[-0.1, 0.3, 3.6], [0.3, 0.5, -3.2]]
         >>> print(output)
         [[ -0.1  0.3  3.6]
-        [ 0.4  0.5 -3.2]]
+        [ 0.3  0.5 -3.2]]
     """
     return tensor_scatter_min_(input_x, indices, updates)
 
@@ -3572,19 +3562,17 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
 
     Args:
         input_x (Tensor): The target tensor. The rank must be at least 1.
-        indices (Tensor): The index of `input_x` to do scatter operation whose data type must be mindspore.int32 or
-            mindspore.int64. Same rank as  `input_x`. And accepted range is [-s, s) where s is the size along axis.
+        indices (Tensor): The index of `input_x` to do scatter operation. Same rank as  `input_x`. And accepted range is [-s, s) where s is the size along axis.
         updates (Tensor): The tensor doing the scatter operation with `input_x`.
-        axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input_x). Default: ``0``.
+        axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input_x). Default ``0``.
         reduction (str): Which reduction operation to scatter, supports ``"none"`` , ``"add"`` . Default: ``"none"``.
             When `reduction` is set to ``"none"``, `updates` will be assigned to `input_x` according to  `indices`.
             When `reduction` is set to ``"add"``, `updates` will be added to `input_x` according to  `indices`.
 
     Returns:
-        Tensor, has the same shape and type as `input_x`.
+        Tensor
 
     Raises:
-        TypeError: If `indices` is neither int32 nor int64.
         ValueError: If anyone of the rank among `input_x`, `indices` and `updates` less than 1.
         ValueError: If the rank of `updates` is not equal to the rank of `input_x`.
         RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
@@ -3595,27 +3583,25 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, ops
-        >>> from mindspore import Parameter
-        >>> import numpy as np
-        >>> input_x = Parameter(Tensor(np.array([[1, 2, 3, 4, 5]]), mindspore.int32), name="x")
-        >>> indices = Tensor(np.array([[2, 4]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[8, 8]]), mindspore.int32)
-        >>> axis = 1
-        >>> reduction = "none"
-        >>> output = ops.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
+        >>> input_x = mindspore.ops.ones(([1, 5]), mindspore.int32)
+        >>> indices = mindspore.tensor([[2, 4]], mindspore.int32)
+        >>> updates = mindspore.tensor([[1, 1]], mindspore.int32)
+        >>> output = mindspore.ops.tensor_scatter_elements(input_x, indices, updates, axis=1, reduction="add")
         >>> print(output)
-        [[1 2 8 4 8]]
-        >>> input_x = Parameter(Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.int32), name="x")
-        >>> indices = Tensor(np.array([[1, -1, 2], [0, 2, 1]]), mindspore.int32)
-        >>> updates = Tensor(np.array([[1, 2, 2], [4, 5, 8]]), mindspore.int32)
-        >>> axis = 0
-        >>> reduction = "add"
-        >>> output = ops.tensor_scatter_elements(input_x, indices, updates, axis, reduction)
+        [[1 1 2 1 2]]
+        >>> input_x = mindspore.ops.ones(([3, 3]), mindspore.int32)
+        >>> indices = mindspore.tensor([[0, 1, -1], [0, 1, 2]], mindspore.int32)
+        >>> updates = mindspore.tensor([[0, 0, 0], [0, 0, 0]], mindspore.int32)
+        >>> output = mindspore.ops.tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         >>> print(output)
-        [[ 5  2  3]
-         [ 5  5 14]
-         [ 7 15 11]]
+        [[0 1 1]
+         [1 0 1]
+         [1 1 0]]
+        >>> output = mindspore.ops.tensor_scatter_elements(input_x, indices, updates, axis=1, reduction="none")
+        >>> print(output)
+        [[0 0 0]
+         [0 0 0]
+         [1 1 1]]
     """
     return tensor_scatter_elements_ext(input_x, indices, updates, axis, reduction)
 
@@ -4887,10 +4873,6 @@ def tensor_scatter_mul(input_x, indices, updates):
     index, the result of the update will multiply these values respectively. Except that
     the updates are applied on output `Tensor` instead of input `Parameter`.
 
-    The last axis of `indices` is the depth of each index vectors. For each index vector,
-    there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of `input_x[indices]`. For more details, see Examples.
-
     .. math::
         output\left [indices  \right ] = input\_x\times  update
 
@@ -4900,16 +4882,15 @@ def tensor_scatter_mul(input_x, indices, updates):
 
     Args:
         input_x (Tensor): The input tensor. The dimension of `input_x` must be no less than indices.shape[-1].
-        indices (Tensor): The index of input tensor whose data type is int32 or int64. The rank must be at least 2.
+        indices (Tensor): The index of input tensor. Its rank must be at least 2.
         updates (Tensor): The tensor to update the input tensor, has the same type as `input_x`,
             and the shape of `updates` should be equal to
             :math:`indices.shape[:-1] + input\_x.shape[indices.shape[-1]:]`.
 
     Returns:
-        Tensor, has the same shape and type as `input_x`.
+        Tensor
 
     Raises:
-        TypeError: If dtype of `indices` is neither int32 nor int64.
         ValueError: If length of shape of `input_x` is less than the last dimension of shape of `indices`.
         RuntimeError: If a value of `indices` is not in `input_x` on CPU backend.
 
@@ -4918,24 +4899,21 @@ def tensor_scatter_mul(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> indices = Tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
-        >>> updates = Tensor(np.array([1.0, 2.2]), mindspore.float32)
-        >>> # Next, demonstrate the approximate operation process of this operator:
-        >>> # 1, indices[0] = [0, 0], indices[1] = [0, 0]
-        >>> # 2, And input_x[0, 0] = -0.1
-        >>> # 3, So input_x[indices] = [-0.1, -0.1]
-        >>> # 4, Satisfy the above formula: input_x[indices].shape=(2) == updates.shape=(2)
-        >>> # 5, Perform the multiply operation for the first time:
-        >>> #      first_input_x = input_x[0][0] * updates[0] = [[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
-        >>> # 6, Perform the multiply operation for the second time:
-        >>> #      second_input_x = input_x[0][0] * updates[1] = [[-0.22, 0.3, 3.6], [0.4, 0.5, -3.2]]
-        >>> output = ops.tensor_scatter_mul(input_x, indices, updates)
+        >>> input_x = mindspore.tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 0], [1, 0]], mindspore.int32)
+        >>> updates = mindspore.tensor([1.0, 2.0], mindspore.float32)
+        >>> # Demonstrate the approximate operation process of this operator:
+        >>> # 1, indices[0] = [0, 0], indices[1] = [1, 0]
+        >>> # 2, And input_x[0, 0] = -0.1, input_x[1, 0] = 0.4
+        >>> # 3, So input_x[indices] = [-0.1, 0.4]
+        >>> output = mindspore.ops.tensor_scatter_mul(input_x, indices, updates)
+        >>> # 4, Perform the mul operation for the first time:
+        >>> #      first_input_x = Mul(input_x[0][0], updates[0]) = [[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]
+        >>> # 5, Perform the mul operation for the second time:
+        >>> #      second_input_x = Mul(input_x[1][0], updates[1]) = [[-0.1, 0.3, 3.6], [0.8, 0.5, -3.2]]
         >>> print(output)
-        [[-0.22  0.3   3.6  ]
-         [ 0.4   0.5   -3.2 ]]
+        [[-0.1  0.3  3.6]
+         [ 0.8  0.5 -3.2]]
     """
     return tensor_scatter_mul_(input_x, indices, updates)
 
@@ -5350,51 +5328,42 @@ def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
     and set the other elements to zeros.
 
     Args:
-        input (Tensor): A Tensor with shape :math:`(x_1, x_2, ..., x_R)`. The rank must be at least 2.
-          Supporting all number types including bool.
-        diagonal (int, optional): An optional attribute indicates the diagonal to consider, default: 0,
-            indicating the main diagonal.
+        input (Tensor): A Tensor. Its rank must be at least 2.
+        diagonal (int, optional): An optional attribute indicates the diagonal, default 0.
 
     Returns:
-        Tensor, the same shape and data type as the `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `diagonal` is not an int.
-        TypeError: If the type of `input` is neither number nor bool.
-        ValueError: If the rank of `input` is less than 2.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        >>> import mindspore
+        >>> x = mindspore.tensor([[ 1,  2,  3,  4],
         ...                      [ 5,  6,  7,  8],
         ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> result = ops.tril(x)
+        ...                      [14, 15, 16, 17]])
+        >>> result = mindspore.ops.tril(x)
         >>> print(result)
         [[ 1  0  0  0]
          [ 5  6  0  0]
          [10 11 12  0]
          [14 15 16 17]]
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        >>> x = mindspore.tensor([[ 1,  2,  3,  4],
         ...                      [ 5,  6,  7,  8],
         ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> result = ops.tril(x, diagonal=1)
+        ...                      [14, 15, 16, 17]])
+        >>> result = mindspore.ops.tril(x, diagonal=1)
         >>> print(result)
         [[ 1  2  0  0]
          [ 5  6  7  0]
          [10 11 12 13]
          [14 15 16 17]]
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
+        >>> x = mindspore.tensor([[ 1,  2,  3,  4],
         ...                      [ 5,  6,  7,  8],
         ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> result = ops.tril(x, diagonal=-1)
+        ...                      [14, 15, 16, 17]])
+        >>> result = mindspore.ops.tril(x, diagonal=-1)
         >>> print(result)
         [[ 0  0  0  0]
          [ 5  0  0  0]
@@ -5595,7 +5564,7 @@ def tensor_split(input, indices_or_sections, axis=0):
     Splits a tensor into multiple sub-tensors along the given axis.
 
     Args:
-        input (Tensor): A Tensor to be divided.
+        input (Tensor): A tensor to be divided.
         indices_or_sections (Union[int, tuple(int), list(int)]):
 
             - If `indices_or_sections` is an integer n, input tensor will be split into n sections.
@@ -5610,26 +5579,18 @@ def tensor_split(input, indices_or_sections, axis=0):
               and :math:`axis=0` , the input tensor will be split into sections :math:`input[:1]` ,
               :math:`input[1:4]` , and :math:`input[4:]` .
 
-        axis (int, optional): The axis along which to split. Default: ``0`` .
+        axis (int, optional): The axis along which to split. Default ``0`` .
 
     Returns:
         A tuple of sub-tensors.
-
-    Raises:
-        TypeError: If argument `input` is not Tensor.
-        TypeError: If argument `axis` is not int.
-        ValueError: If argument `axis` is out of range of :math:`[-input.ndim, input.ndim)` .
-        TypeError: If each element in 'indices_or_sections' is not integer.
-        TypeError: If argument `indices_or_sections` is not int, tuple(int) or list(int).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = np.arange(9).astype("float32")
-        >>> output = ops.tensor_split(Tensor(input_x), 3)
+        >>> import mindspore
+        >>> input_x = mindspore.ops.arange(9).astype("float32")
+        >>> output = mindspore.ops.tensor_split(input_x, 3)
         >>> print(output)
         (Tensor(shape=[3], dtype=Float32, value= [ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00]),
         Tensor(shape=[3], dtype=Float32, value= [ 3.00000000e+00,  4.00000000e+00,  5.00000000e+00]),

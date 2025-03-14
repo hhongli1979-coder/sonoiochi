@@ -3,9 +3,7 @@
 
 .. py:function:: mindspore.ops.tensor_scatter_max(input_x, indices, updates)
 
-    根据指定的更新值 `updates` 和输入索引 `indices` ，使用最大值运算更新 `input_x`，返回一个新的tensor。
-
-    输入索引的最后一个轴是每个索引向量的深度。对于每个索引向量， `updates` 中必须有相应的值。 `updates` 的shape应该等于 `input_x[indices]` 的shape。
+    根据指定的更新值和输入索引，使用最大值运算更新输入tensor，返回一个新的tensor。
 
     .. math::
         output\left [indices  \right ] = \max(input\_x, update)
@@ -19,13 +17,12 @@
 
     参数：
         - **input_x** (Tensor) - 输入tensor。 `input_x` 的维度必须不小于indices.shape[-1]。
-        - **indices** (Tensor) - 输入tensor的索引，数据类型为int32或int64。其rank必须至少为2。
+        - **indices** (Tensor) - 输入tensor的索引，其rank必须至少为2。
         - **updates** (Tensor) - 指定与 `input_x` 取最大值操作的tensor，其数据类型与 `input_x` 相同。并且其shape应等于 :math:`indices.shape[:-1] + input\_x.shape[indices.shape[-1]:]` 。
 
     返回：
-        Tensor，shape和数据类型与输入 `input_x` 相同。
+        Tensor
 
     异常：
-        - **TypeError** - `indices` 的数据类型不为int32或int64。
         - **ValueError** - `input_x` 的rank小于 `indices.shape` 的最后一维。
         - **RuntimeError** - 在CPU平台中，`indices` 中的值超出了 `input_x` 的索引范围。
