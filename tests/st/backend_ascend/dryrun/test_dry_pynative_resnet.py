@@ -17,12 +17,14 @@ import re
 import shutil
 from tests.mark_utils import arg_mark
 
+
 def check_has_vmm_log(log_file_path):
     with open(log_file_path, 'r') as file:
         for line in file:
             if 'VMM is enabled' in line:
                 return
     assert False, "No VMM log found in log file: " + log_file_path
+
 
 def check_log_for_error(log_file_path):
     with open(log_file_path, 'r') as file:
@@ -53,7 +55,7 @@ def check_file_exists_and_not_empty(file_path):
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='allcards',
           essential_mark='essential')
 def test_dry_pynative_resnet50_ascend_8p():
@@ -86,6 +88,73 @@ def test_dry_pynative_resnet50_ascend_8p():
     check_log_for_error("real_run/worker_0.log")
     check_log_for_error("dry_run/worker_0.log")
     check_has_vmm_log("real_run/worker_0.log")
+
+    _ = get_used_max_memory("real_run/worker_0.log")
+    _ = get_used_max_memory("real_run/worker_1.log")
+    _ = get_used_max_memory("real_run/worker_2.log")
+    _ = get_used_max_memory("real_run/worker_3.log")
+    _ = get_used_max_memory("real_run/worker_4.log")
+    _ = get_used_max_memory("real_run/worker_5.log")
+    _ = get_used_max_memory("real_run/worker_6.log")
+    _ = get_used_max_memory("real_run/worker_7.log")
+
+    dry_run_memory = get_used_max_memory("dry_run/worker_0.log")
+    real_run_memory = get_used_max_memory("real_run/worker_0.log")
+    check_file_exists_and_not_empty("dry_run/rank_0/tracker_graph.ir")
+    check_file_exists_and_not_empty("real_run/rank_0/tracker_graph.ir")
+    print("dry_run_memory: ", dry_run_memory)
+    print("real_run_memory: ", real_run_memory)
+    assert dry_run_memory == real_run_memory
+    if os.path.exists("real_run"):
+        shutil.rmtree("real_run")
+    if os.path.exists("dry_run"):
+        shutil.rmtree("dry_run")
+
+
+@arg_mark(plat_marks=['platform_ascend910b'],
+          level_mark='level1',
+          card_mark='allcards',
+          essential_mark='essential')
+def test_dry_pynative_resnet50_ascend_8p_case2():
+    """
+    Feature: PyNative ResNet50 8P
+    Description: test PyNative ResNet50 8p with mpirun
+    Expectation: success, return_code==0
+    """
+    if os.path.exists("real_run"):
+        shutil.rmtree("real_run")
+    if os.path.exists("dry_run"):
+        shutil.rmtree("dry_run")
+    # real run
+    os.system("GLOG_v=1 MS_ALLOC_CONF=\"acl_allocator:False,memory_tracker:True\" " \
+              "msrun --worker_num=8 --local_worker_num=8 " \
+              "--master_addr=127.0.0.1  --master_port=10968 --join=True " \
+              "python case2.py >stdout.log 2>&1")
+    os.system("mkdir real_run")
+    os.system("mv rank* real_run")
+    os.system("mv *.log real_run")
+    # dryrun
+    os.system("GLOG_v=1 MS_ALLOC_CONF=\"acl_allocator:False,memory_tracker:True\"  MS_SIMULATION_LEVEL=1 " \
+              "msrun --worker_num=8 --local_worker_num=8 --sim_level=1 " \
+              "--master_addr=127.0.0.1  --master_port=10968 --join=True " \
+              "python case2.py >stdout.log 2>&1")
+    os.system("mkdir dry_run")
+    os.system("mv rank* dry_run")
+    os.system("mv *.log dry_run")
+    # compare
+    check_log_for_error("real_run/worker_0.log")
+    check_log_for_error("dry_run/worker_0.log")
+    check_has_vmm_log("real_run/worker_0.log")
+
+    _ = get_used_max_memory("real_run/worker_0.log")
+    _ = get_used_max_memory("real_run/worker_1.log")
+    _ = get_used_max_memory("real_run/worker_2.log")
+    _ = get_used_max_memory("real_run/worker_3.log")
+    _ = get_used_max_memory("real_run/worker_4.log")
+    _ = get_used_max_memory("real_run/worker_5.log")
+    _ = get_used_max_memory("real_run/worker_6.log")
+    _ = get_used_max_memory("real_run/worker_7.log")
+
     dry_run_memory = get_used_max_memory("dry_run/worker_0.log")
     real_run_memory = get_used_max_memory("real_run/worker_0.log")
     check_file_exists_and_not_empty("dry_run/rank_0/tracker_graph.ir")

@@ -44,14 +44,16 @@ void HcclWatchDogManager::DestroyHandlerByName(const std::string &name) {
     // cppcheck-suppress useStlAlgorithm
     if (handle != nullptr && handle->group_name() == name) {
       MS_LOG(INFO) << "Destroy watch dog thread by group name: " << name;
-      while (!handle->can_stop(true)) {
-        MS_LOG(DEBUG) << "Wait watch dog thread exit before destroy hcom.";
-      }
       handle->Terminate();
+      while (!handle->exit()) {
+        MS_LOG(DEBUG) << "Wait check finish, group name:" << name;
+      }
       break;
     }
   }
 }
+
+HcclWatchDogManager::~HcclWatchDogManager() { handles_.clear(); }
 
 HcclWatchDogHandler::~HcclWatchDogHandler() {
   MS_LOG(DEBUG) << "HcclWatchDogHandler destructor start";
@@ -86,7 +88,6 @@ void HcclWatchDogHandler::SetException(std::string *error_info, bool *disable) {
                 << ", rank id: " << rank_id_;
   std::unique_lock<std::mutex> lock(mutex_);
   {
-    can_stop_.store(false, std::memory_order_acq_rel);
     auto ret = hccl::HcclAdapter::GetInstance().HcclWatchdogThread(hcom_, error_info, disable);
     if (!ret) {
       std::ostringstream param_oss;
@@ -95,14 +96,7 @@ void HcclWatchDogHandler::SetException(std::string *error_info, bool *disable) {
       auto exception_ptr = std::make_exception_ptr(std::runtime_error(param_oss.str()));
       exception_ = exception_ptr;
     }
-    // could stop watchdog after check.
-    can_stop_.store(true, std::memory_order_acq_rel);
   }
-}
-
-bool HcclWatchDogHandler::can_stop(bool stop) {
-  stop_request_.store(stop, std::memory_order_acq_rel);
-  return can_stop_;
 }
 
 void HcclWatchDogHandler::DestroyHcclComm() {
@@ -129,11 +123,6 @@ void HcclWatchDogHandler::DoProcess() {
   std::string error_info;
   while (!terminate_.load()) {
     MS_LOG(DEBUG) << "Start check watch dog thread in every " << kQueryFrequency << "ms .";
-    if (stop_request_.load()) {
-      MS_LOG(WARNING) << "Get stop request, stop watchdog check for: " << group_name_ << ", rank id: " << rank_id_;
-      can_stop_.store(true, std::memory_order_acq_rel);
-      break;
-    }
     std::this_thread::sleep_for(std::chrono::milliseconds(kQueryFrequency));
     error_info.clear();
     bool disable = false;
@@ -151,6 +140,7 @@ void HcclWatchDogHandler::DoProcess() {
       Terminate();
     }
   }
+  exit_.store(true, std::memory_order_acq_rel);
 }
 
 void HcclWatchDogHandler::WatchDogProcess() {
