@@ -65,7 +65,7 @@ void AdvStepFlashAscendC(BaseTensorPtr sampledTokenIds, BaseTensorPtr blockTable
   PyBoostUtils::PrepareOpInputs(device_context, stream_id, sampledTokenIds, blockTables, seqLens, inputTokens,
                                 inputPositions, slotMapping);
   //   PyBoostUtils::PrepareOpOutputs(device_context, stream_id, outputs);
-  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([=]() {
+  PyBoostUtils::DispatchRun(std::make_shared<mindspore::runtime::PyBoostDeviceTask>([=]() {
     PyBoostUtils::MallocOpInputs(device_context, sampledTokenIds, blockTables, seqLens, inputTokens, inputPositions,
                                  slotMapping);
     //   PyBoostUtils::MallocOpOutputs(device_context, outputs);

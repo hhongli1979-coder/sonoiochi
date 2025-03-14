@@ -34,9 +34,9 @@ class KernelAdvStepFlash {
                               GM_ADDR inputPositions, GM_ADDR seqLensOut, GM_ADDR slotMapping, int32_t num_seqs,
                               int32_t block_size, int32_t block_tables_stride) {
     ASSERT(GetBlockNum() != 0 && "Block dim can not be zero!");
-    this->blockSize = num_seqs;
-    this->blockTablesStride = block_size;
-    this->tensorLength = block_tables_stride;
+    this->blockSize = block_size;
+    this->blockTablesStride = block_tables_stride;
+    this->tensorLength = num_seqs;
 
     this->blockSizeFp = static_cast<float>(this->blockSize);
 
