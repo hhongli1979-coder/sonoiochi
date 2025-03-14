@@ -3,7 +3,7 @@ mindspore.ops.nanmean
 
 .. py:function:: mindspore.ops.nanmean(input, axis=None, keepdims=False, *, dtype=None)
 
-    忽略NaN值，按指定轴计算输入tensor的平均值。如果指定轴中的所有元素都是NaN，则结果将是NaN。
+    忽略NaN值，按指定轴计算输入tensor的平均值。
 
     参数：
         - **input** (Tensor) - 输入tensor。

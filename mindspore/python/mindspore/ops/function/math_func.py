@@ -3976,7 +3976,6 @@ def median(input, axis=-1, keepdims=False):
 def nanmedian(input, axis=-1, keepdims=False):
     r"""
     Computes the median and indices of `input` in specified dimension, ignoring NaN.
-    If all elements in the specified dimensions are NaN, the result will be NaN.
 
     .. warning::
         `indices` does not necessarily contain the first occurrence of each median value found in the `input`,
@@ -4015,7 +4014,6 @@ def nanmedian(input, axis=-1, keepdims=False):
 def nanmean(input, axis=None, keepdims=False, *, dtype=None):
     r"""
     Computes the mean of `input` in specified dimension, ignoring NaN.
-    If all elements in the specified dimensions are NaN, the result will be NaN.
 
     Args:
         input (Tensor): The input tensor.
