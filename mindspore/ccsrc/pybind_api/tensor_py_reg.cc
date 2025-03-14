@@ -1235,6 +1235,15 @@ static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObjec
   HANDLE_MS_EXCEPTION_END
 }
 
+static PyObject *TensorPython_GetStorageSize(PyObject *self, PyObject *args, PyObject *kwargs) {
+  HANDLE_MS_EXCEPTION
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  auto tensorTmp = tensor->value.GetBaseTensor();
+  py::object result = TensorPybind::StorageSize(tensorTmp);
+  return result.release().ptr();
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyObject *TensorPython_NeedContiguous(PyObject *self, PyObject *args, PyObject *kwargs) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
@@ -1575,6 +1584,7 @@ static PyMethodDef Tensor_methods[] = {
   {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS, "get Data ptr."},
   {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
   {"_load", (PyCFunction)TensorPython_SetLoad, METH_VARARGS, "SetLoad."},
+  {"_storage_size", (PyCFunction)TensorPython_GetStorageSize, METH_NOARGS, "get stoarage size."},
   {NULL, NULL, 0, NULL}};
 
 static void TensorPy_pydealloc(PyObject *obj) {
