@@ -32,6 +32,7 @@ mindspore.Tensor
     mindspore.Tensor.abs
     mindspore.Tensor.absolute
     mindspore.Tensor.acos
+    mindspore.Tensor.acos_
     mindspore.Tensor.acosh
     mindspore.Tensor.add_
     mindspore.Tensor.add

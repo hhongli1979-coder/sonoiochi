@@ -310,6 +310,7 @@ ArgMinExt: 'aclnnArgMin'
 
 # 151
 AcosExt: 'aclnnAcos'
+InplaceAcos: 'aclnnInplaceAcos'
 # 152
 AcoshExt: 'aclnnAcosh'
 AdaptiveAvgPool3DGradExt: 'aclnnAdaptiveAvgPool3dBackward'
