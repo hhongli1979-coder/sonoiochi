@@ -175,7 +175,7 @@ abstract::BaseShapePtr TransposeBatchMatmulTransposeFuncImpl::InferShape(
   const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(input_args.size()), kEqual, kTBMMTInputNum,
                                            primitive->name());
-  auto prim_name = primitive->name();
+  const auto &prim_name = primitive->name();
   auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kTBMMTInputX1]->GetShape());
   if (x_shape_map.empty()) {
     MS_LOG(EXCEPTION) << "For '" << prim_name
