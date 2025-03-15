@@ -1404,27 +1404,14 @@ def unique(input):
     Returns the unique elements of input tensor and also return a tensor containing the index of each value of input
     tensor corresponding to the output unique tensor.
 
-    The output contains Tensor `y` and Tensor `idx`, the format is probably similar to (`y`, `idx`).
-    The shape of Tensor `y` and Tensor `idx` is different in most cases, because Tensor `y` will be deduplicated,
-    and the shape of Tensor `idx` is consistent with the input.
-
-    To get the same shape between `idx` and `y`, please ref to :class:`mindspore.ops.UniqueWithPad` operator.
-
     Args:
         input (Tensor): The input tensor.
-            The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
 
     Returns:
-        Tuple, containing Tensor objects (`y`, `idx`), `y` is a tensor with the
-        same type as `input`, and contains the unique elements in `input`.
-        `idx` is a tensor containing indices of elements in
-        the input corresponding to the output tensor, have the same shape with `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
+         Tuple(unique_tensor, indices) of 2 tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1530,13 +1517,7 @@ def unique_ext(input, sorted=True, return_inverse=False, return_counts=False, di
 
 def unique_with_pad(x, pad_num):
     """
-    Returns unique elements and relative indexes in 1-D tensor, filled with padding num.
-
-    The basic function is the same as the Unique operator, but the UniqueWithPad operator adds a Pad function.
-    The returned tuple(`y`, `idx`) after the input Tensor `x` is processed by the unique operator,
-    in which the shapes of `y` and `idx` are mostly not equal. Therefore, in order to solve the above situation,
-    the UniqueWithPad operator will fill the `y` Tensor with the `pad_num` specified by the user
-    to make it have the same shape as the Tensor `idx`.
+    Return unique elements and relative indexes in 1-D tensor, filled with padding num.
 
     .. warning::
         :func:`mindspore.ops.unique_with_pad` is deprecated from version 2.4 and will be removed in a future version.
@@ -1548,10 +1529,10 @@ def unique_with_pad(x, pad_num):
         pad_num (int): Pad num. The data type is an int.
 
     Returns:
-        tuple(Tensor), tuple of 2 tensors, `y` and `idx`.
+        Tuple(unique_tensor, indices) of 2 tensors.
 
-        - y (Tensor) - The unique elements filled with pad_num, the shape and data type same as `x`.
-        - idx (Tensor) - The index of each value of `x` in the unique output `y`, the shape and data type same as `x`.
+        - `unique_tensor` is the unique elements filled with pad_num.
+        - `indices` is indices of each value of `x` in the unique_tensor.
 
     Raises:
         TypeError: If dtype of `x` is neither int32 nor int64.
@@ -1582,31 +1563,24 @@ def unique_with_pad(x, pad_num):
 
 def unique_consecutive(input, return_inverse=False, return_counts=False, dim=None):
     """
-    Returns the elements that are unique in each consecutive group of equivalent elements in the input tensor.
+    Return the elements that are unique in each consecutive group of equivalent elements in the input tensor.
 
     Args:
         input (Tensor): The input tensor.
-        return_inverse (bool, optional): Whether to return the index of where the element in the original input
-            maps to the position in the output. Default: ``False`` .
-        return_counts (bool, optional): Whether to return the counts of each unique element. Default: ``False`` .
+        return_inverse (bool, optional): Whether to return the indices of the input tensor elements in the output.
+        Default ``False`` .
+        return_counts (bool, optional): Whether to return the counts of each unique element. Default ``False`` .
         dim (int, optional): The dimension to apply unique. If ``None`` , the unique of the flattened input is
-            returned. If specified, it must be int32 or int64. Default: ``None`` .
+            returned. Default ``None`` .
 
     Returns:
-        A tensor or a tuple of tensors containing tensor objects (`output`, `idx`, `counts`). `output` has the
-        same type as `input` and is used to represent the output list of unique scalar elements. If `return_inverse` is
-        True, there will be an additional returned tensor, `idx`, which has the same shape as `input` and represents
-        the index of where the element in the original input maps to the position in the output. If `return_counts`
-        is True, there will be an additional returned tensor, `counts`, which represents the number of occurrences
-        for each unique value or tensor.
+        A tensor or tuple(output, idx, counts) of tensors.
 
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not supported.
-        TypeError: If `return_inverse` is not a bool.
-        TypeError: If `return_counts` is not a bool.
-        TypeError: If `dim` is not an int.
-        ValueError: If `dim` is not in the range of :math:`[-ndim, ndim-1]`.
+          - `output` is used to represent the output list of unique scalar elements.
+          - If `return_inverse` is True, there will be an additional returned tensor `idx` represents the index of
+            where the element in the original input maps to the position in the output.
+          - If `return_counts` is True, there will be an additional returned tensor `counts` which represents the number
+            of occurrences for each unique value or tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2121,23 +2095,14 @@ def unstack(input_x, axis=0):
 
 def unbind(input, dim=0):
     r"""
-    Removes a tensor dimension in specified axis.
-
-    Unstacks a tensor of rank `R` along axis dimension, and output tensors will have rank `(R-1)`.
-
-    Given a tensor of shape :math:`(n_1, n_2, ..., n_R)` and a specified `dim`,
-    shape of the output tensors is :math:`(n_1, n_2, ..., n_{dim}, n_{dim+2}, ..., n_R)`.
+    Split the input tensor into multiple sub-tensors along the specified dimensions.
 
     Args:
-        input (Tensor): The shape is :math:`(n_1, n_2, ..., n_R)`.
-            A tensor to be unstacked and the rank of the tensor must be greater than 0.
-        dim (int): Dimension along which to unpack. Negative values wrap around. The range is [-R, R). Default: ``0`` .
+        input (Tensor): The input tensor. Rank of the tensor must be greater than 0.
+        dim (int): Dimension along which to unbind. The range is [-R, R). Default ``0`` .
 
     Returns:
-        A tuple of tensors, the shape of each objects is the same.
-
-    Raises:
-        ValueError: If axis is out of the range [-R, R).
+        A tuple of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3562,7 +3527,8 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
 
     Args:
         input_x (Tensor): The target tensor. The rank must be at least 1.
-        indices (Tensor): The index of `input_x` to do scatter operation. Same rank as  `input_x`. And accepted range is [-s, s) where s is the size along axis.
+        indices (Tensor): The index of `input_x` to do scatter operation. Same rank as  `input_x`. And accepted range
+        is [-s, s) where s is the size along axis.
         updates (Tensor): The tensor doing the scatter operation with `input_x`.
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input_x). Default ``0``.
         reduction (str): Which reduction operation to scatter, supports ``"none"`` , ``"add"`` . Default: ``"none"``.
@@ -4464,7 +4430,7 @@ def affine_grid(theta, size, align_corners=False):
 
 def unsorted_segment_min(x, segment_ids, num_segments):
     r"""
-    Computes the minimum of a tensor along segments.
+    Compute the minimum of a tensor along segments.
 
     The following figure shows the calculation process of unsorted_segment_min:
 
@@ -4478,20 +4444,16 @@ def unsorted_segment_min(x, segment_ids, num_segments):
 
     Note:
         - If the segment_id i is absent in the segment_ids, then output[i] will be filled with
-          the maximum value of the x's type.
+          the minimum value of the x's type.
         - The `segment_ids` must be non-negative tensor.
 
     Args:
-        x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`. With float16, float32 or int32 data type.
-        segment_ids (Tensor): TThe label indicates the segment to which each element belongs.
-            Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
-        num_segments (Union[int, Tensor], optional): Set :math:`z` as num_segments, it can be an int or 0-D Tensor.
+        x (Tensor): The input tensor.
+        segment_ids (Tensor): The label indicates the segment to which each element belongs.
+        num_segments (Union[int, Tensor], optional): num of segments.
 
     Returns:
-        Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
-
-    Raises:
-        TypeError: If `num_segments` is not an int.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4513,7 +4475,7 @@ def unsorted_segment_min(x, segment_ids, num_segments):
 
 def unsorted_segment_max(x, segment_ids, num_segments):
     r"""
-    Computes the maximum along segments of a tensor.
+    Compute the maximum along segments of a tensor.
 
     The following figure shows the calculation process of unsorted_segment_max:
 
@@ -4531,16 +4493,12 @@ def unsorted_segment_max(x, segment_ids, num_segments):
         - The `segment_ids` must be non-negative tensor.
 
     Args:
-        x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`. With float16, float32 or int32 data type.
-        segment_ids (Tensor): TThe label indicates the segment to which each element belongs.
-            Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
-        num_segments (Union[int, Tensor], optional): Set :math:`z` as num_segments, it can be an int or 0-D Tensor.
+        x (Tensor): The input tensor.
+        segment_ids (Tensor): The label indicates the segment to which each element belongs.
+        num_segments (Union[int, Tensor], optional): num of segments.
 
     Returns:
-        Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
-
-    Raises:
-        TypeError: If `num_segments` is not an int.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4562,7 +4520,7 @@ def unsorted_segment_max(x, segment_ids, num_segments):
 
 def unsorted_segment_prod(x, segment_ids, num_segments):
     r"""
-    Computes the product of a tensor along segments.
+    Compute the product of a tensor along segments.
 
     The following figure shows the calculation process of unsorted_segment_prod:
 
@@ -4573,16 +4531,12 @@ def unsorted_segment_prod(x, segment_ids, num_segments):
         - The `segment_ids` must be non-negative tensor.
 
     Args:
-        x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`. With float16, float32 or int32 data type.
-        segment_ids (Tensor): TThe label indicates the segment to which each element belongs.
-            Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R. The data type must be int32.
-        num_segments (Union[int, Tensor], optional): Set :math:`z` as num_segments, it can be an int or 0-D Tensor.
+        x (Tensor): The input tensor.
+        segment_ids (Tensor): The label indicates the segment to which each element belongs.
+        num_segments (Union[int, Tensor], optional): num of segments.
 
     Returns:
-        Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
-
-    Raises:
-        TypeError: If `num_segments` is not an int.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6292,7 +6246,7 @@ def _check_unfold_params(param, param_name, param_size):
 
 def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     r"""
-    Extracts sliding local blocks from a batched input tensor.
+    Extract sliding local blocks from a batched input tensor.
 
     Consider a batched input tensor of shape :math:`(N, C, *)`,
     where :math:`N` is the batch dimension, :math:`C` is the channel dimension,
@@ -6320,27 +6274,27 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     how the sliding blocks are retrieved.
 
     .. warning::
-        - The output is a 3-dimensional Tensor whose shape is
+        - The output is a 3-dimensional tensor whose shape is
           :math:`(N, C \times \prod(\text{kernel_size}), L)` .
         - This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): 4-D Tensor, supported dtypes: float16, float32, float64, complex64 and complex128.
+        input (Tensor): 4-D tensor, supported dtypes: float16, float32, float64, complex64 and complex128.
         kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
             for height and width. If type is int, it means that height equal with width. Must be specified.
         dilation (Union[int, tuple[int], list[int]], optional): The dilation of the window, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
+            for height and width. If type is int, it means that height equal with width. Default ``1`` .
         padding (Union[int, tuple[int], list[int]], optional): The pad of the window, that must be
-            a tuple/list of one or two `int` for height and width. Default: ``0`` .
+            a tuple/list of one or two `int` for height and width. Default ``0`` .
 
             - If one int, pad_height = pad_width.
             - If two int, pad_height = padding[0], pad_width = padding[1].
 
         stride (Union[int, tuple[int], list[int]], optional): The stride of the window, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
+            for height and width. If type is int, it means that height equal with width. Default ``1`` .
 
     Returns:
-        A Tensor, with same type as `input` . And its shape is as described above.
+        Tensor, with same type as `input` . And its shape is as described above.
 
     Raises:
         TypeError: If any data type of `kernel_size`, `stride`, `dilation`, `padding` is not int, tuple or list.
