@@ -2021,13 +2021,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     if (IsNpuAsdEnable()) {
       (void)actions.emplace_back(std::make_pair(kSilentCheckV2, SilentCheckAction));
     }
-    if (ps::PSContext::instance()->is_worker()) {
-      if (distributed::cluster::ClusterContext::instance()->initialized()) {
-        MS_LOG(INFO) << "This worker is initialized. No need to add worker action.";
-      } else {
-        std::string server_mode = ps::PSContext::instance()->server_mode();
-      }
-    }
 #endif
 
     // Mind Compiler finish.

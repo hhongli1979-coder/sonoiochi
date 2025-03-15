@@ -40,11 +40,13 @@
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/device/multi_stream_controller.h"
+#include "runtime/device/pre_launch_comm.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
 #include "utils/llm_manager.h"
+#include "utils/ms_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -57,6 +59,7 @@
 
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/debug/common.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace compile {
@@ -555,10 +558,21 @@ bool MindRTBackendBase::DumpBackendInfo() {
   }
 
   auto cache_path = context.GetBackendGraphCachePath(func_graph);
-  auto json_path = cache_path + kControlNodeJsonSuffix;
-  MS_LOG(DEBUG) << "Json path:" << json_path;
-
-  nlohmann::json json_stream;
+  auto backinfo_json_path = cache_path + kControlNodeJsonSuffix;
+  MS_LOG(DEBUG) << "Json path:" << backinfo_json_path;
+  std::ifstream backinfo_json_stream(backinfo_json_path);
+  nlohmann::json backinfo_json;
+  if (!backinfo_json_stream.good()) {
+    MS_LOG(INFO) << "Backinfo json: " << backinfo_json_path << " does not exist. So make new Backinfo json file.";
+  } else {
+    if (!backinfo_json_stream.is_open()) {
+      MS_LOG(ERROR) << "Load backinfo json file: " << backinfo_json_path << " error, backend graph cache missed.";
+      return false;
+    }
+    backinfo_json_stream >> backinfo_json;
+    MS_LOG(INFO) << "Load backinfo json file: " << backinfo_json_path << " succeed.";
+    backinfo_json_stream.close();
+  }
   nlohmann::json new_data_json;
   std::vector<nlohmann::json> kernel_graph_to_device_context_json;
 
@@ -575,6 +589,8 @@ bool MindRTBackendBase::DumpBackendInfo() {
     kernel_graph_json[kKernelGraphToDeviceName] = device_name;
     kernel_graph_to_device_context_json.push_back(kernel_graph_json);
   }
+  backinfo_json[kKernelGraphNum] = kernel_graph_to_device_context_json.size();
+  MS_LOG(DEBUG) << "Dump root graph number for compile cache, number:" << kernel_graph_to_device_context_json.size();
 
   // Collect all funcgraph valuenode.
   std::map<FuncGraphPtr, AnfNodePtr> func_graph_to_value_node;
@@ -628,9 +644,10 @@ bool MindRTBackendBase::DumpBackendInfo() {
   new_data_json[kDeviceName] = device_name_;
   new_data_json[kDeviceId] = device_id_;
   new_data_json[kMsExcutionMode] = ms_execution_mode_;
-  json_stream[kControlNodeCache] = new_data_json;
+  backinfo_json[kControlNodeCache] = new_data_json;
   context.Clear();
-  return Common::SaveStringToFile(json_path, json_stream.dump());
+  MS_LOG(DEBUG) << "Dump backinfo json to " << backinfo_json_path << ".";
+  return Common::SaveStringToFile(backinfo_json_path, backinfo_json.dump());
 }
 
 bool MindRTBackendBase::LoadBackendInfo() {
@@ -827,6 +844,9 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   auto run_mode = device_context->GetRunMode(func_graph);
 
   auto root_graph = WrapPrimitives(func_graph);
+  PROF_START(WaitAllCommInitDone);
+  (void)distributed::collective::CollectiveManager::instance()->WaitAllCommInitDone();
+  PROF_END(WaitAllCommInitDone);
   MS_EXCEPTION_IF_NULL(root_graph);
   bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
   if (!pynative_with_jit_call_graph) {
@@ -1580,6 +1600,13 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   // Run actor DAG.
   const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(actor_info);
   MS_EXCEPTION_IF_NULL(actor_set);
+  static auto disable_pre_build_comm = common::IsDisableRuntimeConfig(common::kRuntimePreBuildCommKernel);
+  if (!disable_pre_build_comm && !has_pre_build_comm_) {
+    PROF_START(PreLaunchCommKernel);
+    has_pre_build_comm_ = true;
+    runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
+    PROF_END(PreLaunchCommKernel);
+  }
   runtime::GraphScheduler::GetInstance().Run(actor_set, input_tensors, args);
 
   {
