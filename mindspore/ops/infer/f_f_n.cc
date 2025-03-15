@@ -109,11 +109,11 @@ class FFNInfer : public abstract::OpInferBase {
     auto w2_shape = input_args[kInputIndexW2]->GetShape();
     auto real_w2_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(w2_shape)[kShape];
     auto input_type = input_args[kInputIndexW1]->GetType()->cast<TensorTypePtr>()->element();
-    if (input_type->type_id() == TypeId::kNumberTypeInt4) {
-      const size_t kNum2 = 2;
-      real_w1_shape[real_w1_shape.size() - 1] *= kNum2;
-      real_w2_shape[real_w2_shape.size() - 1] *= kNum2;
-    }
+    // if (input_type->type_id() == TypeId::kNumberTypeInt4) {
+    //   const size_t kNum2 = 2;
+    //   real_w1_shape[real_w1_shape.size() - 1] *= kNum2;
+    //   real_w2_shape[real_w2_shape.size() - 1] *= kNum2;
+    // }
     constexpr int64_t x_mini_rank_size = 2;
     (void)CheckAndConvertUtils::CheckInteger("x shape rank", SizeToLong(real_shape.size()), kGreaterEqual,
                                              x_mini_rank_size, primitive->name());

@@ -89,9 +89,9 @@ BaseShapePtr WeightQuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &prim
 
   ShapeVector ret_shape;
   BatchMatMulMakeShape(&ret_shape, x_shp, weight_shp, transpose_x, transpose_weight, kMatSize);
-  if (input_type->type_id() == TypeId::kNumberTypeInt4 && !transpose_weight) {
-    ret_shape[ret_shape.size() - 1] *= kInt4ShapeMul;
-  }
+  // if (input_type->type_id() == TypeId::kNumberTypeInt4 && !transpose_weight) {
+  //   ret_shape[ret_shape.size() - 1] *= kInt4ShapeMul;
+  // }
   return std::make_shared<abstract::Shape>(ret_shape);
 }
 
@@ -154,9 +154,9 @@ void WeightQuantBatchMatmulFuncImpl::CheckBatchMatmulInputWhetherCanBeMul(const 
   ShapeVector weight_mat_shape(weight_shape.end() - SizeToLong(kMatSize), weight_shape.end());
   int64_t x_col = x_mat_shape[static_cast<size_t>(!transpose_x)];
   int64_t weight_row = weight_mat_shape[static_cast<size_t>(transpose_weight)];
-  if (type_id == TypeId::kNumberTypeInt4) {
-    weight_row = transpose_weight ? weight_row * 2 : weight_row;  // int4x2 = 2 * int4
-  }
+  // if (type_id == TypeId::kNumberTypeInt4) {
+  //   weight_row = transpose_weight ? weight_row * 2 : weight_row;  // int4x2 = 2 * int4
+  // }
   if (std::find(x_shape.begin(), x_shape.end(), -1) == x_shape.end() &&
       std::find(weight_shape.begin(), weight_shape.end(), -1) == weight_shape.end()) {
     if (x_col != weight_row) {
@@ -273,9 +273,9 @@ ShapeArray WeightQuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &primit
 
   ShapeVector ret_shape;
   BatchMatMulMakeShape(&ret_shape, x_shp, weight_shp, transpose_x, transpose_weight, kMatSize);
-  if (y_tensor->data_type() == TypeId::kNumberTypeInt4 && !transpose_weight) {
-    ret_shape[ret_shape.size() - 1] *= kInt4ShapeMul;
-  }
+  // if (y_tensor->data_type() == TypeId::kNumberTypeInt4 && !transpose_weight) {
+  //   ret_shape[ret_shape.size() - 1] *= kInt4ShapeMul;
+  // }
   return {ret_shape};
 }
 // REGISTER_SIMPLE_INFER(kNameWeightQuantBatchMatmul, WeightQuantBatchMatmulFuncImpl)

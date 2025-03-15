@@ -35,12 +35,12 @@ void WeightQuantBatchMatmulV2Ascend::GetWorkSpaceInfo(const std::vector<KernelTe
 
   weight_ = std::make_shared<KernelTensor>(*inputs[kIndex1]);
   KernelTensor *weight = weight_.get();
-  if (weight->dtype_id() == kNumberTypeInt4) {
-    ShapeVector weight_shape = weight->GetShapeVector();
-    int kInt4ShapeMul = 2;
-    weight_shape.back() *= kInt4ShapeMul;
-    weight->SetShapeVector(weight_shape);
-  }
+  // if (weight->dtype_id() == kNumberTypeInt4) {
+  //   ShapeVector weight_shape = weight->GetShapeVector();
+  //   int kInt4ShapeMul = 2;
+  //   weight_shape.back() *= kInt4ShapeMul;
+  //   weight->SetShapeVector(weight_shape);
+  // }
 
   input_x_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_x);
   input_weight_ = std::pair<KernelTensor *, bool>(weight, trans_weight);
@@ -58,12 +58,12 @@ bool WeightQuantBatchMatmulV2Ascend::Launch(const std::vector<KernelTensor *> &i
 
   weight_ = std::make_shared<KernelTensor>(*inputs[kIndex1]);
   KernelTensor *weight = weight_.get();
-  if (weight->dtype_id() == kNumberTypeInt4) {
-    ShapeVector weight_shape = weight->GetShapeVector();
-    int kInt4ShapeMul = 2;
-    weight_shape.back() *= kInt4ShapeMul;
-    weight->SetShapeVector(weight_shape);
-  }
+  // if (weight->dtype_id() == kNumberTypeInt4) {
+  //   ShapeVector weight_shape = weight->GetShapeVector();
+  //   int kInt4ShapeMul = 2;
+  //   weight_shape.back() *= kInt4ShapeMul;
+  //   weight->SetShapeVector(weight_shape);
+  // }
   input_weight_.first = weight;
 
   RunOp(stream_ptr, workspace, input_x_, input_weight_, inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
