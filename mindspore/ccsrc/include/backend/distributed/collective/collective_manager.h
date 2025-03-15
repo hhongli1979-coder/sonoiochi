@@ -210,11 +210,6 @@ class BACKEND_COMMON_EXPORT CollectiveManager {
   // exits unexpectedly is detected.
   std::atomic_bool need_reinit_;
 
-  // The device context on both host and device side. They are used to access the communication library on different
-  // devices.
-  DeviceContext *host_ctx_;
-  DeviceContext *device_ctx_;
-
   // Host communication library refers to the communication libaray for CPU, e.g., OpenMPI and MindSpore communication
   // framework.
   CollectiveCommunicationLib *host_comm_lib_instance_;
