@@ -2040,24 +2040,12 @@ def stack(tensors, axis=0):
 
     Examples:
         >>> import mindspore
-        >>> # case1: The data types and shapes of elements in `tensors` are the same.
         >>> input_x1 = mindspore.tensor([0, 1], mindspore.float32)
         >>> input_x2 = mindspore.tensor([2, 3], mindspore.float32)
         >>> output = mindspore.ops.stack((input_x1, input_x2), 0)
         >>> print(output)
         [[0. 1.]
          [2. 3.]]
-        >>> # case2: The data types of elements in `tensors` are not the same.
-        >>> input_x1 = mindspore.tensor([0, 1], mindspore.float64)
-        >>> input_x2 = mindspore.tensor([2, 3], mindspore.float32)
-        >>> output = mindspore.ops.stack((input_x1, input_x2), 0)
-        TypeError: All input must have the same data type!
-        input[1] data type = Tensor[Float32]infer_type0= Tensor[Float64]
-        >>> # case3: The shapes of elements in tensors are not the same.
-        >>> input_x1 = mindspore.tensor([0, 1, 2], mindspore.float32)
-        >>> input_x2 = mindspore.tensor([2, 3], mindspore.float32)
-        >>> output = mindspore.ops.stack((input_x1, input_x2), 0)
-        ValueError: All input shape must be the same! [const vector]{2} And [const vector]{3}
     """
     _stack = _get_cache_prim(P.Stack)(axis)
     return _stack(tensors)
@@ -5210,9 +5198,6 @@ def split(tensor, split_size_or_sections, axis=0):
         (Tensor(shape=[3], dtype=Float32, value=[0.00000000e+00, 1.00000000e+00, 2.00000000e+00]),
          Tensor(shape=[3], dtype=Float32, value=[3.00000000e+00, 4.00000000e+00, 5.00000000e+00]),
          Tensor(shape=[4], dtype=Float32, value=[6.00000000e+00, 7.00000000e+00, 8.00000000e+00, 9.00000000e+00]))
-        >>> # case3: The sum of `split_size_or_sections` is not equal to x.shape[axis].
-        >>> output = mindspore.ops.split(tensor=input_x, split_size_or_sections=[3, 3, 3])
-        ValueError: The sum of 'split_size_or_sections' should be equal to 10, but got 9.
     """
     if not isinstance(tensor, Tensor):
         raise TypeError(f'expect `tensor` is a Tensor, but got {type(tensor)}')
