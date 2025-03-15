@@ -116,8 +116,8 @@ void AscendResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  AscendHalManager::GetInstance().SetContextForce(device_id);
   if (initialized_) {
-    AscendHalManager::GetInstance().SetContextForce(device_id);
     return;
   }
 
