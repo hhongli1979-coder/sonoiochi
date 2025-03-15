@@ -40,7 +40,9 @@ class HcomSendKernel : public HcclKernel {
   bool get_shape_attr_flag_ = false;
   std::string server_url_;
   std::unique_ptr<mindspore::distributed::rpc::RPCClientBase> client_ = nullptr;
+
   int SendShapeForDynamic();
+  bool SendDynamicShapeByDevice();
 };
 
 MS_HCCL_REG_KERNEL(Send, HcomSendKernel);
