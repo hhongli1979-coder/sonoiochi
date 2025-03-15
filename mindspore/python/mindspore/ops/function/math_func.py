@@ -11731,8 +11731,6 @@ def sum(input, dim=None, keepdim=False, *, dtype=None):
          [54.]]]
         >>> print(out.ndim)
         3
-        >>> out = mindspore.ops.sum(input=x, dim=3, keepdim=True)
-        ValueError: For primitive[SumExt], the axis value must be in [-3,3), but got 3.
     """
     return sum_ext_op(input, dim, keepdim, dtype)
 

@@ -3095,8 +3095,7 @@ def sort(input_x, axis=-1, descending=False):
         If use float32, it may cause loss of accuracy.
 
     Returns:
-        - y1, a tensor whose values are the sorted values.
-        - y2, a tensor that consists of the indices of the elements in the original input tensor.
+        Tuple(sorted_tensor, indices) of 2 tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

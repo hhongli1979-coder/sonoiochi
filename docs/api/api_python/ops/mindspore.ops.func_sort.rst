@@ -14,5 +14,4 @@ mindspore.ops.sort
         目前能良好支持的数据类型有：float16、uint8、int8、int16、int32、int64。如果使用float32，可能产生精度误差。
 
     返回：
-        - **y1** (Tensor) - 排序后的值。
-        - **y2** (Tensor) - 排序后的元素在原输入tensor里对应的索引。
+        一个由tensor组成的tuple(sorted_tensor, indices)
