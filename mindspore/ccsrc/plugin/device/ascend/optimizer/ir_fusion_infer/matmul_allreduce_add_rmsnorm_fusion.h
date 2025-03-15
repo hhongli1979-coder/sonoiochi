@@ -30,6 +30,7 @@ class MatMulAllReduceAddRmsNormBaseFusion : public PatternProcessPass {
     x2_ = std::make_shared<Var>();
     residual_ = std::make_shared<Var>();
     gamma_ = std::make_shared<Var>();
+    precision_mode_ = std::make_shared<Var>();
     eps_ = std::make_shared<Var>();
   }
   ~MatMulAllReduceAddRmsNormBaseFusion() override = default;
@@ -39,6 +40,7 @@ class MatMulAllReduceAddRmsNormBaseFusion : public PatternProcessPass {
   VarPtr x2_;
   VarPtr residual_;
   VarPtr gamma_;
+  VarPtr precision_mode_;
   VarPtr eps_;
   const std::string kAttrNameGroup = "group";
   const std::string kAttrNameOp = "op";

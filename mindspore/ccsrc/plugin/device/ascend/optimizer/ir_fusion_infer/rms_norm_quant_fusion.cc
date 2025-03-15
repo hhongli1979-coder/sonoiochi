@@ -52,7 +52,7 @@ inline bool IsZero(const BaseRef &n) {
 
 const BaseRef RmsNormQuantFusion::DefinePattern() const {
   auto index0 = std::make_shared<CondVar>(IsConstant);
-  auto rms_norm = VectorRef({prim::kPrimRmsNorm, x1_, gamma_, eps_});
+  auto rms_norm = VectorRef({prim::kPrimRmsNorm, x1_, gamma_, eps_, precision_mode_});
 
   auto tuple_get_item_0 = VectorRef({prim::kPrimTupleGetItem, rms_norm, index0});
   auto add = VectorRef({prim::kPrimAdd, tuple_get_item_0, beta0_});

@@ -28,6 +28,7 @@ class RmsNormQuantFusion : public PatternProcessPass {
   explicit RmsNormQuantFusion(bool multigraph = true) : PatternProcessPass("rms_norm_quant_fusion", multigraph) {
     x1_ = std::make_shared<Var>();
     gamma_ = std::make_shared<Var>();
+    precision_mode_ = std::make_shared<Var>();
     eps_ = std::make_shared<Var>();
     beta0_ = std::make_shared<Var>();
     scale0_ = std::make_shared<Var>();
@@ -46,6 +47,7 @@ class RmsNormQuantFusion : public PatternProcessPass {
 
   VarPtr x1_;
   VarPtr gamma_;
+  VarPtr precision_mode_;
   VarPtr eps_;
   VarPtr beta0_;
   VarPtr scale0_;

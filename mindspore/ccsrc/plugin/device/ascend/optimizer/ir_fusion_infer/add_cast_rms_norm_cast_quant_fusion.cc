@@ -41,7 +41,7 @@ const BaseRef AddCastRmsNormCastQuantFusion::DefinePattern() const {
   VarPtr x0 = std::make_shared<Var>();
   VarPtr x1 = std::make_shared<Var>();
   VectorRef add_cast = VectorRef({prim::kPrimCast, VectorRef({prim::kPrimAdd, x1_, x2_}), x0});
-  VectorRef add_rms_norm = VectorRef({prim::kPrimRmsNorm, add_cast, gamma_, eps_});
+  VectorRef add_rms_norm = VectorRef({prim::kPrimRmsNorm, add_cast, gamma_, eps_, precision_mode_});
   VectorRef tuple_get_item_0 = VectorRef({prim::kPrimTupleGetItem, add_rms_norm, index0});
   sqrt_mode_ = std::make_shared<CondVar>(IsConstant);
   rounding_mode_ = std::make_shared<CondVar>(IsConstant);

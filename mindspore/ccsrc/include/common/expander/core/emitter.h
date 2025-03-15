@@ -758,8 +758,9 @@ class COMMON_EXPORT Emitter {
   virtual NodePtr RmsNormGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &rstd, const NodePtr &gamma) {
     return Emit("RmsNormGrad", {dy, x, rstd, gamma});
   }
-  virtual NodePtr RmsNorm(const NodePtr &x, const NodePtr &gamma, const NodePtr &epsilon) {
-    return Emit("RmsNorm", {x, gamma, epsilon});
+  virtual NodePtr RmsNorm(const NodePtr &x, const NodePtr &gamma, const NodePtr &epsilon,
+                          const NodePtr &precision_mode) {
+    return Emit("RmsNorm", {x, gamma, epsilon, precision_mode});
   }
   virtual NodePtr Rsqrt(const NodePtr &input) { return Emit("Rsqrt", {input}); }
   virtual NodePtr ScatterAddExt(const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &src) {

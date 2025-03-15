@@ -26,7 +26,9 @@ namespace pyboost {
 std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr> RmsNormAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                                                                 const BaseTensorPtr &x_tensor,
                                                                                 const BaseTensorPtr &gamma_tensor,
-                                                                                const FP32ImmPtr &epsilon) {
+                                                                                const FP32ImmPtr &epsilon,
+                                                                                const Int64ImmPtr &precision_mode) {
+  (void)precision_mode;
   OpRunner::InferOpOutput(op, x_tensor, gamma_tensor, epsilon);
   auto epsilon_imm = static_cast<double>(GetValue<float>(epsilon));
 

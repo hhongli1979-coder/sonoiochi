@@ -270,7 +270,8 @@ class FuncBuilder : public BpropBuilder {
   NodePtr ReplicationPad3D(const NodePtr &input, const NodePtr &padding) override;
   NodePtr ReverseV2(const NodePtr &input, const NodePtr &axis) override;
   NodePtr RmsNormGrad(const NodePtr &dy, const NodePtr &x, const NodePtr &rstd, const NodePtr &gamma) override;
-  NodePtr RmsNorm(const NodePtr &x, const NodePtr &gamma, const NodePtr &epsilon) override;
+  NodePtr RmsNorm(const NodePtr &x, const NodePtr &gamma, const NodePtr &epsilon,
+                  const NodePtr &precision_mode) override;
   NodePtr Rsqrt(const NodePtr &input) override;
   NodePtr ScatterAddExt(const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &src) override;
   NodePtr Scatter(const NodePtr &input, const NodePtr &dim, const NodePtr &index, const NodePtr &src,

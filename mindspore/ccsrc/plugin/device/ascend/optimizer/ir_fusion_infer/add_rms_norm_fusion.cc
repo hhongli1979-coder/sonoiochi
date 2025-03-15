@@ -34,7 +34,8 @@ std::vector<std::string> AddRmsNormFusion::MustExistPrimitiveName() const {
 }
 
 const BaseRef AddRmsNormFusion::DefinePattern() const {
-  VectorRef add_rms_norm = VectorRef({prim::kPrimRmsNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, eps_});
+  VectorRef add_rms_norm =
+    VectorRef({prim::kPrimRmsNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, eps_, precision_mode_});
   return add_rms_norm;
 }
 

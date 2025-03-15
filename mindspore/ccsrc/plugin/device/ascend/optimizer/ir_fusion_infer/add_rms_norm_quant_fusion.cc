@@ -49,7 +49,8 @@ std::vector<std::string> AddRmsNormQuantFusion::MustExistPrimitiveName() const {
 }
 
 const BaseRef AddRmsNormQuantFusion::DefinePattern() const {
-  VectorRef add_rms_norm = VectorRef({prim::kPrimRmsNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, eps_});
+  VectorRef add_rms_norm =
+    VectorRef({prim::kPrimRmsNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, eps_, precision_mode_});
   VarPtr index0 = std::make_shared<CondVar>(IsConstant);
   VectorRef tuple_get_item_0 = VectorRef({prim::kPrimTupleGetItem, add_rms_norm, index0});
   sqrt_mode_ = std::make_shared<CondVar>(IsConstant);
@@ -160,7 +161,8 @@ const AnfNodePtr AddRmsNormQuantFusion::Process(const FuncGraphPtr &graph, const
 }
 
 const BaseRef AddRmsNormDynamicQuantFusion::DefinePattern() const {
-  auto add_rms_norm = VectorRef({prim::kPrimRmsNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, eps_});
+  auto add_rms_norm =
+    VectorRef({prim::kPrimRmsNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, eps_, precision_mode_});
   auto index0 = std::make_shared<CondVar>(IsConstant);
   auto tuple_get_item_0 = VectorRef({prim::kPrimTupleGetItem, add_rms_norm, index0});
   auto add_rms_norm_dynamic_quant = VectorRef(

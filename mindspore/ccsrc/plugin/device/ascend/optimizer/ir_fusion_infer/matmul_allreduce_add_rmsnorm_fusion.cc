@@ -47,7 +47,7 @@ const BaseRef MatMulAllReduceAddRmsNormFusion::DefinePattern() const {
   VectorRef make_tuple = VectorRef({prim::kPrimMakeTuple, shape_tuple});
   VectorRef reshape = VectorRef({prim::kPrimReshape, allreduce, make_tuple});
   VectorRef add = VectorRef({prim::kPrimAdd, residual_, reshape});
-  VectorRef rmsnorm = VectorRef({prim::kPrimRmsNorm, add, gamma_, eps_});
+  VectorRef rmsnorm = VectorRef({prim::kPrimRmsNorm, add, gamma_, eps_, precision_mode_});
   return rmsnorm;
 }
 
