@@ -176,111 +176,80 @@ void MsRunAtbOp(atb::Operation *op, const BaseTensorPtrList &inputs, const BaseT
   PyBoostUtils::PrepareOpInputs(device_context, stream_id, inputs_no_null);
   PyBoostUtils::PrepareOpOutputs(device_context, stream_id, FilterNoAddr(outputs));
 
-  auto launch_func = [inputs, outputs, op, stream_id, device_context]() {
-    auto op_name = op->GetName();
-    ProfilerRecorder profiler(mindspore::runtime::ProfilerModule::kPynative,
-                              mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask, op_name);
+  PyBoostUtils::DispatchRun(std::make_shared<mindspore::runtime::PyBoostDeviceTask>([=]() {
+    PyBoostUtils::MallocOpInputs(device_context, inputs_no_null);
+    PyBoostUtils::MallocOpOutputs(device_context, RemoveNull(outputs));
     ParamSetter paramsetter;
     {
       ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                      op_name + "_1_ParamSetter");
+                                      mindspore::runtime::ProfilerEvent::kPyNativeDeviceTask,
+                                      op->GetName() + "_1_ParamSetter");
       for (size_t i = 0; i < inputs.size(); i++) {
         ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                        mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                        op_name + "_1_ParamSetter_Input_" + std::to_string(i));
+                                        mindspore::runtime::ProfilerEvent::kPyNativeDeviceTask,
+                                        op->GetName() + "_1_ParamSetter_Input_" + std::to_string(i));
         paramsetter.Input(inputs[i]);
       }
       for (size_t i = 0; i < outputs.size(); i++) {
         ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                        mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                        op_name + "_1_ParamSetter_Output_" + std::to_string(i));
+                                        mindspore::runtime::ProfilerEvent::kPyNativeDeviceTask,
+                                        op->GetName() + "_1_ParamSetter_Output_" + std::to_string(i));
         paramsetter.Output(outputs[i]);
       }
-    }
-    atb::Status st;
+      mindspore::runtime::OpExecutor::DispatchLaunchTask([=]() {
+        auto op_name = op->GetName();
+        ProfilerRecorder profiler(mindspore::runtime::ProfilerModule::kPynative,
+                                  mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask, op_name);
+        atb::Status st;
+        atb::Context *context = nullptr;
+        {
+          ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+                                          mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+                                          op_name + "_2_GetContext");
+          context = ContextManager::GetInstance().GetContext(device_context->device_res_manager_->GetStream(stream_id));
+          MS_EXCEPTION_IF_NULL(context);
+        }
 
-    // atb::Context *context = nullptr;
-    // {
-    //   ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-    //                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-    //                                   op_name + "_2_CreateContext");
-    //   st = atb::CreateContext(&context);
-    //   CHECK_ATB_RET(op, st, CreateContext);
-    //   MS_EXCEPTION_IF_NULL(context);
-    // }
-    // {
-    //   ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-    //                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-    //                                   op_name + "_3_SetExecuteStream");
-    //   context->SetExecuteStream(static_cast<aclrtStream>(device_context->device_res_manager_->GetStream(stream_id)));
-    // }
-    atb::Context *context = nullptr;
-    {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                      op_name + "_2_GetContext");
-      context = ContextManager::GetInstance().GetContext(device_context->device_res_manager_->GetStream(stream_id));
-      MS_EXCEPTION_IF_NULL(context);
-    }
+        uint64_t workspaceSize = 0;
+        {
+          ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+                                          mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask, op_name + "_4_SetUp");
+          st = op->Setup(paramsetter.variantPack, workspaceSize, context);
+          CHECK_ATB_RET(op, st, Setup);
+        }
 
-    uint64_t workspaceSize = 0;
-    {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask, op_name + "_4_SetUp");
-      st = op->Setup(paramsetter.variantPack, workspaceSize, context);
-      CHECK_ATB_RET(op, st, Setup);
+        void *workspace = nullptr;
+        MemBlockPtr ws_mng = nullptr;
+        if (workspaceSize > 0) {
+          ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+                                          mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+                                          op_name + "_5_MemBlock");
+          ws_mng = std::make_shared<MemBlock>(device_context, workspaceSize, stream_id);
+          workspace = ws_mng->ptr_;
+        }
+        {
+          ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+                                          mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+                                          op_name + "_6_Execute");
+          st = op->Execute(paramsetter.variantPack, (uint8_t *)workspace, workspaceSize, context);
+          CHECK_ATB_RET(op, st, Execute);
+        }
+        bool sync = false;
+        {
+          ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+                                          mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+                                          op_name + "_7_launch_blocking");
+          sync = mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking();
+        }
+        if (sync) {
+          ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
+                                          mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
+                                          op_name + "_8_SyncAllStreams");
+          if (!mindspore::device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
+            MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name;
+          }
+        }
+      });
     }
-
-    void *workspace = nullptr;
-    MemBlockPtr ws_mng = nullptr;
-    if (workspaceSize > 0) {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask, op_name + "_5_MemBlock");
-      ws_mng = std::make_shared<MemBlock>(device_context, workspaceSize, stream_id);
-      workspace = ws_mng->ptr_;
-    }
-    {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask, op_name + "_6_Execute");
-      st = op->Execute(paramsetter.variantPack, (uint8_t *)workspace, workspaceSize, context);
-      CHECK_ATB_RET(op, st, Execute);
-    }
-    bool sync = false;
-    {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                      op_name + "_7_launch_blocking");
-      sync = mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking();
-    }
-    if (sync) {
-      ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-                                      mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-                                      op_name + "_8_SyncAllStreams");
-      if (!mindspore::device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
-        MS_LOG(EXCEPTION) << "SyncStream failed for op " << op_name;
-      }
-    }
-    // {
-    //   ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-    //                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-    //                                   op_name + "_9_DestroyOperation");
-    //   st = atb::DestroyOperation(op);
-    //   CHECK_ATB_RET(op, st, DestroyOperation);
-    // }
-    // {
-    //   ProfilerRecorder inner_profiler(mindspore::runtime::ProfilerModule::kPynative,
-    //                                   mindspore::runtime::ProfilerEvent::kPyNativeLaunchTask,
-    //                                   op_name + "_10_DestroyContext");
-    //   st = atb::DestroyContext(context);
-    //   CHECK_ATB_RET(op, st, DestroyContext);
-    // }
-  };
-
-  PyBoostUtils::DispatchRun(std::make_shared<mindspore::runtime::PyBoostDeviceTask>(
-    [stream_id, device_context, inputs_no_null, outputs, launch_func]() {
-      PyBoostUtils::MallocOpInputs(device_context, inputs_no_null);
-      PyBoostUtils::MallocOpOutputs(device_context, RemoveNull(outputs));
-      mindspore::runtime::OpExecutor::DispatchLaunchTask(launch_func);
-    }));
+  }));
 }
