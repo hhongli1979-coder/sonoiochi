@@ -3989,9 +3989,7 @@ def nanmedian(input, axis=-1, keepdims=False):
             Default: ``False``, not to retain dimensions.
 
     Returns:
-        Tensor, the median of input along the specified dimension.
-
-        indices (Tensor), median index.
+        Tuple(median, median_indices)
 
     Supported Platforms:
         ``CPU``
@@ -4022,8 +4020,7 @@ def nanmean(input, axis=None, keepdims=False, *, dtype=None):
             Default ``False``, not to retain dimensions.
 
     Keyword Args:
-        dtype (mindspore.dtype, optional): The output Tensor data type. Default: ``None`` , the data type of output
-            Tensor is same as the input.
+        dtype (mindspore.dtype, optional): The output Tensor data type. Default: ``None`` .
 
     Returns:
         Tensor
@@ -11468,7 +11465,7 @@ def _check_repeat_in_axis(axis, x_ndim, prim_name):
 
 def nansum(input, axis=None, keepdims=False, *, dtype=None):
     """
-    Computes sum of `input` over a given dimension, treating NaNs as zero.
+    Computes sum of `input` over a given dimension, ignoring NaN.
 
     Args:
         input (Tensor): The input tensor.

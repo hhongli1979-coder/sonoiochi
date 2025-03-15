@@ -6088,8 +6088,7 @@ def aminmax(input, *, axis=0, keepdims=False):
 
 def narrow(input, axis, start, length):
     """
-    Returns a new tensor that is a narrowed version of input tensor.
-    The axis is input from start to start + length.
+    Extract a tensor of `length` from the position `start` along the specified `axis` .
 
     Args:
         input (Tensor): the tensor to narrow.
@@ -6605,18 +6604,15 @@ def nonzero(input, *, as_tuple=False):
     Args:
         input (Tensor): The input tensor.
 
-            - Ascend: its rank can be equal to 0 except O2 mode.
-            - CPU/GPU: its rank should be greater than or eaqual to 1.
+    .. note::
+        - Ascend: Rank of Input tensor can be equal to 0 except jit level O2 mode.
+        - CPU/GPU: Rank of Input tensor should be greater than or eaqual to 1.
 
     Keyword Args:
         as_tuple (bool, optional): Whether the output is tuple. Default ``False`` .
 
     Returns:
-        - If `as_tuple` is ``False``, return a tensor.
-        - If `as_tuple` is ``True``, return the tuple of tensor.
-
-    Raises:
-        RuntimeError: On GPU or CPU or Ascend O2 mode, if dim of `input` equals to 0.
+        Tensor or tuple of tensors
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6833,15 +6829,10 @@ def movedim(x, source, destination):
     """
     Moves axis of an array from source to destination.
 
-    Other axis remain in their original order.
-
     Args:
-        x (Tensor): The tensor array whose axis should be reordered.
-            The dimension of `x` must not be 0.
-        source (Union[int, sequence[int]]): Original positions of the
-            axis to move. The length of `source` and `destination` must be the same.
-        destination (Union[int, sequence[int]]): Destination positions
-            for each of the original axis. The length of `source` and `destination` must be the same.
+        x (Tensor): The input tensor.
+        source (Union[int, sequence[int]]): Original dimensions.
+        destination (Union[int, sequence[int]]): Destination positions for each of the original dimensions.
 
     Returns:
         Tensor

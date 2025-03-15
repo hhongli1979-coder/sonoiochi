@@ -3,7 +3,7 @@ mindspore.ops.narrow
 
 .. py:function:: mindspore.ops.narrow(input, axis, start, length)
 
-    返回输入tensor的缩小版本，缩小方式为沿着指定轴 'axis' ，从 'start' 位置开始截取，截取长度为 'length' 。
+    沿指定轴 'axis' ，从 'start' 位置截取长度为 'length' 的tensor。
 
     参数：
         - **input** (Tensor) - 输入tensor。

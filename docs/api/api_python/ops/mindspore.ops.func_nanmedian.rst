@@ -9,10 +9,9 @@ mindspore.ops.nanmedian
         如果 `input` 的中值不唯一，则 `indices` 不一定包含第一个出现的中值。
 
     参数：
-        - **input** (Tensor) - 计算中值和索引的输入Tensor。
+        - **input** (Tensor) - 计算中值和索引的输入tensor。
         - **axis** (int, 可选) - 求中值和索引的轴。默认 ``-1`` 。
         - **keepdims** (bool, 可选) - 输出tensor是否保持维度。默认 ``False`` 。
 
     返回：
-        - **y** (Tensor) - 中值。
-        - **indices** (bool) - 中值索引。
+        一个由tensor组成的tuple(median, median_indices)

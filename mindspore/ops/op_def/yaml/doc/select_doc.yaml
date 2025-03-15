@@ -40,10 +40,3 @@ select:
             >>> output3 = mindspore.ops.select(cond, x, other=3)
             >>> print(output3)
             [2. 3.]
-            >>> # case4: The shape of inputs cannot be broadcast
-            >>> cond2 = mindspore.tensor([True, False, True])
-            >>> output4 = mindspore.ops.select(cond2, x, other=3)
-            >>> print(output4)
-            ValueError: For 'Select', condition.shape and input.shape need to broadcast.
-            The value of condition.shape[1] or input.shape[1] must be 1 or -1 when they are not the same,
-            but got condition.shape = [3] and input.shape = [2]

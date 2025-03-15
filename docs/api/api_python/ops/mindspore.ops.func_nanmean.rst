@@ -11,7 +11,7 @@ mindspore.ops.nanmean
         - **keepdims** (bool, 可选) - 输出tensor是否保留维度。默认 ``False`` ，不保留。
 
     关键字参数：
-        - **dtype** (:class:`mindspore.dtype`, 可选) - 输出tensor的类型。默认 ``None`` ，输出tensor的类型和输入一致。
+        - **dtype** (:class:`mindspore.dtype`, 可选) - 输出tensor的类型。默认 ``None`` 。
 
     返回：
         Tensor

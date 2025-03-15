@@ -1,6 +1,6 @@
 reshape:
     description: |
-        Rearranges the input tensor based on the given shape.
+        Rearrange the input tensor based on the given shape.
 
         Args:
             input (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
@@ -20,24 +20,9 @@ reshape:
 
         Examples:
             >>> import mindspore
-            >>> # case1: `shape` does not contain -1
             >>> input = mindspore.tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], mindspore.float32)
-            >>> output1 = mindspore.ops.reshape(input, (3, 2))
-            >>> print(output1)
+            >>> output = mindspore.ops.reshape(input, (3, 2))
+            >>> print(output)
             [[-0.1  0.3]
              [ 3.6  0.4]
              [ 0.5 -3.2]]
-            >>> # case2: `shape` contains more than one -1
-            >>> output2 = mindspore.ops.reshape(input, (-1, -1))
-            >>> print(output2)
-            ValueError: At most one component of input shape can be -1, but got [const vector]{-1, -1}
-            >>> # case3: `shape` contains elements less than -1
-            >>> output3 = mindspore.ops.reshape(input, (-2, -1))
-            >>> print(output3)
-            ValueError: For primitive[View], the component of shape can't be less than -1, but got [const vector]{-2, -1}
-            and out_shape: [const vector]{3, 4}
-            >>> # case4: the product of elements of the given `shape` is not equal to the product of the input's `shape`
-            >>> output4 = mindspore.ops.reshape(input, (3, 4))
-            >>> print(output4)
-            ValueError: The accumulate of x_shape must be equal to out_shape, but got x_shape: [const vector]{2, 3},
-            and out_shape: [const vector]{3, 4}

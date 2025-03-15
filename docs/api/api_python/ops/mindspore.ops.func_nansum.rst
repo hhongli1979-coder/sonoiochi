@@ -3,7 +3,7 @@ mindspore.ops.nansum
 
 .. py:function:: mindspore.ops.nansum(input, axis=None, keepdims=False, *, dtype=None)
 
-    计算 `input` 指定维度元素的和，将非数字(NaNs)处理为零。
+    忽略NaN值，按指定轴计算输入tensor的和。
 
     参数：
         - **input** (Tensor) - 输入Tensor。
