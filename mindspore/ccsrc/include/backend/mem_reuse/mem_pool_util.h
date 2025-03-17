@@ -17,10 +17,10 @@
 #ifndef MINDSPORE_CCSRC_MEMORY_MEM_POOL_MEM_POOL_UTIL_H_
 #define MINDSPORE_CCSRC_MEMORY_MEM_POOL_MEM_POOL_UTIL_H_
 
-#include <atomic>
 #include <string>
 
 #include "include/backend/visible.h"
+#include "async/spinlock.h"
 
 namespace mindspore {
 namespace memory {
@@ -42,17 +42,7 @@ enum class MemType : int {
   kOther
 };
 
-class BACKEND_EXPORT Lock {
- public:
-  inline void lock() {
-    while (locked.test_and_set(std::memory_order_acquire)) {
-    }
-  }
-  inline void unlock() { locked.clear(std::memory_order_release); }
-
- protected:
-  std::atomic_flag locked = ATOMIC_FLAG_INIT;
-};
+using Lock = mindspore::SpinLock;
 
 class BACKEND_EXPORT LockGuard {
  public:
