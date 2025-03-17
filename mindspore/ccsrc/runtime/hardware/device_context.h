@@ -560,8 +560,11 @@ class DeviceInterface<T, Args...> : public DeviceInterface<Args...> {
     } else if constexpr (std::is_base_of_v<GraphExecutor, T>) {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::graph_executor_.get()),
                                   "GraphExecutor has been registered!");
-      DeviceContext::graph_executor_ = std::make_shared<T>();
-      DeviceContext::graph_executor_->SetDeviceContext(this);
+      if (!UseNewBackend()) {
+        DeviceContext::graph_executor_ = std::make_shared<T>();
+        DeviceContext::graph_executor_->SetDeviceContext(this);
+      }
+
     } else if constexpr (std::is_base_of_v<KernelExecutor, T>) {
       DeviceInterface::CheckUnset(reinterpret_cast<void *>(DeviceContext::GetKernelExecutor(false).get()),
                                   "KernelExecutor has been registered!");

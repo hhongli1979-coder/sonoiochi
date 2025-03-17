@@ -116,8 +116,8 @@ void AscendResManager::Initialize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  AscendHalManager::GetInstance().SetContextForce(device_id);
   if (initialized_) {
-    AscendHalManager::GetInstance().SetContextForce(device_id);
     return;
   }
 
@@ -428,6 +428,10 @@ void AscendResManager::RegisterLoadCollectiveCallback(
 }
 
 bool AscendResManager::LoadCollectiveCommLib() {
+  if (!load_comm_lib_cb_) {
+    MS_LOG(ERROR) << "The load_comm_lib_cb_ is none.";
+    return false;
+  }
   collective_comm_lib_ = load_comm_lib_cb_();
   MS_EXCEPTION_IF_NULL(collective_comm_lib_);
   return true;
