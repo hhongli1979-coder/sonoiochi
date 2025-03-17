@@ -31,6 +31,11 @@ namespace {
 constexpr int64_t kQueryFrequency = 2000;
 }  // namespace
 
+HcclWatchDogManager &HcclWatchDogManager::GetInstance() {
+  static HcclWatchDogManager instance;
+  return instance;
+}
+
 bool HcclWatchDogManager::InitHandler(uint32_t idx) {
   if (handles_.empty() || idx > handles_.size() || idx <= 0) {
     return false;
@@ -48,6 +53,9 @@ void HcclWatchDogManager::DestroyHandlerByName(const std::string &name) {
         MS_LOG(DEBUG) << "Wait watch dog thread exit before destroy hcom.";
       }
       handle->Terminate();
+      while (!handle->check_exit()) {
+        MS_LOG(INFO) << "wait exit: " << name;
+      }
       break;
     }
   }
@@ -143,6 +151,7 @@ void HcclWatchDogHandler::DoProcess() {
       Terminate();
     }
   }
+  exit_.store(true, std::memory_order_acq_rel);
 }
 
 void HcclWatchDogHandler::WatchDogProcess() {

@@ -33,6 +33,11 @@ void OnMemoryAllocFinish(const AID &from_aid, OpContext<DeviceTensor> *const op_
 }
 }  // namespace
 
+std::shared_ptr<MemoryManagerActor> &MemoryManagerActor::GetInstance() {
+  static std::shared_ptr<MemoryManagerActor> instance = std::shared_ptr<MemoryManagerActor>(new MemoryManagerActor());
+  return instance;
+}
+
 void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc_list,
                                         OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
   for (auto &device_tensor : *alloc_list) {

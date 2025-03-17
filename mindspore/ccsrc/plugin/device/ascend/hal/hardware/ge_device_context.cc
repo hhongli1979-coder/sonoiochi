@@ -215,7 +215,7 @@ void GeDeviceContext::GeInitialize() const {
   if (ge_initialized_) {
     return;
   }
-  if (!UseSimulationApi()) {
+  if (!UseSimulationApi() && !UseNewBackend()) {
     dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->InitializeGe();
   }
   // should be called after ge initialize.
@@ -256,7 +256,7 @@ void GeDeviceContext::Initialize() {
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
-  if (!UseSimulationApi()) {
+  if (!UseSimulationApi() && !UseNewBackend()) {
     graph_executor_->Initialize();
   }
 
@@ -305,10 +305,13 @@ void GeDeviceContext::Destroy() {
   if (op_tuning_conf->EnableAoeOnline()) {
     backend::ge_backend::DestroyAoeUtil();
   }
-  if (graph_executor_ == nullptr) {
-    return;
+  if (!UseNewBackend()) {
+    if (graph_executor_ == nullptr) {
+      return;
+    }
+    dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->Finalize();
   }
-  dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->Finalize();
+
   if (device_res_manager_ == nullptr) {
     return;
   }
