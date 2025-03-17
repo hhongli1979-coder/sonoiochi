@@ -108,6 +108,7 @@ class _ComputeGraphNode(_Node):
         with open(self.output_file, "w") as file_handle:
             worker_process = subprocess.Popen(self.args_list, preexec_fn=os.setsid, stdout=file_handle,
                                               stderr=subprocess.STDOUT)
+            file_handle.flush()
             if self.join and is_tail_worker_log:
                 tail_worker_process = self.output_to_console()
             return worker_process, tail_worker_process
