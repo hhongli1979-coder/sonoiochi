@@ -390,6 +390,7 @@ from mindspore.ops.function.math_func import log10
 from mindspore.ops.auto_generate import clone
 from mindspore.ops.function.array_func import new_ones
 from mindspore.ops.function.array_func import new_zeros
+from mindspore.ops.auto_generate import sum_ext
 
 # 163
 from mindspore.ops.auto_generate import cosh
@@ -1124,6 +1125,14 @@ def deprecated_tensor_sum(input, axis=None, dtype=None, keepdims=False, initial=
     if dtype is not None and (dtype == mstype.bool_):
         res = res.astype(mstype.bool_)
     return res
+
+
+def deprecated_sum(input, *, dtype=None):
+    return sum_ext(input, None, False, dtype)
+
+
+def deprecated_sum_dim(input, dim, keepdim=False, *, dtype=None):
+    return sum_ext(input, dim, keepdim, dtype)
 
 
 # 105 swapaxes

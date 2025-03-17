@@ -13,3 +13,19 @@ sum:
     CPU: py_method
     GPU: py_method
     interface: tensor
+
+  - op_yaml: deprecated/sum_function.yaml
+    py_method: deprecated_sum # callback to python function "def deprecated_sum"
+    kwonlyargs: dtype
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: function
+
+  - op_yaml: deprecated/sum_dim_function.yaml
+    py_method: deprecated_sum_dim # callback to python function "def deprecated_sum_dim"
+    kwonlyargs: dtype
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: function

@@ -1,0 +1,12 @@
+#deprecated sum
+sum:
+  args:
+    input:
+      dtype: tensor
+    dytpe:
+      dtype: TypeId
+      arg_handler: dtype_to_type_id
+      default: None
+  returns:
+    output:
+      dtype: tensor
