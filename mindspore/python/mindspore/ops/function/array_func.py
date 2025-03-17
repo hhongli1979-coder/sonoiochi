@@ -2087,22 +2087,14 @@ def stack(tensors, axis=0):
 
 def unstack(input_x, axis=0):
     r"""
-    Unstacks tensor in specified axis, this is the opposite of :func:`mindspore.ops.stack`.
-    Assuming input is a tensor of rank `R`, output tensors will have rank `(R-1)`.
+    Unstacks tensor in specified axis.
 
     Args:
-        input_x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
-            A tensor to be unstacked and the rank of the tensor must be greater than 0.
-        axis (int): Dimension along which to unpack. Default: ``0`` .
-            Negative values wrap around. The range is [-R, R).
+        input_x (Tensor): A tensor to be unstacked and the rank of the tensor must be greater than 0.
+        axis (int): Dimension along which to unpack. Default ``0`` .
 
     Returns:
-        A tuple of tensors, the shape of each objects is the same.
-        Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
-        the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
-
-    Raises:
-        ValueError: If axis is out of the range [-len(input_x.shape), len(input_x.shape)).
+        Tuple of tensors, the shape of each object is the same.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2195,21 +2187,14 @@ def unbind_ext(input, dim=0):
 
 def unsqueeze(input, dim):
     """
-    Adds an additional dimension to `input` at the given dim.
+    Add an additional dimension to input tensor at the given dim.
 
     Args:
-        input (Tensor): The shape of tensor is :math:`(n_1, n_2, ..., n_R)`.
-        dim (int): Specifies the dimension index at which to expand
-            the shape of `input`. The value of `dim` must be in the range
-            `[-input.ndim-1, input.ndim]`. Only constant value is allowed.
+        input (Tensor): The input tensor.
+        dim (int): Specifies the dimension index at which to expand.
 
     Returns:
-        Tensor, the shape of tensor is :math:`(1, n_1, n_2, ..., n_R)` if the
-        value of `dim` is 0. It has the same data type as `input`.
-
-    Raises:
-        TypeError: If `dim` is not an int.
-        ValueError: If `dim` is not in the valid range :math:`[-input.ndim-1, input.ndim]`.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -5665,9 +5650,7 @@ def tensor_split(input, indices_or_sections, axis=0):
 
 def vsplit(input, indices_or_sections):
     """
-    Splits `input` with two or more dimensions, into multiple sub-tensors vertically
-    according to `indices_or_sections`.
-
+    Splits input tensor into multiple sub-tensors vertically according to `indices_or_sections`.
     It is equivalent to `ops.tensor_split` with :math:`axis=0` .
 
     Args:
@@ -5675,7 +5658,7 @@ def vsplit(input, indices_or_sections):
         indices_or_sections (Union[int, tuple(int), list(int)]): See argument in :func:`mindspore.ops.tensor_split`.
 
     Returns:
-        A list of sub-tensors.
+        Tuple of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6360,27 +6343,27 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     how the sliding blocks are retrieved.
 
     .. warning::
-        - The output is a 3-dimensional Tensor whose shape is
+        - The output is a 3-dimensional tensor whose shape is
           :math:`(N, C \times \prod(\text{kernel_size}), L)` .
         - This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): 4-D Tensor, supported dtypes: float16, float32, float64, complex64 and complex128.
+        input (Tensor): 4-D tensor.
         kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two int
             for height and width. If type is int, it means that height equal with width. Must be specified.
         dilation (Union[int, tuple[int], list[int]], optional): The dilation of the window, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
+            for height and width. If type is int, it means that height equal with width. Default ``1`` .
         padding (Union[int, tuple[int], list[int]], optional): The pad of the window, that must be
-            a tuple/list of one or two `int` for height and width. Default: ``0`` .
+            a tuple/list of one or two `int` for height and width. Default ``0`` .
 
             - If one int, pad_height = pad_width.
             - If two int, pad_height = padding[0], pad_width = padding[1].
 
         stride (Union[int, tuple[int], list[int]], optional): The stride of the window, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
+            for height and width. If type is int, it means that height equal with width. Default ``1`` .
 
     Returns:
-        A Tensor, with same type as `input` . And its shape is as described above.
+        A tensor, with same type as `input` . And its shape is as described above.
 
     Raises:
         TypeError: If any data type of `kernel_size`, `stride`, `dilation`, `padding` is not int, tuple or list.
