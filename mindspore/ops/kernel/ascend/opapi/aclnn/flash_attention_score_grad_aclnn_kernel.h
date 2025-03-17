@@ -112,6 +112,7 @@ class FlashAttentionScoreGradAscend : public AclnnKernelMod {
       return;
     }
     op_type_ = "aclnnFlashAttentionScoreGrad";
+    MS_LOG(ERROR) << "=========== kbk Launch outputs[kIndex3] shape: " << outputs[kIndex3]->GetShapeVector();
     RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
           inputs[kIndex5], inputs[kIndex6], inputs[kIndex7], inputs[kIndex8], inputs[kIndex9], inputs[kIndex10],
           inputs[kIndex11], prefix_array, scale_value_value, keep_prob_value, pre_tokens_value, next_tokens_value,
