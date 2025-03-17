@@ -81,6 +81,11 @@ bool MemoryManagerActor::AllocateContinuousMemory(const DeviceTensor *device_ten
   for (const auto &device_address_wpr : *continuous_device_addresses) {
     const auto &device_address = device_address_wpr.lock();
     MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->address_common()->pointer_ref_count_->ptr() != nullptr) {
+      MS_LOG(ERROR) << "The continuous memory has already been allocated of actor: " << from_aid.Name()
+                    << " with index: " << continuous_device_addresses->size() << ".";
+      return false;
+    }
     (void)size_list.emplace_back(device_address->GetSize());
   }
   const auto &device_addresses =

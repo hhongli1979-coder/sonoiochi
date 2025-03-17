@@ -20,7 +20,6 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 
-#include <atomic>
 #include <set>
 
 #include "debug/profiler/profiling_data_dumper.h"
