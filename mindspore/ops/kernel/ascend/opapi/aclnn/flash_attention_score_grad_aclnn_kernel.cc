@@ -66,6 +66,7 @@ void FlashAttentionScoreGradAscend::GetWorkSpaceInfo(const std::vector<KernelTen
   MS_EXCEPTION_IF_NULL(sparse_mode);
   auto sparse_mode_value = sparse_mode->GetValueWithCheck<int64_t>();
 
+  MS_LOG(ERROR) << "=========== outputs[kIndex3] shape: " << outputs[kIndex3]->GetShapeVector();
   if (input_layout_string == "TND") {
     if (actual_seq_kvlen->type_id() == kMetaTypeNone || actual_seq_qlen->type_id() == kMetaTypeNone) {
       MS_LOG(EXCEPTION) << "For [aclnnFlashAttentionUnpaddingScoreGrad], actual_seq_qlen and actual_seq_kvlen must be "
