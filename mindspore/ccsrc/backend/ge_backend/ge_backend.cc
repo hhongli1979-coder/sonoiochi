@@ -328,6 +328,13 @@ void UnifyIR(const CNodePtr &cnode) {
     op_name = iter->second;
   }
 }
+
+void CheckSimulationLevel() {
+  auto simu_level = common::GetEnv(kSimulationLevel);
+  if (!simu_level.empty() && simu_level != "0") {
+    MS_LOG(EXCEPTION) << "For GE backend, " << kSimulationLevel << " only support '0', but got '" << simu_level << "'.";
+  }
+}
 }  // namespace
 mindspore::HashSet<const tensor::Tensor *> GEBackend::weights_need_reprepare_ = {};
 BackendGraphId GEBackend::backend_graph_id_ = 0;
@@ -581,6 +588,7 @@ BackendGraphId GEBackend::Build(const FuncGraphPtr &func_graph, const BackendJit
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
   uint64_t start_time = profiler::GetClockSyscnt();
   PROF_START(compile_backend_graph);
+  CheckSimulationLevel();
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

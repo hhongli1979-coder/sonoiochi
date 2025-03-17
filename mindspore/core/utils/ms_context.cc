@@ -825,10 +825,7 @@ bool UseSimulationApi() {
   static auto kSimulationLevel0 = "0";
   static auto kSimulationLevel1 = "1";
   static auto simu_level = common::GetEnv(kSimulationLevelKey);
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  static auto kbyk = context_ptr->IsKByKExecutorMode();
-  static bool use_simu_api = (simu_level == kSimulationLevel0 || (simu_level == kSimulationLevel1 && kbyk));
+  static bool use_simu_api = (simu_level == kSimulationLevel0 || simu_level == kSimulationLevel1);
   return use_simu_api;
 }
 
