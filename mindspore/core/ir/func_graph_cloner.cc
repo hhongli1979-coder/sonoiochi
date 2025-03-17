@@ -311,17 +311,22 @@ void Cloner::CloneFuncGraphValueNodes(const FuncGraphPtr &func_graph, const Func
     MS_LOG(INFO) << "Has no return node, func_graph: " << func_graph << "/" << func_graph->ToString();
   }
 
-  auto &cnodes = func_graph->func_graph_cnodes_index();
-  for (auto &cnode : cnodes) {
-    MS_EXCEPTION_IF_NULL(cnode.first);
-    MS_EXCEPTION_IF_NULL(cnode.first->first);
-    auto user_cnode = cnode.first->first->cast_ptr<CNode>();
+  const auto &user_nodes = ud_chain::GetUsers(func_graph);
+  for (auto &user_node : user_nodes) {
+    MS_EXCEPTION_IF_NULL(user_node);
+    auto user_cnode = user_node->cast_ptr<CNode>();
     MS_EXCEPTION_IF_NULL(user_cnode);
-    const auto &valuenode = user_cnode->input(IntToSize(cnode.first->second));
-    if (valuenode == nullptr) {
-      continue;
+    AnfNodePtr target_value_node = nullptr;
+    for (const auto &input : user_cnode->inputs()) {
+      if (GetValueNode<FuncGraphPtr>(input) == func_graph) {
+        target_value_node = input;
+      }
     }
-    CloneFuncGraphValueNode(valuenode, target_func_graph);
+    if (target_value_node == nullptr) {
+      MS_LOG(EXCEPTION) << "Failed to find graph " << func_graph->ToString() << " from node "
+                        << user_cnode->DebugString();
+    }
+    CloneFuncGraphValueNode(target_value_node, target_func_graph);
   }
 }
 
@@ -768,9 +773,7 @@ void Cloner::LiftParameters(const FuncGraphPtr &func_graph_user, const FuncGraph
   if (lift_params.empty()) {
     return;
   }
-  for (auto &cnode_index : func_graph_user->func_graph_cnodes_index()) {
-    MS_EXCEPTION_IF_NULL(cnode_index.first);
-    const auto &user_node = cnode_index.first->first;
+  for (const auto &user_node : ud_chain::GetUsers(func_graph_user)) {
     MS_EXCEPTION_IF_NULL(user_node);
     LiftParameters(user_node->func_graph(), func_graph_user, lift_params);
   }
@@ -783,9 +786,7 @@ void Cloner::Lift(const std::vector<FuncGraphPtr> &sorted) {
     auto iter = replicated_func_graph_params_.find(func_graph);
     if (iter != replicated_func_graph_params_.end()) {
       auto &params = iter->second;
-      for (auto &cnode_index : func_graph->func_graph_cnodes_index()) {
-        MS_EXCEPTION_IF_NULL(cnode_index.first);
-        const auto &user_node = cnode_index.first->first;
+      for (const auto &user_node : ud_chain::GetUsers(func_graph)) {
         MS_EXCEPTION_IF_NULL(user_node);
         LiftParameters(user_node->func_graph(), func_graph, params);
       }
@@ -897,6 +898,11 @@ void Cloner::Run() {
     SetDefaults();
   } else {
     // Lifting Clone
+    // TODO: 此处所有的key值应该相同，并且应该排除其他UserData的影响。
+    for (const auto &func_graph : func_graphs) {
+      MS_LOG(ERROR) << "Preprocess for function graph " << func_graph->ToString();
+      ud_chain::Preprocess(func_graph);
+    }
     manager_ = Manage(func_graphs);
     LiftParameters(func_graphs);
   }
