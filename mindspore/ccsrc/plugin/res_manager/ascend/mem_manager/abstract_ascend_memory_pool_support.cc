@@ -183,7 +183,9 @@ size_t AbstractAscendMemoryPoolSupport::FreeDeviceMemByEagerFree(const DeviceMem
 
 size_t AbstractAscendMemoryPoolSupport::EmptyCache() {
   if (IsEnableVmm()) {
-    return AscendVmmAdapter::GetInstance().EmptyCache();
+    auto ret = AscendVmmAdapter::GetInstance().EmptyCache();
+    MS_LOG(INFO) << "Empty cache ret: " << ret;
+    return ret;
   } else {
     MS_LOG(ERROR) << "Empty cache is not support as vmm is not enabled.";
   }

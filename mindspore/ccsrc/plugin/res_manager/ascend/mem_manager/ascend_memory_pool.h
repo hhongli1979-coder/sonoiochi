@@ -195,6 +195,8 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
 
   const bool SyncAllStreams() override { return instance_->SyncAllStreams(); }
 
+  size_t EmptyCache() override { return instance_->EmptyCache(); }
+
   size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) override {
     return instance_->AllocDeviceMemByEagerFree(size, addr);
   }

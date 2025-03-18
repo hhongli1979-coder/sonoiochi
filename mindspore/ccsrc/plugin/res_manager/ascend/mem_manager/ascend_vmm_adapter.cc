@@ -277,6 +277,7 @@ size_t AscendVmmAdapter::EmptyCache() {
       empty_size += kDefaultAlignSize;
     }
   }
+  MS_LOG(INFO) << "Empty cache size : " << empty_size << ".";
   return empty_size;
 }
 }  // namespace ascend
