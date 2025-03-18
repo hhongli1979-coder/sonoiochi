@@ -731,11 +731,11 @@ def numel(input):
 
 def permute(input, axis):
     """
-    Permutes the dimensions of the input tensor according to input `axis` .
+    Permute the dimensions of `input` according to input `axis` .
 
     Args:
         input (Tensor): Input Tensor.
-        axis (tuple(int)): Permute will permute the tensor to the input `axis` order.
+        axis (tuple(int)): The order of axis.
 
     Returns:
         Tensor, has the same dimension as input tensor, with `axis` suitably permuted.
@@ -3983,10 +3983,8 @@ def nanmedian(input, axis=-1, keepdims=False):
 
     Args:
         input (Tensor): The input tensor to calculate the median and indices.
-        axis (int, optional): The dimension need to calculate median and indices.
-            Default: ``-1`` , calculate the last dimension.
-        keepdims (bool, optional): Whether the output tensor needs to retain dimension or not.
-            Default: ``False``, not to retain dimensions.
+        axis (int, optional): The dimension need to calculate median and indices. Default ``-1`` .
+        keepdims (bool, optional): Whether the output tensor needs to retain dimension or not. Default ``False`` .
 
     Returns:
         Tuple(median, median_indices)

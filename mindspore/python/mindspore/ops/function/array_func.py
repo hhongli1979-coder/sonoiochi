@@ -3844,9 +3844,6 @@ def select_scatter(input, src, axis, index):
     Returns:
         Tensor
 
-    Raises:
-        ValueError: The shape of `src` is not the same as the shape scattered over `input` .
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -6088,7 +6085,7 @@ def aminmax(input, *, axis=0, keepdims=False):
 
 def narrow(input, axis, start, length):
     """
-    Extract a tensor of `length` from the position `start` along the specified `axis` .
+    Slice the tensor from the 'start' position with a length of 'length' along 'axis' .
 
     Args:
         input (Tensor): the tensor to narrow.
@@ -6827,7 +6824,7 @@ def _get_moved_perm(ndim, source, destination):
 
 def movedim(x, source, destination):
     """
-    Moves axis of an array from source to destination.
+    Swap two dimensions of the input tensor.
 
     Args:
         x (Tensor): The input tensor.
@@ -6870,7 +6867,7 @@ def movedim(x, source, destination):
 
 def moveaxis(x, source, destination):
     """
-    Alias for `ops.movedim`. Moves axis of an array from source to destination.
+    Move axis of an array from source to destination.
 
     Refer to :func:`mindspore.ops.movedim` for more detail.
 

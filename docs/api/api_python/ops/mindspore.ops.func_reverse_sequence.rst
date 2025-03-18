@@ -12,7 +12,7 @@ mindspore.ops.reverse_sequence
         - **batch_dim** (int) - 指定切片维度。默认 ``0`` 。
 
     返回：
-        Tensor，shape和数据类型与输入 `x` 相同。
+        Tensor
 
     异常：
         - **ValueError** - 如果 :math:`len(seq\_lengths) != x.shape[batch\_dim]`。

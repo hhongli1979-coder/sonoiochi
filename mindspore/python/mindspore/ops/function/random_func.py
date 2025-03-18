@@ -933,7 +933,7 @@ def normal_ext(mean=0.0, std=1.0, size=None, generator=None):
 @_function_forbid_reuse
 def normal(shape, mean, stddev, seed=None):
     """
-    Generates a random tensor according to the Normal (or Gaussian) distribution.
+    Return a random tensor that conforms to the normal (Gaussian) distribution.
 
     .. warning::
         The Ascend backend does not support the reproducibility of random numbers, so
@@ -944,13 +944,10 @@ def normal(shape, mean, stddev, seed=None):
           The format is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
         mean (Union[Tensor, int, float]): The mean μ distribution parameter, which specifies the location of the peak.
         stddev (Union[Tensor, int, float]): The deviation σ distribution parameter. It should be greater than 0.
-        seed (int): Seed is used as entropy source for the Random number engines to generate pseudo-random numbers.
-          The value must be non-negative. Default: ``None`` , which will be treated as 0.
+        seed (int): Random seed. The value must be non-negative. Default: ``None`` , which will be treated as 0.
 
     Returns:
-        Tensor. The shape should be equal to the broadcasted shape between the input `shape` and shapes
-        of `mean` and `stddev`.
-        The dtype supports float32 and float64.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

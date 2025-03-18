@@ -8,7 +8,7 @@ mindspore.mint.nonzero
     参数：
         - **input** (Tensor) - 输入tensor。
 
-   .. note::
+    .. note::
           - Ascend: 输入tensor的秩可以等于0，O2模式除外。
           - CPU/GPU: 输入tensor秩应大于等于1。
 
@@ -16,4 +16,4 @@ mindspore.mint.nonzero
         - **as_tuple** (bool, 可选) - 是否以tuple形式输出。默认 ``False`` 。
 
     返回：
-        Tensor或者tuple of tensors
+        Tensor或者由tensor组成的tuple。

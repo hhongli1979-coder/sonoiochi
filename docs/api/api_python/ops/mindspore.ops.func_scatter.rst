@@ -16,7 +16,7 @@
         - **src** (Tensor, float) - 指定对 `input` 进行更新操作的数据。可以为tensor，此时其数据类型必须与输入 `input` 的数据类型相同。也可以是个float类型的标量。
 
     返回：
-        Tensor，shape和数据类型与输入 `input` 相同。
+        Tensor
 
     异常：
         - **ValueError** - `input` 、 `index` 和 `src` 中，任意一者的秩小于1。

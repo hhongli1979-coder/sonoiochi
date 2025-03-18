@@ -3,7 +3,7 @@ mindspore.ops.narrow
 
 .. py:function:: mindspore.ops.narrow(input, axis, start, length)
 
-    沿指定轴 'axis' ，从 'start' 位置截取长度为 'length' 的tensor。
+    沿指定轴 `axis` ，从 `start` 位置截取长度为 `length` 的tensor。
 
     参数：
         - **input** (Tensor) - 输入tensor。
