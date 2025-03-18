@@ -242,7 +242,9 @@ bool AscendStreamMng::DestroyAllStreams() {
     if (stream == nullptr) {
       continue;
     }
+    MS_LOG(WARNING) << "before aclrtDestroyStream " << stream;
     const auto ret = CALL_ASCEND_API(aclrtDestroyStream, stream);
+    MS_LOG(WARNING) << "after aclrtDestroyStream " << stream;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Call aclrtDestroyStream, ret[" << ret << "]";
     }

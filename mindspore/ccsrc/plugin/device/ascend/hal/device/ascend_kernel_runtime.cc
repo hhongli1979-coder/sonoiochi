@@ -179,28 +179,40 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   if (!initialized_) {
     return;
   }
+  MS_LOG(WARNING) << "01";
   SetContextForce();
+  MS_LOG(WARNING) << "02";
 
   // release ge runtime
   ClearGraphModelMap();
+  MS_LOG(WARNING) << "03";
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
+    MS_LOG(WARNING) << "04";
     HcclWatchDogManager::GetInstance().DestoryHandler();
+    MS_LOG(WARNING) << "05";
   }
   // DestroyHccl must be called before FreeDeviceMemory
+  MS_LOG(WARNING) << "06";
   (void)DestroyHccl();
+  MS_LOG(WARNING) << "07";
   if (mem_manager_ != nullptr) {
+    MS_LOG(WARNING) << "08";
     mem_manager_->Finalize();
   }
 
+  MS_LOG(WARNING) << "09";
   ErrorManagerAdapter::Finalize();
+  MS_LOG(WARNING) << "010";
 
   device::ascend::AclnnFinalize();
+  MS_LOG(WARNING) << "011";
   (void)ResetDevice(device_id);
+  MS_LOG(WARNING) << "012";
   current_graph_ = nullptr;
   initialized_ = false;
   MS_LOG(INFO) << "Ascend finalize end";
@@ -589,15 +601,20 @@ bool AscendKernelRuntime::InitDevice() {
 
 bool AscendKernelRuntime::ResetDevice(uint32_t device_id) {
   SetContextForce();
+  MS_LOG(WARNING) << "001";
   AscendStreamMng::GetInstance().DestroyAllRtEvents();
+  MS_LOG(WARNING) << "002";
   if (!AscendStreamMng::GetInstance().DestroyAllStreams()) {
     MS_LOG(ERROR) << "Fail to destroy all streams when reset device.";
     return false;
   }
+  MS_LOG(WARNING) << "003";
   stream_ = nullptr;
   communication_stream_ = nullptr;
 
+  MS_LOG(WARNING) << "003";
   AscendHalManager::GetInstance().ResetDevice(device_id);
+  MS_LOG(WARNING) << "004";
   return true;
 }
 
