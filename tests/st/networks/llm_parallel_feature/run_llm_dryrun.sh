@@ -13,6 +13,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+pip install Deprecated>=1.2.0
+pip install setuptools
+pip install sentencepiece>=0.2.0
+pip install ftfy>=6.1.1
+pip install regex>=2022.10.31
+pip install tqdm>=4.65.0
+pip install pyyaml>=6.0
+pip install jieba>=0.42.1
+pip install rouge_chinese>=1.0.3
+pip install nltk>=2.0
+pip install mindpet==1.0.4
+pip install opencv-python-headless
+pip install pyarrow==12.0.1
+pip install tokenizers==0.15.0
+pip install astunparse>=1.6.3
+pip install numpy<2.0.0
+pip install datasets==2.18.0
+pip install tiktoken
+pip install jinja2
+pip install setproctitle
+pip install safetensors
+pip install tensorboardX
 set -e
 BASE_PATH=$(cd "$(dirname $0)"; pwd)
 
@@ -27,7 +49,7 @@ IFS=',' read -r -a array <<< "$RANK_LIST"
 
 export MS_SIMULATION_LEVEL=1
 export RANK_SIZE="$RANK_SIZE"
-export PYTHONPATH=${BASE_PATH}/mindformers:${PYTHONPATH}
+export PYTHONPATH=${BASE_PATH}/mindformers:${BASE_PATH}/mindformers/research/deepseek3/:${PYTHONPATH}
 export MS_DEV_DUMP_IR_PASSES="step_parallel,validate,hwopt_d_after_inline_graph"
 if [ "$CELL_REUSE" = "pp" ]; then
   echo "enable lazy inline in pp"
@@ -45,6 +67,6 @@ do
   rm -rf "$BASE_PATH"/"$CASE_NAME"/rank_${RANK_ID}
   mkdir -p "$BASE_PATH"/"$CASE_NAME"/rank_${RANK_ID}
   python "$BASE_PATH"/mindformers/run_mindformer.py \
-        --config "$CONFIG_FILE" > "$BASE_PATH"/"$CASE_NAME"/rank_${RANK_ID}/"$OUTPUT_FILE" 2>&1
+        --config "$CONFIG_FILE" --register_path "./research/deepseek3/"  > "$BASE_PATH"/"$CASE_NAME"/rank_${RANK_ID}/"$OUTPUT_FILE" 2>&1
 done
 bash clear_env_compile_config.sh
