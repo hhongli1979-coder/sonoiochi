@@ -110,6 +110,9 @@ def custom_info_register(*reg_info):
     Raises:
         TypeError: If `reg_info` is not a tuple.
 
+    Supported Platforms:
+        'Ascend', 'GPU', 'CPU'
+
     Examples:
         >>> from mindspore.ops import custom_info_register, CustomRegOp, DataType
         >>> custom_func_ascend_info = CustomRegOp() \
