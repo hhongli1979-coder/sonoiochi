@@ -39,6 +39,7 @@ class HcclWatchDogHandler {
   uint32_t rank_id() const { return rank_id_; }
   std::string group_name() const { return group_name_; }
   bool can_stop(bool stop = false);
+  bool check_exit() { return exit_; }
 
  private:
   void WatchDogProcess();
@@ -55,14 +56,12 @@ class HcclWatchDogHandler {
   std::atomic<bool> terminate_{false};
   std::atomic<bool> can_stop_{false};
   std::atomic<bool> stop_request_{false};
+  std::atomic<bool> exit_{false};
 };
 
 class HcclWatchDogManager {
  public:
-  static HcclWatchDogManager &GetInstance() {
-    static HcclWatchDogManager instance;
-    return instance;
-  }
+  static HcclWatchDogManager &GetInstance();
   ~HcclWatchDogManager() = default;
   HcclWatchDogManager(const HcclWatchDogManager &) = delete;
   HcclWatchDogManager &operator=(const HcclWatchDogManager &) = delete;

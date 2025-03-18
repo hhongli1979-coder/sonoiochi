@@ -862,7 +862,9 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
   MS_EXCEPTION_IF_NULL(graph);
-  dynamic_cast<device::ascend::GeDeviceContext *>(device_context_)->GeInitialize();
+  if (!UseNewBackend()) {
+    dynamic_cast<device::ascend::GeDeviceContext *>(device_context_)->GeInitialize();
+  }
 
   auto graph_name = GetGraphName(graph);
   uint64_t start_time = profiler::GetClockSyscnt();
@@ -1386,6 +1388,10 @@ void GeGraphExecutor::Initialize() {
 
   ge_res_manager_ = std::make_shared<GeDeviceResManager>();
   ge_res_manager_->Initialize();
+  if (UseNewBackend()) {
+    InitializeGe();
+  }
+
   initialized_ = true;
   return;
 }
