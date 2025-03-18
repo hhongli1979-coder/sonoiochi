@@ -194,29 +194,36 @@ void SuperKernelActor::ClearParallelDispatchResource() {
 }
 
 void SuperKernelActor::InitPrefetchDispatchResource() {
+  MS_LOG(INFO) << "InitPrefetchDispatchResource enter.";
   size_t stream_num = 2;
   if (streams_.empty()) {
     streams_.resize(stream_num);
+    MS_LOG(INFO) << "CreateStream start.";
     for (size_t i = 0; i < stream_num; i++) {
+      
       if (!device_contexts_[0]->device_res_manager_->CreateStream(&(streams_[i].first))) {
         MS_LOG(EXCEPTION) << "Create stream failed.";
       }
+      MS_LOG(INFO) << "CreateStream: " << streams_[i].first << " end.";
       streams_[i].second = device_contexts_[0]->device_res_manager_->GetStream(streams_[i].first);
       MS_EXCEPTION_IF_NULL(streams_[i].second);
     }
   }
   size_t parallel_slice_num_tmp = 1;
   if (events_.empty()) {
+    MS_LOG(INFO) << "CreateEventWithFlag start.";
     // New one more for sync between default stream and last launch stream;
     for (size_t i = 0; i < stream_num * parallel_slice_num_tmp + 1; i++) {
       auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false, false);
       MS_EXCEPTION_IF_NULL(event);
+      MS_LOG(INFO) << "CreateEventWithFlag " << i << " end.";
       events_.push_back(event);
     }
   }
 
   if (queues_.empty()) {
     for (size_t i = 0; i < stream_num; i++) {
+      MS_LOG(INFO) << "Create queues_ start.";
       auto queue = std::make_unique<AsyncRQueue>(std::string("batch_launch_") + std::to_string(i),
                                                  runtime::kThreadWaitLevel::kLevelDevice);
       MS_EXCEPTION_IF_NULL(queue);
@@ -228,6 +235,7 @@ void SuperKernelActor::InitPrefetchDispatchResource() {
 
 
 void SuperKernelActor::Init() {
+  MS_LOG(INFO) << "SuperKernelActor Init enter.";
   MS_EXCEPTION_IF_NULL(graph_);
   // Check device contexts number.
   if (device_contexts_.size() != device::kDeviceContextsNumOne) {
@@ -979,10 +987,14 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
       kernel_actor->InferAndUpdateDeviceTensorSize(context);
       size_t default_stream_id = streams_[0].first;
       size_t prefetch_stream_id = streams_[1].first;
+      MS_LOG(INFO) << "default_stream_id :" << default_stream_id;
+      MS_LOG(INFO) << "default_stream_id :" << prefetch_stream_id;
       events_[0]->RecordEvent(default_stream_id); //在主流上record事件
       kernel_actor->ExecuteLaunchKernelTask(context);
       events_[1]->WaitEvent(prefetch_stream_id); //预取流上等待事件完成;WaitEvent是会在事件结束后自动reset的，见ascend_event.cc
+      MS_LOG(INFO) << "CmoAsync enter";
       device_contexts_[0]->device_res_manager_->CmoAsync(const_cast<void*>(input_device_tensors_[0]->GetPtr()), input_device_tensors_[0]->GetSize(), &prefetch_stream_id);//下发预取算子
+      MS_LOG(INFO) << "CmoAsync end";
     }
 
     if (enable_inline_control_flow_ &&
@@ -1155,13 +1167,16 @@ void SuperKernelActor::ParallelDispatchKernels(OpContext<DeviceTensor> *const co
 }
 
 void SuperKernelActor::prefetch(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "SuperKernelActor::prefetch enter.";
   size_t kernel_num = kernel_actors_.size();
+  MS_LOG(INFO) << "kernel_num: " << kernel_num << " .";
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel_actor = kernel_actors_[i];
     if (kernel_actor == nullptr) {
       continue;
     }
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_actor->kernel_);
+    MS_LOG(INFO) << "kernel_name: " << kernel_name << " .";
     if (!(kernel_name == "MatMul")) {
       continue;
     }
@@ -1171,7 +1186,9 @@ void SuperKernelActor::prefetch(OpContext<DeviceTensor> *const context) {
       kernel_actor_ptr->FetchInputByTensorStore(&kernel_actor_ptr->input_device_tensors_, &kernel_actor_ptr->input_kernel_tensors_,
                                             &kernel_actor_ptr->input_kernel_tensors_for_infer_,
                                             &kernel_actor_ptr->memory_free_list_, context);
+      MS_LOG(INFO) << "FetchInputByTensorStore end .";
     }
+    MS_LOG(INFO) << "prefetch: " << i << " end.";
   }
 }
 
