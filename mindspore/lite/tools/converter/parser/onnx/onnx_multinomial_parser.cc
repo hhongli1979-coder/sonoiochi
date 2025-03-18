@@ -34,7 +34,7 @@ PrimitiveCPtr OnnxMultinomialParser::Parse(const onnx::GraphProto &onnx_graph, c
       int64_t sample_size = static_cast<int64_t>(onnx_node_attr.i());
       (void)prim_c->AddAttr("sample_size", MakeValue<int64_t>(sample_size));
     } else if (attribute_name == "dtype") {
-      auto onnx_dtype = static_cast<onnx::TensorProto_DataType>(onnx_node_attr.i());
+      auto onnx_dtype = static_cast<onnx::TensorProto_DataType>(6);
       auto data_type = OnnxNodeParser::GetDataTypeFromOnnx(onnx_dtype);
       (void)prim_c->AddAttr("dtype", MakeValue<int64_t>(static_cast<int64_t>(data_type)));
     }
