@@ -22,7 +22,7 @@ namespace profiler {
 namespace ascend {
 
 namespace {
-static const char *VERSION = "2.5.0\0";
+static constexpr const char VERSION[] = "2.5.0";
 static const int ACL_ERROR_PROF_MODULES_UNSUPPORTED = 200007;
 static const int ACL_SUCCESS = 0;
 
@@ -89,11 +89,11 @@ void FeatureMgr::FormatFeatureList(size_t size, void *featuresData) {
   }
 }
 
-bool FeatureMgr::IsTargetComponent(const char *component, const char *componentVersion) {
-  if (strcmp(component, "all") == 0) {
+bool FeatureMgr::IsTargetComponent(const std::string &component, const std::string &componentVersion) {
+  if (component == "all") {
     return true;
   }
-  if (strcmp(component, "mindspore") == 0 && strcmp(componentVersion, VERSION) == 0) {
+  if (component == "mindspore" && componentVersion == VERSION) {
     return true;
   }
   return false;
@@ -111,7 +111,7 @@ bool FeatureMgr::IsSupportFeature(FeatureType featureName) {
   if (FMK_FEATURES[featureName] > featureVersion) {
     return false;
   } else if (FMK_FEATURES[featureName] < featureVersion) {
-    return (strcmp(profFeatures_[featureName].compatibility, "1") == 0);
+    return profFeatures_[featureName].compatibility == "1";
   }
   return true;
 }
