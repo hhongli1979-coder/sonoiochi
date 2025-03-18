@@ -34,11 +34,6 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-// {PrimAddN, {prim::kPrimMakeTuple, {PrimAddN, {prim::kPrimMakeTuple, Xs}}, Ys}} ->
-// {{PrimAddNClass}, {prim::kPrimMakeTuple, Xs, Ys}}
-// {PrimAddN, {prim::kPrimMakeTuple, Ys, {PrimAddN, {prim::kPrimMakeTuple, Xs}}}} ->
-// {{PrimAddNClass}, {prim::kPrimMakeTuple, Ys, Xs}}
-
 AnfNodePtr MergeAddN::operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
   Reset();
   mng_ = optimizer->manager();
@@ -54,7 +49,6 @@ AnfNodePtr MergeAddN::operator()(const OptimizerPtr &optimizer, const AnfNodePtr
   auto cnode = node->cast<CNodePtr>();
   auto addn = NewValueNode(GetValueNode(cnode->input(0)));
 
-  // {prim::kPrimMakeTuple, Xs, Ys}, {prim::kPrimMakeTuple, Ys, Xs}
   (void)args_.insert(args_.cbegin(), NewValueNode(prim::kPrimMakeTuple));
   auto fg = node->func_graph();
   auto make_node = fg->NewCNode(args_);
@@ -78,7 +72,6 @@ void MergeAddN::Visit(const CNodePtr &cnode) {
     is_outer_ = false;
     is_inner_ = true;
 
-    // {prim::kPrimMakeTuple, {PrimAddN, {prim::kPrimMakeTuple, Xs}}, Ys}
     const auto &first_input = inputs.at(1);
     AnfVisitor::Match(prim::kPrimAddN, {IsCNode})(first_input);
     if (is_match_) {
@@ -99,7 +92,6 @@ void MergeAddN::Visit(const CNodePtr &cnode) {
       return;
     }
 
-    // {prim::kPrimMakeTuple, Ys, {PrimAddN, {prim::kPrimMakeTuple, Xs}}}
     const auto &last_input = inputs.back();
     AnfVisitor::Match(prim::kPrimAddN, {IsCNode})(last_input);
     if (is_match_) {
@@ -209,7 +201,6 @@ void AddNZeroFilter::Visit(const CNodePtr &cnode) {
   auto &inputs = cnode->inputs();
   (void)std::copy(inputs.begin() + 1, inputs.end(), std::back_inserter(Xs_));
 
-  // {kPrimMakeTuple, X1, X2, ...}
   filtered_Xs_.push_back(NewValueNode(prim::kPrimMakeTuple));
   for (auto &x : Xs_) {
     if (!IsPrimitiveCNode(x, prim::kPrimZerosLike) && !IsReshapeZeros(x)) {

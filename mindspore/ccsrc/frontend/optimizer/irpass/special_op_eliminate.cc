@@ -44,7 +44,8 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-
+constexpr auto kInputNum2 = 2;
+constexpr auto kDebugLevel4 = 4;
 SpecialOpEliminater::SpecialOpEliminater()
     : insert_gradient_of_(std::make_shared<PrimEliminater>(prim::kPrimInsertGradientOf)),
       stop_gradient_(std::make_shared<PrimEliminater>(prim::kPrimStopGradient)),
@@ -79,9 +80,6 @@ AnfNodePtr SpecialOpEliminater::operator()(const OptimizerPtr &optimizer, const 
   return nullptr;
 }
 
-// {PrimVirtualDataset, X} -> X
-// {PrimVirtualDataset, Xs} -> {prim::kPrimMakeTuple, Xs}
-
 AnfNodePtr VirtualDatasetEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimVirtualDataset) || node->func_graph() == nullptr ||
       parallel::HasNestedMetaFg(node->func_graph())) {
@@ -100,7 +98,6 @@ AnfNodePtr VirtualDatasetEliminater::operator()(const OptimizerPtr &, const AnfN
   return node->func_graph()->NewCNode(args);
 }
 
-// {prim::kPrimVirtualOutput, X} -> X
 AnfNodePtr VirtualOutputEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimVirtualOutput) || node->func_graph() == nullptr ||
       parallel::HasNestedMetaFg(node->func_graph())) {
@@ -113,7 +110,6 @@ AnfNodePtr VirtualOutputEliminater::operator()(const OptimizerPtr &, const AnfNo
   return cnode->input(1);
 }
 
-// {prim::kPrimAShardIdentity, X} -> X
 AnfNodePtr AShardIdentityEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimAShardIdentity) || node->func_graph() == nullptr ||
       parallel::HasNestedMetaFg(node->func_graph())) {
@@ -126,7 +122,6 @@ AnfNodePtr AShardIdentityEliminater::operator()(const OptimizerPtr &, const AnfN
   return _cnode->input(1);
 }
 
-// {ParallelVirtualNode, X, Y...} -> X
 AnfNodePtr ParallelVirtualNodeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
@@ -140,7 +135,6 @@ AnfNodePtr ParallelVirtualNodeEliminater::operator()(const OptimizerPtr &, const
   return cnode->input(1);
 }
 
-// {prim::kPrimSameTypeShape, X, Y} -> X
 AnfNodePtr SameEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   x_ = nullptr;
   AnfVisitor::Match(prim::kPrimSameTypeShape, {IsNode, IsNode})(node);
@@ -153,7 +147,6 @@ void SameEliminater::Visit(const AnfNodePtr &node) {
   }
 }
 
-// {prim::kPrimCheckBprop, X, Y} -> X
 AnfNodePtr CheckBpropEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   x_ = nullptr;
   AnfVisitor::Match(prim::kPrimCheckBprop, {IsNode, IsNode})(node);
@@ -166,15 +159,13 @@ void CheckBpropEliminater::Visit(const AnfNodePtr &node) {
   }
 }
 
-// {prim::kPrimMiniStepAllGather, X, Z} -> {prim::kPrimAllGather, X}
-
 AnfNodePtr MiniStepAllGatherPass::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimMiniStepAllGather) || node->func_graph() == nullptr) {
     return nullptr;
   }
 
   auto &inputs = node->cast<CNodePtr>()->inputs();
-  if (inputs.size() < 2) {
+  if (inputs.size() < kInputNum2) {
     return nullptr;
   }
   auto prim = GetValueNode<PrimitivePtr>(node->cast<CNodePtr>()->input(0));
@@ -210,15 +201,13 @@ AnfNodePtr MiniStepAllGatherPass::operator()(const OptimizerPtr &, const AnfNode
   return new_node;
 }
 
-// {prim::kPrimMicroStepAllGather, X, Z} -> {prim::kPrimAllGather, X}
-
 AnfNodePtr MicroStepAllGatherPass ::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimMicroStepAllGather) || node->func_graph() == nullptr) {
     return nullptr;
   }
 
   auto &inputs = node->cast<CNodePtr>()->inputs();
-  if (inputs.size() < 2) {
+  if (inputs.size() < kInputNum2) {
     return nullptr;
   }
   auto prim = GetValueNode<PrimitivePtr>(node->cast<CNodePtr>()->input(0));
@@ -255,7 +244,6 @@ AnfNodePtr MicroStepAllGatherPass ::operator()(const OptimizerPtr &, const AnfNo
   return new_node;
 }
 
-// Reset defer_inline flag
 AnfNodePtr ResetDeferInline::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (IsValueNode<FuncGraph>(node)) {
     auto fg = GetValueNode<FuncGraphPtr>(node);
@@ -271,8 +259,6 @@ AnfNodePtr ResetDeferInline::operator()(const OptimizerPtr &, const AnfNodePtr &
   return nullptr;
 }
 
-// {PrimZerosLike, Y} ->
-// {PrimFill, {PrimDType, Y}, {PrimShape, Y}, 0}
 ZeroLikeFillZero::ZeroLikeFillZero() {
   py::gil_scoped_acquire gil;
   PrimFill_ = prim::GetPythonOps("fill", "mindspore.ops.functional")->cast<PrimitivePtr>();
@@ -321,9 +307,6 @@ AnfNodePtr ZeroLikeFillZero::operator()(const OptimizerPtr &, const AnfNodePtr &
 
 void ZeroLikeFillZero::Visit(const AnfNodePtr &node) { y_ = node; }
 
-// {prim::kPrimDepend, X, ValueCond} -> X
-// {prim::kPrimDepend, {prim, X, ...}, X} -> {prim, X, ...}
-
 AnfNodePtr DependValueElim::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   PatternNode<AnfNodePtr> x;
   PatternNode cond;
@@ -342,10 +325,6 @@ bool DependValueElim::IsUsedByOther(const AnfNodePtr &node, const AnfNodePtr &us
   auto inputs = user_cnode->inputs();
   return std::any_of(inputs.begin(), inputs.end(), [&node](const AnfNodePtr &input) { return input == node; });
 }
-
-// {{prim:getattr, {prim::resolve, SymbolStr, C}, zeros_like}, Xy} ->Tensor(0, shape(Xy))
-// {prim:getattr, {prim::resolve, SymbolStr, zeros_like}, Xy} ->Tensor(0, shape(Xy))
-// {{prim::resolve, CommonOPS, getitem}, (tensor0, tensor1,...), 0} -> tensor0
 
 bool PynativeEliminater::CheckNameSpaceVNode(const AnfNodePtr &node, const std::string &str_value) const {
   ValueNodePtr value_node = node->cast<ValueNodePtr>();
@@ -427,7 +406,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle1(const PatternNode<AnfNodePtr> &ar
       auto value_node = rep->cast<ValueNodePtr>();
       auto new_value_node = NewValueNode(FillZero(value_node->value(), node));
       new_value_node->set_has_new_value(value_node->has_new_value());
-      MS_LOG(DEBUG) << "Zeros_like replace ok " << rep->DebugString(4);
+      MS_LOG(DEBUG) << "Zeros_like replace ok " << rep->DebugString(kDebugLevel4);
       return new_value_node;
     }
   }
@@ -441,7 +420,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle2(const PatternNode<AnfNodePtr> &ar
       auto value_node = rep->cast<ValueNodePtr>();
       auto new_value_node = NewValueNode(FillZero(value_node->value(), node));
       new_value_node->set_has_new_value(value_node->has_new_value());
-      MS_LOG(DEBUG) << "Zeros_like replace ok 2 " << rep->DebugString(4);
+      MS_LOG(DEBUG) << "Zeros_like replace ok 2 " << rep->DebugString(kDebugLevel4);
       return new_value_node;
     }
   }
@@ -458,7 +437,6 @@ void PynativeEliminater::OperatorHandle3(const std::vector<PatternNode<AnfNodePt
       MS_EXCEPTION_IF_NULL(value_node);
       auto &value = value_node->value();
       MS_EXCEPTION_IF_NULL(value);
-      // when the use count of value node equals to one, it only used in binop_grad_common function
       if (value->isa<tensor::Tensor>() && value_node->used_graph_count() == 1) {
         auto tensor = value->cast<tensor::TensorPtr>();
         MS_EXCEPTION_IF_NULL(tensor);
@@ -474,7 +452,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle4(const PatternNode<AnfNodePtr> &ar
   auto rep = (arg).GetNode(node);
   if (rep != nullptr) {
     if (rep->isa<ValueNode>()) {
-      MS_LOG(DEBUG) << "Rep is " << rep->DebugString(4);
+      MS_LOG(DEBUG) << "Rep is " << rep->DebugString(kDebugLevel4);
       ValueNodePtr new_node;
       auto value_node = rep->cast<ValueNodePtr>();
       auto rep1 = (arg1).GetNode(node);
@@ -488,7 +466,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle4(const PatternNode<AnfNodePtr> &ar
           new_node->set_has_new_value(value_node->has_new_value());
         }
       }
-      MS_LOG(DEBUG) << "Fill getitem  replace ok " << new_node->DebugString(4);
+      MS_LOG(DEBUG) << "Fill getitem  replace ok " << new_node->DebugString(kDebugLevel4);
       return new_node;
     }
   }
@@ -496,7 +474,7 @@ AnfNodePtr PynativeEliminater::OperatorHandle4(const PatternNode<AnfNodePtr> &ar
 }
 
 AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
-  MS_LOG(DEBUG) << "Start replace node " << node->DebugString(4);
+  MS_LOG(DEBUG) << "Start replace node " << node->DebugString(kDebugLevel4);
   PatternNode<AnfNodePtr> symbol_str_vnode;
   PatternNode<AnfNodePtr> c_vnode;
   PatternNode<AnfNodePtr> zeros_like_vnode;
@@ -504,7 +482,6 @@ AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr
   auto resolve = PPrimitive(prim::kPrimResolve, symbol_str_vnode, c_vnode);
   auto getattr = PPrimitive(prim::kPrimGetAttr, resolve, zeros_like_vnode);
   auto pattern = PCNode(getattr, arg);
-  // {{prim:getattr, {prim::resolve, SymbolStr, C}, zeros_like}, Xy} ->Tensor(0, shape(Xy))
   if ((pattern).TryCapture(node) &&
       (CheckNameSpaceVNode(symbol_str_vnode.GetNode(node), "SymbolStr") &&
        CheckSymbolVNode(c_vnode.GetNode(node), "C") && CheckStrVNode(zeros_like_vnode.GetNode(node), "zeros_like"))) {
@@ -513,8 +490,7 @@ AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr
       return new_value_node;
     }
   }
-  MS_LOG(DEBUG) << "End replace 1 " << node->DebugString(4);
-  // {prim:getattr, {prim::resolve, SymbolStr, zeros_like}, Xy} ->Tensor(0, shape(Xy))
+  MS_LOG(DEBUG) << "End replace 1 " << node->DebugString(kDebugLevel4);
   auto resolve1 = PPrimitive(prim::kPrimResolve, symbol_str_vnode, zeros_like_vnode);
   auto pattern1 = PCNode(resolve1, arg);
 
@@ -525,7 +501,6 @@ AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr
       return new_value_node;
     }
   }
-  // {prim:getattr, {prim::resolve, SymbolStr, binop_grad_common}, x, y, out, dout} -> {shape(x), shape(y), out, dout}
   PatternNode<AnfNodePtr> binop_grad_common;
   PatternNode<AnfNodePtr> getitem_vnode;
   std::vector<PatternNode<AnfNodePtr>> args(4);
@@ -536,7 +511,6 @@ AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr
     OperatorHandle3(args, node);
     return nullptr;
   }
-  // resolve(CommonOPS, getitem)((tensors), 3)
   PatternNode<AnfNodePtr> arg1;
   auto resolve2 = PPrimitive(prim::kPrimResolve, symbol_str_vnode, getitem_vnode);
   auto pattern2 = PCNode(resolve2, arg, arg1);
@@ -548,7 +522,7 @@ AnfNodePtr PynativeEliminater::operator()(const OptimizerPtr &, const AnfNodePtr
     }
   }
 
-  MS_LOG(DEBUG) << "End Replace " << node->DebugString(4);
+  MS_LOG(DEBUG) << "End Replace " << node->DebugString(kDebugLevel4);
   return nullptr;
 }
 
@@ -601,8 +575,6 @@ AnfNodePtr AllReduceConstElim::operator()(const OptimizerPtr &, const AnfNodePtr
   return nullptr;
 }
 
-// This pattern introduced by Depend(CollectCNodeWithIsolateNodes) in program_specialize.cc
-// {{prim::kPrimDepend, X, Y}, Xs}->{prim::kPrimDepend, {X, Xs}, Y}
 AnfNodePtr FloatDependGCall::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (!node->isa<CNode>() || node->func_graph() == nullptr) {
     return nullptr;
@@ -616,7 +588,6 @@ AnfNodePtr FloatDependGCall::operator()(const OptimizerPtr &, const AnfNodePtr &
     if (depend_inputs.size() != number_three) {
       return nullptr;
     }
-    // put {Y, Xs} to new_inputs;
     std::vector<AnfNodePtr> new_inputs({depend_inputs[1]});
     (void)new_inputs.insert(new_inputs.cend(), inputs.cbegin() + 1, inputs.cend());
     TraceGuard guard(MakeTraceInfo<TraceCopy>(node->debug_info()));
