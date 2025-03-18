@@ -1013,7 +1013,9 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
 }
 
 // The statistics information.
-size_t AbstractDynamicMemPool::TotalMemStatistics() const { return mem_stat_.alloc_size_; }
+size_t AbstractDynamicMemPool::TotalMemStatistics() const {
+  return enable_vmm_ ? GetVmmUsedMemSize() : mem_stat_.alloc_size_;
+}
 
 size_t AbstractDynamicMemPool::TotalUsedMemStatistics() const { return mem_stat_.used_size_; }
 
@@ -1033,7 +1035,7 @@ size_t AbstractDynamicMemPool::MaxMemReservedStatistics() const {
 }
 
 size_t AbstractDynamicMemPool::ActualPeakStatistics() const {
-  if (IsEnableVmm()) {
+  if (enable_vmm_) {
     return GetVmmUsedMemSize();
   }
 

@@ -1423,6 +1423,9 @@ DynamicMemPoolBestFit::ExtractBlocksListInfo(const MemStatusManagerPtr &mem_mng)
 
 // The statistics information.
 size_t DynamicMemPoolBestFit::TotalMemStatistics() const {
+  if (enable_vmm_) {
+    return GetVmmUsedMemSize();
+  }
   return common_mem_->mps_.total_mem_size_ + persistent_mem_->mps_.total_mem_size_;
 }
 size_t DynamicMemPoolBestFit::TotalUsedMemStatistics() const {
@@ -1444,14 +1447,14 @@ size_t DynamicMemPoolBestFit::MaxMemAllocatedStatistics() const {
   return common_mem_->mps_.temp_used_mem_peak_size_ + persistent_mem_->mps_.temp_used_mem_peak_size_;
 }
 size_t DynamicMemPoolBestFit::MaxMemReservedStatistics() const {
-  if (IsEnableVmm()) {
+  if (enable_vmm_) {
     return GetVmmUsedMemSize() - common_mem_->mps_.temp_total_mem_size_;
   }
   return common_mem_->mps_.total_mem_size_ + persistent_mem_->mps_.total_mem_size_ -
          common_mem_->mps_.temp_total_mem_size_ - persistent_mem_->mps_.temp_total_mem_size_;
 }
 size_t DynamicMemPoolBestFit::ActualPeakStatistics() const {
-  if (IsEnableVmm()) {
+  if (enable_vmm_) {
     return GetVmmUsedMemSize();
   }
   return common_mem_->CalActualPeak() + persistent_mem_->CalActualPeak();
