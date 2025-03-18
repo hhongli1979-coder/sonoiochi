@@ -11559,6 +11559,25 @@ def diag_embed(input, offset=0, dim1=-2, dim2=-1):
          [[7, 0, 0],
           [0, 8, 0],
           [0, 0, 9]]])
+        >>> mindspore.ops.diag_embed(input, offset=1, dim1=0, dim2=1)
+        mindspore.ops.diag_embed(input, offset=1, dim1=0, dim2=1)
+        Tensor(shape=[4, 4, 3], dtype=Int64, value=
+        [[[0, 0, 0],
+          [1, 4, 7],
+          [0, 0, 0],
+          [0, 0, 0]],
+         [[0, 0, 0],
+          [0, 0, 0],
+          [2, 5, 8],
+          [0, 0, 0]],
+         [[0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+          [3, 6, 9]],
+         [[0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0]]])
     """
 
     transpose_op = Transpose()
