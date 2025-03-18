@@ -193,6 +193,40 @@ void SuperKernelActor::ClearParallelDispatchResource() {
   }
 }
 
+void SuperKernelActor::InitPrefetchDispatchResource() {
+  size_t stream_num = 2;
+  if (streams_.empty()) {
+    streams_.resize(stream_num);
+    for (size_t i = 0; i < stream_num; i++) {
+      if (!device_contexts_[0]->device_res_manager_->CreateStream(&(streams_[i].first))) {
+        MS_LOG(EXCEPTION) << "Create stream failed.";
+      }
+      streams_[i].second = device_contexts_[0]->device_res_manager_->GetStream(streams_[i].first);
+      MS_EXCEPTION_IF_NULL(streams_[i].second);
+    }
+  }
+  size_t parallel_slice_num_tmp = 1;
+  if (events_.empty()) {
+    // New one more for sync between default stream and last launch stream;
+    for (size_t i = 0; i < stream_num * parallel_slice_num_tmp + 1; i++) {
+      auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false, false);
+      MS_EXCEPTION_IF_NULL(event);
+      events_.push_back(event);
+    }
+  }
+
+  if (queues_.empty()) {
+    for (size_t i = 0; i < stream_num; i++) {
+      auto queue = std::make_unique<AsyncRQueue>(std::string("batch_launch_") + std::to_string(i),
+                                                 runtime::kThreadWaitLevel::kLevelDevice);
+      MS_EXCEPTION_IF_NULL(queue);
+      queue->SetSpin(false);
+      queues_.push_back(std::move(queue));
+    }
+  }
+}
+
+
 void SuperKernelActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_);
   // Check device contexts number.
@@ -206,6 +240,8 @@ void SuperKernelActor::Init() {
   if (enable_parallel_dispatch_) {
     InitParallelDispatchResource();
   }
+
+  InitPrefetchDispatchResource();
 
   // Init the output data.
   InitOutputData();
@@ -941,7 +977,12 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
     } else {
       MS_LOG(DEBUG) << "Sync launch kernel actor:" << kernel_actor->GetAID() << " in actor:" << GetAID();
       kernel_actor->InferAndUpdateDeviceTensorSize(context);
+      size_t default_stream_id = streams_[0].first;
+      size_t prefetch_stream_id = streams_[1].first;
+      events_[0]->RecordEvent(default_stream_id); //在主流上record事件
       kernel_actor->ExecuteLaunchKernelTask(context);
+      events_[1]->WaitEvent(prefetch_stream_id); //预取流上等待事件完成;WaitEvent是会在事件结束后自动reset的，见ascend_event.cc
+      device_contexts_[0]->device_res_manager_->CmoAsync(const_cast<void*>(input_device_tensors_[0]->GetPtr()), input_device_tensors_[0]->GetSize(), &prefetch_stream_id);//下发预取算子
     }
 
     if (enable_inline_control_flow_ &&
@@ -1113,7 +1154,29 @@ void SuperKernelActor::ParallelDispatchKernels(OpContext<DeviceTensor> *const co
   MS_LOG(INFO) << "End parallel dispatch kernels for graph: " << graph_->ToString();
 }
 
+void SuperKernelActor::prefetch(OpContext<DeviceTensor> *const context) {
+  size_t kernel_num = kernel_actors_.size();
+  for (size_t i = 0; i < kernel_num; i++) {
+    const auto &kernel_actor = kernel_actors_[i];
+    if (kernel_actor == nullptr) {
+      continue;
+    }
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_actor->kernel_);
+    if (!(kernel_name == "MatMul")) {
+      continue;
+    }
+    KernelActor *kernel_actor_ptr = kernel_actor.get();
+    if (!kernel_actor_ptr->device_tensor_store_keys_.empty()) {
+      // Collect the inputs from device tensor store.
+      kernel_actor_ptr->FetchInputByTensorStore(&kernel_actor_ptr->input_device_tensors_, &kernel_actor_ptr->input_kernel_tensors_,
+                                            &kernel_actor_ptr->input_kernel_tensors_for_infer_,
+                                            &kernel_actor_ptr->memory_free_list_, context);
+    }
+  }
+}
+
 void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const context) {
+  prefetch(context);
   // Mode check for dynamic shape, async launch and runtime multi pipeline.
   if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::string error_info =
