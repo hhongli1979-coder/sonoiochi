@@ -10,7 +10,8 @@ paged_attention_mask:
     block_tables:
       dtype: tensor
     context_lens:
-      dtype: tensor
+      dtype: tuple[int]
+      type_cast: tensor
     antiquant_scale:
       dtype: tensor
       default: None
