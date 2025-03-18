@@ -4020,7 +4020,7 @@ def nanmean(input, axis=None, keepdims=False, *, dtype=None):
             Default ``False``, not to retain dimensions.
 
     Keyword Args:
-        dtype (mindspore.dtype, optional): The output Tensor data type. Default: ``None`` .
+        dtype (mindspore.dtype, optional): The output Tensor data type. Default ``None`` .
 
     Returns:
         Tensor
