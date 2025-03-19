@@ -53,6 +53,7 @@ void StreamPy::Synchronize() {
   MS_LOG(DEBUG) << "stream_id:" << stream_id_;
   runtime::Pipeline::Get().WaitForward();
   device::MultiStreamController::GetInstance()->Refresh(device_ctx_);
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kSyncStream);
   (void)device::MultiStreamController::GetInstance()->SyncStream(device_ctx_, stream_id_);
 }
 
@@ -91,6 +92,7 @@ void Synchronize() {
   auto device_ctx = GetDeviceCtx();
   runtime::Pipeline::Get().WaitForward();
   device::MultiStreamController::GetInstance()->Refresh(device_ctx);
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kSyncStream);
   (void)device::MultiStreamController::GetInstance()->SyncAllStreams(device_ctx);
 }
 

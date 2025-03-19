@@ -23,15 +23,52 @@
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/device/multi_stream_controller.h"
+#include "runtime/pipeline/async_rqueue.h"
+#include "runtime/pipeline/task/run_graph_task.h"
 #include "async/async.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"
 #include "utils/log_adapter.h"
 #include "op_def/framework_ops.h"
+#include "pybind_api/gil_scoped_long_running.h"
+#include "include/backend/distributed/collective/collective_manager.h"
 
+// TODO total_enable batch launch (zong kai guan)
+// TODO enable batch launch (for this actor set)
+// TODO enable batch launch for the step(for this actor set for this step)
 namespace mindspore {
 namespace runtime {
 namespace {
+bool enable_parallel_dispatch_ = false;
+size_t parallel_dispatch_num_{2};
+std::vector<std::pair<size_t, void *>> streams_;
+std::vector<DeviceEventPtr> events_;
+std::vector<std::vector<KernelActorPtr>> batch_kernel_actors_;
+std::vector<KernelActorPtr> value_depend_kernel_actors_;
+
+std::vector<AsyncRQueuePtr> queues_;
+std::set<std::string> allow_kernels_;
+std::set<std::string> skip_kernels_;
+
+std::mutex mtx_;
+bool use_lock_ = common::GetEnv("MS_LZY_USE_LOCK") == "1";
+bool block_launch_ = common::GetEnv("MS_LZY_BLOCK_LAUNCH") == "1";
+bool need_force_resize = true;
+bool use_default_batch_launch = false;
+bool reverse_launch_ = false;
+bool seq_launch_ = false;
+bool disable_comm_op_seq_ = false;
+size_t first_batch_percent = 0;
+size_t inner_parallel_dispatch_num_ = 4;
+std::vector<size_t> skip_stream_ids_;
+std::vector<size_t> skip_execution_order_for_streams_;
+std::map<size_t, size_t> skip_stream_ids_to_exe_order_;
+
+std::vector<KernelActorPtr> commu_ops_;
+HashMap<KernelActor *, std::array<DeviceEventPtr, 2>> commu_op_events_;
+
+bool block_launch_comm_ = false;
+
 inline void UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
                         DeviceTensor *input_device_tensor, const KernelTransformType &type) {
   MS_EXCEPTION_IF_NULL(input_node);
@@ -174,6 +211,54 @@ void RecordInputParamsWithoutUser(const KernelGraphPtr &graph,
   }
 }
 }  // namespace
+
+SuperKernelActor::~SuperKernelActor() {
+  for (auto &q : queues_) {
+    q->WorkerJoin();
+  }
+  queues_.clear();
+  if (!events_.empty()) {
+    events_.clear();
+  }
+  if (!batch_kernel_actors_.empty()) {
+    batch_kernel_actors_.clear();
+  }
+  if (!commu_ops_.empty()) {
+    commu_ops_.clear();
+  }
+  if (!value_depend_kernel_actors_.empty()) {
+    value_depend_kernel_actors_.clear();
+  }
+}
+
+std::vector<std::string> SplitByCommaWithRepeat(const std::string &str) {
+  std::vector<std::string> result;
+  std::stringstream ss(str);
+  std::string item;
+
+  while (std::getline(ss, item, ',')) {
+    // Remove leading and trailing whitespace (if needed)
+    item.erase(0, item.find_first_not_of(" \t\n\r\f\v"));
+    item.erase(item.find_last_not_of(" \t\n\r\f\v") + 1);
+    result.push_back(item);
+  }
+  return result;
+}
+
+std::set<std::string> SplitByComma(const std::string &str) {
+  std::set<std::string> result;
+  std::stringstream ss(str);
+  std::string item;
+
+  while (std::getline(ss, item, ',')) {
+    // Remove leading and trailing whitespace (if needed)
+    item.erase(0, item.find_first_not_of(" \t\n\r\f\v"));
+    item.erase(item.find_last_not_of(" \t\n\r\f\v") + 1);
+    result.insert(item);
+  }
+  return result;
+}
+
 void SuperKernelActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_);
   // Check device contexts number.
@@ -183,6 +268,105 @@ void SuperKernelActor::Init() {
 
   // Set the number of actor running dependent messages.
   running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
+
+  // TODO
+  const static std::string need_force_resize_env = common::GetEnv("MS_NEED_FORCE_RESIZE");
+  if (!need_force_resize_env.empty()) {
+    need_force_resize = (need_force_resize_env == "1");
+  }
+
+  if (enable_parallel_dispatch_) {
+    const static std::string block_launch_comm_env = common::GetEnv("MS_BLOCK_LAUNCH_COMM_OP");
+    if (!block_launch_comm_env.empty()) {
+      block_launch_comm_ = (block_launch_comm_env == "1");
+    }
+
+    const static std::string allow_kernels = common::GetEnv("MS_ALLOW_KERNELS");
+    if (!allow_kernels.empty()) {
+      allow_kernels_ = SplitByComma(allow_kernels);
+    }
+    // skip_kernels_
+    const static std::string skip_kernels = common::GetEnv("MS_SKIP_KERNELS");
+    if (!skip_kernels.empty()) {
+      skip_kernels_ = SplitByComma(skip_kernels);
+    }
+
+    // std::vector<size_t> skip_stream_ids_;
+    // std::vector<size_t> skip_execution_order_for_streams_;
+    const static std::string skip_stream_ids_env = common::GetEnv("MS_SKIP_STREAMS");
+    if (!skip_stream_ids_env.empty()) {
+      auto skip_streams_str = SplitByCommaWithRepeat(skip_stream_ids_env);
+      for (auto &item : skip_streams_str) {
+        skip_stream_ids_.push_back(std::stoul(item));
+      }
+    }
+    const static std::string skip_exe_order_stream_ids_env = common::GetEnv("MS_SKIP_EXE_ORDERS");
+    if (!skip_exe_order_stream_ids_env.empty()) {
+      auto skip_exe_order_streams_str = SplitByCommaWithRepeat(skip_exe_order_stream_ids_env);
+      for (auto &item : skip_exe_order_streams_str) {
+        skip_execution_order_for_streams_.push_back(std::stoul(item));
+      }
+    }
+
+    // skip_stream_ids_to_exe_order_
+    if (skip_execution_order_for_streams_.size() != skip_stream_ids_.size()) {
+      MS_LOG(EXCEPTION) << "Invalid env for skip execution order.";
+    }
+    for (size_t i = 0; i < skip_execution_order_for_streams_.size(); i++) {
+      skip_stream_ids_to_exe_order_[skip_stream_ids_[i]] = skip_execution_order_for_streams_[i];
+    }
+
+    const static std::string use_default_batch_launch_env = common::GetEnv("MS_USE_DEFAULT_BATCH_LAUNCH");
+    if (!use_default_batch_launch_env.empty()) {
+      use_default_batch_launch = (use_default_batch_launch_env == "1");
+    }
+
+    const static std::string reverse_launch_env = common::GetEnv("MS_REVERSE_LAUNCH");
+    if (!reverse_launch_env.empty()) {
+      reverse_launch_ = (reverse_launch_env == "1");
+    }
+    const static std::string seq_launch_env = common::GetEnv("MS_SEQ_LAUNCH");
+    if (!seq_launch_env.empty()) {
+      seq_launch_ = (seq_launch_env == "1");
+    }
+
+    streams_.resize(parallel_dispatch_num_);
+    for (size_t i = 0; i < parallel_dispatch_num_; i++) {
+      if (!device_contexts_[0]->device_res_manager_->CreateStream(&(streams_[i].first))) {
+        MS_LOG(EXCEPTION) << "Create stream failed.";
+      }
+      streams_[i].second = device_contexts_[0]->device_res_manager_->GetStream(streams_[i].first);
+      MS_EXCEPTION_IF_NULL(streams_[i].second);
+    }
+
+    // New one more for sync between default stream and last launch stream;
+    for (size_t i = 0; i < parallel_dispatch_num_ * inner_parallel_dispatch_num_ + 1; i++) {
+      auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
+      MS_EXCEPTION_IF_NULL(event);
+      events_.push_back(event);
+    }
+
+    for (size_t i = 0; i < parallel_dispatch_num_; i++) {
+      auto queue = std::make_unique<AsyncRQueue>(std::string("batch_launch_") + std::to_string(i),
+                                                 runtime::kThreadWaitLevel::kLevelDevice);
+      MS_EXCEPTION_IF_NULL(queue);
+      queue->SetSpin(false);
+      queues_.push_back(std::move(queue));
+    }
+
+    for (auto &com_op : commu_ops_) {
+      commu_op_events_[com_op.get()] = std::array<DeviceEventPtr, 2>();
+    }
+
+    for (auto &item : commu_op_events_) {
+      auto &event_array = item.second;
+      for (size_t i = 0; i < event_array.size(); i++) {
+        auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false);
+        MS_EXCEPTION_IF_NULL(event);
+        event_array[i] = event;
+      }
+    }
+  }
 
   // Init the output data.
   InitOutputData();
@@ -257,7 +441,7 @@ void SuperKernelActor::Init() {
     MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
     device_contexts_[0]->graph_executor_->InitGraphInfo(graph_);
   }
-}
+}  // namespace runtime
 
 size_t SuperKernelActor::FetchInputNodePosition(const AnfNodePtr &intput_node) {
   MS_EXCEPTION_IF_NULL(intput_node);
@@ -276,7 +460,9 @@ void SuperKernelActor::CorrectRefCountByCondition(size_t index, DeviceTensor *de
   // There is no memory free action for use trace memory step, need to free input device address of the kernel graph
   // after launch all kernels.
   if (ActorDispatcher::enable_use_trace_memory()) {
-    if (device_tensor->original_ref_count() != SIZE_MAX || device_tensor->dynamic_ref_count() != INT32_MAX) {
+    // if ((device_tensor->original_ref_count() != SIZE_MAX || device_tensor->dynamic_ref_count() != INT32_MAX) && not
+    // enable batch launch) { // TODO
+    if ((device_tensor->original_ref_count() != SIZE_MAX || device_tensor->dynamic_ref_count() != INT32_MAX)) {
       (void)(*memory_free_list).emplace_back(device_tensor);
     }
   } else {
@@ -437,6 +623,12 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, DeviceTensor *device_
 void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *const context) {
   MemoryTraceManager::GetInstance().PickMemoryTrackInfoForGraph(graph_->graph_id());
   if (!ActorDispatcher::enable_static_shape()) {
+    // if (enable batch launch) {  // TODO
+    //   FreeTraceMemoryForAllGraph();
+    //   FreeAllOutputKernels();
+    //   FreeGraphInputs();
+    // }
+
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, GetAID().Name());
 
     const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &all_kernel_block_info =
@@ -477,12 +669,18 @@ void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *co
     static const size_t memory_block_size = 3000;
     MemoryTraceManager::GetInstance().ReserveKernelMemoryBlocks(memory_block_size, device_contexts_[0]);
   } else {
+    // TODO
+    // if (!ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_step()) {
+    // if (enable_parallel_dispatch_) {
+    //   FreeTraceMemory();
+    // }
     // Not first step for dynamic shape, use record trace memory.
     AllocateTraceMemory(context);
+    // }
   }
 }
 
-void SuperKernelActor::SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor) {
+void SuperKernelActor::SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor, bool safe_update) {
   const auto &kernel = kernel_actor->kernel();
   MS_EXCEPTION_IF_NULL(kernel);
 
@@ -504,10 +702,42 @@ void SuperKernelActor::SetTraceMemoryForKernel(const KernelActorPtr &kernel_acto
       void *ptr = merge_blocks.at(block->in_memory_trace_block_index_)->start_ + block->offset_in_memory_trace_block_;
       MS_EXCEPTION_IF_NULL(ptr);
       if (block->mem_type_ == kOutputMem) {
-        kernel_actor->output_kernel_tensors_.at(block->index_)->set_device_ptr(ptr);
+        if (!safe_update) {
+          kernel_actor->output_kernel_tensors_.at(block->index_)->set_device_ptr(ptr);
+        } else {
+          auto &kernel_tensor = kernel_actor->output_kernel_tensors_.at(block->index_);
+          std::lock_guard<SpinLock> lock(block->lock_);
+          if (kernel_tensor->device_ptr() != ptr) {
+            kernel_tensor->set_device_ptr(ptr);
+          }
+        }
       } else {
         kernel_actor->workspace_kernel_tensors_.at(block->index_)->set_device_ptr(ptr);
       }
+    }
+  }
+}
+
+void SuperKernelActor::SetInputMemory(const KernelActorPtr &kernel_actor) const {
+  const auto &merge_blocks_with_device_context = MemoryTraceManager::GetInstance().GetMergeBlocks();
+  MS_EXCEPTION_IF_NULL(merge_blocks_with_device_context);
+  const auto &merge_blocks = merge_blocks_with_device_context->at(kernel_actor->device_contexts_[0]);
+
+  const auto &kernel_tensor_to_kernel_mem_blocks = MemoryTraceManager::GetInstance().GetKernelTensorToMemBlocksInfo();
+  MS_EXCEPTION_IF_NULL(kernel_tensor_to_kernel_mem_blocks);
+
+  for (auto &input_kernel_tensor : kernel_actor->input_kernel_tensors_) {
+    const auto &iter = kernel_tensor_to_kernel_mem_blocks->find(input_kernel_tensor);
+    if (iter == kernel_tensor_to_kernel_mem_blocks->end()) {
+      continue;
+    }
+    auto &kernel_mem_block = iter->second;
+    void *ptr = merge_blocks.at(kernel_mem_block->in_memory_trace_block_index_)->start_ +
+                kernel_mem_block->offset_in_memory_trace_block_;
+
+    std::lock_guard<SpinLock> lock(kernel_mem_block->lock_);
+    if (input_kernel_tensor->device_ptr() != ptr) {
+      input_kernel_tensor->set_device_ptr(ptr);
     }
   }
 }
@@ -794,7 +1024,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
       }
     } else {
       auto &llm_manager = LLMManager::GetInstance();
-      if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name())) {
+      if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name()) && need_force_resize) {
         kernel_actor->ResizeKernelMod();
         kernel_actor->FetchOutputDeviceTensor(context);
         kernel_actor->FetchWorkspaceDeviceTensor();
@@ -818,6 +1048,255 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
   }
 
   return true;
+}
+
+void SuperKernelActor::DispatchBatchKernels(size_t index, OpContext<DeviceTensor> *const context) {
+  if (index >= parallel_dispatch_num_) {
+    MS_LOG(EXCEPTION) << "Invalid index: " << index << ", expected less than: " << parallel_dispatch_num_;
+  }
+  device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
+  for (size_t inner_index = 0; inner_index < inner_parallel_dispatch_num_; inner_index++) {
+    const auto &kernel_actors = batch_kernel_actors_[index + inner_index * parallel_dispatch_num_];
+    size_t real_stream_id = use_default_batch_launch ? 0 : streams_[index].first;
+    void *real_stream =
+      use_default_batch_launch ? device_contexts_[0]->device_res_manager_->GetStream(0) : streams_[index].second;
+
+    events_[index + inner_index * parallel_dispatch_num_]->WaitEvent(real_stream_id);
+    for (auto &kernel_actor : kernel_actors) {
+      if (!kernel_actor) {
+        continue;
+      }
+
+      auto commu_iter = commu_op_events_.find(kernel_actor.get());
+      if (commu_iter != commu_op_events_.end()) {
+        ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "RecordWaitEvent");
+        std::array<DeviceEventPtr, 2> &event_array = commu_iter->second;
+        auto &record_event = event_array[0];
+        auto &wait_event = event_array[1];
+        MS_EXCEPTION_IF_NULL(record_event);
+        MS_EXCEPTION_IF_NULL(wait_event);
+
+        record_event->RecordEvent(real_stream_id);
+        wait_event->WaitEvent(real_stream_id);
+        continue;
+      }
+
+      const auto &kernel = kernel_actor->kernel_;
+      const auto &iter = kernel_input_to_graph_input_indices_.find(kernel.get());
+      if (iter != kernel_input_to_graph_input_indices_.end()) {
+        std::vector<std::pair<size_t, size_t>> &input_to_graph_input_indices = iter->second;
+        for (const auto &item : input_to_graph_input_indices) {
+          kernel_actor->SetInputDeviceTensor(input_device_tensors_[item.second], item.first);
+          kernel_actor->memory_free_list_[item.first] = input_device_tensors_[item.second];
+          kernel_actor->CopyInputDeviceTensor(input_device_tensors_[item.second], item.first, nullptr);
+        }
+      }
+      // 1.3. Prepare const value.
+      if (!kernel_actor->device_tensor_store_keys_.empty()) {
+        // Collect the inputs from device tensor store.
+        kernel_actor->FetchInputByTensorStore(
+          &kernel_actor->input_device_tensors_, &kernel_actor->input_kernel_tensors_,
+          &kernel_actor->input_kernel_tensors_for_infer_, &kernel_actor->memory_free_list_, nullptr);
+      }
+      SetTraceMemoryForKernel(kernel_actor, true);
+      SetInputMemory(kernel_actor);
+      if (!kernel_actor->max_ref_cnt_output_list_.empty()) {
+        // Allocate dynamic memory for graph output.
+        MemoryManagerActor::GetInstance()->AllocateMemory(&(kernel_actor->max_ref_cnt_output_list_),
+                                                          kernel_actor->device_contexts_[0], context,
+                                                          kernel_actor->GetAID());
+      }
+
+      // if (IS_OUTPUT_ON(MsLogLevel::kDebug)) {
+      //   MS_LOG(DEBUG) << "Begin check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      //   for (size_t i = 0; i < kernel_actor->input_kernel_tensors_.size(); i++) {
+      //     auto &input_kt = kernel_actor->input_kernel_tensors_[i];
+      //     if (input_kt) {
+      //       if (input_kt->device_ptr() == nullptr) {
+      //         MS_LOG(INFO) << "Find nullptr for input[" << i
+      //                      << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      //       } else {
+      //         MS_LOG(DEBUG) << "Dump input[" << i << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
+      //                       << ", ptr: " << input_kt->device_ptr() << ", size: " << input_kt->size()
+      //                       << ", shape: " << input_kt->GetShape()->ToString();
+      //       }
+      //     }
+      //   }
+      //   for (size_t i = 0; i < kernel_actor->output_kernel_tensors_.size(); i++) {
+      //     auto &output_kt = kernel_actor->output_kernel_tensors_[i];
+      //     if (output_kt) {
+      //       if (output_kt->device_ptr() == nullptr) {
+      //         MS_LOG(INFO) << "Find nullptr for output[" << i
+      //                      << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      //       } else {
+      //         MS_LOG(DEBUG) << "Dump output[" << i << "] for kernel: " <<
+      //         kernel_actor->kernel_->fullname_with_scope()
+      //                       << ", ptr: " << output_kt->device_ptr() << ", size: " << output_kt->size()
+      //                       << ", shape: " << output_kt->GetShape()->ToString();
+      //       }
+      //       // output_kt->set_stream_id(real_stream_id);
+      //     }
+      //   }
+      //   for (size_t i = 0; i < kernel_actor->workspace_kernel_tensors_.size(); i++) {
+      //     auto &ws_kt = kernel_actor->workspace_kernel_tensors_[i];
+      //     if (ws_kt) {
+      //       if (ws_kt->device_ptr() == nullptr) {
+      //         MS_LOG(INFO) << "Find nullptr for workspace[" << i
+      //                      << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      //       } else {
+      //         MS_LOG(DEBUG) << "Dump workspace[" << i
+      //                       << "] for kernel: " << kernel_actor->kernel_->fullname_with_scope()
+      //                       << ", ptr: " << ws_kt->device_ptr() << ", size: " << ws_kt->size();
+      //       }
+      //       // ws_kt->set_stream_id(real_stream_id);
+      //     }
+      //   }
+      //   MS_LOG(DEBUG) << "End check parameter for kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      // }
+
+      if (!kernel_actor->is_launch_skipped_) {
+        MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+        // std::lock_guard<std::mutex> lock(mtx_);
+        // if (use_lock_) {
+        //   mtx_.lock();
+        // }
+        auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+          kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
+          kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, real_stream);
+        // if (use_lock_) {
+        //   mtx_.unlock();
+        // }
+
+        if (!ret) {
+          MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
+        }
+        // if (block_launch_) {
+        //   if (index == 0) {
+        //     if (!device_contexts_[0]->device_res_manager_->SyncStream(real_stream_id)) {
+        //       MS_LOG(EXCEPTION) << "lzylog sync stream failed for kernel: "
+        //                         << kernel_actor->kernel_->fullname_with_scope();
+        //     }
+        //   }
+        // }
+        MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      }
+    }
+
+    events_[index + inner_index * parallel_dispatch_num_ + 1]->RecordEvent(streams_[index].first);
+  }
+}
+
+void SuperKernelActor::ParallelDispatchKernels(OpContext<DeviceTensor> *const context) {
+  device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
+
+  events_.front()->RecordEvent(0);
+  // {
+  //   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "PreWiatAllEvent");
+  //   for (size_t j = 0; j < inner_parallel_dispatch_num_; j++) {
+  //     for (size_t i = 0; i < parallel_dispatch_num_; i++) {
+  //       events_[j * parallel_dispatch_num_ + i]->WaitEvent(streams_[i].first);
+  //     }
+  //   }
+  // }
+  for (size_t i = 0; i < parallel_dispatch_num_; i++) {
+    const auto &queue = queues_[i];
+    queue->Push(std::make_shared<RunGraphTask>([this, i, context]() { DispatchBatchKernels(i, context); }, nullptr));
+    if (seq_launch_) {
+      queue->Wait();
+    }
+  }
+
+  // Dispatch communication ops and the kernel need force resize.
+  auto *default_stream = device_contexts_[0]->device_res_manager_->GetStream(0);
+  for (auto &kernel_actor : commu_ops_) {
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    auto comm_iter = commu_op_events_.find(kernel_actor.get());
+    if (comm_iter == commu_op_events_.end()) {
+      MS_LOG(EXCEPTION) << "Not find kernel actor : " << kernel_actor->kernel()->fullname_with_scope();
+    }
+    std::array<DeviceEventPtr, 2> &event_array = comm_iter->second;
+    auto &wait_event = event_array[0];
+    auto &record_event = event_array[1];
+
+    // Prepare input:
+    const auto &kernel = kernel_actor->kernel_;
+    const auto &input_iter = kernel_input_to_graph_input_indices_.find(kernel.get());
+    if (input_iter != kernel_input_to_graph_input_indices_.end()) {
+      std::vector<std::pair<size_t, size_t>> &input_to_graph_input_indices = input_iter->second;
+      for (const auto &item : input_to_graph_input_indices) {
+        kernel_actor->SetInputDeviceTensor(input_device_tensors_[item.second], item.first);
+        kernel_actor->memory_free_list_[item.first] = input_device_tensors_[item.second];
+        kernel_actor->CopyInputDeviceTensor(input_device_tensors_[item.second], item.first, nullptr);
+      }
+    }
+    // Prepare const value.
+    if (!kernel_actor->device_tensor_store_keys_.empty()) {
+      // Collect the inputs from device tensor store.
+      kernel_actor->FetchInputByTensorStore(&kernel_actor->input_device_tensors_, &kernel_actor->input_kernel_tensors_,
+                                            &kernel_actor->input_kernel_tensors_for_infer_,
+                                            &kernel_actor->memory_free_list_, nullptr);
+    }
+    SetTraceMemoryForKernel(kernel_actor, true);
+    SetInputMemory(kernel_actor);
+    if (!kernel_actor->max_ref_cnt_output_list_.empty()) {
+      // Allocate dynamic memory for graph output.
+      MemoryManagerActor::GetInstance()->AllocateMemory(
+        &(kernel_actor->max_ref_cnt_output_list_), kernel_actor->device_contexts_[0], context, kernel_actor->GetAID());
+    }
+
+    auto &llm_manager = LLMManager::GetInstance();
+    bool need_force_resize = llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name());
+    if (need_force_resize) {
+      kernel_actor->ResizeKernelMod();
+      kernel_actor->FetchOutputDeviceTensor(nullptr);
+      kernel_actor->FetchWorkspaceDeviceTensor();
+    }
+
+    wait_event->WaitEvent(0);
+
+    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+    // std::lock_guard<std::mutex> lock(mtx_);
+    // if (use_lock_) {
+    //   mtx_.lock();
+    // }
+    auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+      kernel_actor->kernel_, kernel_actor->input_kernel_tensors_, kernel_actor->workspace_kernel_tensors_,
+      kernel_actor->output_kernel_tensors_, kernel_actor->kernel_mod_, default_stream);
+    // if (use_lock_) {
+    //   mtx_.unlock();
+    // }
+    if (!ret) {
+      MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
+    }
+    MS_LOG(DEBUG) << "End launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
+
+    if (block_launch_comm_) {
+      MS_LOG(INFO) << "Begin sync kernel: " << kernel_actor->kernel_->fullname_with_scope();
+      device_contexts_[0]->device_res_manager_->SyncStream(0);
+      MS_LOG(INFO) << "End sync kernel: " << kernel_actor->kernel_->fullname_with_scope();
+    }
+    record_event->RecordEvent(0);
+  }
+
+  for (auto &q : queues_) {
+    GilReleaseWithCheck release_gil;
+    q->Wait();
+  }
+
+  events_.back()->WaitEvent(0);
+  {
+    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPostLaunch, "FinalWaitEvent");
+    for (auto &e : events_) {
+      e->WaitEvent();
+    }
+
+    for (auto &item : commu_op_events_) {
+      for (auto &e : item.second) {
+        // MS_EXCEPTION_IF_NULL(e);
+        e->WaitEvent();
+      }
+    }
+  }
 }
 
 void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const context) {
@@ -845,6 +1324,15 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   if ((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) {
     MemoryManagerActor::GetInstance()->AllocateSomasMemory(somas_info_, device_contexts_[0], context, GetAID());
   }
+
+  // if (total enable batch launch) {  // TODO , move to prepare actor?
+  // 把各个图的未释放的内存收集起来，以图名为key，图切换（和上次
+  // 图不同或者和单例里保存的pick的图名不同）或者转静态失败统一清理 下同。
+  //   FreeTraceMemoryForAllGraph();
+  //   FreeAllOutputKernels();
+  //   FreeGraphInputs();
+  // }
+
   if (enable_trace_memory_ && graph_->is_dynamic_shape() && (graph_phase_.find("increment") != std::string::npos)) {
     MS_LOG(DEBUG) << "Enable trace memory for increment inference graph: " << graph_->graph_id()
                   << ", phase: " << graph_phase_;
@@ -856,9 +1344,19 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
     }
   }
 
-  // 3. Launch all kernels by execution order in kernel graph.
-  if (!LaunchAllKernels(context)) {
-    MS_INTERNAL_EXCEPTION(RuntimeError) << "Launch kernels by execution order failed for graph: " << graph_->ToString();
+  // TODO
+  // if (enable_batch_launch the step) {
+  if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
+    // 1. xia fa batch ,async
+    ParallelDispatchKernels(context);
+    // 2. xiaofei yige batch
+    // 3. xiafa zhiyilai suanzi
+  } else {
+    // 3. Launch all kernels by execution order in kernel graph.
+    if (!LaunchAllKernels(context)) {
+      MS_INTERNAL_EXCEPTION(RuntimeError)
+        << "Launch kernels by execution order failed for graph: " << graph_->ToString();
+    }
   }
 
   if (((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) ||
@@ -876,10 +1374,13 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kMemoryFree, GetAID().Name());
     MemoryTraceManager::GetInstance().MergeBlocks();
   }
+
+  // if (not enable batch launch for this step) // TODO
   if (ActorDispatcher::enable_use_trace_memory()) {
     // Free block memory for use trace memory (run by static shape) step.
     FreeTraceMemory();
   }
+  // }
 
   // Free input data for use trace memory (run by static shape) step.
   PostRun(context);
@@ -1158,6 +1659,183 @@ void SuperKernelActor::BuildAndLinkKernelActors() {
     BuildKernelActors();
     LinkKernelActors();
   }
+
+  // TODO: move to construct;
+  enable_parallel_dispatch_ = EnableParallelDispatchKernel() && (graph_phase_.find("increment") != std::string::npos);
+  if (!enable_parallel_dispatch_) {
+    return;
+  }
+
+  const static char kParallelDispatchNum[] = "MS_PARALLEL_DISPATCH_NUM";
+  const static std::string parallel_dispatch_num_env = common::GetEnv(kParallelDispatchNum);
+  if (!parallel_dispatch_num_env.empty()) {
+    parallel_dispatch_num_ = std::stoul(parallel_dispatch_num_env);
+  }
+  if (parallel_dispatch_num_ < 1) {
+    MS_LOG(EXCEPTION) << "Invalid parallel dispatch num: " << parallel_dispatch_num_;
+  }
+  MS_LOG(WARNING) << "The parallel dispatch number: " << parallel_dispatch_num_;
+
+  const static std::string disable_comm_seq = common::GetEnv("MS_DISABLE_COMM_OP_SEQ");
+  if (!disable_comm_seq.empty()) {
+    disable_comm_op_seq_ = disable_comm_seq == "1";
+  }
+
+  const static std::string inner_parallel_dispatch_num_env = common::GetEnv("MS_INNER_PARALLEL_DISPATCH_NUM");
+  if (!inner_parallel_dispatch_num_env.empty()) {
+    inner_parallel_dispatch_num_ = std::stoul(inner_parallel_dispatch_num_env);
+  }
+  MS_LOG(WARNING) << "The inner_parallel_dispatch_num_: " << inner_parallel_dispatch_num_;
+
+  const static std::string first_batch_percent_env = common::GetEnv("MS_FIRST_BATCH_PERCENT");
+  if (!first_batch_percent_env.empty()) {
+    first_batch_percent = std::stoul(first_batch_percent_env);
+  }
+
+  // SplitKernelActorsToParallelDispatch();
+  batch_kernel_actors_.resize(parallel_dispatch_num_ * inner_parallel_dispatch_num_);
+  size_t total_kernel_num = kernel_actors_.size();
+  size_t kernel_num_per_dispatcher = total_kernel_num / (parallel_dispatch_num_ * inner_parallel_dispatch_num_);
+  // size_t inner_kernel_num_per_dispatcher = kernel_num_per_dispatcher / inner_parallel_dispatch_num_;
+  MS_LOG(WARNING) << "The inner_kernel_num_per_dispatcher: " << kernel_num_per_dispatcher;
+  MS_LOG(WARNING) << "Total kernel num: " << kernel_actors_.size();
+  auto begin_iter = kernel_actors_.begin();
+  if (inner_parallel_dispatch_num_ > 1) {
+    for (size_t i = 0; i < batch_kernel_actors_.size(); i++) {
+      if (i < batch_kernel_actors_.size() - 1) {
+        batch_kernel_actors_[i] = std::vector<KernelActorPtr>(begin_iter + i * kernel_num_per_dispatcher,
+                                                              begin_iter + (i + 1) * kernel_num_per_dispatcher);
+      } else {
+        batch_kernel_actors_[i] =
+          std::vector<KernelActorPtr>(begin_iter + i * kernel_num_per_dispatcher, kernel_actors_.end());
+      }
+      MS_LOG(INFO) << "The slice[" << i << "] kernel num: " << batch_kernel_actors_[i].size();
+    }
+  } else {
+    if (first_batch_percent == 0 || first_batch_percent_env.empty()) {
+      for (size_t i = 0; i < parallel_dispatch_num_; i++) {
+        if (i < parallel_dispatch_num_ - 1) {
+          batch_kernel_actors_[i] = std::vector<KernelActorPtr>(begin_iter + i * kernel_num_per_dispatcher,
+                                                                begin_iter + (i + 1) * kernel_num_per_dispatcher);
+        } else {
+          batch_kernel_actors_[i] =
+            std::vector<KernelActorPtr>(begin_iter + i * kernel_num_per_dispatcher, kernel_actors_.end());
+        }
+        MS_LOG(INFO) << "The slice[" << i << "] kernel num: " << batch_kernel_actors_[i].size();
+      }
+    } else {
+      size_t first_batch_num = std::floor((static_cast<float>(first_batch_percent) / 100.0) * total_kernel_num);
+      if (parallel_dispatch_num_ != 2) {
+        MS_LOG(EXCEPTION) << "Only 2 parallel dispatch supports set first batch number percent";
+      }
+      batch_kernel_actors_[0] = std::vector<KernelActorPtr>(begin_iter, begin_iter + first_batch_num);
+      batch_kernel_actors_[1] = std::vector<KernelActorPtr>(begin_iter + first_batch_num, kernel_actors_.end());
+      MS_LOG(INFO) << "The first batch percent: " << (static_cast<float>(first_batch_percent) / 100.0)
+                   << ", first batch num: " << batch_kernel_actors_[0].size()
+                   << ", second batch num: " << batch_kernel_actors_[1].size();
+    }
+  }
+
+  //
+  bool disable_change_comm_group_ = true;
+  const static std::string disable_change_comm_group = common::GetEnv("MS_DISABLE_CHANGE_COMM_GROUP");
+  if (!disable_change_comm_group.empty()) {
+    disable_change_comm_group_ = disable_change_comm_group == "1";
+  }
+  // Change communication group for comm ops.
+  if (!disable_change_comm_group_) {
+    std::vector<std::vector<KernelActorPtr>> batch_comm_kernel_actors(batch_kernel_actors_.size());
+    HashSet<std::string> group_set;
+
+    for (size_t i = 0; i < batch_kernel_actors_.size(); i++) {
+      auto &kernel_actors = batch_kernel_actors_[i];
+      for (auto &kernel_actor : kernel_actors) {
+        if (!kernel_actor) {
+          continue;
+        }
+        if (!common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_)) {
+          continue;
+        }
+
+        batch_comm_kernel_actors[i].emplace_back(kernel_actor);
+        if (common::AnfAlgo::HasNodeAttr(kAttrGroup, kernel_actor->kernel_)) {
+          auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(kernel_actor->kernel_, kAttrGroup);
+          group_set.insert(group_name);
+        } else {
+          MS_LOG(EXCEPTION) << "Can not get communication group for kernel: "
+                            << kernel_actor->kernel_->fullname_with_scope();
+        }
+      }
+    }
+
+    if (group_set.size() > 1) {
+      MS_LOG(WARNING) << "Communication ops parallel dispatch doesn't support multi communication group now, disable "
+                         "parallel dispatch for communication ops.";
+      disable_comm_op_seq_ = false;
+    } else {
+      std::string old_group_name = "";
+      std::vector<uint32_t> group_ranks = {};
+      if (group_set.size() == 1) {
+        old_group_name = *group_set.begin();
+        group_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(old_group_name);
+        MS_LOG(INFO) << "Old group name: " << old_group_name << ", group ranks: " << group_ranks;
+      }
+
+      for (size_t i = 0; i < batch_comm_kernel_actors.size(); i++) {
+        auto &comm_kernel_actors = batch_comm_kernel_actors[i];
+        if (comm_kernel_actors.empty()) {
+          continue;
+        }
+        // 1. New communication group.
+        const std::string new_group_name = std::string("parallel_dispatch_group_") + std::to_string(i);
+        distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(new_group_name, group_ranks);
+        // distributed::collective::CollectiveManager::instance()->InitCommunicationGroup(new_group_name, 200);
+
+        // 2. Repalce old communication group and re-init kernel mod for communication ops.
+        for (auto &kernel_actor : comm_kernel_actors) {
+          auto &kernel = kernel_actor->kernel_;
+          MS_EXCEPTION_IF_NULL(kernel_actor);
+          common::AnfAlgo::SetNodeAttr(kAttrGroup, MakeValue<std::string>(new_group_name), kernel);
+
+          std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
+          std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(kernel);
+
+          MS_LOG(INFO) << "Begin init kernel: " << kernel->fullname_with_scope();
+          if (!kernel_actor->kernel_mod_->Init(common::AnfAlgo::GetCNodePrimitive(kernel), input_kernel_tensors,
+                                               output_kernel_tensors)) {
+            MS_LOG_WITH_NODE(EXCEPTION, kernel) << "#dmsg#Kernel build failed:#dmsg#Initialize kernel op["
+                                                << kernel->fullname_with_scope() << "] failed.";
+          }
+          MS_LOG(INFO) << "End init kernel: " << kernel->fullname_with_scope();
+
+          if (kernel::CheckResizeCondition(kernel)) {
+            MS_LOG(INFO) << "Begin Resize kernel: " << kernel->fullname_with_scope();
+            kernel_actor->kernel_mod_->Resize(input_kernel_tensors, output_kernel_tensors);
+            MS_LOG(INFO) << "End Resize kernel: " << kernel->fullname_with_scope();
+          }
+        }
+      }
+    }
+  }
+
+  for (auto &kernel_actor : kernel_actors_) {
+    if (!kernel_actor) {
+      continue;
+    }
+    auto &llm_manager = LLMManager::GetInstance();
+    const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
+    bool need_force_resize = llm_manager.need_force_resize(kernel_name);
+    if (need_force_resize ||
+        (!disable_comm_op_seq_ && (common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_) ||
+                                   kernel_name == "QbmmAllReduceAdd" || kernel_name == "MatmulAllReduceAddRmsNorm"))) {
+      commu_ops_.push_back(kernel_actor);
+    } else if (!disable_comm_op_seq_ && (kernel_name.find("AllReduce") != std::string::npos ||
+                                         kernel_name.find("AllGather") != std::string::npos ||
+                                         kernel_name.find("ReduceScatter") != std::string::npos ||
+                                         kernel_name.find("AllToAll") != std::string::npos)) {
+      MS_LOG(WARNING) << "Find communication op: " << kernel_name;
+    }
+  }
 }
 
 void SuperKernelActor::BuildKernelActors() {
@@ -1255,6 +1933,7 @@ void SuperKernelActor::BuildKernelActors() {
     const auto &output_actor = iter->second;
     MS_EXCEPTION_IF_NULL(output_actor);
     output_actor->is_output_kernel_ = true;
+    // TODO : collect output kernel tensors.
     SchedulerHelper::AddSomasInfoForGraphOutput(output_actor, output_index, graph_->graph_id());
   }
 
