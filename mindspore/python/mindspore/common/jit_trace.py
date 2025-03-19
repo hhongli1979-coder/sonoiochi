@@ -91,6 +91,7 @@ def _sync_stub_tensor(stub):
         return list(_sync_stub_tensor(item) for item in stub)
     return stub
 
+
 def convert_tensorpy(args):
     new_args = []
     for arg in args:
