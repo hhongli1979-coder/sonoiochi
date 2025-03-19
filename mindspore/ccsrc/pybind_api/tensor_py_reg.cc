@@ -1300,6 +1300,8 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "O", &state)) {
       return nullptr;
     }
+    // self will return
+    Py_INCREF(self);
   } else if (!PyArg_ParseTuple(args, "OO", &tensor, &state)) {
     return nullptr;
   }
@@ -1322,7 +1324,6 @@ static PyObject *TensorPython_setstate(PyObject *self, PyObject *args) {
   resultTensor->value.SetDevice(TensorPyImpl::GetDeviceFromPython(p));
   resultTensor->value.SetSymbolicShape(TensorPyImpl::GetSymbolicShapeFromPython(p));
   resultTensor->value.SetInitFinished(true);
-  Py_INCREF(resultTensor);
   return reinterpret_cast<PyObject *>(resultTensor);
   HANDLE_MS_EXCEPTION_END
 }
