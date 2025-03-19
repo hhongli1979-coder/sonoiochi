@@ -516,7 +516,6 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
   // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean.
   (void)address_modified_input_nodes_.insert(input_node.get());
   tensor_address->set_flag(device_address->flag());
-  DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(tensor_address, input_node, 0);
   if (is_kv_cache) {
     const auto &kernel_tensor = device_address->kernel_tensor();
     MS_EXCEPTION_IF_NULL(kernel_tensor);
@@ -853,6 +852,8 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
   // Fill host tensors.
   std::vector<TensorPtr> host_tensors;
   host_tensors.resize(host_data_source_actor_->data_nodes().size());
+  host_tensors_.resize(host_data_source_actor_->data_nodes().size());
+  bool isDyn = false;
   for (size_t i = 0; i < graph_compiler_info_->graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info_->graphs_[i];
     MS_EXCEPTION_IF_NULL(graph);
@@ -879,7 +880,17 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
         std::string error_info = "The position of tensor is out of range: " + std::to_string(tensor_position);
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
       }
-      MS_LOG(DEBUG) << "Set tensor position:" << tensor_position << " for input data.";
+
+      const auto &node_name = input_node->fullname_with_scope();
+      input_tensor->set_name(node_name);
+      MS_LOG(DEBUG) << "Set tensor position:" << tensor_position << " for input data, input node: " << node_name;
+
+      if (!isDyn) {
+        if (host_tensors_[tensor_position] != input_tensor->shape() || input_tensor->shape().empty()) {
+          isDyn = true;
+        }
+      }
+      host_tensors_[tensor_position] = input_tensor->shape();
       host_tensors[tensor_position] = input_tensor;
 
       // Synchronize dynamic shape info of the input tensor to the parameter node of graph.
@@ -893,21 +904,56 @@ void DataPrepareActor::PrepareDataForHostTensorQueue(const std::vector<std::vect
 
   PrepareHostTensorQueueForControlNode(input_tensors.back(), &host_tensors, context);
 
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    PrepareInputForInferBoost(host_tensors, isDyn);
+  }
   host_tensor_queue_->Push(host_tensors);
 }
 
-void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tensors,
-                                         const std::vector<size_t> &host_param_indexes) {
+void DataPrepareActor::PrepareInputForInferBoost(std::vector<TensorPtr> host_tensors, bool is_dynamic_shape) {
+  if (!EnableKbkSubGraphExecute()) {
+    return;
+  }
+
+  RecordGraphInputs(host_tensors);
+  if (!has_dynamic_shape_) {
+    return;
+  }
+  ActorDispatcher::set_enable_static_shape(!is_dynamic_shape);
+
+  const auto &phase = graph_compiler_info_->graph_phase_;
+  bool is_increment_graph = (phase.find("increment") != std::string::npos);
+  MS_LOG(DEBUG) << "The actor set: " << graph_compiler_info_->name_ << " phase: " << graph_compiler_info_->graph_phase_
+                << ", enable static shape: " << ActorDispatcher::enable_static_shape();
+  if (EnableTraceMemory() && is_increment_graph) {
+    if (has_continuous_memory()) {
+      MS_LOG(EXCEPTION)
+        << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
+    }
+    if (!ActorDispatcher::enable_static_shape()) {
+      ActorDispatcher::set_enable_trace_dynamic_memory(true);
+    } else {
+      ActorDispatcher::set_enable_use_trace_memory(true);
+      ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
+      if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
+        MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: " << graph_compiler_info_->name_
+                     << ", graph phase: " << graph_compiler_info_->graph_phase_;
+      }
+    }
+  }
+}
+
+void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tensors) {
   auto &llm_manager = LLMManager::GetInstance();
   for (size_t i = 0; i < host_tensors.size(); ++i) {
     auto host_tensor = host_tensors[i];
     if (host_tensor == nullptr) {
       continue;
     }
-    auto param_index = host_param_indexes[i];
-    const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[param_index];
-    // host_tensor must not be nullptr
-    llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), host_tensor->data_ptr());
+    llm_manager.add_graph_input(host_tensor->name(), host_tensor->data_ptr());
   }
 }
 
@@ -1006,30 +1052,8 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
     }
   }
 
-  if (enable_infer_boost && EnableKbkSubGraphExecute()) {
-    RecordGraphInputs(host_tensors, host_param_indexes);
-    if (has_dynamic_shape_) {
-      ActorDispatcher::set_enable_static_shape(!isDyn);
-
-      const auto &phase = graph_compiler_info_->graph_phase_;
-      bool is_increment_graph = (phase.find("increment") != std::string::npos);
-      if (EnableTraceMemory() && is_increment_graph) {
-        if (has_continuous_memory()) {
-          MS_LOG(EXCEPTION)
-            << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
-        }
-        if (!ActorDispatcher::enable_static_shape()) {
-          ActorDispatcher::set_enable_trace_dynamic_memory(true);
-        } else {
-          ActorDispatcher::set_enable_use_trace_memory(true);
-          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
-          if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
-            MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: " << graph_compiler_info_->name_
-                         << ", graph phase: " << graph_compiler_info_->graph_phase_;
-          }
-        }
-      }
-    }
+  if (enable_infer_boost) {
+    PrepareInputForInferBoost(host_tensors, isDyn);
   }
   host_tensor_queue_->Push(host_tensors);
 }

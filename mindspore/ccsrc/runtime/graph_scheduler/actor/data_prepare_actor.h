@@ -90,6 +90,7 @@ class DataPrepareActor : public DebugAwareActor {
   void PrepareDataForHostTensorQueue(const std::vector<std::vector<TensorPtr>> &input_tensors, const VectorRef &args,
                                      OpContext<DeviceTensor> *const context);
   void PrepareDataForHostTensorQueueNew(const VectorRef &args, OpContext<DeviceTensor> *const context);
+  void PrepareInputForInferBoost(std::vector<TensorPtr> host_tensors, bool is_dynamic_shape);
 
   void RaiseARFError(const VectorRef &args);
 
@@ -128,7 +129,7 @@ class DataPrepareActor : public DebugAwareActor {
 
   void SetInitTensorsIfNeeded(const std::vector<std::vector<TensorPtr>> &input_tensors);
 
-  void RecordGraphInputs(const std::vector<TensorPtr> &host_tensors, const std::vector<size_t> &host_param_indexes);
+  void RecordGraphInputs(const std::vector<TensorPtr> &host_tensors);
 
   // Preprocess before prepare data for data prepare actor.
   void PreprocessBeforePrepareData() const;
