@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include <set>
 #include <algorithm>
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
