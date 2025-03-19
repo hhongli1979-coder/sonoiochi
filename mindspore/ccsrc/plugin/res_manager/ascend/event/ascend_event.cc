@@ -37,6 +37,7 @@ AscendEvent::AscendEvent() {
     MS_LOG(ERROR) << "aclrtCreateEvent failed, ret:" << ret;
     event_ = nullptr;
   }
+  MS_LOG(ERROR) << "Create ascend event : " << this;
 }
 
 AscendEvent::AscendEvent(uint32_t flag, bool use_extensional_api) {
@@ -52,6 +53,7 @@ AscendEvent::AscendEvent(uint32_t flag, bool use_extensional_api) {
   }
   has_flag_ = true;
   MS_LOG(DEBUG) << "Create ascend event success, flag : " << flag << ".";
+  MS_LOG(ERROR) << "Create ascend event : " << this;
 }
 
 AscendTimeEvent::AscendTimeEvent() {
@@ -60,6 +62,7 @@ AscendTimeEvent::AscendTimeEvent() {
     MS_LOG(ERROR) << "aclrtCreateEvent failed, ret:" << ret;
     event_ = nullptr;
   }
+  MS_LOG(ERROR) << "Create ascend event : " << this;
 }
 
 AscendEvent::~AscendEvent() {
@@ -73,6 +76,7 @@ AscendEvent::~AscendEvent() {
   event_ = nullptr;
   wait_stream_ = nullptr;
   record_stream_ = nullptr;
+  MS_LOG(ERROR) << "Destroy ascend event : " << this;
 }
 
 bool AscendEvent::IsReady() const { return event_ != nullptr; }
@@ -217,6 +221,7 @@ void AscendEvent::SyncEvent() {
 }
 
 bool AscendEvent::QueryEvent() {
+  MS_LOG(ERROR) << "Query ascend event : " << this;
   MS_EXCEPTION_IF_NULL(event_);
   aclrtEventRecordedStatus status;
   auto ret = CALL_ASCEND_API(aclrtQueryEventStatus, event_, &status);

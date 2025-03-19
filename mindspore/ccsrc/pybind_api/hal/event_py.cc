@@ -28,8 +28,12 @@ namespace mindspore {
 namespace hal {
 std::unordered_map<std::shared_ptr<DeviceEvent>, int64_t> EventCnt::unrecorded_cnt_;
 std::mutex EventCnt::unrecorded_cnt_mtx_;
+explicit EventPy::EventPy(bool enable_timing, bool blocking) : enable_timing_(enable_timing), blocking_(blocking) {
+  MS_LOG(ERROR) << "Create EventPy : " << this;
+}
 
 EventPy::~EventPy() {
+  MS_LOG(ERROR) << "Destroy EventPy : " << this;
   if (creator_stream_ != nullptr && event_ != nullptr) {
     runtime::Pipeline::Get().WaitForward();
     const auto &device_ctx = creator_stream_->device_ctx();
@@ -183,6 +187,7 @@ float EventPy::ElapsedTime(const EventPyPtr &other_event) {
 }
 
 bool EventPy::Query() {
+  MS_LOG(ERROR) << "Query event : " << this;
   if (!is_created_) {
     MS_LOG(DEBUG) << "Event has not been created yet.";
     return true;
