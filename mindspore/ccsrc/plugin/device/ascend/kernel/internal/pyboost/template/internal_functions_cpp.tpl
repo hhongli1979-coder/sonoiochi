@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/ascend/pyboost/internal_func/functions.h"
+#include "kernel/ascend/pyboost/auto_gen_func/functions.h"
 
 #include <string>
 #include <utility>
@@ -23,6 +23,7 @@
 #include <unordered_map>
 
 #include "runtime/hardware/device_context_manager.h"
+#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace kernel {

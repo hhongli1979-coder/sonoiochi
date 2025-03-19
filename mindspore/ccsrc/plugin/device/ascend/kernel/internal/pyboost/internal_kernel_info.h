@@ -143,30 +143,26 @@ using InternalKernelInfoPtr = std::shared_ptr<InternalKernelInfo>;
       });                                                                                                           \
   } while (false)
 
-#define LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_)                          \
-  do {                                                                                                          \
-    uint64_t start_time = 0;                                                                                    \
-    PROFILER_START(start_time);                                                                                 \
-    const std::string kernel_name = kernel_name_;                                                               \
-    internal::InternalOpPtr internal_op = internal_op_;                                                         \
-    TilingCacheItemPtr tiling_ptr = tiling_info_;                                                               \
-    pyboost::PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(                            \
-      [kernel_name, op, internal_op, inputs, outputs, tiling_ptr]() {                                           \
-        auto device_context = op->device_context();                                                             \
-        pyboost::PyBoostUtils::MallocInternalOpInputs(device_context, inputs);                                  \
-        pyboost::PyBoostUtils::MallocOpOutputs(device_context, outputs);                                        \
-        internal::InputsAddrList inputs_addr;                                                                   \
-        internal::OutputsAddrList outputs_addr;                                                                 \
-        InternalKernelInfo::UpdateAddr(inputs_addr, inputs);                                                    \
-        InternalKernelInfo::UpdateAddr(outputs_addr, outputs);                                                  \
-        internal::WsAddrList internal_wss_addr;                                                                 \
-        InternalKernelInfo::MallocWorkspace(device_context, op->stream_id(), internal_op, internal_wss_addr);   \
-        LAUNCH_INTERNAL_KERNEL(op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr,          \
-                               internal_wss_addr, kernel_name);                                                 \
-      },                                                                                                        \
-      kernel_name_));                                                                                           \
-    PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask, \
-                 "Internal::Launch", false)                                                                     \
+#define LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_)                                \
+  do {                                                                                                                \
+    uint64_t start_time = 0;                                                                                          \
+    PROFILER_START(start_time);                                                                                       \
+    const std::string kernel_name = kernel_name_;                                                                     \
+    internal::InternalOpPtr internal_op = internal_op_;                                                               \
+    TilingCacheItemPtr tiling_ptr = tiling_info_;                                                                     \
+    auto device_context = op->device_context();                                                                       \
+    pyboost::PyBoostUtils::MallocInternalOpInputs(device_context, inputs);                                            \
+    pyboost::PyBoostUtils::MallocOpOutputs(device_context, outputs);                                                  \
+    internal::InputsAddrList inputs_addr;                                                                             \
+    internal::OutputsAddrList outputs_addr;                                                                           \
+    InternalKernelInfo::UpdateAddr(inputs_addr, inputs);                                                              \
+    InternalKernelInfo::UpdateAddr(outputs_addr, outputs);                                                            \
+    internal::WsAddrList internal_wss_addr;                                                                           \
+    InternalKernelInfo::MallocWorkspace(device_context, op->stream_id(), internal_op, internal_wss_addr);             \
+    LAUNCH_INTERNAL_KERNEL(op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr, internal_wss_addr, \
+                           kernel_name);                                                                              \
+    PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,       \
+                 "Internal::Launch", false)                                                                           \
   } while (false)
 
 }  // namespace kernel
