@@ -391,4 +391,6 @@ deprecated_tensor_method_map = {
     "count_nonzero": "deprecated_tensor_count_nonzero",
     # 1028
     "var": "deprecated_tensor_var",
+    # 1100
+    "reshape_as": "deprecated_tensor_reshape_as",
 }
