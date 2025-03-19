@@ -274,6 +274,11 @@ void AscendDeviceResManager::ResetStreamAndCtx() {
   }
 }
 
+bool AscendDeviceResManager::CmoAsync(void*src, size_t size, size_t *stream_id) const {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->CmoAsync(src, size, stream_id);
+}
+
 bool AscendDeviceResManager::CreateStream(size_t *stream_id) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->CreateStream(stream_id);

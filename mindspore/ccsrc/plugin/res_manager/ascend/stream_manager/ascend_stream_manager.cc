@@ -22,6 +22,8 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "pybind_api/gil_scoped_long_running.h"
+#include "acl/acl_rt.h"
+#include "acl/acl_base.h"
 
 namespace mindspore {
 namespace device {
@@ -67,6 +69,16 @@ uint32_t AscendStreamMng::GetCurAllocStreamId() const {
     MS_LOG(EXCEPTION) << "stream nums is 0, no stream id should be get";
   }
   return cur_stream_num_ - 1;
+}
+
+void AscendStreamMng::CmoAsync(void *src, size_t size, aclrtStream stream) {
+  std::lock_guard<std::mutex> lock_streams(stream_mutex_);
+  auto ret = ACL_ERROR_NONE;
+  aclrtCmoType cmotype = ACL_RT_CMO_TYPE_PREFETCH;
+  ret = CALL_ASCEND_API(aclrtCmoAsync, src, size, cmotype, stream);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "launch common cmo task failed, ret:" << ret;
+  }
 }
 
 void AscendStreamMng::CreateStream(aclrtStream *stream, int32_t priority) {
