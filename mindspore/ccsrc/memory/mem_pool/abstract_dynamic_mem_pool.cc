@@ -463,7 +463,7 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
 
   // Update stat.
   mem_stat_.used_size_ += mem_buf->size_;
-  mem_stat_.UpdatePeakSize();
+  mem_stat_.UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
   return std::make_pair(mem_buf, allocator);
 }
 
@@ -1022,7 +1022,12 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
 }
 
 // The statistics information.
-size_t AbstractDynamicMemPool::TotalMemStatistics() const { return mem_stat_.alloc_size_; }
+size_t AbstractDynamicMemPool::TotalMemStatistics() const {
+  if (IsEnableVmm()) {
+    return GetVmmUsedMemSize();
+  }
+  return mem_stat_.alloc_size_;
+}
 
 size_t AbstractDynamicMemPool::TotalUsedMemStatistics() const { return mem_stat_.used_size_; }
 
@@ -1113,7 +1118,7 @@ AbstractDynamicMemPool::PersistentMemBlocksInfoStatistics() const {
 
 void AbstractDynamicMemPool::ResetMaxMemReserved() {
   LockGuard lock(lock_);
-  mem_stat_.iter_alloc_peak_size_ = mem_stat_.alloc_size_;
+  mem_stat_.iter_alloc_peak_size_ = IsEnableVmm() ? GetVmmUsedMemSize() : mem_stat_.alloc_size_;
 }
 
 void AbstractDynamicMemPool::ResetMaxMemAllocated() {

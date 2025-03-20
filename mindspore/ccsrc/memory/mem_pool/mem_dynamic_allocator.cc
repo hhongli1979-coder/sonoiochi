@@ -403,7 +403,7 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool f
     mem_buf->status_ = DynamicMemBufStatus::kMemBufUsed;
     // Memory statistics
     mem_mng->mps_.total_used_mem_size_ += mem_buf->size_;
-    mem_mng->mps_.UpdatePeakSize();
+    mem_mng->mps_.UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
     if (target_status == DynamicMemBufStatus::kMemBufIdle) {
       mem_mng->mps_.total_idle_mem_size_ -= mem_buf->size_;
     } else if (target_status == DynamicMemBufStatus::kMemBufEagerFree) {
@@ -586,7 +586,7 @@ DeviceMemPtr DynamicMemPoolBestFit::CreateMemBlockAndMemBuf(size_t size, bool fr
   // Memory statistics
   mem_mng->mps_.total_mem_size_ += mem_block->size();
   mem_mng->mps_.total_used_mem_size_ += mem_buf->size_;
-  mem_mng->mps_.UpdatePeakSize();
+  mem_mng->mps_.UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
   if (mem_buf_status == DynamicMemBufStatus::kMemBufIdle) {
     mem_mng->mps_.total_idle_mem_size_ += source_size - mem_buf->size_;
   } else if (mem_buf_status == DynamicMemBufStatus::kMemBufEagerFree) {
@@ -1044,7 +1044,7 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
 
   // Memory statistics.
   mem_mng->mps_.total_used_mem_size_ += size;
-  mem_mng->mps_.UpdatePeakSize();
+  mem_mng->mps_.UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
   mem_mng->mps_.total_idle_mem_size_ -= size;
   MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Keep memory details, name:"
                                        << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
@@ -1422,6 +1422,9 @@ DynamicMemPoolBestFit::ExtractBlocksListInfo(const MemStatusManagerPtr &mem_mng)
 
 // The statistics information.
 size_t DynamicMemPoolBestFit::TotalMemStatistics() const {
+  if (IsEnableVmm()) {
+    return GetVmmUsedMemSize();
+  }
   return common_mem_->mps_.total_mem_size_ + persistent_mem_->mps_.total_mem_size_;
 }
 size_t DynamicMemPoolBestFit::TotalUsedMemStatistics() const {
@@ -1443,6 +1446,9 @@ size_t DynamicMemPoolBestFit::MaxMemAllocatedStatistics() const {
   return common_mem_->mps_.iter_used_mem_peak_size_ + persistent_mem_->mps_.iter_used_mem_peak_size_;
 }
 size_t DynamicMemPoolBestFit::MaxMemReservedStatistics() const {
+  if (IsEnableVmm()) {
+    return common_mem_->mps_.iter_total_mem_peak_size_;
+  }
   return common_mem_->mps_.iter_total_mem_peak_size_ + persistent_mem_->mps_.iter_total_mem_peak_size_;
 }
 size_t DynamicMemPoolBestFit::ActualPeakStatistics() const {
@@ -1476,8 +1482,12 @@ DynamicMemPoolBestFit::PersistentMemBlocksInfoStatistics() const {
   return ExtractBlocksListInfo(persistent_mem_);
 }
 void DynamicMemPoolBestFit::ResetMaxMemReserved() {
-  common_mem_->mps_.iter_total_mem_peak_size_ = common_mem_->mps_.total_mem_size_;
-  persistent_mem_->mps_.iter_total_mem_peak_size_ = persistent_mem_->mps_.total_mem_size_;
+  if (IsEnableVmm()) {
+    common_mem_->mps_.iter_total_mem_peak_size_ = GetVmmUsedMemSize();
+  } else {
+    common_mem_->mps_.iter_total_mem_peak_size_ = common_mem_->mps_.total_mem_size_;
+    persistent_mem_->mps_.iter_total_mem_peak_size_ = persistent_mem_->mps_.total_mem_size_;
+  }
 }
 void DynamicMemPoolBestFit::ResetMaxMemAllocated() {
   common_mem_->mps_.iter_used_mem_peak_size_ = common_mem_->mps_.total_used_mem_size_;
