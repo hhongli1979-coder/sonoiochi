@@ -500,7 +500,9 @@ bool AscendResManager::BindDeviceToCurrentThread(bool force_bind) const {
 }
 
 bool AscendResManager::CmoAsync(void *src, size_t size, size_t *stream_id) const {
+  MS_LOG(INFO) << "AscendResManager::CmoAsync enter... ";
   AscendStreamMng::GetInstance().CmoAsync(src, size, stream_id);
+  MS_LOG(INFO) << "AscendResManager::CmoAsync exit... ";
   return true;
 }
 

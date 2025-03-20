@@ -72,13 +72,18 @@ uint32_t AscendStreamMng::GetCurAllocStreamId() const {
 }
 
 void AscendStreamMng::CmoAsync(void *src, size_t size, aclrtStream stream) {
+  MS_LOG(INFO) << "AscendStreamMng::CmoAsync enter... ";
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   auto ret = ACL_ERROR_NONE;
   aclrtCmoType cmotype = ACL_RT_CMO_TYPE_PREFETCH;
+  MS_LOG(INFO) << "CALL_ASCEND_API ... ";
   ret = CALL_ASCEND_API(aclrtCmoAsync, src, size, cmotype, stream);
+  MS_LOG(INFO) << "CALL_ASCEND_API end ... ";
+  MS_LOG(INFO) << "AscendStreamMng::CmoAsync ret... " << ret;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "launch common cmo task failed, ret:" << ret;
   }
+  MS_LOG(INFO) << "AscendStreamMng::CmoAsync exit... ";
 }
 
 void AscendStreamMng::CreateStream(aclrtStream *stream, int32_t priority) {
