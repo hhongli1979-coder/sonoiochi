@@ -26,6 +26,9 @@ def generate_random_input(shape, dim):
     x = np.random.randn(*shape)
     return x, np.cumprod(x, dim)
 
+def constant_input(dim):
+    x = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+    return x, np.cumprod(x, dim)
 
 def cumprod_func(x, dim):
     return cumprod(x, dim)
@@ -74,8 +77,8 @@ def test_cumprod_normal(mode):
     Expectation: expect correct result.
     """
     test_shape = (2, 3, 4, 5)
-    dim1 = 2
-    dim2 = 0
+    dim1 = 0
+    dim2 = 1
 
     x, expect = generate_random_input(test_shape, dim1)
     expect1 = cumprod_grad(x, dim2)

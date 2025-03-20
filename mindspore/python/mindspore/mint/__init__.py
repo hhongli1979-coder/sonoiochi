@@ -96,7 +96,7 @@ from mindspore.ops.functional import log
 # 21
 from mindspore.ops.function.math_func import mul_ext as mul
 # 22
-from mindspore.ops.functional import cumprod
+from mindspore.ops.auto_generate import cumprod_ext as cumprod
 # 23
 from mindspore.ops.auto_generate import exp2
 # 24

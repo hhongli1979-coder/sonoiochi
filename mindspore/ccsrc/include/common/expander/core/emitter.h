@@ -466,6 +466,9 @@ class COMMON_EXPORT Emitter {
   }
   virtual NodePtr Copy(const NodePtr &input) { return Emit("Copy", {input}); }
   virtual NodePtr Cos(const NodePtr &input) { return Emit("Cos", {input}); }
+  virtual NodePtr CumprodExt(const NodePtr &input, const NodePtr &dim, const NodePtr &dtype) {
+    return Emit("CumprodExt", {input, dim, dtype});
+  }
   virtual NodePtr CumsumExt(const NodePtr &input, const NodePtr &dim, const NodePtr &dtype) {
     return Emit("CumsumExt", {input, dim, dtype});
   }

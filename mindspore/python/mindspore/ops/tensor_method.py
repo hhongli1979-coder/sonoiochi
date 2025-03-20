@@ -94,7 +94,7 @@ from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
 # 23 cos
 from mindspore.ops.function.math_func import cos
 # 24 cumprod
-
+from mindspore.ops.function.math_func import cumprod
 # 25 cumsum
 from mindspore.ops.function.math_func import cumsum
 # 26 dim
@@ -596,6 +596,10 @@ def tensor_cos(input):
 
 
 # 24 cumprod
+
+def tensor_cumprod(input, dim, dtype=None):
+    return cumprod(input, dim, dtype)
+
 
 # 25 cumsum
 def deprecated_tensor_cumsum(x, axis=None, dtype=None):
