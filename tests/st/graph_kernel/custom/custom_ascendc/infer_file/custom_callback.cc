@@ -58,8 +58,8 @@ extern "C" int aclnnBatchNormGetWorkSpaceSize(void *func_ptr, std::vector<void *
   aclTensor *input3 = static_cast<aclTensor *>(inputs[3]);
   aclTensor *input4 = static_cast<aclTensor *>(inputs[4]);
   bool *input5 = static_cast<bool *>(inputs[5]);
-  double *input6 = static_cast<double *>(inputs[6]);
-  double *input7 = static_cast<double *>(inputs[7]);
+  float *input6 = static_cast<float *>(inputs[6]);
+  float *input7 = static_cast<float *>(inputs[7]);
   aclTensor *output0 = static_cast<aclTensor *>(outputs[0]);
   aclTensor *output1 = static_cast<aclTensor *>(outputs[1]);
   aclTensor *output2 = static_cast<aclTensor *>(outputs[2]);
