@@ -152,11 +152,24 @@ struct DeviceAddrInfo {
   size_t max_size;
 };
 
+struct OpExecBuffer {
+  uint32_t stream_id_;  // stream id
+
+  DeviceAddrInfo out_val_ = {nullptr, 0};     // norm or max's output
+  DeviceAddrInfo out_square_ = {nullptr, 0};  // square output
+  DeviceAddrInfo out_result_ = {nullptr, 0};  // silent check result
+
+  DeviceAddrInfo workspace_ = {nullptr, 0};  // workspace for silent check related operators
+};
+using OpExecBufferPtr = std::shared_ptr<OpExecBuffer>;
+
 struct OpExecState {
   kernel::KernelModPtr kernel;
   KernelTensorPtr workspace;
   DeviceAddrInfo *output;
   std::string op_name;
+  // computing buffer info
+  OpExecBufferPtr buffer = nullptr;
 };
 
 struct CheckState {
@@ -190,12 +203,12 @@ class OPS_ASCEND_API SilentChecker {
   ~SilentChecker();
   void InitOpExecState(OpExecState *op_exec_state, const std::string &op_name,
                        const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
-                       DeviceAddrInfo *output);
+                       DeviceAddrInfo *output, const OpExecBufferPtr &exec_buf);
 
   void LaunchOperator(const OpExecState *op_exec_state, const std::vector<KernelTensor *> &inputs,
                       const std::vector<KernelTensor *> &outputs, KernelTensor *output_tensor, void *stream_ptr);
 
-  void RegisterCheck(const kernel::KernelModPtr &kernel_mod, const kernel::KernelTensor *dout);
+  void RegisterCheck(const kernel::KernelModPtr &kernel_mod, const kernel::KernelTensor *dout, uint32_t stream_id);
   void ClearCheckHooks() { check_states_.clear(); }
   void ExecuteCheck(const kernel::KernelMod *kernel_mod, const kernel::KernelTensor *dout, void *stream_ptr);
   void UpdateDeviceContext(const DeviceContext *device_context) { device_context_ = device_context; }
@@ -213,8 +226,13 @@ class OPS_ASCEND_API SilentChecker {
   void LaunchInplaceCopyAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
   void LaunchSilentCheckV3Async(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr);
 
-  KernelTensorPtr GenerateKernelTensor(TypeId dtype_id, const ShapeVector &shape, const ValuePtr &value = nullptr,
-                                       bool alloc_dev = false);
+  KernelTensorPtr GenerateKernelTensor(TypeId dtype_id, const ShapeVector &shape, uint32_t stream_id,
+                                       const ValuePtr &value = nullptr, bool alloc_dev = false);
+  OpExecBufferPtr CreateOpExecBuffer(uint32_t stream_id) {
+    auto exec_buf = std::make_shared<OpExecBuffer>();
+    exec_buf->stream_id_ = stream_id;
+    return op_bufs_.insert({stream_id, exec_buf}).first->second;
+  }
 
   std::unordered_map<const kernel::KernelMod *, CheckStatePtr> check_states_;
   const DeviceContext *device_context_ = nullptr;
@@ -224,8 +242,6 @@ class OPS_ASCEND_API SilentChecker {
   KernelTensorPtr p_scalar_ = nullptr;
   KernelTensorPtr dim_ = nullptr;
   KernelTensorPtr keep_dim_ = nullptr;
-  // constants used by aclnnNeTensor to find no-zero values
-  KernelTensorPtr zero_ = nullptr;
 
   // constants used by aclnnSilentCheck and aclnnSilentCheckV2
   KernelTensorPtr c_thresh_l1_ = nullptr;     // for silent check v2 and v3
@@ -237,11 +253,8 @@ class OPS_ASCEND_API SilentChecker {
   KernelTensorPtr beta1_ = nullptr;           // for silent check v3
 
   // fields for computing
-  DeviceAddrInfo out_val_ = {nullptr, 0};     // norm or max's output
-  DeviceAddrInfo out_square_ = {nullptr, 0};  // square output
-  DeviceAddrInfo out_result_ = {nullptr, 0};  // silent check result
-
-  DeviceAddrInfo workspace_ = {nullptr, 0};  // workspace for silent check related operators
+  // key is stream_id, value is computing buffer info
+  std::unordered_map<uint32_t, OpExecBufferPtr> op_bufs_;
 };
 }  // namespace ascend
 }  // namespace silentcheck

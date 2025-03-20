@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <deque>
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/parallel_context.h"
 #include "debug/profiler/profiler.h"
 #include "common/kernel.h"
@@ -149,10 +151,11 @@ void RegisterSilentCheckForNode(const CNodePtr &kernel, const kernel::KernelModP
     }
     return;
   }
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Register silent check for kernel opname:" << op_name
+  auto stream_id = AnfAlgo::GetStreamId(kernel);
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Register silent check for kernel opname:" << op_name << " on stream " << stream_id
                                   << ", kernel type:" << GetKernelTypeStr(kernel_type) << " "
                                   << kernel->fullname_with_scope();
-  silentcheck::ascend::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr, input_kernel_tensors[0]);
+  silentcheck::ascend::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr, input_kernel_tensors[0], stream_id);
 }
 
 bool GenerateKernelMod(const std::vector<CNodePtr> &kernels,

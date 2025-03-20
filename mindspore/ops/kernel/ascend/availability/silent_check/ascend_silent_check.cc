@@ -471,7 +471,6 @@ SilentChecker::SilentChecker(const DeviceContext *device_context) : device_conte
                                         MakeValue(std::vector<int64_t>{}));
 
   keep_dim_ = std::make_shared<KernelTensor>(nullptr, kBool, MakeValue(false));
-  zero_ = GenerateKernelTensor(kNumberTypeInt8, ShapeVector{1}, MakeValue<int8_t>(0), true);
 
   // create constants used by aclnnSilentCheck
   auto upper_thresh = parse_thresh(kVarNpuAsdUpperThresh, kUpperThreshDefaultVal, kThreshMinimalVal);
@@ -498,65 +497,72 @@ bool SilentChecker::IsNpuAsdEnable() { return IsAsdEnable(); }
 
 SilentChecker::~SilentChecker() {}
 
-void SilentChecker::RegisterCheck(const kernel::KernelModPtr &kernel_mod, const kernel::KernelTensor *dout) {
+void SilentChecker::RegisterCheck(const kernel::KernelModPtr &kernel_mod, const kernel::KernelTensor *dout,
+                                  uint32_t stream_id) {
   auto state = std::make_shared<CheckState>();
   check_states_[kernel_mod.get()] = state;
+  auto exec_buf = CreateOpExecBuffer(stream_id);
 
   state->is_first_call = true;
-  state->step = GenerateKernelTensor(kNumberTypeInt64, ShapeVector{1}, MakeValue<int64_t>(0), true);
+  state->step = GenerateKernelTensor(kNumberTypeInt64, ShapeVector{1}, stream_id, MakeValue<int64_t>(0), true);
   if (HasApiSilentCheckV3()) {
-    state->avg = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1}, nullptr, true);
-    state->val = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1});
-    state->square = GenerateKernelTensor(dout->dtype_id(), dout->GetShapeVector());
-    out_square_.max_size = std::max(out_square_.max_size, state->square->size());
+    state->avg = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1}, stream_id, nullptr, true);
+    state->val = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1}, stream_id);
+    state->square = GenerateKernelTensor(dout->dtype_id(), dout->GetShapeVector(), stream_id);
+    exec_buf->out_square_.max_size = std::max(exec_buf->out_square_.max_size, state->square->size());
     // NOTE: Consider there are multiple graph instances, it is necessary to reset `out_square_.dev_addr` to nullptr.
-    out_square_.dev_addr = nullptr;
+    exec_buf->out_square_.dev_addr = nullptr;
   } else {
-    state->sfda = GenerateKernelTensor(kNumberTypeFloat32, ShapeVector{3}, nullptr, true);
-    state->val = GenerateKernelTensor(dout->dtype_id(), ShapeVector{});
+    state->sfda = GenerateKernelTensor(kNumberTypeFloat32, ShapeVector{3}, stream_id, nullptr, true);
+    state->val = GenerateKernelTensor(dout->dtype_id(), ShapeVector{}, stream_id);
   }
-  state->result = GenerateKernelTensor(kNumberTypeInt32, ShapeVector{1});
-  out_val_.max_size = std::max(out_val_.max_size, state->val->size());
-  out_result_.max_size = std::max(out_result_.max_size, state->result->size());
+  state->result = GenerateKernelTensor(kNumberTypeInt32, ShapeVector{1}, stream_id);
+  exec_buf->out_val_.max_size = std::max(exec_buf->out_val_.max_size, state->val->size());
+  exec_buf->out_result_.max_size = std::max(exec_buf->out_result_.max_size, state->result->size());
 
   // create kernel modules
   if (HasApiSilentCheckV3()) {
     // square
     InitOpExecState(&state->kernel_square, ops::kNameSquare, {const_cast<KernelTensor *>(dout)}, {state->square.get()},
-                    &out_square_);
+                    &exec_buf->out_square_, exec_buf);
     // max
-    InitOpExecState(&state->kernel_max, ops::kNameMax, {state->square.get()}, {state->val.get()}, &out_val_);
+    InitOpExecState(&state->kernel_max, ops::kNameMax, {state->square.get()}, {state->val.get()}, &exec_buf->out_val_,
+                    exec_buf);
     // inplace copy
-    InitOpExecState(&state->kernel_copy, ops::kNameInplaceCopy, {state->avg.get(), state->val.get()}, {}, &out_val_);
+    InitOpExecState(&state->kernel_copy, ops::kNameInplaceCopy, {state->avg.get(), state->val.get()}, {},
+                    &exec_buf->out_val_, exec_buf);
     // silent check v3
     InitOpExecState(&state->kernel_silent_check, ops::kNameSilentCheckV3,
                     {state->val.get(), state->val.get(), state->avg.get(), const_cast<KernelTensor *>(dout),
                      state->step.get(), c_thresh_l1_.get(), c_thresh_l2_.get(), beta1_.get(), npu_asd_detect_.get()},
                     {state->val.get(), const_cast<KernelTensor *>(dout), state->step.get(), state->result.get()},
-                    &out_result_);
+                    &exec_buf->out_result_, exec_buf);
   } else {
     // norm
     InitOpExecState(&state->kernel_norm, ops::kNameNorm,
                     {const_cast<KernelTensor *>(dout), p_scalar_.get(), dim_.get(), keep_dim_.get()},
-                    {state->val.get()}, &out_val_);
+                    {state->val.get()}, &exec_buf->out_val_, exec_buf);
     // silent_check_v2
     InitOpExecState(
       &state->kernel_silent_check, ops::kNameSilentCheckV2,
       {state->val.get(), const_cast<KernelTensor *>(dout), state->sfda.get(), state->step.get(), c_min_steps_.get(),
        c_thresh_l1_.get(), c_coeff_l1_.get(), c_thresh_l2_.get(), c_coeff_l2_.get(), npu_asd_detect_.get()},
-      {const_cast<KernelTensor *>(dout), state->sfda.get(), state->step.get(), state->result.get()}, &out_result_);
+      {const_cast<KernelTensor *>(dout), state->sfda.get(), state->step.get(), state->result.get()},
+      &exec_buf->out_result_, exec_buf);
   }
 }
 
 void SilentChecker::InitOpExecState(OpExecState *op_exec_state, const std::string &op_name,
                                     const std::vector<KernelTensor *> &inputs,
-                                    const std::vector<KernelTensor *> &outputs, DeviceAddrInfo *output) {
+                                    const std::vector<KernelTensor *> &outputs, DeviceAddrInfo *output,
+                                    const OpExecBufferPtr &exec_buf) {
   MS_EXCEPTION_IF_NULL(op_exec_state);
   auto kernel_mod = device_context_->GetKernelExecutor(false)->CreateKernelMod(op_name);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   op_exec_state->kernel = kernel_mod;
   op_exec_state->op_name = op_name;
   op_exec_state->output = output;
+  op_exec_state->buffer = exec_buf;
 
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Resize for op " << op_name << " start.";
 
@@ -566,10 +572,11 @@ void SilentChecker::InitOpExecState(OpExecState *op_exec_state, const std::strin
   }
   auto work_space = kernel_mod->GetWorkspaceSizeList();
   if (!work_space.empty() && work_space[0] != 0) {
-    workspace_.max_size = std::max(workspace_.max_size, work_space[0]);
+    exec_buf->workspace_.max_size = std::max(exec_buf->workspace_.max_size, work_space[0]);
     // NOTE: Consider there are multiple graph instances, it is necessary to reset `workspace_.dev_addr` to nullptr.
-    workspace_.dev_addr = nullptr;
-    op_exec_state->workspace = GenerateKernelTensor(kNumberTypeInt8, ShapeVector{SizeToLong(work_space[0])});
+    exec_buf->workspace_.dev_addr = nullptr;
+    op_exec_state->workspace =
+      GenerateKernelTensor(kNumberTypeInt8, ShapeVector{SizeToLong(work_space[0])}, exec_buf->stream_id_);
   }
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Resize for op " << op_name << " finish.";
 }
@@ -611,22 +618,25 @@ void SilentChecker::LaunchOperator(const OpExecState *op_exec_state, const std::
   MS_EXCEPTION_IF_NULL(op_exec_state->kernel);
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op " << op_exec_state->op_name << " start.";
   std::vector<KernelTensor *> workspace;
+  auto exec_buf = op_exec_state->buffer;
+  MS_EXCEPTION_IF_NULL(exec_buf);
 
   if (op_exec_state->output->dev_addr == nullptr) {
     op_exec_state->output->dev_addr = runtime::DeviceAddressUtils::CreateWorkspaceAddress(
-      device_context_, kDefaultStreamIndex, op_exec_state->output->max_size);
+      device_context_, exec_buf->stream_id_, op_exec_state->output->max_size);
   }
   if (output_tensor != nullptr) {
     output_tensor->set_device_ptr(op_exec_state->output->dev_addr->GetMutablePtr());
   }
 
   auto work_space = op_exec_state->kernel->GetWorkspaceSizeList();
+
   if (!work_space.empty() && work_space[0] != 0) {
-    if (workspace_.dev_addr == nullptr) {
-      workspace_.dev_addr =
-        runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context_, kDefaultStreamIndex, workspace_.max_size);
+    if (exec_buf->workspace_.dev_addr == nullptr) {
+      exec_buf->workspace_.dev_addr = runtime::DeviceAddressUtils::CreateWorkspaceAddress(
+        device_context_, exec_buf->stream_id_, exec_buf->workspace_.max_size);
     }
-    op_exec_state->workspace->set_device_ptr(workspace_.dev_addr->GetMutablePtr());
+    op_exec_state->workspace->set_device_ptr(exec_buf->workspace_.dev_addr->GetMutablePtr());
     workspace.emplace_back(op_exec_state->workspace.get());
   }
 
@@ -685,16 +695,15 @@ void SilentChecker::LaunchSilentCheckV3Async(const KernelTensor *dout, const Che
   LaunchOperator(&state->kernel_silent_check, inputs, outputs, state->result.get(), stream_ptr);
 }
 
-KernelTensorPtr SilentChecker::GenerateKernelTensor(TypeId dtype_id, const ShapeVector &shape, const ValuePtr &value,
-                                                    bool alloc_dev) {
+KernelTensorPtr SilentChecker::GenerateKernelTensor(TypeId dtype_id, const ShapeVector &shape, uint32_t stream_id,
+                                                    const ValuePtr &value, bool alloc_dev) {
   int64_t num_elems = std::accumulate(shape.begin(), shape.end(), 1, [](int64_t x, int64_t y) { return x * y; });
   auto mem_size = UnitSizeInBytes(dtype_id) * num_elems;
-  void *addr =
-    alloc_dev ? device_context_->device_res_manager_->AllocateMemory(mem_size, kDefaultStreamIndex) : nullptr;
+  void *addr = alloc_dev ? device_context_->device_res_manager_->AllocateMemory(mem_size, stream_id) : nullptr;
   auto tensor = std::make_shared<kernel::KernelTensor>(addr, mem_size, Format::DEFAULT_FORMAT, dtype_id, shape,
                                                        device_context_->device_context_key().device_name_,
                                                        device_context_->device_context_key().device_id_);
-  tensor->set_stream_id(kDefaultStreamIndex);
+  tensor->set_stream_id(stream_id);
   tensor->SetType(std::make_shared<TensorType>(TypeIdToType(dtype_id)));
   tensor->SetShape(std::make_shared<abstract::TensorShape>(shape));
   if (value) {
