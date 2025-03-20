@@ -64,7 +64,6 @@ class MS_CORE_API DeviceManagerConf {
     if (IsDeviceEnable()) {
       return;
     }
-    conf_status_[kDeviceTargetType] = true;
     auto it = device_name_to_type_map_.find(device_target);
     if (it != device_name_to_type_map_.end()) {
       device_type_ = it->second;
