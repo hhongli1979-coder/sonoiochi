@@ -194,7 +194,7 @@ from mindspore.ops.function.nn_func import adaptive_max_pool2d
 # 83
 
 # 84
-
+from mindspore.ops.auto_generate import multilabel_soft_margin_loss
 # 85
 
 # 86
@@ -1287,7 +1287,7 @@ __all__ = [
     # 83
 
     # 84
-
+    'multilabel_soft_margin_loss',
     # 85
 
     # 86
