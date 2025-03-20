@@ -118,35 +118,30 @@ using InternalKernelInfoPtr = std::shared_ptr<InternalKernelInfo>;
   MS_KERNEL_FACTORY_REG(InternalKernelInfo, PRIM_NAME_STR, DERIVE);                   \
   static const NameMappingRegistrar g_##PRIM_NAME_STR##_ms_to_acme_pyboost_mapper(#PRIM_NAME_STR, INTERNAL_NAME_VAR);
 
-#define LAUNCH_INTERNAL_KERNEL(op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr,              \
-                               internal_wss_addr, kernel_name)                                                      \
-  do {                                                                                                              \
-    runtime::OpExecutor::DispatchLaunchTask(                                                                        \
-      [op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr, internal_wss_addr, kernel_name]() {  \
-        runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,                                      \
-                                           runtime::ProfilerEvent::kPyNativeLaunchTask, "Internal::" + kernel_name, \
-                                           false);                                                                  \
-        MS_LOG(INFO) << "Launch InternalKernel " << kernel_name << " start";                                        \
-        auto device_ctx = op->device_context();                                                                     \
-        device_ctx->device_res_manager_->BindDeviceToCurrentThread(false);                                          \
-        internal_op->SetTilingInfo(tiling_ptr->tiling_info_);                                                       \
-        auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());                          \
-        auto &internal_wss_addr_ = const_cast<internal::WsAddrList &>(internal_wss_addr);                           \
-        internal::InternalStatus status =                                                                           \
-          internal_op->Launch(inputs_addr, outputs_addr, internal_wss_addr_, stream_ptr, kernel_name);              \
-        InternalKernelInfo::FreeWorkspace(device_context, internal_wss_addr_);                                      \
-        InternalTilingCache::GetInstance().Unbind(tiling_ptr);                                                      \
-        if (status != internal::InternalStatus::kInternalOk) {                                                      \
-          MS_LOG(EXCEPTION) << "Launch InternalKernel failed, kernel_name: " << kernel_name;                        \
-        }                                                                                                           \
-        MS_LOG(INFO) << "Launch InternalKernel " << kernel_name << " end";                                          \
-      });                                                                                                           \
+#define LAUNCH_INTERNAL_KERNEL(op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr,             \
+                               internal_wss_addr, kernel_name)                                                     \
+  do {                                                                                                             \
+    runtime::OpExecutor::DispatchLaunchTask(                                                                       \
+      [op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr, internal_wss_addr, kernel_name]() { \
+        MS_LOG(INFO) << "Launch InternalKernel " << kernel_name << " start";                                       \
+        auto device_ctx = op->device_context();                                                                    \
+        device_ctx->device_res_manager_->BindDeviceToCurrentThread(false);                                         \
+        internal_op->SetTilingInfo(tiling_ptr->tiling_info_);                                                      \
+        auto stream_ptr = device_context->device_res_manager_->GetStream(op->stream_id());                         \
+        auto &internal_wss_addr_ = const_cast<internal::WsAddrList &>(internal_wss_addr);                          \
+        internal::InternalStatus status =                                                                          \
+          internal_op->Launch(inputs_addr, outputs_addr, internal_wss_addr_, stream_ptr, kernel_name);             \
+        InternalKernelInfo::FreeWorkspace(device_context, internal_wss_addr_);                                     \
+        InternalTilingCache::GetInstance().Unbind(tiling_ptr);                                                     \
+        if (status != internal::InternalStatus::kInternalOk) {                                                     \
+          MS_LOG(EXCEPTION) << "Launch InternalKernel failed, kernel_name: " << kernel_name;                       \
+        }                                                                                                          \
+        MS_LOG(INFO) << "Launch InternalKernel " << kernel_name << " end";                                         \
+      });                                                                                                          \
   } while (false)
 
 #define LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_)                                \
   do {                                                                                                                \
-    uint64_t start_time = 0;                                                                                          \
-    PROFILER_START(start_time);                                                                                       \
     const std::string kernel_name = kernel_name_;                                                                     \
     internal::InternalOpPtr internal_op = internal_op_;                                                               \
     TilingCacheItemPtr tiling_ptr = tiling_info_;                                                                     \
@@ -161,8 +156,6 @@ using InternalKernelInfoPtr = std::shared_ptr<InternalKernelInfo>;
     InternalKernelInfo::MallocWorkspace(device_context, op->stream_id(), internal_op, internal_wss_addr);             \
     LAUNCH_INTERNAL_KERNEL(op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr, internal_wss_addr, \
                            kernel_name);                                                                              \
-    PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,       \
-                 "Internal::Launch", false)                                                                           \
   } while (false)
 
 }  // namespace kernel

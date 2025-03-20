@@ -1,5 +1,5 @@
 /**
- * Copyright 2023-2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,8 +27,6 @@ void InternalKernelInfo::GetInputAndOutputIndex(const std::shared_ptr<pyboost::O
   if (ms_inputs_idx_map_.find(kernel_name_) != ms_inputs_idx_map_.end()) {
     return;
   }
-  uint64_t start_time = 0;
-  PROFILER_START(start_time);
   std::vector<size_t> ms_inputs_idx_list;
   std::vector<size_t> ms_outputs_idx_list;
   bool is_mutable = false;
@@ -57,8 +55,6 @@ void InternalKernelInfo::GetInputAndOutputIndex(const std::shared_ptr<pyboost::O
   }
   ms_inputs_idx_map_[kernel_name_] = ms_inputs_idx_list;
   ms_outputs_idx_map_[kernel_name_] = ms_outputs_idx_list;
-  PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
-               "Internal::GetInputAndOutputIndex", false);
 }
 
 void InternalKernelInfo::TransInternalShapes(internal::ShapeInfoList &shapelist,
@@ -96,8 +92,6 @@ void InternalKernelInfo::UpdateArgImmutableInfo(std::vector<internal::ArgImmutab
 
 bool InternalKernelInfo::Init(const BaseTensorPtrList &input_tensors, std::vector<BaseTensorPtr> &inputs,
                               std::vector<BaseTensorPtr> &outputs, const std::vector<BaseTensorPtr> &op_outputs) {
-  uint64_t start_time = 0;
-  PROFILER_START(start_time);
   auto ms_inputs_idx_list = ms_inputs_idx_map_[kernel_name_];
   auto ms_outputs_idx_list = ms_outputs_idx_map_[kernel_name_];
   for (size_t i = 0; i < ms_inputs_idx_list.size(); i++) {
@@ -114,16 +108,12 @@ bool InternalKernelInfo::Init(const BaseTensorPtrList &input_tensors, std::vecto
   internal_outputs_shape_.resize(outputs.size());
   TransInternalShapes(internal_inputs_shape_, inputs);
   TransInternalShapes(internal_outputs_shape_, outputs);
-  PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
-               "Internal::Init", false);
   return true;
 }
 
 void InternalKernelInfo::GetOrCreateKernel(const std::shared_ptr<pyboost::OpRunner> &op,
                                            const std::vector<BaseTensorPtr> &inputs,
                                            const std::vector<BaseTensorPtr> &outputs, uint64_t key) {
-  uint64_t start_time = 0;
-  PROFILER_START(start_time);
   auto it = hash_map_.find(key);
   if (it != hash_map_.end()) {
     internal_op_ = it->second;
@@ -144,8 +134,6 @@ void InternalKernelInfo::GetOrCreateKernel(const std::shared_ptr<pyboost::OpRunn
   if (tiling_info_ == nullptr) {
     MS_LOG(ERROR) << "Create tiling info failed for internal kernel, kernel_name: " << kernel_name_;
   }
-  PROFILER_END(start_time, runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
-               "Internal::GetOrCreateKernel", false);
 }
 
 uint64_t InternalKernelInfo::GenerateTilingKey(const std::string &kernel_name,
