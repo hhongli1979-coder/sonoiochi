@@ -215,7 +215,8 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
           for (size_t idx = 0; idx < common::AnfAlgo::GetInputNum(comm_node); ++idx) {
             size_t type_size =
               GetTypeByte(TypeIdToType(common::AnfAlgo::GetPrevNodeOutputInferDataType(comm_node, idx)));
-            ShapeVector inp_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(comm_node, idx);
+            auto input_node = common::AnfAlgo::GetInputNode(comm_node, idx);
+            auto inp_shape = common::AnfAlgo::GetOutputInferShape(input_node, 0);
             size_t cure_size = type_size * SizeOf(inp_shape);
             max_comm_size = max_comm_size > cure_size ? max_comm_size : cure_size;
           }
