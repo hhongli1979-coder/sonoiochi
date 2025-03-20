@@ -239,18 +239,17 @@ bool GPUDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) cons
     MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
     return true;
   }
-  auto device_context = GetDeviceContext();
-  MS_ERROR_IF_NULL(device_context);
-  MS_ERROR_IF_NULL(device_context->device_res_manager_);
-  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
-  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  auto res_manager = GetResManager();
+  MS_ERROR_IF_NULL(res_manager);
+  auto stream_id = res_manager->GetCurrentStreamId();
+  auto stream = res_manager->GetStream(stream_id);
   if (stream == nullptr) {
-    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+    stream = res_manager->GetStream(kDefaultStreamIndex);
     stream_id = kDefaultStreamIndex;
   }
   MS_ERROR_IF_NULL(stream);
   if (GetDevicePtr() == nullptr) {
-    auto ptr = device_context->device_res_manager_->AllocateMemory(size, stream_id);
+    auto ptr = res_manager->AllocateMemory(size, stream_id);
     MS_EXCEPTION_IF_NULL(ptr);
     SetDevicePtr(ptr);
   }
@@ -267,13 +266,12 @@ bool GPUDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
     MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
     return true;
   }
-  auto device_context = GetDeviceContext();
-  MS_ERROR_IF_NULL(device_context);
-  MS_ERROR_IF_NULL(device_context->device_res_manager_);
-  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
-  auto stream = device_context->device_res_manager_->GetStream(stream_id);
+  auto res_manager = GetResManager();
+  MS_ERROR_IF_NULL(res_manager);
+  auto stream_id = res_manager->GetCurrentStreamId();
+  auto stream = res_manager->GetStream(stream_id);
   if (stream == nullptr) {
-    stream = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+    stream = res_manager->GetStream(kDefaultStreamIndex);
   }
   MS_ERROR_IF_NULL(stream);
   CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyDeviceMemToHostAsync(host_ptr, GetDevicePtr(), size, stream),
