@@ -17,6 +17,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor -Wno-overloaded-virtual")
 endif()
 
+message(WARNING "test for py39")
 if(ENABLE_AKG AND ${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     file(GLOB_RECURSE AKG_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "graph_kernel/graph_kernel_json_generator.cc"

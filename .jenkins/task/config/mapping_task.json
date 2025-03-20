@@ -456,7 +456,8 @@
       ".gitignore",
       "tests/device_utils.py",
       "tests/st",
-      "tests/vm_impl"
+      "tests/vm_impl",
+      "README.md"
     ],
     "LLT": [
       "Smoke_Ascend",

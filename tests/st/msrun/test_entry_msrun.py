@@ -125,6 +125,7 @@ def test_msrun_with_rank_table():
         "test_msrun_rank_table.py --device_target=Ascend --dataset_path=/home/workspace/mindspore_dataset/mnist"
     )
     assert return_code == 0
+    print("test for py39")
 
     result_reassign = subprocess.getoutput("grep -rn ' corresponds to Device_id ' ./rank_table_reassignment")
     assert result_reassign.find("Rank_id [0] corresponds to Device_id [2]") != -1
