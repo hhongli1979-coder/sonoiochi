@@ -6789,18 +6789,15 @@ def atleast_3d(inputs):
 
 def view_as_real(input):
     r"""
-    View a complex Tensor as a real Tensor.
+    View a complex tensor as a real Tensor.
     The size of last dimension of the returned real Tensor is 2, and the last dimension is composed of
     the real and imaginary components of complex numbers.
 
     Args:
-        input (Tensor): the input must be a complex Tensor.
+        input (Tensor): the input must be a complex tensor.
 
     Returns:
-        A real Tensor.
-
-    Raises:
-        TypeError: If the input Tensor is not a complex Tensor.
+        A real tensor.
 
     Supported Platforms:
         ``GPU`` ``CPU``
@@ -6827,31 +6824,22 @@ def vstack(inputs):
     r"""
     Stacks tensors in sequence vertically.
 
-    This is equivalent to concatenation along the first axis.
-    1-D tensors :math:`(N,)` should firstly be reshaped to :math:`(1, N)`,
-    and then be concatenated along the first axis.
-
     Args:
         inputs (Union(List[tensor], Tuple[tensor])): A sequence of 1-D or 2-D tensors.
             The tensors must have the same shape along all but the first axis.
             1-D tensors must have the same shape.
 
     Returns:
-        Tensor, formed by stacking the given tensors, will be at least 3-D.
-        The output shape is similar to the output of `numpy.vstack()` function.
-
-    Raises:
-        TypeError: If `inputs` is not list or tuple.
-        ValueError: If `inputs` is empty.
+        Tensor, formed by stacking the given tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore.numpy as np
-        >>> x1 = np.array([3, 1, 4])
-        >>> x2 = np.array([1, 5, 9])
-        >>> out = ops.vstack([x1, x2])
+        >>> import mindspore
+        >>> x1 = mindspore.numpy.array([3, 1, 4])
+        >>> x2 = mindspore.numpy.array([1, 5, 9])
+        >>> out = mindspore.ops.vstack([x1, x2])
         >>> print(out)
         [[3 1 4]
          [1 5 9]]
@@ -8756,23 +8744,20 @@ def lu_unpack(LU_data, LU_pivots, unpack_data=True, unpack_pivots=True):
 
 def renorm(input, p, axis, maxnorm):
     """
-    Renormalizes the sub-tensors along dimension `axis`, and each sub-tensor's p-norm should not exceed the
-    `maxnorm`. The values of current sub-tensor don't need change if the p-norm of the sub-tensor is less than
-    `maxnorm`. Otherwise the sub-tensor needs to be modified to the original value of the corresponding position
-    divided by the p-norm of the substensor and then multiplied by `maxnorm`.
+    Renormalize the sub-tensors along dimension `axis`. If the p-norm of a sub-tensor is greater than maxnorm,
+    the original values are normalized by dividing by the sub-tensor's p-norm and then scaling by maxnorm.
+    Otherwise, the values remain unchanged.
 
     Args:
-        input (Tensor): A Tensor, types: float32 or float16.
+        input (Tensor): The input tensor, types: float32 or float16.
         p (int): Power of norm calculation.
         axis (int): The dimension that expected to get the slice-tensor.
         maxnorm (float32): Max norm.
 
     Returns:
-        Tensor, has the same dtype and shape as input.
+        Tensor
 
     Raises:
-        TypeError: If dtype of `p` is not int.
-        TypeError: If dtype of `axis` is not int.
         TypeError: If dtype of `maxnorm` is not float32.
         ValueError: If the value of `p` less than 1.
 
@@ -10436,30 +10421,18 @@ def cholesky_solve(input, input2, upper=False):
     """
     return _get_cache_prim(P.CholeskySolve)(upper)(input, input2)
 
-
 def cross(input, other, dim=None):
     r"""
     Computes the cross product of `input` and `other` in dimension `dim`.
-    `input` and `other` must have the same shape, and the size of their `dim` dimension should be `3`.
-    If `dim` is not specified, it is set to be the first dimension found with the size `3`.
 
     Args:
-        input (Tensor): input is a tensor.
-        other (Tensor):  The other Tensor, `other` must have the same shape and type as input `input`, and
-            the size of their `dim` dimension should be `3`.
-        dim (int, optional): dimension to apply cross product in. if `dim` is None, it is set to be the first dimension
-            found with the size `3`. Default: ``None``.
+        input (Tensor): The input tensor.
+        other (Tensor):  The other Tensor, `other` must have the same shape and type as input `input`.
+        dim (int, optional): dimension to apply cross product in. The size of their `dim` dimension should be `3`.
+            if `dim` is None, it is set to be the first dimension found with the size `3`. Default ``None``.
 
     Returns:
-        Tensor, has the same shape and type as `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `other` is not a Tensor.
-        TypeError: If the type of `input` is not the same as that of `other`.
-        ValueError: If `input` and `other` not have the same size, and the size of their `dim` dimension not be `3`.
-        ValueError: If `input` and `other` not have the same shape.
-        ValueError: If `dim` is out of range, `dim` should be [-len(input.shape), len(input.shape)-1].
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``CPU``
