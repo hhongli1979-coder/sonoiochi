@@ -127,6 +127,7 @@ class PROFILER_EXPORT Profiler {
   void SyncEnable(const bool enable_flag);
   void DataProcessEnable(const bool enable_flag);
   bool EnableHostStack() const { return with_stack_ && enable_flag_; }
+  int step_id = 0;
 
  protected:
   void SetRunTimeData(const std::string &op_name, const float time_elapsed);
