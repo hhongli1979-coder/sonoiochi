@@ -30,6 +30,95 @@
 
 namespace mindspore {
 namespace device {
+inline uint64_t GetTick() {
+  auto &&ts = std::chrono::system_clock::now();
+  int64_t system_t = std::chrono::duration_cast<std::chrono::nanoseconds>(ts.time_since_epoch()).count();
+  return static_cast<uint64_t>(system_t);
+}
+
+struct Perf {
+  Perf() { std::cout << "Perf constructed." << std::endl; }
+  ~Perf() { std::cout << "Perf deconstructed." << std::endl; }
+
+  void Dump(const std::string &key) {
+    std::ofstream outfile;
+    std::string dump_file_name = key + "_" + std::to_string(GetTick()) + "_dump.log";
+    outfile.open(dump_file_name, std::ios::out | std::ios::trunc);
+    for (const auto &tick : ticks_) {
+      outfile << tick << "\n";
+    }
+    std::sort(ticks_.begin(), ticks_.end());
+    // Calculate mean and median, then print them.
+    auto total_size = ticks_.size();
+    double median = 0;
+    if (total_size & 1) {
+      median = (ticks_[total_size >> 1] + ticks_[(total_size >> 1) + 1]) >> 1;
+    } else {
+      median = ticks_[total_size >> 1];
+    }
+    outfile << "key : " << key << "\n";
+    outfile << "total : " << total_size << "\n";
+    outfile << "median : " << median << "ns.\n";
+    double sum = 0;
+    for (size_t i = 0; i < total_size; i++) {
+      sum += ticks_[i];
+    }
+    double mean = sum / total_size;
+    outfile << "mean : " << mean << "ns.\n";
+    outfile.close();
+
+    std::cout << "mean : " << mean << "ns.\n";
+    std::cout << "median : " << median << "ns.\n";
+  }
+
+  void Record(size_t cost) { (void)ticks_.emplace_back(cost); }
+
+  std::vector<size_t> ticks_;
+};
+using PerfPtr = std::shared_ptr<Perf>;
+
+struct PerfCounter {
+  ~PerfCounter() {
+    std::mutex mutex_;
+    for (const auto &kv : perfs_) {
+      std::cout << "Dump : " << kv.first << std::endl << std::flush;
+      (void)kv.second->Dump(kv.first);
+    }
+  }
+
+  void Record(const std::string &key, size_t cost) {
+    mutex_.lock();
+    auto it = perfs_.find(key);
+    if (it == perfs_.end()) {
+      perfs_[key] = std::make_shared<Perf>();
+    }
+
+    perfs_[key]->Record(cost);
+    mutex_.unlock();
+  }
+
+  std::mutex mutex_;
+  std::map<std::string, PerfPtr> perfs_;
+};
+
+PerfCounter perf_counter;
+
+struct PerfRecorder {
+  PerfRecorder(const std::string &key) : key_(key) {
+    start_time_ = GetTick();
+    // std::cout << "PerfRecorder constructed." << std::endl;
+  }
+
+  ~PerfRecorder() {
+    auto end_time = GetTick();
+    auto cost = end_time - start_time_;
+    perf_counter.Record(key_, cost);
+  }
+
+  int64_t start_time_;
+  std::string key_;
+};
+
 MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status)
     : prev_(nullptr),
       next_(nullptr),
@@ -475,6 +564,7 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
 //  4 do eager free and find from current allocator again, if failed transfer to 5
 //  5 expand block
 DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool, uint32_t stream_id) {
+  PerfRecorder perf_recorder("AllocTensorMem");
   size_t align_size = AlignMemorySize(size);
   LockGuard lock(lock_);
   auto &&mem_buf_allocator = AllocMemBuf(align_size, from_persistent_mem, stream_id);
@@ -600,6 +690,7 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
 
 // The main program entry of memory free.
 void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  PerfRecorder perf_recorder("FreeTensorMem");
   LockGuard lock(lock_);
   (void)DoFreeTensorMem(device_addr);
 }
