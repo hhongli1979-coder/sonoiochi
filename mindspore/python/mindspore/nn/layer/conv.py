@@ -143,163 +143,106 @@ class Conv2d(_Conv):
     r"""
     2D convolution layer.
 
-    Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is feature height, :math:`W` is feature width.
-
-    The output is calculated based on formula:
+    Applies a 2D convolution over an input tensor with size :math:`(N, C_{in}, L_{in})` and get the output with size :math:`(N, C_{out}, L_{out})`.
+    The output value is calculated by
 
     .. math::
 
         \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
         \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})
 
-    where :math:`bias` is the output channel bias, :math:`ccor` is
-    the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
-    :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
+    where
+    - :math:`N` is the batch size
+    - :math:`C` is the number of channel
+    - :math:`H` is the feature height
+    - :math:`W` is the feature width
+    - :math:`bias` is the bias of the output channel
+    - :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ operator
 
-    Here are the indices' meanings:
+    Refer to `Gradient Based Learning Applied to Document Recognition
+    <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_
+    and `ConvNets <http://cs231n.github.io/convolutional-networks/>`_ for more details of convolution layers.
 
-    - :math:`i` corresponds to the batch number, the range is :math:`[0, N-1]`,
-      where :math:`N` is the batch size of the input.
-
-    - :math:`j` corresponds to the output channel, the range is :math:`[0, C_{out}-1]`,
-      where :math:`C_{out}` is the number of
-      output channels, which is also equal to the number of kernels.
-
-    - :math:`k` corresponds to the input channel, the range is :math:`[0, C_{in}-1]`,
-      where :math:`C_{in}` is the number of
-      input channels, which is also equal to the number of channels in the convolutional kernels.
-
-    Therefore, in the above formula, :math:`{bias}(C_{\text{out}_j})` represents the bias of the :math:`j`-th
-    output channel, :math:`{weight}(C_{\text{out}_j}, k)` represents the slice of the :math:`j`-th convolutional
-    kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
-    channel in the :math:`i`-th batch of the input feature map.
-
-    The shape of the convolutional kernel is given by :math:`(\text{kernel_size[0]},\text{kernel_size[1]})`,
-    where :math:`\text{kernel_size[0]}`
-    and :math:`\text{kernel_size[1]}` are the height and width of the kernel, respectively.
-    If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
-    will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
-    where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
-
-    For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
-    <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
-
-    Note:
-        On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `group>1`, condition `in\_channels` = `out\_channels` = `group` must be satisfied.
 
     Args:
-        in_channels (int): The channel number of the input tensor of the Conv2d layer.
-        out_channels (int): The channel number of the output tensor of the Conv2d layer.
-        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.
-            The data type is an integer or a tuple of two integers. An integer represents the height
-            and width of the convolution kernel. A tuple of two integers represents the height
-            and width of the convolution kernel respectively.
-        stride (Union[int, tuple[int]], optional): The movement stride of the 2D convolution kernel.
-            The data type is an integer or a tuple of two or four integers. An integer represents the movement step size
-            in both height and width directions. A tuple of two integers represents the movement step size in the height
-            and width directions respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"same"`` .
-
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-              If this mode is set, `padding` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `padding` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the height and width directions is determined by the `padding` parameter.
-              If this mode is set, `padding` must be greater than or equal to 0.
-
-        padding (Union[int, tuple[int]], optional): The number of padding
-            on the height and width directions of the input.
-            The data type is an integer or a tuple of four integers. If `padding` is an integer,
-            then the top, bottom, left, and right padding are all equal to `padding`.
-            If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding
-            is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.
-            The value should be greater than or equal to 0. Default: ``0`` .
-        dilation (Union(int, tuple[int]), optional): Specifies the dilation rate to use for dilated convolution.
-            It can be a single int or a tuple of 2 or 4 integers. A single int means the dilation size is the same
-            in both the height and width directions. A tuple of two ints represents the dilation size in
-            the height and width directions, respectively. For a tuple of four ints, the two ints correspond
-            to (N, C) dimension are treated as 1, and the two correspond to (H, W) dimensions is the
-            dilation size in the height and width directions respectively.
-            Assuming :math:`dilation=(d0, d1)`, the convolutional kernel samples the input with a
-            spacing of :math:`d0-1` elements in the height direction and :math:`d1-1` elements in the width direction.
-            The values in the height and width dimensions are in the ranges [1, H] and [1, W], respectively.
-            Default: ``1`` .
-        group (int, optional): Splits filter into groups, `in_channels` and `out_channels` must be
-            divisible by `group`. If the group is equal to `in_channels` and `out_channels`,
-            this 2D convolution layer also can be called 2D depthwise convolution layer. Default: ``1`` .
-        has_bias (bool, optional): Whether the Conv2d layer has a bias parameter. Default: ``False`` .
-        weight_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of
-            weight parameter.
-            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,
-            values from ``'TruncatedNormal'`` , ``'Normal'`` , ``'Uniform'`` , ``'HeUniform'`` and ``'XavierUniform'``
-            distributions as well as constant ``'One'`` and ``'Zero'`` distributions are possible. Alias
-            ``'xavier_uniform'`` , ``'he_uniform'`` , ``'ones'`` and ``'zeros'`` are acceptable. Uppercase and
-            lowercase are both acceptable. Refer to the values of
-            `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
-            for more details. Default: ``None`` , weight will be initialized using ``'HeUniform'``.
+        in_channels (int): Number of input channels.
+        out_channels (int): Number of output channels.
+        kernel_size  (Union[int, tuple[int]]): Size of the convolving kernel.
+        stride (Union[int, tuple[int]], optional): Stride of the convolution. Default: ``1`` .
+        pad_mode (str, optional): Padding mode of 0-padding to the input. ``"same"`` , ``"valid"`` or ``"pad"``. Default: ``"same"`` .
+        padding (Union[int, tuple[int]], optional): Amount of padding on the height and width dimensions of the input 
+            when `pad_mode` is ``"pad"``. Default: ``0`` .
+        dilation (Union[int, tuple[int]], optional): Spacing between kernel elements. Default: ``1`` .
+        group (int, optional): Number of groups for the convolution. Default: ``1`` .
+        has_bias (bool, optional): Whether to add a learnable bias to the output.  Default: ``False`` .
+        weight_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of weight parameter.
+            Initialization method of weight parameter.
+            The optinal string values are ``'TruncatedNormal'``, ``'Normal'``, ``'Uniform'``, ``'HeUniform'``, ``'XavierUniform'``
+             'One' or 'Zero'. Uppercase and lowercase are both acceptable.
+            Refer to `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
+            for detailed options. Default: ``None``, weight is initialized by ``'HeUniform'``.
         bias_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of bias parameter.
-            Available initialization methods are the same as 'weight_init'. Refer to the values of
-            `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
-            for more details. Default: ``None`` , bias will be initialized using ``'Uniform'`` .
-        data_format (str, optional): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
-            Default: ``'NCHW'`` . (NHWC is only supported in GPU now.)
-        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
+            Available methods are the same as 'weight_init'. Default: ``None``, bias is initialized by ``'Uniform'``.
+        data_format (str, optional): Data format. ``'NHWC'`` or ``'NCHW'`` . Default: ``'NCHW'`` . (NHWC is only supported on GPU now.)
+        dtype (:class:`mindspore.dtype`, optional): Data type of learnable parameters. Default: ``mstype.float32``.
+
+        
+    The two paramaters, `pad_mode` and `padding`, together control the 0-padding applied to the input.
+    
+    The `pad_mode` can be:
+    
+        - `"same"`: add paddings to each side of the input, so that the shape of input and output are the same when `stride` is ``1``.
+              The amount of paddings is automatically calculated by the operator. 
+              If the result is even, the paddings are equally added to each side.
+              If it is odd, the extra padding goes to the right/bottom side.
+              The `padding` parameter must be 0 in this mode.
+        - ``"valid"``: no padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded. The `padding` parameter must be 0 in this mode.
+        - ``"pad"``: Add specified amount of paddings to each side of input, which is determined by `padding`. 
+              `padding`>=0 in this mode.
+
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` \
-          or :math:`(N, H_{in}, W_{in}, C_{in})`.
+        Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(N, H_{in}, W_{in}, C_{in})`.
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(N, H_{out}, W_{out}, C_{out})`.
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})` or :math:`(N, H_{out}, W_{out}, C_{out})`, where
 
-        pad_mode is ``'same'``:
+        - when pad_mode is ``'same'``:
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \left \lceil{\frac{H_{in}}{\text{stride[0]}}} \right \rceil \\
-                W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[1]}}} \right \rceil \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \left \lceil{\frac{H_{in}}{\text{stride[0]}}} \right \rceil \\
+                    W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[1]}}} \right \rceil \\
+                \end{array}
 
-        pad_mode is ``'valid'``:
+        - when pad_mode is ``'valid'``:
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \left \lceil{\frac{H_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
-                {\text{stride[0]}}} \right \rceil \\
-                W_{out} = \left \lceil{\frac{W_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
-                {\text{stride[1]}}} \right \rceil \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \left \lceil{\frac{H_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
+                    {\text{stride[0]}}} \right \rceil \\
+                    W_{out} = \left \lceil{\frac{W_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
+                    {\text{stride[1]}}} \right \rceil \\
+                \end{array}
 
-        pad_mode is ``'pad'``:
+        - when pad_mode is ``'pad'``:
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \left \lfloor{\frac{H_{in} + padding[0] + padding[1] - (\text{kernel_size[0]} - 1) \times
-                \text{dilation[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in} + padding[2] + padding[3] - (\text{kernel_size[1]} - 1) \times
-                \text{dilation[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
-            \end{array}
-
-    Raises:
-        TypeError: If `in_channels`, `out_channels` or `group` is not an int.
-        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int not a tuple.
-        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
-        ValueError: If `padding` is less than 0.
-        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
-        ValueError: If `padding` is a tuple whose length is not equal to 4.
-        ValueError: If `pad_mode` is not equal to 'pad' and `padding` is not equal to (0, 0, 0, 0).
-        ValueError: If `data_format` is neither 'NCHW' nor 'NHWC'.
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \left \lfloor{\frac{H_{in} + padding[0] + padding[1] - (\text{kernel_size[0]} - 1) \times
+                    \text{dilation[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
+                    W_{out} = \left \lfloor{\frac{W_{in} + padding[2] + padding[3] - (\text{kernel_size[1]} - 1) \times
+                    \text{dilation[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
+                \end{array}
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+
+    Note:
+        Ascend platform only supports group convolution in depthwise convolution scenarios.
+        In other words, `group>1` must perform with condition `in\_channels` = `out\_channels` = `group`.
 
     Examples:
         >>> import mindspore
@@ -373,141 +316,98 @@ class Conv1d(_Conv):
     r"""
     1D convolution layer.
 
-    Applies a 1D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, L_{in})`,
-    where :math:`N` is batch size, :math:`C` is channel number, :math:`L` is input sequence width.
-
-    The output is calculated based on formula:
+    Applies a 1D convolution over the multi-channel input sequence with size :math:`(N, C_{in}, L_{in})` and get the output with size :math:`(N, C_{out}, L_{out})`.
+    The output value is calculated by
 
     .. math::
 
         \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
-        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})
+        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{input}(N_i, k)})
 
-    where :math:`bias` is the output channel bias, :math:`ccor` is
-    the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
-    :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
-
-    Here are the indices' meanings:
-
-    - :math:`i` corresponds to the batch number, the range is :math:`[0, N-1]`,
-      where :math:`N` is the batch size of the input.
-
-    - :math:`j` corresponds to the output channel, the range is :math:`[0, C_{out}-1]`,
-      where :math:`C_{out}` is the number of
-      output channels, which is also equal to the number of kernels.
-
-    - :math:`k` corresponds to the input channel, the range is :math:`[0, C_{in}-1]`,
-      where :math:`C_{in}` is the number of
-      input channels, which is also equal to the number of channels in the convolutional kernels.
-
-    Therefore, in the above formula, :math:`{bias}(C_{\text{out}_j})` represents the bias of the :math:`j`-th
-    output channel, :math:`{weight}(C_{\text{out}_j}, k)` represents the slice of the :math:`j`-th convolutional
-    kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
-    channel in the :math:`i`-th batch of the input feature map.
-
-    The shape of the convolutional kernel is given by :math:`(\text{kernel_size})`,
-    where :math:`\text{kernel_size}` is the width of the kernel.
-    If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
-    will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size})`,
-    where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
-
-    For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
+    where
+    - :math:`N` is the batch size
+    - :math:`C` is the number of channel
+    - :math:`L` is the sequence length
+    - :math:`bias` is the bias of the output channel
+    - :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ operator
+     
+    Refer to `Gradient Based Learning Applied to Document Recognition
     <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_
-    and `ConvNets <http://cs231n.github.io/convolutional-networks/>`_ .
-
-    Note:
-        On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `group>1`, condition `in\_channels` = `out\_channels` = `group` must be satisfied.
+    and `ConvNets <http://cs231n.github.io/convolutional-networks/>`_ for more details of convolution layers.
 
     Args:
-        in_channels (int): The channel number of the input tensor of the Conv1d layer.
-        out_channels (int): The channel number of the output tensor of the Conv1d layer.
-        kernel_size (int): Specifies the width of the 1D convolution kernel.
-        stride (int, optional): The movement stride of the 1D convolution kernel. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"same"`` .
-
-            - ``"same"``: Pad the input at the begin and end so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally. If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess padding is goes to the right side.
-              If this mode is set, `padding` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible length. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `padding` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              at the begin and end is determined by the `padding` parameter.
-              If this mode is set, `padding` must be greater than or equal to 0.
-
-        padding (Union(int, tuple[int], list[int]), optional):  Specifies the amount of padding to apply on
-            both side of `input` when `pad_mode` is set to ``"pad"``. The
-            paddings of left and right are the same, equal to padding or padding[0] when padding is a tuple of
-            1 integer. Default: ``0`` .
-        dilation (Union(int, tuple[int]), optional): Specifies the dilation rate to use for dilated convolution.
-            It can be a single int or a tuple of 1 integer.
-            Assuming :math:`dilation=(d0,)`, the convolutional kernel samples the input with a
-            spacing of :math:`d0-1` elements in the width direction.
-            The value should be in the ranges [1, L].
-            Default: ``1`` .
-        group (int, optional): Splits filter into groups, `in_channels` and `out_channels` must be
-            divisible by `group`. Default: ``1`` .
-        has_bias (bool, optional): Whether the Conv1d layer has a bias parameter. Default: ``False`` .
+        in_channels (int): Number of input channels.
+        out_channels (int): Number of output channels.
+        kernel_size (int): Size of the convolving kernel.
+        stride (int, optional): Stride of the convolution. Default: ``1`` .
+        pad_mode (str, optional): Padding mode of 0-padding to the input. ``"same"`` , ``"valid"`` or ``"pad"``. Default: ``"same"`` .
+        padding (Union(int, tuple[int], list[int]), optional):  Amount of padding added to both side of input when `pad_mode` is ``"pad"``. Default: ``0`` .
+        dilation (Union(int, tuple[int]), optional): Spacing between kernel elements. Default: ``1`` .
+        group (int, optional): Number of groups for the convolution. Default: ``1`` .
+        has_bias (bool, optional): Whether to add a learnable bias to the output.  Default: ``False`` .
         weight_init (Union[Tensor, str, Initializer, numbers.Number], optional):
             Initialization method of weight parameter.
-            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,
-            values from ``'TruncatedNormal'`` , ``'Normal'`` , ``'Uniform'`` , ``'HeUniform'`` and ``'XavierUniform'``
-            distributions as well as constant 'One' and 'Zero' distributions are possible. Alias ``'xavier_uniform'`` ,
-            ``'he_uniform'`` , ``'ones'`` and ``'zeros'`` are acceptable. Uppercase and lowercase are both acceptable.
-            Refer to the values of
-            `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
-            for more details. Default: ``None`` , weight will be initialized using ``'HeUniform'``.
+            The optinal string values are ``'TruncatedNormal'``, ``'Normal'``, ``'Uniform'``, ``'HeUniform'``, ``'XavierUniform'``
+             'One' or 'Zero'. Uppercase and lowercase are both acceptable.
+            Refer to `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
+            for detailed options. Default: ``None``, weight is initialized by ``'HeUniform'``.
         bias_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of bias parameter.
-            Available initialization methods are the same as 'weight_init'. Refer to the values of
-            `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
-            for more details. Default: ``None`` , bias will be initialized using ``'Uniform'``.
-        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
+            Available methods are the same as 'weight_init'. Default: ``None``, bias is initialized by ``'Uniform'``.
+        dtype (:class:`mindspore.dtype`, optional): Data type of learnable parameters. Default: ``mstype.float32``.
+
+        
+    The two paramaters, `pad_mode` and `padding`, together control the 0-padding applied to the input.
+
+    The `pad_mode` can be:
+    
+        - `"same"`: add paddings to both sides of the input, so that the shape of input and output are the same when `stride` is ``1``.
+              The amount of paddings is automatically calculated by the operator. 
+              If the result is even, the paddings are equally added to each side.
+              If it is odd, the extra padding goes to the right side. 
+              The `padding` parameter must be 0 in this mode.
+        - ``"valid"``: no padding is applied to the input, and the output returns the maximum
+              possible length. Extra pixels that could not complete a full stride will
+              be discarded. The `padding` parameter must be 0 in this mode.
+        - ``"pad"``: Add specified amount of paddings to both side of input, which is determined by `padding`. 
+              `padding`>=0 in this mode.
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})` .
+        Tensor of shape :math:`(N, C_{in}, L_{in})` .
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, L_{out})`.
+        Tensor of shape :math:`(N, C_{out}, L_{out})`, where
 
-        pad_mode is ``'same'``:
+        - when pad_mode is ``'same'``:
 
         .. math::
             L_{out} = \left \lceil{\frac{L_{in}}{\text{stride}}} \right \rceil
 
-        pad_mode is ``'valid'``:
+        - when pad_mode is ``'valid'``:
 
         .. math::
             L_{out} = \left \lceil{\frac{L_{in} - \text{dilation} \times (\text{kernel_size} - 1) }
             {\text{stride}}} \right \rceil
 
-        pad_mode is ``'pad'``:
+        - when pad_mode is ``'pad'``:
 
         .. math::
             L_{out} = \left \lfloor{\frac{L_{in} + 2 \times padding - (\text{kernel_size} - 1) \times
             \text{dilation} - 1 }{\text{stride}} + 1} \right \rfloor
 
-    Raises:
-        TypeError: If `in_channels`, `out_channels`, `kernel_size`, `stride`, `padding` or `dilation` is not an int.
-        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
-        ValueError: If `padding` is less than 0.
-        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
+    Note:
+        Ascend platform only supports group convolution in depthwise convolution scenarios.
+        In other words, `group>1` must perform with condition `in\_channels` = `out\_channels` = `group`.
+
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, nn
-        >>> import numpy as np
-        >>> net = nn.Conv1d(120, 240, 4, has_bias=False, weight_init='normal')
-        >>> x = Tensor(np.ones([1, 120, 640]), mindspore.float32)
-        >>> output = net(x).shape
-        >>> print(output)
-        (1, 240, 640)
+        >>> from mindspore import nn, ops
+        >>> conv = nn.Conv1d(120, 240, 4, weight_init='normal')
+        >>> x = ops.randn(1, 120, 640)
+        >>> output = conv(x)
+        >>> print(output.shape) #(1, 240, 640)
     """
 
     @cell_attr_register
@@ -593,182 +493,128 @@ class Conv3d(_Conv):
     r"""
     3D convolution layer.
 
-    Applies a 3D convolution over an input tensor which is typically of shape
-    :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`, where :math:`N` is batch size, :math:`C` is channel number,
-    :math:`D, H, W` are the depth, height and width of the feature map, respectively.
-
-    The output is calculated based on formula:
-
+    Applies a 3D convolution over an input tensor with size :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` and 
+    get the output with size :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+    The output value is calculated by
+    
     .. math::
 
         \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
-        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})
+        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{input}(N_i, k)})
 
-    where :math:`bias` is the output channel bias, :math:`ccor` is
-    the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
-    :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
+    where
+    - :math:`N` is the batch size
+    - :math:`C` is the number of channel
+    - :math:`D` is the feature depth
+    - :math:`H` is the feature height
+    - :math:`W` is the feature width
+    - :math:`bias` is the bias of the output channel
+    - :math:`ccor` is the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_ operator
 
-    Here are the indices' meanings:
+    The output is calculated based on formula:
 
-    - :math:`i` corresponds to the batch number, the range is :math:`[0, N-1]`,
-      where :math:`N` is the batch size of the input.
+    Refer to `Gradient Based Learning Applied to Document Recognition
+    <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_
+    and `ConvNets <http://cs231n.github.io/convolutional-networks/>`_ for more details of convolution layers.
 
-    - :math:`j` corresponds to the output channel, the range is :math:`[0, C_{out}-1]`,
-      where :math:`C_{out}` is the number of
-      output channels, which is also equal to the number of kernels.
-
-    - :math:`k` corresponds to the input channel, the range is :math:`[0, C_{in}-1]`,
-      where :math:`C_{in}` is the number of
-      input channels, which is also equal to the number of channels in the convolutional kernels.
-
-    Therefore, in the above formula, :math:`{bias}(C_{out_j})` represents the bias of the :math:`j`-th
-    output channel, :math:`{weight}(C_{out_j}, k)` represents the slice of the :math:`j`-th convolutional
-    kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
-    channel in the :math:`i`-th batch of the input feature map.
-
-    The shape of the convolutional kernel is given by
-    :math:`(\text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`
-    where :math:`\text{kernel_size[0]}` , :math:`\text{kernel_size[1]}` and :math:`\text{kernel_size[2]}` are the depth,
-    height and width of the kernel, respectively.
-    If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
-    will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]},
-    \text{kernel_size[1]}, \text{kernel_size[2]})`,
-    where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
-
-    For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
-    <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
-
-    Note:
-        On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `group>1`, condition `in\_channels` = `out\_channels` = `group` must be satisfied.
 
     Args:
-        in_channels (int): The channel number of the input tensor of the Conv3d layer.
-        out_channels (int): The channel number of the output tensor of the Conv3d layer.
-        kernel_size (Union[int, tuple[int]]): Specifies the depth, height and width of the 3D convolution kernel.
-            It can be a single int or a tuple of 3 integers. A single int means the value is for depth, height
-            and the width. A tuple of 3 ints means the first value is
-            for depth and the rest is for the height and width.
-        stride (Union[int, tuple[int]], optional): The movement stride of the 3D convolution kernel.
-            The data type is an integer or a tuple of three integers. An integer represents the movement step size
-            in depth, height and width directions. A tuple of three integers represents the movement step size
-            in the depth, height and width directions respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"same"`` .
-
-            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally.  If the amount is even,
-              it isuniformly distributed around the input, if it is odd, the excess amount goes
-              to the front/right/bottom side.
-              If this mode is set, `padding` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible depth, height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `padding` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the depth, height and width dimension is determined by the `padding` parameter.
-              If this mode is set, `padding` must be greater than or equal to 0.
-
-        padding (Union(int, tuple[int]), optional): The number of padding on the depth,
-            height and width directions of the input.
-            The data type is an integer or a tuple of six integers. If `padding` is an integer,
-            then the head, tail, top, bottom, left, and right padding are all equal to `padding`.
-            If `padding` is a tuple of six integers, then the head, tail, top, bottom, left, and right padding
-            is equal to `padding[0]`, `padding[1]`, `padding[2]`, `padding[3]`, `padding[4]` and `padding[5]`
-            respectively. The value should be greater than or equal to 0. Default: ``0`` .
-        dilation (Union[int, tuple[int]], optional): Specifies the dilation rate to use for dilated convolution.
-            It can be a single int or a tuple of 3 integers. A single int means the dilation size is the same
-            in the depth, height and width directions. A tuple of 3 ints represents the dilation size in
-            the depth, height and width directions, respectively.
-            Assuming :math:`dilation=(d0, d1, d2)`, the convolutional kernel samples the input with a
-            spacing of :math:`d0-1` elements in the depth direction, :math:`d1-1` elements in the height direction,
-            :math:`d2-1` elements in the width direction respectively.
-            The values in the depth, height and width dimensions are in
-            the ranges [1, D], [1, H] and [1, W], respectively.
-            Default: ``1`` .
-        group (int, optional): Splits filter into groups, `in_channels` and `out_channels` must be
-            divisible by `group`. Default: ``1`` .
-        has_bias (bool, optional): Whether the Conv3d layer has a bias parameter. Default: ``False`` .
-        weight_init (Union[Tensor, str, Initializer, numbers.Number], optional):
+        in_channels (int): Number of input channels.
+        out_channels (int): Number of output channels.
+        kernel_size  (Union[int, tuple[int]]): Size of the convolving kernel.
+        stride (Union[int, tuple[int]], optional): Stride of the convolution. Default: ``1`` .
+        pad_mode (str, optional): Padding mode of 0-padding to the input. ``"same"`` , ``"valid"`` or ``"pad"``. Default: ``"same"`` .
+        padding (Union[int, tuple[int]], optional): Amount of padding on depth, height and width dimensions of the input 
+            when `pad_mode` is ``"pad"``. Default: ``0`` .
+        dilation (Union[int, tuple[int]], optional): Spacing between kernel elements. Default: ``1`` .
+        group (int, optional): Number of groups for the convolution. Default: ``1`` .
+        has_bias (bool, optional): Whether to add a learnable bias to the output.  Default: ``False`` .
+        weight_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of weight parameter.
             Initialization method of weight parameter.
-            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,
-            values from ``'TruncatedNormal'`` , ``'Normal'`` , ``'Uniform'`` , ``'HeUniform'`` and ``'XavierUniform'``
-            distributions as well as constant ``'One'`` and ``'Zero'`` distributions are possible. Alias
-            ``'xavier_uniform'`` , ``'he_uniform'`` , ``'ones'`` and ``'zeros'`` are acceptable. Uppercase and
-            lowercase are both acceptable. Refer to the values of
-            `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
-            for more details. Default: ``None`` , weight will be initialized using ``'HeUniform'``.
+            The optinal string values are ``'TruncatedNormal'``, ``'Normal'``, ``'Uniform'``, ``'HeUniform'``, ``'XavierUniform'``
+             'One' or 'Zero'. Uppercase and lowercase are both acceptable.
+            Refer to `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
+            for detailed options. Default: ``None``, weight is initialized by ``'HeUniform'``.
         bias_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of bias parameter.
-            Available initialization methods are the same as 'weight_init'. Refer to the values of
-            `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
-            for more details. Default: ``None`` , bias will be initialized using ``'Uniform'`` .
-        data_format (str, optional): The optional value for data format. Currently only support ``'NCDHW'`` .
-        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
+            Available methods are the same as 'weight_init'. Default: ``None``, bias is initialized by ``'Uniform'``.
+        data_format (str, optional): Data format. Currently only support ``'NCDHW'``.
+        dtype (:class:`mindspore.dtype`, optional): Data type of learnable parameters. Default: ``mstype.float32``.
+
+    
+    The two paramaters, `pad_mode` and `padding`, together control the 0-padding applied to the input.
+    
+    The `pad_mode` can be:
+    
+        - `"same"`: add paddings to each side of the input, so that the shape of input and output are the same when `stride` is ``1``.
+              The amount of paddings is automatically calculated by the operator. 
+              If the result is even, the paddings are equally added to each side.
+              If it is odd, the extra padding goes to the front/right/bottom side.
+              The `padding` parameter must be 0 in this mode.
+        - ``"valid"``: no padding is applied to the input, and the output returns the maximum
+              possible depth, height and width. Extra pixels that could not complete a full stride will
+              be discarded. The `padding` parameter must be 0 in this mode.
+        - ``"pad"``: Add specified amount of paddings to each side of input, which is determined by `padding`. 
+              `padding`>=0 in this mode.
 
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
-          Currently, input data type support float16 and float32 in CPU and GPU, and only float16 in Ascend.
+        Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor of shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
+        Tensor of shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`, where 
 
-        pad_mode is ``'same'`` :
+        - when pad_mode is ``'same'`` :
 
-        .. math::
-            \begin{array}{ll} \\
-                D_{out} = \left \lceil{\frac{D_{in}}{\text{stride[0]}}} \right \rceil \\
-                H_{out} = \left \lceil{\frac{H_{in}}{\text{stride[1]}}} \right \rceil \\
-                W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[2]}}} \right \rceil \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    D_{out} = \left \lceil{\frac{D_{in}}{\text{stride[0]}}} \right \rceil \\
+                    H_{out} = \left \lceil{\frac{H_{in}}{\text{stride[1]}}} \right \rceil \\
+                    W_{out} = \left \lceil{\frac{W_{in}}{\text{stride[2]}}} \right \rceil \\
+                \end{array}
 
 
-        pad_mode is ``'valid'`` :
+        - when pad_mode is ``'valid'`` :
 
-        .. math::
-            \begin{array}{ll} \\
-                D_{out} = \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
-                {\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} = \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
-                {\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }
-                {\text{stride[2]}} + 1} \right \rfloor \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    D_{out} = \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
+                    {\text{stride[0]}} + 1} \right \rfloor \\
+                    H_{out} = \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
+                    {\text{stride[1]}} + 1} \right \rfloor \\
+                    W_{out} = \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }
+                    {\text{stride[2]}} + 1} \right \rfloor \\
+                \end{array}
 
-        pad_mode is ``'pad'`` :
+        - when pad_mode is ``'pad'`` :
 
-        .. math::
-            \begin{array}{ll} \\
-                D_{out} = \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
-                \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} = \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
-                \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
-                \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\
-            \end{array}
-
-    Raises:
-        TypeError: If `in_channels`, `out_channels` or `group` is not an int.
-        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int nor a tuple.
-        ValueError: If `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
-        ValueError: If `padding` is less than 0.
-        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
-        ValueError: If `padding` is a tuple whose length is not equal to 6.
-        ValueError: If `pad_mode` is not equal to 'pad' and `padding` is not equal to (0, 0, 0, 0, 0, 0).
-        ValueError: If `data_format` is not 'NCDHW'.
+            .. math::
+                \begin{array}{ll} \\
+                    D_{out} = \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
+                    \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
+                    H_{out} = \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
+                    \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
+                    W_{out} = \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
+                    \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\
+                \end{array}
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
+        
+    Note:
+        Ascend platform only supports input of float16. CPU and GPU support input of float16 and float32.
+        
+    Note:
+        Ascend platform only supports group convolution in depthwise convolution scenarios.
+        In other words, `group>1` must perform with condition `in\_channels` = `out\_channels` = `group`.
+
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, nn
-        >>> import numpy as np
-        >>> x = Tensor(np.ones([16, 3, 10, 32, 32]), mindspore.float32)
+        >>> from mindspore import nn, ops
+        >>> x = ops.randn(16, 3, 10, 32, 32)
         >>> conv3d = nn.Conv3d(in_channels=3, out_channels=32, kernel_size=(4, 3, 3))
         >>> output = conv3d(x)
-        >>> print(output.shape)
-        (16, 32, 10, 32, 32)
+        >>> print(output.shape) # (16, 32, 10, 32, 32)
     """
 
     @cell_attr_register
@@ -849,155 +695,117 @@ class Conv3d(_Conv):
 
 class Conv3dTranspose(_Conv):
     r"""
-    Calculates a 3D transposed convolution, which can be regarded as Conv3d for the gradient of the input.
-    It also called deconvolution (although it is not an actual deconvolution).
+    3D transposed convolution layer.
 
-    The input is typically of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C_{in}` is a number of
-    channels, :math:`D_{in}, H_{in}, W_{in}` are the depth, height and width of the feature layer respectively.
-
-    When Conv3d and Conv3dTranspose are initialized with the same parameters, and `pad_mode` is set to 'pad',
-    :math:`dilation * (kernel\_size - 1) - padding` amount of zero will be paded to the depth, height and width
-    directions of the input, they are inverses of each other in regard to the input and output shapes in this case.
-    However, when `stride` > 1, Conv2d maps multiple input shapes to the same output shape. Deconvolutional network
-    can refer to `Deconvolutional Networks <https://www.matthewzeiler.com/mattzeiler/deconvolutionalnetworks.pdf>`_.
-
-    Note:
-        For Atlas A2 training series products, `output_padding` is currently not supported.
+    This layer can be seen as the gradient of Conv3d with respect to its input. 
+    The shape of input and output is expected to be ``NCDHW``, where
+    - :math:`N` is the batch size
+    - :math:`C` is the number of channel
+    - :math:`D` is the feature depth
+    - :math:`H` is the feature height
+    - :math:`W` is the feature width
+    
 
     Args:
-        in_channels (int): The channel number of the input tensor of the Conv3dTranspose layer.
-        out_channels (int): The channel number of the output tensor of the Conv3dTranspose layer.
-        kernel_size (Union[int, tuple[int]]): Specifies the depth, height and width of the 3D convolution kernel.
-            The data type is an integer or a tuple of three integers. An integer represents the depth, height
-            and width of the convolution kernel. A tuple of three integers represents the depth, height
-            and width of the convolution kernel respectively.
-        stride (Union[int, tuple[int]]): The movement stride of the 3D convolution kernel.
-            The data type is an integer or a tuple of three integers. An integer represents the movement step size
-            in depth, height and width directions. A tuple of three integers represents the movement step size
-            in the depth, height and width directions respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"same"`` .
+        in_channels (int): Number of input channels.
+        out_channels (int): Number of output channels.
+        kernel_size  (Union[int, tuple[int]]): Size of the convolving kernel.
+        stride (Union[int, tuple[int]], optional): Stride of the convolution. Default: ``1`` .
+        pad_mode (str, optional): Padding mode of 0-padding to the input. ``"same"`` , ``"valid"`` or ``"pad"``. Default: ``"same"`` .
+        padding (Union[int, tuple[int]], optional): Amount of padding on the depth, height and width dimensions of the input 
+            when `pad_mode` is ``"pad"``. Default: ``0`` .
+        dilation (Union[int, tuple[int]], optional): Spacing between kernel elements. Default: ``1`` .
+        group (int, optional): Number of groups for the convolution. Default: ``1`` .
+        output_padding (Union[int, tuple[int]], optional): Amount of padding on the depth, height and width directions of the output. Default: ``0`` .
+        has_bias (bool, optional): Whether to add a learnable bias to the output.  Default: ``False`` .
+        weight_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of weight parameter.
+            Initialization method of weight parameter.
+            The optinal string values are ``'TruncatedNormal'``, ``'Normal'``, ``'Uniform'``, ``'HeUniform'``, ``'XavierUniform'``
+             'One' or 'Zero'. Uppercase and lowercase are both acceptable.
+            Refer to `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
+            for detailed options. Default: ``None``, weight is initialized by ``'HeUniform'``.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of bias parameter.
+            Available methods are the same as 'weight_init'. Default: ``None``, bias is initialized by ``'Uniform'``.
+        data_format (str, optional): Data format. Currently only support ``'NCDHW'``.
+        dtype (:class:`mindspore.dtype`, optional): Data type of learnable parameters. Default: ``mstype.float32``.
 
-            - ``"same"``: Pad the input around its depth/height/width dimension so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally.  If the amount is even,
-              it isuniformly distributed around the input, if it is odd, the excess amount goes
-              to the front/right/bottom side.
-              If this mode is set, `padding` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+    The two paramaters, `pad_mode` and `padding`, together control the 0-padding applied to the input.
+    
+    The `pad_mode` can be:
+    
+            - `"same"`: add paddings to each side of the input, so that the shape of input and output are the same when `stride` is ``1``.
+              The amount of paddings is automatically calculated by the operator. 
+              If the result is even, the paddings are equally added to each side.
+              If it is odd, the extra padding goes to the front/right/bottom side.
+              The `padding` parameter must be 0 in this mode.
+        - ``"valid"``: no padding is applied to the input, and the output returns the maximum
               possible depth, height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `padding` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the depth, height and width dimension is determined by the `padding` parameter.
-              If this mode is set, `padding` must be greater than or equal to 0.
+              be discarded. The `padding` parameter must be 0 in this mode.
+        - ``"pad"``: Add specified amount of paddings to each side of input, which is determined by `padding`. 
+              `padding`>=0 in this mode.
 
-        padding (Union(int, tuple[int])): The number of padding on the depth, height and width directions of the input.
-            The data type is an integer or a tuple of six integers. If `padding` is an integer,
-            then the head, tail, top, bottom, left, and right padding are all equal to `padding`.
-            If `padding` is a tuple of six integers, then the head, tail, top, bottom, left, and right padding
-            is equal to `padding[0]`, `padding[1]`, `padding[2]`, `padding[3]`, `padding[4]` and `padding[5]`
-            respectively. The value should be greater than or equal to 0. Default: ``0`` .
-        dilation (Union[int, tuple[int]]): Specifies the dilation rate to use for dilated convolution. The data type
-            can be a single int or a tuple of 3 integers. A single int means the dilation size is the same in the
-            depth, height and width directions. A tuple of 3 ints represents the dilation size in the depth, height
-            and width directions, respectively.
-            Assuming :math:`dilation=(d0, d1, d2)`, the convolutional kernel samples the input with a
-            spacing of :math:`d0-1` elements in the depth direction, :math:`d1-1` elements in the height direction,
-            :math:`d2-1` elements in the width direction respectively.
-            The values in the depth, height and width dimensions are in
-            the ranges [1, D], [1, H] and [1, W], respectively.
-            Default: ``1`` .
-        group (int): Splits filter into groups, `in_channels` and `out_channels` must be
-            divisible by `group`. Default: ``1`` .
-        output_padding (Union(int, tuple[int])): The number of padding on the depth, height and width directions of
-            the output. The data type is an integer or a tuple of three integers. If `output_padding` is an integer,
-            then the depth, height, and width dimension padding are all equal to `output_padding`.
-            If `output_padding` is a tuple of three integers, then the depth, height, and width padding is equal to
-            `output_padding[0]`, `output_padding[1]` and `output_padding[2]` respectively.
-            The value should be greater than or equal to 0.
-            Default: ``0`` .
-        has_bias (bool): Whether the Conv3dTranspose layer has a bias parameter. Default: ``False`` .
-        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.
-            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,
-            values from ``'TruncatedNormal'`` , ``'Normal'`` , ``'Uniform'`` , ``'HeUniform'`` and ``'XavierUniform'``
-            distributions as well as constant ``'One'`` and ``'Zero'`` distributions are possible. Alias
-            ``'xavier_uniform'`` , ``'he_uniform'`` , ``'ones'`` and ``'zeros'`` are acceptable. Uppercase and
-            lowercase are both acceptable. Refer to the values of Initializer for more details. Default: ``None`` ,
-            weight will be initialized using HeUniform.
-        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
-            Available initialization methods are the same as 'weight_init'. Refer to the values of
-            Initializer for more details. Default: ``None`` , bias will be initialized using Uniform.
-        data_format (str): The optional value for data format. Currently only support ``'NCDHW'`` .
-            Default: ``'NCDHW'`` .
-        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
-
+        
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
-          Currently input data dtype only support float16 and float32.
-
+        Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})`.
+        
     Outputs:
         Tensor, the shape is :math:`(N, C_{out}, D_{out}, H_{out}, W_{out})`.
 
-        pad_mode is ``'same'`` :
+        - when pad_mode is ``'same'`` :
 
-        .. math::
-            \begin{array}{ll} \\
-                D_{out} = \left \lfloor{\frac{D_{in}}{\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} = \left \lfloor{\frac{H_{in}}{\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in}}{\text{stride[2]}} + 1} \right \rfloor \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    D_{out} = \left \lfloor{\frac{D_{in}}{\text{stride[0]}} + 1} \right \rfloor \\
+                    H_{out} = \left \lfloor{\frac{H_{in}}{\text{stride[1]}} + 1} \right \rfloor \\
+                    W_{out} = \left \lfloor{\frac{W_{in}}{\text{stride[2]}} + 1} \right \rfloor \\
+                \end{array}
 
 
-        pad_mode is ``'valid'`` :
+        - when pad_mode is ``'valid'`` :
 
-        .. math::
-            \begin{array}{ll} \\
-                D_{out} = \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
-                {\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} = \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
-                {\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }
-                {\text{stride[2]}} + 1} \right \rfloor \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    D_{out} = \left \lfloor{\frac{D_{in} - \text{dilation[0]} \times (\text{kernel_size[0]} - 1) }
+                    {\text{stride[0]}} + 1} \right \rfloor \\
+                    H_{out} = \left \lfloor{\frac{H_{in} - \text{dilation[1]} \times (\text{kernel_size[1]} - 1) }
+                    {\text{stride[1]}} + 1} \right \rfloor \\
+                    W_{out} = \left \lfloor{\frac{W_{in} - \text{dilation[2]} \times (\text{kernel_size[2]} - 1) }
+                    {\text{stride[2]}} + 1} \right \rfloor \\
+                \end{array}
 
-        pad_mode is ``'pad'`` :
+        - when pad_mode is ``'pad'`` :
 
-        .. math::
-            \begin{array}{ll} \\
-                D_{out} = \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
-                \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
-                H_{out} = \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
-                \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
-                W_{out} = \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
-                \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\
-            \end{array}
-
-    Raises:
-        TypeError: If `in_channels`, `out_channels` or `group` is not an int.
-        TypeError: If `kernel_size`, `stride`, `padding` , `dilation` or `output_padding`
-                   is neither an int nor a tuple of three.
-        TypeError: If input data type is not float16 or float32.
-        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
-        ValueError: If `padding` is less than 0.
-        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
-        ValueError: If `padding` is a tuple whose length is not equal to 6.
-        ValueError: If `pad_mode` is not equal to 'pad' and `padding` is not equal to (0, 0, 0, 0, 0, 0).
-        ValueError: If `data_format` is not 'NCDHW'.
+            .. math::
+                \begin{array}{ll} \\
+                    D_{out} = \left \lfloor{\frac{D_{in} + padding[0] + padding[1] - (\text{dilation[0]} - 1) \times
+                    \text{kernel_size[0]} - 1 }{\text{stride[0]}} + 1} \right \rfloor \\
+                    H_{out} = \left \lfloor{\frac{H_{in} + padding[2] + padding[3] - (\text{dilation[1]} - 1) \times
+                    \text{kernel_size[1]} - 1 }{\text{stride[1]}} + 1} \right \rfloor \\
+                    W_{out} = \left \lfloor{\frac{W_{in} + padding[4] + padding[5] - (\text{dilation[2]} - 1) \times
+                    \text{kernel_size[2]} - 1 }{\text{stride[2]}} + 1} \right \rfloor \\
+                \end{array}
+            
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
+        
+    Note:
+        Supports input of float16 and float32 currently.
+        
+    Note:
+        Atlas A2 training series products do not support `output_padding` currently.
 
+    Note:
+        Ascend platform does not support group convolution, i.e. `group>1`。
+        
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, nn
-        >>> import numpy as np
-        >>> x = Tensor(np.ones([32, 16, 10, 32, 32]), mindspore.float32)
+        >>> from mindspore import ops, nn
+        >>> x = ops.randn(32, 16, 10, 32, 32)
         >>> conv3d_transpose = nn.Conv3dTranspose(in_channels=16, out_channels=3, kernel_size=(4, 6, 2),
         ...                                       pad_mode='pad')
         >>> output = conv3d_transpose(x)
-        >>> print(output.shape)
-        (32, 3, 13, 37, 33)
+        >>> print(output.shape) # (32, 3, 13, 37, 33)
     """
 
     def __init__(self,
@@ -1083,137 +891,100 @@ def _deconv_output_length(is_valid, is_same, is_pad, input_length, filter_size, 
 
 class Conv2dTranspose(_Conv):
     r"""
-    Calculates a 2D transposed convolution, which can be regarded as Conv2d for the gradient of the input,
-    also called deconvolution (although it is not an actual deconvolution).
+    2D transposed convolution layer.
 
-    The input is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C_{in}` is space dimension,
-    :math:`H_{in}, W_{in}` are the height and width of the feature layer respectively.
-
-    When Conv2d and Conv2dTranspose are initialized with the same parameters, and `pad_mode` is set to 'pad',
-    :math:`dilation * (kernel\_size - 1) - padding` amount of zero will be paded to the height and width
-    directions of the input, they are inverses of each other in regard to the input and output shapes in this case.
-    However, when `stride` > 1, Conv2d maps multiple input shapes to the same output shape. Deconvolutional network
-    can refer to `Deconvolutional Networks <https://www.matthewzeiler.com/mattzeiler/deconvolutionalnetworks.pdf>`_.
+    This layer can be seen as the gradient of Conv2d with respect to its input. 
+    The shape of input and output is expected to be ``NCHW``, where
+    - :math:`N` is the batch size
+    - :math:`C` is the number of channel
+    - :math:`H` is the feature height
+    - :math:`W` is the feature width
 
     Args:
-        in_channels (int): The channel number of the input tensor of the Conv2dTranspose layer.
-        out_channels (int): The channel number of the output tensor of the Conv2dTranspose layer.
-        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.
-            The data type is an integer or a tuple of two integers. An integer represents the height
-            and width of the convolution kernel. A tuple of two integers represents the height
-            and width of the convolution kernel respectively.
-        stride (Union[int, tuple[int]]): The movement stride of the 2D convolution kernel.
-            The data type is an integer or a tuple of two integers. An integer represents the movement step size
-            in both height and width directions. A tuple of two integers represents the movement step size in the height
-            and width directions respectively. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"same"`` .
+        in_channels (int): Number of input channels.
+        out_channels (int): Number of output channels.
+        kernel_size  (Union[int, tuple[int]]): Size of the convolving kernel.
+        stride (Union[int, tuple[int]], optional): Stride of the convolution. Default: ``1`` .
+        pad_mode (str, optional): Padding mode of 0-padding to the input. ``"same"`` , ``"valid"`` or ``"pad"``. Default: ``"same"`` .
+        padding (Union[int, tuple[int]], optional): Amount of padding on the height and width dimensions of the input 
+            when `pad_mode` is ``"pad"``. Default: ``0`` .
+        output_padding (Union[int, tuple[int]]): Amount of padding on the height and width directions of the output. Default: ``0`` .
+        dilation (Union[int, tuple[int]], optional): Spacing between kernel elements. Default: ``1`` .
+        group (int, optional): Number of groups for the convolution. Default: ``1`` .
+        has_bias (bool, optional): Whether to add a learnable bias to the output.  Default: ``False`` .
+        weight_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of weight parameter.
+            Initialization method of weight parameter.
+            The optinal string values are ``'TruncatedNormal'``, ``'Normal'``, ``'Uniform'``, ``'HeUniform'``, ``'XavierUniform'``
+             'One' or 'Zero'. Uppercase and lowercase are both acceptable.
+            Refer to `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
+            for detailed options. Default: ``None``, weight is initialized by ``'HeUniform'``.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of bias parameter.
+            Available methods are the same as 'weight_init'. Default: ``None``, bias is initialized by ``'Uniform'``.
+        dtype (:class:`mindspore.dtype`, optional): Data type of learnable parameters. Default: ``mstype.float32``.
 
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-              If this mode is set, `padding` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+    The two paramaters, `pad_mode` and `padding`, together control the 0-padding applied to the input.
+    
+    The `pad_mode` can be:
+    
+        - `"same"`: add paddings to each side of the input, so that the shape of input and output are the same when `stride` is ``1``.
+              The amount of paddings is automatically calculated by the operator. 
+              If the result is even, the paddings are equally added to each side.
+              If it is odd, the extra padding goes to the right/bottom side.
+              The `padding` parameter must be 0 in this mode.
+        - ``"valid"``: no padding is applied to the input, and the output returns the maximum
               possible height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `padding` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the height and width directions is determined by the `padding` parameter.
-              If this mode is set, `padding` must be greater than or equal to 0.
+              be discarded. The `padding` parameter must be 0 in this mode.
+        - ``"pad"``: Add specified amount of paddings to each side of input, which is determined by `padding`. 
+              `padding`>=0 in this mode.
 
-        padding (Union[int, tuple[int]]): The number of padding on the height and width directions of the input.
-            The data type is an integer or a tuple of four integers. If `padding` is an integer,
-            then the top, bottom, left, and right padding are all equal to `padding`.
-            If `padding` is a tuple of 4 integers, then the top, bottom, left, and right padding
-            is equal to `padding[0]`, `padding[1]`, `padding[2]`, and `padding[3]` respectively.
-            The value should be greater than or equal to 0. Default: ``0`` .
-        output_padding (Union[int, tuple[int]]): The number of padding on the height and width directions of the output.
-            The data type is an integer or a tuple of two integers. If `output_padding` is an integer,
-            then the bottom and right padding are all equal to `output_padding`. If `output_padding` is a tuple of
-            2 integers, then the bottom and right padding is equal to `output_padding[0]`, `output_padding[1]`
-            respectively. If `output_padding` is not equal to 0, `pad_mode` must be `pad`.
-            The value should be in range of `[0, max(stride, dilation))` . Default: ``0`` .
-        dilation (Union[int, tuple[int]]): Dilation size of 2D convolution kernel.
-            It can be a single int or a tuple of 2 integers. A single int means the dilation size is the same
-            in both the height and width directions. A tuple of two ints represents the dilation size in
-            the height and width directions, respectively.
-            Assuming :math:`dilation=(d0, d1)`, the convolutional kernel samples the input with a
-            spacing of :math:`d0-1` elements in the height direction and :math:`d1-1` elements in the width direction.
-            The values in the height and width dimensions are in the ranges [1, H] and [1, W], respectively.
-            Default: ``1`` .
-        group (int): Splits filter into groups, `in_channels` and `out_channels` must be divisible by `group`.
-            Default: ``1`` .
-        has_bias (bool): Whether the Conv2dTranspose layer has a bias parameter. Default: ``False`` .
-        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.
-            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,
-            values from ``'TruncatedNormal'`` , ``'Normal'`` , ``'Uniform'`` , ``'HeUniform'`` and ``'XavierUniform'``
-            distributions as well as constant ``'One'`` and ``'Zero'`` distributions are possible. Alias
-            ``'xavier_uniform'`` , ``'he_uniform'`` , ``'ones'`` and ``'zeros'`` are acceptable. Uppercase and
-            lowercase are both acceptable. Refer to the values of Initializer for more details. Default: ``None`` ,
-            weight will be initialized using HeUniform.
-        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
-            Available initialization methods are the same as 'weight_init'. Refer to the values of
-            Initializer for more details. Default: ``None`` , bias will be initialized using Uniform.
-        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
+        Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})`.
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`.
+        Tensor of shape :math:`(N, C_{out}, H_{out}, W_{out})`, where
 
-        pad_mode is ``'same'``:
+        - when pad_mode is ``'same'``:
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \text H_{in}\times \text {stride[0]} \\
-                W_{out} = \text W_{in}\times \text {stride[1]} \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \text H_{in}\times \text {stride[0]} \\
+                    W_{out} = \text W_{in}\times \text {stride[1]} \\
+                \end{array}
 
-        pad_mode is ``'valid'``:
+        - when pad_mode is ``'valid'``:
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \text H_{in}\times \text {stride[0]} + \max\{(\text{dilation[0]} - 1) \times
-                (\text{kernel_size[0]} - 1) - \text {stride[0]}, 0 \} \\
-                W_{out} = \text W_{in}\times \text {stride[1]} + \max\{(\text{dilation[1]} - 1) \times
-                (\text{kernel_size[1]} - 1) - \text {stride[1]}, 0 \} \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \text H_{in}\times \text {stride[0]} + \max\{(\text{dilation[0]} - 1) \times
+                    (\text{kernel_size[0]} - 1) - \text {stride[0]}, 0 \} \\
+                    W_{out} = \text W_{in}\times \text {stride[1]} + \max\{(\text{dilation[1]} - 1) \times
+                    (\text{kernel_size[1]} - 1) - \text {stride[1]}, 0 \} \\
+                \end{array}
 
-        pad_mode is ``'pad'``:
+        - when pad_mode is ``'pad'``:
 
-        .. math::
-            \begin{array}{ll} \\
-                H_{out} = \text H_{in}\times \text {stride[0]} - (padding[0] + padding[1])
-                + \text{kernel_size[0]} + (\text{dilation[0]} - 1) \times
-                (\text{kernel_size[0]} - 1) - \text {stride[0]} + \text {output_padding[0]} \\
-                W_{out} = \text W_{in}\times \text {stride[1]} - (padding[2] + padding[3])
-                + \text{kernel_size[1]} + (\text{dilation[1]} - 1) \times
-                (\text{kernel_size[1]} - 1) - \text {stride[1]} + \text {output_padding[1]} \\
-            \end{array}
+            .. math::
+                \begin{array}{ll} \\
+                    H_{out} = \text H_{in}\times \text {stride[0]} - (padding[0] + padding[1])
+                    + \text{kernel_size[0]} + (\text{dilation[0]} - 1) \times
+                    (\text{kernel_size[0]} - 1) - \text {stride[0]} + \text {output_padding[0]} \\
+                    W_{out} = \text W_{in}\times \text {stride[1]} - (padding[2] + padding[3])
+                    + \text{kernel_size[1]} + (\text{dilation[1]} - 1) \times
+                    (\text{kernel_size[1]} - 1) - \text {stride[1]} + \text {output_padding[1]} \\
+                \end{array}
 
-    Raises:
-        TypeError: If `in_channels`, `out_channels` or `group` is not an int.
-        TypeError: If `kernel_size`, `stride`, `padding` or `dilation` is neither an int nor a tuple.
-        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
-        ValueError: If `padding` is less than 0.
-        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
-        ValueError: If `padding` is a tuple whose length is not equal to 4.
-        ValueError: If `pad_mode` is not equal to 'pad' and `padding` is not equal to (0, 0, 0, 0).
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, nn
-        >>> import numpy as np
+        >>> from mindspore import nn, ops
         >>> net = nn.Conv2dTranspose(3, 64, 4, has_bias=False, weight_init='normal', pad_mode='pad')
-        >>> x = Tensor(np.ones([1, 3, 16, 50]), mindspore.float32)
-        >>> output = net(x).shape
-        >>> print(output)
-        (1, 64, 19, 53)
+        >>> x = ops.randn(1, 3, 16, 50)
+        >>> output = net(x)
+        >>> print(output.shape) # (1, 64, 19, 53)
         """
 
     def __init__(self,
@@ -1327,91 +1098,77 @@ def _check_input_3d(input_shape, op_name):
 
 class Conv1dTranspose(_Conv):
     r"""
-    Calculates a 1D transposed convolution, which can be regarded as Conv1d for the gradient of the input,
-    also called deconvolution (although it is not an actual deconvolution).
-
-    The input is typically of shape :math:`(N, C_{in}, L_{in})`, where :math:`N` is batch size,
-    :math:`C_{in}` is a number of channels
-    and :math:`L_{in}` is a length of sequence.
-
-    When Conv1d and ConvTranspose1d are initialized with the same parameters, and `pad_mode` is set to 'pad',
-    :math:`dilation * (kernel\_size - 1) - padding` amount of zero will be paded to both sizes of input,
-    they are inverses of each other in regard to the input and output shapes in this case.
-    However, when `stride` > 1, Conv1d maps multiple input shapes to the same output shape. Deconvolutional network
-    can refer to `Deconvolutional Networks <https://www.matthewzeiler.com/mattzeiler/deconvolutionalnetworks.pdf>`_.
+    1D transposed convolution layer.
+     
+    This layer can be seen as the gradient of Conv1d with respect to its input. 
+    The shape of input and output is expected to be ``NCL``, where
+    - :math:`N` is the batch size
+    - :math:`C` is the number of channel
+    - :math:`L` is the sequence length
 
     Args:
-        in_channels (int): The channel number of the input tensor of the Conv1dTranspose layer.
-        out_channels (int): The channel number of the output tensor of the Conv1dTranspose layer.
-        kernel_size (int): Specifies the width of the 1D convolution kernel.
-        stride (int): The movement stride of the 1D convolution kernel. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"same"`` .
+        in_channels (int): Number of input channels.
+        out_channels (int): Number of output channels.
+        kernel_size (int): Size of the convolving kernel.
+        stride (int, optional): Stride of the convolution. Default: ``1`` .
+        pad_mode (str, optional): Padding mode of 0-padding to the input. ``"same"`` , ``"valid"`` or ``"pad"``. Default: ``"same"`` .
+        padding (Union(int, tuple[int], list[int]), optional): Amount of padding added to both side of input
+            when `pad_mode` is ``"pad"``. Default: ``0`` .
+        dilation (Union(int, tuple[int]), optional): Spacing between kernel elements. Default: ``1`` .
+        group (int, optional): Number of groups for the convolution. Default: ``1`` .
+        has_bias (bool, optional): Whether to add a learnable bias to the output.  Default: ``False`` .
+        weight_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of weight parameter.
+            Initialization method of weight parameter.
+            The optinal string values are ``'TruncatedNormal'``, ``'Normal'``, ``'Uniform'``, ``'HeUniform'``, ``'XavierUniform'``
+             'One' or 'Zero'. Uppercase and lowercase are both acceptable.
+            Refer to `Initializer <https://www.mindspore.cn/docs/en/master/api_python/mindspore.common.initializer.html>`_,
+            for detailed options. Default: ``None``, weight is initialized by ``'HeUniform'``.
+        bias_init (Union[Tensor, str, Initializer, numbers.Number], optional): Initialization method of bias parameter.
+            Available methods are the same as 'weight_init'. Default: ``None``, bias is initialized by ``'Uniform'``.
+        dtype (:class:`mindspore.dtype`, optional): Data type of learnable parameters. Default: ``mstype.float32``.
 
-            - ``"same"``: Pad the input at the begin and end so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally. If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess padding is goes to the right side.
-              If this mode is set, `padding` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+    The two paramaters, `pad_mode` and `padding`, together control the 0-padding applied to the input.
+    
+    The `pad_mode` can be:
+    
+        - `"same"`: add paddings to both sides of the input, so that the shape of input and output are the same when `stride` is ``1``.
+              The amount of paddings is automatically calculated by the operator. 
+              If the result is even, the paddings are equally added to each side.
+              If it is odd, the extra padding goes to the right side. 
+              The `padding` parameter must be 0 in this mode.
+        - ``"valid"``: no padding is applied to the input, and the output returns the maximum
               possible length. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `padding` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              at the begin and end is determined by the `padding` parameter.
-              If this mode is set, `padding` must be greater than or equal to 0.
+              be discarded. The `padding` parameter must be 0 in this mode.
+        - ``"pad"``: Add specified amount of paddings to both sides of input, which is determined by `padding`. 
+              `padding`>=0 in this mode.
 
-        padding (int): The number of padding on both sides of input.
-            The value should be greater than or equal to 0. Default: ``0`` .
-        dilation (int): Dilation size of 1D convolution kernel. If :math:`k > 1`, the kernel is sampled
-            every `k` elements. The value of `k` is in range of [1, L]. Default: ``1`` .
-        group (int): Splits filter into groups, `in_channels` and `out_channels` must be
-            divisible by `group`. When `group` > 1, the Ascend platform is not supported yet. Default: ``1`` .
-        has_bias (bool): Whether the Conv1dTranspose layer has a bias parameter. Default: ``False``.
-        weight_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of weight parameter.
-            It can be a Tensor, a string, an Initializer or a numbers.Number. When a string is specified,
-            values from ``'TruncatedNormal'`` , ``'Normal'`` , ``'Uniform'`` , ``'HeUniform'`` and ``'XavierUniform'``
-            distributions as well as constant ``'One'`` and ``'Zero'`` distributions are possible. Alias
-            ``'xavier_uniform'`` , ``'he_uniform'``, ``'ones'`` and ``'zeros'`` are acceptable. Uppercase and lowercase
-            are both acceptable. Refer to the values of Initializer for more details. Default: ``None`` ,
-            weight will be initialized using HeUniform.
-        bias_init (Union[Tensor, str, Initializer, numbers.Number]): Initialization method of bias parameter.
-            Available initialization methods are the same as 'weight_init'. Refer to the values of
-            Initializer for more details. Default: ``None`` , bias will be initialized using Uniform.
-        dtype (:class:`mindspore.dtype`): Dtype of Parameters. Default: ``mstype.float32`` .
 
     Inputs:
-        - **x** (Tensor) - Tensor of shape :math:`(N, C_{in}, L_{in})`.
+        Tensor of shape :math:`(N, C_{in}, L_{in})` .
 
     Outputs:
-        Tensor of shape :math:`(N, C_{out}, L_{out})`.
+        Tensor of shape :math:`(N, C_{out}, L_{out})`, where
 
-        pad_mode is ``'same'``: :math:`L_{out} = \frac{ L_{in} + \text{stride} - 1 }{ \text{stride} }`
+        - pad_mode is ``'same'``:
+            :math:`L_{out} = \frac{ L_{in} + \text{stride} - 1 }{ \text{stride} }`
 
-        pad_mode is ``'valid'``:
-        :math:`L_{out} = (L_{in} - 1) \times \text{stride} + \text{dilation} \times (\text{kernel_size} - 1) + 1`
+        - pad_mode is ``'valid'``:
+            :math:`L_{out} = (L_{in} - 1) \times \text{stride} + \text{dilation} \times (\text{kernel_size} - 1) + 1`
 
-        pad_mode is ``'pad'``:
-        :math:`L_{out} = (L_{in} - 1) \times \text{stride} - 2 \times \text{padding}
-        + \text{dilation} \times (\text{kernel_size} - 1) + 1`
-
-    Raises:
-        TypeError: If `in_channels`, `out_channels`, `kernel_size`, `stride`, `padding` or `dilation` is not an int.
-        ValueError: If `in_channels`, `out_channels`, `kernel_size`, `stride` or `dilation` is less than 1.
-        ValueError: If `padding` is less than 0.
-        ValueError: If `pad_mode` is not one of 'same', 'valid', 'pad'.
+        - pad_mode is ``'pad'``:
+            :math:`L_{out} = (L_{in} - 1) \times \text{stride} - 2 \times \text{padding}
+            + \text{dilation} \times (\text{kernel_size} - 1) + 1`
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, nn
-        >>> import numpy as np
-        >>> net = nn.Conv1dTranspose(3, 64, 4, has_bias=False, weight_init='normal', pad_mode='pad')
-        >>> x = Tensor(np.ones([1, 3, 50]), mindspore.float32)
+        >>> from mindspore import ops, nn
+        >>> net = nn.Conv1dTranspose(3, 64, 4)
+        >>> x = ops.randn(1, 3, 50)
         >>> output = net(x).shape
-        >>> print(output)
-        (1, 64, 53)
+        >>> print(output.shape) #(1, 64, 53)
     """
 
     def __init__(self,
