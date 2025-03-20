@@ -37,6 +37,7 @@
 "mindspore/mindspore/ops/kernel/gpu/cuda_impl/cuda_ops/concatv2_impl.cu"            "runtime/int"
 "mindspore/mindspore/ops/kernel/gpu/cuda/sequence/sequence_addn_gpu_kernel.cc"          "whitespace/indent"
 "mindspore/mindspore/ops/kernel/cpu/native/sequence/sequence_addn_cpu_kernel.cc"          "whitespace/indent"
+"mindspore/mindspore/ops/kernel/gpu/math/binary_ops_gpu_kernel.cc"                        "whitespace/indent"
 "mindspore/mindspore/ops/kernel/cpu/native/sparse_apply_lazy_adam_cpu_kernel.cc"           "build/namespaces"
 "mindspore/mindspore/ops/kernel/cpu/native/sparse_apply_adagrad_v2_cpu_kernel.cc"           "build/namespaces"
 "mindspore/mindspore/ops/kernel/cpu/native/sparse_apply_proximal_adagrad_cpu_kernel.cc"           "build/namespaces"

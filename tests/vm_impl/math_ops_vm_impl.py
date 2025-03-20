@@ -193,7 +193,9 @@ def vm_impl_mul(self):
     def vm_impl(x, y):
         x = x.asnumpy()
         y = y.asnumpy()
-        return Tensor(x * y)
+        ## 暂时规避vm impl中int64和int32的转换问题
+        out = x * y
+        return Tensor(out.astype(np.int64))
 
     return vm_impl
 
