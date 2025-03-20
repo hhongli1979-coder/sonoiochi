@@ -16,6 +16,7 @@
 
 #include "tools/converter/micro/coder/allocator/memory_manager.h"
 #include <vector>
+#include <unordered_set>
 #include "mindspore/ops/kernel/cpu/nnacl/op_base.h"
 #include "tools/converter/micro/coder/opcoders/op_coder.h"
 
@@ -73,6 +74,7 @@ void MemoryManager::AssignOutputs(const std::unique_ptr<OperatorCoder> &node) {
 
 void MemoryManager::ReleaseInputs(const std::unique_ptr<OperatorCoder> &node, const std::vector<Tensor *> &outputs) {
   // release node input and workspace
+  std::unordered_set<Tensor *> visited{};
   for (const auto &input : node->input_tensors()) {
     if (input == nullptr) {
       MS_LOG(ERROR) << "input tensor is nullptr";
@@ -85,7 +87,10 @@ void MemoryManager::ReleaseInputs(const std::unique_ptr<OperatorCoder> &node, co
     if (is_output) {
       continue;
     }
-    input->DecRefCount();
+    if (visited.find(input) == visited.end()) {
+      input->DecRefCount();
+      visited.insert(input);
+    }
     if (input->ref_count() > 0) {
       continue;
     }
