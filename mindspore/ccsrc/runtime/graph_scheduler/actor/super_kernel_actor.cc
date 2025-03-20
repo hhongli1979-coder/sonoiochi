@@ -956,6 +956,9 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
       kernel_actor->ExecuteLaunchKernelTask(context);
       events_[1]->WaitEvent(prefetch_stream_id); //预取流上等待事件完成;WaitEvent是会在事件结束后自动reset的，见ascend_event.cc
       MS_LOG(INFO) << "CmoAsync enter";
+      MS_LOG(INFO) << "input_device_tensors_" << input_device_tensors_;
+      MS_LOG(INFO) << "input_device_tensors_[0]->GetPtr()" << input_device_tensors_[0]->GetPtr();
+      MS_LOG(INFO) << "input_device_tensors_[0]->GetSize()" << input_device_tensors_[0]->GetSize();
       device_contexts_[0]->device_res_manager_->CmoAsync(const_cast<void*>(input_device_tensors_[0]->GetPtr()), input_device_tensors_[0]->GetSize(), &prefetch_stream_id);//下发预取算子
       MS_LOG(INFO) << "CmoAsync end";
 
@@ -1135,6 +1138,9 @@ void SuperKernelActor::prefetch(OpContext<DeviceTensor> *const context) {
       kernel_actor_ptr->FetchInputByTensorStore(&kernel_actor_ptr->input_device_tensors_, &kernel_actor_ptr->input_kernel_tensors_,
                                             &kernel_actor_ptr->input_kernel_tensors_for_infer_,
                                             &kernel_actor_ptr->memory_free_list_, context);
+      MS_LOG(INFO) << "input_device_tensors_" << input_device_tensors_;
+      MS_LOG(INFO) << "input_device_tensors_[0]->GetPtr()" << input_device_tensors_[0]->GetPtr();
+      MS_LOG(INFO) << "input_device_tensors_[0]->GetSize()" << input_device_tensors_[0]->GetSize();
       MS_LOG(INFO) << "FetchInputByTensorStore end .";
     }
     MS_LOG(INFO) << "prefetch: " << i << " end.";
