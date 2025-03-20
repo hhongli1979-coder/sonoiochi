@@ -15,6 +15,7 @@
  */
 
 #include "include/backend/mem_reuse/abstract_dynamic_mem_pool.h"
+#include "include/backend/mem_reuse/perf.h"
 
 #include <stdio.h>
 
@@ -486,6 +487,7 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
  *    5 expand block
  */
 DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool, uint32_t stream_id) {
+  PerfRecorder perf_recorder("AllocTensorMem");
   size_t align_size = AlignMemorySize(size);
   LockGuard lock(lock_);
   auto &&mem_buf_allocator = AllocMemBuf(align_size, from_persistent_mem, stream_id);
@@ -615,6 +617,7 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
 
 // The main program entry of memory free.
 void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  PerfRecorder perf_recorder("FreeTensorMem");
   LockGuard lock(lock_);
   (void)DoFreeTensorMem(device_addr);
 }
