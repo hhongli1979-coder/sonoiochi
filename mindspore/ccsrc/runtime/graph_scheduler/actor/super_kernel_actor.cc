@@ -946,57 +946,18 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
     }
 
     // 3. Async Run Infer or Launch
-    if (ActorDispatcher::enable_runtime_multi_pipeline() && !ActorDispatcher::enable_static_shape()) {
-      // If the kernel need user data and is dynamic, maybe need input kernel's output user data to infer shape, this
-      // value depend case can not handle in KernelTensor auto sync phase currently.
-      if (kernel_actor->kernel_mod_->need_user_data() && kernel_actor->has_dynamic_) {
-        MS_LOG(DEBUG) << "Begin wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        if (!WaitRuntimePipelineFinish(context)) {
-          return false;
-        }
-        MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-      }
-
-      // Push run task to pipeline.
-      // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel
-      // execution order.
-      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, kernel_actor.get());
-
-      // The computed depend kernel should wait output shape update after kernel launch.
-      if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
-        MS_LOG(DEBUG) << "Begin wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        if (!WaitRuntimePipelineFinish(context)) {
-          return false;
-        }
-        MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-      }
-    } else if(ActorDispatcher::enable_async_launch_kernel()) {
-      auto &llm_manager = LLMManager::GetInstance();
-      if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name())) {
-        kernel_actor->ResizeKernelMod();
-        kernel_actor->FetchOutputDeviceTensor(context);
-        kernel_actor->FetchWorkspaceDeviceTensor();
-      } else if (!ActorDispatcher::enable_static_shape()) {
-        kernel_actor->device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-        // Infer shape and resize for dynamic shape or dynamice value case when disable runtime multi pipeline.
-        kernel_actor->InferAndUpdateDeviceTensorSize(context);
-      }
-
-      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
-    } else {
-      MS_LOG(DEBUG) << "Sync launch kernel actor:" << kernel_actor->GetAID() << " in actor:" << GetAID();
+    MS_LOG(DEBUG) << "Sync launch kernel actor:" << kernel_actor->GetAID() << " in actor:" << GetAID();
       kernel_actor->InferAndUpdateDeviceTensorSize(context);
       size_t default_stream_id = streams_[0].first;
       size_t prefetch_stream_id = streams_[1].first;
       MS_LOG(INFO) << "default_stream_id :" << default_stream_id;
-      MS_LOG(INFO) << "default_stream_id :" << prefetch_stream_id;
+      MS_LOG(INFO) << "prefetch_stream_id :" << prefetch_stream_id;
       events_[0]->RecordEvent(default_stream_id); //在主流上record事件
       kernel_actor->ExecuteLaunchKernelTask(context);
       events_[1]->WaitEvent(prefetch_stream_id); //预取流上等待事件完成;WaitEvent是会在事件结束后自动reset的，见ascend_event.cc
       MS_LOG(INFO) << "CmoAsync enter";
       device_contexts_[0]->device_res_manager_->CmoAsync(const_cast<void*>(input_device_tensors_[0]->GetPtr()), input_device_tensors_[0]->GetSize(), &prefetch_stream_id);//下发预取算子
       MS_LOG(INFO) << "CmoAsync end";
-    }
 
     // 4. Copy for heterogeneous output device address if need.
     if (kernel_actor->copy_output_device_tensors_.empty()) {
