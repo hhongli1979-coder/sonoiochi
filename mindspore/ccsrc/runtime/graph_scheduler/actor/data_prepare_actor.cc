@@ -726,7 +726,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
     const auto &graph = graph_compiler_info_->graphs_[i];
     const auto &device_context = graph_compiler_info_->device_contexts_[i];
     // alloc graph fixed memory
-    if (device_context->graph_executor_ != nullptr) {
+    if (device_context->graph_executor_ != nullptr && !UseNewBackend()) {
       device_context->graph_executor_->AllocGEFixMemory();
     }
 
