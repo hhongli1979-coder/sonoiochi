@@ -22,9 +22,7 @@ searchsorted:
 
         Outputs:
             Tensor containing the indices from the innermost dimension of `sorted_sequence` such that,
-            if insert the corresponding value in the `values` Tensor, the order of `sorted_sequence` would be preserved,
-            whose datatype is int32 if out_int32 is ``True`` , otherwise int64, and shape is the same as the shape of
-            `values`.
+            if insert the corresponding value in the `values` Tensor, the order of `sorted_sequence` would be preserved.
 
         Raises:
             ValueError: If the dimension of `sorted_sequence` isn't 1 and all dimensions except the last dimension of `sorted_sequence` and `values` are different.
