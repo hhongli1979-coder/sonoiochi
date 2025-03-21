@@ -499,6 +499,13 @@ bool AscendResManager::BindDeviceToCurrentThread(bool force_bind) const {
   return true;
 }
 
+bool AscendResManager::CmoAsync(void *src, size_t size, size_t *stream_id) const {
+  MS_LOG(INFO) << "AscendResManager::CmoAsync enter... ";
+  AscendStreamMng::GetInstance().CmoAsync(src, size, stream_id);
+  MS_LOG(INFO) << "AscendResManager::CmoAsync exit... ";
+  return true;
+}
+
 bool AscendResManager::CreateStream(size_t *stream_id) const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
