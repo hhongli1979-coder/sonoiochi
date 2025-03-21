@@ -46,11 +46,10 @@ def test_custom_argmin(context_mode):
         def __init__(self):
             super(CustomNet, self).__init__()
             aclnn_reg_info = CustomRegOp("aclnnArgMin") \
-                .input(0, "x", "required") \
-                .input(1, "y", "required") \
-                .input(2, "w", "required") \
-                .output(0, "z", "required") \
-                .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
+                .input_args(0, "x", "tensor") \
+                .input_args(1, "y", "int") \
+                .input_args(2, "w", "bool") \
+                .output_args(0, "output", "tensor") \
                 .target("Ascend") \
                 .get_op_info()
 
@@ -58,7 +57,6 @@ def test_custom_argmin(context_mode):
                                             lambda x, y, z: (x[1], x[2], x[3]), ms.dtype.int64,
                                             func_type="aot", bprop=None,
                                             reg_info=aclnn_reg_info)
-            self.custom_argmin.add_prim_attr("custom_inputs_type", "tensor,int,bool")
 
         def construct(self, x, y, z):
             res = self.custom_argmin(x, y, z)
@@ -89,16 +87,14 @@ def test_custom_mul_aclnn(context_mode):
         def __init__(self, func, out_shape, bprop):
             super(CustomNet, self).__init__()
             aclnn_ref_info = CustomRegOp("aclnnMul") \
-                .input(0, "x", "required") \
-                .input(1, "y", "required") \
-                .output(0, "z", "required") \
-                .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
+                .input_args(0, "x", "tensor") \
+                .input_args(1, "y", "tensor") \
+                .output_args(0, "z", "tensor") \
                 .target("Ascend") \
                 .get_op_info()
 
             self.custom_mul = ops.Custom(func, out_shape, lambda x, _: x, func_type="aot", bprop=bprop,
                                          reg_info=aclnn_ref_info)
-            self.custom_mul.add_prim_attr("custom_inputs_type", "tensor,tensor")
             self.add = P.Add()
             self.sub = P.Sub()
 
@@ -132,17 +128,16 @@ def test_custom_topk():
         def __init__(self, func, out_shape):
             super(MoeSoftMaxTopkNet, self).__init__()
             reg_info = CustomRegOp("MoeSoftMaxTopk") \
-                .input(0, "x", "required") \
-                .output(0, "y", "required") \
-                .output(1, "indices", "required") \
-                .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.I32_Default) \
+                .input_args(0, "x", "tensor") \
+                .input_args(1, "k", "int") \
+                .output_args(0, "y", "tensor") \
+                .output_args(1, "indices", "tensor") \
                 .target("Ascend") \
                 .get_op_info()
 
             self.moe_softmax_topk_custom = ops.Custom(func=func, out_shape=out_shape,
                                                       out_dtype=[mstype.float32, mstype.int32], func_type="aot",
                                                       bprop=None, reg_info=reg_info)
-            self.moe_softmax_topk_custom.add_prim_attr("custom_inputs_type", "tensor,int")
 
         def construct(self, x):
             res = self.moe_softmax_topk_custom(x, 2)

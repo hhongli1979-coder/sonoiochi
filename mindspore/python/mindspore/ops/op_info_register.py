@@ -32,6 +32,7 @@ BUILT_IN_CUSTOM_OPS_REGISTER_PATH = "mindspore/ops/_op_impl/_custom_op"
 KEY_NAME = "name"
 ASCEND_CUSTOM_OPP_PATH = "ASCEND_CUSTOM_OPP_PATH"
 
+
 def op_info_register(op_info):
     r"""
     A decorator which is used to register an operator.
@@ -804,6 +805,9 @@ class CustomRegOp(RegOp):
     def __init__(self, op_name="Custom"):
         super(CustomRegOp, self).__init__(op_name)
         self.target_ = "UnKnown"
+        self.args_ = []
+        self.args_outputs_ = []
+        self.output_args_ = []
 
     def input(self, index=None, name=None, param_type="required", **kwargs):
         """
@@ -839,6 +843,22 @@ class CustomRegOp(RegOp):
         fn_list = [self._is_int, self._is_string, self._is_string]
         input_dict = self._check_param(param_list, key_list, fn_list, kwargs)
         self.inputs.append(input_dict)
+        return self
+
+    def input_args(self, index=None, name=None, dtype="tensor", **kwargs):
+        param_list = [index, name, dtype]
+        key_list = ["index", "name", "dtype"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        args_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.args_.append(args_dict)
+        return self
+
+    def output_args(self, index=None, name=None, dtype="tensor", **kwargs):
+        param_list = [index, name, dtype]
+        key_list = ["index", "name", "dtype"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        output_args_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.output_args_.append(output_args_dict)
         return self
 
     def output(self, index=None, name=None, param_type="required", **kwargs):

@@ -1,0 +1,109 @@
+diff --git a/mindspore/ccsrc/transform/acl_ir/op_api_convert.h b/mindspore/ccsrc/transform/acl_ir/op_api_convert.h
+index 1d7c4e452fe..ec930816417 100644
+--- a/mindspore/ccsrc/transform/acl_ir/op_api_convert.h
++++ b/mindspore/ccsrc/transform/acl_ir/op_api_convert.h
+@@ -584,13 +584,23 @@ inline aclDataType ConvertType(const TypePtr &type) { return AclConverter::Conve
+ 
+ inline const char *ConvertType(const std::string &value) { return value.c_str(); }
+ 
++inline aclTensor *ConvertType(const ValuePtr &value) {
++  if (value->isa<tensor::BaseTensor>()) {
++    MS_LOG(ERROR) << "value:" << value;
++    const auto &base_tensor = dyn_cast<tensor::BaseTensor>(value);
++    MS_LOG(ERROR) << "base tensor:" << base_tensor;
++    return ConvertType(base_tensor);
++  }
++  MS_LOG(EXCEPTION) << "sub class";
++}
++
+ template <typename T, typename = std::enable_if_t<std::is_scalar_v<T>>>
+ T ConvertType(T value) {
+   return value;
+ }
+ 
+ template <typename... Ts>
+-constexpr auto ConvertTypes(const Ts &... args) {
++constexpr auto ConvertTypes(const Ts &...args) {
+   return std::make_tuple(ConvertType(args)...);
+ }
+ 
+@@ -695,7 +705,7 @@ inline std::vector<void *> GetAddr(T) {
+ inline void FillAddress(std::vector<std::vector<void *>> *) {}
+ 
+ template <typename T, typename... Ts>
+-inline void FillAddress(std::vector<std::vector<void *>> *address_list, const T &arg, const Ts &... args) {
++inline void FillAddress(std::vector<std::vector<void *>> *address_list, const T &arg, const Ts &...args) {
+   // Current only input/output support nullptr.
+   if constexpr (std::is_same_v<T, std::nullptr_t>) {
+     std::vector<void *> empty_addr = {nullptr};
+@@ -707,7 +717,7 @@ inline void FillAddress(std::vector<std::vector<void *>> *address_list, const T
+ }
+ 
+ template <typename... Ts>
+-inline std::vector<std::vector<void *>> GetTensorAddress(const Ts &... args) {
++inline std::vector<std::vector<void *>> GetTensorAddress(const Ts &...args) {
+   std::vector<std::vector<void *>> address_list;
+   FillAddress(&address_list, args...);
+   return address_list;
+diff --git a/mindspore/ops/kernel/ascend/opapi/aclnn_kernel_utils.h b/mindspore/ops/kernel/ascend/opapi/aclnn_kernel_utils.h
+index 5b1a0d7c60b..57a6aa165af 100644
+--- a/mindspore/ops/kernel/ascend/opapi/aclnn_kernel_utils.h
++++ b/mindspore/ops/kernel/ascend/opapi/aclnn_kernel_utils.h
+@@ -32,6 +32,16 @@
+ namespace mindspore {
+ namespace kernel {
+ 
++template <size_t N, std::size_t... Is>
++auto GetTupleFrontImpl(const std::vector<ValuePtr> &vecs, std::index_sequence<Is...>) {
++  return std::make_tuple(vecs[Is]...);
++}
++
++template <size_t N>
++auto GetTupleFront(const std::vector<ValuePtr> &vecs) {
++  return GetTupleFrontImpl<N>(vecs, std::make_index_sequence<N>());
++}
++
+ template <size_t N, std::size_t... Is>
+ auto GetTupleFrontImpl(const std::vector<tensor::BaseTensorPtr> &vecs, std::index_sequence<Is...>) {
+   return std::make_tuple(vecs[Is]...);
+diff --git a/mindspore/ops/kernel/ascend/pyboost/customize/custom_ext.cc b/mindspore/ops/kernel/ascend/pyboost/customize/custom_ext.cc
+index 37924ec587e..cda0f8ff1b0 100644
+--- a/mindspore/ops/kernel/ascend/pyboost/customize/custom_ext.cc
++++ b/mindspore/ops/kernel/ascend/pyboost/customize/custom_ext.cc
+@@ -39,7 +39,11 @@ void LaunchCustomAclnn(const std::string &aclnn_name, const std::shared_ptr<OpRu
+   auto device_context = op->device_context();
+   runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,
+                                            runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);
+-  kernel_mod->Launch(input_tensors, output_tensors, op);
++  std::vector<ValuePtr> input_values;
++  for (auto &tensor : input_tensors) {
++    input_values.emplace_back(static_cast<ValuePtr>(tensor));
++  }
++  kernel_mod->Launch(input_values, output_tensors, op);
+   auto sync = runtime::RuntimeConf::GetInstance()->launch_blocking();
+   if (sync) {
+     if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {
+diff --git a/mindspore/ops/kernel/ascend/pyboost/customize/custom_kernel.h b/mindspore/ops/kernel/ascend/pyboost/customize/custom_kernel.h
+index 6ba00795b4d..959df21cdb2 100644
+--- a/mindspore/ops/kernel/ascend/pyboost/customize/custom_kernel.h
++++ b/mindspore/ops/kernel/ascend/pyboost/customize/custom_kernel.h
+@@ -35,8 +35,7 @@ class CustomAclnnPyboostKernelModBase {
+  public:
+   explicit CustomAclnnPyboostKernelModBase(std::string &&op_type) : op_type_(std::move(op_type)) {}
+   ~CustomAclnnPyboostKernelModBase() = default;
+-  virtual bool Launch(const std::vector<tensor::BaseTensorPtr> &inputs,
+-                      const std::vector<tensor::BaseTensorPtr> &outputs,
++  virtual bool Launch(const std::vector<ValuePtr> &inputs, const std::vector<tensor::BaseTensorPtr> &outputs,
+                       const std::shared_ptr<pyboost::OpRunner> &op) = 0;
+   std::string op_type_;
+ };
+@@ -46,7 +45,7 @@ class CustomAclnnPyboostKernelMod : public CustomAclnnPyboostKernelModBase {
+  public:
+   explicit CustomAclnnPyboostKernelMod(std::string op_type) : CustomAclnnPyboostKernelModBase(std::move(op_type)) {}
+   ~CustomAclnnPyboostKernelMod() = default;
+-  bool Launch(const std::vector<tensor::BaseTensorPtr> &inputs, const std::vector<tensor::BaseTensorPtr> &outputs,
++  bool Launch(const std::vector<ValuePtr> &inputs, const std::vector<tensor::BaseTensorPtr> &outputs,
+               const std::shared_ptr<pyboost::OpRunner> &op) override {
+     CallRun(op, inputs, outputs);
+     return true;
+

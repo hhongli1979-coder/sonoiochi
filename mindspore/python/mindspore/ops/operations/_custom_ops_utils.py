@@ -21,6 +21,7 @@ import shlex
 import subprocess
 import sysconfig
 import time
+import re
 from mindspore import log as logger
 
 
@@ -252,3 +253,130 @@ class ExtensionLoader:
         src = [sources] if isinstance(sources, str) else sources
         build_dir = self._get_build_directory(module_name)
         return self._compile(module_name, src, extra_cflags, extra_ldflags, extra_include_paths, build_dir)
+
+
+class CustomCodeGenerator:
+    """A class to generate custom C++ code based on input and output types."""
+
+    def __init__(self):
+        """Initialize the CustomCodeGenerator with the header content."""
+        self.header = """
+#include <vector>
+#include "acl/acl_base.h"
+                        
+typedef struct aclOpExecutor aclOpExecutor;
+typedef struct aclTensor aclTensor;
+typedef struct aclScalar aclScalar;
+typedef struct aclIntArray aclIntArray;
+typedef struct aclFloatArray aclFloatArray;
+typedef struct aclBoolArray aclBoolArray;
+typedef struct aclTensorList aclTensorList;
+typedef struct aclScalarList aclScalarList;
+                                """.strip()
+
+    def generate_code(self, func_name, inputs_types, outputs_types, file_path):
+        """Generate C++ code based on the provided function name, input types, and output types.
+
+        Args:
+            func_name (str): The name of the function to generate.
+            inputs_type (str): A comma-separated string of input types.
+            outputs_type (str): A comma-separated string of output types.
+
+        Returns:
+            str: The generated C++ code.
+        """
+
+        # inputs_types = re.split(r'[,\s]+', inputs_type.strip())
+        # outputs_types = re.split(r'[,\s]+', outputs_type.strip())
+
+        inputs_code = []
+        for i, typ in enumerate(inputs_types):
+            if typ == "tensor":
+                inputs_code.append(f"  aclTensor *input{i} = static_cast<aclTensor *>(inputs[{i}]);")
+            elif typ == "int":
+                inputs_code.append(f"  int64_t *input{i} = static_cast<int64_t *>(inputs[{i}]);")
+            elif typ == "float":
+                inputs_code.append(f"  float *input{i} = static_cast<float *>(inputs[{i}]);")
+            elif typ == "bool":
+                inputs_code.append(f"  bool *input{i} = static_cast<bool *>(inputs[{i}]);")
+            elif typ == "string":
+                inputs_code.append(f"  const char **input{i} = static_cast<const char **>(inputs[{i}]);")
+            else:
+                raise RuntimeError("Unsupported input type: {}".format(typ))
+
+        outputs_code = []
+        for i, typ in enumerate(outputs_types):
+            if typ == "tensor":
+                outputs_code.append(f"  aclTensor *output{i} = static_cast<aclTensor *>(outputs[{i}]);")
+            else:
+                raise RuntimeError("Unsupported output type: {}".format(typ))
+
+        func_params = []
+        for i in range(len(inputs_types)):
+            if inputs_types[i] == "tensor":
+                func_params.append(f"input{i}")
+            elif inputs_types[i] in ["int", "float", "bool", "string"]:
+                func_params.append(f"*input{i}")
+            else:
+                raise RuntimeError("Unsupported input type: {}".format(inputs_types[i]))
+
+        for i in range(len(outputs_types)):
+            if outputs_types[i] in ["tensor"]:
+                func_params.append(f"output{i}")
+            else:
+                raise RuntimeError("Unsupported output type: {}".format(outputs_types[i]))
+
+        func_params.append("workspace_size")
+        func_params.append("executor")
+
+        input_declarations = ', '.join([self.get_type_declaration(t) for t in inputs_types])
+        output_declarations = ', '.join([self.get_type_declaration(t) for t in outputs_types])
+
+        code = """
+{header}
+        
+extern "C" int {func_name}GetWorkSpaceSize(void *func_ptr, std::vector<void *> inputs, std::vector<void *> outputs,
+                           uint64_t *workspace_size, aclOpExecutor **executor) {{
+  using FuncType = int (*)({input_declarations}, {output_declarations}, uint64_t *, aclOpExecutor **);
+  auto func = reinterpret_cast<FuncType>(func_ptr);
+{inputs_code}
+{outputs_code}
+  return func({func_params});
+}}""".format(
+            header=self.header,
+            func_name=func_name,
+            input_declarations=input_declarations,
+            output_declarations=output_declarations,
+            inputs_code=";\n".join(inputs_code),
+            outputs_code=";\n".join(outputs_code),
+            func_params=", ".join(func_params)
+        )
+
+        file_path = os.path.abspath(file_path)
+        dir_path = os.path.dirname(file_path)
+        os.makedirs(dir_path, exist_ok=True)
+
+        with open(file_path, 'w') as f:
+            f.write(code)
+
+    def get_type_declaration(self, typ):
+        """Get the C++ type declaration based on the type.
+
+       Args:
+           typ (str): The type for which to get the declaration.
+
+       Returns:
+           str: The C++ type declaration.
+       """
+        if typ == "tensor":
+            return "aclTensor *"
+        elif typ == "int":
+            return "int64_t"
+        elif typ == "float":
+            return "float"
+        elif typ == "bool":
+            return "bool"
+        elif typ == "string":
+            return "const char *"
+        else:
+            return "void *"
