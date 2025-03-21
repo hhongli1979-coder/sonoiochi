@@ -68,9 +68,10 @@ void Reducer::register_backward_hooks() {
                             << " for leaf node " << param->ToString() << std::endl
                             << " with its bucket_view shape" << bucket.bucket_views[inner_idx]->shape();// << std::endl
                             //<< " with grad val " << grad->ToStringRepr();
-            auto res = kernel::pyboost::inplace_copy(bucket.bucket_views[inner_idx], grad);
+            //auto res = kernel::pyboost::inplace_copy(bucket.bucket_views[inner_idx], grad);
+	    auto alpha = std::make_shared<Int64Imm>(1)->cast<ScalarPtr>();
 
-            //auto res = kernel::pyboost::inplace_add_ext(bucket.bucket_views[inner_idx], grad, std::make_shared<Scalar>(1));
+            auto res = kernel::pyboost::inplace_add_ext(bucket.bucket_views[inner_idx], grad, alpha);
             // if no sync is enabled, no need to update pending counter
             if (!expect_comm_reduce) {
                 MS_LOG(WARNING) << "Reduce comm is disabled in the hook.";

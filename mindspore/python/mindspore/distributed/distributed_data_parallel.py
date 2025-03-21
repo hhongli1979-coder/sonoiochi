@@ -13,7 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """ Distributed data parallel wrapper. """
+import itertools
 from contextlib import contextmanager
+import mindspore as ms
 import mindspore.nn as nn
 from mindspore import mint, ops, _no_grad, Parameter
 from mindspore.common.initializer import Zero
@@ -33,6 +35,16 @@ def get_data_parallel_group():
 
 def get_data_parallel_world_size():
     return get_world_size()
+
+def _find_tensors(obj):
+    if isinstance(obj, ms.Tensor):
+        return [obj]
+    if isinstance(obj, (list, tuple)):
+        return itertools.chain.from_iterable(map(_find_tensors, obj))
+    if isinstance(obj, dict):
+        return itertools.chain.from_iterable(map(_find_tensors, obj.values()))
+
+    return []
 
 class DistributedDataParallel(nn.Cell):
     """
@@ -98,6 +110,8 @@ class DistributedDataParallel(nn.Cell):
         self.average_in_collective = average_in_collective
         self.grad_reduce_in_fp32 = False
         self.process_group = process_group
+        self.static_graph = static_graph
+        self.find_unused_parameters = find_unused_parameters
 
         self.module = module
         self.param_to_buffer = {}
@@ -153,7 +167,6 @@ class DistributedDataParallel(nn.Cell):
         self.rebuilt_params_ = []
         self.buffer_iterations = 0
         self.has_bucket_rebuilt = False
-        self.static_graph = static_graph
 
     def allocate_buffers_for_parameters(self, input_params, group, gradient_scaling_factor):
         """ allocate buffers for parameters in different dtype group. """
@@ -191,7 +204,10 @@ class DistributedDataParallel(nn.Cell):
 
     def _post_forward(self, output):
         if self.reducer_mode == "CppReducer" and _pynative_executor.grad_flag() and self.sync_enabled:
-            self.reducer.prepare_for_backward([output])
+            if self.find_unused_parameters and not self.static_graph:
+                self.reducer.prepare_for_backward(list(_find_tensors(output)))
+            else:
+                self.reducer.prepare_for_backward([])
     
     def _pre_forward(self):
         if self.reducer_mode == "CppReducer":

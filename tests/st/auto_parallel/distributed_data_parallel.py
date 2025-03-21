@@ -155,7 +155,7 @@ def train_step_ddp_accumulate(net, data_set, grad_fn, optimizer, accu_steps):
     return loss
         
 def test_full_batch_DDP_without_bucket_rebuilt():
-    ms.set_context(device_target='Ascend', mode=ms.PYNATIVE_MODE, pynative_synchronize=True, deterministic='ON')
+    ms.set_context(device_target='Ascend', mode=ms.PYNATIVE_MODE, pynative_synchronize=False, deterministic='ON')
     init_process_group()
     ms.set_seed(1)
     data_set = generate_fake_dataset(batch_size=32, num_samples=320)
@@ -180,7 +180,8 @@ def test_full_batch_DDP_without_bucket_rebuilt():
     net = DistributedDataParallel(module=net,
                                 bucket_cap_mb=None,
                                 average_in_collective=True,
-                                static_graph=False)
+                                static_graph=False,
+                                reducer_mode="CppReducer")
 
     optimizer = AdamW(net.trainable_params(), 1e-4)
     loss_fn = nn.CrossEntropyLoss()
@@ -190,7 +191,7 @@ def test_full_batch_DDP_without_bucket_rebuilt():
     assert np.allclose(loss_ddp, loss_dgr, 1e-12, 1e-12)
  
 def test_full_batch_DDP_with_bucket_rebuilt():
-    ms.set_context(device_target='Ascend', mode=ms.PYNATIVE_MODE, pynative_synchronize=True, deterministic='ON')
+    ms.set_context(device_target='Ascend', mode=ms.PYNATIVE_MODE, pynative_synchronize=False, deterministic='ON')
     init_process_group()
     ms.set_seed(1)
     data_set = generate_fake_dataset(batch_size=32, num_samples=320)
@@ -236,7 +237,8 @@ def test_accumulate_batch_DDP_with_bucket_rebuilt():
     net = DistributedDataParallel(module=net,
                                 bucket_cap_mb=None,
                                 average_in_collective=True,
-                                static_graph=True)
+                                static_graph=True,
+                                reducer_mode="CppReducer")
     optimizer = AdamW(net.trainable_params(), 1e-4)
     loss_fn = nn.CrossEntropyLoss()
 
@@ -273,7 +275,8 @@ def test_accumulate_batch_DDP_without_bucket_rebuilt():
     net = DistributedDataParallel(module=net,
                                 bucket_cap_mb=None,
                                 average_in_collective=True,
-                                static_graph=False)
+                                static_graph=False,
+                                reducer_mode="CppReducer")
     optimizer = AdamW(net.trainable_params(), 1e-4)
     loss_fn = nn.CrossEntropyLoss()
     accumulator = Accumulator(optimizer, accu_steps)
