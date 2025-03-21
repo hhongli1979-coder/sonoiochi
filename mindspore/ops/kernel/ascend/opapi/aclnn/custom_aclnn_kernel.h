@@ -36,26 +36,28 @@ class CustomAclnnKernelMod : public AclnnKernelMod {
   ~CustomAclnnKernelMod() = default;
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                         const std::vector<KernelTensor *> &outputs) override {
-    const auto &res_tuple = GetKernelTuple<N>(inputs, outputs);
-    std::apply([this](const auto &... args) { GetWorkspaceForResize(args...); }, res_tuple);
+    GetWorkspaceForResize(inputs[0], 0.0, outputs[0]);
+    //    const auto &res_tuple = GetKernelTuple<N>(inputs, outputs);
+    //    std::apply([this](const auto &... args) { GetWorkspaceForResize(args...); }, res_tuple);
   }
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
-    CallRun(stream_ptr, workspace, inputs, outputs);
+    this->RunOp(stream_ptr, workspace, inputs[0], 0.0, outputs[0]);
+    //    CallRun(stream_ptr, workspace, inputs, outputs);
     return true;
   }
 
  private:
   template <typename... Ts>
-  void CallRun(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const std::vector<Ts> &... vecs) {
+  void CallRun(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const std::vector<Ts> &...vecs) {
     const auto &res_tuple = GetKernelTuple<N>(vecs...);
     std::apply(
-      [this, stream_ptr, &workspace](const auto &... args) { return this->RunOp(stream_ptr, workspace, args...); },
+      [this, stream_ptr, &workspace](const auto &...args) { return this->RunOp(stream_ptr, workspace, args...); },
       res_tuple);
   }
 
   template <typename... Args>
-  void GetWorkspaceForResize(const Args &... args) {
+  void GetWorkspaceForResize(const Args &...args) {
     hash_id_ = device::ascend::AclnnHash(op_type_, args...);
     size_t cur_workspace = 0;
     if (hash_map_.count(hash_id_)) {
@@ -86,7 +88,7 @@ class CustomAclnnKernelMod : public AclnnKernelMod {
   }
 
   template <typename... Args>
-  void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &... args) {
+  void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace, const Args &...args) {
     auto [executor, release_func] = GetExecutor(args...);
     if (workspace_size_list_.empty()) {
       RUN_CUSTOM_OP_API_ASYNC(op_type_, nullptr, 0, executor, stream_ptr, release_func);
@@ -105,7 +107,7 @@ class CustomAclnnKernelMod : public AclnnKernelMod {
   }
 
   template <typename... Args>
-  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor(const Args &... args) {
+  std::pair<aclOpExecutor *, std::function<void()>> GetExecutor(const Args &...args) {
     if (hash_id_ == 0 || !hash_map_.count(hash_id_)) {
       aclOpExecutor *executor;
       std::function<void()> release_func;
