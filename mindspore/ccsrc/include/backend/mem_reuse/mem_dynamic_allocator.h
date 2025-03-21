@@ -102,10 +102,14 @@ class BACKEND_EXPORT DynamicMemBlock {
 };
 
 struct BACKEND_EXPORT DeviceState {
-  void UpdatePeakSize() {
+  void UpdatePeakSize(const bool is_enable_vmm, size_t vmm_used_mem_size) {
     used_mem_peak_size_ = std::max(used_mem_peak_size_, total_used_mem_size_);
     iter_used_mem_peak_size_ = std::max(iter_used_mem_peak_size_, total_used_mem_size_);
-    iter_total_mem_peak_size_ = std::max(iter_total_mem_peak_size_, total_mem_size_);
+    if (is_enable_vmm) {
+      iter_total_mem_peak_size_ = std::max(iter_total_mem_peak_size_, vmm_used_mem_size);
+    } else {
+      iter_total_mem_peak_size_ = std::max(iter_total_mem_peak_size_, total_mem_size_);
+    }
   }
 
   // Memory allocated from device
