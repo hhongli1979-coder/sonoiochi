@@ -62,7 +62,6 @@ class PipelineGradReducer(Cell):
 
     Raise:
         RuntimeError: If the mode is not graph mode.
-        RuntimeError: If the parallel mode is not semi auto parallel or auto parallel.
 
     Supported Platforms:
         ``Ascend`` ``GPU``
