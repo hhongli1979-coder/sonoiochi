@@ -95,3 +95,24 @@
 
         .. warning::
             - 实验性接口，未来可能变更或移除。
+
+    .. py:method:: hsdp(shard_size, threshold, optimizer_level)
+
+        设置优化器并行配置。
+
+        参数：
+        shard_size=-1, threshold=64, optimizer_level="level1"
+            - **shard_size** (int) - 指定优化器权重切分通信域的大小
+            - **threshold** (int) - 切分参数时，要求目标参数所占内存的最小值
+            - **optimizer_level** (str,可选) - 配置用于指定优化器切分的切分级别，默认为 `level1`，支持：
+  
+          - ``"level1"``: 对权重、优化器状态进行切分
+  
+          - ``"level2"``: 对权重、优化器状态以及梯度进行切分
+  
+          - ``"level3"``: 对权重、优化器状态、梯度进行切分，并且在反向开始前会对权重额外展开一次allgather通信，以释放前向allgather的显存
+  
+        异常：
+            - **ValueError** - shard_size不是正整数或-1
+            - **ValueError** - threshold不是正整数或0
+            - **ValueError** - optimizer_level取值不是"level1"，"level2"或"level3"中的一个

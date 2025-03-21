@@ -335,6 +335,9 @@ class AutoParallel(Cell):
                              gradients, additionally, before the backward pass, the weights are further applied with
                              allgather communication to release the memory used by the forward pass allgather.
                              It must be one of [``level1``, ``level2``, ``level3``]. Default: ``level1``.
+        Examples:
+            >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
+            >>> parallel_net.hsdp(shard_size=-1, threshold=64, optimizer_level="level1")
         """
         self._enable_parallel_optimizer = True
         if not isinstance(shard_size, int) or (shard_size <= 0 and shard_size != -1):
