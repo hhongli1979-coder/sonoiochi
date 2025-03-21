@@ -25,6 +25,7 @@ from mindspore.common.tensor import Tensor
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
+from mindspore.ops.function.nn_func import leaky_relu_ext, inplace_leaky_relu
 from mindspore.nn.cell import Cell
 from mindspore import ops
 from mindspore.ops.primitive import _primexpr
@@ -50,6 +51,7 @@ __all__ = ['Softmin',
            'PReLUExt',
            'get_activation',
            'LeakyReLU',
+           'LeakyReLUExt',
            'HSigmoid',
            'HSwish',
            'ELU',
@@ -620,6 +622,65 @@ class LeakyReLU(Cell):
         out = ops.leaky_relu(x, self.alpha)
         return out
 
+
+class LeakyReLUExt(Cell):
+    r"""
+    Leaky ReLU activation function.
+
+    The activation function is defined as:
+
+    .. math::
+            \text{leaky_relu}(input) = \begin{cases}input, &\text{if } input \geq 0; \cr
+            \text{negative_slope} * input, &\text{otherwise.}\end{cases}
+
+    where :math:`negative\_slope` represents the `negative_slope` parameter.
+
+    For more details, see `Rectifier Nonlinearities Improve Neural Network Acoustic Models
+    <https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf>`_.
+
+    LeakyReLU Activation Function Graph:
+
+    .. image:: ../images/LeakyReLU.png
+        :align: center
+
+    Args:
+        negative_slope (Union[int, float]): Slope of the activation function at x < 0. Default: ``0.01`` .
+        inplace (Bool): Control whether to compute inplace.
+
+    Inputs:
+        - **input** (Tensor) - The input of LeakyReLUExt is a Tensor of any dimension.
+
+    Outputs:
+        Tensor, has the same type and shape as the `input`.
+
+    Raises:
+        TypeError: If `negative_slope` is not a float or an int.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, nn
+        >>> import numpy as np
+        >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
+        >>> leaky_relu = nn.LeakyReLUExt()
+        >>> output = leaky_relu(x)
+        >>> print(output)
+        [[-0.01  4.  -0.08]
+         [ 2.  -0.05   9. ]]
+    """
+    def __init__(self, negative_slope=0.01, inplace=False):
+        super(LeakyReLUExt, self).__init__()
+        self.negative_slope = negative_slope
+        self.inplace = inplace
+
+    def construct(self, input):
+        if self.inplace is True:
+            out = inplace_leaky_relu(input, self.negative_slope)
+        else:
+            out = leaky_relu_ext(input, self.negative_slope)
+        return out
 
 class RReLU(Cell):
     r"""
@@ -1783,6 +1844,7 @@ _activation = {
     'prelu': PReLU,
     'preluExt': PReLUExt,
     'leakyrelu': LeakyReLU,
+    'leakyreluExt': LeakyReLUExt,
     'hswish': HSwish,
     'hsigmoid': HSigmoid,
     'logsigmoid': LogSigmoid,
