@@ -238,6 +238,7 @@ class IrBuilder {
   }
   inline NodePtr Maximum(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Maximum, {lhs, rhs}); }
   inline NodePtr Minimum(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Minimum, {lhs, rhs}); }
+  inline NodePtr Pow(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Pow, {lhs, rhs}); }
   template <typename T>
   inline NodePtr Maximum(const NodePtr &lhs, T num) const {
     return Maximum(lhs, Tensor(num, lhs->GetDtype()));

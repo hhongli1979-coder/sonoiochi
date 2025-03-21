@@ -366,6 +366,84 @@ REG_EXPANDER_FUNC("SoftplusExt").SetBody(BODYFUNC(ib) {
   return {result};
 });
 
+REG_EXPANDER_FUNC("AdamW").SetBody(BODYFUNC(ib) {
+  const auto &var = ib->input(kIndex0);
+  auto m = ib->input(kIndex1);
+  auto v = ib->input(kIndex2);
+  auto max_v = ib->input(kIndex3);
+  auto gradient = ib->input(kIndex4);
+  auto step = ib->input(kIndex5);
+  const auto &lr = ib->input(kIndex6);
+  const auto &beta1 = ib->input(kIndex7);
+  const auto &beta2 = ib->input(kIndex8);
+  const auto &decay = ib->input(kIndex9);
+  const auto &eps = ib->input(kIndex10);
+  const auto &amsgrad = ib->input(kIndex11);
+  const auto &maximize = ib->input(kIndex12);
+  if (var->GetDtype()->type_id() != kNumberTypeFloat32) {
+    return {};
+  }
+  auto m_bf16 = m->GetDtype()->type_id() == kNumberTypeBFloat16;
+  auto v_bf16 = v->GetDtype()->type_id() == kNumberTypeBFloat16;
+
+  if (m_bf16 || v_bf16) {
+    m = ib->Cast(m, kNumberTypeFloat32);
+    v = ib->Cast(v, kNumberTypeFloat32);
+    max_v = ib->Cast(max_v, kNumberTypeFloat32);
+    gradient = ib->Cast(gradient, kNumberTypeFloat32);
+    step = ib->Cast(step, kNumberTypeFloat32);
+  }
+  // amsgrad value
+  auto amsgrad_ptr = amsgrad->GetValue();
+  if (amsgrad_ptr == nullptr || !IsValueKnown(amsgrad_ptr)) {
+    MS_LOG(DEBUG) << "amsgrad is not const value";
+    return {};
+  }
+  auto amsgrad_value = GetValue<bool>(amsgrad_ptr);
+  // maximize value
+  auto maximize_ptr = maximize->GetValue();
+  if (maximize_ptr == nullptr || !IsValueKnown(maximize_ptr)) {
+    MS_LOG(DEBUG) << "maximize is not const value";
+    return {};
+  }
+  auto grad = GetValue<bool>(maximize_ptr) ? ib->Neg(gradient) : gradient;
+  auto const_one = ib->Tensor(1.0, var->GetDtype());
+
+  // m_t <-- beta1 * m + (1 - beta1) * grad
+  auto m_t = ib->Add(ib->Mul(beta1, m), ib->Mul(ib->Sub(const_one, beta1), grad));
+
+  // v_t <-- beta2 * v + (1 - beta2) * grad^2
+  auto v_t = ib->Add(ib->Mul(beta2, v), ib->Mul(ib->Sub(const_one, beta2), ib->Mul(grad, grad)));
+
+  // var_t <-- var - lr * deday * var
+  auto decay_ptr = decay->GetValue();
+  auto var_t = (decay_ptr != nullptr && !IsValueKnown(decay_ptr) && GetValue<float>(maximize_ptr) == 0.0)
+                 ? var
+                 : ib->Mul(var, ib->Sub(const_one, ib->Mul(lr, decay)));
+  // real step is step + 1
+  auto step_value =
+    step->GetDtype()->type_id() == beta1->GetDtype()->type_id() ? step : ib->Cast(step, beta1->GetDtype()->type_id());
+  step_value = ib->Add(step_value, const_one);
+  // var_t <-- var_t - (m_t * lr / (1 - beta1^t)) / (sqrt(v_t / (1 - beta2^t)) + eps)
+  auto scale1 = ib->Div(lr, ib->Sub(const_one, ib->Pow(beta1, step_value)));
+  auto m_t_scale = ib->Mul(m_t, scale1);
+  auto v_t_used = amsgrad_value ? ib->Maximum(max_v, v_t) : v_t;
+  auto scale2 = ib->Div(const_one, ib->Sub(const_one, ib->Pow(beta2, step_value)));
+  auto v_t_sqrt = ib->Sqrt(ib->Mul(v_t_used, scale2));
+  var_t = ib->Sub(var_t, ib->Div(m_t_scale, ib->Add(v_t_sqrt, eps)));
+  if (m_bf16) {
+    m_t = ib->Cast(m_t, kNumberTypeBFloat16);
+  }
+  if (v_bf16) {
+    v_t = ib->Cast(v_t, kNumberTypeBFloat16);
+  }
+  auto var_new = ib->Assign(var, var_t);
+  auto m_new = ib->Assign(m, m_t);
+  auto v_new = ib->Assign(v, v_t);
+  return {var_new, m_new, v_new};
+});
+
+
 REG_EXPANDER_FUNC("HShrink").SetBody(BODYFUNC(ib) {
   auto input = ib->input(kIndex0);
   if (IsDynamic(input->GetShape())) {
