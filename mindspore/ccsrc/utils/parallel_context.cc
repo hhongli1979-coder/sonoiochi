@@ -26,7 +26,7 @@ namespace mindspore::parallel {
 namespace {
 std::vector<std::string> kParallelModeList = {kStandalone, kDataParallel, kHybridParallel, kSemiAutoParallel,
                                               kAutoParallel};
-std::vector<std::string> kStrategySearchModeList = {kDynamicProgramming, kRecursiveProgramming, kShardingPropagation};
+std::vector<std::string> kStrategySearchModeList = {kRecursiveProgramming, kShardingPropagation};
 
 std::vector<std::string> kCommuniParallelModeList = {kAllGroupParallel, kSameServerGroupParallel, kNoGroupParallel};
 

@@ -463,7 +463,7 @@ class _AutoParallelContext:
         ret = self._context_handle.set_strategy_search_mode(search_mode)
         if ret is False:
             raise ValueError("The context configuration parameter 'auto_parallel_search_mode' only support "
-                             "'recursive_programming', 'dynamic_programming' and 'sharding_propagation', "
+                             "'recursive_programming' and 'sharding_propagation', "
                              "but got the value: {}."
                              .format(search_mode))
 
@@ -486,7 +486,7 @@ class _AutoParallelContext:
         ret = self._context_handle.set_strategy_search_mode(search_mode)
         if ret is False:
             raise ValueError("The context configuration parameter 'search_mode' only support "
-                             "'recursive_programming', 'dynamic_programming' and 'sharding_propagation', "
+                             "'recursive_programming' and 'sharding_propagation', "
                              "but got the value: {}."
                              .format(search_mode))
 
@@ -1463,12 +1463,10 @@ def _set_auto_parallel_context(**kwargs):
                        setting parallel strategies.
 
                      - auto_parallel: Achieving parallelism automatically.
-        search_mode (str): There are two kinds of search modes: "recursive_programming", "dynamic_programming"
-                     and "sharding_propagation". Default: "dynamic_programming".
+        search_mode (str): There are two kinds of search modes: "recursive_programming", "sharding_propagation".
+                       Default: "sharding_propagation".
 
                      - recursive_programming: Recursive programming search mode.
-
-                     - dynamic_programming: Dynamic programming search mode.
 
                      - sharding_propagation: Propagate shardings from configured ops to non-configured ops.
         auto_parallel_search_mode (str): This is the old version of 'search_mode'. Here, remaining this attribute is

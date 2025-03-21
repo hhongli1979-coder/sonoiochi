@@ -80,7 +80,7 @@ def test_auto_parallel_arithmetic():
 
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     net = NetWithLoss(Net())
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="dynamic_programming")
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation")
     reset_op_id()
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
@@ -118,7 +118,7 @@ def test_auto_parallel_arithmetic_broadcast_both():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     net = NetWithLoss(Net())
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="dynamic_programming")
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation")
     reset_op_id()
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
@@ -153,7 +153,7 @@ def test_auto_parallel_arithmetic_broadcast_right():
 
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     net = NetWithLoss(Net())
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="dynamic_programming")
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation")
     reset_op_id()
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
@@ -190,7 +190,7 @@ def test_auto_parallel_arithmetic_broadcast_left():
 
     context.set_auto_parallel_context(device_num=8, global_rank=0)
     net = NetWithLoss(Net())
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="dynamic_programming")
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation")
     reset_op_id()
 
     x = Tensor(np.ones([64, 32]), dtype=ms.float32)
