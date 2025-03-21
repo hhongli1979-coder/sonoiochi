@@ -1148,7 +1148,6 @@ void SuperKernelActor::prefetch(OpContext<DeviceTensor> *const context) {
 }
 
 void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const context) {
-  prefetch(context);
   // Mode check for dynamic shape, async launch and runtime multi pipeline.
   if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::string error_info =
@@ -1168,7 +1167,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   // 1. Fetch input data for this kernel graph and correct current ref count for input device address.
   FetchInputDeviceTensor(context);
   FreeInputParamWithoutUser(context);
-
+  prefetch(context);
   // 2. Allocate somas memory for graph
   if ((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) {
     MemoryManagerActor::GetInstance()->AllocateSomasMemory(somas_info_, device_contexts_[0], context, GetAID());
