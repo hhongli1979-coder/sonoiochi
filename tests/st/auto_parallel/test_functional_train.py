@@ -30,7 +30,7 @@ def test_pynative_functional_train():
     assert ret == 0
 
 
-@arg_mark(plat_marks=["platform_ascend", "platform_gpu"], level_mark="level1", card_mark="allcards",
+@arg_mark(plat_marks=["platform_ascend", "platform_gpu"], level_mark="level2", card_mark="allcards",
           essential_mark="essential")
 def test_graph_functional_train():
     '''
@@ -42,7 +42,7 @@ def test_graph_functional_train():
     assert ret == 0
 
 
-@arg_mark(plat_marks=["platform_ascend", "platform_gpu"], level_mark="level1", card_mark="allcards",
+@arg_mark(plat_marks=["platform_ascend", "platform_gpu"], level_mark="level2", card_mark="allcards",
           essential_mark="essential")
 def test_graph_functional_sink_train():
     '''
@@ -55,7 +55,7 @@ def test_graph_functional_sink_train():
 
 
 @pytest.mark.skip(reason="Jit pipeline doesn't support parallel.")
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards",
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level2", card_mark="allcards",
           essential_mark="essential")
 def test_pynative_func_sink():
     '''
@@ -67,7 +67,7 @@ def test_pynative_func_sink():
     assert ret == 0
 
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="essential")
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level2", card_mark="allcards", essential_mark="essential")
 def test_shard_func():
     '''
     Feature: shard func in pynative mode

@@ -23,7 +23,7 @@ def test_hccl_mint_ops():
     Expectation: success
     """
     return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10666 --join=True "\
+        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=12222 --join=True "\
         "pytest -s test_distributed.py"
     )
     assert return_code == 0
@@ -37,7 +37,7 @@ def test_hccl_mint_object_ops():
     Expectation: success
     """
     return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10666 --join=True "\
+        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=12222 --join=True "\
         "pytest -s test_comm_object.py"
     )
     assert return_code == 0
@@ -51,7 +51,7 @@ def test_hccl_mint_cpu_ops():
     Expectation: success
     """
     return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10666 --join=True "\
+        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=12222 --join=True "\
         "pytest -s test_comm_cpu.py"
     )
     assert return_code == 0
@@ -64,7 +64,7 @@ def test_hccl_mint_init_ops():
     Expectation: success
     """
     return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10666 --join=True "\
+        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=12222 --join=True "\
         "pytest -s test_comm_init.py"
     )
     assert return_code == 0
