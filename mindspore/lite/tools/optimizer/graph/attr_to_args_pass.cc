@@ -118,6 +118,7 @@ constexpr size_t kInputSizeThree = 3;
 constexpr auto kMatMulOpName = "MatMul";
 constexpr auto kMatMulV2OpName = "MatMulV2";
 constexpr auto kSqueezeOpName = "Squeeze";
+constexpr auto kStridedSliceOpName = "StridedSlice";
 constexpr auto kCustomOpName = "Custom";
 constexpr auto kPromptFlashAttentionOpName = "PromptFlashAttention";
 
@@ -160,6 +161,29 @@ int AdjustInputsAndAttrsForSqueeze(const FuncGraphManagerPtr &manager, const CNo
   return RET_OK;
 }
 
+// int AdjustInputsAndAttrsForStridedSlice(const FuncGraphManagerPtr &manager, const CNodePtr &cnode,
+//                                         const mindspore::PrimitivePtr &origin_prim) {
+//   auto prim_name = origin_prim->name();
+//   const auto &attrs_adjust = kAttrMapNeedAdjust.at(prim_name);
+//   const auto &origin_attrs = origin_prim->attrs();
+//   for (auto item : origin_attrs) {
+//     MS_LOG(ERROR) << "=========== StdidedSlice attr: " << item.first;
+//   }
+//   for (const auto &attr_pair : attrs_adjust) {
+//     auto attr = attr_pair.first;
+//     if (origin_attrs.count(attr) != 0) {
+//       // Convert the specific attr to input and erase the specific attr.
+//       auto attr_value = origin_prim->GetAttr(attr);
+//       MS_CHECK_TRUE_MSG(attr_value != nullptr, RET_ERROR, "attr_value is nullptr");
+//       auto new_value_node = std::make_shared<ValueNode>(attr_value);
+//       MS_CHECK_TRUE_MSG(new_value_node != nullptr, RET_ERROR, "new_value_node is nullptr");
+//       new_value_node->set_abstract(attr_value->ToAbstract());
+//       manager->AddEdge(cnode, new_value_node);
+//     } 
+//   }
+//   return RET_OK;
+// }
+
 int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
   auto cnode = node->cast<CNodePtr>();
   MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is nullptr");
@@ -169,6 +193,10 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
   if (prim_name == kSqueezeOpName) {
     return AdjustInputsAndAttrsForSqueeze(manager, cnode, origin_prim);
   }
+  // if (prim_name == kStridedSliceOpName) {
+  //   MS_LOG(ERROR) << "=========== StdidedSlice input size: " << cnode->inputs().size();
+  //   return AdjustInputsAndAttrsForStridedSlice(manager, cnode, origin_prim);
+  // }
   if (prim_name == kCustomOpName) {
     prim_name = GetValue<std::string>(origin_prim->GetAttr("type"));
     if (kAttrMapNeedAdjust.find(prim_name) == kAttrMapNeedAdjust.end()) {
@@ -178,9 +206,17 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
   }
   const auto &attrs_adjust = kAttrMapNeedAdjust.at(prim_name);
   const auto &origin_attrs = origin_prim->attrs();
-
   auto node_inputs = cnode->inputs();
   auto actual_input_num = node_inputs.size();
+  MS_LOG(ERROR) << "=========== prim_name: " << prim_name <<  ", actual_input_num: "<< actual_input_num;
+  for (auto input : node_inputs) {
+    MS_LOG(ERROR) << "=========== prim_name: " << prim_name <<  ", input: "<< input->fullname_with_scope();
+  }
+  // skip when attr to arg conversion has been completed.
+  if (((attrs_adjust.back().second + 1) == actual_input_num) && (prim_name == kStridedSliceOpName)) {
+    MS_LOG(ERROR) << "=========== attr end index +1: " << attrs_adjust.back().second + 1;
+    return RET_OK;
+  }
   // Pad none for optional input, first input of cnode is Primitive, so an extra none is padded.
   if (attrs_adjust.begin()->second > actual_input_num) {
     auto pad_none_size = attrs_adjust.begin()->second - actual_input_num;
