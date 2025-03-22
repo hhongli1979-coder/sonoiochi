@@ -31,7 +31,7 @@ using EventPyPtr = std::shared_ptr<EventPy>;
 class EventPy {
  public:
   EventPy() = default;
-  explicit EventPy(bool enable_timing, bool blocking) : enable_timing_(enable_timing), blocking_(blocking) {}
+  explicit EventPy(bool enable_timing, bool blocking) : enable_timing_(enable_timing), blocking_(blocking);
   ~EventPy();
 
   // Record this event by stream
