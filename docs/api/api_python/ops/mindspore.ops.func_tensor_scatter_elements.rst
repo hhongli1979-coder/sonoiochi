@@ -3,7 +3,7 @@
 
 .. py:function:: mindspore.ops.tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
 
-    将更新值中所有的元素按照指定的归约操作写入输入tensor的指定索引处。
+    将更新值中所有的元素，按照指定的归约操作，写入输入tensor的指定索引处。
     `axis` 控制scatter操作的方向。`input_x` 、 `indices` 、 `updates` 三者的rank都必须大于或等于1。
 
     .. warning::
@@ -25,8 +25,3 @@
 
     返回：
         Tensor
-
-    异常：
-        - **ValueError** - `input_x` 、 `indices` 和 `updates` 中，任意一者的秩小于1。
-        - **ValueError** - `updates` 的秩和 `input_x` 的秩不一致。
-        - **RuntimeError** - `input_x` 的数据类型和 `updates` 的数据类型不能隐式转换。

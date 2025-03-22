@@ -1418,11 +1418,8 @@ def unique(input):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, nn
-        >>> from mindspore import ops
-        >>> x = Tensor(np.array([1, 2, 5, 2]), mindspore.int32)
-        >>> output = ops.unique(x)
+        >>> x = mindspore.tensor([1, 2, 5, 2], mindspore.int32)
+        >>> output = mindspore.ops.unique(x)
         >>> print(output)
         (Tensor(shape=[3], dtype=Int32, value= [1, 2, 5]), Tensor(shape=[4], dtype=Int32, value= [0, 1, 2, 1]))
         >>> y = output[0]
@@ -1543,11 +1540,8 @@ def unique_with_pad(x, pad_num):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, nn
-        >>> from mindspore import ops
-        >>> x = Tensor(np.array([1, 2, 2, 3, 5, 5]), mindspore.int32)
-        >>> output = ops.unique_with_pad(x, 0)
+        >>> x = mindspore.tensor([1, 2, 2, 3, 5, 5], mindspore.int32)
+        >>> output = mindspore.ops.unique_with_pad(x, 0)
         >>> print(output)
         (Tensor(shape=[6], dtype=Int32, value= [1, 2, 3, 5, 0, 0]),
          Tensor(shape=[6], dtype=Int32, value= [0, 1, 1, 2, 3, 3]))
@@ -1586,11 +1580,9 @@ def unique_consecutive(input, return_inverse=False, return_counts=False, dim=Non
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> from mindspore import dtype as mstype
-        >>> x = Tensor(np.array([1, 1, 2, 2, 3, 1, 1, 2]), mstype.int32)
-        >>> output, idx, counts = ops.unique_consecutive(x, True, True, None)
+        >>> import mindspore
+        >>> x = mindspore.tensor([1, 1, 2, 2, 3, 1, 1, 2], mindspore.int32)
+        >>> output, idx, counts = mindspore.ops.unique_consecutive(x, True, True, None)
         >>> print(output)
         [1 2 3 1 2]
         >>> print(idx)
@@ -2108,10 +2100,9 @@ def unbind(input, dim=0):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))
-        >>> output = ops.unbind(x, dim=0)
+        >>> import mindspore
+        >>> x = mindspore.tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+        >>> output = mindspore.ops.unbind(x, dim=0)
         >>> print(output)
         (Tensor(shape=[3], dtype=Int64, value=[1, 2, 3]), Tensor(shape=[3], dtype=Int64, value=[4, 5, 6]),
         Tensor(shape=[3], dtype=Int64, value=[7, 8, 9]))
@@ -3357,9 +3348,6 @@ def tensor_scatter_sub(input_x, indices, updates):
     Returns:
         Tensor
 
-    Raises:
-        RuntimeError: If a value of `indices` is not in `input_x`.
-
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
@@ -3513,17 +3501,13 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
         is [-s, s) where s is the size along axis.
         updates (Tensor): The tensor doing the scatter operation with `input_x`.
         axis (int): Which axis to scatter. Accepted range is [-r, r) where r = rank(input_x). Default ``0``.
-        reduction (str): Which reduction operation to scatter, supports ``"none"`` , ``"add"`` . Default: ``"none"``.
+        reduction (str): Which reduction operation to scatter, supports ``"none"`` , ``"add"`` .
             When `reduction` is set to ``"none"``, `updates` will be assigned to `input_x` according to  `indices`.
             When `reduction` is set to ``"add"``, `updates` will be added to `input_x` according to  `indices`.
+            Default: ``"none"``.
 
     Returns:
         Tensor
-
-    Raises:
-        ValueError: If the rank of `updates` is not equal to the rank of `input_x`.
-        RuntimeError: If the data type of `input_x` and `updates` conversion of Parameter
-            is required when data type conversion of Parameter is not supported.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -4440,13 +4424,11 @@ def unsorted_segment_min(x, segment_ids, num_segments):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> import numpy as np
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
-        >>> segment_ids = Tensor(np.array([0, 1, 1]).astype(np.int32))
+        >>> import mindspore
+        >>> x = mindspore.tensor([[1, 2, 3], [4, 5, 6], [4, 2, 1]], mindspore.float32)
+        >>> segment_ids = mindspore.tensor([0, 1, 1], mindspore.int32)
         >>> num_segments = 2
-        >>> output = ops.unsorted_segment_min(x, segment_ids, num_segments)
+        >>> output = mindspore.ops.unsorted_segment_min(x, segment_ids, num_segments)
         >>> print(output)
         [[1. 2. 3.]
          [4. 2. 1.]]
@@ -4485,13 +4467,11 @@ def unsorted_segment_max(x, segment_ids, num_segments):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> import numpy as np
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
-        >>> segment_ids = Tensor(np.array([0, 1, 1]).astype(np.int32))
+        >>> import mindspore
+        >>> x = mindspore.tensor([[1, 2, 3], [4, 5, 6], [4, 2, 1]], mindspore.float32)
+        >>> segment_ids = mindspore.tensor([0, 1, 1], mindspore.int32)
         >>> num_segments = 2
-        >>> output = ops.unsorted_segment_max(x, segment_ids, num_segments)
+        >>> output = mindspore.ops.unsorted_segment_max(x, segment_ids, num_segments)
         >>> print(output)
         [[1. 2. 3.]
          [4. 5. 6.]]
@@ -4523,13 +4503,11 @@ def unsorted_segment_prod(x, segment_ids, num_segments):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor
-        >>> from mindspore import ops
-        >>> import numpy as np
-        >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [4, 2, 1]]).astype(np.float32))
-        >>> segment_ids = Tensor(np.array([0, 1, 0]).astype(np.int32))
+        >>> import mindspore
+        >>> x = mindspore.tensor([[1, 2, 3], [4, 5, 6], [4, 2, 1]], mindspore.float32)
+        >>> segment_ids = mindspore.tensor([0, 1, 0], mindspore.int32)
         >>> num_segments = 2
-        >>> output = ops.unsorted_segment_prod(x, segment_ids, num_segments)
+        >>> output = mindspore.ops.unsorted_segment_prod(x, segment_ids, num_segments)
         >>> print(output)
         [[4. 4. 3.]
          [4. 5. 6.]]
@@ -6290,10 +6268,8 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.rand(4, 4, 32, 32), mindspore.float64)
-        >>> output = ops.unfold(x, kernel_size=3, dilation=1, stride=1)
+        >>> x = mindspore.ops.randn(4, 4, 32, 32).astype(mindspore.float32)
+        >>> output = mindspore.ops.unfold(x, kernel_size=3, dilation=1, stride=1)
         >>> print(output.shape)
         (4, 36, 900)
     """

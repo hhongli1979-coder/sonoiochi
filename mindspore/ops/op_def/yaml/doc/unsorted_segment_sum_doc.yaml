@@ -33,17 +33,15 @@ unsorted_segment_sum:
 
         Examples:
             >>> import mindspore
-            >>> from mindspore import Tensor
-            >>> from mindspore import ops
-            >>> input_x = Tensor([1, 2, 3, 4], mindspore.float32)
-            >>> segment_ids = Tensor([0, 0, 1, 2], mindspore.int32)
+            >>> input_x = mindspore.tensor([1, 2, 3, 4], mindspore.float32)
+            >>> segment_ids = mindspore.tensor([0, 0, 1, 2], mindspore.int32)
             >>> num_segments = 4
-            >>> output = ops.unsorted_segment_sum(input_x, segment_ids, num_segments)
+            >>> output = mindspore.ops.unsorted_segment_sum(input_x, segment_ids, num_segments)
             >>> print(output)
             [3. 3. 4. 0.]
-            >>> input_x = Tensor([1, 2, 3, 4, 2, 5], mindspore.float32)
-            >>> segment_ids = Tensor([0, 0, 1, 2, 3, 4], mindspore.int32)
+            >>> input_x = mindspore.tensor([1, 2, 3, 4, 2, 5], mindspore.float32)
+            >>> segment_ids = mindspore.tensor([0, 0, 1, 2, 3, 4], mindspore.int32)
             >>> num_segments = 6
-            >>> output = ops.unsorted_segment_sum(input_x, segment_ids, num_segments)
+            >>> output = mindspore.ops.unsorted_segment_sum(input_x, segment_ids, num_segments)
             >>> print(output)
             [3. 3. 4. 2. 5. 0.]
