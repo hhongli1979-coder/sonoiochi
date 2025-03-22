@@ -27,8 +27,6 @@ namespace mindspore {
 namespace tensor {
 PyTypeObject *TensorPy_Type;
 
-TensorPy::TensorPy(const BaseTensorPtr &input) { SetBaseTensor(input); }
-
 TensorPy::TensorPy(const TensorPtr &input) { SetBaseTensor(input); }
 
 TensorPy::TensorPy(int64_t input, const TypePtr &data_type) {
@@ -106,22 +104,7 @@ const std::string TensorPy::GetDevice() const { return device_; }
 
 void TensorPy::SetDevice(const std::string &dev) { device_ = dev; }
 
-const TensorPtr TensorPy::GetTensor() const {
-  if (tensor_ == nullptr) {
-    const_cast<BaseTensorPtr &>(tensor_) = GetBaseTensor();
-  }
-  TensorPtr tensor = std::dynamic_pointer_cast<Tensor>(tensor_);
-  if (tensor == nullptr) {
-    MS_LOG(INFO) << "Copy tensor " << tensor_->id() << " and detach!";
-    auto new_tensor = std::make_shared<Tensor>(*tensor_);
-    const_cast<BaseTensorPtr &>(tensor_) = new_tensor;
-    if (stub_ != nullptr) {
-      stub_->SetValue(new_tensor);
-    }
-    return new_tensor;
-  }
-  return tensor;
-}
+const TensorPtr TensorPy::GetTensor() const { return GetBaseTensor(); }
 
 BaseTensorPtr TensorPy::GetBaseTensor() const {
   if (tensor_ == nullptr) {

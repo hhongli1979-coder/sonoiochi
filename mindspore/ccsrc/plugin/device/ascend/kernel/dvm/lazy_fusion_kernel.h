@@ -25,7 +25,7 @@
 #include <utility>
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/device/ascend/kernel/dvm/dvm.h"
-#include "mindspore/core/include/ir/base_tensor.h"
+#include "mindspore/core/include/ir/tensor.h"
 #include "mindspore/ccsrc/pyboost/op_runner.h"
 #include "runtime/pynative/lazy_fusion.h"
 

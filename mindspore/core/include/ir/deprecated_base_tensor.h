@@ -585,38 +585,38 @@ struct Version {
   std::shared_ptr<uint32_t> version_counter_;
 };
 
-class BaseTensor;
-using BaseTensorPtr = std::shared_ptr<BaseTensor>;
-using BaseTensorPtrList = std::vector<std::shared_ptr<BaseTensor>>;
+class DeprecatedBaseTensor;
+using DeprecatedBaseTensorPtr = std::shared_ptr<DeprecatedBaseTensor>;
+using DeprecatedBaseTensorPtrList = std::vector<std::shared_ptr<DeprecatedBaseTensor>>;
 
 // BaseTensor entity class
-class MS_CORE_API BaseTensor : public MetaTensor {
+class MS_CORE_API DeprecatedBaseTensor : public MetaTensor {
  public:
-  BaseTensor() = default;
+  DeprecatedBaseTensor() = default;
 
   /// \brief Create base tensor from another base tensor, data is shared.
   ///
   /// \param[in] tensor [BaseTensor] The input base tensor.
-  explicit BaseTensor(const BaseTensor &tensor);
+  explicit DeprecatedBaseTensor(const DeprecatedBaseTensor &tensor);
 
   /// \brief Create base tensor with given data type from another tensor.
   ///
   /// \param[in] tensor [BaseTensor] The input tensor.
   /// \param[in] data_type [TypeId] The new tensor data type.
-  BaseTensor(const BaseTensor &tensor, TypeId data_type);
+  DeprecatedBaseTensor(const DeprecatedBaseTensor &tensor, TypeId data_type);
 
   /// \brief Create base tensor with the given shared tensor data.
   ///
   /// \param[in] data_type [TypeId] Data type of the tensor.
   /// \param[in] shape The shape represented by ShapeVector of the tensor.
   /// \param[in] data The shared tensor data.
-  BaseTensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data);
+  DeprecatedBaseTensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data);
 
   /// \brief Create a lazy allocated tensor.
   ///
   /// \param[in] data_type [TypeId] Data type of the tensor.
   /// \param[in] shape The shape represented by ShapeVector of the tensor.
-  BaseTensor(TypeId data_type, const ShapeVector &shape);
+  DeprecatedBaseTensor(TypeId data_type, const ShapeVector &shape);
 
   /// \brief Create a tensor with input data buffer.
   ///
@@ -624,7 +624,7 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \param[in] shape The shape represented by ShapeVector of the tensor.
   /// \param[in] data The input data to be copied into tensor.
   /// \param[in] data_len The length of data in bytes.
-  BaseTensor(TypeId data_type, const ShapeVector &shape, void *data, size_t data_len);
+  DeprecatedBaseTensor(TypeId data_type, const ShapeVector &shape, void *data, size_t data_len);
 
   /// \brief Create a tensor with input data buffer and given source data type.
   ///
@@ -632,115 +632,115 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \param[in] shape The shape represented by ShapeVector of the tensor.
   /// \param[in] data The input data to be copied into tensor.
   /// \param[in] src_data_type The source data type.
-  BaseTensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId src_data_type);
+  DeprecatedBaseTensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId src_data_type);
 
   /// \brief Create 1 dimension tensor from an int vector.
   ///
   /// \param[in] input [std::vector<int64_t>] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(const std::vector<int64_t> &input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(const std::vector<int64_t> &input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 1 dimension tensor from an int vector.
   ///
   /// \param[in] input [std::vector<int32_t>] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(const std::vector<int32_t> &input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(const std::vector<int32_t> &input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 1 dimension tensor from a float vector.
   ///
   /// \param[in] input [std::vector<double>] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(const std::vector<double> &input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(const std::vector<double> &input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 1 dimension tensor from a float vector.
   ///
   /// \param[in] input [std::vector<float>] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(const std::vector<float> &input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(const std::vector<float> &input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from an int64_t scalar.
   ///
   /// \param[in] input [int64] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(int64_t input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(int64_t input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from an int32_t scalar.
   ///
   /// \param[in] input [int32] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(int32_t input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(int32_t input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from an int16_t scalar.
   ///
   /// \param[in] input [int16] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(int16_t input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(int16_t input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from an int8_t scalar.
   ///
   /// \param[in] input [int8] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(int8_t input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(int8_t input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a double scalar.
   ///
   /// \param[in] input [double] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(double input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(double input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a float scalar.
   ///
   /// \param[in] input [float] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(float input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(float input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a float16 scalar.
   ///
   /// \param[in] input [float16] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(float16 input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(float16 input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a bfloat16 scalar.
   ///
   /// \param[in] input [bfloat16] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(bfloat16 input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(bfloat16 input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a uint64 scalar.
   ///
   /// \param[in] input [uint64] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(uint64_t input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(uint64_t input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a uint32 scalar.
   ///
   /// \param[in] input [uint32] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(uint32_t input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(uint32_t input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a uint16 scalar.
   ///
   /// \param[in] input [uint16] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(uint16_t input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(uint16_t input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a uint8 scalar.
   ///
   /// \param[in] input [uint8] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(uint8_t input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(uint8_t input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from a bool scalar.
   ///
   /// \param[in] input [bool] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
-  explicit BaseTensor(bool input, const TypePtr &data_type = nullptr);
+  explicit DeprecatedBaseTensor(bool input, const TypePtr &data_type = nullptr);
 
   /// \brief Create a chunk tensor with the given data size.
   ///
   /// \param[in] data_type [TypeId] Data type of the tensor.
   /// \param[in] data_size The tensor chunk data size in number of elements.
-  BaseTensor(TypeId data_type, size_t data_size);
+  DeprecatedBaseTensor(TypeId data_type, size_t data_size);
 
   /// \brief Create a Tensor which shape and size may be inconsistent, such as Tensor with compression data.
   ///
@@ -748,27 +748,27 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \param[in] shape The shape represented by ShapeVector of the tensor.
   /// \param[in] compression_data_size The compression data buffer size.
   /// \param[in] TensorCompressionType The tensor compression type.
-  BaseTensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
-             TensorCompressionType compression_type);
+  DeprecatedBaseTensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
+                       TensorCompressionType compression_type);
 
-  BaseTensor &operator=(const BaseTensor &tensor);
+  DeprecatedBaseTensor &operator=(const DeprecatedBaseTensor &tensor);
 
   /// Destructor of BaseTensor.
-  ~BaseTensor() override = default;
+  ~DeprecatedBaseTensor() override = default;
 
-  MS_DECLARE_PARENT(BaseTensor, MetaTensor);
+  MS_DECLARE_PARENT(DeprecatedBaseTensor, MetaTensor);
 
   /// \brief Assign value to this tensor.
   ///
   /// \param[in] tensor The input tensor.
   /// \return Tensor with new value.
-  BaseTensor &AssignValue(const BaseTensor &tensor);
+  DeprecatedBaseTensor &AssignValue(const DeprecatedBaseTensor &tensor);
 
   /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
   ///
   /// \param[in] tensor The BaseTensor object to be compared.
   /// \return True if having same type, shape and data address, otherwise false.
-  bool operator==(const BaseTensor &tensor) const;
+  bool operator==(const DeprecatedBaseTensor &tensor) const;
 
   /// \brief Create Abstract for Tensor.
   ///
@@ -780,11 +780,11 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   ///
   /// \param[in] tensor The BaseTensor object to be compared.
   /// \return True if it has the same value, otherwise false.
-  bool ValueEqual(const BaseTensor &tensor) const;
+  bool ValueEqual(const DeprecatedBaseTensor &tensor) const;
 
   bool operator==(const Value &other) const override {
-    if (other.isa<BaseTensor>()) {
-      auto &other_ = static_cast<const BaseTensor &>(other);
+    if (other.isa<DeprecatedBaseTensor>()) {
+      auto &other_ = static_cast<const DeprecatedBaseTensor &>(other);
       return *this == other_;
     }
     return false;

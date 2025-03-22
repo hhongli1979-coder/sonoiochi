@@ -43,11 +43,6 @@ class COMMON_EXPORT TensorPy : public TensorPyBase {
   /// \param[in] input [TensorPy] The input tensorpy.
   explicit TensorPy(const TensorPy &input);
 
-  /// \brief Create tensorpy with base tensor.
-  ///
-  /// \param[in] input [BaseTensorPtr] The input base tensor.
-  explicit TensorPy(const BaseTensorPtr &input);
-
   /// \brief Create tensorpy with tensor.
   ///
   /// \param[in] input [TensorPtr] The input tensor.

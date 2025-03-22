@@ -84,9 +84,6 @@ BACKEND_EXPORT void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *
 BACKEND_EXPORT void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &);
 
 BACKEND_EXPORT void GatherInfo(const device::DeviceAddressPtr &);
-BACKEND_EXPORT void GatherInfo(const mindspore::tensor::BaseTensorPtr &);
-BACKEND_EXPORT void GatherInfo(const std::optional<tensor::BaseTensorPtr> &);
-BACKEND_EXPORT void GatherInfo(const std::vector<tensor::BaseTensorPtr> &);
 BACKEND_EXPORT void GatherInfo(const mindspore::tensor::TensorPtr &);
 BACKEND_EXPORT void GatherInfo(const std::optional<tensor::TensorPtr> &);
 BACKEND_EXPORT void GatherInfo(const std::vector<tensor::TensorPtr> &);
@@ -227,9 +224,6 @@ BACKEND_EXPORT void GatherHash(const std::pair<mindspore::kernel::KernelTensor *
 BACKEND_EXPORT void GatherHash(const std::vector<mindspore::kernel::KernelTensor *> &);
 
 BACKEND_EXPORT void GatherHash(const device::DeviceAddressPtr &);
-BACKEND_EXPORT void GatherHash(const mindspore::tensor::BaseTensorPtr &);
-BACKEND_EXPORT void GatherHash(const std::optional<tensor::BaseTensorPtr> &);
-BACKEND_EXPORT void GatherHash(const std::vector<tensor::BaseTensorPtr> &);
 BACKEND_EXPORT void GatherHash(const mindspore::tensor::TensorPtr &);
 BACKEND_EXPORT void GatherHash(const std::optional<tensor::TensorPtr> &);
 BACKEND_EXPORT void GatherHash(const std::vector<tensor::TensorPtr> &);

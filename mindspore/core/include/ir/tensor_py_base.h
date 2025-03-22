@@ -19,7 +19,7 @@
 
 #include <memory>
 
-#include "ir/base_tensor.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 namespace tensor {

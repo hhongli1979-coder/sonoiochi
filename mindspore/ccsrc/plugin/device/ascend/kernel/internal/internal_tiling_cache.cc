@@ -396,22 +396,6 @@ void GatherHash(const std::vector<tensor::TensorPtr> &tensors) {
   }
 }
 
-void GatherHash(const mindspore::tensor::BaseTensorPtr &tensor) { Gather(tensor); }
-
-void GatherHash(const std::optional<tensor::BaseTensorPtr> &tensor) {
-  // "ot" for optional tensor
-  MemcpyToBuf("ot", kSizeTwo);
-  if (tensor.has_value()) {
-    GatherHash(tensor.value());
-  }
-}
-
-void GatherHash(const std::vector<tensor::BaseTensorPtr> &tensors) {
-  for (const auto &tensor : tensors) {
-    GatherHash(tensor);
-  }
-}
-
 void GatherHash() {}
 
 TilingCacheItemPtr InternalTilingCache::Bind(uint64_t key) {

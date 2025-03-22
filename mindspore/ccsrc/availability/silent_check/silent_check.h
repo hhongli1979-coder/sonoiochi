@@ -21,7 +21,7 @@
 #include <string>
 #include "include/common/visible.h"
 #include "ir/tensor.h"
-#include "mindspore/core/include/ir/base_tensor.h"
+#include "mindspore/core/include/ir/tensor.h"
 
 namespace mindspore {
 namespace silentcheck {

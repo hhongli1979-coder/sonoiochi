@@ -26,7 +26,7 @@
 #include <condition_variable>
 #include <utility>
 #include "ir/device_sync.h"
-#include "ir/base_tensor.h"
+#include "ir/deprecated_base_tensor.h"
 #include "utils/log_adapter.h"
 #include "base/float16.h"
 #include "base/bfloat16.h"
@@ -72,6 +72,11 @@ class Tensor;
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
 
+// Delete BaseTensor latter.
+using BaseTensor = Tensor;
+using BaseTensorPtr = std::shared_ptr<Tensor>;
+using BaseTensorPtrList = std::vector<std::shared_ptr<Tensor>>;
+
 template <typename T>
 class FutureData {
  public:
@@ -114,7 +119,7 @@ struct DeviceInfo {
 };
 
 // Tensor entity class
-class MS_CORE_API Tensor : public BaseTensor {
+class MS_CORE_API Tensor : public DeprecatedBaseTensor {
  public:
   Tensor() = default;
 
@@ -131,13 +136,13 @@ class MS_CORE_API Tensor : public BaseTensor {
   /// \brief Create tensor with base tensor.
   ///
   /// \param[in] tensor [Tensor] The input base tensor.
-  explicit Tensor(const BaseTensor &tensor);
+  explicit Tensor(const DeprecatedBaseTensor &tensor);
 
   /// \brief Create tensor with given data type from another tensor.
   ///
   /// \param[in] tensor [Tensor] The input tensor.
   /// \param[in] data_type [TypeId] The new tensor data type.
-  Tensor(const BaseTensor &tensor, TypeId data_type);
+  Tensor(const DeprecatedBaseTensor &tensor, TypeId data_type);
 
   /// \brief Create tensor with the given shared tensor data.
   ///
@@ -290,7 +295,7 @@ class MS_CORE_API Tensor : public BaseTensor {
   /// Destructor of Tensor.
   ~Tensor() override;
 
-  MS_DECLARE_PARENT(Tensor, BaseTensor);
+  MS_DECLARE_PARENT(Tensor, DeprecatedBaseTensor);
 
   /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
   ///

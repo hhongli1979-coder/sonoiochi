@@ -27,7 +27,7 @@
 #include <utility>
 #include "ops/base_operator.h"
 #include "common/kernel.h"
-#include "mindspore/core/include/ir/base_tensor.h"
+#include "mindspore/core/include/ir/tensor.h"
 
 namespace mindspore {
 namespace kernel {

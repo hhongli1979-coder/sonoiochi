@@ -28,7 +28,7 @@
 #include <string>
 #include "availability/silent_check/silent_check.h"
 #include "include/common/utils/utils.h"
-#include "ir/base_tensor.h"
+#include "ir/tensor.h"
 #include "ir/primal_attr.h"
 #include "ir/scalar.h"
 #include "ir/value.h"

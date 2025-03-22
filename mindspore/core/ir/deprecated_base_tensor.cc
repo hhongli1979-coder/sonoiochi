@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ir/base_tensor.h"
+#include "ir/deprecated_base_tensor.h"
 
 #include <cstdint>
 #include <exception>
@@ -76,7 +76,7 @@ class CompressionTensorData : public TensorDataImpl<T> {
   ~CompressionTensorData() override = default;
 };
 
-BaseTensor::BaseTensor(const BaseTensor &tensor)
+DeprecatedBaseTensor::DeprecatedBaseTensor(const DeprecatedBaseTensor &tensor)
     : MetaTensor(tensor),
       is_forward_output_(tensor.is_forward_output_),
       need_pipeline_sync_(tensor.need_pipeline_sync_),
@@ -91,7 +91,7 @@ BaseTensor::BaseTensor(const BaseTensor &tensor)
   user_data_ = tensor.user_data_;
 }
 
-BaseTensor::BaseTensor(const BaseTensor &tensor, TypeId data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(const DeprecatedBaseTensor &tensor, TypeId data_type)
     : MetaTensor(data_type, tensor.shape_),
       is_forward_output_(tensor.is_forward_output_),
       need_pipeline_sync_(tensor.need_pipeline_sync_),
@@ -106,7 +106,7 @@ BaseTensor::BaseTensor(const BaseTensor &tensor, TypeId data_type)
   user_data_ = tensor.user_data_;
 }
 
-BaseTensor &BaseTensor::operator=(const BaseTensor &tensor) {
+DeprecatedBaseTensor &DeprecatedBaseTensor::operator=(const DeprecatedBaseTensor &tensor) {
   if (this == &tensor) {
     return *this;
   }
@@ -125,117 +125,117 @@ BaseTensor &BaseTensor::operator=(const BaseTensor &tensor) {
   return *this;
 }
 
-BaseTensor::BaseTensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
+DeprecatedBaseTensor::DeprecatedBaseTensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
     : MetaTensor(data_type, shape), id_(MakeId()), data_(std::move(data)) {}
 
-BaseTensor::BaseTensor(TypeId data_type, const ShapeVector &shape)
-    : BaseTensor(data_type, shape, MakeTensorData(data_type, shape)) {}
+DeprecatedBaseTensor::DeprecatedBaseTensor(TypeId data_type, const ShapeVector &shape)
+    : DeprecatedBaseTensor(data_type, shape, MakeTensorData(data_type, shape)) {}
 
-BaseTensor::BaseTensor(TypeId data_type, const ShapeVector &shape, void *data, size_t data_len)
-    : BaseTensor(data_type, shape, MakeTensorData(data_type, shape, data, data_len)) {}
+DeprecatedBaseTensor::DeprecatedBaseTensor(TypeId data_type, const ShapeVector &shape, void *data, size_t data_len)
+    : DeprecatedBaseTensor(data_type, shape, MakeTensorData(data_type, shape, data, data_len)) {}
 
-BaseTensor::BaseTensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId src_data_type)
-    : BaseTensor(data_type, shape, MakeTensorData(data_type, shape, data, src_data_type)) {}
+DeprecatedBaseTensor::DeprecatedBaseTensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId src_data_type)
+    : DeprecatedBaseTensor(data_type, shape, MakeTensorData(data_type, shape, data, src_data_type)) {}
 
-BaseTensor::BaseTensor(const std::vector<int64_t> &input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(const std::vector<int64_t> &input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {static_cast<int>(input.size())}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())) {}
 
-BaseTensor::BaseTensor(const std::vector<int32_t> &input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(const std::vector<int32_t> &input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {static_cast<int>(input.size())}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())) {}
 
-BaseTensor::BaseTensor(const std::vector<double> &input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(const std::vector<double> &input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {static_cast<int>(input.size())}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())) {}
 
-BaseTensor::BaseTensor(const std::vector<float> &input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(const std::vector<float> &input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {static_cast<int>(input.size())}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())) {}
 
-BaseTensor::BaseTensor(int64_t input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(int64_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(int32_t input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(int32_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(int16_t input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(int16_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeInt16), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(int8_t input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(int8_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeInt8), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(double input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(double input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(float input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(float input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(float16 input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(float16 input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat16), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 #ifndef KERNEL_EXECUTOR_ANDROID
-BaseTensor::BaseTensor(bfloat16 input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(bfloat16 input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeBFloat16), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 #endif
-BaseTensor::BaseTensor(uint64_t input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(uint64_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt64), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(uint32_t input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(uint32_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt32), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(uint16_t input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(uint16_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt16), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(uint8_t input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(uint8_t input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt8), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(bool input, const TypePtr &data_type)
+DeprecatedBaseTensor::DeprecatedBaseTensor(bool input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeBool), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
 
-BaseTensor::BaseTensor(TypeId data_type, size_t data_size)
-    : BaseTensor(data_type, ShapeVector{static_cast<int64_t>(data_size)},
-                 MakeTensorData<TensorChunkData>(data_type, data_size)) {}
+DeprecatedBaseTensor::DeprecatedBaseTensor(TypeId data_type, size_t data_size)
+    : DeprecatedBaseTensor(data_type, ShapeVector{static_cast<int64_t>(data_size)},
+                           MakeTensorData<TensorChunkData>(data_type, data_size)) {}
 
-BaseTensor::BaseTensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
-                       TensorCompressionType compression_type)
-    : BaseTensor(origin_data_type, shape,
-                 MakeTensorData<CompressionTensorData>(kNumberTypeInt8, compression_data_size)) {}
+DeprecatedBaseTensor::DeprecatedBaseTensor(TypeId origin_data_type, const ShapeVector &shape,
+                                           size_t compression_data_size, TensorCompressionType compression_type)
+    : DeprecatedBaseTensor(origin_data_type, shape,
+                           MakeTensorData<CompressionTensorData>(kNumberTypeInt8, compression_data_size)) {}
 
-bool BaseTensor::operator==(const BaseTensor &tensor) const {
+bool DeprecatedBaseTensor::operator==(const DeprecatedBaseTensor &tensor) const {
   return (&tensor == this || (MetaTensor::operator==(tensor) && data_ == tensor.data_));
 }
 
-bool BaseTensor::ValueEqual(const BaseTensor &tensor) const {
+bool DeprecatedBaseTensor::ValueEqual(const DeprecatedBaseTensor &tensor) const {
   if (is_parameter_ != tensor.is_parameter_) {
     return false;
   }
@@ -245,7 +245,7 @@ bool BaseTensor::ValueEqual(const BaseTensor &tensor) const {
   return (&tensor == this || (MetaTensor::operator==(tensor) && data_->equals(*tensor.data_)));
 }
 
-void BaseTensor::ExecuteLazyTask() const {
+void DeprecatedBaseTensor::ExecuteLazyTask() const {
   if (lazy_callback_ != nullptr && (need_pipeline_sync_ || device_sync_ != nullptr)) {
     lazy_callback_();
   }
@@ -257,23 +257,23 @@ void BaseTensor::ExecuteLazyTask() const {
   }
 }
 
-DeviceSyncPtr BaseTensor::device_address() const { return device_sync_; }
+DeviceSyncPtr DeprecatedBaseTensor::device_address() const { return device_sync_; }
 
-const TensorStorageInfoPtr BaseTensor::storage_info() const {
+const TensorStorageInfoPtr DeprecatedBaseTensor::storage_info() const {
   if (device_sync_ != nullptr) {
     return device_sync_->GetTensorStorageInfo();
   }
   return storage_info_;
 }
 
-void BaseTensor::set_storage_info(const TensorStorageInfoPtr &storage_info) { storage_info_ = storage_info; }
+void DeprecatedBaseTensor::set_storage_info(const TensorStorageInfoPtr &storage_info) { storage_info_ = storage_info; }
 
-bool BaseTensor::is_contiguous() const {
+bool DeprecatedBaseTensor::is_contiguous() const {
   const auto &storage = storage_info();
   return storage == nullptr || storage->is_contiguous;
 }
 
-bool BaseTensor::NeedContiguous() const {
+bool DeprecatedBaseTensor::NeedContiguous() const {
   const auto &storage = storage_info();
   if (storage == nullptr) {
     return false;
@@ -281,7 +281,7 @@ bool BaseTensor::NeedContiguous() const {
   return !storage->is_contiguous || storage->storage_offset != 0;
 }
 
-std::vector<int64_t> BaseTensor::stride() const {
+std::vector<int64_t> DeprecatedBaseTensor::stride() const {
   const auto &storage = storage_info();
   if (storage != nullptr) {
     return storage->strides;
@@ -299,12 +299,12 @@ std::vector<int64_t> BaseTensor::stride() const {
   return ret;
 }
 
-const int64_t BaseTensor::storage_offset() const {
+const int64_t DeprecatedBaseTensor::storage_offset() const {
   const auto &storage = storage_info();
   return storage == nullptr ? 0 : SizeToLong(storage->storage_offset);
 }
 
-void BaseTensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count) {
+void DeprecatedBaseTensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count) {
   device_sync_ = device_sync;
   // To support the old and new runtime coexistence, the output of old runtime may be the input of new runtime, so the
   // device address cannot be released through ref count and set max ref count in this scenario.
@@ -314,7 +314,7 @@ void BaseTensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_
   }
 }
 
-BaseTensor &BaseTensor::AssignValue(const BaseTensor &tensor) {
+DeprecatedBaseTensor &DeprecatedBaseTensor::AssignValue(const DeprecatedBaseTensor &tensor) {
   if (this != &tensor) {
     ExecuteLazyTask();
     contiguous_callback_ = tensor.contiguous_callback_;
@@ -340,8 +340,8 @@ BaseTensor &BaseTensor::AssignValue(const BaseTensor &tensor) {
   return *this;
 }
 
-abstract::AbstractBasePtr BaseTensor::ToAbstract() {
-  auto tens = shared_from_base<BaseTensor>();
+abstract::AbstractBasePtr DeprecatedBaseTensor::ToAbstract() {
+  auto tens = shared_from_base<DeprecatedBaseTensor>();
   auto dtype = tens->Dtype();
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
     MS_LOG(EXCEPTION) << "Expect tensor type kNumber or kString or kTensor but got: " << dtype->ToString() << ".";
@@ -359,18 +359,18 @@ abstract::AbstractBasePtr BaseTensor::ToAbstract() {
     auto ref_key = std::make_shared<RefKey>(param_name);
     abs_tensor = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
   } else {
-    abs_tensor->set_value(shared_from_base<BaseTensor>());
+    abs_tensor->set_value(shared_from_base<DeprecatedBaseTensor>());
   }
   return abs_tensor;
 }
 
-std::string BaseTensor::GetShapeAndDataTypeInfo() const {
+std::string DeprecatedBaseTensor::GetShapeAndDataTypeInfo() const {
   std::ostringstream buf;
   buf << "Tensor shape:[" << shape() << "]" << this->Dtype()->ToString();
   return buf.str();
 }
 
-std::string BaseTensor::ToStringInternal(size_t limit_size) const {
+std::string DeprecatedBaseTensor::ToStringInternal(size_t limit_size) const {
   std::ostringstream buf;
   auto dtype = Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
@@ -388,14 +388,14 @@ std::string BaseTensor::ToStringInternal(size_t limit_size) const {
   return buf.str();
 }
 
-std::string BaseTensor::ToString() const {
+std::string DeprecatedBaseTensor::ToString() const {
   constexpr size_t small_tensor_size = 30;
   return ToStringInternal(small_tensor_size);
 }
 
-std::string BaseTensor::ToStringNoLimit() const { return ToStringInternal(0); }
+std::string DeprecatedBaseTensor::ToStringNoLimit() const { return ToStringInternal(0); }
 
-std::string BaseTensor::ToStringRepr() const {
+std::string DeprecatedBaseTensor::ToStringRepr() const {
   std::ostringstream buf;
   auto dtype = Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
@@ -404,7 +404,7 @@ std::string BaseTensor::ToStringRepr() const {
   return buf.str();
 }
 
-void BaseTensor::data_sync(bool need_wait) const {
+void DeprecatedBaseTensor::data_sync(bool need_wait) const {
   if (need_wait) {
     device_sync_ = device_address();
     ExecuteLazyTask();
@@ -431,7 +431,7 @@ void BaseTensor::data_sync(bool need_wait) const {
   sync_status_ = kNeedSyncHostToDevice;
 }
 
-TypeId BaseTensor::set_data_type(TypeId data_type) {
+TypeId DeprecatedBaseTensor::set_data_type(TypeId data_type) {
   if (data_type != data_type_) {
     MS_EXCEPTION_IF_NULL(data_);
     data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
@@ -440,7 +440,7 @@ TypeId BaseTensor::set_data_type(TypeId data_type) {
   return data_type;
 }
 
-size_t BaseTensor::set_shape(const ShapeVector &shape) {
+size_t DeprecatedBaseTensor::set_shape(const ShapeVector &shape) {
   if (DataSize() != SizeOf(shape)) {
     data_ = MakeTensorData(data_type_, shape);
   }

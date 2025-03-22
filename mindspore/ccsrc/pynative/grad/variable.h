@@ -24,7 +24,7 @@
 #include <map>
 #include "ir/anf.h"
 #include "ir/meta_grad_data.h"
-#include "ir/base_tensor.h"
+#include "ir/tensor.h"
 #include "include/common/utils/hook.h"
 
 namespace mindspore {

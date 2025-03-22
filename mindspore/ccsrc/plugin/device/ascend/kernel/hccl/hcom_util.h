@@ -32,7 +32,7 @@
 #include "common/kernel.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
-#include "ir/base_tensor.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 using kernel::KernelTensor;

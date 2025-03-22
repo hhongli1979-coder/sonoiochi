@@ -21,7 +21,7 @@
 #include <set>
 #include <string>
 #include "ir/anf.h"
-#include "ir/base_tensor.h"
+#include "ir/tensor.h"
 #include "utils/hash_map.h"
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
