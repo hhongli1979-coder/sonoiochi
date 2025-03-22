@@ -37,6 +37,7 @@ void GatherActor::SendOutput(OpContext<DeviceTensor> *const context) {
       OpRealParameterWithBranchID output;
       BuildOutput(&output, context);
       for (const auto &data_with_branch_id_arrow : iter->second) {
+        MS_LOG(WARNING) << "Begin send real parameter, aid: " << GetAID().Name();
         ActorDispatcher::Send(data_with_branch_id_arrow, &EntranceActor::RunOpRealParameterWithBranchID, output,
                               context);
       }

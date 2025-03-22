@@ -536,6 +536,8 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
                false);
 
   PostRun(context);
+
+  MS_LOG(WARNING) << "End run prepare actor and send message for: " << GetAID().Name();
 }
 
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {

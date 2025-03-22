@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
 #define MINDSPORE_CORE_MINDRT_RUNTIME_THREADPOOL_H_
 
+#include <iostream>
 #include <queue>
 #include <string>
 #include <new>
@@ -222,6 +223,8 @@ class MS_CORE_API ThreadPool {
     for (size_t i = 0; i < thread_num; ++i) {
       workers_[start + i]->CreateThread();
       THREAD_INFO("create kernel thread[%zu]", i);
+      std::cout << "MINDRT create worker[" << (start + i) << "] , thread id: " << workers_[start + i]->thread_id()
+                << std::endl;
     }
     return THREAD_OK;
   }

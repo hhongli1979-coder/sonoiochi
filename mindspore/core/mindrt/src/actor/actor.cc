@@ -67,6 +67,9 @@ void ActorBase::HandlekMsg(const std::unique_ptr<MessageBase> &msg) {
   }
 }
 int ActorBase::EnqueMessage(std::unique_ptr<MessageBase> msg) const {
+  if (this->GetAID().Name().rfind("EntranceActor") != std::string::npos) {
+    MS_LOG(WARNING) << "MINDRT enque a message for actor: " << this->GetAID().Name();
+  }
   int ret = mailbox->EnqueueMessage(std::move(msg));
   return ret;
 }

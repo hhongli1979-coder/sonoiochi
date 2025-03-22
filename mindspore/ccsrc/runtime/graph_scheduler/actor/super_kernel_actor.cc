@@ -627,6 +627,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
 }
 
 void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "Begin run graph for: " << GetAID().Name();
   // Mode check for dynamic shape, async launch and runtime multi pipeline.
   if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::string error_info =
@@ -667,6 +668,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   if (!LaunchAllKernels(context)) {
     MS_INTERNAL_EXCEPTION(RuntimeError) << "Launch kernels by execution order failed for graph: " << graph_->ToString();
   }
+  MS_LOG(WARNING) << "finish launch all kernels for: " << GetAID().Name();
 
   if (((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) ||
       ActorDispatcher::enable_trace_dynamic_memory() || ActorDispatcher::enable_use_trace_memory()) {
@@ -689,7 +691,13 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   }
 
   // Free input data for use trace memory (run by static shape) step.
+  // MS_LOG(INFO) << "End run graph for: " << GetAID().Name();
+  if (IsRunningFailed(context)) {
+    MS_LOG(ERROR) << "Run failed for: " << GetAID().Name();
+    return;
+  }
   PostRun(context);
+  MS_LOG(WARNING) << "End send message for: " << GetAID().Name();
 }
 
 void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {

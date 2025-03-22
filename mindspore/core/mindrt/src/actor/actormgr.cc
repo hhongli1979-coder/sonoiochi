@@ -219,6 +219,7 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteL
       }
       return EnqueueMessage(actor, std::move(msg));
     } else {
+      MS_LOG(ERROR) << "MINDRT not found actor id: " << to.Name();
       return ACTOR_NOT_FIND;
     }
   } else {
