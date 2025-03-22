@@ -49,6 +49,7 @@ class DUMP_EXPORT TensorDumpStepManager {
   std::array<size_t, 2> step_ = {0, 0};
   std::set<size_t> valid_steps_;
   void *aclDumpCallbackReg_;
+  void *aclDumpCallbackRegister_;
 };
 
 }  // namespace mindspore
