@@ -49,7 +49,7 @@ tensor::BaseTensorPtr MoeTokenUnpermuteAscendCustomize(const std::shared_ptr<OpR
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
     [op, permuted_tokens, sorted_indices, probs, padded_mode_imm, restore_shape_val]() {
-      MS_LOG(DEBUG) << "Run device task MoeTokenUnpermute end";
+      MS_LOG(DEBUG) << "Run device task MoeTokenUnpermute start";
 
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
