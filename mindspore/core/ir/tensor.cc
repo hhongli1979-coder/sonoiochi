@@ -43,7 +43,7 @@ class TensorSubData : public TensorData {
  public:
   TensorSubData(const TensorPtr &data_owner, size_t offset, size_t data_size, size_t ndim)
       : data_owner_(data_owner), data_offset_(offset), data_size_(data_size), ndim_(ndim) {}
-  TensorSubData(const DeprecatedBaseTensorPtr &data_owner, size_t offset, size_t data_size, size_t ndim)
+  TensorSubData(const BaseTensorPtr &data_owner, size_t offset, size_t data_size, size_t ndim)
       : data_owner_(data_owner), data_offset_(offset), data_size_(data_size), ndim_(ndim) {}
 
   ~TensorSubData() override = default;
@@ -75,13 +75,13 @@ class TensorSubData : public TensorData {
   }
 
   // Get the owner Tensor.
-  const DeprecatedBaseTensorPtr &GetOwner() const { return data_owner_; }
+  const BaseTensorPtr &GetOwner() const { return data_owner_; }
 
   // Data offset in bytes.
   size_t data_offset() const { return data_offset_; }
 
  protected:
-  const DeprecatedBaseTensorPtr data_owner_;
+  const BaseTensorPtr data_owner_;
   size_t data_offset_{0};
   size_t data_size_{0};
   size_t ndim_{0};
@@ -94,7 +94,7 @@ class TensorSubDataImpl : public TensorSubData {
  public:
   TensorSubDataImpl(const TensorPtr &data_owner, size_t offset, size_t data_size, size_t ndim)
       : TensorSubData(data_owner, offset, data_size, ndim) {}
-  TensorSubDataImpl(const DeprecatedBaseTensorPtr &data_owner, size_t offset, size_t data_size, size_t ndim)
+  TensorSubDataImpl(const BaseTensorPtr &data_owner, size_t offset, size_t data_size, size_t ndim)
       : TensorSubData(data_owner, offset, data_size, ndim) {}
 
   ~TensorSubDataImpl() override = default;
@@ -107,7 +107,7 @@ class TensorSubDataImpl : public TensorSubData {
   }
 };
 
-TensorDataPtr MakeTensorSubData(const DeprecatedBaseTensorPtr &owner, size_t offset, const TensorDataPtr &data) {
+TensorDataPtr MakeTensorSubData(const BaseTensorPtr &owner, size_t offset, const TensorDataPtr &data) {
   if (data->nbytes() == 0) {
     MS_LOG(INTERNAL_EXCEPTION) << "Tensor data size is 0.";
   }
@@ -124,7 +124,7 @@ TensorDataPtr MakeTensorSubData(const DeprecatedBaseTensorPtr &owner, size_t off
 struct TensorChunk {
   size_t size{0};                                // chunk size in the number of elements.
   size_t bytes{0};                               // chunk size in bytes.
-  std::vector<DeprecatedBaseTensorPtr> tensors;  // tensors belong to this chunk.
+  std::vector<BaseTensorPtr> tensors;  // tensors belong to this chunk.
 };
 
 static TypeId normalize_type(TypeId type_id) {
@@ -136,7 +136,7 @@ static TypeId normalize_type(TypeId type_id) {
 }
 
 Tensor::Tensor(const Tensor &tensor)
-    : DeprecatedBaseTensor(tensor),
+    : BaseTensor(tensor),
       init_flag_(tensor.init_flag_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
@@ -149,7 +149,7 @@ Tensor::Tensor(const Tensor &tensor)
       copy_done_flag_(tensor.copy_done_flag_) {}
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
-    : DeprecatedBaseTensor(tensor, data_type),
+    : BaseTensor(tensor, data_type),
       init_flag_(tensor.init_flag_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
@@ -161,15 +161,15 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       device_info_(tensor.device_info_),
       copy_done_flag_(tensor.copy_done_flag_) {}
 
-Tensor::Tensor(const DeprecatedBaseTensor &tensor, TypeId data_type) : DeprecatedBaseTensor(tensor, data_type) {}
+Tensor::Tensor(const BaseTensor &tensor, TypeId data_type) : BaseTensor(tensor, data_type) {}
 
-Tensor::Tensor(const DeprecatedBaseTensor &base_tensor) : DeprecatedBaseTensor(base_tensor) {}
+Tensor::Tensor(const BaseTensor &base_tensor) : BaseTensor(base_tensor) {}
 
 Tensor &Tensor::operator=(const Tensor &tensor) {
   if (this == &tensor) {
     return *this;
   }
-  DeprecatedBaseTensor::operator=(tensor);
+  BaseTensor::operator=(tensor);
   init_flag_ = tensor.init_flag_;
   need_release_device_mem_ = tensor.need_release_device_mem_;
   cache_enable_ = tensor.cache_enable_;
@@ -189,55 +189,55 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
 }
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
-    : DeprecatedBaseTensor(data_type, shape, data) {}
+    : BaseTensor(data_type, shape, data) {}
 
-Tensor::Tensor(TypeId data_type, const ShapeVector &shape) : DeprecatedBaseTensor(data_type, shape) {}
+Tensor::Tensor(TypeId data_type, const ShapeVector &shape) : BaseTensor(data_type, shape) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, void *data, size_t data_len)
-    : DeprecatedBaseTensor(data_type, shape, data, data_len) {}
+    : BaseTensor(data_type, shape, data, data_len) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId src_data_type)
-    : DeprecatedBaseTensor(data_type, shape, data, src_data_type) {}
+    : BaseTensor(data_type, shape, data, src_data_type) {}
 
-Tensor::Tensor(const std::vector<int64_t> &input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(const std::vector<int64_t> &input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(const std::vector<int32_t> &input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(const std::vector<int32_t> &input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(const std::vector<double> &input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(const std::vector<double> &input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(const std::vector<float> &input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(const std::vector<float> &input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(int64_t input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(int64_t input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(int32_t input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(int32_t input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(int16_t input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(int16_t input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(int8_t input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(int8_t input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(double input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(double input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(float input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(float input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(float16 input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(float16 input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 #ifndef KERNEL_EXECUTOR_ANDROID
-Tensor::Tensor(bfloat16 input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(bfloat16 input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 #endif
-Tensor::Tensor(uint64_t input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(uint64_t input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(uint32_t input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(uint32_t input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(uint16_t input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(uint16_t input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(uint8_t input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(uint8_t input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(bool input, const TypePtr &data_type) : DeprecatedBaseTensor(input, data_type) {}
+Tensor::Tensor(bool input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
-Tensor::Tensor(TypeId data_type, size_t data_size) : DeprecatedBaseTensor(data_type, data_size) {}
+Tensor::Tensor(TypeId data_type, size_t data_size) : BaseTensor(data_type, data_size) {}
 
 Tensor::Tensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
                TensorCompressionType compression_type)
-    : DeprecatedBaseTensor(origin_data_type, shape, compression_data_size, compression_type) {
+    : BaseTensor(origin_data_type, shape, compression_data_size, compression_type) {
   compression_type_ = compression_type;
 }
 
@@ -251,13 +251,13 @@ Tensor::~Tensor() {
 }
 
 bool Tensor::operator==(const Tensor &tensor) const {
-  return (&tensor == this || (DeprecatedBaseTensor::operator==(tensor) && data_ == tensor.data_));
+  return (&tensor == this || (BaseTensor::operator==(tensor) && data_ == tensor.data_));
 }
 
 // Assign value to this tensor.
 Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
-    DeprecatedBaseTensor::AssignValue(tensor);
+    BaseTensor::AssignValue(tensor);
     device_info_ = tensor.device_info_;
     need_release_device_mem_ = tensor.need_release_device_mem_;
 
@@ -268,14 +268,14 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
 }
 
 abstract::AbstractBasePtr Tensor::ToAbstract() {
-  auto abs_tensor = DeprecatedBaseTensor::ToAbstract()->cast<abstract::AbstractTensorPtr>();
+  auto abs_tensor = BaseTensor::ToAbstract()->cast<abstract::AbstractTensorPtr>();
   if (is_adapter()) {
     abs_tensor->set_is_adapter(true);
   }
   return abs_tensor;
 }
 
-void Tensor::data_sync(bool need_wait) const { DeprecatedBaseTensor::data_sync(need_wait); }
+void Tensor::data_sync(bool need_wait) const { BaseTensor::data_sync(need_wait); }
 
 void Tensor::ExecuteUpdateValueCallback() const {
   if (update_value_callback_ != nullptr) {
