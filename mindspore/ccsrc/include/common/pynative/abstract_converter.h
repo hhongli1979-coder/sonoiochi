@@ -28,8 +28,8 @@
 
 namespace mindspore {
 namespace pynative {
-using BaseTensor = tensor::BaseTensor;
-using BaseTensorPtr = tensor::BaseTensorPtr;
+using Tensor = tensor::Tensor;
+using TensorPtr = tensor::TensorPtr;
 // For get abstract from value and cache abstract
 constexpr size_t kAbstractCacheSize = 8192;
 class COMMON_EXPORT AbstractConverter {
@@ -38,7 +38,7 @@ class COMMON_EXPORT AbstractConverter {
   void CacheAbstract(const AbstractBasePtr &abstract);
   AbstractBasePtr ConvertAbstract(const ValuePtr &t);
   // Tensor is held by Abstract, may lead to memory leak.
-  AbstractBasePtr ConvertAbstract(const BaseTensorPtr &t);
+  AbstractBasePtr ConvertAbstract(const TensorPtr &t);
   AbstractBasePtr ConvertAbstract(const ValueTuplePtr &t);
 
   template <typename T>

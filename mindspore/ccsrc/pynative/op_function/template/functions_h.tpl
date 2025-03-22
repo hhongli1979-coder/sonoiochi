@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-using BaseTensorPtr = std::shared_ptr<tensor::BaseTensor>;
+using TensorPtr = std::shared_ptr<tensor::Tensor>;
 using CloneFunc = void (*)(const OpPtr &inplace_op, const PrimitivePtr &prim, const std::string &device_target,
                            ValuePtrList &&inputs);
 

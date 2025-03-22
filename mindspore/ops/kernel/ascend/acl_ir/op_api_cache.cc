@@ -80,7 +80,7 @@ void Gather(const device::DeviceAddressPtr &device_address) {
   }
 }
 
-void Gather(const mindspore::tensor::BaseTensorPtr &tensor) {
+void Gather(const mindspore::tensor::TensorPtr &tensor) {
   if (tensor == nullptr) {
     return;
   }
@@ -261,7 +261,7 @@ void RefreshAddr(const device::DeviceAddressPtr &device_address) {
   add_tensor_addr_to_cached_list_func(device_address->GetMutablePtr());
 }
 
-void RefreshAddr(const mindspore::tensor::BaseTensorPtr &tensor) {
+void RefreshAddr(const mindspore::tensor::TensorPtr &tensor) {
   if (tensor == nullptr) {
     return;
   }

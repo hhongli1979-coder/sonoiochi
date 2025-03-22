@@ -27,7 +27,7 @@ namespace mindspore {
 namespace silentcheck {
 const char kAttrSilentCheckOpType[] = "silent_check_type";
 enum SilentCheckOpType : int { kSilentCheckGradLastOp = 0, kSilentCheckGradCommOp = 1 };
-using tensor::BaseTensorPtr;
+using tensor::TensorPtr;
 
 class COMMON_EXPORT SilentCheckerBase {
  public:
@@ -47,8 +47,7 @@ class COMMON_EXPORT SilentCheckerBase {
 
   virtual void SetBackProp(bool is_back_prop) {}
 
-  virtual void DoSilentCheck(const std::string &op_name, const std::string &comm_group,
-                             const BaseTensorPtr &input_grad) {}
+  virtual void DoSilentCheck(const std::string &op_name, const std::string &comm_group, const TensorPtr &input_grad) {}
 
   bool NeedInsertCheckForLastGrad();
 

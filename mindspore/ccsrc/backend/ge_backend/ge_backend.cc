@@ -92,7 +92,7 @@ const char kStageCompileGraphs[] = "CompileGraphs";
 constexpr uint32_t kDefaultHcclExecTimeout = 1800;
 std::mutex g_tsd_mutex;
 
-void CheckContiguousTensor(const tensor::BaseTensorPtr &tensor) {
+void CheckContiguousTensor(const tensor::TensorPtr &tensor) {
   if (!DeviceAddressUtils::IsContiguousTensor(tensor)) {
     MS_LOG(EXCEPTION) << "The ge backend only support contiguous inputs, please check.";
   }

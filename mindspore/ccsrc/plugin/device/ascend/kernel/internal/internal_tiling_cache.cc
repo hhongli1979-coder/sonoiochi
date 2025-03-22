@@ -80,7 +80,7 @@ void Gather(const device::DeviceAddressPtr &device_address) {
   }
 }
 
-void Gather(const mindspore::tensor::BaseTensorPtr &tensor) {
+void Gather(const mindspore::tensor::TensorPtr &tensor) {
   if (tensor == nullptr) {
     return;
   }

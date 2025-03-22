@@ -24,7 +24,7 @@ TensorPyWrapper::TensorPyWrapper(const py::object &input) {
   SetTensorWrapper(input);
   PyObject *py_obj = input.ptr();
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)py_obj;
-  SetBaseTensorWrapper(tensor->value.GetBaseTensor());
+  SetBaseTensorWrapper(tensor->value.GetTensor());
 }
 
 TensorPyWrapperPtr ConvertToTensorPyWrapper(const py::handle &obj) {
@@ -35,8 +35,8 @@ TensorPyWrapperPtr ConvertToTensorPyWrapper(const py::handle &obj) {
 py::object GetTensorFromTensorPyWrapper(const TensorPyWrapperPtr &self) { return self->GetTensorWrapper(); }
 
 abstract::AbstractBasePtr TensorPyWrapper::ToAbstract() {
-  py::object baseTensor = GetTensorWrapper();
-  PyObject *py_obj = baseTensor.ptr();
+  py::object Tensor = GetTensorWrapper();
+  PyObject *py_obj = Tensor.ptr();
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)py_obj;
   return tensor->value.GetTensor()->ToAbstract();
 }
@@ -51,8 +51,8 @@ py::object GetTensorPyFromValue(const ValuePtr &value) {
     return PackTensorToPyObject(tensor);
   }
 
-  if (value->isa<BaseTensor>()) {
-    auto tensor = value->cast<BaseTensorPtr>();
+  if (value->isa<Tensor>()) {
+    auto tensor = value->cast<TensorPtr>();
     return PackTensorToPyObject(tensor);
   }
   TensorPyWrapperPtr result = value->cast<TensorPyWrapperPtr>();

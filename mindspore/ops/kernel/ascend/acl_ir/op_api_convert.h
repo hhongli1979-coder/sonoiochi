@@ -573,8 +573,8 @@ inline void *ConvertType(const ValuePtr &value) {
     MS_LOG(DEBUG) << "Convert value is null";
     // optional input;
     return nullptr;
-  } else if (value->isa<tensor::BaseTensor>()) {
-    const auto &base_tensor = dyn_cast<tensor::BaseTensor>(value);
+  } else if (value->isa<tensor::Tensor>()) {
+    const auto &base_tensor = dyn_cast<tensor::Tensor>(value);
     return ConvertType(base_tensor);
   } else if (value->isa<Scalar>()) {
     const auto &scalar = dyn_cast<Scalar>(value);

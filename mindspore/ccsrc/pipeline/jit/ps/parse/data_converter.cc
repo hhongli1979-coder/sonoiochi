@@ -55,8 +55,8 @@ struct PyDataToValueRegister {
 
 using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
-using BaseTensor = mindspore::tensor::BaseTensor;
-using BaseTensorPtr = mindspore::tensor::BaseTensorPtr;
+using Tensor = mindspore::tensor::Tensor;
+using TensorPtr = mindspore::tensor::TensorPtr;
 using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
 using CSRTensor = mindspore::tensor::CSRTensor;
@@ -1415,8 +1415,8 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
     auto value = stub->WaitValue();
     auto tensor = value->cast<TensorPtr>();
     if (tensor == nullptr) {
-      // BaseTensor should convert to Tensor for Graph mode
-      auto base_tensor = value->cast<BaseTensorPtr>();
+      // Tensor should convert to Tensor for Graph mode
+      auto base_tensor = value->cast<TensorPtr>();
       auto real_tensor = std::make_shared<Tensor>(*base_tensor);
       stub->SetValue(real_tensor);
       return real_tensor;

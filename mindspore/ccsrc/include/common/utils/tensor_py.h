@@ -155,11 +155,6 @@ class COMMON_EXPORT TensorPy : public TensorPyBase {
   /// \param[in] dev [std::string] The device information.
   void SetDevice(const std::string &dev);
 
-  /// \brief Get the C++ Tensor.
-  ///
-  /// \return The created C++ Tensor.
-  const TensorPtr GetTensor() const;
-
   /// \brief Get parent Tensor.
   ///
   /// \return Parent Tensor.
@@ -489,9 +484,9 @@ class COMMON_EXPORT TensorPy : public TensorPyBase {
   /// \return Abstract of Tensor.
   abstract::AbstractBasePtr ToAbstract() override;
 
-  BaseTensorPtr GetBaseTensor() const override;
+  TensorPtr GetTensor() const override;
 
-  void UpdateStub(const BaseTensorPtr &tensor);
+  void UpdateStub(const TensorPtr &tensor);
   bool has_stub() const { return stub_ != nullptr; }
   const stub::StubNodePtr &stub() const { return stub_; }
   const stub::StubNodePtr &MakeStub() {
@@ -541,9 +536,8 @@ COMMON_EXPORT const py::handle ConvertToTensorPy(const py::handle &obj);
 /// \param[in] obj [py::handle] The python object.
 ///
 /// \return A pointer address of C++ Tensor.
-COMMON_EXPORT const TensorPtr ConvertToTensor(const py::handle &obj);
 COMMON_EXPORT const ValuePtr ConvertToValue(const py::handle &obj);
-COMMON_EXPORT BaseTensorPtr ConvertToBaseTensor(const py::handle &obj);
+COMMON_EXPORT TensorPtr ConvertToTensor(const py::handle &obj);
 template <typename T>
 struct PyType {
   PyObject_HEAD T value;
@@ -568,25 +562,18 @@ COMMON_EXPORT PyTypeObject *GetTensorPyType();
 COMMON_EXPORT void SetTensorPyType(PyTypeObject *TensorPyType);
 /// \brief alloc Python Tensor from C++ Tensor.
 ///
-/// \param[in] tensor [BaseTensorPtr] C++ Tensor.
+/// \param[in] tensor [TensorPtr] C++ Tensor.
 ///
 /// \return A PyObject address of Python Tensor.
-COMMON_EXPORT PyObject *TensorPythonInit(BaseTensorPtr tensor);
+COMMON_EXPORT PyObject *TensorPythonInit(TensorPtr tensor);
 COMMON_EXPORT PyObject *TensorPythonInitFromTensor(TensorPtr tensor);
 
-COMMON_EXPORT py::object PackTensorToPyObject(BaseTensorPtr tensor);
+COMMON_EXPORT py::object PackTensorToPyObject(TensorPtr tensor);
 
 /// \brief Get the Python Tensor Object.
 ///
 /// \return The python Tensor.
 COMMON_EXPORT py::object GetPythonTensor();
-
-/// \brief Make default_parameter of Parameter to BaseTensor.
-///
-/// \param[in] value [ValuePtr] The given input parameter.
-///
-/// \return A BaseTensor.
-COMMON_EXPORT const BaseTensorPtr GetBaseTensorFromValue(const ValuePtr &value);
 
 /// \brief Make default_parameter of Parameter to Tensor.
 ///
@@ -602,9 +589,9 @@ COMMON_EXPORT const TensorPtr GetTensorFromValue(const ValuePtr &value);
 /// \return A MetaTensor.
 COMMON_EXPORT const MetaTensorPtr GetMetaTensorFromValue(const ValuePtr &value);
 
-COMMON_EXPORT PyObject *PackTensor(const BaseTensorPtr &tensor);
-COMMON_EXPORT PyObject *Wrap(const BaseTensorPtr &tensor);
-COMMON_EXPORT PyObject *Wrap(const std::vector<BaseTensorPtr> &tensors);
+COMMON_EXPORT PyObject *PackTensor(const TensorPtr &tensor);
+COMMON_EXPORT PyObject *Wrap(const TensorPtr &tensor);
+COMMON_EXPORT PyObject *Wrap(const std::vector<TensorPtr> &tensors);
 template <typename... Args>
 PyObject *Wrap(const std::tuple<Args...> &tuple) {
   constexpr size_t size = std::tuple_size<std::tuple<Args...>>::value;

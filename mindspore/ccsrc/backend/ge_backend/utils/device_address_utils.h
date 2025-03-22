@@ -32,7 +32,7 @@ namespace ge_backend {
 // Extract the methods related to DeviceAddress in GraphCompiler to the DeviceAddressUtils class.
 class BACKEND_EXPORT DeviceAddressUtils {
  public:
-  static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const tensor::BaseTensor *tensor);
+  static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const tensor::Tensor *tensor);
   static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const AbstractBasePtr &abs);
   static void CreateKernelTensor(const ValuePtr &input_value);
   static void CreateKernelTensor(const tensor::TensorPtr &input_tensor);
@@ -49,7 +49,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,
                                                 size_t output_idx);
 
-  static bool IsContiguousTensor(const tensor::BaseTensorPtr &tensor);
+  static bool IsContiguousTensor(const tensor::TensorPtr &tensor);
 
  private:
   // Whether device address of anf node is valid and device address type

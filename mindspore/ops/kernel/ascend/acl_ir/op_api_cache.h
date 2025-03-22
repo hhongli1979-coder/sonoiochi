@@ -136,7 +136,7 @@ inline void RefreshAddr(const std::vector<mindspore::kernel::KernelTensor *> &te
 }
 
 void RefreshAddr(const device::DeviceAddressPtr &device_address);
-void RefreshAddr(const mindspore::tensor::BaseTensorPtr &tensor);
+void RefreshAddr(const mindspore::tensor::TensorPtr &tensor);
 
 template <typename Args>
 void RefreshAddr(const Args &values) {}

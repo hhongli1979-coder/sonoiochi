@@ -55,7 +55,7 @@ ValuePtr TensorBackwardHook::operator()(const ValuePtr &grad) {
   py::gil_scoped_acquire acquire_gil;
   const auto py_arg = CValueToPybindObj(grad);
   const auto ret = RunHook(tensor_id_, hook_, py_arg);
-  auto val = tensor::ConvertToBaseTensor(ret);
+  auto val = tensor::ConvertToTensor(ret);
   return val;
 }
 }  // namespace mindspore
