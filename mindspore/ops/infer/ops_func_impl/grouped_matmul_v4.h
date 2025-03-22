@@ -28,8 +28,8 @@ class OPS_API GroupedMatmulV4FuncImpl final : public GroupedMatmulBaseFuncImpl {
     idxes_.x = 0;
     idxes_.weight = 1;
     idxes_.group_list = 8;
-    idxes_.split_item = 12;
-    idxes_.group_type = 13;
+    idxes_.split_item_offset = -4;
+    idxes_.group_type_offset = -3;
   }
   ~GroupedMatmulV4FuncImpl() = default;
 
@@ -43,9 +43,6 @@ class OPS_API GroupedMatmulV4FuncImpl final : public GroupedMatmulBaseFuncImpl {
   void FetchGroupInfo(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
 
   int64_t FetchGroupListSize(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
-
-  int32_t PrivateCheckValidation(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos,
-                                 int64_t group_type) const override;
 
  private:
   int64_t group_list_type_idx_ = 14;
