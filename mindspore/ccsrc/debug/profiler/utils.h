@@ -26,6 +26,7 @@
 #include <unistd.h>
 #endif
 #include <string>
+#include <algorithm>
 #include <cstring>
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
@@ -61,18 +62,14 @@ class Utils {
     return (access(path.c_str(), W_OK) == 0) ? true : false;
   }
 
-  static int SafeStringCopy(char *dest, const char *src, size_t destSize) {
-    const char kNullChar = '\0';
-    if (dest == nullptr || src == nullptr || destSize == 0) {
+  static int SafeStringCopy(std::string *dest, const std::string &src, size_t destSize) {
+    if (dest == nullptr || destSize == 0) {
       return -1;
     }
-    size_t i = 0;
-    for (; i < destSize - 1 && src[i] != kNullChar; ++i) {
-      dest[i] = src[i];
-    }
-    dest[i] = kNullChar;
-    if (src[i] != kNullChar) {
-      dest[0] = kNullChar;
+    size_t copyLength = std::min(src.size(), destSize - 1);
+    dest->assign(src, 0, copyLength);
+    if (src.size() > destSize - 1) {
+      dest->clear();
       return -1;
     }
     return 0;

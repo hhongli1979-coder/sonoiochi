@@ -37,27 +37,28 @@ enum class FeatureType {
 };
 
 struct FeatureInfo {
-  char compatibility[16] = "\0";
-  char featureVersion[16] = "\0";
-  char affectedComponent[16] = "\0";
-  char affectedComponentVersion[16] = "\0";
-  char infoLog[128] = "\0";
+  std::string compatibility;
+  std::string featureVersion;
+  std::string affectedComponent;
+  std::string affectedComponentVersion;
+  std::string infoLog;
   FeatureInfo() = default;
-  FeatureInfo(const char *tempCompatibility, const char *tempFeatureVersion, const char *tempAffectedComponent,
-              const char *tempAffectedComponentVersion, const char *tempInfoLog) {
+  FeatureInfo(const std::string &tempCompatibility, const std::string &tempFeatureVersion,
+              const std::string &tempAffectedComponent, const std::string &tempAffectedComponentVersion,
+              const std::string &tempInfoLog) {
     // 0 tempData, 1 structData
-    std::vector<std::tuple<const char *, char *, size_t>> copyList = {
+    std::vector<std::tuple<const std::string, std::string, size_t>> copyList = {
       {tempCompatibility, compatibility, sizeof(compatibility)},
       {tempFeatureVersion, featureVersion, sizeof(featureVersion)},
       {tempAffectedComponent, affectedComponent, sizeof(affectedComponent)},
       {tempAffectedComponentVersion, affectedComponentVersion, sizeof(affectedComponentVersion)},
       {tempInfoLog, infoLog, sizeof(infoLog)},
     };
-    std::all_of(copyList.begin(), copyList.end(), [](std::tuple<const char *, char *, size_t> &copyNode) {
-      const char *src = std::get<0>(copyNode);
-      char *dest = std::get<1>(copyNode);
+    std::all_of(copyList.begin(), copyList.end(), [](std::tuple<const std::string, std::string, size_t> &copyNode) {
+      const std::string &src = std::get<0>(copyNode);
+      std::string &dest = std::get<1>(copyNode);
       size_t destSize = std::get<2>(copyNode);
-      if (mindspore::profiler::Utils::SafeStringCopy(dest, src, destSize) != 0) {
+      if (mindspore::profiler::Utils::SafeStringCopy(&dest, src, destSize) != 0) {
         return false;
       }
       return true;
@@ -84,7 +85,7 @@ class FeatureMgr : public mindspore::Singleton<FeatureMgr> {
 
  private:
   void FormatFeatureList(size_t size, void *featuresData);
-  bool IsTargetComponent(const char *component, const char *componentVersion);
+  bool IsTargetComponent(const std::string &component, const std::string &componentVersion);
 
  private:
   std::unordered_map<FeatureType, FeatureInfo> profFeatures_;
