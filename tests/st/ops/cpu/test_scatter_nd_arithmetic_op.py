@@ -87,6 +87,7 @@ class VMapNet(nn.Cell):
         self.in_axes = in_axes
         self.out_axes = out_axes
 
+
     def construct(self, indices, updates):
         return vmap(self.net, self.in_axes, self.out_axes)(self.input_x, indices, updates)
 
@@ -312,7 +313,7 @@ def test_scatter_func_indices_vmap(func):
     Description: in_axes: (0, 0, None).
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
 
     in_axes = (0, 0, None)
     out_axes = 0
@@ -338,17 +339,20 @@ def test_scatter_func_update_vmap(func):
     Description: in_axes: (0,  None, 0).
     Expectation: the result match with numpy result
     """
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     in_axes = (0, None, 0)
     out_axes = 0
     input_x = Tensor(
         np.array([[[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], [[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]]).astype(np.float32))
     indices = Tensor(np.array([[0, 0], [1, 1]]).astype(np.int32))
     updates = Tensor(np.array([[1.0, 2.2], [0.07, 1.23]]).astype(np.float32))
+    print("348============ ")
 
     output = VMapNet(VmapScatterNet(func), input_x, in_axes, out_axes)(indices, updates)
+    print("351============ ")
     expected = np.zeros_like(input_x.asnumpy())
+    print("353============ ")
     for i in range(input_x.shape[0]):
         expected[i, :] = scatter_nd_np(func, input_x[i, :], indices, updates[i, :])
-
+    print("356============ ")
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
