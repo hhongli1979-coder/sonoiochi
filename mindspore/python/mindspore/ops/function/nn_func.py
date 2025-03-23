@@ -166,14 +166,11 @@ generator_step_ = Tensor(12, mstype.int64)
 
 def adaptive_avg_pool2d(input, output_size):
     r"""
-    Performs 2D adaptive average pooling on a multi-plane input signal.
-    That is, for any input size, the size of the specified output is H x W.
-    The number of output features is equal to the number of input features.
+    2-D adaptive average pool.
 
-    The input and output data format can be "NCHW" and "CHW". N is the batch size, C is the number of channels,
-    H is the feature height, and W is the feature width.
-
-    For adaptive average pooling for 2D:
+    The input tensor is of shape :math:`(N, C, H_{in}, W_{in})` or :math:`(C, H_{in}, W_{in})`.
+    The output is of shape :math:`(N, C, H_{out}, W_{out})` or :math:`(C, H_{out}, W_{out})` , where :math:`H_{out}`
+    and :math:`W_{out}` is defined by `output_size` .
 
     ..  math::
         \begin{align}
@@ -189,70 +186,87 @@ def adaptive_avg_pool2d(input, output_size):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        input (Tensor): The input of adaptive_avg_pool2d, which is a 3D or 4D tensor,
-            with float16, float32 or float64 data type.
-        output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(H, W)`,
-            or an int H for :math:`(H, H)`. :math:`H` and :math:`W` can be int or None.
-            If it is None, it means the output size is the same as the input size.
+        input (Tensor): The 3-D or 4-D input tensor.
+        output_size (Union[int, tuple]):  The last two dimensions of the returned tensor :math:`H_{out}` and
+            :math:`W_{out}` . It can be a tuple :math:`(H, W)`, or an int H for :math:`(H, H)`. Data type can be int or
+            ``None`` which means the output size is the same as that of the input.
 
     Returns:
-        Tensor, with the same type as the `input`.
-
-        Shape of the output is `input_shape[:len(input_shape) - len(out_shape)] + out_shape`.
-
-    .. math::
-
-        out\_shape = \begin{cases}
-        input\_shape[-2] + output\_size[1], & \text{if } output\_size text{ is (None, w);}\\
-        output\_size[0] + input\_shape[-1], & \text{if } output\_size text{ is (h, None);}\\
-        input\_shape[-2:], & \text{if } output\_size text{ is (None, None);}\\
-        (h, h), & \text{if } output\_size text{ is h;}\\
-        (h, w), & \text{if } output\_size text{ is (h, w)}
-        \end{cases}
-
-    Raises:
-        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not float16, float32 or float64.
-        ValueError: If the dimension of `input` is less than or equal to the dimension of `output_size`.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> # case 1: output_size=(None, 2)
-        >>> input = Tensor(np.array([[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
-        ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
-        ...                            [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]), mindspore.float32)
-        >>> output = ops.adaptive_avg_pool2d(input, (None, 2))
+        >>> # When input tensor is 3-D:
+        >>> input = mindspore.ops.ones((2, 3, 4))
+        >>> input[0, 2, 1]=0
+        >>> print(input)
+        [[[1. 1. 1. 1.]
+          [1. 1. 1. 1.]
+          [1. 0. 1. 1.]]
+         [[1. 1. 1. 1.]
+          [1. 1. 1. 1.]
+          [1. 1. 1. 1.]]]
+        >>> # case 1: When output_size=3:
+        >>> output = mindspore.ops.adaptive_avg_pool2d(input,3)
         >>> print(output)
-        [[[1.5 2.5]
-          [4.5 5.5]
-          [7.5 8.5]]
-         [[1.5 2.5]
-          [4.5 5.5]
-          [7.5 8.5]]
-         [[1.5 2.5]
-          [4.5 5.5]
-          [7.5 8.5]]]
-        >>> # case 2: output_size=2
-        >>> output = ops.adaptive_avg_pool2d(input, 2)
+        >>> print("The output shape is:", output.shape)
+        [[[1.  1.  1. ]
+          [1.  1.  1. ]
+          [0.5 0.5 1. ]]
+         [[1.  1.  1. ]
+          [1.  1.  1. ]
+          [1.  1.  1. ]]]
+        The output shape is: (2, 3, 3)
+        >>> # case 2: When output_size=(4, 5):
+        >>> output = mindspore.ops.adaptive_avg_pool2d(input,(4, 5))
         >>> print(output)
-        [[[3. 4.]
-          [6. 7.]]
-         [[3. 4.]
-          [6. 7.]]
-         [[3. 4.]
-          [6. 7.]]]
-        >>> # case 3: output_size=(1, 2)
-        >>> output = ops.adaptive_avg_pool2d(input, (1, 2))
+        >>> print("The output shape is:", output.shape)
+        [[[1.   1.   1.   1.   1.  ]
+          [1.   1.   1.   1.   1.  ]
+          [1.   0.75 0.75 1.   1.  ]
+          [1.   0.5  0.5  1.   1.  ]]
+         [[1.   1.   1.   1.   1.  ]
+          [1.   1.   1.   1.   1.  ]
+          [1.   1.   1.   1.   1.  ]
+          [1.   1.   1.   1.   1.  ]]]
+        The output shape is: (2, 4, 5)
+        >>> # case 3: When output_size=(None, 5):
+        >>> output = mindspore.ops.adaptive_avg_pool2d(input, (None, 5))
         >>> print(output)
-        [[[4.5 5.5]]
-         [[4.5 5.5]]
-         [[4.5 5.5]]]
+        >>> print("The output shape is:", output.shape)
+        [[[1.  1.  1.  1.  1. ]
+          [1.  1.  1.  1.  1. ]
+          [1.  0.5 0.5 1.  1. ]]
+         [[1.  1.  1.  1.  1. ]
+          [1.  1.  1.  1.  1. ]
+          [1.  1.  1.  1.  1. ]]]
+        The output shape is: (2, 3, 5)
+        >>>
+        >>> # When input tensor is 4-D:
+        >>> input = mindspore.ops.ones((1, 2, 3, 4))
+        >>> input[0, 1, 1, 2]=0
+        >>> print(input)
+        [[[[1. 1. 1. 1.]
+           [1. 1. 1. 1.]
+           [1. 1. 1. 1.]]
+          [[1. 1. 1. 1.]
+           [1. 1. 0. 1.]
+           [1. 1. 1. 1.]]]]
+        >>> output = mindspore.ops.adaptive_avg_pool2d(input, 4)
+        >>> print(output)
+        >>> print("The output shape is:", output.shape)
+        [[[[1.  1.  1.  1. ]
+           [1.  1.  1.  1. ]
+           [1.  1.  1.  1. ]
+           [1.  1.  1.  1. ]]
+          [[1.  1.  1.  1. ]
+           [1.  1.  0.5 1. ]
+           [1.  1.  0.5 1. ]
+           [1.  1.  1.  1. ]]]]
+        The output shape is: (1, 2, 4, 4)
     """
     adaptive_avgpool2d_ = _get_cache_prim(P.AdaptiveAvgPool2D)(output_size)
     return adaptive_avgpool2d_(input)
@@ -346,70 +360,117 @@ def adaptive_avg_pool2d_ext(input, output_size):
 
 def adaptive_avg_pool3d(input, output_size):
     r"""
-    Performs 3D adaptive average pooling on a multi-plane input signal.
-    That is, for any input size, the size of the specified output is :math:`(D, H, W)`.
-    The number of output features is equal to the number of input planes.
+    3-D adaptive average pool.
 
-    Suppose the last 3 dimension size of x is :math:`(inD, inH, inW)`, the last 3 dimension size of output is
-    :math:`(outD, outH, outW)`.
+    The input tensor is of shape :math:`(N, C, D_{in}, H_{in}, W_{in})` or :math:`(C, D_{in}, H_{in}, W_{in})`.
+    The output is of shape :math:`(N, C, D_{out}, H_{out}, W_{out})` or :math:`(C, D_{out}, H_{out}, W_{out})` , where
+    :math:`D_{out}` , :math:`H_{out}` and :math:`W_{out}` is defined by `output_size` .
 
     .. math::
         \begin{array}{ll} \\
-            \forall \quad od \in [0,outD-1], oh \in [0,outH-1], ow \in [0,outW-1]\\
+            \forall \quad od \in [0,D_{out}-1], oh \in [0,H_{out}-1], ow \in [0,W_{out}-1]\\
             output[od,oh,ow] = \\
             \qquad mean(x[istartD:iendD+1,istartH:iendH+1,istartW:iendW+1])\\
             where,\\
-            \qquad istartD= \left\lceil \frac{od * inD}{outD} \right\rceil \\
-            \qquad iendD=\left\lfloor \frac{(od+1)* inD}{outD} \right\rfloor \\
-            \qquad istartH=\left\lceil \frac{oh * inH}{outH} \right\rceil \\
-            \qquad iendH=\left\lfloor \frac{(oh+1) * inH}{outH} \right\rfloor \\
-            \qquad istartW=\left\lceil \frac{ow * inW}{outW} \right\rceil \\
-            \qquad iendW=\left\lfloor \frac{(ow+1) * inW}{outW} \right\rfloor
+            \qquad istartD= \left\lceil \frac{od * D_{in}}{D_{out}} \right\rceil \\
+            \qquad iendD=\left\lfloor \frac{(od+1)* D_{in}}{D_{out}} \right\rfloor \\
+            \qquad istartH=\left\lceil \frac{oh * H_{in}}{H_{out}} \right\rceil \\
+            \qquad iendH=\left\lfloor \frac{(oh+1) * H_{in}}{H_{out}} \right\rfloor \\
+            \qquad istartW=\left\lceil \frac{ow * W_{in}}{W_{out}} \right\rceil \\
+            \qquad iendW=\left\lfloor \frac{(ow+1) * W_{in}}{W_{out}} \right\rfloor
         \end{array}
 
     Args:
-        input (Tensor): The input of adaptive_avg_pool3d, which is a 5D or 4D Tensor.
-        output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(D, H, W)`,
-            or an int D for :math:`(D, D, D)`. :math:`D`, :math:`H` and :math:`W` can be int or None
-            which means the output size is the same as that of the input.
+        input (Tensor): The 4-D or 5-D input tensor.
+        output_size (Union[int, tuple]): The last three dimensions of the returned tensor :math:`D_{out}`,
+            :math:`H_{out}` and :math:`W_{out}`. It can be a tuple :math:`(D, H, W)`, or an int D for
+            :math:`(D, D, D)`. Data type can be int or ``None`` which means the output size is the same as that of the
+            input.
 
     Returns:
-        Tensor, with the same type as the `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not float16, float32 or float64.
-        ValueError: If the dimension of `input` is not 4D or 5D.
-        ValueError: If `output_size` value is not positive.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> # case 1: output_size=(3, 3, 4)
-        >>> output_size=(3, 3, 4)
-        >>> input_val = np.random.randn(4, 3, 5, 6, 7)
-        >>> input = Tensor(input_val, mindspore.float32)
-        >>> output = ops.adaptive_avg_pool3d(input, output_size)
-        >>> print(output.shape)
-        (4, 3, 3, 3, 4)
-        >>> # case 2: output_size=4
-        >>> output_size=5
-        >>> input_val = np.random.randn(2, 3, 8, 6, 12)
-        >>> input = Tensor(input_val, mindspore.float32)
-        >>> output = ops.adaptive_avg_pool3d(input, output_size)
-        >>> print(output.shape)
-        (2, 3, 5, 5, 5)
-        >>> # case 3: output_size=(None, 4, 5)
-        >>> output_size=(None, 4, 5)
-        >>> input_val = np.random.randn(4, 1, 9, 10, 8)
-        >>> input = Tensor(input_val, mindspore.float32)
-        >>> output = ops.adaptive_avg_pool3d(input, output_size)
-        >>> print(output.shape)
-        (4, 1, 9, 4, 5)
+        >>> # When input tensor is 4-D:
+        >>> input = mindspore.ops.ones((1,2,3,4))
+        >>> input[0,1,1,2]=0
+        >>> print(input)
+        [[[[1. 1. 1. 1.]
+           [1. 1. 1. 1.]
+           [1. 1. 1. 1.]]
+          [[1. 1. 1. 1.]
+           [1. 1. 0. 1.]
+           [1. 1. 1. 1.]]]]
+        >>> # case 1: When output_size=2:
+        >>> output = mindspore.ops.adaptive_avg_pool3d(input,2)
+        >>> print(output)
+        >>> print("The output shape is:", output.shape)
+        [[[[1.   1.  ]
+           [1.   1.  ]]
+          [[1.   0.75]
+           [1.   0.75]]]]
+        The output shape is: (1, 2, 2, 2)
+        >>> # case 2: When output_size=(4, 3, 2):
+        >>> output = mindspore.ops.adaptive_avg_pool3d(input,(4, 3, 2))
+        >>> print(output)
+        >>> print("The output shape is:", output.shape)
+        [[[[1.  1. ]
+           [1.  1. ]
+           [1.  1. ]]
+          [[1.  1. ]
+           [1.  1. ]
+           [1.  1. ]]
+          [[1.  1. ]
+           [1.  0.5]
+           [1.  1. ]]
+          [[1.  1. ]
+           [1.  0.5]
+           [1.  1. ]]]]
+        The output shape is: (1, 4, 3, 2)
+        >>> # case 3: When output_size=(None, None, 5):
+        >>> output = mindspore.ops.adaptive_avg_pool3d(input, (None, None, 5))
+        >>> print(output)
+        >>> print("The output shape is:", output.shape)
+        [[[[1.  1.  1.  1.  1. ]
+           [1.  1.  1.  1.  1. ]
+           [1.  1.  1.  1.  1. ]]
+          [[1.  1.  1.  1.  1. ]
+           [1.  1.  0.5 0.5 1. ]
+           [1.  1.  1.  1.  1. ]]]]
+        The output shape is: (1, 2, 3, 5)
+        >>>
+        >>> # When input tensor is 5-D:
+        >>> input = mindspore.ops.ones((1, 2, 2, 3, 4))
+        >>> input[0, 1, 1, 2, 2]=0
+        >>> print(input)
+        [[[[[1. 1. 1. 1.]
+            [1. 1. 1. 1.]
+            [1. 1. 1. 1.]]
+           [[1. 1. 1. 1.]
+            [1. 1. 1. 1.]
+            [1. 1. 1. 1.]]]
+          [[[1. 1. 1. 1.]
+            [1. 1. 1. 1.]
+            [1. 1. 1. 1.]]
+           [[1. 1. 1. 1.]
+            [1. 1. 1. 1.]
+            [1. 1. 0. 1.]]]]]
+        >>> output = mindspore.ops.adaptive_avg_pool3d(input,2)
+        >>> print(output)
+        >>> print("The output shape is:", output.shape)
+        [[[[[1.   1.  ]
+            [1.   1.  ]]
+           [[1.   1.  ]
+            [1.   1.  ]]]
+          [[[1.   1.  ]
+            [1.   1.  ]]
+           [[1.   1.  ]
+            [1.   0.75]]]]]
+        The output shape is: (1, 2, 2, 2, 2)
     """
     adaptive_avg_pool3d_ = _get_cache_prim(NN_OPS.AdaptiveAvgPool3D)(output_size)
     return adaptive_avg_pool3d_(input)
@@ -917,44 +978,57 @@ def _check_adaptive_max_pool1d_output_size(output_size):
 
 def adaptive_max_pool1d(input, output_size):
     r"""
-    Applies a 1D adaptive maximum pooling over an input Tensor which can be regarded as
-    a composition of 1D input planes.
+    1-D adaptive max pool.
 
-    Typically, the input is of shape :math:`(N, C, L_{in})`,
-    adaptive_max_pool1d outputs regional maximum in the :math:`L_{in}`-dimension. The output is of
-    shape :math:`(N, C, L_{out})`, where :math:`L_{out}` is defined by `output_size`.
+    The input tensor is of shape :math:`(N, C, L_{in})` .
+    The shape of returned tensor is :math:`(N, C, L_{out})`, where :math:`L_{out}` is defined by `output_size` .
 
     Note:
         - :math:`L_{in}` must be divisible by `output_size`.
         - Ascend platform only supports float16 type for input.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, C, L_{in})`, with float16 or float32 data type.
-        output_size (int): the target output size :math:`L_{out}`.
+        input (Tensor): The 3-D input tensor.
+        output_size (int): The last dimension of the returned tensor :math:`L_{out}`.
 
     Returns:
-        Tensor of shape :math:`(N, C, L_{out})`, has the same type as `input`.
+        Tensor
 
     Raises:
-        TypeError: If `input` is neither float16 nor float32.
-        TypeError: If `output_size` is not an int.
-        ValueError: If `output_size` is less than 1.
         ValueError: If the last dimension of `input` is smaller than `output_size`.
-        ValueError: If the last dimension of `input` is not divisible by `output_size`.
-        ValueError: If length of shape of `input` is not equal to 3.
-
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
-        >>> output = ops.adaptive_max_pool1d(input, output_size=2)
-        >>> print(output.shape)
-        (1, 3, 2)
+        >>> input = mindspore.ops.ones((2, 3, 4))
+        >>> input[0, 2, 1]=0
+        >>> print(input)
+        [[[1. 1. 1. 1.]
+          [1. 1. 1. 1.]
+          [1. 0. 1. 1.]]
+         [[1. 1. 1. 1.]
+          [1. 1. 1. 1.]
+          [1. 1. 1. 1.]]]
+        >>> # When output_size is 1:
+        >>> output = mindspore.ops.adaptive_max_pool1d(input, 1)
+        >>> print(output)
+        [[[1.]
+          [1.]
+          [1.]]
+         [[1.]
+          [1.]
+          [1.]]]
+        >>> # When output_size is 2:
+        >>> output = mindspore.ops.adaptive_max_pool1d(input, 2)
+        >>> print(output)
+        [[[1. 1.]
+          [1. 1.]
+          [1. 1.]]
+         [[1. 1.]
+          [1. 1.]
+          [1. 1.]]]
     """
     if not isinstance(input, (Tensor, Tensor_)):
         raise TypeError("For adaptive_max_pool1d, the input input must be tensor")
@@ -1003,12 +1077,11 @@ def _check_adaptive_max_pool2d(return_indices):
 
 def adaptive_max_pool2d(input, output_size, return_indices=False):
     r"""
-    This operator applies a 2D adaptive max pooling to an input signal composed of multiple input planes.
-    That is, for any input size, the size of the specified output is H x W.
-    The number of output features is equal to the number of input planes.
+    2-D adaptive max pool.
 
-    The input and output data format can be "NCHW" and "CHW". N is the batch size, C is the number of channels,
-    H is the feature height, and W is the feature width.
+    The input tensor is of shape :math:`(N, C, H_{in}, W_{in})` or :math:`(C, H_{in}, W_{in})`.
+    The output is of shape :math:`(N, C, H_{out}, W_{out})` or :math:`(C, H_{out}, W_{out})` , where :math:`H_{out}`
+    and :math:`W_{out}` is defined by `output_size` .
 
     .. math::
 
@@ -1024,63 +1097,88 @@ def adaptive_max_pool2d(input, output_size, return_indices=False):
         In KBK mode, `output_size` does not support mutable.
 
     Args:
-        input (Tensor): A 3D or 4D tensor,
-            with float16, float32 or float64 data type.
-        output_size (Union[int, tuple]): The target output size. `output_size` can be a tuple :math:`(H, W)`,
-            or an int H for :math:`(H, H)`. :math:`H` and :math:`W` can be int or None.
-            If it is None, it means the output size is the same as the input size.
-
-        return_indices (bool, optional): If `return_indices` is ``True`` , the indices of max value would be output.
-            Default: ``False`` .
+        input (Tensor): The 3-D or 4-D input tensor.
+        output_size (Union[int, tuple]): The last two dimensions of the returned tensor :math:`H_{out}` and
+            :math:`W_{out}` . It can be a tuple :math:`(H, W)`, or an int H for :math:`(H, H)`. Data type can be int or
+            ``None`` which means the output size is the same as that of the input.
+        return_indices (bool, optional): Whether to return the indices of the maximum values. Default ``False`` .
 
     Returns:
-        Tensor, with the same shape and dtype as the `input`.
-
-    Raises:
-        TypeError: If `output_size` is not int or tuple.
-        TypeError: If `input` is not a tensor.
-        TypeError: If `return_indices` is not a bool.
-        TypeError: If dtype of `input` is not float16, float32 or float64.
-        ValueError: If `output_size` is a tuple and the length of `output_size` is not 2.
-        ValueError: If the data format of `input` is not "NCHW" or "CHW".
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> # case 1: output_size=(None, 2)
-        >>> input = Tensor(np.array([[[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
-        ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]],
-        ...                             [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]]]), mindspore.float32)
-        >>> output = ops.adaptive_max_pool2d(input, (None, 2))
+        >>> # When input tensor is 3-D:
+        >>> input = mindspore.ops.ones((2, 3, 4))
+        >>> input[0, 2, 1]=0
+        >>> print(input)
+        [[[1. 1. 1. 1.]
+          [1. 1. 1. 1.]
+          [1. 0. 1. 1.]]
+         [[1. 1. 1. 1.]
+          [1. 1. 1. 1.]
+          [1. 1. 1. 1.]]]
+        >>> # case 1: When output_size=3:
+        >>> output = mindspore.ops.adaptive_max_pool2d(input,3)
         >>> print(output)
-        [[[[2. 3.]
-           [5. 6.]
-           [8. 9.]]
-          [[2. 3.]
-           [5. 6.]
-           [8. 9.]]
-          [[2. 3.]
-           [5. 6.]
-           [8. 9.]]]]
-        >>> # case 2: output_size=2
-        >>> output = ops.adaptive_max_pool2d(input, 2)
+        >>> print("The output shape is:", output.shape)
+        [[[1. 1. 1.]
+          [1. 1. 1.]
+          [1. 1. 1.]]
+         [[1. 1. 1.]
+          [1. 1. 1.]
+          [1. 1. 1.]]]
+        The output shape is: (2, 3, 3)
+        >>> # case 2: When output_size=(4, 5):
+        >>> output = mindspore.ops.adaptive_max_pool2d(input,(4, 5))
         >>> print(output)
-        [[[[5. 6.]
-           [8. 9.]]
-          [[5. 6.]
-           [8. 9.]]
-          [[5. 6.]
-           [8. 9.]]]]
-        >>> # case 3: output_size=(1, 2)
-        >>> output = ops.adaptive_max_pool2d(input, (1, 2))
+        >>> print("The output shape is:", output.shape)
+        [[[[1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]]
+          [[1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]]]]
+        The output shape is: (1, 2, 4, 5)
+        >>> # case 3: When output_size=(None, 5):
+        >>> output = mindspore.ops.adaptive_max_pool2d(input, (None, 5))
         >>> print(output)
-        [[[[8. 9.]]
-          [[8. 9.]]
-          [[8. 9.]]]]
+        >>> print("The output shape is:", output.shape)
+        [[[[1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]]
+          [[1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]
+           [1. 1. 1. 1. 1.]]]]
+        The output shape is: (1, 2, 3, 5)
+        >>>
+        >>> # When input tensor is 4-D:
+        >>> input = mindspore.ops.ones((1, 2, 3, 4))
+        >>> input[0, 1, 1, 2]=0
+        >>> print(input)
+        [[[[1. 1. 1. 1.]
+           [1. 1. 1. 1.]
+           [1. 1. 1. 1.]]
+          [[1. 1. 1. 1.]
+           [1. 1. 0. 1.]
+           [1. 1. 1. 1.]]]]
+        >>> output = mindspore.ops.adaptive_max_pool2d(input, 4)
+        >>> print(output)
+        >>> print("The output shape is:", output.shape)
+        [[[[1. 1. 1. 1.]
+           [1. 1. 1. 1.]
+           [1. 1. 1. 1.]
+           [1. 1. 1. 1.]]
+          [[1. 1. 1. 1.]
+           [1. 1. 1. 1.]
+           [1. 1. 1. 1.]
+           [1. 1. 1. 1.]]]]
+        The output shape is: (1, 2, 4, 4)
     """
     output_size_ = None
     _check_adaptive_max_pool2d(return_indices)
@@ -6693,42 +6791,56 @@ def _check_adaptive_avg_pool1d_output_size(output_size):
 
 def adaptive_avg_pool1d(input, output_size):
     r"""
-    Applies a 1D adaptive average pooling over an input Tensor which can be regarded as a composition of 1D input
-    planes.
+    1-D adaptive average pool.
 
-    Typically, the input is of shape :math:`(N, C, L_{in})`, adaptive_avg_pool1d outputs regional average
-    in the :math:`L_{in}`-dimension. The output is of shape :math:`(N, C, L_{out})`, where :math:`L_{out}`
-    is defined by `output_size`.
+    The input tensor is of shape :math:`(N, C, L_{in})` .
+    The shape of returned tensor is :math:`(N, C, L_{out})`, where :math:`L_{out}` is defined by `output_size` .
 
     Note:
         :math:`L_{in}` must be divisible by `output_size`.
 
     Args:
-        input (Tensor): Tensor of shape :math:`(N, C, L_{in})`, with float16 or float32 data type.
-        output_size (int): the target output size :math:`L_{out}`.
+        input (Tensor): The 3-D input tensor.
+        output_size (int): The last dimension of the returned tensor :math:`L_{out}`.
 
     Returns:
-        Tensor of shape :math:`(N, C, L_{out})`, has the same type as `input`.
+        Tensor
 
     Raises:
-        TypeError: If `output_size` is not an int.
-        TypeError: If `input` is neither float16 nor float32.
-        ValueError: If `output_size` is less than 1.
-        ValueError: If length of shape of `input` is not equal to 3.
         ValueError: If the last dimension of `input` is smaller than `output_size`.
-        ValueError: If the last dimension of `input` is not divisible by `output_size`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor(np.random.randint(0, 10, [1, 3, 6]), mindspore.float32)
-        >>> output = ops.adaptive_avg_pool1d(input, output_size=2)
-        >>> print(output.shape)
-        (1, 3, 2)
+        >>> input = mindspore.ops.ones((2, 3, 4))
+        >>> input[0, 2, 1]=0
+        >>> print(input)
+        [[[1. 1. 1. 1.]
+          [1. 1. 1. 1.]
+          [1. 0. 1. 1.]]
+         [[1. 1. 1. 1.]
+          [1. 1. 1. 1.]
+          [1. 1. 1. 1.]]]
+        >>> # When output_size is 1:
+        >>> output = mindspore.ops.adaptive_avg_pool1d(input, 1)
+        >>> print(output)
+        [[[1.  ]
+          [1.  ]
+          [0.75]]
+         [[1.  ]
+          [1.  ]
+          [1.  ]]]
+        >>> # When output_size is 2:
+        >>> output = mindspore.ops.adaptive_avg_pool1d(input, 2)
+        >>> print(output)
+        [[[1.  1. ]
+          [1.  1. ]
+          [0.5 1. ]]
+         [[1.  1. ]
+          [1.  1. ]
+          [1.  1. ]]]
     """
 
     def _check(x, output_size):
