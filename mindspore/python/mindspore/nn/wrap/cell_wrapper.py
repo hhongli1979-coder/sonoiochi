@@ -985,6 +985,7 @@ class MicroBatchInterleaved(Cell):
 
     Examples:
         >>> import mindspore.nn as nn
+        >>> from mindspore.parallel.nn import
         >>> # Define the network structure of LeNet5. Refer to
         >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
         >>> net = LeNet5()
