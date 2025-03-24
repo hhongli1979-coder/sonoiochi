@@ -20,7 +20,7 @@ mindspore.ops.SearchSorted
         - **sorter** (Tensor, 可选) -  如果提供，shape需要与 `sorted_sequence` 一致，类型必须为int64。 `sorter` 包含整数索引，这些索引将在最内层维度上按升序给 `sorted_sequence` 排序。默认值： ``None`` 。CPU和GPU只支持默认值。
 
     输出：
-        表示 `sorted_sequence` 最内层维度的索引的Tensor，如果插入 `values` Tensor中相应的值，则 `sorted_sequence` Tensor的顺序将被保留；如果out_int32为True，则返回的数据类型为int32，否则为int64，并且shape与values的shape相同。
+        表示 `sorted_sequence` 最内层维度的索引的Tensor，如果插入 `values` Tensor中相应的值，则 `sorted_sequence` Tensor的顺序将被保留。
 
     异常：
         - **ValueError** - 如果 `sorted_sequence` 的维度不是1，并且除 `sorted_sequence` 和 `values` 的最后一个维度之外的维度不同。
