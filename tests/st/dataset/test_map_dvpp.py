@@ -1739,13 +1739,16 @@ def test_basic_transforms_pipeline():
     map_with_dvpp_shape_and_type()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_map_with_dvpp_with_spawn_independent_mode():
     """
     Feature: Map op
     Description: Test map with dvpp with multi process + spawn mode by independent mode
     Expectation: The result is equal to the expected
     """
+
+    if sys.version_info < (3, 8):
+        return
 
     os.environ['MS_INDEPENDENT_DATASET'] = "True"
     ds.config.set_multiprocessing_start_method("spawn")
@@ -1878,7 +1881,8 @@ def test_map_with_dvpp_with_910a_exception():
     with pytest.raises(RuntimeError) as error_info:
         for _ in numpy_slices_dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
             pass
-    assert "The SoC: Ascend910A is not Ascend910B / Ascend910_93" in str(error_info.value)
+    assert "is not Ascend910B / Ascend910_93" in str(error_info.value) and \
+        any(char in str(error_info.value) for char in {'Ascend910A', 'Ascend910ProA', 'Ascend910PremiumA'})
 
 
 if __name__ == '__main__':

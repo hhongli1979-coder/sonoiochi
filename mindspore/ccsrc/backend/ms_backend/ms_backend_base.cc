@@ -433,6 +433,9 @@ bool IsNodeValid(const AnfNodePtr &node) {
   } else if (node->isa<CNode>() && common::AnfAlgo::IsTypeTransformOp(common::AnfAlgo::GetCNodeName(node))) {
     MS_LOG(INFO) << "Disable switch inline for backoff node:" << node->DebugString();
     return false;
+  } else if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPyExecute)) {
+    MS_LOG(INFO) << "Disable switch inline for fallback node:" << node->DebugString();
+    return false;
   } else if (common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimPartial)) {
     const auto &cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
@@ -553,6 +556,12 @@ bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
   if (std::any_of(graph->func_graphs_used_total().cbegin(), graph->func_graphs_used_total().cend(),
                   [](const auto &sub_graph) { return sub_graph->recursive(); })) {
     MS_LOG(INFO) << "Disable switch inline for recursive.";
+    return false;
+  }
+
+  auto runtime_num_threads = static_cast<size_t>(context->get_param<uint32_t>(MS_CTX_RUNTIME_NUM_THREADS));
+  if (runtime_num_threads <= 1) {
+    MS_LOG(INFO) << "Disable switch inline for single thread.";
     return false;
   }
 
