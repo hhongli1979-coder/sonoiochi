@@ -18,50 +18,50 @@
 #define MINDSPORE_MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_EXCEPTION_H_
 
 #define HANDLE_MS_EXCEPTION try {
-#define HANDLE_MS_EXCEPTION_END                             \
-  }                                                         \
-  catch (py::error_already_set & e) {                       \
-    e.restore();                                            \
-    return NULL;                                            \
-  }                                                         \
-  catch (const std::runtime_error &e) {                     \
-    if (dynamic_cast<const py::index_error *>(&e)) {        \
-      PyErr_SetString(PyExc_IndexError, e.what());          \
-    } else if (dynamic_cast<const py::value_error *>(&e)) { \
-      PyErr_SetString(PyExc_ValueError, e.what());          \
-    } else if (dynamic_cast<const py::type_error *>(&e)) {  \
-      PyErr_SetString(PyExc_TypeError, e.what());           \
-    } else {                                                \
-      PyErr_SetString(PyExc_RuntimeError, e.what());        \
-    }                                                       \
-    return NULL;                                            \
-  }                                                         \
-  catch (...) {                                             \
-    PyErr_SetString(PyExc_RuntimeError, "Unknown Error!");  \
-  }                                                         \
+#define HANDLE_MS_EXCEPTION_END                                    \
+  }                                                                \
+  catch (py::error_already_set & e) {                              \
+    e.restore();                                                   \
+    return NULL;                                                   \
+  }                                                                \
+  catch (const MsPyException &e) {                                 \
+    if (e.exception_type() == ExceptionType::IndexError) {         \
+      PyErr_SetString(PyExc_IndexError, e.error_info().c_str());   \
+    } else if (e.exception_type() == ExceptionType::ValueError) {  \
+      PyErr_SetString(PyExc_ValueError, e.error_info().c_str());   \
+    } else if (e.exception_type() == ExceptionType::TypeError) {   \
+      PyErr_SetString(PyExc_TypeError, e.error_info().c_str());    \
+    } else {                                                       \
+      PyErr_SetString(PyExc_RuntimeError, e.error_info().c_str()); \
+    }                                                              \
+    return NULL;                                                   \
+  }                                                                \
+  catch (...) {                                                    \
+    PyErr_SetString(PyExc_RuntimeError, "Unknown Error!");         \
+  }                                                                \
   return NULL;
 
-#define HANDLE_MS_EXCEPTION_RET_FAIL_END                    \
-  }                                                         \
-  catch (py::error_already_set & e) {                       \
-    e.restore();                                            \
-    return -1;                                              \
-  }                                                         \
-  catch (const std::runtime_error &e) {                     \
-    if (dynamic_cast<const py::index_error *>(&e)) {        \
-      PyErr_SetString(PyExc_IndexError, e.what());          \
-    } else if (dynamic_cast<const py::value_error *>(&e)) { \
-      PyErr_SetString(PyExc_ValueError, e.what());          \
-    } else if (dynamic_cast<const py::type_error *>(&e)) {  \
-      PyErr_SetString(PyExc_TypeError, e.what());           \
-    } else {                                                \
-      PyErr_SetString(PyExc_RuntimeError, e.what());        \
-    }                                                       \
-    return -1;                                              \
-  }                                                         \
-  catch (...) {                                             \
-    PyErr_SetString(PyExc_RuntimeError, "Unknown Error!");  \
-  }                                                         \
+#define HANDLE_MS_EXCEPTION_RET_FAIL_END                           \
+  }                                                                \
+  catch (py::error_already_set & e) {                              \
+    e.restore();                                                   \
+    return -1;                                                     \
+  }                                                                \
+  catch (const MsPyException &e) {                                 \
+    if (e.exception_type() == ExceptionType::IndexError) {         \
+      PyErr_SetString(PyExc_IndexError, e.error_info().c_str());   \
+    } else if (e.exception_type() == ExceptionType::ValueError) {  \
+      PyErr_SetString(PyExc_ValueError, e.error_info().c_str());   \
+    } else if (e.exception_type() == ExceptionType::TypeError) {   \
+      PyErr_SetString(PyExc_TypeError, e.error_info().c_str());    \
+    } else {                                                       \
+      PyErr_SetString(PyExc_RuntimeError, e.error_info().c_str()); \
+    }                                                              \
+    return -1;                                                     \
+  }                                                                \
+  catch (...) {                                                    \
+    PyErr_SetString(PyExc_RuntimeError, "Unknown Error!");         \
+  }                                                                \
   return -1;
 
 #endif  // MINDSPORE_MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_EXCEPTION_H_
