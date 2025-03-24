@@ -243,7 +243,7 @@ from mindspore.ops.function.math_func import polar
 # 94
 from mindspore.ops.function.math_func import tanh
 # 95
-from mindspore.ops.function.math_func import diff_ext as diff
+from mindspore.ops.functional_overload import diff as diff
 # 96
 
 # 97

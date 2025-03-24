@@ -321,7 +321,8 @@ from mindspore.ops.function.array_func import where as where_func
 from mindspore.ops.function.math_func import bincount, roll
 
 # 134 diff
-
+def deprecated_diff(input, n=1, dim=- 1, prepend=None, append=None):
+    return F.diff(input, n, dim, prepend, append)
 # 135 double
 
 # 136 lcm

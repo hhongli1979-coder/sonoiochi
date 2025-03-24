@@ -19,9 +19,3 @@ mindspore.mint.diff
 
     返回：
         - Tensor。计算得到的第n个正向差。
-
-    异常：
-        - **TypeError** - 如果 `input` 不是Tensor。
-        - **TypeError** - 如果 `n` 不是标量或标量Tensor。
-        - **TypeError** - 如果 `dim` 不是标量或标量Tensor。
-        - **TypeError** - 如果 `input` 的类型为complex64、complex128、float64、int16。

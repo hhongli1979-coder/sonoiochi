@@ -1,0 +1,7 @@
+diff:
+  - op_yaml: diff_op.yaml
+    py_method: deprecated_diff
+    Ascend: pyboost
+    CPU: pyboost
+    GPU: pyboost
+    interface: function, tensor
