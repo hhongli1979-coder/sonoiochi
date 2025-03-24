@@ -277,6 +277,9 @@ from mindspore.ops.function.nn_func import kl_div_ext as kl_div
 # 556
 from mindspore.ops.function.nn_func import logsigmoid_ext as logsigmoid
 
+# 745
+from mindspore.ops.auto_generate import cosine_embedding_loss
+
 from mindspore.ops.auto_generate import adaptive_avg_pool1d
 
 from mindspore.ops.functional import adaptive_avg_pool2d_ext as adaptive_avg_pool2d
@@ -1369,4 +1372,6 @@ __all__ = [
     'relu6',
     # 548
     'kl_div',
+    # 745
+    'cosine_embedding_loss',
 ]
