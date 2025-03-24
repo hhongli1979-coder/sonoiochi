@@ -1,0 +1,8 @@
+masked_scatter_:
+    description: |
+        masked_scatter_(mask, source) -> Tensor
+        
+        In-place version of :func:`mindspore.Tensor.masked_scatter`.
+
+        .. warning::
+            This is an experimental API that is subject to change or deletion.
