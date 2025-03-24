@@ -250,7 +250,7 @@ def test_tensor_auto_cast():
 
 def test_bool_tensor_and_float():
     context.set_context(mode=context.GRAPH_MODE)
-    t_bool = Tensor(np.ones([2, 1, 2, 2]).astype(np.bool), mstype.bool_)
+    t_bool = Tensor(np.ones([2, 1, 2, 2]).astype(np.bool_), mstype.bool_)
     t_int32 = Tensor(np.ones([2, 1, 2, 2]), mstype.int32)
     t_fp16 = Tensor(np.ones([2, 1, 2, 2]), mstype.float16)
     t_fp32 = Tensor(np.ones([2, 1, 2, 2]), mstype.float32)

@@ -43,7 +43,7 @@ def test_dynamic_reduceany_shape():
     """
     context.set_context(mode=context.PYNATIVE_MODE)
     test_dynamic = TestDynamicGrad(NetReduceAny())
-    x = Tensor(np.random.randn(3, 4, 5).astype(np.bool))
+    x = Tensor(np.random.randn(3, 4, 5).astype(np.bool_))
     test_dynamic.test_dynamic_grad_net(x)
 
 
@@ -57,5 +57,5 @@ def test_dynamic_reduceany_rank():
     """
     context.set_context(mode=context.PYNATIVE_MODE)
     test_dynamic = TestDynamicGrad(NetReduceAny())
-    x = Tensor(np.random.randn(3, 4, 5).astype(np.bool))
+    x = Tensor(np.random.randn(3, 4, 5).astype(np.bool_))
     test_dynamic.test_dynamic_grad_net(x, True)
