@@ -15,4 +15,4 @@ mindspore.ops.amax
         - **where** (Tensor[bool], 可选) - 指定计算最大值的范围，该tensor的shape须可被广播到 `input` 的shape上。必须指定initial值。默认 ``None`` ，表示计算全部元素。
 
     返回：
-        Tensor
+        Tensor。

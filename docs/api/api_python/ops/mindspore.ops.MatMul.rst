@@ -28,7 +28,7 @@ mindspore.ops.MatMul
         Tensor，输出Tensor的shape为 :math:`(N, M)` 。
 
     异常：
-        - **TypeError** - `transpose_a` 或 `transpose_b` 不是bool。
-        - **TypeError** - `a` 的dtype和 `b` 的dtype不一致。
-        - **ValueError** - 矩阵 `a` 的列不等于矩阵 `b` 的行。
+        - **TypeError** - `transpose_a` 或 `transpose_b` 不是bool类型。
+        - **TypeError** - `a` 的数据类型与 `b` 的数据类型不一致。
+        - **ValueError** - 矩阵 `a` 的列数不等于矩阵 `b` 的行数。
         - **ValueError** - `a` 或 `b` 的维度不等于2。

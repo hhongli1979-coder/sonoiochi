@@ -7,7 +7,7 @@ mindspore.ops.rotary_position_embedding
     请参阅论文 `Enhanced Transformer with Rotary Position Embedding <https://arxiv.org/pdf/2104.09864.pdf>`_ 。
 
     .. warning::
-        这是一个实验性API，后续可能修改或删除。
+        这是一个实验性API，后续可能会被修改或删除。
 
     参数：
         - **x** (Tensor) - 4维Tensor，数据类型float16、bfloat16、float32。
@@ -50,10 +50,10 @@ mindspore.ops.rotary_position_embedding
           - 同 `cos`
       
     .. note::
-        layout是BNSD，并且D是32bytes对齐、B * N > 8S 时，因为性能不好，不允许调用。
+        当layout为BNSD，并且D是32bytes对齐、B * N > 8S 时，由于性能不佳，不允许调用。
 
     返回：
-        Tensor，其shape和dtype和 `x` 保持一致。
+        Tensor，其shape和dtype与 `x` 保持一致。
 
     异常：
         - **TypeError** - `x` 不是Tensor。

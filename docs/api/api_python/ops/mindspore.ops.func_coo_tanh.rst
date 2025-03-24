@@ -17,5 +17,5 @@
         COOTensor，数据类型和shape与 `x` 相同。
 
     异常：
-        - **TypeError** - `x` 的数据类型既不是float16也不是float32。
-        - **TypeError** - `x` 不是COOTensor。
+        - **TypeError** - 当 `x` 的数据类型既不是float16也不是float32时。
+        - **TypeError** - 当 `x` 不是COOTensor时。

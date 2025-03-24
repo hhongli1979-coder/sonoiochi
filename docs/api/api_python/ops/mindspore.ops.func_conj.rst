@@ -16,5 +16,5 @@
         Tensor，数据类型与 `input` 相同。
 
     异常：
-        - **TypeError** -  如果 `input` 的数据类型不是数字类型。
+        - **TypeError** - 如果 `input` 的数据类型不是数字类型。
         - **TypeError** - 如果 `input` 不是Tensor。

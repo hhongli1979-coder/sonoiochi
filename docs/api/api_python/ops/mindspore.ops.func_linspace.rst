@@ -17,4 +17,4 @@ mindspore.ops.linspace
         - **steps** (Union[Tensor, int]) - 元素数量。
 
     返回：
-        Tensor
+        Tensor。
