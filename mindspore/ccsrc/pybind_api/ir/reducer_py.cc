@@ -27,7 +27,6 @@ namespace distributed {
 void RegReducer(const py::module *m) {
     py::class_<Reducer>(*m, "Reducer")
         .def(py::init<tensor::BaseTensorPtrList,
-                     std::vector<std::vector<int>>,
                      std::string, size_t, bool, bool, bool, bool>())
         .def("prepare_for_backward", &Reducer::prepare_for_backward)
         .def("prepare_for_forward", &Reducer::prepare_for_forward)

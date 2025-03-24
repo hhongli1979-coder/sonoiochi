@@ -18,5 +18,5 @@ from .distributed_data_parallel import DistributedDataParallel
 from .flatten_grad_buffer import Bucket, FlattenGradBuffer
 
 __all__ = [
-    'DistributedDataParallel',
+    'DistributedDataParallel', 'DistributedDataParallelPy'
 ]

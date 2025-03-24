@@ -20,7 +20,6 @@ public:
     // 构造函数
     Reducer(
         tensor::BaseTensorPtrList parameters,
-        std::vector<std::vector<int>> bucket_indices,
         std::string process_group,
         size_t bucket_cap_mb_,
         bool grad_reduce_in_fp32,
@@ -77,6 +76,7 @@ private:
     //std::vector<std::unique_ptr<BackwardHook>> hooks_;
 
     tensor::BaseTensorPtrList rebuilt_params_;
+    tensor::BaseTensorPtr gradient_scaling_factor;
     std::string process_group_;
     std::int64_t world_size_;
     size_t buckets_pending;

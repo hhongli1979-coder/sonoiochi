@@ -142,9 +142,7 @@ class DistributedDataParallel(nn.Cell):
                 self.gradient_scaling_factor = 1.0 / data_parallel_world_size
 
         if self.reducer_mode == "CppReducer":
-            bucket_indices = [[x for x in range(len(bucketed_params))]]
             self.reducer = Reducer(bucketed_params, 
-                                bucket_indices,
                                 self.process_group if self.process_group else get_data_parallel_group(),
                                 bucket_cap_mb,
                                 self.grad_reduce_in_fp32,
