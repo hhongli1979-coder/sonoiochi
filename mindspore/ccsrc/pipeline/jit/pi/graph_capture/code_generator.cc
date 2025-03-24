@@ -205,6 +205,16 @@ static void SetNamedInstrIndex(const std::unique_ptr<Instr> &i, std::unordered_m
     arg = SizeToInt(co_names->size());
     co_names->insert({i->name(), arg});
   }
+#if IS_PYTHON_3_11_PLUS
+  if (i->op() == LOAD_GLOBAL) {
+    arg = arg << 1;
+  }
+#endif
+#if IS_PYTHON_3_12_PLUS
+  if (i->op() == LOAD_ATTR) {
+    arg = arg << 1;
+  }
+#endif
   i->set_arg(arg);
 }
 
@@ -339,7 +349,6 @@ py::object CodeGenerator::Transform(const Code &ccode) {
   py::object co_freevars = ConvertVector(ccode.co_freevars);
   py::object co_cellvars = ConvertVector(ccode.co_cellvars);
   py::str co_name(AttachCodeID(ccode.co_name));
-#if !IS_PYTHON_3_11_PLUS
   PyCodeObject *new_code = PyCode_New(ccode.co_argcount,        // co_argcount
                                       ccode.co_kwonlyargcount,  // co_kwonlyargcount
                                       ccode.co_nlocals,         // co_nlocals
@@ -353,15 +362,18 @@ py::object CodeGenerator::Transform(const Code &ccode) {
                                       co_cellvars.ptr(),        // co_cellvars
                                       ccode.co_filename.ptr(),  // co_filename
                                       co_name.ptr(),            // co_name
-                                      ccode.co_firstlineno,     // co_firstlineno
-                                      co_lnotab.ptr());         // co_lnotab
-
+#if IS_PYTHON_3_11_PLUS
+                                      ccode.co_qualname.ptr(),         // co_qualname
+                                      ccode.co_firstlineno,            // co_firstlineno
+                                      co_lnotab.ptr(),                 // co_lnotab
+                                      ccode.co_exceptiontable.ptr());  // co_exceptiontable
+#else
+                                      ccode.co_firstlineno,  // co_firstlineno
+                                      co_lnotab.ptr());      // co_lnotab
+#endif
   if (new_code != nullptr) {
     return py::reinterpret_steal<py::object>(reinterpret_cast<PyObject *>(new_code));
   }
-#else
-  MS_LOG(ERROR) << "not implement in python3.11";
-#endif
   throw py::error_already_set();
 }
 
@@ -515,7 +527,10 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::RotStack(int stack) {
   std::vector<std::unique_ptr<Instr>> res;
   if (stack == 0) {
     return res;
-#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 10)
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 11)
+  } else {
+    res.push_back(std::make_unique<Instr>(SWAP, stack + 1));
+#elif (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 10)
   } else {
     res.push_back(std::make_unique<Instr>(ROT_N, stack + 1));
 #elif PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 10 && PY_MINOR_VERSION >= 7
@@ -775,7 +790,9 @@ std::vector<std::unique_ptr<Instr>> MakeFunc(const py::object &code, const std::
     instrs.emplace_back(std::make_unique<Instr>(BUILD_TUPLE, closures));
   }
   instrs.emplace_back(std::make_unique<Instr>(LOAD_CONST, 0, code));
+#if !IS_PYTHON_3_11_PLUS
   instrs.emplace_back(std::make_unique<Instr>(LOAD_CONST, 0, py::str(name)));
+#endif
   instrs.emplace_back(std::make_unique<Instr>(MAKE_FUNCTION, make_oparg));
   return instrs;
 }
@@ -814,6 +831,10 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
   code_gen.SetFreeVariableNames(GetClosureNames(co_));
   code_gen.SetCodeName(MakeCompiledName(py::str(co_->co_name)));
   code_gen.SetFileName(py::cast<py::object>(co_->co_filename));
+#if IS_PYTHON_3_11_PLUS
+  code_gen.SetQualName(py::cast<py::object>(co_->co_qualname));
+  code_gen.SetExceptionTable(py::cast<py::object>(co_->co_exceptiontable));
+#endif
 
   code_gen.EraseUnusedInstr();
   py::object code = CodeGenerator::Transform(code_gen.GetCode());
@@ -834,8 +855,10 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
 
 void CodeBreakGenerator::CallCapturedCode(CodeGenerator *code_gen) {
   if (captured_.operations.empty()) {
+    MS_LOG(DEBUG) << "No captured operations, no need to generate code";
     return;
   }
+  MS_LOG(DEBUG) << "Do codegen for calling graph";
   GraphParameterBuilder param_info;
   BuildGraphParameters(code_gen->GetLocalsMap(), &param_info);
   int flag = (param_info.vargs_ ? CO_VARARGS : 0) | (param_info.kwargs_ ? CO_VARKEYWORDS : 0);
@@ -843,12 +866,19 @@ void CodeBreakGenerator::CallCapturedCode(CodeGenerator *code_gen) {
 
   PyCodeWrapper co(co_);
   int closures = co.CellVarsSize() + co.FreeVarsSize();
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(PUSH_NULL, 0);
+#endif
   code_gen->AddInstrs(MakeFunc(code, "<pijit.compile>", closures));
   code_gen->AddInstrs(std::move(param_info.load_));
   if (flag) {
     code_gen->NewInstr(CALL_FUNCTION_EX, static_cast<bool>(flag & CO_VARKEYWORDS));
   } else {
+#if IS_PYTHON_3_11_PLUS
+    code_gen->NewInstr(CALL, param_info.args_.size());
+#else
     code_gen->NewInstr(CALL_FUNCTION, param_info.args_.size());
+#endif
   }
   extra_local_ = code_gen->AllocLocal(nullptr);
   code_gen->NewInstr(STORE_FAST, extra_local_);
@@ -857,6 +887,7 @@ void CodeBreakGenerator::CallCapturedCode(CodeGenerator *code_gen) {
 
 void CodeBreakGenerator::FixInterpretOuput(CodeGenerator *code_gen) {
   if (!captured_.outputs.empty()) {
+    MS_LOG(DEBUG) << "Do codegen for graph outputs";
     MS_EXCEPTION_IF_CHECK_FAIL(extra_local_ != -1, "can't find graph output");
     if (captured_.outputs.size() > 1) {
       // fill interpret local map
@@ -877,6 +908,7 @@ void CodeBreakGenerator::FixInterpretOuput(CodeGenerator *code_gen) {
 
 void CodeBreakGenerator::HandleOutputOpt(CodeGenerator *cg) {
   if (replaced_nodes_.empty() && outputs_optimize_.operations.empty()) {
+    MS_LOG(DEBUG) << "No outputs_optimize nodes, no need to do codegen";
     return;
   }
   cg->ClearAlive();
@@ -903,6 +935,7 @@ void CodeBreakGenerator::HandleOutputOpt(CodeGenerator *cg) {
   };
   handle_replaced(true);
   std::swap(interpret_.operations, outputs_optimize_.operations);
+  MS_LOG(DEBUG) << "Do codegen for outputs_optimize";
   cg->Build();
   std::swap(interpret_.operations, outputs_optimize_.operations);
   handle_replaced(false);
@@ -991,6 +1024,10 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
     GetClosureNames(co_),
     MakeBrkName(PyUnicode_AsUTF8(co_->co_name), untracked_bci),
     py::reinterpret_borrow<py::object>(co_->co_filename),
+#if IS_PYTHON_3_11_PLUS
+    py::reinterpret_borrow<py::object>(co_->co_qualname),
+    py::reinterpret_borrow<py::object>(co_->co_exceptiontable),
+#endif
   };
   CodeGenerator::EraseUnusedInstr(&ccode.co_code);
   py::object code = CodeGenerator::Transform(ccode);
@@ -1009,12 +1046,14 @@ void CodeBreakGenerator::ReconstructStack(CodeGenerator *code_gen, int untracked
     RestoreStack(code_gen);
     return;
   }
-  if (instr->op() != CALL_FUNCTION && instr->op() != CALL_FUNCTION_KW) {
+  if (instr->op() != CALL_FUNCTION && instr->op() != CALL_FUNCTION_KW && instr->op() != CALL) {
     RestoreStack(code_gen);
     code_gen->AddInstrs(CodeGenerator::CopyInstr(cfg_->instr_pool(), break_bci_, untracked_bci));
     return;
   }
-
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(PUSH_NULL, 0);
+#endif
   // (chaiyouheng): replace function call, mark function to compile ...
   RestoreStack(code_gen);
   code_gen->NewInstr(instr->op(), instr->arg(), instr->line());
@@ -1037,21 +1076,35 @@ void CodeBreakGenerator::BreakAtIf(CodeGenerator *code_gen) const {
 
   // fall-branch
   code = MakeUntrackedCode(break_bci_ + 1, stack_effect);
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(PUSH_NULL, 0);
+#endif
   code_gen->AddInstrs(MakeFunc(code, "<pijit.resume>", closures));
   code_gen->AddInstrs(CodeGenerator::RotStack(stack_count + stack_effect));
   RestoreLocals(code_gen, true);
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(CALL, interpret_.outputs.size() + stack_effect);
+#else
   code_gen->NewInstr(CALL_FUNCTION, interpret_.outputs.size() + stack_effect);
+#endif
   code_gen->NewInstr(RETURN_VALUE);
 
   // jump-branch
   stack_effect = (op == JUMP_IF_TRUE_OR_POP || op == JUMP_IF_FALSE_OR_POP) ? 0 : -1;
   code = MakeUntrackedCode(list[break_bci_]->extra_jump()->bci(), stack_effect);
   auto jump_branch = MakeFunc(code, "<pijit.resume>", closures);
+#if IS_PYTHON_3_11_PLUS
+  jump_branch.insert(jump_branch.begin(), std::make_unique<Instr>(PUSH_NULL, 0));
+#endif
   if_instr->set_extra_jump(jump_branch.begin()->get());
   code_gen->AddInstrs(std::move(jump_branch));
   code_gen->AddInstrs(CodeGenerator::RotStack(stack_count + stack_effect));
   RestoreLocals(code_gen, true);
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(CALL, interpret_.outputs.size() + stack_effect);
+#else
   code_gen->NewInstr(CALL_FUNCTION, interpret_.outputs.size() + stack_effect);
+#endif
   code_gen->NewInstr(RETURN_VALUE);
 }
 
@@ -1082,12 +1135,19 @@ void CodeBreakGenerator::BreakAtBlock(CodeGenerator *code_gen, int untracked_bci
   py::object code = MakeUntrackedCode(untracked_bci, untracked_stack_effect);
   PyCodeWrapper co(co_);
   int closures = co.CellVarsSize() + co.FreeVarsSize();
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(PUSH_NULL, 0);
+#endif
   code_gen->AddInstrs(MakeFunc(code, "<pijit.resume>", closures));
 
   for (auto i : alive_locals_) {
     code_gen->NewInstr(LOAD_FAST, i);
   }
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(CALL, interpret_.outputs.size() + untracked_stack_effect);
+#else
   code_gen->NewInstr(CALL_FUNCTION, interpret_.outputs.size() + untracked_stack_effect);
+#endif
   code_gen->NewInstr(RETURN_VALUE);
 }
 
@@ -1172,6 +1232,10 @@ py::object PackNestedFuncCodes(const std::vector<Graph *> &call_stack, int top_a
       GetClosureNames(co.ptr()),   // freevars
       std::string() + co.Name() + "_at_" + std::to_string(break_bci + 1),
       py::reinterpret_borrow<py::object>(co.ptr()->co_filename),
+#if IS_PYTHON_3_11_PLUS
+      py::reinterpret_borrow<py::object>(co.ptr()->co_qualname),
+      py::reinterpret_borrow<py::object>(co.ptr()->co_exceptiontable),
+#endif
     };
     code = CodeGenerator::Transform(ccode);
 
@@ -1195,6 +1259,8 @@ py::object PackNestedFuncCodes(const std::vector<Graph *> &call_stack, int top_a
   return code;
 }
 }  // namespace
+
+bool CodeBreakGenerator::NeedHandleBreakAtCall() const { return is_break_at_call_ && !call_stack_.empty(); }
 
 // Codegen for subgraph break optimization.
 void CodeBreakGenerator::BreakAtCall(CodeGenerator *cg) const {
@@ -1245,8 +1311,8 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
   if (break_bci_ == -1) {
     return;
   }
-
-  if (is_break_at_call_ && !call_stack_.empty()) {
+  MS_LOG(DEBUG) << "Do codegen for untracked code";
+  if (NeedHandleBreakAtCall()) {
     BreakAtCall(code_gen);
     return;
   }
@@ -1269,7 +1335,10 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
     return;
   }
   if (start_op == JUMP_IF_FALSE_OR_POP || start_op == JUMP_IF_TRUE_OR_POP || start_op == POP_JUMP_IF_FALSE ||
-      start_op == POP_JUMP_IF_TRUE) {
+      start_op == POP_JUMP_IF_TRUE || start_op == POP_JUMP_BACKWARD_IF_FALSE || start_op == POP_JUMP_BACKWARD_IF_NONE ||
+      start_op == POP_JUMP_BACKWARD_IF_NOT_NONE || start_op == POP_JUMP_BACKWARD_IF_TRUE ||
+      start_op == POP_JUMP_FORWARD_IF_FALSE || start_op == POP_JUMP_FORWARD_IF_NONE ||
+      start_op == POP_JUMP_FORWARD_IF_NOT_NONE || start_op == POP_JUMP_FORWARD_IF_TRUE) {
     BreakAtIf(code_gen);
     return;
   }
@@ -1283,12 +1352,18 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
   py::object code = MakeUntrackedCode(untracked_bci, untracked_stack_effect);
   PyCodeWrapper co(co_);
   int closures = co.CellVarsSize() + co.FreeVarsSize();
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(PUSH_NULL, 0);
+#endif
   code_gen->AddInstrs(MakeFunc(code, "<pijit.resume>", closures));
 
   ReconstructStack(code_gen, untracked_bci, untracked_stack_effect);
   RestoreLocals(code_gen, true);
-
+#if IS_PYTHON_3_11_PLUS
+  code_gen->NewInstr(CALL, interpret_.outputs.size() + untracked_stack_effect);
+#else
   code_gen->NewInstr(CALL_FUNCTION, interpret_.outputs.size() + untracked_stack_effect);
+#endif
   code_gen->NewInstr(RETURN_VALUE);
 }
 
@@ -1297,7 +1372,8 @@ py::object CodeBreakGenerator::MakeDispatchCode() {
 
   CodeGenerator code_gen(&interpret_);
 
-  if (no_graph_) {
+  if (no_graph_ && !NeedHandleBreakAtCall()) {
+    MS_LOG(DEBUG) << "No graph captured";
     interpret_.outputs.resize(interpret_.outputs.size() - side_effect_handler_->GetRequiredNodes().size());
     int stack_count = interpret_.outputs.size() - alive_locals_.size();
     int output_index = 0;
@@ -1422,6 +1498,10 @@ void CodeBreakGenerator::ExtendCodeInfo(CodeGenerator *cg, bool merge_kw_only) c
   cg->SetCellVariableNames(py::cast<std::vector<std::string>>(cellvars));
   cg->SetFreeVariableNames(py::cast<std::vector<std::string>>(freevars));
   cg->SetFileName(py::reinterpret_borrow<py::object>(co_->co_filename));
+#if IS_PYTHON_3_11_PLUS
+  cg->SetQualName(py::reinterpret_borrow<py::object>(co_->co_qualname));
+  cg->SetExceptionTable(py::reinterpret_borrow<py::object>(co_->co_exceptiontable));
+#endif
 }
 
 void CodeBreakGenerator::Init(const GraphAnalyzer &analyzer, Graph *graph) {
@@ -1582,7 +1662,10 @@ static int FindLoopEnd(int start, const CFG *cfg) {
 
   const auto &instrs = cfg->instr_pool();
   int loop_exit = loop_begin->begin_ci();
-  int target = loop_begin->GetJumpBB() ? loop_begin->GetJumpBB()->begin_ci() : loop_exit;
+  int target = loop_exit;
+  for (const auto &i : loop_begin->succ_bbs()) {
+    target = std::max(target, i->begin_ci());
+  }
   // find loop last exit
   for (; loop_exit != target; ++loop_exit) {
     Instr *jump = instrs[loop_exit]->extra_jump();
@@ -1672,7 +1755,7 @@ static int FindTryBlockEnd(int start, const CFG *cfg) {
   MS_EXCEPTION_IF_NULL(tar);
 
   size_t res = (size_t)tar->bci();
-  if (tar->op() == DUP_TOP) {
+  if (tar->op() == DUP_TOP || tar->op() == COPY) {
     // try block without finally
     MS_EXCEPTION_IF_CHECK_FAIL(res + 2 < list.size(), "can't find try block");
     while (res < list.size() && list[res]->op() != RERAISE) {
@@ -1920,6 +2003,10 @@ py::object LoopBodyReCaptureCodeGenerator::MakeLoopBodyCode(int loopBodyStartBci
     GetClosureNames(),
     makeLoopBodyFuncName(loopBodyStartBci, loopBodyEndBci),
     py::reinterpret_borrow<py::object>(co_->co_filename),
+#if IS_PYTHON_3_11_PLUS
+    py::reinterpret_borrow<py::object>(co_->co_qualname),
+    py::reinterpret_borrow<py::object>(co_->co_exceptiontable),
+#endif
   };
   py::object code = CodeGenerator::Transform(ccode);
   auto parent = GetJitCompileResults(co_);
@@ -1950,8 +2037,8 @@ bool LoopBodyReCaptureCodeGenerator::Prepare() {
     MS_LOG(WARNING) << "Failed to find loop head, skip...";
     return false;
   }
-  auto &loopControlInstr = loopHeadBB->instrs().back();
-  is_for_loop_ = loopControlInstr.op() == FOR_ITER;
+  Instr *loopControlInstr = graph_->GetCFG()->GetBlockTail(loopHeadBB);
+  is_for_loop_ = loopControlInstr->op() == FOR_ITER;
   std::vector<Block *> loopBodySortedBBs;
   for (auto bb : loopHeadBB->loop_body_bbs()) {
     if (!bb->is_loop_head() && bb->is_loop_body()) {
@@ -2067,6 +2154,10 @@ py::object LoopBodyReCaptureCodeGenerator::Build() {
     GetClosureNames(),
     makeFuncName(loopBodyStartBci_, loopBodyEndBci_),
     py::reinterpret_borrow<py::object>(co_->co_filename),
+#if IS_PYTHON_3_11_PLUS
+    py::reinterpret_borrow<py::object>(co_->co_qualname),
+    py::reinterpret_borrow<py::object>(co_->co_exceptiontable),
+#endif
   };
   py::object result = CodeGenerator::Transform(ccode);
   return result;

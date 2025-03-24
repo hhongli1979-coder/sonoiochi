@@ -483,6 +483,17 @@ std::pair<ValueNode *, ValueNode *> GraphAnalyzer::MutateDictNode(ValueNode *nod
   ValueNode *dict_method = GetBuiltinMethodNode(&interpret.operations, "dict");  // always interpret
   // use 'dict(zip(dict.keys(obj), dict.value(obj)))' to restore dict
   // consider use expression 'dict(dict.items(obj))'
+
+#if IS_PYTHON_3_11_PLUS
+  auto bc_keys = graph_->NewCallNode(CALL, 1, {dict_keys_method, node});
+  bc_keys->set_abstract_wrapper(keys_wrapper);
+  bc_keys->SetVobj(AObject::Convert(keys_wrapper));
+  auto bc_values = graph_->NewCallNode(CALL, 1, {dict_values_method, node});
+  bc_values->set_abstract_wrapper(values_wrapper);
+  bc_values->SetVobj(AObject::Convert(values_wrapper));
+  auto call_zip = graph_->NewCallNode(CALL, 2, {zip_method, bc_keys, bc_values});
+  auto make_dict = graph_->NewCallNode(CALL, 1, {dict_method, call_zip});
+#else
   auto bc_keys = graph_->NewCallNode(CALL_FUNCTION, 1, {dict_keys_method, node});
   bc_keys->set_abstract_wrapper(keys_wrapper);
   bc_keys->SetVobj(AObject::Convert(keys_wrapper));
@@ -491,6 +502,7 @@ std::pair<ValueNode *, ValueNode *> GraphAnalyzer::MutateDictNode(ValueNode *nod
   bc_values->SetVobj(AObject::Convert(values_wrapper));
   auto call_zip = graph_->NewCallNode(CALL_FUNCTION, 2, {zip_method, bc_keys, bc_values});
   auto make_dict = graph_->NewCallNode(CALL_FUNCTION, 1, {dict_method, call_zip});
+#endif
   make_dict->set_abstract_wrapper(std::make_shared<AbstractWrapper>(abstract));
   make_dict->SetVobj(node->GetVobj());
 
@@ -745,6 +757,15 @@ CallNode *FindBreakAtCall(const Graph *graph) {
 
 // Check if the graph is break at calling subgraph.
 inline bool IsBreakAtCall(Graph *graph) { return FindBreakAtCall(graph) != nullptr; }
+
+bool IsEnableSubGraphBreakOptimize(const Graph *graph) {
+#if IS_PYTHON_3_11_PLUS
+  return false;
+#else
+  return graph->Config().GetBoolConfig(GraphJitConfig::kSubgraphBreakOpt) &&
+         common::GetCompileConfig("PIJIT_SUBGRAPH_BREAK_OPTIMIZE") != "0";
+#endif
+}
 }  // namespace
 
 void GraphAnalyzer::UseDefAnalyze() {
@@ -766,7 +787,7 @@ void GraphAnalyzer::UseDefAnalyze() {
   // SubGraph break optimization.
   if (IsBreakAtCall(graph_)) {
     graph_break_info_.is_break_at_call = true;
-    if (graph_->Config().GetBoolConfig(GraphJitConfig::kSubgraphBreakOpt)) {
+    if (IsEnableSubGraphBreakOptimize(graph_)) {
       CallNode *call_node = FindBreakAtCall(graph_);
       AnalyzeSubGraphBreakRecursive(call_node);
     }
@@ -797,6 +818,21 @@ bool CanCapturePartialGraph(const Graph *graph) {
   }
   if (PyCodeWrapper(graph->GetCodeObj()).CellVarsSize() > 0) {
     MS_LOG(INFO) << "Has cellvar, can not capture graph: " << GetNameAndLocation(graph);
+    return false;
+  }
+  static const std::unordered_set<int> unsupported_break_op = {
+    JUMP_IF_FALSE_OR_POP, JUMP_IF_TRUE_OR_POP,   POP_JUMP_IF_FALSE, POP_JUMP_IF_TRUE, YIELD_VALUE,
+    YIELD_FROM,           GET_YIELD_FROM_ITER,   SETUP_WITH,        SETUP_FINALLY,    WITH_CLEANUP_START,
+    WITH_CLEANUP_FINISH,  END_FINALLY,           SETUP_EXCEPT,      POP_EXCEPT,       RERAISE,
+    RAISE_VARARGS,        JUMP_IF_NOT_EXC_MATCH, BEGIN_FINALLY,     POP_FINALLY,      CALL_FINALLY,
+    JUMP_ABSOLUTE,        JUMP_FORWARD};
+  int break_bci = graph->GetStopTraceBci();
+  const auto &instr_pool = graph->GetCFG()->instr_pool();
+  MS_EXCEPTION_IF_CHECK_FAIL(break_bci >= 0 && break_bci < SizeToInt(instr_pool.size()), "Illegal break bci");
+  const Instr *break_point = instr_pool[break_bci].get();
+  if (unsupported_break_op.find(break_point->op()) != unsupported_break_op.end()) {
+    MS_LOG(INFO) << "Is unsupported break op: " << break_point->ToString()
+                 << " , can not capture graph: " << GetNameAndLocation(graph);
     return false;
   }
   return true;
@@ -900,6 +936,8 @@ void GraphAnalyzer::AnalyzeSubGraphBreakRecursive(CallNode *root) {
     auto &captured = info_.captured_;
     captured.outputs.insert(captured.outputs.end(), total_outputs.begin(), total_outputs.end());
     captured.operations.insert(captured.operations.end(), total_outputs.begin(), total_outputs.end());
+  } else {
+    MS_LOG(DEBUG) << "No subgraph captured";
   }
 }
 
@@ -934,16 +972,15 @@ bool CheckNewBreakBci(const Graph *graph, const ValueNode *new_break_point) {
   return true;
 }
 
-ValueNode *MutateFreeVarNode(ValueNode *node, GraphAnalyzer::CapturedInfo *info) {
-  MS_LOG(DEBUG) << "Handle freevar node: " << node->ToString();
-  auto &outputs_opt = info->outputs_optimize_;
-  ADD_NODE(outputs_opt.operations, node);
+ValueNode *MutateFreeVarNode(ValueNode *node, std::vector<ValueNode *> *output_optimize) {
+  MS_LOG(DEBUG) << "Reconstruct freevar node: " << node->ToString();
+  output_optimize->push_back(node);
   MS_EXCEPTION_IF_CHECK_FAIL(node->getInputs().size() == 1, "inputs.size() should be 1");
   ValueNode *binary_subscr = node->getInputs()[0];
-  ADD_NODE(outputs_opt.operations, binary_subscr);
+  output_optimize->push_back(binary_subscr);
   MS_EXCEPTION_IF_CHECK_FAIL(binary_subscr->getInputs().size() == 2, "inputs.size() should be 2");
   ValueNode *load_attr = binary_subscr->getInputs()[0];
-  ADD_NODE(outputs_opt.operations, load_attr);
+  output_optimize->push_back(load_attr);
   MS_EXCEPTION_IF_CHECK_FAIL(node->getInputs().size() == 1, "inputs.size() should be 1");
   return load_attr->getInputs()[0];
 }
@@ -954,29 +991,37 @@ bool GraphAnalyzer::AnalyzeSubGraphAliveNodes(const std::vector<ValueNode *> &al
   auto fg_builder = graph->func_graph_builder();
   MS_EXCEPTION_IF_NULL(fg_builder);
   fg_builder->ClearOutputNodes();
+  std::vector<ValueNode *> output_optimize;
 
   std::list<ValueNode *> nodes(alive_nodes.begin(), alive_nodes.end());
   while (!nodes.empty()) {
     auto node = nodes.front();
     nodes.pop_front();
     if (NeedSkipAddGraphOutput(node)) {
+      MS_LOG(DEBUG) << "No need to add subgraph output: " << node->ToString();
       continue;
     }
     if (std::find(graph_outputs->begin(), graph_outputs->end(), node) != graph_outputs->end()) {
       continue;
     }
     if (node->GetOpcode() == LOAD_ATTR && node->GetName() == "cell_contents") {  // LOAD_DEREF
-      nodes.push_back(MutateFreeVarNode(node, &info_));
+      nodes.push_back(MutateFreeVarNode(node, &output_optimize));
       continue;
     }
     if (fg_builder->AddOutput(node->abstract_wrapper(), true)) {
-      MS_LOG(INFO) << "Add subgraph output success: " << node->ToString();
+      MS_LOG(DEBUG) << "Add subgraph output success: " << node->ToString();
       graph_outputs->push_back(node);
+      continue;
+    }
+    if (!IsValidOutput(node) && node->GetOpcode() == LOAD_ATTR) {
+      MS_LOG(DEBUG) << "Reconstruct subgraph output: " << node->ToString();
+      output_optimize.push_back(node);
+      nodes.insert(nodes.end(), node->getInputs().begin(), node->getInputs().end());
       continue;
     }
     MS_LOG(INFO) << "Add subgraph output failed: " << node->ToString();
     if (!CheckNewBreakBci(graph, node)) {
-      graph->StopTraceAt(0, StopTraceReason::kStopTraceUDAnalyzeError);
+      graph->StopTraceAt(graph->GetStopTraceBci(), StopTraceReason::kStopTraceUDAnalyzeError);
       fg_builder->ClearOutputNodes();
       graph_outputs->clear();
       return true;
@@ -986,6 +1031,8 @@ bool GraphAnalyzer::AnalyzeSubGraphAliveNodes(const std::vector<ValueNode *> &al
     graph->StopTraceAt(node->bci(), StopTraceReason::kStopTraceUDReset);
     return false;
   }
+  std::for_each(output_optimize.begin(), output_optimize.end(),
+                [this](ValueNode *node) { ADD_NODE(info_.outputs_optimize_.operations, node); });
   return true;
 }
 
