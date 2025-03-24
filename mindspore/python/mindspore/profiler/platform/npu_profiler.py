@@ -30,6 +30,7 @@ from mindspore.profiler.common.constant import (
     ProfilerActivity,
     AnalysisMode,
     ExportType,
+    JitLevel
 )
 from mindspore._c_expression import _framework_profiler_enable_mi, _framework_profiler_disable_mi
 from mindspore.profiler.common.profiler_context import ProfilerContext
@@ -132,6 +133,11 @@ class NpuProfiler(BaseProfiler):
 
         self._prof_info.save(self._prof_ctx.ascend_ms_dir, self._prof_ctx.rank_id)
 
+    def step(self, step_id) -> None:
+        """Step profiling."""
+        self._logger.info("NpuProfiler step.")
+        if self._profiler and self._prof_ctx.jit_level != JitLevel.GRAPH_LEVEL:
+            self._profiler.step(step_id)
     def analyse(self, **kwargs) -> None:
         """Analyse the profiling data."""
         self._logger.info("NpuProfiler analyse.")

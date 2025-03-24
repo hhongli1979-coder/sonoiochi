@@ -529,6 +529,7 @@ class Profiler:
             return
         if self._step_rec_fn:
             self._step_rec_fn.stop()
+        ProfilerInterface.step(self.step_num)
         prev_action = self.current_action
         self.step_num += 1
         self.current_action = self.schedule(self.step_num)
