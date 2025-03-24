@@ -13,6 +13,12 @@
 # limitations under the License.
 # ============================================================================
 """
+This module defines the `PyboostKernelInfoAdapterGenerator` class, which is used to generate
+files (`kernel_info_adapter.h`, `internal_kernel_info_adapter.h`, `internal_kernel_info_adapter.cc`)
+that contains declarations and definitions for class 'InternalKernelInfoAdapter'.
+
+The class uses templates and operation prototypes to create class declarations based on the
+operation's primitive and arguments. The generated file is saved to the specified path.
 """
 
 import os
@@ -29,8 +35,13 @@ from .pyboost_op_cpp_code_generator import InternalOpCppCodeGenerator
 from .op_template_parser import OpTemplateParser
 
 class PyboostKernelInfoAdapterGenerator(BaseGenerator):
+    """
+    A class to generate `kernel_info_adapter.h`, `internal_kernel_info_adapter.h` and `internal_kernel_info_adapter.cc`
+    which contains class declarations and definitions for internal op in Pyboost.
+    """
 
     def __init__(self):
+        """Initializes the PyboostKernelInfoAdapterGenerator with the necessary templates."""
         self.KERNEL_INFO_ADAPTER_TEMPLATE = template.PYBOOST_KERNEL_INFO_ADAPTER_TEMPLATE
         self.KERNEL_INFO_ADAPTER_H_TEMPLATE = template.PYBOOST_KERNEL_INFO_ADAPTER_H_TEMPLATE
         self.INTERNAL_KERNEL_INFO_ADAPTER_TEMPLATE = template.PYBOOST_INTERNAL_KERNEL_INFO_ADAPTER_TEMPLATE
@@ -44,6 +55,17 @@ class PyboostKernelInfoAdapterGenerator(BaseGenerator):
         self.header_generator = PyboostInternalFunctionsHeaderGenerator()
 
     def generate(self, work_path, op_protos):
+        """
+        Generates the class declarations and definitions for internal op in Pyboost (`kernel_info_adapter.h`,
+        `internal_kernel_info_adapter.h`, `internal_kernel_info_adapter.cc`).
+
+        Args:
+            work_path (str): The directory where the generated file will be saved.
+            op_protos (list): A list of operation prototypes to parse.
+
+        Returns:
+            None: The method writes the generated files to the specified directory.
+        """
         kernel_info_adapter_list = []
         internal_kernel_info_adapter_list = []
         kernel_info_adapter_cpp_list = []

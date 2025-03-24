@@ -1,4 +1,4 @@
-# Copyright 2024 Huawei Technologies Co., Ltd
+# Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,6 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """
+This module defines the `PyboostInternalFunctionsCppGenerator` class, which is used to generate the source file
+(`functions.cc`) that contains function definitions for internal op in Pyboost.
+
+The class uses templates and operation prototypes to create function definitions based on the
+operation's primitive and arguments. The generated file is saved to the specified path.
 """
 
 import os
@@ -28,13 +33,27 @@ from .pyboost_op_cpp_code_generator import InternalOpCppCodeGenerator
 from .op_template_parser import OpTemplateParser
 
 class PyboostInternalFunctionsCppGenerator(BaseGenerator):
+    """
+    A class to generate the `functions.cc` source file, which contains internal op function definitions.
+    """
 
     def __init__(self):
+        """Initializes the PyboostInternalFunctionsCppGenerator with the necessary templates."""
         self.PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE = template.PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE
         self.PYBOOST_INTERNAL_FUNCTION_TEMPLATE = template.PYBOOST_INTERNAL_FUNCTION_TEMPLATE
         self.header_generator = PyboostInternalFunctionsHeaderGenerator()
 
     def generate(self, work_path, op_protos):
+        """
+        Generates the Pyboost internal function source file (`functions.cc`).
+
+        Args:
+            work_path (str): The directory where the generated file will be saved.
+            op_protos (list): A list of operation prototypes to parse and convert into function definitions.
+
+        Returns:
+            None: The method writes the generated source file to the specified directory.
+        """
         func_list = []
         for op_proto in op_protos:
             operator_name = op_proto.op_name

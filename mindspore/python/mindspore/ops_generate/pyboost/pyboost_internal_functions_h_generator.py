@@ -13,6 +13,11 @@
 # limitations under the License.
 # ============================================================================
 """
+This module defines the `PyboostInternalFunctionsHeaderGenerator` class, which is used to generate the header file
+(`functions.h`) that contains function declarations for internal op in Pyboost.
+
+The class uses templates and operation prototypes to create function declarations based on the
+operation's primitive and arguments. The generated file is saved to the specified path.
 """
 
 import os
@@ -29,7 +34,7 @@ from .pyboost_op_cpp_code_generator import InternalOpCppCodeGenerator
 
 class PyboostInternalFunctionsHeaderGenerator(BaseGenerator):
     """
-    A class to generate the `internal_functions.h` header file, which contains internal op function declarations.
+    A class to generate the `functions.h` header file, which contains internal op function declarations.
     """
 
     def __init__(self):
@@ -42,11 +47,11 @@ class PyboostInternalFunctionsHeaderGenerator(BaseGenerator):
 
     def generate(self, work_path, op_protos):
         """
-        Generates the Pyboost function header file (`pyboost_functions.h`).
+        Generates the Pyboost internal function header file (`functions.h`).
 
         Args:
             work_path (str): The directory where the generated file will be saved.
-            op_protos (list): A list of operation prototypes to parse and convert into Pyboost function declarations.
+            op_protos (list): A list of operation prototypes to parse and convert into function declarations.
 
         Returns:
             None: The method writes the generated header file to the specified directory.
