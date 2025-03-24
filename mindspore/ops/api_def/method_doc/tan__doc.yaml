@@ -1,0 +1,8 @@
+tan_:
+  description: |
+    tan_() -> Tensor
+
+    In-place version of :func:`mindspore.Tensor.tan`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.

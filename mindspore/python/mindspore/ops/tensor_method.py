@@ -1461,6 +1461,10 @@ def tensor_tan(input):
     return F.tan(input)
 
 
+def tensor_inplace_tan(input):
+    raise RuntimeError(f"tan_ only support Ascend")
+
+
 def tensor_dot(input, other):
     return dot(input, other)
 

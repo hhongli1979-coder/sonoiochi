@@ -2359,6 +2359,23 @@ REG_BPROP_BUILDER("Tan").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+bool CloneInplaceInputFuncForInplaceTan(const PynativeCallback &cb) { return true; }
+
+REG_BPROP_BUILDER("InplaceTan").CloneInplaceInput(CloneInplaceInputFuncForInplaceTan).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto result = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+
+  auto cal_part1 = ib->PowTensorScalar(result, ib->Value<int64_t>(2));
+  auto cal_part2 = ib->Emit("AddScalar", {cal_part1, ib->Value<int64_t>(1), ib->Value<int64_t>(1)});
+  auto cal_part2_dtype = ib->GetDtypeId(cal_part2);
+  if (cal_part2_dtype == kNumberTypeComplex64 || cal_part2_dtype == kNumberTypeComplex128) {
+    cal_part2 = ib->Conj(cal_part2);
+  }
+  auto input_grad = ib->Mul(dout, cal_part2);
+  return {ib->Cast(input_grad, ib->GetDtype(input))};
+});
+
 REG_BPROP_BUILDER("BesselI1e").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
