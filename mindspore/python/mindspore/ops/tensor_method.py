@@ -1839,6 +1839,11 @@ def deprecated_tensor_index_add(input, indices, y, axis, use_lock=True, check_in
     return F.index_add(input, indices, y, axis, use_lock, check_index_bound)
 
 
+# 974
+def tensor_as_strided(input, size, stride, storage_offset=None):
+    raise NotImplementedError("as_strided not support GPU.")
+
+
 # 1028
 def tensor_var(input, dim=None, *, correction=1, keepdim=False):
     return var_ext(input, dim, correction=correction, keepdim=keepdim)

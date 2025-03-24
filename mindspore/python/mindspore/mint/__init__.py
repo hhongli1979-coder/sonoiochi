@@ -493,6 +493,9 @@ from mindspore.ops.function.math_func import isnan_ext as isnan
 # 916
 from mindspore.ops.auto_generate import index_add_ext as index_add
 
+# 974
+from mindspore.ops.auto_generate import as_strided
+
 # 985
 from mindspore.ops.auto_generate import take_along_dim
 
@@ -2129,6 +2132,9 @@ __all__ = [
 
     # 916
     'index_add',
+
+    # 974
+    'as_strided',
 
     # 985
     'take_along_dim',
