@@ -44,21 +44,18 @@ tensor::BaseTensorPtr PrependAppendonDim(const BaseTensorPtr &input, const BaseT
   return cat(cat_tensor, dim)
 }
 }  // namespace
-tensor::BaseTensorPtr DiffCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input,
-                                    const Int64ImmPtr &n, const Int64ImmPtr &dim, const BaseTensorPtr &prepend,
+tensor::BaseTensorPtr DiffCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &inputImm,
+                                    const Int64ImmPtr &nImm, const Int64ImmPtr &dimImm, const BaseTensorPtr &prepend,
                                     const BaseTensorPtr &append) {
-  if(dim == nullptr){
-    dim = std::make_shared<mindspore::Int64Imm>(-1);
-  }
-  if(n == nullptr){
-    n = std::make_shared<mindspore::Int64Imm>(1);
-  }
+  auto dim = dimImm == nullptr ? std::make_shared<mindspore::Int64Imm>(-1) : dimImm;
+  auto n = nImm == nullptr ? std::make_shared<mindspore::Int64Imm>(1) : nImm;
+  auto input = nullptr;
   if(prepend != nullptr || append != nullptr){
     input = PrependAppendonDim(input, prepend, append, dim);
   }
-  const auto &input_shape = input->shape();
-  const auto out_len = input_shape[dim] - 1;
-  const auto is_bool = PyBoostUtils::IsBool(input);
+  auto &input_shape = input->shape();
+  auto out_len = input_shape[dim] - 1;
+  auto is_bool = PyBoostUtils::IsBool(input);
   auto final_out = input;
   for(int i = 0; i < n->value(); ++i){
     if(is_bool){
