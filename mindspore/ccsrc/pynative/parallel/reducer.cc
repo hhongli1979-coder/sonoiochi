@@ -64,11 +64,15 @@ void Reducer::register_backward_hooks() {
             auto& bucket = buckets_[bucket_idx];
             auto& param = parameters_[variable_idx];
 
-            // grad->data_sync();
+
             MS_LOG(WARNING) << "In the autograd hook: received grad " << grad->ToString() << std::endl
                             << " for leaf node " << param->ToString() << std::endl
-                            << " with its bucket_view shape" << bucket.bucket_views[inner_idx]->shape();// << std::endl
-                            //<< " with grad val " << grad->ToStringRepr();
+                            << " with its bucket_view shape" << bucket.bucket_views[inner_idx]->shape();
+            if (common::GetEnv("GLOG_v") == "2") {
+                grad->data_sync();
+                MS_LOG(WARNING) << "grad val " << grad->ToStringRepr();
+            }
+
             //auto res = kernel::pyboost::inplace_copy(bucket.bucket_views[inner_idx], grad);
             auto alpha = std::make_shared<Int64Imm>(1)->cast<ScalarPtr>();
 
@@ -254,13 +258,13 @@ void Reducer::initialize_buckets(tensor::BaseTensorPtrList& parameters) {
         // 根据 bucket_cap_mb_ 创建新bucket
         if (current_bucket_size * itemsize >= current_bucket_size_limit) {
             current_bucket.bucket_size = current_bucket_size;
+            current_bucket.gradients = std::make_shared<tensor::Tensor>(tensor::Tensor(bucket_dtype, current_bucket_size));
+            buckets_.push_back(std::move(current_bucket));
+            bucket_indices.push_back(std::move(bucket_indice)); // note
             MS_LOG(WARNING) << "bucketing " << current_bucket.parameters.size()
                             << " params with total number of elements "<< current_bucket_size
                             << " and bucket size limit " << current_bucket_size_limit
                             << " and total buckets size" << buckets_.size();
-            current_bucket.gradients = std::make_shared<tensor::Tensor>(tensor::Tensor(bucket_dtype, current_bucket_size));
-            buckets_.push_back(std::move(current_bucket));
-            bucket_indices.push_back(std::move(bucket_indice)); // note
 
             bucket_indice.clear();
             current_bucket = Bucket();

@@ -15,6 +15,7 @@
 
 """distributed init"""
 from .distributed_data_parallel import DistributedDataParallel
+from .distributed import DistributedDataParallelPy
 from .flatten_grad_buffer import Bucket, FlattenGradBuffer
 
 __all__ = [

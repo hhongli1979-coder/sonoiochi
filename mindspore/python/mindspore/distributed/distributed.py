@@ -29,6 +29,7 @@ from mindspore.common.initializer import Zero
 from mindspore.communication.comm_func import all_reduce
 from mindspore.communication.management import get_group_size
 from mindspore.parallel._utils import _is_in_data_parallel_mode
+import logging
 
 
 class BufferType(Enum):
@@ -64,16 +65,18 @@ class DistributedDataParallelPy(nn.Cell):
             process_group: str = GlobalComm.WORLD_COMM_GROUP,
             find_unused_parameters=False
         ):
-        super(DistributedDataParallel, self).__init__(auto_prefix=False)
+        super(DistributedDataParallelPy, self).__init__(auto_prefix=False)
         self.module = module
         self.bucket_size = bucket_size * 1024 * 1024
         self.average_in_collective = average_in_collective
         self.enable_mem_align = enable_mem_align
         self.process_group = process_group
-        self.world_size = get_group_size(process_group) if _is_in_data_parallel_mode() else 1
+        self.world_size = get_group_size(process_group) #if _is_in_data_parallel_mode() else 1
 
         self.find_unused_parameters = find_unused_parameters
         self.has_rebuilt_bucket = False
+        #print("init ddp: ", flush=True)
+        #logging.warning(f"init ddp {self.world_size}")
 
         if self.world_size > 1:
             self.param_to_buffer = {}
@@ -87,6 +90,9 @@ class DistributedDataParallelPy(nn.Cell):
                     params.append(param)
 
             self.buffers = self.allocate_buffers_for_parameters(params, process_group=self.process_group)
+            #for buffer in self.buffers:
+            #    print("init buffer: ", buffer, flush=True)
+            #    logging.warning(f"init buffer: {buffer}")
             self.register_hook_for_params()
 
     def should_rebuild_buckets(self):
@@ -137,8 +143,11 @@ class DistributedDataParallelPy(nn.Cell):
             has_rebuild_buckets = False
             for buffer in self.buffers:
                 has_rebuild_buckets = has_rebuild_buckets | buffer.rebuild_buckets()
+                #print("rebuilt buffer: ", buffer, flush=True)
+                #logging.warning(f"rebuilt buffer: {buffer}")
             if has_rebuild_buckets:
-                print("Reducer buckets have been rebuilt in this iteration.")
+                #print("Reducer buckets have been rebuilt in this iteration.")
+                #logging.warning("Reducer buckets have been rebuilt in this iteration.")
                 self.has_rebuilt_bucket = True
 
         output = self.module.construct(*inputs, **inputs_dict)
@@ -174,6 +183,8 @@ class DistributedDataParallelPy(nn.Cell):
             if not param.grad_accumulated:
                 param.main_grad.add_(grad)
             buffer.register_grad_ready(param)
+            #print("in the hook, got:", param.name, grad, flush=True)
+            #logging.warning(f"in the hook, got:{param.name} and grad {grad}")
             if self.should_rebuild_buckets():
                 buffer.push_rebuilt_params(param)
             if param.grad is None:
@@ -574,6 +585,7 @@ class ParamAndGradBuffer:
             param.main_grad = self._get_buffer_slice(param.shape, data_start_index, BufferType.GRAD)
 
             param.grad = param.main_grad
+        
 
         return True
 

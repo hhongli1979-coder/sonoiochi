@@ -21,7 +21,7 @@ import mindspore.dataset as ds
 from mindspore import nn
 from mindspore.common.initializer import One, Normal
 from mindspore.communication import init, get_rank, get_group_size
-from mindspore.distributed import DistributedDataParallel
+from mindspore.distributed import DistributedDataParallel, DistributedDataParallelPy
 from mindspore import Tensor
 from mindspore.mint.optim import AdamW
 from mindspore.mint.distributed.distributed import init_process_group, get_rank
@@ -99,22 +99,23 @@ class Accumulator():
     
 def train_step_full_batch(net, data_set, grad_fn, optimizer, enable_ddp_flag):
     loss = []
-    if not enable_ddp_flag:
-        grad_reducer = nn.DistributedGradReducer(optimizer.parameters, mean=True, group=get_data_parallel_group())
+    # if not enable_ddp_flag:
+    #     grad_reducer = nn.DistributedGradReducer(optimizer.parameters, mean=True, group=get_data_parallel_group())
     for epoch in range(1):
         i = 0
         for image, label in data_set:
             start_time = time.time()
             (loss_value, _), grads = grad_fn(image, label)
             if not enable_ddp_flag:
-                grads = grad_reducer(grads)
+                net.final_grad_reduce()
+            #     grads = grad_reducer(grads)
             optimizer(grads)
             loss.append(loss_value.asnumpy())
             end_time = time.time()
             print("epoch: %s, step: %s, loss is %.15f, time is %.2f ms rank %s" % (epoch, i, loss_value, (end_time - start_time) * 1000, get_rank()))
             i += 1
-            if enable_ddp_flag:
-                net.zero_grad()
+            # if enable_ddp_flag:
+            net.zero_grad()
     return loss
 
 def train_step_dgr_accumulate(data_set, grad_fn, accumulator):
@@ -196,7 +197,13 @@ def test_full_batch_DDP_with_bucket_rebuilt():
     ms.set_seed(1)
     data_set = generate_fake_dataset(batch_size=32, num_samples=320)
     net = Network()
-
+    net = DistributedDataParallelPy(module=net,
+                                    bucket_size=25,
+                                    average_in_collective=True,
+                                    enable_mem_align=False,
+                                    process_group=GlobalComm.WORLD_COMM_GROUP,
+                                    find_unused_parameters=False)
+    print("DistributedDataParallelPy inited!", flush=True)
     def forward_fn(data, target):
         """forward propagation"""
         logits = net(data)
@@ -216,13 +223,15 @@ def test_full_batch_DDP_with_bucket_rebuilt():
     net = Network()
     net = DistributedDataParallel(module=net,
                                 bucket_cap_mb=None,
-                                average_in_collective=True,
+                                average_in_collective=False,
                                 static_graph=True,
                                 reducer_mode="CppReducer")
     optimizer = AdamW(net.trainable_params(), 1e-4)
     grad_fn = ms.value_and_grad(forward_fn, None, net.trainable_params(), has_aux=True)
     loss_fn = nn.CrossEntropyLoss()
     loss_ddp = train_step_full_batch(net,data_set, grad_fn, optimizer, enable_ddp_flag)
+
+    print("final loss:", loss_ddp, loss_dgr, flush=True)
 
     assert np.allclose(loss_ddp, loss_dgr, 1e-12, 1e-12)
        
@@ -305,4 +314,4 @@ def test_accumulate_batch_DDP_without_bucket_rebuilt():
     
 
 
-
+test_full_batch_DDP_with_bucket_rebuilt()
