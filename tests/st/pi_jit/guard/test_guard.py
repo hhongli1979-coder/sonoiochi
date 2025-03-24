@@ -159,7 +159,8 @@ def test_alias_define_5():
     assert_graph_compile_status(func, 0, 1, 2)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'platform_gpu', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
 def test_guard_for_argument_of_function_type_v1():
     """
     Feature: Test guard for argument of function type.
@@ -196,7 +197,8 @@ def test_guard_for_argument_of_function_type_v1():
     assert_graph_compile_status(func, 0, 2, 2)
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['cpu_linux', 'platform_gpu', 'cpu_windows', 'cpu_macos'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
 def test_guard_for_argument_of_function_type_v2():
     """
     Feature: Test guard for argument of function type.
