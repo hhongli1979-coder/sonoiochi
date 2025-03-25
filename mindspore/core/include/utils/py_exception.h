@@ -25,8 +25,8 @@ class MS_CORE_API MsPyException : public std::exception {
  public:
   MsPyException(ExceptionType exception_type, std::string error_info);
 
-  inline ExceptionType exception_type() const;
-  inline const std::string &error_info() const;
+  ExceptionType exception_type() const;
+  const std::string &error_info() const;
 
  private:
   ExceptionType exception_type_;
