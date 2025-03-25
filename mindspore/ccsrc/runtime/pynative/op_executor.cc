@@ -84,11 +84,11 @@ void OpExecutor::RegisterCallbackForMemoryPool() {
 }
 
 void OpExecutor::ChildAfterFork() {
-  MS_LOG(DEBUG) << "OpExecutor reinitialize after fork";
+  MS_LOG(INFO) << "OpExecutor reinitialize after fork";
   // Refresh the lazy callback in Tensor.
   tensor::Tensor::RegisterLazyCallback([]() { runtime::Pipeline::Get().WaitAll(); });
   RegisterCallbackForMemoryPool();
-  MS_LOG(DEBUG) << "OpExecutor reinitialize after fork done.";
+  MS_LOG(INFO) << "OpExecutor reinitialize after fork done.";
 }
 
 void OpExecutorWorkerJoin() { runtime::OpExecutor::GetInstance().WorkerJoin(); }

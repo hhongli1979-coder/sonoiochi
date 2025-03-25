@@ -407,10 +407,10 @@ void DeviceContextManager::ClearDeviceContexts() {
 }
 
 void DeviceContextManager::ChildAfterFork() {
-  MS_LOG(DEBUG) << "DeviceContextManager reinitialize after fork.";
-  MS_LOG(DEBUG) << "Clear device_contexts_.";
+  MS_LOG(INFO) << "DeviceContextManager reinitialize after fork.";
+  MS_LOG(INFO) << "Clear device_contexts_.";
   device_contexts_.clear();
-  MS_LOG(DEBUG) << "DeviceContextManager reinitialize after fork done.";
+  MS_LOG(INFO) << "DeviceContextManager reinitialize after fork done.";
 }
 
 void DeviceContextManager::BindDeviceCtx() const {

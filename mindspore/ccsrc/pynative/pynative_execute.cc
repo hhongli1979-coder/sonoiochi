@@ -286,34 +286,34 @@ py::object PyNativeExecutor::GetDynamicInput(const py::object &actual_input) con
 }
 
 void PyNativeExecutor::ParentBeforeFork() {
-  MS_LOG(DEBUG) << "PyNativeExecutor prepare before fork.";
+  MS_LOG(INFO) << "PyNativeExecutor prepare before fork.";
   runtime::Pipeline::Get().ParentBeforeFork();
-  MS_LOG(DEBUG) << "PyNativeExecutor prepare before fork done.";
+  MS_LOG(INFO) << "PyNativeExecutor prepare before fork done.";
 }
 
 void PyNativeExecutor::ChildAfterFork() {
-  MS_LOG(DEBUG) << "PyNativeExecutor reinitialize after fork.";
-  MS_LOG(DEBUG) << "Clear OpCompiler Cache.";
+  MS_LOG(INFO) << "PyNativeExecutor reinitialize after fork.";
+  MS_LOG(INFO) << "Clear OpCompiler Cache.";
   runtime::Pipeline::Get().ChildAfterFork();
   pynative::OpCompiler::GetInstance().ClearAllCache();
   if (forward_executor_ != nullptr) {
-    MS_LOG(DEBUG) << "Clear forward_executor_ resources.";
+    MS_LOG(INFO) << "Clear forward_executor_ resources.";
     forward_executor_->ClearRes();
     // Call ForwardExecutor::ReInit() to update device_target_
     forward_executor_->ReInit();
-    MS_LOG(DEBUG) << "Reinitialize forward_executor_.";
+    MS_LOG(INFO) << "Reinitialize forward_executor_.";
     forward_executor_->ChildAfterFork();
   }
   // Reset PyNativeExecutor resources
   if (grad_executor_ != nullptr) {
-    MS_LOG(DEBUG) << "Clear grad_executor_ resources.";
+    MS_LOG(INFO) << "Clear grad_executor_ resources.";
     grad_executor_->ClearRes();
-    MS_LOG(DEBUG) << "Reinitialize grad_executor_.";
+    MS_LOG(INFO) << "Reinitialize grad_executor_.";
     grad_executor_->ChildAfterFork();
   }
   runtime::OpRunner::ChildAfterFork();
   OpsAutoGradImplRegister();
-  MS_LOG(DEBUG) << "PyNativeExecutor reinitialize after fork done.";
+  MS_LOG(INFO) << "PyNativeExecutor reinitialize after fork done.";
 }
 
 void PyNativeExecutor::SetAsyncForGraph(bool flag) const {

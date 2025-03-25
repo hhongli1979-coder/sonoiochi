@@ -1077,9 +1077,9 @@ void ForwardExecutor::ClearRes() {
 }
 
 void ForwardExecutor::ChildAfterFork() {
-  MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork.";
+  MS_LOG(INFO) << "ForwardExecutor reinitialize after fork.";
   op_backend_ = std::make_unique<compile::OpBackend>();
-  MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork done.";
+  MS_LOG(INFO) << "ForwardExecutor reinitialize after fork done.";
 }
 }  // namespace pynative
 }  // namespace mindspore

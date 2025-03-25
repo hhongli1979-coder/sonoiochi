@@ -2433,9 +2433,9 @@ void GradExecutor::WaitBpropTask() const {
 }
 
 void GradExecutor::ChildAfterFork() {
-  MS_LOG(DEBUG) << "GradExecutor reinitialize after fork.";
+  MS_LOG(INFO) << "GradExecutor reinitialize after fork.";
   runtime::PyBoostOpExecute::GetInstance().ClearBackend();
-  MS_LOG(DEBUG) << "GradExecutor reinitialize after fork done.";
+  MS_LOG(INFO) << "GradExecutor reinitialize after fork done.";
 }
 }  // namespace pynative
 }  // namespace mindspore
