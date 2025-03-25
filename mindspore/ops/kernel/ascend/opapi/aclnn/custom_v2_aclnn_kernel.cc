@@ -109,7 +109,7 @@ bool CustomV2AclnnKernelMod::CallGetWorkSpaceSize(const std::vector<KernelTensor
 
   std::string file_path;
   std::string func_type;
-  const auto &exec_info = GetValue<std::string>(primitive_->GetAttr("func_name"));
+  const auto &exec_info = GetValue<std::string>(primitive_->GetAttr("custom_callback_func"));
   if (auto pos = exec_info.find(":"); pos != std::string::npos) {
     auto path = exec_info.substr(0, pos);
     auto real_path = FileUtils::GetRealPath(path.c_str());

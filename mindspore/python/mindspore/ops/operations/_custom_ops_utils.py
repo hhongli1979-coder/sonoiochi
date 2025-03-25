@@ -21,7 +21,32 @@ import subprocess
 import sysconfig
 import time
 import stat
+import json
 from mindspore import log as logger
+from mindspore.ops import CustomRegOp
+from mindspore._c_expression import MSContext
+
+OP_INFO_KEY_INPUT = "input"
+OP_INFO_KEY_OUTPUT = "output"
+OP_INFO_KEY_LIST = "list"
+OP_INFO_KEY_ATTR = "attr"
+OP_INFO_KEY_DTYPE = "dtype"
+OP_INFO_KEY_FORMAT = "format"
+
+REG_INFO_KEY_INPUTS = "inputs"
+REG_INFO_KEY_OUTPUTS = "outputs"
+REG_INFO_KEY_ATTRS = "attrs"
+REG_INFO_KEY_ATTR = "attr"
+REG_INFO_KEY_NAME = "name"
+REG_INFO_KEY_PARAM_TYPE = "paramType"
+REG_INFO_KEY_VALUE = "value"
+REG_INFO_KEY_TYPE = "type"
+
+CUSTOM_TYPE_TENSOR = "tensor"
+CUSTOM_TYPE_INT = "int"
+CUSTOM_TYPE_BOOL = "bool"
+CUSTOM_TYPE_FLOAT = "float"
+CUSTOM_TYPE_STRING = "string"
 
 
 class VersionManager:
@@ -245,3 +270,262 @@ class ExtensionBuilder:
         build_dir = self._get_build_directory(module_name)
         self._compile(module_name, src, extra_cflags, extra_ldflags, extra_include_paths, build_dir)
         return os.path.join(build_dir, f"{module_name}.so")
+
+
+class CustomCodeGenerator:
+    """A class to generate custom C++ code based on input and output types."""
+
+    def __init__(self):
+        """Initialize the CustomCodeGenerator with the header content."""
+        self.header = """
+#include <vector>
+#include "acl/acl_base.h"
+                        
+typedef struct aclOpExecutor aclOpExecutor;
+typedef struct aclTensor aclTensor;
+typedef struct aclScalar aclScalar;
+typedef struct aclIntArray aclIntArray;
+typedef struct aclFloatArray aclFloatArray;
+typedef struct aclBoolArray aclBoolArray;
+typedef struct aclTensorList aclTensorList;
+typedef struct aclScalarList aclScalarList;
+                                """.strip()
+
+    def generate_code(self, func_name, reg_info):
+        """Generate C++ code based on the provided function name, input types, and output types.
+
+        Args:
+            func_name (str): The name of the function to generate.
+            inputs_type (str): A comma-separated string of input types.
+            outputs_type (str): A comma-separated string of output types.
+
+        Returns:
+            str: The generated C++ code.
+        """
+
+        inputs = reg_info.get(REG_INFO_KEY_INPUTS, [])
+        outputs = reg_info.get(REG_INFO_KEY_OUTPUTS, [])
+        attrs = reg_info.get(REG_INFO_KEY_ATTR, [])
+
+        inputs_types = [CUSTOM_TYPE_TENSOR] * len(inputs) + [attr.get(REG_INFO_KEY_TYPE) for attr in attrs]
+        outputs_types = [CUSTOM_TYPE_TENSOR] * len(outputs)
+
+        inputs_code = []
+        for i, typ in enumerate(inputs_types):
+            if typ == "tensor":
+                inputs_code.append(f"  aclTensor *input{i} = static_cast<aclTensor *>(inputs[{i}])")
+            elif typ == "int":
+                inputs_code.append(f"  int64_t *input{i} = static_cast<int64_t *>(inputs[{i}])")
+            elif typ == "float":
+                inputs_code.append(f"  float *input{i} = static_cast<float *>(inputs[{i}])")
+            elif typ == "bool":
+                inputs_code.append(f"  bool *input{i} = static_cast<bool *>(inputs[{i}])")
+            elif typ == "string":
+                inputs_code.append(f"  const char *input{i} = static_cast<const char *>(inputs[{i}])")
+            else:
+                raise RuntimeError("Unsupported input type: {}".format(typ))
+
+        outputs_code = []
+        for i, typ in enumerate(outputs_types):
+            if typ == "tensor":
+                outputs_code.append(f"  aclTensor *output{i} = static_cast<aclTensor *>(outputs[{i}])")
+            else:
+                raise RuntimeError("Unsupported output type: {}".format(typ))
+
+        func_params = []
+        for i in range(len(inputs_types)):
+            if inputs_types[i] in ["tensor", "string"]:
+                func_params.append(f"input{i}")
+            elif inputs_types[i] in ["int", "float", "bool"]:
+                func_params.append(f"*input{i}")
+            else:
+                raise RuntimeError("Unsupported input type: {}".format(inputs_types[i]))
+
+        for i in range(len(outputs_types)):
+            if outputs_types[i] in ["tensor"]:
+                func_params.append(f"output{i}")
+            else:
+                raise RuntimeError("Unsupported output type: {}".format(outputs_types[i]))
+
+        func_params.append("workspace_size")
+        func_params.append("executor")
+
+        input_declarations = ', '.join([self.get_type_declaration(t) for t in inputs_types])
+        output_declarations = ', '.join([self.get_type_declaration(t) for t in outputs_types])
+
+        code = """
+{header}
+        
+extern "C" int {func_name}GetWorkSpaceSize(void *func_ptr, std::vector<void *> inputs, std::vector<void *> outputs,
+                           uint64_t *workspace_size, aclOpExecutor **executor) {{
+  using FuncType = int (*)({input_declarations}, {output_declarations}, uint64_t *, aclOpExecutor **);
+  auto func = reinterpret_cast<FuncType>(func_ptr);
+{inputs_code}
+{outputs_code}
+  return func({func_params});
+}}""".format(
+            header=self.header, func_name=func_name, input_declarations=input_declarations,
+            output_declarations=output_declarations, inputs_code=";\n".join(inputs_code) + ";",
+            outputs_code=";\n".join(outputs_code) + ";", func_params=", ".join(func_params))
+        return code
+
+    def get_type_declaration(self, typ):
+        """Get the C++ type declaration based on the type.
+
+       Args:
+           typ (str): The type for which to get the declaration.
+
+       Returns:
+           str: The C++ type declaration.
+       """
+        type_map = {
+            "tensor": "aclTensor *",
+            "int": "int64_t",
+            "float": "float",
+            "bool": "bool",
+            "string": "const char *"
+        }
+        try:
+            return type_map[typ]
+        except KeyError:
+            raise RuntimeError(f"Unsupported type: {typ}") from None
+
+
+class CustomRegInfoGenerator:
+    def __init__(self, op_name):
+        self.op_name = op_name
+        self.target_json_path = ""
+        self.op_info = ""
+        self.soc_version = MSContext.get_instance().get_ascend_soc_version()
+        self.op_info_json = "aic-" + self.soc_version + "-ops-info.json"
+        self.env_ascend_opp_path = os.getenv("ASCEND_OPP_PATH")
+        self.env_ascend_custom_opp_path = os.getenv("ASCEND_CUSTOM_OPP_PATH")
+        self.op_info_json_path = os.path.join("op_impl/ai_core/tbe/config", self.soc_version, self.op_info_json)
+        self.op_info_paths = []
+
+    def parse_load_priority(self, config_file_path):
+        load_priority = ''
+        with open(config_file_path, 'r', encoding='utf-8') as file:
+            for line in file:
+                line = line.strip()
+                if line.startswith('load_priority'):
+                    key, value = line.split('=', 1)
+                    key = key.strip()
+                    value = value.strip()
+                    if key.lower() == 'load_priority':
+                        load_priority = value
+                        break
+        priorities = [item.strip() for item in load_priority.split(',') if item.strip()]
+        return priorities
+
+    def get_op_info_from_file(self, op_info_path):
+        self.op_info_paths.append(op_info_path)
+        if not os.path.exists(op_info_path):
+            logger.debug("There is no custom config path: {}".format(op_info_path))
+            return False
+        with open(op_info_path, 'r', encoding='utf-8') as file:
+            op_json_data = json.load(file)
+        if self.op_name in op_json_data:
+            self.target_json_path = op_info_path
+            self.op_info = op_json_data[self.op_name]
+            self.target_json_path = op_info_path
+            return True
+        return False
+
+    def get_op_json(self):
+        if self.env_ascend_custom_opp_path is not None:
+            custom_opp_paths = self.env_ascend_custom_opp_path.split(":")
+            for custom_opp_path in custom_opp_paths:
+                op_info_path = os.path.join(custom_opp_path, self.op_info_json_path)
+                if self.get_op_info_from_file(op_info_path):
+                    return
+
+        opp_vendors_path = os.path.join(self.env_ascend_opp_path, "vendors")
+        opp_vendors_config_path = os.path.join(opp_vendors_path, "config.ini")
+        if os.path.exists(opp_vendors_config_path):
+            priorities = self.parse_load_priority(opp_vendors_config_path)
+            for priority in priorities:
+                op_info_path = os.path.join(opp_vendors_path, priority.strip(), self.op_info_json_path)
+                if self.get_op_info_from_file(op_info_path):
+                    return
+        opp_info_path = os.path.join(self.env_ascend_opp_path, "built-in", self.op_info_json_path)
+        if self.get_op_info_from_file(opp_info_path):
+            return
+
+        paths = ",".join(str(item) for item in self.op_info_paths)
+        raise RuntimeError("Can not find op [{}] in json file [{}]".format(self.op_name, paths))
+
+    def generate_reg_info(self):
+        self.get_op_json()
+
+        inputs = []
+        outputs = []
+
+        for key in sorted(self.op_info.keys()):
+            if key.startswith(OP_INFO_KEY_INPUT):
+                inputs.append(self.op_info[key])
+            elif key.startswith(OP_INFO_KEY_OUTPUT):
+                outputs.append(self.op_info[key])
+
+        attrs = []
+        if OP_INFO_KEY_ATTR in self.op_info and OP_INFO_KEY_LIST in self.op_info[OP_INFO_KEY_ATTR]:
+            attr_list = self.op_info[OP_INFO_KEY_ATTR][OP_INFO_KEY_LIST]
+            for attr in attr_list.split(","):
+                attr_key = f"attr_{attr}"
+                if attr_key in self.op_info:
+                    attr_info = self.op_info[attr_key]
+                    attr_info[REG_INFO_KEY_NAME] = attr
+                    attrs.append(attr_info)
+                else:
+                    raise KeyError(
+                        f"Attr key '{attr_key}' not found in op '{self.op_name}' from JSON file '{self.target_json_path}'")
+
+        reg_info = {
+            REG_INFO_KEY_INPUTS: inputs,
+            REG_INFO_KEY_OUTPUTS: outputs,
+            REG_INFO_KEY_ATTRS: attrs
+        }
+
+        return reg_info
+
+    def get_dtype_format(self, dtype, format):
+        return (dtype, format)
+
+    def generate_custom_reg_op(self):
+        reg_info = self.generate_reg_info()
+        custom_reg_op = CustomRegOp(self.op_name)
+        inputs_types = []
+        inputs_formats = []
+        outputs_types = []
+        outputs_formats = []
+        for i, input_data in enumerate(reg_info[REG_INFO_KEY_INPUTS]):
+            inputs_types.append(input_data.get(OP_INFO_KEY_DTYPE, "").split(","))
+            inputs_formats.append(input_data.get(OP_INFO_KEY_FORMAT, "").split(","))
+            custom_reg_op.input(i, input_data[REG_INFO_KEY_NAME], input_data[REG_INFO_KEY_PARAM_TYPE])
+
+        for i, output_data in enumerate(reg_info[REG_INFO_KEY_OUTPUTS]):
+            outputs_types.append(output_data.get(OP_INFO_KEY_DTYPE, "").split(","))
+            outputs_formats.append(output_data.get(OP_INFO_KEY_FORMAT, "").split(","))
+            custom_reg_op.output(i, output_data[REG_INFO_KEY_NAME], output_data[REG_INFO_KEY_PARAM_TYPE])
+        for attr_data in reg_info[REG_INFO_KEY_ATTRS]:
+            custom_reg_op.attr(attr_data.get(REG_INFO_KEY_NAME, ""), attr_data.get(REG_INFO_KEY_PARAM_TYPE, ""),
+                               attr_data.get(REG_INFO_KEY_TYPE, ""),
+                               attr_data.get(REG_INFO_KEY_VALUE, ""))
+
+        for dtype_format_index in range(len(inputs_types[0])):
+            op_dtypes_formats = []
+            for input_index in range(len(inputs_types)):
+                dtype = inputs_types[input_index][dtype_format_index]
+                format = inputs_formats[input_index][
+                    dtype_format_index] if dtype_format_index < len(inputs_formats[input_index]) else "DefaultFormat"
+                dtype_format = self.get_dtype_format(dtype, format)
+                op_dtypes_formats.append(dtype_format)
+            for output_index in range(len(outputs_types)):
+                dtype = outputs_types[output_index][dtype_format_index]
+                format = outputs_formats[output_index][
+                    dtype_format_index] if dtype_format_index < len(outputs_formats[output_index]) else "DefaultFormat"
+                dtype_format = self.get_dtype_format(dtype, format)
+                op_dtypes_formats.append(dtype_format)
+            custom_reg_op.dtype_format(*op_dtypes_formats)
+
+        return custom_reg_op.target("Ascend").get_op_info()
