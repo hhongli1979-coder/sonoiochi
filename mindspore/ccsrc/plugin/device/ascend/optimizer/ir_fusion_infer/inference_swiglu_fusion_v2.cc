@@ -31,7 +31,7 @@ namespace opt {
 const char fusion_type[] = "swiglu_v2";
 
 CNodePtr InferenceSwiGLUFusionV2::CreateSwiGLUNodeV2(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                 const EquivPtr &equiv) const {
+                                                     const EquivPtr &equiv) const {
   MS_LOG(DEBUG) << "start create SwiGLU node v2";
   MS_ASSERT(func_graph != nullptr && node != nullptr && equiv != nullptr);
   std::string prim_name = "Swiglu";
@@ -132,7 +132,7 @@ const BaseRef InferenceSwiGLUFusionV2::DefinePattern() const {
 }
 
 const AnfNodePtr InferenceSwiGLUFusionV2::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                const EquivPtr &equiv) const {
+                                                  const EquivPtr &equiv) const {
   if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
     return nullptr;
   }
