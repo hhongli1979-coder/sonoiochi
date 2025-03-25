@@ -282,6 +282,7 @@ class GraphBuilder {
   bool DoMergeOp(const Instr &instr);
   bool DoFormatValue(const Instr &instr);
   bool DoImport(const Instr &instr);
+  bool DoSend(const Instr &instr);
   bool DoYieldValue(const Instr &instr);
   bool DoYieldFrom(const Instr &instr);
   bool DoGetYieldFromIter(const Instr &instr);
@@ -334,9 +335,8 @@ class GraphBuilder {
   bool Symbolic(ValueNode *node);
 
   BindArgumentsHelper<ValueNode *> PackInputsForFunc(const py::object &obj, int op_code,
-                                                     const std::vector<ValueNode *> &inputs,
-                                                     ValueNode *self_node = nullptr, bool eliminate_sens = false,
-                                                     PyObject *kw_names = nullptr);
+                                                     const std::vector<ValueNode *> &inputs, PyObject *kw_names,
+                                                     ValueNode *self_node = nullptr, bool eliminate_sens = false);
   GraphBuilderPtr get_prev_call_builder() const { return prev_call_builder_; }
 
  private:
