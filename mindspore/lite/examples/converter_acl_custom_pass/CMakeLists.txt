@@ -15,7 +15,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include/ops)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include/third_party)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include/third_party/eigen3)
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include/third_party/securec)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include/third_party/c_sec)
 
 file(GLOB_RECURSE CONVERTER_REGISTRY_SRC ${CMAKE_CURRENT_SOURCE_DIR}/*.cc)
 add_library(converter_extend_tutorial SHARED ${CONVERTER_REGISTRY_SRC})
