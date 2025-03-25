@@ -1,0 +1,3 @@
+bernoulli_:
+  description: |
+    Inner function, used for Tensor.bernoulli_
