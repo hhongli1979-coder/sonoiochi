@@ -122,8 +122,8 @@ TensorDataPtr MakeTensorSubData(const BaseTensorPtr &owner, size_t offset, const
 
 // TensorChunk holds info for a chunk.
 struct TensorChunk {
-  size_t size{0};                      // chunk size in the number of elements.
-  size_t bytes{0};                     // chunk size in bytes.
+  size_t size{0};                                // chunk size in the number of elements.
+  size_t bytes{0};                               // chunk size in bytes.
   std::vector<BaseTensorPtr> tensors;  // tensors belong to this chunk.
 };
 
@@ -188,7 +188,8 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   return *this;
 }
 
-Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data) : BaseTensor(data_type, shape, data) {}
+Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
+    : BaseTensor(data_type, shape, data) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape) : BaseTensor(data_type, shape) {}
 

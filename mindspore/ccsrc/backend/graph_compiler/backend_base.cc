@@ -1842,8 +1842,8 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
 
 void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &) {
   for (const auto &arg : args) {
-    if (utils::isa<tensor::BaseTensorPtr>(arg)) {
-      auto value = utils::cast<tensor::BaseTensorPtr>(arg);
+    if (utils::isa<tensor::TensorPtr>(arg)) {
+      auto value = utils::cast<tensor::TensorPtr>(arg);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
       runtime::DeviceAddressUtils::CreateKernelTensor(value);
     } else if (utils::isa<stub::TensorNode>(arg)) {
@@ -1851,7 +1851,7 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
       MS_EXCEPTION_IF_NULL(tensor_stub);
       auto value = tensor_stub->WaitValue();
       MS_EXCEPTION_IF_NULL(value);
-      auto tensor = value->cast<tensor::BaseTensorPtr>();
+      auto tensor = value->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       runtime::DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
       runtime::DeviceAddressUtils::CreateKernelTensor(tensor);
@@ -1865,10 +1865,10 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
       for (const auto &v : tuple_value) {
-        if (!v->isa<tensor::BaseTensor>()) {
+        if (!v->isa<tensor::Tensor>()) {
           continue;
         }
-        auto t = v->cast<tensor::BaseTensorPtr>();
+        auto t = v->cast<tensor::TensorPtr>();
         runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
         runtime::DeviceAddressUtils::CreateKernelTensor(t);
       }

@@ -28,7 +28,7 @@
 
 namespace mindspore::pynative {
 namespace autograd {
-ShapeVector BroadcastInferShape(const BaseTensorPtr &t1, const BaseTensorPtr &t2) {
+ShapeVector BroadcastInferShape(const TensorPtr &t1, const TensorPtr &t2) {
   ShapeVector s1 = t1->shape();
   ShapeVector s2 = t2->shape();
   ShapeVector out_shape(std::max(s1.size(), s2.size()), 1LL);
@@ -47,8 +47,8 @@ ShapeVector BroadcastInferShape(const BaseTensorPtr &t1, const BaseTensorPtr &t2
 
 class CustomMul : public Function<CustomMul> {
  public:
-  static BaseTensorPtr Forward(AutogradContext *ctx, const BaseTensorPtr &x, const BaseTensorPtr &y) {
-    auto output = std::make_shared<BaseTensor>(x->data_type(), BroadcastInferShape(x, y));
+  static TensorPtr Forward(AutogradContext *ctx, const TensorPtr &x, const TensorPtr &y) {
+    auto output = std::make_shared<Tensor>(x->data_type(), BroadcastInferShape(x, y));
 
     auto p = std::make_shared<Primitive>("CustomLaunchAclnn");
     auto op = std::make_shared<kernel::pyboost::OpRunner>(p, runtime::OpRunner::GetDeviceContext("Ascend"));
@@ -79,19 +79,19 @@ class CustomMul : public Function<CustomMul> {
     return output;
   }
 
-  static BaseTensorPtrList Backward(AutogradContext *ctx, BaseTensorPtrList grad_outputs) {
+  static TensorPtrList Backward(AutogradContext *ctx, TensorPtrList grad_outputs) {
     auto saved = ctx->GetSavedTensors();
     auto dout = grad_outputs[0];
 
-    BaseTensorPtr grad_x = nullptr;
-    BaseTensorPtr grad_y = nullptr;
+    TensorPtr grad_x = nullptr;
+    TensorPtr grad_y = nullptr;
 
     if (ctx->NeedsInputGrad(0)) {
-      grad_x = std::make_shared<BaseTensor>(dout->data_type(), BroadcastInferShape(dout, saved[0]));
+      grad_x = std::make_shared<Tensor>(dout->data_type(), BroadcastInferShape(dout, saved[0]));
       custom::CustomLaunchAclnn("aclnnMul", {dout, saved[0]}, {grad_x});
     }
     if (ctx->NeedsInputGrad(1)) {
-      grad_y = std::make_shared<BaseTensor>(dout->data_type(), BroadcastInferShape(dout, saved[1]));
+      grad_y = std::make_shared<Tensor>(dout->data_type(), BroadcastInferShape(dout, saved[1]));
       custom::CustomLaunchAclnn("aclnnMul", {dout, saved[1]}, {grad_y});
     }
 
@@ -99,7 +99,7 @@ class CustomMul : public Function<CustomMul> {
   }
 };
 
-BaseTensorPtr run_custom_mul(const tensor::BaseTensorPtr &x, const tensor::BaseTensorPtr &y) {
+TensorPtr run_custom_mul(const tensor::TensorPtr &x, const tensor::TensorPtr &y) {
   return CustomMul::Apply(x, y);
 }
 

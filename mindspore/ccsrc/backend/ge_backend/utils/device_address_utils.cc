@@ -317,8 +317,8 @@ device::DeviceAddressPtrList DeviceAddressUtils::CreateDeviceAddressForTensorVal
   auto node_target = AnfAlgo::FetchDeviceTarget(value_node, graph.get());
 
   device::DeviceAddressPtrList address_list;
-  if (node_value->isa<tensor::BaseTensor>()) {
-    auto tensor = node_value->cast<tensor::BaseTensorPtr>();
+  if (node_value->isa<tensor::Tensor>()) {
+    auto tensor = node_value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     auto output_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (output_address != nullptr) {
@@ -385,7 +385,7 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const KernelGraphPtr &grap
     }
     const auto &node_value = value_node->value();
     MS_EXCEPTION_IF_NULL(node_value);
-    if (node_value->isa<tensor::BaseTensor>() || node_value->isa<ValueSequence>()) {
+    if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueSequence>()) {
       auto address_list = CreateDeviceAddressForTensorValue(node_value, 0, value_node, graph);
       // Deal with tensor and tuple
       if (value_nodes_without_init_args.find(value_node) == value_nodes_without_init_args.end()) {
@@ -452,7 +452,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(
 }
 
 void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
-                                            const tensor::BaseTensor *tensor) {
+                                            const tensor::Tensor *tensor) {
   MS_EXCEPTION_IF_NULL(device_address);
   MS_EXCEPTION_IF_NULL(tensor);
   if (device_address->kernel_tensor() != nullptr) {
@@ -474,8 +474,8 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
 
 void DeviceAddressUtils::CreateKernelTensor(const ValuePtr &input_value) {
   MS_EXCEPTION_IF_NULL(input_value);
-  if (input_value->isa<tensor::BaseTensor>()) {
-    auto tensor = input_value->cast<tensor::BaseTensorPtr>();
+  if (input_value->isa<tensor::Tensor>()) {
+    auto tensor = input_value->cast<tensor::TensorPtr>();
     if (tensor->device_address() != nullptr) {
       auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
       MS_EXCEPTION_IF_NULL(device_address);
@@ -515,7 +515,7 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
   device_address->DeviceSynchronizerInit();
 }
 
-bool DeviceAddressUtils::IsContiguousTensor(const tensor::BaseTensorPtr &tensor) {
+bool DeviceAddressUtils::IsContiguousTensor(const tensor::TensorPtr &tensor) {
   if (tensor == nullptr || tensor->storage_info() == nullptr) {
     MS_LOG(INFO) << "It is a contiguous tensor, tensor: " << tensor;
     return true;

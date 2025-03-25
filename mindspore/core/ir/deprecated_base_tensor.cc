@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ir/base_tensor.h"
+#include "ir/deprecated_base_tensor.h"
 
 #include <cstdint>
 #include <exception>
@@ -224,12 +224,12 @@ BaseTensor::BaseTensor(bool input, const TypePtr &data_type)
 
 BaseTensor::BaseTensor(TypeId data_type, size_t data_size)
     : BaseTensor(data_type, ShapeVector{static_cast<int64_t>(data_size)},
-                 MakeTensorData<TensorChunkData>(data_type, data_size)) {}
+                           MakeTensorData<TensorChunkData>(data_type, data_size)) {}
 
-BaseTensor::BaseTensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
-                       TensorCompressionType compression_type)
+BaseTensor::BaseTensor(TypeId origin_data_type, const ShapeVector &shape,
+                                           size_t compression_data_size, TensorCompressionType compression_type)
     : BaseTensor(origin_data_type, shape,
-                 MakeTensorData<CompressionTensorData>(kNumberTypeInt8, compression_data_size)) {}
+                           MakeTensorData<CompressionTensorData>(kNumberTypeInt8, compression_data_size)) {}
 
 bool BaseTensor::operator==(const BaseTensor &tensor) const {
   return (&tensor == this || (MetaTensor::operator==(tensor) && data_ == tensor.data_));

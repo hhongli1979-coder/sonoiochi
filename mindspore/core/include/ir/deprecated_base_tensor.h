@@ -749,7 +749,7 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \param[in] compression_data_size The compression data buffer size.
   /// \param[in] TensorCompressionType The tensor compression type.
   BaseTensor(TypeId origin_data_type, const ShapeVector &shape, size_t compression_data_size,
-             TensorCompressionType compression_type);
+                       TensorCompressionType compression_type);
 
   BaseTensor &operator=(const BaseTensor &tensor);
 

@@ -26,7 +26,7 @@
 #include <condition_variable>
 #include <utility>
 #include "ir/device_sync.h"
-#include "ir/base_tensor.h"
+#include "ir/deprecated_base_tensor.h"
 #include "utils/log_adapter.h"
 #include "base/float16.h"
 #include "base/bfloat16.h"

@@ -323,8 +323,8 @@ device::DeviceAddressPtrList DeviceAddressUtils::CreateDeviceAddressForTensorVal
   MS_EXCEPTION_IF_NULL(ms_context);
 
   device::DeviceAddressPtrList address_list;
-  if (node_value->isa<tensor::BaseTensor>()) {
-    auto tensor = node_value->cast<tensor::BaseTensorPtr>();
+  if (node_value->isa<tensor::Tensor>()) {
+    auto tensor = node_value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     auto output_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
     if (output_address != nullptr) {
@@ -450,7 +450,7 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
     }
     const auto &node_value = value_node->value();
     MS_EXCEPTION_IF_NULL(node_value);
-    if (node_value->isa<tensor::BaseTensor>() || node_value->isa<ValueSequence>()) {
+    if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueSequence>()) {
       auto address_list = CreateDeviceAddressForTensorValue(device_context, node_value, 0, value_node);
       // Deal with tensor and tuple
       if (value_nodes_without_init_args.find(value_node) == value_nodes_without_init_args.end()) {
@@ -899,7 +899,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(const devic
 }
 
 void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
-                                                  const tensor::BaseTensorPtr &tensor) {
+                                                  const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(tensor);
 
@@ -943,7 +943,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   }
 }
 
-void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::BaseTensorPtr &tensor,
+void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
                                         bool is_view) {
   MS_EXCEPTION_IF_NULL(tensor);
   const auto &device_sync = tensor->device_address();
@@ -993,14 +993,14 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
-                                        const std::vector<tensor::BaseTensorPtr> &tensors, bool is_view) {
+                                        const std::vector<tensor::TensorPtr> &tensors, bool is_view) {
   for (const auto &tensor : tensors) {
     MallocForInput(device_context, tensor, is_view);
   }
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
-                                        const std::optional<tensor::BaseTensorPtr> &val, bool is_view) {
+                                        const std::optional<tensor::TensorPtr> &val, bool is_view) {
   if (!val.has_value()) {
     return;
   }
@@ -1008,7 +1008,7 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
 }
 
 void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
-                                                  const std::optional<tensor::BaseTensorPtr> &val) {
+                                                  const std::optional<tensor::TensorPtr> &val) {
   if (!val.has_value()) {
     return;
   }
@@ -1016,7 +1016,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
 }
 
 void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
-                                            const tensor::BaseTensor *tensor) {
+                                            const tensor::Tensor *tensor) {
   MS_EXCEPTION_IF_NULL(device_address);
   MS_EXCEPTION_IF_NULL(tensor);
   if (device_address->kernel_tensor() != nullptr) {
@@ -1038,8 +1038,8 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
 
 void DeviceAddressUtils::CreateKernelTensor(const ValuePtr &input_value) {
   MS_EXCEPTION_IF_NULL(input_value);
-  if (input_value->isa<tensor::BaseTensor>()) {
-    auto tensor = input_value->cast<tensor::BaseTensorPtr>();
+  if (input_value->isa<tensor::Tensor>()) {
+    auto tensor = input_value->cast<tensor::TensorPtr>();
     if (tensor->device_address() != nullptr) {
       auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
       MS_EXCEPTION_IF_NULL(device_address);
@@ -1081,7 +1081,7 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
 
 device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
                                                                 const abstract::AbstractBasePtr &abs, size_t index,
-                                                                const tensor::BaseTensorPtr &tensor) {
+                                                                const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(tensor);
   auto addr = tensor->device_address();
@@ -1161,7 +1161,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
 
 device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
                                                                 const abstract::AbstractBasePtr &abs, size_t index,
-                                                                const std::optional<tensor::BaseTensorPtr> &val) {
+                                                                const std::optional<tensor::TensorPtr> &val) {
   if (!val.has_value()) {
     return nullptr;
   }
@@ -1219,7 +1219,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
 }
 
 void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_context, size_t stream_id,
-                                                   const std::vector<tensor::BaseTensorPtr> &outputs) {
+                                                   const std::vector<tensor::TensorPtr> &outputs) {
   MS_EXCEPTION_IF_NULL(device_context);
   for (size_t i = 0; i < outputs.size(); ++i) {
     const auto &tensor = outputs[i];
@@ -1243,7 +1243,7 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
 }
 
 void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_context, size_t stream_id,
-                                                   const tensor::BaseTensorPtr &output_tensor, size_t size) {
+                                                   const tensor::TensorPtr &output_tensor, size_t size) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(output_tensor);
   const auto &format = GetFormatByTensorShape(device_context, output_tensor->shape());
@@ -1262,7 +1262,7 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
 }
 
 device::DeviceAddressPtr DeviceAddressUtils::CreateDeviceAddress(const DeviceContext *device_context,
-                                                                 const tensor::BaseTensorPtr &tensor,
+                                                                 const tensor::TensorPtr &tensor,
                                                                  const ShapeVector &real_shape,
                                                                  const size_t &stream_id) {
   MS_EXCEPTION_IF_NULL(device_context);
@@ -1280,7 +1280,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateDeviceAddress(const DeviceCon
 }
 
 void DeviceAddressUtils::MallocForOutputs(const DeviceContext *device_context,
-                                          const std::vector<tensor::BaseTensorPtr> &outputs) {
+                                          const std::vector<tensor::TensorPtr> &outputs) {
   for (const auto &output : outputs) {
     auto device_address = std::static_pointer_cast<device::DeviceAddress>(output->device_address());
     if (device_address->GetPtr() != nullptr) {
@@ -1337,9 +1337,9 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddress(const Device
   return device_address;
 }
 
-tensor::BaseTensorPtr DeviceAddressUtils::TensorContiguous(const tensor::BaseTensorPtr &tensor) { return nullptr; }
+tensor::TensorPtr DeviceAddressUtils::TensorContiguous(const tensor::TensorPtr &tensor) { return nullptr; }
 
-void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::BaseTensorPtr &tensor) {
+void DeviceAddressUtils::ConvertContiguousTensorSync(const tensor::TensorPtr &tensor) {
   if (tensor == nullptr || tensor->storage_info() == nullptr) {
     return;
   }
@@ -1406,7 +1406,7 @@ device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
 
 void DeviceAddressUtils::GetCrossStreamAddressInfoFromInput(
   size_t op_stream_id, std::vector<std::pair<uint32_t, void *>> *cross_stream_addresses,
-  const tensor::BaseTensorPtr &tensor) {
+  const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->device_address() == nullptr) {
     return;

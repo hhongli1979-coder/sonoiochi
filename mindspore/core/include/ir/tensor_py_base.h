@@ -19,7 +19,7 @@
 
 #include <memory>
 
-#include "ir/base_tensor.h"
+#include "ir/tensor.h"
 
 namespace mindspore {
 namespace tensor {
@@ -28,28 +28,28 @@ class MS_CORE_API TensorPyBase : public Value {
  public:
   TensorPyBase() = default;
 
-  /// \brief Create TensorPyBase with BaseTensor.
+  /// \brief Create TensorPyBase with Tensor.
   ///
-  /// \param[in] input [BaseTensorPtr] The given BaseTensor.
-  explicit TensorPyBase(const BaseTensorPtr &input) : tensor_(input) {}
+  /// \param[in] input [TensorPtr] The given Tensor.
+  explicit TensorPyBase(const TensorPtr &input) : tensor_(input) {}
 
   /// Destructor of TensorPy.
   ~TensorPyBase() override = default;
 
   MS_DECLARE_PARENT(TensorPyBase, Value);
 
-  /// \brief Get the BaseTensor.
+  /// \brief Get the Tensor.
   ///
-  /// \return The created BaseTensor.
-  virtual BaseTensorPtr GetBaseTensor() const = 0;
+  /// \return The created Tensor.
+  virtual TensorPtr GetTensor() const = 0;
 
-  /// \brief Set the BaseTensor.
+  /// \brief Set the Tensor.
   ///
-  /// \param[in] base_tensor [BaseTensorPtr] The given BaseTensor.
-  void SetBaseTensor(const BaseTensorPtr &base_tensor) { tensor_ = base_tensor; }
+  /// \param[in] base_tensor [TensorPtr] The given Tensor.
+  void SetTensor(const TensorPtr &base_tensor) { tensor_ = base_tensor; }
 
  protected:
-  BaseTensorPtr tensor_{nullptr};
+  TensorPtr tensor_{nullptr};
 };
 
 using TensorPyBasePtr = std::shared_ptr<TensorPyBase>;
