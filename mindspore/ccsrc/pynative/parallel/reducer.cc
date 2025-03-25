@@ -44,8 +44,11 @@ Reducer::Reducer(
     bucket_cap_mb_(bucket_cap_mb_),
     grad_reduce_in_fp32_(grad_reduce_in_fp32),
     average_in_collective_(average_in_collective),
+    bucket_rebuilt(false),
     static_graph_(static_graph),
-    find_unused_parameters_(find_unused_parameters) {
+    find_unused_parameters_(find_unused_parameters),
+    has_marked_unused_params_(false),
+    expect_comm_reduce(false) {
         world_size_ = distributed::collective::CollectiveManager::instance()->GetGroupSize(process_group_);
         gradient_scaling_factor = std::make_shared<tensor::BaseTensor>(1.0f / world_size_);
         initialize_buckets(parameters_);
@@ -67,7 +70,8 @@ void Reducer::register_backward_hooks() {
 
             MS_LOG(WARNING) << "In the autograd hook: received grad " << grad->ToString() << std::endl
                             << " for leaf node " << param->ToString() << std::endl
-                            << " with its bucket_view shape" << bucket.bucket_views[inner_idx]->shape();
+                            << " with its bucket_view shape" << bucket.bucket_views[inner_idx]->shape()
+                            << " is contiguous: " << grad->is_contiguous();
             if (common::GetEnv("GLOG_v") == "2") {
                 grad->data_sync();
                 MS_LOG(WARNING) << "grad val " << grad->ToStringRepr();
@@ -179,19 +183,20 @@ void Reducer::initialize_bucket_views() {
             if (storage_info == nullptr) {
                 auto ori_shape = v->shape();
                 std::vector<ValuePtr> shape_vec;
-                std::vector<ValuePtr> strides_vec;
-                int64_t stride = 1;
                 for (auto x : ori_shape) {
                     shape_vec.push_back(std::make_shared<Int64Imm>(x));
-                    strides_vec.push_back(std::make_shared<Int64Imm>(stride));
-                    stride *= x;
                 }
-                auto shape_tuple_ptr = std::make_shared<ValueTuple>(shape_vec);
-                auto strides_tuple_ptr = std::make_shared<ValueTuple>(strides_vec);
-                auto strided_grad = kernel::pyboost::as_strided(gradients_ptr, shape_tuple_ptr, strides_tuple_ptr, std::make_shared<Int64Imm>(offset));
+                auto start_vec = std::vector<ValuePtr>(1, std::make_shared<Int64Imm>(offset));
+                auto size_vec = std::vector<ValuePtr>(1, std::make_shared<Int64Imm>(v->DataSize()));
+
+                auto sliced_grad = kernel::pyboost::slice(gradients_ptr,
+                                                          std::make_shared<ValueTuple>(start_vec),
+                                                          std::make_shared<ValueTuple>(size_vec));
+                auto strided_grad = kernel::pyboost::view(sliced_grad, std::make_shared<ValueTuple>(shape_vec));
+
                 bucket.bucket_views.push_back(strided_grad);
                 MS_LOG(WARNING) << "initialize param grad view:" << v->ToString()
-                    << " with shape " << shape_tuple_ptr->ToString() << " and strides " << strides_tuple_ptr->ToString();
+                    << " with start " << offset << " and size " << v->DataSize();
             } else {
                 MS_LOG(WARNING) << "initialize param grad view with storage_info";
                 auto ori_shape = storage_info->shape;
@@ -209,6 +214,14 @@ void Reducer::initialize_bucket_views() {
             }
         }
     }
+}
+
+tensor::BaseTensorPtrList Reducer::get_bucket_for_debug() {
+    tensor::BaseTensorPtrList ret;
+    for (auto& bucket : buckets_) {
+        ret.push_back(bucket.gradients);
+    }
+    return ret;
 }
 
 // init buckets

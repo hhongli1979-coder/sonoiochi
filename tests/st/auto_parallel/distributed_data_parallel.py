@@ -99,23 +99,19 @@ class Accumulator():
     
 def train_step_full_batch(net, data_set, grad_fn, optimizer, enable_ddp_flag):
     loss = []
-    # if not enable_ddp_flag:
-    #     grad_reducer = nn.DistributedGradReducer(optimizer.parameters, mean=True, group=get_data_parallel_group())
     for epoch in range(1):
         i = 0
         for image, label in data_set:
+            net.zero_grad()
             start_time = time.time()
             (loss_value, _), grads = grad_fn(image, label)
             if not enable_ddp_flag:
                 net.final_grad_reduce()
-            #     grads = grad_reducer(grads)
             optimizer(grads)
             loss.append(loss_value.asnumpy())
             end_time = time.time()
             print("epoch: %s, step: %s, loss is %.15f, time is %.2f ms rank %s" % (epoch, i, loss_value, (end_time - start_time) * 1000, get_rank()))
             i += 1
-            # if enable_ddp_flag:
-            net.zero_grad()
     return loss
 
 def train_step_dgr_accumulate(data_set, grad_fn, accumulator):
@@ -145,9 +141,11 @@ def train_step_ddp_accumulate(net, data_set, grad_fn, optimizer, accu_steps):
                     accu_count += 1
             else:
                 (loss_value, _), grads = grad_fn(image, label)
+                if isinstance(net, DistributedDataParallelPy):
+                    net.final_grad_reduce()
                 optimizer(grads)
-                if isinstance(net, DistributedDataParallel):
-                    net.zero_grad()
+
+                net.zero_grad()
                 accu_count = 1
             loss.append(loss_value.asnumpy())
             end_time = time.time()
@@ -161,6 +159,12 @@ def test_full_batch_DDP_without_bucket_rebuilt():
     ms.set_seed(1)
     data_set = generate_fake_dataset(batch_size=32, num_samples=320)
     net = Network()
+    net = DistributedDataParallelPy(module=net,
+                                    bucket_size=25,
+                                    average_in_collective=True,
+                                    enable_mem_align=False,
+                                    process_group=GlobalComm.WORLD_COMM_GROUP,
+                                    find_unused_parameters=False)
 
     def forward_fn(data, target):
         """forward propagation"""
@@ -171,7 +175,7 @@ def test_full_batch_DDP_without_bucket_rebuilt():
     enable_ddp_flag = False
     optimizer = AdamW(net.trainable_params(), 1e-4)
     loss_fn = nn.CrossEntropyLoss()
-    grad_fn = ms.value_and_grad(forward_fn, None, net.trainable_params(), has_aux=True) 
+    grad_fn = ms.value_and_grad(forward_fn, None, net.trainable_params(), has_aux=True)
     loss_dgr = train_step_full_batch(net,data_set, grad_fn, optimizer, enable_ddp_flag)
     
     enable_ddp_flag = True
@@ -203,7 +207,6 @@ def test_full_batch_DDP_with_bucket_rebuilt():
                                     enable_mem_align=False,
                                     process_group=GlobalComm.WORLD_COMM_GROUP,
                                     find_unused_parameters=False)
-    print("DistributedDataParallelPy inited!", flush=True)
     def forward_fn(data, target):
         """forward propagation"""
         logits = net(data)
@@ -216,10 +219,14 @@ def test_full_batch_DDP_with_bucket_rebuilt():
 
     enable_ddp_flag = False
     loss_dgr = train_step_full_batch(net, data_set, grad_fn, optimizer, enable_ddp_flag)
+    for buffer in net.buffers:
+        for bucket in buffer.buckets:
+            target = bucket.grad_data
+            print("python debug data:", target.shape, target.sum(), flush=True)
     
     enable_ddp_flag = True
     ms.set_seed(1)
-    data_set = generate_fake_dataset(batch_size=32, num_samples=320)
+    data_set = generate_fake_dataset(batch_size=32, num_samples=32)
     net = Network()
     net = DistributedDataParallel(module=net,
                                 bucket_cap_mb=None,
@@ -230,6 +237,8 @@ def test_full_batch_DDP_with_bucket_rebuilt():
     grad_fn = ms.value_and_grad(forward_fn, None, net.trainable_params(), has_aux=True)
     loss_fn = nn.CrossEntropyLoss()
     loss_ddp = train_step_full_batch(net,data_set, grad_fn, optimizer, enable_ddp_flag)
+    for target in net.reducer.get_bucket_for_debug():
+        print("cpp debug data:", target.shape, target.sum(), flush=True)
 
     print("final loss:", loss_ddp, loss_dgr, flush=True)
 
@@ -315,3 +324,4 @@ def test_accumulate_batch_DDP_without_bucket_rebuilt():
 
 
 test_full_batch_DDP_with_bucket_rebuilt()
+#test_full_batch_DDP_without_bucket_rebuilt()

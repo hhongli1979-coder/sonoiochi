@@ -43,6 +43,7 @@ public:
     void rebuild_buckets();
     tensor::BaseTensorPtrList find_unused_parameters(const tensor::BaseTensorPtrList &outputs);
     void zero_grad();
+    tensor::BaseTensorPtrList get_bucket_for_debug();
 
 private:
     // 内部数据结构
@@ -83,8 +84,6 @@ private:
     size_t bucket_cap_mb_;
     bool grad_reduce_in_fp32_;
     bool average_in_collective_;
-    bool enable_mem_align_;
-    bool check_for_nan_in_grad_;
     bool bucket_rebuilt;
     bool static_graph_;
     bool find_unused_parameters_;
@@ -93,7 +92,6 @@ private:
 
     // 内部工具函数
     void initialize_buckets(tensor::BaseTensorPtrList&);
-    void check_grad_finite();
 };
 }  // namespace distributed
 }  // namespace mindspore

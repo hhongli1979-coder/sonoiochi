@@ -125,6 +125,7 @@ class DistributedDataParallel(nn.Cell):
         # grads sync with allreduce comm
         self.sync_enabled = True
         self.reducer_mode = reducer_mode # "CppReducer" or "PythonReducer"
+        self.buffers = []
 
         bucketed_params = []
         for _, param in self.module.parameters_and_names():
@@ -206,6 +207,9 @@ class DistributedDataParallel(nn.Cell):
                 self.reducer.prepare_for_backward(list(_find_tensors(output)))
             else:
                 self.reducer.prepare_for_backward([])
+            print("prepare for backward, and trigger allreduce!", flush=True)
+        else:
+            print("Do not prepare for backward, and do not trigger allreduce!", flush=True)
     
     def _pre_forward(self):
         if self.reducer_mode == "CppReducer":
