@@ -136,6 +136,9 @@ bool IsBackPropagateFromUpdateState(const FuncGraphManagerPtr &manager, const CN
 }
 
 bool IsTensorAbstract(const AbstractBasePtr &abs) {
+  if (abs->GetType()->type_id() == kNumberTypeBool) {
+    return false;
+  }
   return abs->IsSameTypeId(abstract::AbstractTensor::kTypeId) ||
          abs->IsSameTypeId(abstract::AbstractRefTensor::kTypeId);
 }
