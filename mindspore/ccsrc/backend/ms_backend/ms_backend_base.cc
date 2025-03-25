@@ -15,6 +15,7 @@
  */
 
 #include "backend/ms_backend/ms_backend_base.h"
+#include "utils/ms_context.h"
 
 #include <algorithm>
 #include <map>
@@ -2203,11 +2204,57 @@ void StrictCheckForDeviceAddress(const runtime::ActorSet *actor_set) {
 }
 }  // namespace
 
+bool MSBackendBase::ProfilerOnStepBegin() {
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if (profiler == nullptr || !profiler->IsInitialized() || !profiler->GetEnableFlag()) {
+    return false;
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  if (device::GetDeviceTypeByName(device_name) != device::DeviceType::kAscend) {
+    MS_LOG(EXCEPTION) << "mindspore backend only support Ascend, but got " << device_name;
+  }
+
+  res_manager->BindDeviceToCurrentThread(false);
+  MS_LOG(INFO) << "Dot step start timestamp.";
+  profiler->StepStart(profiler->step_id++, res_manager->GetStream());
+  return true;
+}
+
+void MSBackendBase::ProfilerOnStepEnd(bool profile_started) {
+  if (!profile_started) {
+    return;
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  res_manager->BindDeviceToCurrentThread(false);
+  res_manager->SyncAllStreams();
+  MS_LOG(INFO) << "Dot step end timestamp.";
+  profiler->StepStop();
+  res_manager->SyncAllStreams();
+}
+
 RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      std::to_string(graph_id), true);
   // Main thread bind to core.
   BindCoreForMainThread();
+
+  bool profile_started = ProfilerOnStepBegin();
 
   // Fetch the graph compiler info.
   const auto &graph_iter = actor_to_graph_compiler_info_.find(graph_id);
@@ -2296,6 +2343,7 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, start_time_,
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end run actor: " << graph_id;
+  ProfilerOnStepEnd(profile_started);
   return kRunningSuccess;
 }
 

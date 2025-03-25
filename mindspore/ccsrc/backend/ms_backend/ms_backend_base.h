@@ -60,6 +60,9 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) override;
 
+  bool ProfilerOnStepBegin();
+
+  void ProfilerOnStepEnd(bool profile_started);
   virtual void WaitTaskFinish() const {}
   virtual void RunGraphByCondition(BackendGraphId graph_id, const GraphCompilerInfo &graph_compiler_info,
                                    const VectorRef &args, VectorRef *outputs) {}

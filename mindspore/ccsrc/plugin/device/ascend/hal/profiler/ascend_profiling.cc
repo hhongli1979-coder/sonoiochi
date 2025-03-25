@@ -315,6 +315,7 @@ void AscendProfiler::Finalize() {
     profiler::ascend::ParallelStrategy::GetInstance()->ClearOutputPath();
   }
   ClearInst();
+  step_id = 0;
   MS_LOG(INFO) << "Finalize AscendProfiler end";
 }
 
