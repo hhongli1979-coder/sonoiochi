@@ -14,17 +14,11 @@
  */
 #pragma once
 
-#include <algorithm>
-#include <cstring>
 #include <string>
 #include <unordered_map>
-#include <vector>
-#include <tuple>
-
 #include "acl/acl_prof.h"
-
 #include "utils/singleton.h"
-#include "debug/profiler/utils.h"
+
 namespace mindspore {
 namespace profiler {
 namespace ascend {
@@ -37,54 +31,36 @@ enum class FeatureType {
 };
 
 struct FeatureInfo {
-  char compatibility[16] = "\0";
-  char featureVersion[16] = "\0";
-  char affectedComponent[16] = "\0";
-  char affectedComponentVersion[16] = "\0";
-  char infoLog[128] = "\0";
+  std::string compatibility;
+  std::string featureVersion;
+  std::string affectedComponent;
+  std::string affectedComponentVersion;
+  std::string infoLog;
+
   FeatureInfo() = default;
-  FeatureInfo(const char *tempCompatibility, const char *tempFeatureVersion, const char *tempAffectedComponent,
-              const char *tempAffectedComponentVersion, const char *tempInfoLog) {
-    // 0 tempData, 1 structData
-    std::vector<std::tuple<const char *, char *, size_t>> copyList = {
-      {tempCompatibility, compatibility, sizeof(compatibility)},
-      {tempFeatureVersion, featureVersion, sizeof(featureVersion)},
-      {tempAffectedComponent, affectedComponent, sizeof(affectedComponent)},
-      {tempAffectedComponentVersion, affectedComponentVersion, sizeof(affectedComponentVersion)},
-      {tempInfoLog, infoLog, sizeof(infoLog)},
-    };
-    std::all_of(copyList.begin(), copyList.end(), [](std::tuple<const char *, char *, size_t> &copyNode) {
-      const char *src = std::get<0>(copyNode);
-      char *dest = std::get<1>(copyNode);
-      size_t destSize = std::get<2>(copyNode);
-      if (mindspore::profiler::Utils::SafeStringCopy(dest, src, destSize) != 0) {
-        return false;
-      }
-      return true;
-    });
-  }
-  virtual ~FeatureInfo() {}
+  FeatureInfo(const std::string &tempCompatibility, const std::string &tempFeatureVersion,
+              const std::string &tempAffectedComponent, const std::string &tempAffectedComponentVersion,
+              const std::string &tempInfoLog)
+      : compatibility(tempCompatibility),
+        featureVersion(tempFeatureVersion),
+        affectedComponent(tempAffectedComponent),
+        affectedComponentVersion(tempAffectedComponentVersion),
+        infoLog(tempInfoLog) {}
 };
 
 struct FeatureRecord {
-  char featureName[64] = "\0";
+  std::string featureName;
   FeatureInfo info;
-  FeatureRecord() = default;
-  virtual ~FeatureRecord() {}
 };
 
 class FeatureMgr : public mindspore::Singleton<FeatureMgr> {
-  friend class mindspore::Singleton<FeatureMgr>;
-
  public:
-  FeatureMgr() = default;
-  virtual ~FeatureMgr() {}
   void Init();
   bool IsSupportFeature(FeatureType featureName);
 
  private:
   void FormatFeatureList(size_t size, void *featuresData);
-  bool IsTargetComponent(const char *component, const char *componentVersion);
+  bool IsTargetComponent(const std::string &component, const std::string &componentVersion);
 
  private:
   std::unordered_map<FeatureType, FeatureInfo> profFeatures_;
