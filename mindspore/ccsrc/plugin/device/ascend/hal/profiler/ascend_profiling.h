@@ -105,6 +105,9 @@ class AscendProfiler : public Profiler {
   void MstxMark(const std::string &message, void *stream = nullptr) override;
   int MstxRangeStart(const std::string &message, void *stream = nullptr) override;
   void MstxRangeEnd(int range_id) override;
+  bool ProfilerOnStepBegin(int step_id);
+  void ProfilerOnStepEnd();
+  void Step(int step_id);
 
  protected:
   void SaveProfileData() override { return; }

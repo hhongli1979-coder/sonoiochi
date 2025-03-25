@@ -75,6 +75,16 @@ class ProfilerInterface:
 
         logger.info("ProfilerInterface stop")
 
+    def step(cls, step_id):
+        """ProfilerInterface step"""
+        if not cls.is_initialized:
+            logger.warning("ProfilerInterface step failed, profiler has not been initialized.")
+            return
+
+        for profiler in cls.platform_profilers_set:
+            profiler.step(step_id)
+
+        logger.info("ProfilerInterface stop")
     @classmethod
     def analyse(cls):
         """ProfilerInterface analyse"""

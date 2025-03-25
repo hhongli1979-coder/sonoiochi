@@ -265,6 +265,41 @@ void AscendProfiler::Start() {
   MS_LOG(INFO) << "Start AscendProfiler end";
 }
 
+bool AscendProfiler::ProfilerOnStepBegin(int step_id) {
+  if (!IsInitialized() || !GetEnableFlag()) {
+    return;
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  if (device::GetDeviceTypeByName(device_name) != device::DeviceType::kAscend) {
+    MS_LOG(EXCEPTION) << "mindspore backend only support Ascend, but got " << device_name;
+  }
+
+  res_manager->BindDeviceToCurrentThread(false);
+  MS_LOG(INFO) << "Dot step start timestamp.";
+  StepStart(step_id, res_manager->GetStream());
+}
+
+void AscendProfiler::ProfilerOnStepEnd() {
+  if (aclProfStepInfo_ == nullptr || aclStream_ == nullptr) {
+    return;
+  }
+  MS_LOG(INFO) << "Dot step end timestamp.";
+  StepStop();
+}
+
+void AscendProfiler::Step(int step_id) {
+  MS_LOG(INFO) << "Step AscendProfiler begin";
+  ProfilerOnStepEnd(profile_started);
+  ProfilerOnStepBegin(step_id);
+}
+
 void AscendProfiler::Stop() {
   MS_LOG(INFO) << "Stop AscendProfiler begin";
 
