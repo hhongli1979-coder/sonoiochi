@@ -808,6 +808,8 @@ class CustomRegOp(RegOp):
     def __init__(self, op_name="Custom"):
         super(CustomRegOp, self).__init__(op_name)
         self.target_ = "UnKnown"
+        self.input_args_ = []
+        self.output_args_ = []
 
     def input(self, index=None, name=None, param_type="required", **kwargs):
         """
@@ -843,6 +845,67 @@ class CustomRegOp(RegOp):
         fn_list = [self._is_int, self._is_string, self._is_string]
         input_dict = self._check_param(param_list, key_list, fn_list, kwargs)
         self.inputs.append(input_dict)
+        return self
+
+    def input_args(self, index=None, name=None, dtype="tensor", **kwargs):
+        """
+      Specifies the input arguments information for the `func` parameter of :class:`mindspore.ops.Custom`. Each
+      invocation of this function will generate one input arguments information, that means, if `func` has two input
+      arguments, then this function should be invoked two times continuously. The input arguments information will be
+      generated as a dict: {"index": `index`, "name": `name`, "dtype": `dtype`}.
+
+      The difference between `input` and `input_args` is that `input` is used to specify the input tensor information,
+      while `input_args` is used to specify other input arguments information which contain input of attribute.
+
+      Args:
+          index (int): Index of the input arguments, starts from 0. 0 means the first input arguments, 1 means the
+          second input arguments and so on. If ``None`` , key "index" will not appear in the input arguments information
+          dict. Default: ``None`` .
+          name (str): Name of the `index` 'th input arguments. If ``None`` , key "name" will not appear in the input
+          arguments information dict. Default: ``None`` .
+          dtype (str): Data type of the `index` 'th input arguments. If ``None`` , key "dtype" will not appear in
+              the input arguments information dict. Default: ``"tensor"`` .
+          kwargs (dict): Other information of the input arguments, used for extension.
+
+      Raises:
+          TypeError: If `index` is neither int nor None.
+          TypeError: If `name` is neither str nor None.
+          TypeError: If `dtype` is neither str nor None.
+      """
+        param_list = [index, name, dtype]
+        key_list = ["index", "name", "dtype"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        args_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.input_args_.append(args_dict)
+        return self
+
+    def output_args(self, index=None, name=None, dtype="tensor", **kwargs):
+        """
+      Specifies the output arguments information for the `func` parameter of :class:`mindspore.ops.Custom`. Each
+      invocation of this function will generate one output arguments information, that means, if `func` has two output
+      arguments, then this function should be invoked two times continuously. The output arguments information will be
+      generated as a dict: {"index": `index`, "name": `name`, "dtype": `dtype`}.
+
+      Args:
+          index (int): Index of the output arguments, starts from 0. 0 means the first output arguments, 1 means the
+          second output arguments and so on. If ``None`` , key "index" will not appear in the output arguments
+          information dict. Default: ``None`` .
+          name (str): Name of the `index` 'th output arguments. If ``None`` , key "name" will not appear in the output
+          arguments information dict. Default: ``None`` .
+          dtype (str): Data type of the `index` 'th output arguments. If ``None`` , key "dtype" will not appear in
+              the output arguments information dict. Default: ``"tensor"`` .
+          kwargs (dict): Other information of the output arguments, used for extension.
+
+      Raises:
+          TypeError: If `index` is neither int nor None.
+          TypeError: If `name` is neither str nor None.
+          TypeError: If `dtype` is neither str nor None.
+      """
+        param_list = [index, name, dtype]
+        key_list = ["index", "name", "dtype"]
+        fn_list = [self._is_int, self._is_string, self._is_string]
+        output_args_dict = self._check_param(param_list, key_list, fn_list, kwargs)
+        self.output_args_.append(output_args_dict)
         return self
 
     def output(self, index=None, name=None, param_type="required", **kwargs):

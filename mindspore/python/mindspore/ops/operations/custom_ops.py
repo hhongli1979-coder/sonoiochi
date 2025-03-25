@@ -40,7 +40,7 @@ from ._ms_kernel import determine_variable_usage
 from ._custom_grad import autodiff_bprop
 from ._pyfunc_registry import add_pyfunc
 
-from ._custom_ops_utils import ExtensionLoader
+from ._custom_ops_utils import ExtensionLoader, CustomCodeGenerator
 
 if platform.system() != "Windows":
     import fcntl
@@ -441,6 +441,7 @@ class Custom(ops.PrimitiveWithInfer):
         self._is_ms_kernel = False
         self.out_shape = out_shape
         self.out_dtype = out_dtype
+        self.reg_info = reg_info
 
         self._check_platform()
         self._check_func()
@@ -490,6 +491,7 @@ class Custom(ops.PrimitiveWithInfer):
             self.custom_pyboost = _CustomExt(self.func, self.out_shape, self.out_dtype, self.bprop)
             for key, value in super().get_attr_dict().items():
                 self.custom_pyboost.add_prim_attr(key, value)
+        self._generate_get_workspace_size_func()
 
     def __infer__(self, *args):
         if callable(self.out_shape):
@@ -1101,6 +1103,38 @@ class Custom(ops.PrimitiveWithInfer):
         infer_value = Tensor(fake_output) if enable_infer_value else None
 
         return infer_shape, infer_dtype, infer_value
+
+    def _generate_get_workspace_size_func(self):
+        """generate custom GetWorkSpaceSize func"""
+        if context.get_context("device_target") != "Ascend" or self.func_type != "aot":
+            return
+        args = self.reg_info.get("input_args", [])
+        if args == []:
+            return
+        inputs_type = []
+        outputs_type = []
+        for item in args:
+            inputs_type.append(item.get("dtype"))
+        output_args = self.reg_info.get("output_args", [])
+        if output_args == []:
+            raise RuntimeError("output_args is empty,Please confirm whether to use 'output_args' to register output.")
+
+        for item in output_args:
+            outputs_type.append(item.get("dtype"))
+
+        func_list = self.func.split(":")
+        if len(func_list) == 2:
+            func_name = func_list[1]
+        else:
+            func_name = self.func
+        file_path = os.path.join("./rank_0/", func_name, func_name + "_callback.cc")
+        custom_builder = CustomCodeGenerator()
+        custom_builder.generate_code(func_name, inputs_type, outputs_type, file_path)
+        custom_callback_func_path = _compile_aot(file_path)
+        custom_callback_func = custom_callback_func_path + ":" + func_name
+        self.add_prim_attr("custom_callback_func", custom_callback_func)
+        self.add_prim_attr("custom_inputs_type", ",".join(inputs_type))
+        self.add_prim_attr("custom_outputs_type", ",".join(outputs_type))
 
     def __call__(self, *args):
         if self.enable_pyboost:
