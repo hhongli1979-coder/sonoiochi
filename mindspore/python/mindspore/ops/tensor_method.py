@@ -420,6 +420,9 @@ from mindspore.ops.function.math_func import nansum
 # 244 log1p
 from mindspore.ops.auto_generate import log1p
 
+# 245 exponential_
+# from mindspore.ops.auto_generate import inplace_exponential_op
+
 # 501
 from mindspore.ops.function.math_func import addbmm
 # 502

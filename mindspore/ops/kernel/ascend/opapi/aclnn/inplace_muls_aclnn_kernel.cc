@@ -25,14 +25,16 @@ namespace kernel {
 
 void InplaceMulsAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1]);
+  auto other = device::ascend::ConvertKernelTensor<ScalarPtr>(inputs[kIndex1]);
+  GetWorkspaceForResize(inputs[kIndex0], other);
 }
 
 bool InplaceMulsAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &workspace,
                                        const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1]);
+  auto other = device::ascend::ConvertKernelTensor<ScalarPtr>(inputs[kIndex1]);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], other);
   return true;
 }
 MS_ACLNN_KERNEL_FACTORY_REG(InplaceMuls, InplaceMulsAclnnKernelMod);
