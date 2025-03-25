@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_EXCEPTION_H_
 #define MINDSPORE_MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_EXCEPTION_H_
 
+#include "utils/py_exception.h"
+
 #define HANDLE_MS_EXCEPTION try {
 #define HANDLE_MS_EXCEPTION_END                                    \
   }                                                                \
