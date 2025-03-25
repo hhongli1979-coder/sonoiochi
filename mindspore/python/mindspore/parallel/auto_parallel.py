@@ -488,16 +488,134 @@ class AutoParallel(Cell):
         self._dump_device_local_norm = True
 
     def enable_gradients_mean(self):
-        """ Perform mean operator after allreduce of gradients in parallel mode. """
+        """
+        Perform mean operator after allreduce of gradients in parallel mode.
+
+        Examples:
+            >>> import os
+            >>> import mindspore as ms
+            >>> import mindspore.dataset as ds
+            >>> from mindspore import nn, ops
+            >>> from mindspore.communication import init
+            >>> from mindspore.common.initializer import initializer
+            >>> from mindspore.parallel.auto_parallel import AutoParallel
+            >>> from mindspore.train import Model
+            >>> ms.set_context(mode=ms.GRAPH_MODE)
+            >>> init()
+            >>> ms.set_seed(1)
+            >>>
+            >>> class Network(nn.Cell):
+            ...     def __init__(self):
+            ...         super().__init__()
+            ...         self.flatten = ops.Flatten()
+            ...         self.fc1_weight = ms.Parameter(initializer("normal", [28*28, 512], ms.float32))
+            ...         self.fc2_weight = ms.Parameter(initializer("normal", [512, 512], ms.float32))
+            ...         self.fc3_weight = ms.Parameter(initializer("normal", [512, 10], ms.float32))
+            ...         self.matmul1 = ops.MatMul()
+            ...         self.relu1 = ops.ReLU()
+            ...         self.matmul2 = ops.MatMul()
+            ...         self.relu2 = ops.ReLU()
+            ...         self.matmul3 = ops.MatMul()
+            ...
+            ...     def construct(self, x):
+            ...         x = self.flatten(x)
+            ...         x = self.matmul1(x, self.fc1_weight)
+            ...         x = self.relu1(x)
+            ...         x = self.matmul2(x, self.fc2_weight)
+            ...         x = self.relu2(x)
+            ...         logits = self.matmul3(x, self.fc3_weight)
+            ...         return logits
+            >>> net = Network()
+            >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
+            >>> parallel_net.enable_gradients_mean()
+        """
         self._gradients_mean = True
 
     def disable_gradient_fp32_sync(self):
-        """ Disable convert tensor type from fp16 to fp32 before parameter gradients allreduce. """
+        """
+        Disable convert tensor type from fp16 to fp32 before parameter gradients allreduce.
+
+        Examples:
+            >>> import os
+            >>> import mindspore as ms
+            >>> import mindspore.dataset as ds
+            >>> from mindspore import nn, ops
+            >>> from mindspore.communication import init
+            >>> from mindspore.common.initializer import initializer
+            >>> from mindspore.parallel.auto_parallel import AutoParallel
+            >>> from mindspore.train import Model
+            >>> ms.set_context(mode=ms.GRAPH_MODE)
+            >>> init()
+            >>> ms.set_seed(1)
+            >>>
+            >>> class Network(nn.Cell):
+            ...     def __init__(self):
+            ...         super().__init__()
+            ...         self.flatten = ops.Flatten()
+            ...         self.fc1_weight = ms.Parameter(initializer("normal", [28*28, 512], ms.float32))
+            ...         self.fc2_weight = ms.Parameter(initializer("normal", [512, 512], ms.float32))
+            ...         self.fc3_weight = ms.Parameter(initializer("normal", [512, 10], ms.float32))
+            ...         self.matmul1 = ops.MatMul()
+            ...         self.relu1 = ops.ReLU()
+            ...         self.matmul2 = ops.MatMul()
+            ...         self.relu2 = ops.ReLU()
+            ...         self.matmul3 = ops.MatMul()
+            ...
+            ...     def construct(self, x):
+            ...         x = self.flatten(x)
+            ...         x = self.matmul1(x, self.fc1_weight)
+            ...         x = self.relu1(x)
+            ...         x = self.matmul2(x, self.fc2_weight)
+            ...         x = self.relu2(x)
+            ...         logits = self.matmul3(x, self.fc3_weight)
+            ...         return logits
+            >>> net = Network()
+            >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
+            >>> parallel_net.disable_gradient_fp32_sync()
+        """
         self._gradient_fp32_sync = False
 
     def disable_loss_repeated_mean(self):
         """
         The mean operator is not executed backwards when the calculation is repeated.
+
+        Examples:
+            >>> import os
+            >>> import mindspore as ms
+            >>> import mindspore.dataset as ds
+            >>> from mindspore import nn, ops
+            >>> from mindspore.communication import init
+            >>> from mindspore.common.initializer import initializer
+            >>> from mindspore.parallel.auto_parallel import AutoParallel
+            >>> from mindspore.train import Model
+            >>> ms.set_context(mode=ms.GRAPH_MODE)
+            >>> init()
+            >>> ms.set_seed(1)
+            >>>
+            >>> class Network(nn.Cell):
+            ...     def __init__(self):
+            ...         super().__init__()
+            ...         self.flatten = ops.Flatten()
+            ...         self.fc1_weight = ms.Parameter(initializer("normal", [28*28, 512], ms.float32))
+            ...         self.fc2_weight = ms.Parameter(initializer("normal", [512, 512], ms.float32))
+            ...         self.fc3_weight = ms.Parameter(initializer("normal", [512, 10], ms.float32))
+            ...         self.matmul1 = ops.MatMul()
+            ...         self.relu1 = ops.ReLU()
+            ...         self.matmul2 = ops.MatMul()
+            ...         self.relu2 = ops.ReLU()
+            ...         self.matmul3 = ops.MatMul()
+            ...
+            ...     def construct(self, x):
+            ...         x = self.flatten(x)
+            ...         x = self.matmul1(x, self.fc1_weight)
+            ...         x = self.relu1(x)
+            ...         x = self.matmul2(x, self.fc2_weight)
+            ...         x = self.relu2(x)
+            ...         logits = self.matmul3(x, self.fc3_weight)
+            ...         return logits
+            >>> net = Network()
+            >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
+            >>> parallel_net.disable_loss_repeated_mean()
         """
         self._loss_repeated_mean = False
 

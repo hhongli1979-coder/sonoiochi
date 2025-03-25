@@ -9,16 +9,16 @@
         使用Model高阶接口进行训练或推理时，传入Model的network必须用AutoParallel进行封装。
         使用函数式训练或推理接口时，必须在最外层进行AutoParallel进行封装，即对AutoParallel进行编译。
         使用函数式训练或推理接口时，暂不支持数据下沉场景。
-        
+
 
     参数：
         - **network** (Cell或Function，必选) - 待封装的前向网络的顶层Cell或函数，必须是Cell类型或者Python函数。
         - **parallel_mode** (str，可选) - 并行模式。默认为 `semi_auto`，支持：
-  
+
           - ``"semi_auto"``: 半自动化并行模式，支持数据并行、算子级并行、优化器并行和流水线并行场景，默认开启该模式
-  
+
           - ``"sharding_propagation"``: 策略传播搜索模式
-  
+
           - ``"recursive_programming"``: 递归编程搜索模式
 
 
@@ -32,7 +32,7 @@
 
         参数：
             - **file_path** (dict) - Cell的配置信息，目前用于绑定Cell和数据集。用户也可通过该参数自定义Cell属性。
-        
+
         异常：
             - **TypeError** - 文件路径类型非字符串
             - **KeyError** - 文件路径非绝对路径或非JSON文件后缀结尾
@@ -48,11 +48,11 @@
 
         参数：
             - **file_path** (str) - 绝对路径的JSON文件
-  
+
         异常：
             - **TypeError** - 文件路径类型非字符串
             - **KeyError** - 文件路径非绝对路径或非JSON文件后缀结尾
-            
+
 
     .. py:method:: dataset_strategy(config)
 
@@ -60,7 +60,7 @@
 
         参数：
             - **config** (Union[str, tuple(tuple), tuple(Layout)]) - 数据集切分策略配置
-  
+
         异常：
             - **TypeError** - config不是字符串或元组类型
             - **TypeError** - config是元组类型时，元组中的元素不是"元组类型"或者"Layout类型"中的一个
@@ -95,4 +95,30 @@
         开启后，限制并行编译过程中的模型权重参数初始化。
 
         .. warning::
-            - 实验性接口，未来可能变更或移除。
+            实验性接口，未来可能变更或移除。
+
+    .. py:method:: pipeline(stages, output_broadcast, interleave, scheduler)
+
+        配置流水线阶段的数量，stage的结果是否广播，是否启用interleave调度，配置流水线并行时配置调度策略。
+
+        参数：
+            - **stages** (int) - 设置流水线并行的阶段信息。
+            - **output_broadcast** (bool) - 在执行流水线并行推理时，是否将最后阶段的结果广播到其他阶段。
+            - **interleave** (bool) - 是否启用交错调度
+            - **scheduler** (str) - 调度器的类型
+        异常：
+            - **TypeError** - 'stages'的类型非int
+            - **ValueError** - stages <= 0
+            - **TypeError** - 'output_broadcast'的类型非bool
+            - **TypeError** - 'interleave'的类型非bool
+            - **TypeError** - 'scheduler'的类型非str
+            - **ValueError** - 'scheduler'的类型非支持
+
+    .. py:method:: enable_gradients_mean()
+        开启后，在并行模式下，开启对梯度执行allreduce 操作后的mean操作
+
+    .. py:method:: disable_gradient_fp32_sync()
+        开启后，关闭梯度间的fp32通信
+
+    .. py:method:: disable_loss_repeated_mean()
+        开启后，loss在多卡重复计算时，均值运算符不会向后执行。
