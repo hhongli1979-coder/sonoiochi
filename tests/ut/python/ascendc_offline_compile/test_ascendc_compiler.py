@@ -14,6 +14,7 @@ def test_parse_args():
     Expectation: Configuration object should have correct paths and `install` flag set to True.
     """
     test_args = ['filename', '-o', 'host_path', '-k', 'kernel_path', '-i']
+    print("test for py39")
     with patch('sys.argv', test_args):
         res = get_config()
         assert res.op_host_path == "host_path"

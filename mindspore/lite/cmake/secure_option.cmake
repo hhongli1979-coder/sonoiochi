@@ -4,6 +4,7 @@ if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
     set(CMAKE_SKIP_INSTALL_RPATH TRUE)
 endif()
 
+message(WARNING "test for py39")
 if(MSVC)
     set(SECURE_C_FLAGS "/GS")
     set(SECURE_CXX_FLAGS "/GS")
