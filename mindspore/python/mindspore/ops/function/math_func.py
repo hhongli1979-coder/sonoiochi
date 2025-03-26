@@ -13830,6 +13830,7 @@ __all__ = [
     'digamma',
     'lgamma',
     'tensor_div',
+    'tensor_div_',
     'div',
     'divide',
     'true_divide',
