@@ -1,16 +1,16 @@
 if(ENABLE_GITEE)
-    set(REQ_URL "https://gitee.com/mirrors/ompi/repository/archive/v4.1.4.tar.gz")
-    set(SHA256 "b7c084ee3c292aba6caf02493dbeaf0767d0cb5b3a64289a0f74cb144bfaf230")
+    set(REQ_URL "https://gitee.com/mirrors/ompi/repository/archive/v5.0.3.tar.gz")
+    set(SHA256 "d362e6f0eb73b43e076420ec7abbfabaf403e89f72dd1f812b19d62bf2487846")
     set(PRE_CONFIGURE_CMD "./autogen.pl")
 else()
-    set(REQ_URL "https://download.open-mpi.org/release/open-mpi/v4.1/openmpi-4.1.4.tar.gz")
-    set(SHA256 "e166dbe876e13a50c2882e11193fecbc4362e89e6e7b6deeb69bf095c0f4fc4c")
+    set(REQ_URL "https://download.open-mpi.org/release/open-mpi/v5.0/openmpi-5.0.3.tar.gz")
+    set(SHA256 "3e12160dd1d6f5cd8897bbab63a05fb9223a1e20a1726db23607aac25dc1aa19")
     set(PRE_CONFIGURE_CMD "")
 endif()
 
 set(ompi_CXXFLAGS "-D_FORTIFY_SOURCE=2 -O2")
 mindspore_add_pkg(ompi
-        VER 4.1.4
+        VER 5.0.3
         LIBS mpi
         URL ${REQ_URL}
         SHA256 ${SHA256}
