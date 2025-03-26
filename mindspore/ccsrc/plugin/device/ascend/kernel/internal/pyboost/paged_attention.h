@@ -56,12 +56,38 @@ class InternalKernelInfoPagedAttention : public InternalKernelInfo {
     }
     return true;
   }
+
+  inline void CheckMask() {
+    mask_type_ = internal::PagedAttentionParam::MaskType::kMaskTypeNone;
+    auto enable_lookahead =
+      std::any_of(q_seq_len_.begin(), q_seq_len_.end(), [](int32_t seq_len) { return seq_len > 1; });
+    if (enable_lookahead) {
+      if (has_attn_mask_) {
+        mask_type_ = internal::PagedAttentionParam::MaskType::kMaskTypeLookAhead;
+      }
+    } else {
+      q_seq_len_.clear();
+    }
+
+    if (has_alibi_mask_) {
+      if (mask_type_ == internal::PagedAttentionParam::MaskType::kMaskTypeLookAhead) {
+        MS_LOG(EXCEPTION) << "For op " << kernel_name_ << ", lookahead cannot be enabled when alibi_mask exists.";
+      } else {
+        mask_type_ = internal::PagedAttentionParam::MaskType::kMaskTypeAlibi;
+      }
+    }
+  }
+
+  float tor_;
   int32_t head_num_;
   int32_t kv_head_num_;
+  int32_t kv_cache_quant_mode_;
+  int32_t mla_v_dim_;
   std::vector<int32_t> kv_seq_len_;
   std::vector<int32_t> q_seq_len_;
-  float tor_;
-  int32_t kv_cache_quant_mode_;
+  internal::PagedAttentionParam::MaskType mask_type_;
+  internal::PagedAttentionParam::MaskMode mask_mode_;
+  bool has_attn_mask_{false};
   bool has_alibi_mask_{false};
 };
 }  // namespace kernel

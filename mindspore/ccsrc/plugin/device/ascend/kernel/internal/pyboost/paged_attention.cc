@@ -29,13 +29,13 @@ internal::InternalOpPtr InternalKernelInfoPagedAttention::CreateKernel(
   param.kv_head_num = kv_head_num_;
   param.tor = tor_;
   param.kv_cache_quant_mode = kv_cache_quant_mode_;
-  param.mask_type = internal::PagedAttentionParam::MaskType::kMaskTypeNone;
+  param.mask_mode = mask_mode_;
+  param.mla_v_dim = mla_v_dim_;
+
+  CheckMask();
+  param.mask_type = mask_type_;
   param.q_seq_len = q_seq_len_;
   param.kv_seq_len = kv_seq_len_;
-
-  if (has_alibi_mask_) {
-    param.mask_type = internal::PagedAttentionParam::MaskType::kMaskTypeAlibi;
-  }
 
   return internal::CreatePagedAttentionOp(inputs, outputs, param, internal::kInternalPagedAttentionOpName);
 }
@@ -62,10 +62,6 @@ void InternalKernelInfoPagedAttention::Call(
                                        attn_mask.has_value() ? attn_mask.value() : nullptr,
                                        alibi_mask.has_value() ? alibi_mask.value() : nullptr};
   std::vector<BaseTensorPtr> outputs = op->outputs();
-  pyboost::PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), query, key_cache, value_cache,
-                                         block_tabels, context_lens, antiquant_scale, antiquant_offset, attn_mask,
-                                         alibi_mask);
-  pyboost::PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), outputs);
   internal_inputs_shape_.resize(inputs.size());
   internal_outputs_shape_.resize(outputs.size());
   TransInternalShapes(internal_inputs_shape_, inputs);
@@ -75,16 +71,19 @@ void InternalKernelInfoPagedAttention::Call(
   tor_ = scale_value;
   kv_head_num_ = static_cast<int32_t>(kv_head_num);
   kv_cache_quant_mode_ = static_cast<int32_t>(kv_cache_quant_mode);
+  mask_mode_ = static_cast<internal::PagedAttentionParam::MaskMode>(mask_mode);
+  mla_v_dim_ = static_cast<int32_t>(mla_v_dim);
 
   (void)GetSeqLenFromInputTensor(context_lens, &kv_seq_len_);
   if (q_seq_lens.has_value()) {
     (void)GetSeqLenFromInputTensor(q_seq_lens.value(), &q_seq_len_);
   }
 
-  has_alibi_mask_ = inputs.back() != nullptr;
+  has_attn_mask_ = attn_mask.has_value();
+  has_alibi_mask_ = alibi_mask.has_value();
 
   auto op_key = CalcInternalOpApiHash(kernel_name_, inputs, head_num_, tor_, kv_head_num_, kv_cache_quant_mode_,
-                                      q_seq_len_, kv_seq_len_);
+                                      mask_mode_, mla_v_dim_, q_seq_len_, kv_seq_len_);
   GetOrCreateKernel(op, inputs, outputs, op_key);
   LAUNCH_INTERNAL(kernel_name_, op, internal_op_, inputs, outputs, tiling_info_);
 }

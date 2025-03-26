@@ -596,7 +596,6 @@ class InternalOpCppCodeGenerator():
 
     MS_INTERNAL_KERNEL_LIST = ["MatMul", "Add", "Cast", "ApplyRotaryPosEmb", "FlashAttentionScore", "Gather", "GeLu",
                                "Mul", "PagedAttention", "ReshapeAndCache", "RmsNorm", "Sub", "Swiglu", "Transpose"]
-    SPECIAL_INTERNAL_KERNEL_LIST = ["FlashAttentionScore", "PagedAttention"]
 
     def __init__(self):
         """
@@ -657,7 +656,17 @@ class InternalOpCppCodeGenerator():
         need_malloc_tensors, _, _ = op_parser.parse_need_malloc_tensors()
         create_input_address = ''
         create_output_address = ''
-        if op_proto.op_class.name in InternalOpCppCodeGenerator.SPECIAL_INTERNAL_KERNEL_LIST:
+        op_name = op_proto.op_class.name
+        if op_name == 'FlashAttentionScore':
+            args = 'query_tensor, key_tensor, value_tensor, real_shift_tensor, attn_mask_tensor'
+            create_input_address = f'PyBoostUtils::PrepareOpInputs(device_context_, op->stream_id(), {args});\n'
+            create_output_address = 'PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), {outputs_[3]});\n'
+            return create_input_address, create_output_address
+        if op_name == 'PagedAttention':
+            args = 'query_tensor, key_cache_tensor, value_cache_tensor, block_tables_tensor, context_lens_tensor, '
+            args += 'antiquant_scale_tensor, antiquant_offset_tensor, attn_mask_tensor, alibi_mask_tensor'
+            create_input_address = f'PyBoostUtils::PrepareOpInputs(device_context_, op->stream_id(), {args});\n'
+            create_output_address = 'PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);\n'
             return create_input_address, create_output_address
         args_list = ''
         for item in need_malloc_tensors:
