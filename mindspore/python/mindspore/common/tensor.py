@@ -2878,8 +2878,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> print(out2)
             1
         """
-        if self.ndim == 1 and self.size == 0:
-            return []
         return self._tolist()
 
 
