@@ -55,7 +55,7 @@ namespace mindspore {
 namespace pijit {
 
 void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard);
-static void AddGradFlagForParam(const OptGuardPtr &guard, bool detach);
+static void AddGradFlagForParam(const OptGuardPtr &guard);
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode);
 
 class StaticAnalysisExceptionCleaner {
@@ -150,17 +150,6 @@ static void ensureInitialize() {
   init = true;
 }
 
-void Traceback::PushInlineInfo(InlineInfo info) {
-  const auto &it = inline_infos_.find(info.root_name_);
-  if (it != inline_infos_.cend()) {
-    it->second.push_back(info);
-  } else {
-    std::list<InlineInfo> inlines;
-    inlines.push_back(info);
-    inline_infos_.emplace(info.root_name_, inlines);
-  }
-}
-
 static void PrintLabel(std::stringstream &os, const std::string &str, int distance = 30) {
   os << std::left << std::setw(distance) << str << ": ";
 }
@@ -208,34 +197,11 @@ std::string Traceback::Dump(bool is_all) const {
     } else {
       os << std::left << std::setw(kThree * width) << "unknown";
     }
-    os << std::left << std::setw(width) << tb.code_size_ << " =====>\n";
-    // dump inline info
-    DumpInlineInfo(os, tb.func_name_);
+    os << std::left << std::setw(width) << tb.code_size_ << "\n";
   }
   os << "\n\n";
-  if (is_all) {
-    os << DumpSummary();
-  }
+  os << DumpSummary();
   return os.str();
-}
-
-void Traceback::DumpInlineInfo(std::stringstream &os, const std::string &func_name) const {
-  const auto &it = inline_infos_.find(func_name);
-  if (it == inline_infos_.cend()) {
-    return;
-  }
-  for (const auto &info : it->second) {
-    std::string space((info.depth + 1) * kTwo, ' ');
-    os << space << "| inline_info:" << GetInlineReasonDesc(static_cast<InlineReason>(info.res))
-       << " line:" << info.line;
-    if (!info.inline_name_.empty()) {
-      os << " func_name:" << info.inline_name_;
-    }
-    if (info.res == InlineReason::kInline || info.res == InlineReason::kInlinePartial) {
-      os << " code_size:" << info.code_size_;
-    }
-    os << "\n";
-  }
 }
 
 std::string Traceback::DumpSummary() const {
@@ -248,7 +214,6 @@ std::string Traceback::DumpSummary() const {
   os << tbs_.size() << "\n";
 
   std::array<int, kStopTrace_Reason_Count> stop_trace_reason_array{0};
-  std::array<int, kInline_Reason_Count> inline_reason_array{0};
   int graph_mode_num = 0;
   int raw_code_size = raw_code_size_;
   int pynative_code_size = 0;
@@ -265,17 +230,6 @@ std::string Traceback::DumpSummary() const {
       // count stop trace reason
       stop_trace_reason_array[it_trace->second]++;
     }
-    const auto &it_inline = inline_infos_.find(tb.func_name_);
-    if (it_inline == inline_infos_.cend()) {
-      continue;
-    }
-    for (const auto &info : it_inline->second) {
-      // count inline reason
-      inline_reason_array[info.res]++;
-      if (info.res == InlineReason::kInline || info.res == InlineReason::kInlinePartial) {
-        raw_code_size += info.code_size_;
-      }
-    }
   }
   PrintLabel(os, "graph_mode_num");
   os << graph_mode_num << "\n";
@@ -287,29 +241,13 @@ std::string Traceback::DumpSummary() const {
   os << graph_mode_code_size << "\n";
   os << "----------stop_trace_reason----------\n";
   for (size_t i = 0; i < stop_trace_reason_array.size(); ++i) {
-    PrintLabel(os, GetStopTraceReasonDesc(static_cast<StopTraceReason>(i)));
-    os << stop_trace_reason_array[i] << "\n";
-  }
-  os << "----------inline_reason----------\n";
-  for (size_t i = 0; i < inline_reason_array.size(); ++i) {
-    PrintLabel(os, GetInlineReasonDesc(static_cast<InlineReason>(i)));
-    os << inline_reason_array[i] << "\n";
+    if (stop_trace_reason_array[i] > 0) {
+      PrintLabel(os, GetStopTraceReasonDesc(static_cast<StopTraceReason>(i)));
+      os << stop_trace_reason_array[i] << "\n";
+    }
   }
   os << "\n\n";
   return os.str();
-}
-
-std::string Traceback::GetStopTrace() {
-  std::string res;
-  for (auto item : stop_trace_res_) {
-    if (res.size() == 0) {
-      res += std::string("\"") + item.first + "\":" + std::to_string(SizeToInt(item.second));
-    } else {
-      res += std::string("\"") + item.first + "\":" + std::to_string(SizeToInt(item.second));
-    }
-  }
-  res = std::string("{") + res + std::string("}");
-  return res;
 }
 
 int Traceback::FindMaxNameLength(const std::list<Element> &tbs) const {
@@ -328,7 +266,7 @@ static void GuardForFrame(const PyFrameWrapper &f, const OptCodePtr &oc, const G
   const char *code_name = f.GetCode().Name();
   AddConfigToGuard(conf, oc->GetGuard());
   // parameter guard is delay to graph parameter build
-  AddGradFlagForParam(oc->GetGuard(), conf.GetBoolConfig(GraphJitConfig::kGuardDetachObject));
+  AddGradFlagForParam(oc->GetGuard());
   // It tooks too much time in Guard's GetDescript function when trace depth is too large.
   MS_LOG(DEBUG) << "Guard on " << code_name << " by " << oc->GetGuard()->GetDescript() << "!" << std::endl;
 }
@@ -520,7 +458,7 @@ void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
   guard->UpdateConfig(bool_cfg, int_cfg);
 }
 
-static void AddGradFlagForParam(const OptGuardPtr &guard, bool detach) {
+static void AddGradFlagForParam(const OptGuardPtr &guard) {
   bool grad_flag = pynative::GradState::Get().RequiresGrad();
   CustomizedTracePtr ptr = std::make_shared<CustomizedTrace>(
     grad_flag ? Py_True : Py_False,
@@ -537,9 +475,6 @@ static void AddGradFlagForParam(const OptGuardPtr &guard, bool detach) {
              std::string("}(type:") + std::to_string(TraceType::Customized) + std::string(")");
     });
   guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GEqual, true);
-  if (detach) {
-    ptr->Detach();
-  }
 }
 
 extern bool UnsupportedCodeTypeCheck(PyCodeObject *co);
@@ -713,11 +648,6 @@ static py::object CallCompiledResults(PyThreadState *tstate, const PyFrameWrappe
   }
   c->code()->Inc();
 
-  // dump traceback
-  if (c->conf()->GetBoolConfig(GraphJitConfig::kPrintTraceback)) {
-    // dump all traceback for the root function
-    GRAPH_JIT_LOG_F("%s\n", c->tbs()->Dump(true).c_str());
-  }
   if (!PyErr_Occurred()) {
     c->tbs()->Clear();
   }
