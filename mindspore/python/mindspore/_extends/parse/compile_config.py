@@ -351,6 +351,15 @@ Value Range:
 """
 CHECK_PASS_NODE_SCOPE = ''
 
+"""
+Name: GRAD_JIT_FILTER
+Function: Whether to filter grad jit graph.
+Value Range:
+    1: Enable
+    Default: Disable.
+"""
+GRAD_JIT_FILTER = ''
+
 __all__ = [
     "COMPILE_PROFILE",
     "COMPILE_PROFILE_FINISH_ACTION",
@@ -389,4 +398,5 @@ __all__ = [
     "PIJIT_SUBGRAPH_BREAK_OPTIMIZE",
     "PUT_ALL_CNODE_INTO_ORDER_LIST",
     "CHECK_PASS_NODE_SCOPE",
+    "GRAD_JIT_FILTER",
 ]
