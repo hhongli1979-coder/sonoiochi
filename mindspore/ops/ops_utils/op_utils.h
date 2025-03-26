@@ -369,6 +369,12 @@ static inline void CheckType(const std::set<TypeId> &valid_types, const TypeId &
   }
 }
 
+// Check if it is a list or tuple (including namedtuple).
+bool IsTupleOrList(const AbstractBasePtr &abs);
+
+// Some sequence ops are not supported in strict mode, check if it should run with jit-fallback.
+bool ShouldRunWithJitFallback(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args);
+
 #define RETURN_IF_OPTIONAL_HAS_VALUE(opt) \
   do {                                    \
     if (opt.has_value()) {                \

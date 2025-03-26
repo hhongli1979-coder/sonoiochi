@@ -30,7 +30,7 @@
 namespace mindspore {
 namespace ops {
 AbstractBasePtr LessImpl(const AbstractBasePtrList &seqx_elements, const AbstractBasePtrList &seqy_elements,
-                         const std::string &prim_name, const bool is_less_equal = true) {
+                         const std::string &prim_name, bool support_jit_fallback, const bool is_less_equal = true) {
   size_t x_size = seqx_elements.size();
   size_t y_size = seqy_elements.size();
   size_t max_size = std::max(x_size, y_size);
@@ -52,6 +52,16 @@ AbstractBasePtr LessImpl(const AbstractBasePtrList &seqx_elements, const Abstrac
         y_element->GetType()->type_id() == kObjectTypeTensorType) {
       MS_EXCEPTION(TypeError) << "For primitive '" << prim_name << "', the input element must be scalar, but got "
                               << x_element->ToString() << " and " << y_element->ToString();
+    }
+    if (IsTupleOrList(x_element) || IsTupleOrList(y_element)) {
+      // In strict mode, this primitive does not support comparisons of nested tuples (or lists).
+      if (support_jit_fallback) {
+        MS_LOG(DEBUG) << "Is nested sequence, use jit-fallback to run primitive '" << prim_name << "'";
+        return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
+      } else {
+        MS_EXCEPTION(TypeError) << "For primitive '" << prim_name << "', the input element must be scalar, but got "
+                                << x_element->ToString() << " and " << y_element->ToString();
+      }
     }
     auto x_value = x_element->GetValue();
     auto y_value = y_element->GetValue();
@@ -97,7 +107,8 @@ AbstractBasePtr SequenceLessInferInner(const PrimitivePtr &primitive, const std:
   const auto &seqx_elements = seqx_abs->elements();
   const auto &seqy_elements = seqy_abs->elements();
 
-  return LessImpl(seqx_elements, seqy_elements, prim_name, is_less_equal);
+  bool support_jit_fallback = ShouldRunWithJitFallback(primitive, input_args);
+  return LessImpl(seqx_elements, seqy_elements, prim_name, support_jit_fallback, is_less_equal);
 }
 
 class SequenceLessThanInfer : public abstract::OpInferBase {

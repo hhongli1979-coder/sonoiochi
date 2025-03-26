@@ -31,7 +31,7 @@
 namespace mindspore {
 namespace ops {
 AbstractBasePtr SequenceIsGreater(const AbstractBasePtrList &seqx_elements, const AbstractBasePtrList &seqy_elements,
-                                  const std::string &prim_name, const bool &include_equal) {
+                                  const std::string &prim_name, bool support_jit_fallback, const bool &include_equal) {
   size_t x_len = seqx_elements.size();
   size_t y_len = seqy_elements.size();
   size_t max_len = std::max(x_len, y_len);
@@ -49,6 +49,16 @@ AbstractBasePtr SequenceIsGreater(const AbstractBasePtrList &seqx_elements, cons
         y_element->GetType()->type_id() == kObjectTypeTensorType) {
       MS_EXCEPTION(TypeError) << "For primitive tupel_equal, the input element must be scalar, but got "
                               << x_element->ToString() << " and " << y_element->ToString();
+    }
+    if (IsTupleOrList(x_element) || IsTupleOrList(y_element)) {
+      // In strict mode, this primitive does not support comparisons of nested tuples (or lists).
+      if (support_jit_fallback) {
+        MS_LOG(DEBUG) << "Is nested sequence, use jit-fallback to run primitive '" << prim_name << "'";
+        return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
+      } else {
+        MS_EXCEPTION(TypeError) << "For primitive '" << prim_name << "', the input element must be scalar, but got "
+                                << x_element->ToString() << " and " << y_element->ToString();
+      }
     }
     if (x_element->GetValue()->ContainsValueAny() || y_element->GetValue()->ContainsValueAny()) {
       return std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
@@ -88,7 +98,9 @@ AbstractBasePtr SequenceGreaterInferInner(const PrimitivePtr &primitive, const s
   }
   const auto &seqx_elements = seqx_abs->elements();
   const auto &seqy_elements = seqy_abs->elements();
-  return SequenceIsGreater(seqx_elements, seqy_elements, prim_name, include_equal);
+
+  bool support_jit_fallback = ShouldRunWithJitFallback(primitive, input_args);
+  return SequenceIsGreater(seqx_elements, seqy_elements, prim_name, support_jit_fallback, include_equal);
 }
 
 class SequenceGreaterThanInfer : public abstract::OpInferBase {

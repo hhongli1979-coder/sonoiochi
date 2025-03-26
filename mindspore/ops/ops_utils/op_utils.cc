@@ -21,6 +21,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include <limits>
@@ -40,6 +41,7 @@
 #include "mindapi/base/type_id.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/ops/op_def/sequence_op_name.h"
 #include "ops/op_def.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
@@ -48,6 +50,7 @@
 #include "ir/func_graph.h"
 #include "ops/ops_func_impl/simple_infer.h"
 #include "utils/ms_context.h"
+#include "include/common/fallback.h"
 
 namespace mindspore {
 namespace ops {
@@ -1173,5 +1176,30 @@ TypeId ConvertTypeBetweenTensorAndScalar(const TypeId &tensor_type_id, const Typ
 }
 
 size_t GetHashId(int a, int b) { return a < b ? hash_combine(a, b) : hash_combine(b, a); }
+
+bool IsTupleOrList(const AbstractBasePtr &abs) {
+  if (abs == nullptr) {
+    return false;
+  }
+  // AbstractNamedTuple is a subclass of AbstractTuple.
+  return abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>();
+}
+
+bool ShouldRunWithJitFallback(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  if (fallback::GetJitSyntaxLevel() < kCompatible) {
+    return false;
+  }
+  if (prim == nullptr) {
+    return false;
+  }
+  static const std::unordered_set<std::string> sequence_ops{
+    kTupleLtOpName, kTupleLeOpName, kTupleGreaterThanOpName, kTupleGreaterEqualOpName,
+    kListLtOpName,  kListLeOpName,  kListGreaterThanOpName,  kListGreaterEqualOpName};
+  if (sequence_ops.find(prim->name()) != sequence_ops.end()) {
+    return CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(input_args);
+  }
+  return false;
+}
+
 }  // namespace ops
 }  // namespace mindspore
