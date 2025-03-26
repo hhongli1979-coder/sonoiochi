@@ -1310,7 +1310,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
 }
 
 void GraphScheduler::ChildAfterFork() {
-  MS_LOG(DEBUG) << "GraphScheduler reinitialize after fork.";
+  MS_LOG(INFO) << "GraphScheduler reinitialize after fork.";
   auto actor_manager = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actor_manager);
 
@@ -1325,7 +1325,7 @@ void GraphScheduler::ChildAfterFork() {
     actor_manager->ResetActorAfterFork(KernelAsyncLaunchActor::GetInstance());
   }
 
-  MS_LOG(DEBUG) << "GraphScheduler reinitialize after fork done.";
+  MS_LOG(INFO) << "GraphScheduler reinitialize after fork done.";
 }
 
 bool GraphScheduler::CheckSingleThreadRunningCondition(ActorSet *const actor_set,

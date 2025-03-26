@@ -175,18 +175,18 @@ void AsyncHqueue::WorkerJoin() {
 }
 
 void AsyncHqueue::ChildAfterFork() {
-  MS_LOG(DEBUG) << "AsyncHqueue reinitialize after fork.";
+  MS_LOG(INFO) << "AsyncHqueue reinitialize after fork.";
   if (task_cond_var_ != nullptr) {
-    MS_LOG(DEBUG) << "Release and recreate task_cond_var_.";
+    MS_LOG(INFO) << "Release and recreate task_cond_var_.";
     (void)task_cond_var_.release();
     task_cond_var_ = std::make_unique<std::condition_variable>();
   }
   if (worker_ != nullptr) {
-    MS_LOG(DEBUG) << "Release and recreate worker_.";
+    MS_LOG(INFO) << "Release and recreate worker_.";
     (void)worker_.release();
     worker_ = std::make_unique<std::thread>(&AsyncHqueue::WorkerLoop, this);
   }
-  MS_LOG(DEBUG) << "AsyncHqueue reinitialize after fork done.";
+  MS_LOG(INFO) << "AsyncHqueue reinitialize after fork done.";
 }
 
 void AsyncHqueue::CheckException() {

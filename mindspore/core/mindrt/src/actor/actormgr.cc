@@ -310,7 +310,7 @@ void ActorMgr::Wait(const AID &id) {
 
 void ActorMgr::ChildAfterFork() {
   if (inner_pool_) {
-    MS_LOG(DEBUG) << "ActorMgr reinitialize inner_pool_ after fork.";
+    MS_LOG(INFO) << "ActorMgr reinitialize inner_pool_ after fork.";
     inner_pool_->ChildAfterFork();
   }
 }

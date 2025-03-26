@@ -65,26 +65,26 @@ void Pipeline::SetSpin(bool spin) {
 }
 
 void Pipeline::ChildAfterFork() {
-  MS_LOG(DEBUG) << "Pipeline reinitialize after fork start.";
+  MS_LOG(INFO) << "Pipeline reinitialize after fork start.";
   AsyncRQueue::ChildAfterForkPre();
   frontend_stage_->ChildAfterFork();
   bprop_stage_->ChildAfterFork();
   backend_stage_->ChildAfterFork();
   launch_stage_->ChildAfterFork();
-  MS_LOG(DEBUG) << "Pipeline reinitialize after fork end.";
+  MS_LOG(INFO) << "Pipeline reinitialize after fork end.";
 }
 
 void Pipeline::ParentBeforeFork() {
   WaitAll();
   GilReleaseWithCheck gil_release;
   stress_detect_->Wait();
-  MS_LOG(DEBUG) << "ParentBeforeFork start";
+  MS_LOG(INFO) << "ParentBeforeFork start";
   frontend_stage_->ParentBeforeFork();
   bprop_stage_->ParentBeforeFork();
   backend_stage_->ParentBeforeFork();
   launch_stage_->ParentBeforeFork();
   stress_detect_->ParentBeforeFork();
-  MS_LOG(DEBUG) << "ParentBeforeFork end";
+  MS_LOG(INFO) << "ParentBeforeFork end";
 }
 
 void Pipeline::DisablePipeline() {

@@ -34,33 +34,33 @@ namespace mindspore {
 
 void RegisterForkCallbacks() {
 #if !defined(_WIN32)
-  MS_LOG(DEBUG) << "Register MsContext fork callbacks.";
+  MS_LOG(INFO) << "Register MsContext fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(MsContext::GetInstance(), static_cast<void (MsContext::*)()>(nullptr),
                                              static_cast<void (MsContext::*)()>(nullptr), &MsContext::ChildAfterFork);
-  MS_LOG(DEBUG) << "Register ActorMgr fork callbacks.";
+  MS_LOG(INFO) << "Register ActorMgr fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(ActorMgr::GetActorMgrRef(), static_cast<void (ActorMgr::*)()>(nullptr),
                                              static_cast<void (ActorMgr::*)()>(nullptr), &ActorMgr::ChildAfterFork);
-  MS_LOG(DEBUG) << "Register Common ThreadPool fork callbacks.";
+  MS_LOG(INFO) << "Register Common ThreadPool fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(
     &common::ThreadPool::GetInstance(), static_cast<void (common::ThreadPool::*)()>(nullptr),
     static_cast<void (common::ThreadPool::*)()>(nullptr), &common::ThreadPool::ChildAfterFork);
-  MS_LOG(DEBUG) << "Register PyNativeExecutor fork callbacks.";
+  MS_LOG(INFO) << "Register PyNativeExecutor fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(
     pynative::PyNativeExecutor::GetInstance(), &pynative::PyNativeExecutor::ParentBeforeFork,
     static_cast<void (pynative::PyNativeExecutor::*)()>(nullptr), &pynative::PyNativeExecutor::ChildAfterFork);
-  MS_LOG(DEBUG) << "Register GraphExecutorPy fork callbacks.";
+  MS_LOG(INFO) << "Register GraphExecutorPy fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(
     pipeline::GraphExecutorPy::GetInstance(), &pipeline::GraphExecutorPy::ParentBeforeFork,
     &pipeline::GraphExecutorPy::ParentAfterFork, &pipeline::GraphExecutorPy::ChildAfterFork);
-  MS_LOG(DEBUG) << "Register OpExecutor fork callbacks.";
+  MS_LOG(INFO) << "Register OpExecutor fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(
     &runtime::OpExecutor::GetInstance(), static_cast<void (runtime::OpExecutor::*)()>(nullptr),
     static_cast<void (runtime::OpExecutor::*)()>(nullptr), &runtime::OpExecutor::ChildAfterFork);
-  MS_LOG(DEBUG) << "Register DeviceContextManager fork callbacks.";
+  MS_LOG(INFO) << "Register DeviceContextManager fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(
     &device::DeviceContextManager::GetInstance(), static_cast<void (device::DeviceContextManager::*)()>(nullptr),
     static_cast<void (device::DeviceContextManager::*)()>(nullptr), &device::DeviceContextManager::ChildAfterFork);
-  MS_LOG(DEBUG) << "Register GraphScheduler fork callbacks.";
+  MS_LOG(INFO) << "Register GraphScheduler fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(
     &runtime::GraphScheduler::GetInstance(), static_cast<void (runtime::GraphScheduler::*)()>(nullptr),
     static_cast<void (runtime::GraphScheduler::*)()>(nullptr), &runtime::GraphScheduler::ChildAfterFork);
@@ -68,12 +68,12 @@ void RegisterForkCallbacks() {
 }
 
 void PrepareBeforeFork() {
-  MS_LOG(DEBUG) << "Parent process before fork.";
+  MS_LOG(INFO) << "Parent process before fork.";
 
   // Register fork callbacks when first fork event occurs.
   static std::once_flag once_flag_;
   std::call_once(once_flag_, [&]() {
-    MS_LOG(DEBUG) << "Register fork event callbacks.";
+    MS_LOG(INFO) << "Register fork event callbacks.";
     RegisterForkCallbacks();
   });
 
@@ -84,17 +84,17 @@ void PrepareBeforeFork() {
   // otherwise the child process will block when acquiring the gil lock.
   ForkUtils::GetInstance().SetGilHoldBeforeFork(PyGILState_Check());
   if (!ForkUtils::GetInstance().IsGilHoldBeforeFork()) {
-    MS_LOG(DEBUG) << "Acquire GIL lock in parent process before fork.";
+    MS_LOG(INFO) << "Acquire GIL lock in parent process before fork.";
     ForkUtils::GetInstance().SetGilState(static_cast<int>(PyGILState_Ensure()));
   }
 }
 
 void ParentAtFork() {
-  MS_LOG(DEBUG) << "Parent process at fork.";
+  MS_LOG(INFO) << "Parent process at fork.";
 
   // Release the gil lock that was acquired manually before forking.
   if (!ForkUtils::GetInstance().IsGilHoldBeforeFork()) {
-    MS_LOG(DEBUG) << "Release GIL lock acquired manually before fork.";
+    MS_LOG(INFO) << "Release GIL lock acquired manually before fork.";
     PyGILState_Release(static_cast<PyGILState_STATE>(ForkUtils::GetInstance().GetGilState()));
   }
 
@@ -103,7 +103,7 @@ void ParentAtFork() {
 }
 
 void ChildAtFork() {
-  MS_LOG(DEBUG) << "Child process at fork.";
+  MS_LOG(INFO) << "Child process at fork.";
 
   // Release the gil lock that was acquired manually before forking.
   if (!ForkUtils::GetInstance().IsGilHoldBeforeFork()) {
@@ -121,7 +121,7 @@ void SetPDeathSig(int signal) {
   // On other systems the following function call has no effect.
   // This is set to ensure that non-daemonic child processes can
   // terminate if their parent terminates before they do.
-  MS_LOG(DEBUG) << "Set prctl PR_SET_PDEATHSIG: " << signal;
+  MS_LOG(INFO) << "Set prctl PR_SET_PDEATHSIG: " << signal;
   auto res = prctl(PR_SET_PDEATHSIG, signal);
   if (res < 0) {
     MS_LOG(WARNING) << "Set prctl PR_SET_PDEATHSIG failed:(" << errno << ")" << strerror(errno);
