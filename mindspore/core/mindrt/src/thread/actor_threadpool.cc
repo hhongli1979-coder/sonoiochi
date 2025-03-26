@@ -69,6 +69,7 @@ bool ActorWorker::RunQueueActorTask() {
                     << " to exclusive, thread id: " << std::this_thread::get_id();
   }
 
+  std::this_thread::sleep_for(std::chrono::microseconds(rand() % 50000 + 1));
   actor->Run();
   return true;
 }

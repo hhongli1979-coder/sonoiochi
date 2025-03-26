@@ -127,12 +127,14 @@ enum class KernelTransformType {
     if ((op_context).error_info_.empty()) {                    \
       (op_context).error_info_ = message;                      \
     }                                                          \
+    MS_LOG(ERROR) << message;                                  \
     (op_context).SetFailed(kFailure);                          \
     return;                                                    \
   } while (0);
 
 #define SET_OPCONTEXT_SUCCESS_RET(op_context) \
   do {                                        \
+    MS_LOG(WARNING) << "Runtime set success"; \
     (op_context).SetSuccess(kSuccess);        \
     return;                                   \
   } while (0);
@@ -145,6 +147,7 @@ enum class KernelTransformType {
     if ((op_context).error_info_.empty()) {                                          \
       (op_context).error_info_ = message;                                            \
     }                                                                                \
+    MS_LOG(ERROR) << message;                                                        \
     (op_context).SetFailed(kFailure);                                                \
     return;                                                                          \
   } while (0);
@@ -168,6 +171,7 @@ enum class KernelTransformType {
     if ((op_context).error_info_.empty()) {                                                                        \
       (op_context).error_info_ = message;                                                                          \
     }                                                                                                              \
+    MS_LOG(ERROR) << message;                                                                                      \
     (op_context).SetFailed(kFailure);                                                                              \
     return;                                                                                                        \
   } while (0);
