@@ -304,10 +304,6 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
 
   // Only apply asynchronous copy in Pynative && ACL_MEMCPY_HOST_TO_DEVICE mode
   if (execution_mode != kPynativeMode || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
-    auto ret = SyncStreamUtils();
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Sync stream error!";
-    }
     if (!common::IsDryRun()) {
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
       if (ret_rt_memcpy != ACL_ERROR_NONE) {
