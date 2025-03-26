@@ -62,6 +62,7 @@ using BpropGeneratorPtr = std::shared_ptr<BpropGenerator>;
 
 FRONTEND_EXPORT std::pair<bool, FuncGraphPtr> GetBpropGraph(const pynative::GradParamPtr &grad_param);
 FRONTEND_EXPORT void ClearGradCache();
+FRONTEND_EXPORT std::pair<FuncGraphPtr, FuncGraphPtr> GetGradAndForwardGraph(const std::string &key);
 }  // namespace ad
 }  // namespace mindspore
 
