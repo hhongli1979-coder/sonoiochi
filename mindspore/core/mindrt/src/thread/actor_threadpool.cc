@@ -65,8 +65,11 @@ bool ActorWorker::RunQueueActorTask() {
   // Set the status_ to kThreadBusy for the actor keeps thread.
   if (actor->get_exclusive()) {
     status_ = kThreadBusy;
+    MS_LOG(WARNING) << "MINDRT set actor: " << actor->GetAID().Name()
+                    << " to exclusive, thread id: " << std::this_thread::get_id();
   }
 
+  std::this_thread::sleep_for(std::chrono::microseconds(rand() % 50000 + 1));
   actor->Run();
   return true;
 }
@@ -143,9 +146,14 @@ void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
   }
   THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());
   // active one idle actor thread if exist
+  bool is_entrance_actor = (actor->GetAID().Name().rfind("EntranceActor") != std::string::npos);
   for (size_t i = 0; i < actor_thread_num_; ++i) {
     auto worker = reinterpret_cast<ActorWorker *>(workers_[i]);
     if (worker->ActorActive()) {
+      if (is_entrance_actor) {
+        MS_LOG(WARNING) << "MINDRT activate worker[" << i << "], thread id: " << worker->thread_id()
+                        << ", for actor: " << actor->GetAID().Name();
+      }
       break;
     }
   }

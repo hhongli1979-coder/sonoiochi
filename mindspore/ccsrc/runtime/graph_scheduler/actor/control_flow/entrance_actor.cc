@@ -31,9 +31,9 @@ void EntranceActor::RunOpControl(AID *const input_control, OpContext<DeviceTenso
   }
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input op control and check running condition:" << is_run
-                << ", loop body execution:" << is_loop_body_execution_;
+  MS_LOG(WARNING) << "Actor(" << GetAID().Name()
+                  << ") receive the input op control and check running condition:" << is_run
+                  << ", loop body execution:" << is_loop_body_execution_;
   if (is_run) {
     Run(context);
   }
@@ -46,9 +46,9 @@ void EntranceActor::RunOpRealParameterWithBranchID(const OpRealParameterWithBran
   (void)real_parameters_with_branch_id_[sequential_num].emplace(real_parameter_with_branch_id);
 
   auto is_run = CheckRunningCondition(context);
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
-                << ") receive the input op data with branch id and check running condition:" << is_run
-                << ", loop body execution:" << is_loop_body_execution_;
+  MS_LOG(WARNING) << "Actor(" << GetAID().Name()
+                  << ") receive the input op data with branch id and check running condition:" << is_run
+                  << ", loop body execution:" << is_loop_body_execution_;
   if (is_run) {
     Run(context);
   }
@@ -68,6 +68,7 @@ void EntranceActor::ClearDataOnStepEnd(AID *const input_control, OpContext<Devic
 }
 
 void EntranceActor::Run(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "begin run actor : " << GetAID().Name();
   // The begin execution of step is false and the others execution of step is true.
   is_loop_body_execution_ = true;
 
@@ -81,6 +82,7 @@ void EntranceActor::Run(OpContext<DeviceTensor> *const context) {
 
   EraseInput(context);
   SendOutput(context);
+  MS_LOG(INFO) << "end run actor : " << GetAID().Name();
 }
 
 void EntranceActor::FetchInput(OpContext<DeviceTensor> *const context) {

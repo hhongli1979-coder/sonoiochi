@@ -69,6 +69,9 @@ bool IsRunningFailed(const OpContext<DeviceTensor> *context) {
     }
   }
 
+  if (context->error_info_ != "") {
+    MS_LOG(ERROR) << "Catch error: " << context->error_info_;
+  }
   return (context->error_info_ != "");
 }
 

@@ -149,6 +149,7 @@ size_t ControlActor::FetchNodePosition(const KernelWithIndex &node) const {
 }
 
 void ControlActor::Run(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "begin run actor : " << GetAID().Name();
   try {
     // The exit actor is the output of kernel graph when the node_ is null.
     if (type_ == KernelTransformType::kExitActor && node_ == nullptr) {
@@ -172,6 +173,7 @@ void ControlActor::Run(OpContext<DeviceTensor> *const context) {
 
     EraseInput(context);
     SendOutput(context);
+    MS_LOG(INFO) << "end run actor : " << GetAID().Name();
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info = "Actor fun failed:" + GetAID().Name();

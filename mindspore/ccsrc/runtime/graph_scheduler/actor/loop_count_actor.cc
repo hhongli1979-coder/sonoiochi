@@ -116,16 +116,16 @@ void LoopCountActor::SendOutput(OpContext<DeviceTensor> *const context) {
     ActorDispatcher::Send(*recorder_aid_, &RecorderActor::RecordOnStepEnd, context);
   }
 
-  // Send output control.
   auto from_aid = const_cast<AID *>(&GetAID());
-  for (auto &output_control : output_control_arrows_) {
-    MS_EXCEPTION_IF_NULL(output_control);
-    ActorDispatcher::Send(output_control->to_op_id_, &OpActor::RunOpControl, from_aid, context);
-  }
-
   // Send to EntranceActor to clear the data which are generated in the loop body execution.
   for (auto &entrance_aid : entrance_aids_) {
     ActorDispatcher::Send(entrance_aid, &EntranceActor::ClearDataOnStepEnd, from_aid, context);
+  }
+
+  // Send output control.
+  for (auto &output_control : output_control_arrows_) {
+    MS_EXCEPTION_IF_NULL(output_control);
+    ActorDispatcher::Send(output_control->to_op_id_, &OpActor::RunOpControl, from_aid, context);
   }
 
 #if defined(__linux__) && defined(WITH_BACKEND)

@@ -151,7 +151,7 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kOutputProcess, GetAID().Name());
   MS_EXCEPTION_IF_NULL(context);
   ++current_count_;
-  MS_LOG(DEBUG) << "Actor(" << GetAID().Name() << ") receive the input op control and current count:" << current_count_;
+  MS_LOG(INFO) << "Actor(" << GetAID().Name() << ") receive the input op control and current count:" << current_count_;
 
   // Trigger disaster recovery and return empty output.
   if (RecoveryContext::GetInstance()->enable_recovery() && CollectiveManager::instance()->need_reinit()) {
