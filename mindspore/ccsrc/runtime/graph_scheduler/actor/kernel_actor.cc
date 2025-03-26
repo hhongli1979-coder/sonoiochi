@@ -1525,15 +1525,15 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
     for (const auto &workspace_kernel_tensor : workspace_kernel_tensors_) {
-      cross_stream_addresses_.emplace_back(kDefaultStreamIndex, workspace_kernel_tensor->device_ptr());
+      cross_stream_addresses_.emplace_back(stream_id, workspace_kernel_tensor->device_ptr());
     }
     for (const auto &input_kernel_tensor : input_kernel_tensors_) {
       if (input_kernel_tensor->stream_id() == stream_id) {
-        cross_stream_addresses_.emplace_back(kDefaultStreamIndex, input_kernel_tensor->device_ptr());
+        cross_stream_addresses_.emplace_back(stream_id, input_kernel_tensor->device_ptr());
       }
     }
     for (const auto &output_kernel_tensor : output_kernel_tensors_) {
-      cross_stream_addresses_.emplace_back(kDefaultStreamIndex, output_kernel_tensor->device_ptr());
+      cross_stream_addresses_.emplace_back(stream_id, output_kernel_tensor->device_ptr());
     }
 
     // Record event.
