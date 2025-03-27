@@ -2,7 +2,7 @@ where:
   description: |
     where(condition, input, other) -> Tensor
 
-    Selects elements from `input` or `other` based on `condition` and returns a tensor.
+    Return a new tensor composed of elements selected from either `input` or `other` based on the `condition` .
 
     .. math::
         output_i = \begin{cases} input_i,\quad &if\ condition_i \\ other_i,\quad &otherwise \end{cases}
@@ -13,24 +13,17 @@ where:
         other (Union[Tensor, Scalar]): When `condition` is false, values to select from.
 
     Returns:
-        Tensor, elements are selected from `input` and `other`.
-
-    Raises:
-        TypeError: If `condition` is not a tensor.
-        TypeError: If both `input` and `other` are scalars.
-        ValueError: If `condition`, `input` and `other` can not broadcast to each other.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import tensor, ops
-        >>> from mindspore import dtype as mstype
-        >>> a = tensor(np.arange(4).reshape((2, 2)), mstype.float32)
-        >>> b = tensor(np.ones((2, 2)), mstype.float32)
+        >>> import mindspore
+        >>> a = mindspore.ops.arange(4).reshape((2, 2)).astype('float32')
+        >>> b = mindspore.ops.ones((2, 2), mindspore.float32)
         >>> condition = a < 3
-        >>> output = ops.where(condition, a, b)
+        >>> output = mindspore.ops.where(condition, a, b)
         >>> print(output)
         [[0. 1.]
          [2. 1.]]
