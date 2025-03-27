@@ -194,14 +194,18 @@ class PagedAttentionBase:
         }
         if "ASCEND_HOME_PATH" not in os.environ:
             os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
-        context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+        if self.ctx_mode == 'kbk':
+            context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+            context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
+        elif self.ctx_mode == 'pynative':
+            os.environ['MS_ENABLE_INTERNAL_KERNELS'] = "on"
+            ms.set_context(device_target="Ascend", mode=context.PYNATIVE_MODE)
         if first_case.get("mask_mode", "MASK_DEFAULT") != "MASK_DEFAULT":
             i_init["mask_mode"] = first_case.get("mask_mode", "MASK_DEFAULT")
         if first_case.get("mla_kvcombined", False):
             i_init["mla_v_dim"] = first_case.get("d_vo", 0)
             if i_init["mla_v_dim"] == 0:
                 raise ValueError("mla_v_dim == 0 when mla_kvcombined is True.")
-        context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
         self.net = net_function(**i_init)
 
     def save_bin(self):

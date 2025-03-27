@@ -118,6 +118,5 @@ bool IsEnableInternalNode(const AnfNodePtr &node) {
 
   return IsRegisteredInternalKernel(node);
 }
-
 }  // namespace kernel
 }  // namespace mindspore
