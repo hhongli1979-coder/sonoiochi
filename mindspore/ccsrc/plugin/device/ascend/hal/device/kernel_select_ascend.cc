@@ -63,7 +63,6 @@ constexpr uint32_t kFirstItem = 0;
 constexpr size_t kOpTypeNumber = static_cast<size_t>(SelectedKernelType::NUM_KERNLE_TYPE);
 constexpr const char *kOpSelectedType[] = {"GE kernel",  "internal kernel", "aclnn kernel", "aclop kernel",
                                            "atb kernel", "hccl kernel",     "host kernel"};
-constexpr std::set<std::string> lcoc_support_kernels = {"AllGatherMatmul", "MatMulAllReduce", "MatmulReduceScatter"};
 
 std::string KernelSelectDebugString(const kernel::KernelBuildInfo *build_info,
                                     const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
@@ -349,6 +348,7 @@ bool SetMatchKernelInfo(const CNodePtr &kernel_node, const std::vector<kernel::K
   return find_valid;
 }
 
+static std::set<std::string> lcoc_support_kernels = {"AllGatherMatmul", "MatMulAllReduce", "MatmulReduceScatter"};
 bool isSupportLcoc(const std::string &group_name, const std::string &op_name) {
 #ifdef ENABLE_INTERNAL_KERNELS
   if (group_name.empty()) {
