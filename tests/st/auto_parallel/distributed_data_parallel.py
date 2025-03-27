@@ -71,7 +71,8 @@ class Accumulator():
         self.clip_norm = clip_norm
         self.inner_grads = optimizer.parameters.clone(prefix="accumulate_", init='zeros')
         self.zeros = optimizer.parameters.clone(prefix="zeros_", init='zeros')
-        self.counter = Parameter(Tensor(1, ms.int32), 'counter_')
+        #self.counter = Parameter(Tensor(1, ms.int32), 'counter_')
+        self.counter = 0
         assert accumulate_step > 0
         self.accumulate_step = accumulate_step
         self.map = ops.HyperMap()
@@ -94,7 +95,8 @@ class Accumulator():
             # 完成参数优化更新后，清零inner_grads
             self.map(ops.partial(ops.assign), self.inner_grads, self.zeros)
         # 计算步数加一
-        ops.assign_add(self.counter, Tensor(1, ms.int32))
+        # ops.assign_add(self.counter, Tensor(1, ms.int32))
+        self.counter += 1
         return True
     
 def train_step_full_batch(net, data_set, grad_fn, optimizer, enable_ddp_flag):
@@ -144,7 +146,6 @@ def train_step_ddp_accumulate(net, data_set, grad_fn, optimizer, accu_steps):
                 if isinstance(net, DistributedDataParallelPy):
                     net.final_grad_reduce()
                 optimizer(grads)
-
                 net.zero_grad()
                 accu_count = 1
             loss.append(loss_value.asnumpy())
@@ -223,10 +224,10 @@ def test_full_batch_DDP_with_bucket_rebuilt():
         for bucket in buffer.buckets:
             target = bucket.grad_data
             print("python debug data:", target.shape, target.sum(), flush=True)
-    
+
     enable_ddp_flag = True
     ms.set_seed(1)
-    data_set = generate_fake_dataset(batch_size=32, num_samples=32)
+    data_set = generate_fake_dataset(batch_size=32, num_samples=320)
     net = Network()
     net = DistributedDataParallel(module=net,
                                 bucket_cap_mb=None,
@@ -324,4 +325,6 @@ def test_accumulate_batch_DDP_without_bucket_rebuilt():
 
 
 test_full_batch_DDP_with_bucket_rebuilt()
-#test_full_batch_DDP_without_bucket_rebuilt()
+# test_full_batch_DDP_without_bucket_rebuilt()
+# test_accumulate_batch_DDP_with_bucket_rebuilt()
+# test_accumulate_batch_DDP_without_bucket_rebuilt()

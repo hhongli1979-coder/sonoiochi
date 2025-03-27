@@ -22,7 +22,7 @@ from mindspore.communication import get_rank, get_group_size, GlobalComm
 from mindspore.communication.comm_func import all_gather_into_tensor, reduce_scatter_tensor
 
 
-__all__ = ['fully_shard']
+__all__ = ['fully_shard', 'FullyShardDataParallel']
 def fully_shard(net):
     # for subcell in net.cells():
     #     if isinstance(subcell, "TransformerBlock"):
@@ -184,9 +184,8 @@ class FullyShardDataParallel(nn.Cell):
 
     def _register_hook_for_params(self):
         """ register backward hook for each params. """
-        for param in self.module.get_parameters():
-            if param.requires_grad:
-                param.register_hook(self._make_param_hook(param))
+        for param in self.zero3_param:
+            param.register_hook(self._make_param_hook(param))
 
     def _make_param_hook(
             self,

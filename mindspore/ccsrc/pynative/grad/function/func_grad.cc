@@ -253,8 +253,6 @@ void CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
 
 void CallCppBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
   static const std::string kCPPTensorHook = "CPPTensorHook";
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
-                                     kCPPTensorHook, false);
   MS_EXCEPTION_IF_NULL(grad_in);
   MS_LOG(DEBUG) << "Begin run cpp backward hook";
   if (value == nullptr) {
@@ -266,6 +264,8 @@ void CallCppBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
     if (const auto auto_grad_meta = impl::get_autograd_meta_impl(value->cast<tensor::BaseTensorPtr>())) {
       MS_LOG(DEBUG) <<"auto_grad_meta debug cpp_backward_hooks:" << auto_grad_meta->cpp_backward_hooks().size();
       for (const auto &cpp_hook : auto_grad_meta->cpp_backward_hooks()) {
+        runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
+                                     kCPPTensorHook, false);
         (*grad_in)[kIndex0] = (*(cpp_hook))(grad_in->front());
       }
     }

@@ -72,6 +72,9 @@ FRONTEND_EXPORT void RegisterPyBoostFunction(py::module *m);
 FRONTEND_EXPORT void RegisterCustomizeFunction(py::module *m);
 FRONTEND_EXPORT void RegisterFunctional(py::module *m);
 FRONTEND_EXPORT void RegDirectOps(py::module *m);
+namespace distributed {
+FRONTEND_EXPORT void RegReducer(const py::module *m);
+}
 }  // namespace pynative
 
 namespace pijit {
@@ -104,10 +107,6 @@ namespace abstract {
 FRONTEND_EXPORT void RegPrimitiveFrontEval();
 }
 #endif
-
-namespace distributed {
-void RegReducer(const py::module *m);
-}
 
 namespace ops {
 void RegOpEnum(py::module *m);

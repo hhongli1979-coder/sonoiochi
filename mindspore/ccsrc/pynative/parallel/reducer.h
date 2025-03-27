@@ -14,6 +14,7 @@
 #include "pynative/op_function/comm_functions.h"
 
 namespace mindspore {
+namespace pynative {
 namespace distributed {
 class BACKEND_EXPORT Reducer {
 public:
@@ -92,8 +93,11 @@ private:
 
     // 内部工具函数
     void initialize_buckets(tensor::BaseTensorPtrList&);
+    void PrepareOpStatus();
 };
+
 }  // namespace distributed
+}  // namespace pynative
 }  // namespace mindspore
 
 #endif  // MIINDSPORE_CCSRC_DISTRIBUTED_REDUCER_H_

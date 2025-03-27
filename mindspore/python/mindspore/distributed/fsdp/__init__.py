@@ -14,8 +14,9 @@
 # ============================================================================
 
 """distributed init"""
-from .fully_shard import fully_shard
+from .fully_shard import fully_shard, FullyShardDataParallel
 
 __all__ = [
     'fully_shard',
+    'FullyShardDataParallel',
 ]

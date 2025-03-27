@@ -22,6 +22,7 @@
 #include "pynative/grad/function.h"
 
 namespace mindspore {
+namespace pynative {
 namespace distributed {
 // Define python class for reducer.
 void RegReducer(const py::module *m) {
@@ -35,5 +36,6 @@ void RegReducer(const py::module *m) {
         .def("find_unused_parameters", &Reducer::find_unused_parameters)
         .def("zero_grad", &Reducer::zero_grad);
 }
-}
+}  // namespace distributed
+}  // namespace pynative
 }  // namespace mindspore

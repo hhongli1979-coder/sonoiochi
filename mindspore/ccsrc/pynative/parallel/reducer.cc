@@ -27,8 +27,10 @@
 #include "pynative/pynative_execute.h"
 #include "pynative/grad/function/func_grad.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
 
 namespace mindspore {
+namespace pynative {
 namespace distributed {
 // 构造函数实现
 Reducer::Reducer(
@@ -49,11 +51,22 @@ Reducer::Reducer(
     find_unused_parameters_(find_unused_parameters),
     has_marked_unused_params_(false),
     expect_comm_reduce(false) {
-        world_size_ = distributed::collective::CollectiveManager::instance()->GetGroupSize(process_group_);
+        world_size_ = mindspore::distributed::collective::CollectiveManager::instance()->GetGroupSize(process_group_);
         gradient_scaling_factor = std::make_shared<tensor::BaseTensor>(1.0f / world_size_);
+        PrepareOpStatus();
         initialize_buckets(parameters_);
         initialize_bucket_views();
         register_backward_hooks();
+}
+
+void Reducer::PrepareOpStatus() {
+  runtime::Pipeline::Get().WaitFrontend();
+
+  const auto &pynative_executor = PyNativeExecutor::GetInstance();
+  MS_EXCEPTION_IF_NULL(pynative_executor);
+  kernel::pyboost::OpStatus status{false, false, pynative_executor->grad_executor()->custom_bprop_cell_count(),
+                                   pynative_executor->forward_executor()->device_target()};
+  kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
 }
 
 // Hook注册实现
@@ -109,7 +122,7 @@ void Reducer::register_backward_hooks() {
             }
             return res;
         };
-        mindspore::pynative::autograd::RegisterHook::RegisterCppTensorBackwardHook(param, hook);
+        autograd::RegisterHook::RegisterCppTensorBackwardHook(param, hook);
     }
 }
 
@@ -135,7 +148,7 @@ void Reducer::mark_bucket_ready(size_t bucket_index) {
         if (--buckets_pending == 0) {
             MS_LOG(WARNING) << "all bucket are issued";
             // finalize bucket
-            const auto top_cell = mindspore::pynative::PyNativeExecutor::grad_executor()->top_cell();
+            const auto top_cell = PyNativeExecutor::grad_executor()->top_cell();
             top_cell->QueueFinalCallback([this]() {
                 runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
                                      "FinalizeBuckets", false);
@@ -336,7 +349,7 @@ void Reducer::prepare_for_forward() {
 // Note: The `unused_params` contain pruning params which are in the forward path but not in the backward path
 //   and those params' hook will also be triggered.
 tensor::BaseTensorPtrList Reducer::find_unused_parameters(const tensor::BaseTensorPtrList &outputs) {
-    unused_params = mindspore::pynative::autograd::FuncGrad::SearchUnusedParameters(outputs, parameters_);
+    unused_params = autograd::FuncGrad::SearchUnusedParameters(outputs, parameters_);
     MS_LOG(WARNING) << "unused param count:" << unused_params.size() << std::endl;
     return unused_params;
 }
@@ -376,5 +389,7 @@ void Reducer::rebuild_buckets() {
     }
     bucket_rebuilt = true;
 }
-}
-}
+
+} //namespace distributed
+} //namespace pynative
+} // namespace mindspore

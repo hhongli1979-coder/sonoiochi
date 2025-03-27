@@ -207,9 +207,6 @@ class DistributedDataParallel(nn.Cell):
                 self.reducer.prepare_for_backward(list(_find_tensors(output)))
             else:
                 self.reducer.prepare_for_backward([])
-            print("prepare for backward, and trigger allreduce!", flush=True)
-        else:
-            print("Do not prepare for backward, and do not trigger allreduce!", flush=True)
     
     def _pre_forward(self):
         if self.reducer_mode == "CppReducer":
