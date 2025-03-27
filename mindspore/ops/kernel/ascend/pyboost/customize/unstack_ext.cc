@@ -30,6 +30,32 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 std::vector<tensor::BaseTensorPtr> UnstackExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
+                                                             const BaseTensorPtr &x_tensor, const int64_t &axis) {
+  MS_LOG(DEBUG) << "View UnstackExt Call start";
+  auto primitive = op->primitive();
+  auto storage_info_list = ops::UnstackExtCalcBasicType(x_tensor, axis);
+  if (!storage_info_list.empty()) {
+    std::vector<tensor::BaseTensorPtr> outputs;
+    // Create device address for input tensors
+    PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), x_tensor);
+    PyBoostUtils::CreateOutputTensor(op->device_context(), x_tensor, storage_info_list, &outputs);
+
+    op->set_outputs(outputs);
+
+    PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, x_tensor]() {
+      MS_LOG(DEBUG) << "View device task UnstackExt start";
+      auto device_context = op->device_context();
+      PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+      MS_LOG(DEBUG) << "View device task UnstackExt end";
+    }));
+  } else {
+    MS_LOG_EXCEPTION << "View unsupported:" << primitive->name() << " or input ERROR";
+  }
+  MS_LOG(DEBUG) << "View UnstackExt Call end";
+  return op->outputs();
+}
+
+std::vector<tensor::BaseTensorPtr> UnstackExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
                                                              const BaseTensorPtr &x_tensor, const Int64ImmPtr &dim) {
   MS_LOG(DEBUG) << "View UnstackExt Call start";
   auto primitive = op->primitive();

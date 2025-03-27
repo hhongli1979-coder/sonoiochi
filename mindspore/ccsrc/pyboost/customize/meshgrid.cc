@@ -28,9 +28,15 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-
 std::vector<tensor::BaseTensorPtr> MeshgridCustomizeCall(const std::shared_ptr<OpRunner> &op,
                                                          const ValueTuplePtr &tensors_list, const Int64ImmPtr &indexing,
+                                                         const string &device_type) {
+  ops::Indexing indexing_imm = static_cast<ops::Indexing>(GetValue<int64_t>(indexing));
+  return MeshgridCustomizeCall(op, tensors_list, indexing_imm, device_type);
+}
+
+std::vector<tensor::BaseTensorPtr> MeshgridCustomizeCall(const std::shared_ptr<OpRunner> &op,
+                                                         const ValueTuplePtr &tensors_list, const int64_t &indexing_imm,
                                                          const string &device_type) {
   MS_LOG(DEBUG) << "Meshgrid call start";
   std::vector<BaseTensorPtr> tensors_list_vector;
@@ -50,8 +56,6 @@ std::vector<tensor::BaseTensorPtr> MeshgridCustomizeCall(const std::shared_ptr<O
     MS_CHECK_VALUE(tensors_list_vector[i]->data_type() == tensors_list_vector[i + 1]->data_type(),
                    "For Primitive [Meshgrid], all tensors should have the same type.");
   }
-
-  ops::Indexing indexing_imm = static_cast<ops::Indexing>(GetValue<int64_t>(indexing));
 
   bool swap_tensors = false;
   const size_t MIN_SWAP_SIZE = 2;

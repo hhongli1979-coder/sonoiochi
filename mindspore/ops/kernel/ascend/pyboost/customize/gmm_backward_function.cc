@@ -53,11 +53,7 @@ bool IsTensorTransposed(const ValueTuplePtr &tuple_tensor) {
   return false;
 }
 
-BaseTensorPtr TransposeLastTwoDim(const BaseTensorPtr &tensor) {
-  static const auto dim0 = std::make_shared<Int64Imm>(-1);
-  static const auto dim1 = std::make_shared<Int64Imm>(-2);
-  return transpose_ext(tensor, dim0, dim1);
-}
+BaseTensorPtr TransposeLastTwoDim(const BaseTensorPtr &tensor) { return transpose_ext(tensor, -1, -2); }
 
 ValueTuplePtr ForEachTranspose(const ValueTuplePtr &tensor_list, bool to_contiguous = false) {
   std::vector<ValuePtr> elements;
@@ -87,10 +83,7 @@ std::vector<BaseTensorPtr> ForEachReShape(const std::vector<BaseTensorPtr> &tens
   for (size_t i = 0; i < tensors.size(); ++i) {
     auto target_tensor_i = target_tensors[i]->cast<BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(target_tensor_i);
-    const auto &target_i_shape = MakeValue<std::vector<int64_t>>(target_tensor_i->shape());
-    auto tensor_i_new_shape = target_i_shape->cast<ValueTuplePtr>();
-    MS_EXCEPTION_IF_NULL(tensor_i_new_shape);
-    auto tensor_i_t = reshape(tensors[i], tensor_i_new_shape);
+    auto tensor_i_t = reshape(tensors[i], target_tensor_i->shape());
     (void)results.emplace_back(std::move(tensor_i_t));
   }
   return results;

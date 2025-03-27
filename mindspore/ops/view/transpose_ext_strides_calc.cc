@@ -58,6 +58,13 @@ TensorStorageInfoPtrList TransposeExtStridesCalc(const OldTensorInfoPtr old_tens
   return {newStorageInfo};
 }
 
+TensorStorageInfoPtrList TransposeExtBasicTypeCalc(const PrimitivePtr &prim,
+                                                   const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                   const int64_t &dim0, const int64_t &dim1) {
+  auto old_tensor_info = GetOldTensorInfo(input_tensor);
+  return TransposeExtStridesCalc(old_tensor_info, dim0, dim1);
+}
+
 TensorStorageInfoPtrList TransposeExtCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (CheckInputsNull(inputs, kTransposeExtCalcInputsNum) || !inputs[kIndex0]->isa<tensor::BaseTensor>() ||
       !inputs[kIndex1]->isa<IntegerImm>() || !inputs[kIndex2]->isa<IntegerImm>()) {
@@ -66,8 +73,7 @@ TensorStorageInfoPtrList TransposeExtCalc(const PrimitivePtr &prim, const std::v
   auto tensor = inputs[kIndex0]->cast<tensor::BaseTensorPtr>();
   auto dim0 = GetValue<int64_t>(inputs[kIndex1]);
   auto dim1 = GetValue<int64_t>(inputs[kIndex2]);
-  auto old_tensor_info = GetOldTensorInfo(tensor);
-  return TransposeExtStridesCalc(old_tensor_info, dim0, dim1);
+  return TransposeExtBasicTypeCalc(prim, tensor, dim0, dim1);
 }
 
 REG_VIEW_STRIDES_CALC_FUN(TransposeExt, TransposeExtCalc);

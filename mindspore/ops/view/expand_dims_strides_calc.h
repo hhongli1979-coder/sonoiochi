@@ -21,7 +21,9 @@
 
 namespace mindspore {
 namespace ops {
-
+OPS_API TensorStorageInfoPtrList ExpandDimsBasicTypeCalc(const PrimitivePtr &prim,
+                                                         const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                         const int64_t &axis);
 OPS_API TensorStorageInfoPtrList ExpandDimsCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
 
 }  // namespace ops

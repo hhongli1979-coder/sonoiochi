@@ -21,7 +21,10 @@
 
 namespace mindspore {
 namespace ops {
-
+OPS_API TensorStorageInfoPtrList SliceExtBasicTypeCalc(const PrimitivePtr &prim,
+                                                       const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                       const int64_t &dim, const int64_t &start, const int64_t &end,
+                                                       const int64_t &step);
 OPS_API TensorStorageInfoPtrList SliceExtCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
 
 }  // namespace ops

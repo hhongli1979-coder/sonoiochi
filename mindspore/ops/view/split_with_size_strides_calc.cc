@@ -31,15 +31,10 @@ void SplitSizeInputsCheck(const PrimitivePtr &prim, const int64_t &output_num, c
   }
 }
 
-TensorStorageInfoPtrList SplitWithSizeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
-  if (!inputs[kInputIndex0]->isa<tensor::BaseTensor>()) {
-    MS_LOG(EXCEPTION) << "For [" << prim->name() << "], first input is not tensor.";
-  }
-
-  auto input_tensor = inputs[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+TensorStorageInfoPtrList SplitWithSizeBasicTypeCalc(const PrimitivePtr &prim,
+                                                    const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                    const std::vector<int64_t> &split_size, const int64_t &dim) {
   MS_EXCEPTION_IF_NULL(input_tensor);
-  auto split_size = GetValue<std::vector<int64_t>>(inputs[kInputIndex1]);
-  auto dim = GetValue<int64_t>(inputs[kInputIndex2]);
   auto input_type = input_tensor->Dtype();
   (void)CheckAndConvertUtils::CheckTypeValid("input", input_type, common_valid_types_with_complex_and_bool,
                                              prim->name());
@@ -74,6 +69,18 @@ TensorStorageInfoPtrList SplitWithSizeCalc(const PrimitivePtr &prim, const std::
     storage_info_list.emplace_back(new_storage_info);
   }
   return storage_info_list;
+}
+
+TensorStorageInfoPtrList SplitWithSizeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+  if (!inputs[kInputIndex0]->isa<tensor::BaseTensor>()) {
+    MS_LOG(EXCEPTION) << "For [" << prim->name() << "], first input is not tensor.";
+  }
+
+  auto input_tensor = inputs[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  auto split_size = GetValue<std::vector<int64_t>>(inputs[kInputIndex1]);
+  auto dim = GetValue<int64_t>(inputs[kInputIndex2]);
+  return SplitWithSizeBasicTypeCalc(prim, input_tensor, split_size, dim);
 }
 REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(SplitWithSize, SplitWithSizeCalc);
 }  // namespace mindspore::ops

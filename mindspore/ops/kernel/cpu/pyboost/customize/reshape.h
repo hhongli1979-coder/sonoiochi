@@ -29,6 +29,8 @@ namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr ReshapeCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                                           const ValueTuplePtr &shape);
+tensor::BaseTensorPtr ReshapeCPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
+                                          const std::vector<int64_t> &shape);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
