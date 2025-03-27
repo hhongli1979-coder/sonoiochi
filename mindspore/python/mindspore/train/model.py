@@ -185,6 +185,7 @@ def _handle_tft(func):
             uce_env = "UCE:1" in tft_env or "ARF:1" in tft_env
             while True:
                 try:
+                    logger.warning(f">>>>>>>>>>>>>>>>>> start training")
                     return func(self, *args, **kwargs)
                 except RuntimeError as e:
                     _handle_exception_info(obj, uce_env, tft, e)

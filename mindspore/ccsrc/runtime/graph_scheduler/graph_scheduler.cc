@@ -1212,6 +1212,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     runtime::Pipeline::Get().SetSpin(false);
     is_shut_spin_ = true;
   }
+  MS_LOG(WARNING) << "====Start run graph...set name: " << actor_set->name_;
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 
@@ -1307,6 +1308,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     runtime::Pipeline::Get().SetSpin(true);
     is_shut_spin_ = false;
   }
+  MS_LOG(WARNING) << "====end run graph..., set name: " << actor_set->name_;
 }
 
 void GraphScheduler::ChildAfterFork() {
