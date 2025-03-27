@@ -43,6 +43,7 @@ class GPU_RES_MANAGER_EXPORT GPUMemoryManager : public MemoryManager {
   size_t GetAvailableMemSize() override;
 
   // Relevant function to manage memory statistics
+  MemStatAPI MemoryStats() const override;
   size_t GetTotalMemStatistics() const override;
   size_t GetTotalUsedMemStatistics() const override;
   size_t GetTotalIdleMemStatistics() const override;
@@ -57,6 +58,8 @@ class GPU_RES_MANAGER_EXPORT GPUMemoryManager : public MemoryManager {
   GetPersistentMemBlocksInfoStatistics() const override;
   void ResetMaxMemoryReserved() override;
   void ResetMaxMemoryAllocated() override;
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override;
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override;
 
   DynamicMemPool *GetMemoryPool() override;
 

@@ -54,6 +54,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendMemoryManager : public MemoryManager {
   uint64_t GetMsUsedHbmSize() const;
 
   // Relevant function to manage memory statistics
+  MemStatAPI MemoryStats() const override;
   size_t GetTotalMemStatistics() const override;
   size_t GetTotalUsedMemStatistics() const override;
   size_t GetTotalIdleMemStatistics() const override;
@@ -68,6 +69,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendMemoryManager : public MemoryManager {
   GetPersistentMemBlocksInfoStatistics() const override;
   void ResetMaxMemoryReserved() override;
   void ResetMaxMemoryAllocated() override;
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override;
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override;
 
   DynamicMemPool *GetMemoryPool() override;
 

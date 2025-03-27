@@ -139,6 +139,11 @@ void AscendDeviceResManager::DefragMemory() {
 }
 
 // Relevant function to manage memory statistics
+MemStatAPI AscendDeviceResManager::MemoryStats() const {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->MemoryStats();
+}
+
 size_t AscendDeviceResManager::GetTotalMemStatistics() const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->GetTotalMemStatistics();
@@ -197,6 +202,16 @@ void AscendDeviceResManager::ResetMaxMemoryReserved() {
 void AscendDeviceResManager::ResetMaxMemoryAllocated() {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->ResetMaxMemoryAllocated();
+}
+
+DeviceAddrMapMemBlockStat AscendDeviceResManager::CommonMemBlockStatMap() const {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->CommonMemBlockStatMap();
+}
+
+DeviceAddrMapMemBlockStat AscendDeviceResManager::PersistentMemBlockStatMap() const {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->PersistentMemBlockStatMap();
 }
 
 void AscendDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {

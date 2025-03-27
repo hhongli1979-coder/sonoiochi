@@ -81,6 +81,27 @@ using DynamicMemBlockPtr = std::shared_ptr<DynamicMemBlock>;
 
 struct BACKEND_EXPORT MemStatusManager;
 using MemStatusManagerPtr = std::shared_ptr<MemStatusManager>;
+// Data strucature for memory stats API.
+struct MemBlockStat {
+  size_t block_stream_id;
+  size_t block_memory_size;
+};
+using DeviceAddrMapMemBlockStat = std::map<device::DeviceMemPtr, MemBlockStat>;
+struct MemPoolBlock {
+  size_t blocks_unit_size;
+  size_t blocks_count;
+  DeviceAddrMapMemBlockStat blocks_stat_map;
+};
+struct MemStatAPI {
+  size_t total_reserved_mem = 0;
+  size_t total_allocated_mem = 0;
+  size_t total_idle_mem = 0;
+  size_t total_eager_free_mem = 0;
+  size_t max_reserved_mem = 0;
+  size_t max_allocated_mem = 0;
+  MemPoolBlock common_blocks = {0, 0, {}};
+  MemPoolBlock persistent_blocks = {0, 0, {}};
+};
 
 // Help class for unordered_map, pair has no hash method, need override it.
 struct pair_hash {
@@ -191,6 +212,8 @@ class BACKEND_EXPORT DynamicMemPool {
   virtual void DumpDynamicMemPoolDebugInfo() {}
 
   // The statistics information.
+  virtual MemStatAPI MemoryStats() const = 0;
+
   virtual size_t TotalMemStatistics() const = 0;
 
   virtual size_t TotalUsedMemStatistics() const = 0;
@@ -222,6 +245,10 @@ class BACKEND_EXPORT DynamicMemPool {
   virtual void ResetMaxMemReserved() = 0;
 
   virtual void ResetMaxMemAllocated() = 0;
+
+  virtual DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const = 0;
+
+  virtual DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const = 0;
 
   virtual std::string GetMemoryPoolType() const { return "Other"; }
 

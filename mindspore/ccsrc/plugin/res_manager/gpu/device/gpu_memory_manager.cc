@@ -44,6 +44,7 @@ size_t GPUMemoryManager::GetAvailableMemSize() {
 }
 
 // Relevant function to manage memory statistics
+MemStatAPI GPUMemoryManager::MemoryStats() const { return GPUMemoryAllocator::GetInstance().MemoryStats(); }
 size_t GPUMemoryManager::GetTotalMemStatistics() const {
   return GPUMemoryAllocator::GetInstance().TotalMemStatistics();
 }
@@ -78,6 +79,12 @@ GPUMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
 }
 void GPUMemoryManager::ResetMaxMemoryReserved() { GPUMemoryAllocator::GetInstance().ResetMaxMemReserved(); }
 void GPUMemoryManager::ResetMaxMemoryAllocated() { GPUMemoryAllocator::GetInstance().ResetMaxMemAllocated(); }
+DeviceAddrMapMemBlockStat GPUMemoryManager::CommonMemBlockStatMap() const {
+  return GPUMemoryAllocator::GetInstance().CommonMemBlockStatMap();
+}
+DeviceAddrMapMemBlockStat GPUMemoryManager::PersistentMemBlockStatMap() const {
+  return GPUMemoryAllocator::GetInstance().PersistentMemBlockStatMap();
+}
 
 bool GPUMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
                                                       std::vector<size_t> size_list, uint32_t steam_id) {

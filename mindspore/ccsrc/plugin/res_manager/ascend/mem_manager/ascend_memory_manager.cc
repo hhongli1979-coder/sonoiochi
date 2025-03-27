@@ -56,6 +56,7 @@ void AscendMemoryManager::FreeMemFromMemPool(void *device_ptr) {
 size_t AscendMemoryManager::GetMaxUsedMemorySize() const { return AscendMemoryPool::GetInstance().GetMaxUsedMemSize(); }
 
 // Relevant function to manage memory statistics
+MemStatAPI AscendMemoryManager::MemoryStats() const { return AscendMemoryPool::GetInstance().MemoryStats(); }
 size_t AscendMemoryManager::GetTotalMemStatistics() const {
   return AscendMemoryPool::GetInstance().TotalMemStatistics();
 }
@@ -90,6 +91,12 @@ AscendMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
 }
 void AscendMemoryManager::ResetMaxMemoryReserved() { AscendMemoryPool::GetInstance().ResetMaxMemReserved(); }
 void AscendMemoryManager::ResetMaxMemoryAllocated() { AscendMemoryPool::GetInstance().ResetMaxMemAllocated(); }
+DeviceAddrMapMemBlockStat AscendMemoryManager::CommonMemBlockStatMap() const {
+  return AscendMemoryPool::GetInstance().CommonMemBlockStatMap();
+}
+DeviceAddrMapMemBlockStat AscendMemoryManager::PersistentMemBlockStatMap() const {
+  return AscendMemoryPool::GetInstance().PersistentMemBlockStatMap();
+}
 
 uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) {
   size_t align_size = 0;

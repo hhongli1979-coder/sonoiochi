@@ -97,6 +97,7 @@ class GPUResManager : public HalResBase {
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
 
   // Relevant function to manage memory statistics
+  MemStatAPI MemoryStats() const override;
   size_t GetTotalMemStatistics() const override;
   size_t GetTotalUsedMemStatistics() const override;
   size_t GetTotalIdleMemStatistics() const override;
@@ -111,6 +112,8 @@ class GPUResManager : public HalResBase {
   GetPersistentMemBlocksInfoStatistics() const override;
   void ResetMaxMemoryReserved() override;
   void ResetMaxMemoryAllocated() override;
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override;
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override;
   bool InitDevice();
 
  private:

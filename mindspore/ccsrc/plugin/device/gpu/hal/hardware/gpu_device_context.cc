@@ -196,6 +196,7 @@ tensor::TensorPtr GPUDeviceResManager::GetSliceByPaddingShapeHandle(const tensor
 }
 
 // Relevant function to manage memory statistics
+MemStatAPI GPUDeviceResManager::MemoryStats() const { return gpu_res_manager_->MemoryStats(); }
 size_t GPUDeviceResManager::GetTotalMemStatistics() const { return gpu_res_manager_->GetTotalMemStatistics(); }
 size_t GPUDeviceResManager::GetTotalUsedMemStatistics() const { return gpu_res_manager_->GetTotalUsedMemStatistics(); }
 size_t GPUDeviceResManager::GetTotalIdleMemStatistics() const { return gpu_res_manager_->GetTotalIdleMemStatistics(); }
@@ -222,6 +223,12 @@ GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
 }
 void GPUDeviceResManager::ResetMaxMemoryReserved() { gpu_res_manager_->ResetMaxMemoryReserved(); }
 void GPUDeviceResManager::ResetMaxMemoryAllocated() { gpu_res_manager_->ResetMaxMemoryAllocated(); }
+DeviceAddrMapMemBlockStat GPUDeviceResManager::CommonMemBlockStatMap() const {
+  return gpu_res_manager_->CommonMemBlockStatMap();
+}
+DeviceAddrMapMemBlockStat GPUDeviceResManager::PersistentMemBlockStatMap() const {
+  return gpu_res_manager_->PersistentMemBlockStatMap();
+}
 
 DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   return gpu_res_manager_->CreateDeviceAddress(kernel_tensor);
