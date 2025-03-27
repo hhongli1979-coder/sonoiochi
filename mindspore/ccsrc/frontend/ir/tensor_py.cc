@@ -19,6 +19,8 @@
 #include <utility>
 #include <algorithm>
 #include <map>
+#include <chrono>
+#include <iostream>
 
 #include "pybind11/complex.h"
 
@@ -501,13 +503,31 @@ void TensorPybind::FlushFromCache(const Tensor &tensor) {
 }
 
 py::bytes TensorPybind::GetBytes(const Tensor &tensor) {
+  auto start_data_sync = std::chrono::high_resolution_clock::now();
   py::gil_scoped_acquire acquire;
+  auto end_data_sync = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "gil_scoped_acquire time is: " << elapsed_data_sync.count() << " seconds" << std::endl;
   if (tensor.get_copy_done_flag()) {
+    start_data_sync = std::chrono::high_resolution_clock::now();
     const_cast<Tensor &>(tensor).set_copy_done_flag(false);
-    return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+    auto tmp = py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+    end_data_sync = std::chrono::high_resolution_clock::now();
+    elapsed_data_sync = end_data_sync - start_data_sync;
+    std::cout << "get_copy_done_flag time is: " << elapsed_data_sync.count() << " seconds" << std::endl;
+    return tmp;
   }
+  start_data_sync = std::chrono::high_resolution_clock::now();
   tensor.data_sync();
-  return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "data_sync time is: " << elapsed_data_sync.count() << " seconds" << std::endl;
+  start_data_sync = std::chrono::high_resolution_clock::now();
+  auto tmp = py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+  end_data_sync = std::chrono::high_resolution_clock::now();
+  elapsed_data_sync = end_data_sync - start_data_sync;
+  std::cout << "py::bytes time is: " << elapsed_data_sync.count() << " seconds" << std::endl;
+  return tmp;
 }
 
 void CopyFromBuffer(char *dst, size_t dst_size, const char *src, size_t src_size, TypeId data_type) {
