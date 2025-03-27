@@ -371,6 +371,7 @@ mindspore.Tensor
     mindspore.Tensor.shape
     mindspore.Tensor.short
     mindspore.Tensor.sigmoid
+    mindspore.Tensor.sigmoid_
     mindspore.Tensor.sign
     mindspore.Tensor.signbit
     mindspore.Tensor.sin
