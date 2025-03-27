@@ -62,8 +62,6 @@ std::string MsOpNameToHcomOpType(const std::string &ms_op_type) {
 
 namespace mindspore {
 namespace kernel {
-constexpr std::set<std::string> lccl_support_kernels = {kAllReduceOpName, kReduceScatterOpName,   kBroadcastOpName,
-                                                        kAllGatherOpName, kMatMulAllReduceOpName, kBarrierOpName};
 void CheckReduceOpUnderComplexInput(const std::vector<KernelTensor *> &inputs, const PrimitivePtr &prim,
                                     const HcclReduceOp &op_type) {
   MS_EXCEPTION_IF_NULL(prim);
@@ -103,12 +101,24 @@ HcclKernel::HcclKernel()
       comm_(nullptr),
       use_lccl_{false} {}
 
+static std::set<std::string> lccl_support_kernels = {kAllReduceOpName,
+                                                     kReduceScatterOpName,
+                                                     kBroadcastOpName,
+                                                     kAllGatherOpName,
+                                                     kBarrierOpName,
+                                                     kMatMulAllReduceOpName,
+                                                     kAllGatherMatmulOpName,
+                                                     kMatmulReduceScatterOpName,
+                                                     kAllGatherMatMulReduceScatterOpName};
 bool isSupportLccl(const std::string &group_name, const std::string &kernel_name) {
 #ifdef ENABLE_INTERNAL_KERNELS
   if (group_name.empty()) {
     return false;
   }
-  if (lccl_support_kernels.find(op_name) == lccl_support_kernels.end()) {
+  if (!device::ascend::AscendHalManager::GetInstance().EnableLccl()) {
+    return false;
+  }
+  if (lccl_support_kernels.find(kernel_name) == lccl_support_kernels.end()) {
     return false;
   }
   std::unordered_set<std::string> lccl_enabled_groups =

@@ -36,7 +36,7 @@
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
-#include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
+// #include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 
 namespace mindspore::opt {
 enum MC2FusionLevel { kMC2NotFusion = 0, kMC2FusionForward = 1, kMC2FusionBackward = 2, kMC2FusionFull = 3 };
@@ -234,23 +234,23 @@ bool IsSupportFusion(const mindspore::AnfNodePtr &node) {
   return true;
 }
 
-bool isSupportLccl(const std::string &group_name) {
-#ifdef ENABLE_INTERNAL_KERNELS
-  if (group_name.empty()) {
-    return false;
-  }
-  if (!device::ascend::AscendHalManager::GetInstance().EnableLccl()) {
-    return false;
-  }
-  std::unordered_set<std::string> lccl_enabled_groups =
-    MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
-  if (lccl_enabled_groups.find(group_name) == lccl_enabled_groups.end()) {
-    return false;
-  }
-  return true;
-#endif
-  return false;
-}
+// bool isSupportLccl(const std::string &group_name) {
+// #ifdef ENABLE_INTERNAL_KERNELS
+//   if (group_name.empty()) {
+//     return false;
+//   }
+//   if (!device::ascend::AscendHalManager::GetInstance().EnableLccl()) {
+//     return false;
+//   }
+//   std::unordered_set<std::string> lccl_enabled_groups =
+//     MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+//   if (lccl_enabled_groups.find(group_name) == lccl_enabled_groups.end()) {
+//     return false;
+//   }
+//   return true;
+// #endif
+//   return false;
+// }
 
 const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &func_graph,
                                                 const mindspore::AnfNodePtr &node,
