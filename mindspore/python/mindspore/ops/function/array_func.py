@@ -113,6 +113,7 @@ from mindspore.ops.auto_generate.pyboost_inner_prim import _PyboostOneHotExtPrim
 from mindspore._c_expression import pyboost_empty
 from mindspore._c_expression import pyboost_empty_like
 from mindspore._c_expression import pyboost_new_empty
+from mindspore._c_expression import pyboost_reshapesimple
 
 arg_max_with_value_ = ArgMaxWithValue()
 arg_min_with_value_ = ArgMinWithValue()
@@ -515,6 +516,10 @@ def reverse(x, axis):
         ``Ascend`` ``GPU`` ``CPU``
     """
     return flip(x, axis)
+
+
+def reshape_simple(input, shape):
+    return pyboost_reshapesimple([input, shape])
 
 
 def empty(*size, dtype=None, device=None):

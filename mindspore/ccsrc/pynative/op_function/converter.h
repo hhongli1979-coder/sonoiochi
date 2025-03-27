@@ -217,6 +217,7 @@ class PYNATIVE_EXPORT Converter {
   std::optional<ValueTuplePtr> ToTensorListOptional(const py::list &python_args, size_t i);
   Int64ImmPtr ToInt(const py::list &python_args, size_t i);
   std::optional<Int64ImmPtr> ToIntOptional(const py::list &python_args, size_t i);
+  std::vector<int64_t> ToIntVector(const py::list &python_args, size_t i);
   template <typename T>
   ValueTuplePtr ToIntList(const py::list &python_args, size_t i);
   template <typename T>
@@ -241,6 +242,8 @@ class PYNATIVE_EXPORT Converter {
   std::optional<Int64ImmPtr> ToDtypeOptional(const py::list &python_args, size_t i);
   ValuePtr ConvertByCastDtype(const py::object &input, const ops::OpInputArg &op_arg, size_t i);
   ValueTuplePtr ConvertValueTupleByCastDtype(const py::list &python_args, const ops::OpInputArg &op_arg, size_t index);
+  std::vector<int64_t> ConvertIntVectorByCastDtype(const py::list &python_args, const ops::OpInputArg &op_arg,
+                                                   size_t index);
   const std::vector<ops::OP_DTYPE> &source_type() const { return source_type_; }
 
  private:

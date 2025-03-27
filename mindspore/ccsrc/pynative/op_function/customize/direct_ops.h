@@ -36,5 +36,6 @@ PYNATIVE_EXPORT py::object Pyboost_Empty_OP(const PrimitivePtr &prim,
                                             const std::vector<mindspore::ops::OP_DTYPE> &source_type,
                                             const ValueTuplePtr &shape, const std::optional<Int64ImmPtr> &dtype,
                                             const std::optional<StringImmPtr> &device);
+PYNATIVE_EXPORT py::object Pyboost_Reshape_Simple(const py::list &args);
 }  // namespace mindspore::pynative
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_CUSTOMIZE_DIRECT_OPS_H
