@@ -17,6 +17,7 @@
 #include "ir/meta_tensor.h"
 #include <numeric>
 #include <functional>
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace tensor {
@@ -69,7 +70,10 @@ TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
     MS_LOG(ERROR) << "Dtype to be set is nullptr.";
     return nullptr;
   }
+  t1 = GetTime()
   (void)set_data_type(type_ptr->type_id());
+  t2 = GetTime()
+  MS_LOG(WARNING) << "time: " << t2 - t1;
   return type_ptr;
 }
 
