@@ -27,6 +27,7 @@
 #endif
 #include <string>
 #include <cstring>
+#include <algorithm>
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
 #include "utils/distributed_meta.h"
@@ -59,23 +60,6 @@ class Utils {
       return false;
     }
     return (access(path.c_str(), W_OK) == 0) ? true : false;
-  }
-
-  static int SafeStringCopy(char *dest, const char *src, size_t destSize) {
-    const char kNullChar = '\0';
-    if (dest == nullptr || src == nullptr || destSize == 0) {
-      return -1;
-    }
-    size_t i = 0;
-    for (; i < destSize - 1 && src[i] != kNullChar; ++i) {
-      dest[i] = src[i];
-    }
-    dest[i] = kNullChar;
-    if (src[i] != kNullChar) {
-      dest[0] = kNullChar;
-      return -1;
-    }
-    return 0;
   }
 
   static bool IsDir(const std::string &path) {

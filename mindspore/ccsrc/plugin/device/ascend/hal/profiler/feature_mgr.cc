@@ -22,16 +22,17 @@ namespace profiler {
 namespace ascend {
 
 namespace {
-static const char *VERSION = "2.5.0\0";
-static const int ACL_ERROR_PROF_MODULES_UNSUPPORTED = 200007;
-static const int ACL_SUCCESS = 0;
+const std::string VERSION = "2.5.0";
+const int ACL_ERROR_PROF_MODULES_UNSUPPORTED = 200007;
+const int ACL_SUCCESS = 0;
 
-static std::unordered_map<std::string, FeatureType> NAME_TABLE = {{"ATTR", FeatureType::FEATURE_ATTR},
-                                                                  {"MemoryAccess", FeatureType::FEATURE_MEMORY_ACCESS}};
+static std::unordered_map<std::string, FeatureType> NAME_TABLE = {
+    {"ATTR", FeatureType::FEATURE_ATTR},
+    {"MemoryAccess", FeatureType::FEATURE_MEMORY_ACCESS}};
 
-// featureName, featureVersion
-static std::unordered_map<FeatureType, std::string> FMK_FEATURES = {{FeatureType::FEATURE_ATTR, "1"},
-                                                                    {FeatureType::FEATURE_MEMORY_ACCESS, "1"}};
+static std::unordered_map<FeatureType, std::string> FMK_FEATURES = {
+    {FeatureType::FEATURE_ATTR, "1"},
+    {FeatureType::FEATURE_MEMORY_ACCESS, "1"}};
 }  // namespace
 
 void FeatureMgr::Init() {
@@ -64,36 +65,32 @@ void FeatureMgr::FormatFeatureList(size_t size, void *featuresData) {
       i++;
       continue;
     }
-    std::string featureName = features->featureName;
-    auto it = NAME_TABLE.find(featureName);
+
+    auto it = NAME_TABLE.find(features->featureName);
     if (it == NAME_TABLE.end()) {
       MS_LOG(WARNING) << "Do not support feature: " << features->featureName << ", log is: " << features->info.infoLog;
       features++;
       i++;
       continue;
     }
-    auto tempInfo =
-      FeatureInfo(features->info.compatibility, features->info.featureVersion, features->info.affectedComponent,
-                  features->info.affectedComponentVersion, features->info.infoLog);
-    if (tempInfo.compatibility[0] == '\0' || tempInfo.featureVersion[0] == '\0' ||
-        tempInfo.affectedComponent[0] == '\0' || tempInfo.affectedComponentVersion[0] == '\0' ||
-        tempInfo.infoLog[0] == '\0') {
-      MS_LOG(EXCEPTION) << "Create feature info failed, feature name is: " << features->featureName;
-      features++;
-      i++;
-      continue;
-    }
-    profFeatures_[NAME_TABLE[featureName]] = tempInfo;
+
+    profFeatures_[it->second] = FeatureInfo(
+        features->info.compatibility,
+        features->info.featureVersion,
+        features->info.affectedComponent,
+        features->info.affectedComponentVersion,
+        features->info.infoLog);
+
     features++;
     i++;
   }
 }
 
-bool FeatureMgr::IsTargetComponent(const char *component, const char *componentVersion) {
-  if (strcmp(component, "all") == 0) {
+bool FeatureMgr::IsTargetComponent(const std::string &component, const std::string &componentVersion) {
+  if (component == "all") {
     return true;
   }
-  if (strcmp(component, "mindspore") == 0 && strcmp(componentVersion, VERSION) == 0) {
+  if (component == "mindspore" && componentVersion == VERSION) {
     return true;
   }
   return false;
@@ -107,11 +104,10 @@ bool FeatureMgr::IsSupportFeature(FeatureType featureName) {
     return false;
   }
 
-  std::string featureVersion = profFeatures_[featureName].featureVersion;
-  if (FMK_FEATURES[featureName] > featureVersion) {
+  if (FMK_FEATURES[featureName] > profFeatures_[featureName].featureVersion) {
     return false;
-  } else if (FMK_FEATURES[featureName] < featureVersion) {
-    return (strcmp(profFeatures_[featureName].compatibility, "1") == 0);
+  } else if (FMK_FEATURES[featureName] < profFeatures_[featureName].featureVersion) {
+    return (profFeatures_[featureName].compatibility == "1");
   }
   return true;
 }
