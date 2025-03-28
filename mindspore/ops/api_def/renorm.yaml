@@ -1,0 +1,14 @@
+renorm:
+  - op_yaml: renorm_ext_op.yaml
+    py_method: tensor_renorm
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor
+
+  - op_yaml: deprecated/renorm_method.yaml
+    py_method: deprecated_tensor_renorm
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: tensor
