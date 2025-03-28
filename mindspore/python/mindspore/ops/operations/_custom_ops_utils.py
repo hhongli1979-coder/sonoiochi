@@ -27,6 +27,26 @@ from mindspore import log as logger
 from mindspore.ops import CustomRegOp
 from mindspore._c_expression import MSContext
 
+OP_INFO_KEY_INPUT = "input"
+OP_INFO_KEY_OUTPUT = "output"
+OP_INFO_KEY_LIST = "list"
+OP_INFO_KEY_ATTR = "attr"
+
+REG_INFO_KEY_INPUTS = "inputs"
+REG_INFO_KEY_OUTPUTS = "outputs"
+REG_INFO_KEY_ATTRS = "attrs"
+REG_INFO_KEY_ATTR = "attr"
+REG_INFO_KEY_NAME = "name"
+REG_INFO_KEY_PARAM_TYPE = "paramType"
+REG_INFO_KEY_VALUE = "value"
+REG_INFO_KEY_type = "type"
+
+CUSTOM_TYPE_TENSOR = "tensor"
+CUSTOM_TYPE_INT = "int"
+CUSTOM_TYPE_BOOL = "bool"
+CUSTOM_TYPE_FLOAT = "float"
+CUSTOM_TYPE_STRING = "string"
+
 
 class VersionManager:
     """version manager"""
@@ -278,7 +298,7 @@ typedef struct aclTensorList aclTensorList;
 typedef struct aclScalarList aclScalarList;
                                 """.strip()
 
-    def generate_code(self, func_name, inputs_types, outputs_types, file_path):
+    def generate_code(self, func_name, reg_info):
         """Generate C++ code based on the provided function name, input types, and output types.
 
         Args:
@@ -290,25 +310,34 @@ typedef struct aclScalarList aclScalarList;
             str: The generated C++ code.
         """
 
+        inputs = reg_info.get(REG_INFO_KEY_INPUTS, [])
+        outputs = reg_info.get(REG_INFO_KEY_OUTPUTS, [])
+        attrs = reg_info.get(REG_INFO_KEY_ATTR, [])
+
+        inputs_types = []
+        outputs_types = []
+        inputs_types = [CUSTOM_TYPE_TENSOR] * len(inputs) + [attr.get(REG_INFO_KEY_type) for attr in attrs]
+        outputs_types = [CUSTOM_TYPE_TENSOR] * len(outputs)
+
         inputs_code = []
         for i, typ in enumerate(inputs_types):
             if typ == "tensor":
-                inputs_code.append(f"  aclTensor *input{i} = static_cast<aclTensor *>(inputs[{i}]);")
+                inputs_code.append(f"  aclTensor *input{i} = static_cast<aclTensor *>(inputs[{i}])")
             elif typ == "int":
-                inputs_code.append(f"  int64_t *input{i} = static_cast<int64_t *>(inputs[{i}]);")
+                inputs_code.append(f"  int64_t *input{i} = static_cast<int64_t *>(inputs[{i}])")
             elif typ == "float":
-                inputs_code.append(f"  float *input{i} = static_cast<float *>(inputs[{i}]);")
+                inputs_code.append(f"  float *input{i} = static_cast<float *>(inputs[{i}])")
             elif typ == "bool":
-                inputs_code.append(f"  bool *input{i} = static_cast<bool *>(inputs[{i}]);")
+                inputs_code.append(f"  bool *input{i} = static_cast<bool *>(inputs[{i}])")
             elif typ == "string":
-                inputs_code.append(f"  const char *input{i} = static_cast<const char *>(inputs[{i}]);")
+                inputs_code.append(f"  const char *input{i} = static_cast<const char *>(inputs[{i}])")
             else:
                 raise RuntimeError("Unsupported input type: {}".format(typ))
 
         outputs_code = []
         for i, typ in enumerate(outputs_types):
             if typ == "tensor":
-                outputs_code.append(f"  aclTensor *output{i} = static_cast<aclTensor *>(outputs[{i}]);")
+                outputs_code.append(f"  aclTensor *output{i} = static_cast<aclTensor *>(outputs[{i}])")
             else:
                 raise RuntimeError("Unsupported output type: {}".format(typ))
 
@@ -345,15 +374,9 @@ extern "C" int {func_name}GetWorkSpaceSize(void *func_ptr, std::vector<void *> i
   return func({func_params});
 }}""".format(
             header=self.header, func_name=func_name, input_declarations=input_declarations,
-            output_declarations=output_declarations, inputs_code=";\n".join(inputs_code),
-            outputs_code=";\n".join(outputs_code), func_params=", ".join(func_params))
-
-        file_path = os.path.abspath(file_path)
-        dir_path = os.path.dirname(file_path)
-        os.makedirs(dir_path, exist_ok=True)
-
-        with open(file_path, 'w') as f:
-            f.write(code)
+            output_declarations=output_declarations, inputs_code=";\n".join(inputs_code) + ";",
+            outputs_code=";\n".join(outputs_code) + ";", func_params=", ".join(func_params))
+        return code
 
     def get_type_declaration(self, typ):
         """Get the C++ type declaration based on the type.
@@ -448,28 +471,28 @@ class CustomRegInfoGenerator:
         outputs = []
 
         for key in sorted(self.op_info.keys()):
-            if key.startswith("input"):
+            if key.startswith(OP_INFO_KEY_INPUT):
                 inputs.append(self.op_info[key])
-            elif key.startswith("output"):
+            elif key.startswith(OP_INFO_KEY_OUTPUT):
                 outputs.append(self.op_info[key])
 
         attrs = []
-        if "attr" in self.op_info and "list" in self.op_info["attr"]:
-            attr_list = self.op_info["attr"]["list"]
+        if OP_INFO_KEY_ATTR in self.op_info and OP_INFO_KEY_LIST in self.op_info[OP_INFO_KEY_ATTR]:
+            attr_list = self.op_info[OP_INFO_KEY_ATTR][OP_INFO_KEY_LIST]
             for attr in attr_list.split(","):
                 attr_key = f"attr_{attr}"
                 if attr_key in self.op_info:
                     attr_info = self.op_info[attr_key]
-                    attr_info["name"] = attr
+                    attr_info[REG_INFO_KEY_NAME] = attr
                     attrs.append(attr_info)
                 else:
                     raise KeyError(
                         f"Attr key '{attr_key}' not found in op '{self.op_name}' from JSON file '{self.json_path}'")
 
         reg_info = {
-            "inputs": inputs,
-            "outputs": outputs,
-            "attrs": attrs
+            REG_INFO_KEY_INPUTS: inputs,
+            REG_INFO_KEY_OUTPUTS: outputs,
+            REG_INFO_KEY_ATTRS: attrs
         }
 
         return reg_info
@@ -477,11 +500,12 @@ class CustomRegInfoGenerator:
     def generate_custom_reg_op(self):
         reg_info = self.generate_reg_info()
         custom_reg_op = CustomRegOp(self.op_name)
-        for i, input_data in enumerate(reg_info["inputs"]):
-            custom_reg_op.input(i, input_data["name"], input_data["paramType"])
-        for i, output_data in enumerate(reg_info["outputs"]):
-            custom_reg_op.output(i, output_data["name"], output_data["paramType"])
-        for attr_data in reg_info["attrs"]:
-            custom_reg_op.attr(attr_data.get("name", ""), attr_data.get("paramType", ""), attr_data.get("type", ""),
-                               attr_data.get("value", ""))
+        for i, input_data in enumerate(reg_info[REG_INFO_KEY_INPUTS]):
+            custom_reg_op.input(i, input_data[REG_INFO_KEY_NAME], input_data[REG_INFO_KEY_PARAM_TYPE])
+        for i, output_data in enumerate(reg_info[REG_INFO_KEY_OUTPUTS]):
+            custom_reg_op.output(i, output_data[REG_INFO_KEY_NAME], output_data[REG_INFO_KEY_PARAM_TYPE])
+        for attr_data in reg_info[REG_INFO_KEY_ATTRS]:
+            custom_reg_op.attr(attr_data.get(REG_INFO_KEY_NAME, ""), attr_data.get(REG_INFO_KEY_PARAM_TYPE, ""),
+                               attr_data.get(REG_INFO_KEY_type, ""),
+                               attr_data.get(REG_INFO_KEY_VALUE, ""))
         return custom_reg_op.target("Ascend").get_op_info()

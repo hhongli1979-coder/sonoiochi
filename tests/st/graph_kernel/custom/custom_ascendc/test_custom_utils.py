@@ -13,11 +13,42 @@
 # limitations under the License.
 # ============================================================================
 
+from tests.mark_utils import arg_mark
+from mindspore.ops.operations._custom_ops_utils import CustomRegInfoGenerator, CustomCodeGenerator
 
-from mindspore.ops.operations._custom_ops_utils import CustomRegInfoGenerator
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_add_code_generator():
+    reg_info_generator = CustomRegInfoGenerator("Add")
+    reg_info = reg_info_generator.generate_custom_reg_op()
+    expect_reg_info = {'op_name': 'Add', 'inputs': [{'index': 0, 'name': 'x1', 'paramType': 'required'},
+                                                    {'index': 1, 'name': 'x2', 'paramType': 'required'}],
+                       'outputs': [{'index': 0, 'name': 'y', 'paramType': 'required'}], 'attr': [], 'fusion_type': '',
+                       'dtype_format': [], 'target': 'Ascend'}
+    assert reg_info == expect_reg_info
+
+    code_generator = CustomCodeGenerator()
+    callback_func = code_generator.generate_code("Add", reg_info)
+    with open("./callback_func/add_baseline.cc", "r", encoding="utf-8") as file:
+        file_content = file.read()
+        assert ''.join(file_content.split()) == ''.join(callback_func.split())
 
 
-def test_custom_reg_info_generator():
-    generator = CustomRegInfoGenerator("Sort")
-    reg_info = generator.generate_custom_reg_op()
-    print(reg_info)
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_sort_code_generator():
+    reg_info_generator = CustomRegInfoGenerator("Sort")
+    reg_info = reg_info_generator.generate_custom_reg_op()
+    expect_reg_info = {'op_name': 'Sort', 'inputs': [{'index': 0, 'name': 'x', 'paramType': 'required'}],
+                       'outputs': [{'index': 0, 'name': 'y1', 'paramType': 'required'},
+                                   {'index': 1, 'name': 'y2', 'paramType': 'required'}],
+                       'attr': [{'name': 'axis', 'paramType': 'optional', 'type': 'int', 'defaultValue': 'all'},
+                                {'name': 'descending', 'paramType': 'optional', 'type': 'bool', 'defaultValue': 'all'},
+                                {'name': 'stable', 'paramType': 'optional', 'type': 'bool', 'defaultValue': 'all'}],
+                       'fusion_type': '', 'dtype_format': [], 'target': 'Ascend'}
+    assert reg_info == expect_reg_info
+
+    code_generator = CustomCodeGenerator()
+    callback_func = code_generator.generate_code("Sort", reg_info)
+    with open("./callback_func/sort_baseline.cc", "r", encoding="utf-8") as file:
+        file_content = file.read()
+        assert ''.join(file_content.split()) == ''.join(callback_func.split())

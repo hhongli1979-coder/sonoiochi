@@ -1129,7 +1129,14 @@ class Custom(ops.PrimitiveWithInfer):
             func_name = self.func
         file_path = os.path.join("./rank_0/", func_name, func_name + "_callback.cc")
         custom_builder = CustomCodeGenerator()
-        custom_builder.generate_code(func_name, inputs_type, outputs_type, file_path)
+        callback_func = custom_builder.generate_code(func_name, self.reg_info)
+        file_path = os.path.abspath(file_path)
+        dir_path = os.path.dirname(file_path)
+        os.makedirs(dir_path, exist_ok=True)
+
+        with open(file_path, 'w') as f:
+            f.write(code)
+
         custom_callback_func_path = _compile_aot(file_path)
         custom_callback_func = custom_callback_func_path + ":" + func_name
         self.add_prim_attr("custom_callback_func", custom_callback_func)
