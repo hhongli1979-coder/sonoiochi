@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "infer/ops_func_impl/trace_v2.h"
+#include "infer/ops_func_impl/tracev2.h"
 
 #include "op_def/op_name.h"
 #include "ops_utils/op_utils.h"
