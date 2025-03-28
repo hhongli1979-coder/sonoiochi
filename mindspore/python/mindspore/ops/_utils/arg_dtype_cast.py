@@ -26,7 +26,6 @@ from mindspore._c_expression import op_enum
 from mindspore.ops.primitive import Primitive, prim_attr_register, prim_arg_register
 
 tensor_to_tuple_ = TensorToTuple()
-tensor_to_scalar_ = TensorToScalar()
 
 
 class TupleToList(Primitive):
