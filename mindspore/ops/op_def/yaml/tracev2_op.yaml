@@ -1,5 +1,5 @@
-#operator trace_v2
-trace_v2:
+#operator tracev2
+tracev2:
     args:
         input:
             dtype: tensor
@@ -21,3 +21,5 @@ trace_v2:
             dtype: tensor
     function:
         disable: True
+    class:
+        name: TraceV2

@@ -2367,43 +2367,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('diagonal_scatter')(self, src, offset, dim1, dim2)
 
-    def trace(self, offset=0, axis1=0, axis2=1, dtype=None):
-        """
-        Return the sum along diagonals of the tensor.
-
-        Args:
-            offset (int, optional): Offset of the diagonal from the main diagonal.
-                Can be positive or negative. Defaults to main diagonal.
-            axis1 (int, optional): Axis to be used as the first axis of the 2-D
-                sub-arrays from which the diagonals should be taken. Defaults to
-                first axis (0).
-            axis2 (int, optional): Axis to be used as the second axis of the 2-D
-                sub-arrays from which the diagonals should be taken. Defaults to
-                second axis.
-            dtype (:class:`mindspore.dtype`, optional): defaults to None. Overrides the dtype of the
-                output Tensor.
-
-        Returns:
-            Tensor, the sum along diagonals.
-
-        Raises:
-            ValueError: If the input tensor has less than two dimensions.
-
-        See also:
-            - :func:`mindspore.Tensor.diagonal`: Return specified diagonals.
-
-        Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
-
-        Examples:
-            >>> import numpy as np
-            >>> from mindspore import Tensor
-            >>> x = Tensor(np.eye(3, dtype=np.float32))
-            >>> print(x.trace())
-            3.0
-        """
-        return tensor_operator_registry.get('tracev2')(self, offset, axis1, axis2, dtype)
-
     def choose(self, choices, mode='clip'):
         """
         Construct a tensor from an index tensor and a list of tensors to choose from.
