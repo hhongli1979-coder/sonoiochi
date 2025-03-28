@@ -28,6 +28,7 @@ constexpr size_t kOutputsNum = 2;
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kOutputIdx0 = 0;
 constexpr size_t kOutputIdx1 = 1;
+constexpr size_t kZero = 0;
 constexpr int64_t kLastSecond = -2;
 }  // namespace
 
@@ -52,6 +53,7 @@ int GeqrfCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   MS_EXCEPTION_IF_CHECK_FAIL(!input0_tensor_shape.empty(), "For Geqrf, input0_tensor_shape should not be empty.");
   elem_num = static_cast<size_t>(
     std::accumulate(input0_tensor_shape.begin(), input0_tensor_shape.end(), 1, std::multiplies<int64_t>()));
+  MS_EXCEPTION_IF_CHECK_FAIL(!elem_num == kZero, "For Geqrf, input should not have empty dimension.");
   num_m = static_cast<size_t>(input0_tensor_shape.end()[kLastSecond]);
   num_n = static_cast<size_t>(input0_tensor_shape.back());
   batch_num = elem_num / (num_m * num_n);
