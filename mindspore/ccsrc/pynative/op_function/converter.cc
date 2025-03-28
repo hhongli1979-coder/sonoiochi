@@ -1147,15 +1147,12 @@ void ParserArgs::InsertInputTensor(size_t index, const py::object &input) {
 }
 
 ValuePtr UnpackTensor(const py::object &input, const std::string &func_name) {
-  if (IsStubTensor(input)) {
-    return ConvertStubTensor(input);
-  } else if (tensor::IsTensorPy(input)) {
-    return ConvertSimpleTensor(input);
-  } else {
+  auto ret = parse::ConvertTensor(input);
+  if (ret == nullptr) {
     MS_EXCEPTION(TypeError) << "Tensor." << func_name << "() doesn't apply to '"
                             << PyNativeAlgo::PyParser::BuilidPyInputTypeString((input)) << "' object.";
   }
-  return nullptr;
+  return ret;
 }
 
 void ParserArgs::SetArg(const py::object &arg, const ConvertPair &convert_type, size_t index) {
