@@ -163,6 +163,8 @@ class SuperKernelActor : public DebugAwareActor {
   void DispatchSerialLaunchKernels(OpContext<DeviceTensor> *const context);
 
   void InitParallelDispatchResource();
+  void InitPrefetchDispatchResource();
+  void prefetch(OpContext<DeviceTensor> *const context);
   void PartitionParallelDispatchKernels();
   // Recreate the communication group for the communication operators, ensuring that the communication group is the
   // same for the communication operators on each concurrent thread.
