@@ -420,6 +420,7 @@ void DataPrepareActor::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   is_enable_infer_boost_ = ms_context->IsEnableInferBoost();
+  MS_LOG(DEBUG)<<"test";
 }
 
 void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
