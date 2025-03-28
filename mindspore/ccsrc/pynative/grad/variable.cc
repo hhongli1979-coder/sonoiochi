@@ -75,8 +75,8 @@ std::string FuncVariable::ToString() const {
     auto last_variable = func_node()->next_edges()[i].variable;
     auto index = func_node()->next_edges()[i].input_index;
     MS_EXCEPTION_IF_NULL(last_variable->func_node());
-    buf << "Last edge: " << i << ", variable name: " << last_variable->func_node()->name()
-        << ", output index: " << index << "\n";
+    buf << "Last edge: " << i << ", variable name: " << last_variable->func_node()->name() << ", trace id: TID"
+        << last_variable->trace_id() << ", output index: " << index << "\n";
   }
   return buf.str();
 }

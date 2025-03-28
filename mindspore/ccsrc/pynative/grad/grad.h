@@ -243,7 +243,6 @@ class PYNATIVE_EXPORT GradExecutor {
   bool config_no_graph_{true};
   // Cell which register hook
   std::string hook_cell_id_;
-
   uint32_t kernel_graph_id_for_control_flow_{UINT32_MAX};
   size_t custom_bprop_cell_count_{0};
 
