@@ -1,4 +1,7 @@
 py::object TensorMethod${cpp_func_name}(const py::object &self, const py::args &py_args, const py::kwargs &py_kwargs) {
+  if (trace::Compiled()){
+    return trace::DefaultOutput();
+  }
   static mindspore::pynative::PythonArgParser parser({
     ${signatures}
   }, "${func_name}");
