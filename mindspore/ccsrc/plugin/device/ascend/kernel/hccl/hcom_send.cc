@@ -27,6 +27,9 @@
 #include "proto/topology.pb.h"
 #include "runtime/graph_scheduler/actor/rpc/rpc_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+#include "transform/symbol/symbol_utils.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
 namespace kernel {
@@ -118,6 +121,34 @@ int HcomSendKernel::SendShapeForDynamic() {
   return KRET_OK;
 }
 
+bool HcomSendKernel::SendDynamicShapeByDevice() {
+  std::vector<int64_t> real_shape = hccl_kernel_output_shape_list_[0];
+  // We reserve 512 bytes for the shape.
+  if (real_shape.size() * sizeof(size_t) > kP2PDynamicShapeBuffSize) {
+    MS_LOG(EXCEPTION) << "The shape of HCCL send is " << real_shape
+                      << ", total size is greater than reserved 512 bytes.";
+  }
+
+  // Add shape rank to shape vector so that the peer could deserialize the shape value.
+  real_shape.insert(real_shape.begin(), real_shape.size());
+  auto ret = aclrtMemcpyAsync(data_shape_device_ptr_, real_shape.size() * sizeof(size_t), real_shape.data(),
+                              real_shape.size() * sizeof(size_t), ACL_MEMCPY_HOST_TO_DEVICE, ds_stream_);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "Copy dynamic shape for HcclSend failed. ret:" << ret;
+  }
+
+  auto hccl_result =
+    hccl::HcclAdapter::GetInstance().HcclSend(data_shape_device_ptr_, kP2PDynamicShapeBuffSize / sizeof(size_t),
+                                              HCCL_DATA_TYPE_INT64, dest_rank_, ds_stream_, ds_comm_);
+  if (hccl_result != HCCL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "HcomSend dynamic shape failed, ret:" << hccl_result;
+  }
+  if (!device::ascend::AscendStreamMng::GetInstance().SyncStream(ds_stream_)) {
+    MS_LOG(EXCEPTION) << "Sync stream error for dynamic shape Send to dst rank:" << dest_rank_;
+  }
+  return true;
+}
+
 int HcomSendKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   if (!CalcTypeShapeAndCount(inputs, outputs)) {
     return KRET_RESIZE_FAILED;
@@ -158,13 +189,15 @@ int HcomSendKernel::Resize(const std::vector<KernelTensor *> &inputs, const std:
     } else {
       MS_LOG(INTERNAL_EXCEPTION) << "The value of shape is not int32 or int64: " << value->ToString();
     }
+    if (is_dynamic_shape_) {
+      PrepareDeviceResForDynamicP2P();
+    }
     get_shape_attr_flag_ = true;
   }
-
-  if (!is_dynamic_shape_) {
-    return KRET_OK;
+  if (is_dynamic_shape_ && !SendDynamicShapeByDevice()) {
+    MS_LOG(EXCEPTION) << "Failed to HcclSend dynamic shape.";
   }
-  SendShapeForDynamic();
+
   return KRET_OK;
 }
 
@@ -176,6 +209,7 @@ bool HcomSendKernel::Launch(const std::vector<KernelTensor *> &inputs, const std
                   << hccl_data_type_list_.size() << ").";
     return false;
   }
+
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto hccl_result = hccl::HcclAdapter::GetInstance().HcclSend(inputs[0]->device_ptr(), hccl_count_,
