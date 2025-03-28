@@ -47,12 +47,16 @@ py::object ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_D
           ${optional_to_value}
 
           // Create output value
+          PyNativeAlgo::AutoGradUtil::SetInferOutputToGrad(op_run_info, op);
+
+          // Create output value
           auto real_output = PyNativeAlgo::AutoGradUtil::Make${is_multi}Output(op_run_info->requires_grad, op,
                                                                                op_run_info->requires_grad ? PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index() : 0${view_arg});
           // Do auto grad
           if (op_run_info->requires_grad) {
             // Refresh op prim, otherwish the size of inputs will be incorrect.
             auto op_grad_info = std::make_shared<OpGradInfo>(op_prim, std::vector<ValuePtr>({${grad_args}}), real_output);
+            op_grad_info->output_value_simple_info = op_run_info->output_value_simple_info;
             PyNativeAlgo::PyBoost::DoGrad(op, op_grad_info, op_run_info->async_status);
           }
           // Data sync in mix mode(Graph and PyNative)

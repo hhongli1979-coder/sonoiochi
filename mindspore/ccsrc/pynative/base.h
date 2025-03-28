@@ -180,6 +180,7 @@ struct PyboostOpRunInfo {
   PrimitivePtr op_prim{nullptr};
   TypePtr mix_precision_type{nullptr};
   stub::StubNodePtr stub_output{nullptr};
+  ValueSimpleInfoPtr output_value_simple_info{nullptr};
   AsyncStatus async_status;
   std::string device_target = "Unknown";
   size_t stream_id{kDefaultStreamIndex};
