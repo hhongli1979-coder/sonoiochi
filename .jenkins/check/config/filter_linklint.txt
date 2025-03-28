@@ -75,3 +75,4 @@ https://www.mindspore.cn/docs/en/master/model_train/parallel/msrun_launcher.html
 https://www.mindspore.cn/docs/zh-CN/master/model_train/parallel/mpirun.html*
 https://www.mindspore.cn/docs/en/master/model_train/parallel/mpirun.html*
 https://www.mindspore.cn/docs/en/master/model_train/parallel/startup_method.html
+https://www.mindspore.cn/docs/en/master/model_train/program_form/static_graph.html

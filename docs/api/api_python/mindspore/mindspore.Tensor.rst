@@ -348,6 +348,7 @@ mindspore.Tensor
     mindspore.Tensor.t
     mindspore.Tensor.take
     mindspore.Tensor.tan
+    mindspore.Tensor.tan_
     mindspore.Tensor.tanh
     mindspore.Tensor.tensor_split
     mindspore.Tensor.tile

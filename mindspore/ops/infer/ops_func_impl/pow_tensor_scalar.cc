@@ -31,9 +31,10 @@ TypePtr PowCheckAndInferType(const TypeId input_type_id, const TypeId exp_type_i
                              const ValuePtr exp_value) {
   static const std::vector<TypeId> int_or_bool = {kNumberTypeUInt8, kNumberTypeInt8,  kNumberTypeInt16,
                                                   kNumberTypeInt32, kNumberTypeInt64, kNumberTypeBool};
-  static const std::set<TypeId> valid_types = {
-    kNumberTypeUInt8, kNumberTypeInt8,    kNumberTypeInt16,   kNumberTypeInt32,   kNumberTypeInt64,
-    kNumberTypeBool,  kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeFloat64, kNumberTypeBFloat16};
+  static const std::set<TypeId> valid_types = {kNumberTypeUInt8,    kNumberTypeInt8,      kNumberTypeInt16,
+                                               kNumberTypeInt32,    kNumberTypeInt64,     kNumberTypeBool,
+                                               kNumberTypeFloat16,  kNumberTypeFloat32,   kNumberTypeFloat64,
+                                               kNumberTypeBFloat16, kNumberTypeComplex64, kNumberTypeComplex128};
   if (valid_types.find(input_type_id) == valid_types.end()) {
     MS_EXCEPTION(TypeError) << "For primitive [PowTensorScalar], 'input' type is not supported, 'input' type: "
                             << input_type->ToString();
