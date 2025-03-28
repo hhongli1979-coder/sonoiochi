@@ -278,6 +278,11 @@ class BACKEND_EXPORT DeviceResManager {
     return false;
   }
 
+  virtual bool CmoAsync(void *src, size_t size, size_t *stream_id) const {
+    MS_LOG(WARNING) << "Unimplemented interface: 'CmoAsync'.";
+    return false;
+  }
+
   // Create a stream with priority.
   virtual bool CreateStreamWithPriority(size_t *stream_id, int32_t priority) const {
     *stream_id = kSizeZero;

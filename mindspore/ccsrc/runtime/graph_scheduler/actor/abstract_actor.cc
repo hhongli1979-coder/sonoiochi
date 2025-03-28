@@ -136,22 +136,32 @@ void AbstractActor::FetchInputByTensorStore(
   std::vector<DeviceTensor *> *const input_device_tensors, std::vector<KernelTensor *> *const input_kernel_tensors,
   std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
   std::vector<DeviceTensor *> *const memory_free_tensors, OpContext<DeviceTensor> *const context) const {
+  MS_LOG(INFO) << "FetchInputByTensorStore enter 111";
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
     auto device_tensor = DeviceTensorStore::GetInstance()
                            .Fetch(device_tensor_store_key.second.get(), device_contexts_[0]->GetDeviceType())
                            .get();
+    MS_LOG(INFO) << "device_tensor is:" << device_tensor;
     if (device_tensor == nullptr) {
+      MS_LOG(INFO) << "device_tensor is null";
       std::string error_info =
         GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
         ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
+    MS_LOG(INFO) << "device_tensor_store_key first null" << device_tensor_store_key.first;
+    MS_LOG(INFO) << "(*input_device_tensors)[device_tensor_store_key.first]" << (*input_device_tensors)[device_tensor_store_key.first];
+    MS_LOG(INFO) << "device_tensor" << device_tensor;
     if ((*input_device_tensors)[device_tensor_store_key.first] != device_tensor) {
       (*input_device_tensors)[device_tensor_store_key.first] = device_tensor;
       (*memory_free_tensors)[device_tensor_store_key.first] = device_tensor;
     }
     // Collect the input kernel tensor.
     const auto &kernel_tensor = (*input_device_tensors)[device_tensor_store_key.first]->kernel_tensor();
+    MS_LOG(INFO) << "input_kernel_tensors_for_infer" << input_kernel_tensors_for_infer;
+    MS_LOG(INFO) << "input_kernel_tensors" << input_kernel_tensors;
+    MS_LOG(INFO) << "(*input_kernel_tensors)[device_tensor_store_key.first]" << (*input_kernel_tensors)[device_tensor_store_key.first];
+    MS_LOG(INFO) << "kernel_tensor.get()" << kernel_tensor.get();
     if (input_kernel_tensors && input_kernel_tensors_for_infer &&
         ((*input_kernel_tensors)[device_tensor_store_key.first] != kernel_tensor.get())) {
       (*input_kernel_tensors)[device_tensor_store_key.first] = kernel_tensor.get();
