@@ -112,15 +112,12 @@ void OverlapOptShardInPipeline(const FuncGraphPtr &graph) {
 
   std::vector<CNodePtr> opt_shard_allgather_list;
   std::vector<AbstractBasePtr> maketuple_abs_inputs;
-  for (auto &node : origin_nodes_topological) {
-    MS_EXCEPTION_IF_NULL(node);
-    if (!is_allgather_comm_ops(node)) {
-      continue;
-    }
-    auto cnode_allgather = node->cast<CNodePtr>();
-    opt_shard_allgather_list.push_back(cnode_allgather);
-    maketuple_abs_inputs.push_back(cnode_allgather->abstract());
-  }
+  std::copy_if(origin_nodes_topological.begin(), origin_nodes_topological.end(),
+               std::back_inserter(opt_shard_allgather_list),
+               [](const auto &node) { return is_allgather_comm_ops(node); });
+  std::transform(opt_shard_allgather_list.begin(), opt_shard_allgather_list.end(),
+                 std::back_inserter(maketuple_abs_inputs),
+                 [](const auto &cnode_allgather) { return cnode_allgather->abstract(); });
   if (opt_shard_allgather_list.empty() || first_receive_cnode_list.empty()) {
     return;
   }

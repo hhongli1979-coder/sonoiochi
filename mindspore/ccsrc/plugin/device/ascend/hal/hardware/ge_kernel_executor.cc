@@ -373,6 +373,9 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
       inp.push_back(call_input[i]);
     }
   }
+  if (pre_last_call != nullptr && last_call != nullptr) {
+    (*pre_last_call) = (*last_call);
+  }
   const auto &ref_map = sub_graph->GetRefMap();
   auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode, kernel_info->graph_id(),
                                                ref_map, graph, is_switch_inline);
@@ -385,17 +388,10 @@ void InlineSubGraph(const KernelGraphPtr &graph, const KernelGraphPtr &sub_graph
       auto value_node = graph->NewValueNode(MakeValue(std::make_shared<tensor::Tensor>(1)));
       MS_EXCEPTION_IF_NULL(value_node);
       CNodePtr tensor_move = nullptr;
-      if (pp_1f1b_value.empty()) {
-        auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), value_node, out});
-        MS_EXCEPTION_IF_NULL(depend);
-        depend->set_abstract(value_node->abstract());
-        tensor_move =
-          graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), depend});
-      } else {
-        tensor_move =
-          graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), value_node});
-      }
-
+      auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), value_node, out});
+      MS_EXCEPTION_IF_NULL(depend);
+      depend->set_abstract(value_node->abstract());
+      tensor_move = graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimTensorMove->name())), depend});
       MS_EXCEPTION_IF_NULL(tensor_move);
       tensor_move->set_abstract(value_node->abstract());
       common::AnfAlgo::SetNodeAttr(kAttrKernelGraphBoundary, MakeValue(sub_graph->ToString()), tensor_move);
