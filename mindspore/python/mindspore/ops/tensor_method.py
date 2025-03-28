@@ -426,7 +426,8 @@ from mindspore.ops.function.math_func import addbmm
 from mindspore.ops.function.math_func import addmm
 # 846
 from mindspore.ops.function.math_func import count_nonzero
-
+# 847 cov
+from mindspore.ops.function.math_func import cov
 # 853
 from mindspore.ops.function.math_func import deg2rad, rad2deg
 
@@ -1818,6 +1819,11 @@ def tensor_hardshrink(input, lambd=0.5):
 # 883
 def tensor_flip(input, dims):
     return flip(input, dims)
+
+
+# 847 cov
+def tensor_cov(input, *, correction=1, fweights=None, aweights=None):
+    return cov(input, correction=correction, fweights=fweights, aweights=aweights)
 
 
 # 931

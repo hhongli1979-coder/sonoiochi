@@ -469,6 +469,9 @@ from mindspore.ops.functional_overload import sub
 # 739
 from mindspore.ops.function.array_func import hstack
 
+# 762
+from mindspore.ops.functional_overload import cov
+
 # 798
 from mindspore.ops.auto_generate import angle_ext as angle
 
@@ -2083,6 +2086,9 @@ __all__ = [
 
     # 739
     'hstack',
+
+    # 762
+    'cov',
 
     # 798
     'angle',
