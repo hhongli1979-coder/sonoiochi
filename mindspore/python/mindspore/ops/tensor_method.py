@@ -771,9 +771,6 @@ def tensor_isfinite(input):
 # 51 item
 
 # 52 le
-def tensor_le(input, other):
-    return le(input, other)
-
 def tensor_inplace_le(input, other):
     raise RuntimeError(f"le_ does not support CPU or GPU")
 
@@ -784,6 +781,9 @@ def tensor_less(input, other):
 
 
 # 54 less_equal
+def tensor_less_equal(input, other):
+    return le(input, other)
+
 
 # 55 log
 def tensor_log(input):
