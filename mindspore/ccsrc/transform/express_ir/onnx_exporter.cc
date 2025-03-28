@@ -1337,6 +1337,8 @@ class OnnxExporter {
                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimReLU6(const FuncGraphPtr &func_graph, const CNodePtr &node,
                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimSiLU(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                      std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimDepthwiseConv2d(const FuncGraphPtr &func_graph, const CNodePtr &node,
                                  std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimTile(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -3597,6 +3599,20 @@ void OnnxExporter::ExportPrimReLU6(const FuncGraphPtr &, const CNodePtr &node,
   AddClipOp(input_x_name, node_name, 0.0f, 6.0f, onnx_input_type, graph_proto);
 }
 
+// MindSpore SiLU -> ONNX x * Sigmoid(x)
+void OnnxExporter::ExportPrimSiLU(const FuncGraphPtr &, const CNodePtr &node,
+                                   std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                   onnx::GraphProto *const graph_proto) {
+  auto input_x = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  // Add Sigmoid Node
+  auto sigmoid_name = GenerateUniqueName();
+  AddOp("Sigmoid", {input_x}, {sigmoid_name}, graph_proto);
+
+  // Add Mul Node
+  auto mul_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  AddOp("Mul", {input_x, sigmoid_name}, {mul_name}, graph_proto);
+}
+
 void OnnxExporter::ExportPrimDepthwiseConv2d(const FuncGraphPtr &, const CNodePtr &node,
                                              std::map<AnfNodePtr, std::string> *node_map_ptr,
                                              onnx::GraphProto *const graph_proto) {
@@ -3759,7 +3775,6 @@ void OnnxExporter::ExportPrimGatherV2(const FuncGraphPtr &, const CNodePtr &node
   attr_proto->set_type(onnx::AttributeProto_AttributeType_INT);
   attr_proto->set_i(static_cast<::google::protobuf::int64>(dyn_cast<Int64Imm>(axis)->value()));
 }
-
 /*
   This is a workaround for nodes with several outputs used at once
   MatchAndMark cannot help here, because it only supports a single output
@@ -5215,6 +5230,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimFloorMod, &OnnxExporter::ExportPrimFloorMod},
     {prim::kPrimSort, &OnnxExporter::ExportPrimSort},
     {prim::kPrimCustom, &OnnxExporter::ExportPrimCustom},
+    {prim::kPrimSiLU, &OnnxExporter::ExportPrimSiLU},
   };
 
   InitExportTables(export_table);
