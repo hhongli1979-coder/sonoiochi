@@ -27,7 +27,7 @@
 #include "mindapi/base/shape_vector.h"
 #include "test_value_utils.h"
 #include "ops/test_ops.h"
-#include "infer/ops_func_impl/tracev2.h"
+#include "infer/ops_func_impl/trace_v2.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {

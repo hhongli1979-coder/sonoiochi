@@ -27,7 +27,7 @@
 #include "common/ms_factory.h"
 #include "kernel/gpu/gpu_kernel.h"
 #include "kernel/gpu/gpu_kernel_factory.h"
-#include "kernel/gpu/cuda_impl/cuda_ops/tracev2_grad_impl.cuh"
+#include "kernel/gpu/cuda_impl/cuda_ops/trace_v2_grad_impl.cuh"
 #include "kernel/gpu/cuda_impl/cuda_ops/transpose_impl.cuh"
 
 namespace mindspore {

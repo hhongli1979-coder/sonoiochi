@@ -403,7 +403,7 @@ from mindspore.ops.function.math_func import addcdiv
 from mindspore.ops.auto_generate import addcdiv_ext_op
 
 # 164
-from mindspore.ops.auto_generate import tracev2_op
+from mindspore.ops.auto_generate import trace_v2_op
 
 # 204 erfc
 from mindspore.ops.auto_generate import erfc
@@ -1607,15 +1607,15 @@ def tensor_log10(input):
 
 # 164
 def tensor_trace(input):
-    return tracev2_op(input)
+    return trace_v2_op(input)
 
 
 def tensor_trace_v2(input, offset=0, axis1=0, axis2=1, dtype=None):
-    return tracev2_op(input, offset, axis1, axis2, dtype)
+    return trace_v2_op(input, offset, axis1, axis2, dtype)
 
 
 def deprecated_tensor_trace_v2(input, offset=0, axis1=0, axis2=1, dtype=None):
-    return tracev2_op(input, offset, axis1, axis2, dtype)
+    return trace_v2_op(input, offset, axis1, axis2, dtype)
 
 
 # 186

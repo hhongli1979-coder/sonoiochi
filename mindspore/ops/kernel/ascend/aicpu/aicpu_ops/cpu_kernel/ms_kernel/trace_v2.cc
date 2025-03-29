@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "cpu_kernel/ms_kernel/tracev2.h"
+#include "cpu_kernel/ms_kernel/trace_v2.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include <algorithm>
 #include <complex>

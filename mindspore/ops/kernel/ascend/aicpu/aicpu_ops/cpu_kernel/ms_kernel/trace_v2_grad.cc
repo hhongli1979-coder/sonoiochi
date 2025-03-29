@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "cpu_kernel/ms_kernel/tracev2_grad.h"
+#include "cpu_kernel/ms_kernel/trace_v2_grad.h"
 #include "Eigen/Core"
 #include "securec/include/securec.h"
 #include "context/inc/cpu_kernel_utils.h"

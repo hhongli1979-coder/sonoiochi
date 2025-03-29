@@ -1,7 +1,9 @@
-#operator tracev2
-tracev2:
+#operator trace_v2_grad
+trace_v2_grad:
     args:
-        input:
+        dout:
+            dtype: tensor
+        shape:
             dtype: tensor
         offset:
             dtype: int
@@ -12,14 +14,8 @@ tracev2:
         axis2:
             dtype: int
             default: 0
-        dtype:
-            dtype: TypeId
-            arg_handler: dtype_to_type_id
-            default: None
     returns:
-        output:
+        din:
             dtype: tensor
     function:
         disable: True
-    class:
-        name: TraceV2

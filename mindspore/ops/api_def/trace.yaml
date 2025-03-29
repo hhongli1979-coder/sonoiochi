@@ -6,14 +6,14 @@ trace:
     GPU: py_method
     interface: tensor
   
-  - op_yaml: tracev2_op.yaml
+  - op_yaml: trace_v2_op.yaml
     py_method: tensor_trace_v2
     Ascend: py_method
     CPU: py_method
     GPU: py_method
     interface: tensor
 
-  - op_yaml: deprecated/tracev2_method.yaml
+  - op_yaml: deprecated/trace_v2_method.yaml
     py_method: deprecated_tensor_trace_v2
     Ascend: py_method
     CPU: py_method
