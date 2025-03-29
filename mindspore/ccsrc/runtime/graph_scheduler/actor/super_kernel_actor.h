@@ -197,6 +197,8 @@ class SuperKernelActor : public DebugAwareActor {
   void DispatchSerialLaunchKernels(OpContext<DeviceTensor> *const context);
 
   void InitParallelDispatchResource();
+  void InitPrefetchDispatchResource();
+  void prefetch(OpContext<DeviceTensor> *const context);
   void PartitionParallelDispatchKernels();
   void ClearParallelDispatchResource();
 
