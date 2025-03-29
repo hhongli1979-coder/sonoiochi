@@ -80,9 +80,9 @@ void DvmKernelMod::CodeGen(const std::vector<ShapeVector> &inputs_shape,
     for (auto sh : inputs_shape[i]) {
       input_size_list_[i] *= LongToSize(sh);
     }
-    if (input_size_list_[i] == 0) {
-      skip_launch_ = true;
-    }
+    // if (input_size_list_[i] == 0) {
+    //   skip_launch_ = true;
+    // }
   }
   for (size_t i = 0; i < outputs_shape.size(); ++i) {
     output_size_list_[i] = outputs_type_byte_[i];
@@ -126,9 +126,9 @@ BaseShapePtr DvmKernelMod::InferShape(const AbstractBasePtrList &inputs_abs) {
     for (auto sh : inputs_shape_[i]) {
       input_size_list_[i] *= LongToSize(sh);
     }
-    if (input_size_list_[i] == 0) {
-      skip_launch_ = true;
-    }
+    // if (input_size_list_[i] == 0) {
+    //   skip_launch_ = true;
+    // }
   }
   if (dump_kernel_) {
     dump_buf_ << "[inputs shape list] " << op_name_ << " " << op_fullname_ << "\n";
