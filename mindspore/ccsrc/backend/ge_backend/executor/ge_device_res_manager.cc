@@ -23,6 +23,7 @@
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_synchronizer.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace backend {
@@ -80,6 +81,14 @@ bool GeDeviceResManager::AllocateMemory(device::DeviceAddress *const &address, u
 
   if (stream_id == UINT32_MAX) {
     stream_id = address->stream_id();
+  }
+  static bool enable_multi_stream_memory = common::GetEvnv("MS_MULTI_STREAM_MEMORY") == "1";
+  if (enable_multi_stream_memory) {
+    if (stream_id != address->stream_id()) {
+      MS_LOG(INFO) << "Enable multi stream memory, rewrite stream id from : " << stream_id
+                   << " to : " << address->stream_id();
+      stream_id = address->stream_id();
+    }
   }
   MS_EXCEPTION_IF_NULL(mem_manager_);
   void *device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
