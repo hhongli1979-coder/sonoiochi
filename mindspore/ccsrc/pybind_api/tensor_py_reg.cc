@@ -177,7 +177,7 @@ static PyObject *TensorPython_get_nbytes(PyObject *self, void *) {
 static PyObject *TensorPython_get_ndim(PyObject *self, void *) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  ssize_t ndim = obj->value.GetBaseTensor()->data().ndim();  // use data().nbytes()
+  ssize_t ndim = obj->value.GetBaseTensor()->data().ndim();  // use data().ndim()
   return PyLong_FromSsize_t(ndim);
   HANDLE_MS_EXCEPTION_END
 }

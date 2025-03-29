@@ -1565,7 +1565,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         r"""
         Alias for :func:`mindspore.Tensor.numel`.
         """
-        return self.size
+        return self._size
 
     def numel(self):
         r"""
