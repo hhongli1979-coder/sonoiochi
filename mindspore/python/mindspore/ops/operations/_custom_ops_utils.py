@@ -314,8 +314,6 @@ typedef struct aclScalarList aclScalarList;
         outputs = reg_info.get(REG_INFO_KEY_OUTPUTS, [])
         attrs = reg_info.get(REG_INFO_KEY_ATTR, [])
 
-        inputs_types = []
-        outputs_types = []
         inputs_types = [CUSTOM_TYPE_TENSOR] * len(inputs) + [attr.get(REG_INFO_KEY_type) for attr in attrs]
         outputs_types = [CUSTOM_TYPE_TENSOR] * len(outputs)
 

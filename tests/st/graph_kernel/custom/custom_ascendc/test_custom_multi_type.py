@@ -45,18 +45,10 @@ def test_custom_argmin(context_mode):
     class CustomNet(Cell):
         def __init__(self):
             super(CustomNet, self).__init__()
-            aclnn_reg_info = CustomRegOp("aclnnArgMin") \
-                .input_args(0, "x", "tensor") \
-                .input_args(1, "y", "int") \
-                .input_args(2, "w", "bool") \
-                .output_args(0, "output", "tensor") \
-                .target("Ascend") \
-                .get_op_info()
-
             self.custom_argmin = ops.Custom("./infer_file/custom_callback.cc:aclnnArgMin",
                                             lambda x, y, z: (x[1], x[2], x[3]), ms.dtype.int64,
                                             func_type="aot", bprop=None,
-                                            reg_info=aclnn_reg_info)
+                                            reg_info=None)
 
         def construct(self, x, y, z):
             res = self.custom_argmin(x, y, z)
@@ -86,15 +78,8 @@ def test_custom_mul_aclnn(context_mode):
     class CustomNet(Cell):
         def __init__(self, func, out_shape, bprop):
             super(CustomNet, self).__init__()
-            aclnn_ref_info = CustomRegOp("aclnnMul") \
-                .input_args(0, "x", "tensor") \
-                .input_args(1, "y", "tensor") \
-                .output_args(0, "z", "tensor") \
-                .target("Ascend") \
-                .get_op_info()
-
             self.custom_mul = ops.Custom(func, out_shape, lambda x, _: x, func_type="aot", bprop=bprop,
-                                         reg_info=aclnn_ref_info)
+                                         reg_info=None)
             self.add = P.Add()
             self.sub = P.Sub()
 
@@ -127,18 +112,9 @@ def test_custom_topk():
     class MoeSoftMaxTopkNet(Cell):
         def __init__(self, func, out_shape):
             super(MoeSoftMaxTopkNet, self).__init__()
-            reg_info = CustomRegOp("MoeSoftMaxTopk") \
-                .input_args(0, "x", "tensor") \
-                .input_args(1, "k", "int") \
-                .output_args(0, "y", "tensor") \
-                .output_args(1, "indices", "tensor") \
-                .target("Ascend") \
-                .get_op_info()
-
-            self.k = 2
             self.moe_softmax_topk_custom = ops.Custom(func=func, out_shape=out_shape,
                                                       out_dtype=[mstype.float32, mstype.int32], func_type="aot",
-                                                      bprop=None, reg_info=reg_info)
+                                                      bprop=None, reg_info=None)
             self.moe_softmax_topk_custom.add_prim_attr("attr_k", self.k)
 
         def construct(self, x):

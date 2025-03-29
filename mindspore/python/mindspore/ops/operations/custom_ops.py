@@ -40,7 +40,7 @@ from ._ms_kernel import determine_variable_usage
 from ._custom_grad import autodiff_bprop
 from ._pyfunc_registry import add_pyfunc
 
-from ._custom_ops_utils import ExtensionLoader, CustomCodeGenerator
+from ._custom_ops_utils import ExtensionLoader, CustomCodeGenerator, CustomRegInfoGenerator
 
 if platform.system() != "Windows":
     import fcntl
@@ -442,10 +442,11 @@ class Custom(ops.PrimitiveWithInfer):
         self.out_shape = out_shape
         self.out_dtype = out_dtype
         self.reg_info = reg_info
-
+        self.is_ascend_c = (context.get_context("device_target") == "Ascend" and self.func_type == "aot")
         self._check_platform()
         self._check_func()
-        self._update_func_info(reg_info)
+        self._generate_reg_info()
+        self._update_func_info(self.reg_info)
         self.add_prim_attr("func_name", self.func_name)
         self.add_prim_attr("uniq_name", self.uniq_name)
         if self.func_type == HYBRID_TYPE:
@@ -461,7 +462,7 @@ class Custom(ops.PrimitiveWithInfer):
             self.add_prim_attr("cpp_infer_shape", True)
         if self.out_dtype is None and self.func_type == "aot":
             self.add_prim_attr("cpp_infer_type", True)
-        self.multi_output = (reg_info is not None and (len(reg_info.get("outputs", [])) > 1))
+        self.multi_output = (self.reg_info is not None and (len(self.reg_info.get("outputs", [])) > 1))
         self.add_prim_attr("multi_output", self.multi_output)
 
         self.bprop = bprop
@@ -475,7 +476,7 @@ class Custom(ops.PrimitiveWithInfer):
         self.add_prim_attr("single_scalar_output", self.single_scalar_output)
 
         # Register info
-        self._register_info(reg_info)
+        self._register_info(self.reg_info)
 
         if func_type == "akg":
             self._set_akg_kernel_type()
@@ -486,8 +487,7 @@ class Custom(ops.PrimitiveWithInfer):
         self.add_prim_attr("func_type", self.func_type)
         self._update_attr()
 
-        self.enable_pyboost = (context.get_context("device_target") == "Ascend" and self.func_type == "aot")
-        if self.enable_pyboost:
+        if self.is_ascend_c:
             self.custom_pyboost = _CustomExt(self.func, self.out_shape, self.out_dtype, self.bprop)
             for key, value in super().get_attr_dict().items():
                 self.custom_pyboost.add_prim_attr(key, value)
@@ -1104,29 +1104,31 @@ class Custom(ops.PrimitiveWithInfer):
 
         return infer_shape, infer_dtype, infer_value
 
-    def _generate_get_workspace_size_func(self):
-        """generate custom GetWorkSpaceSize func"""
-        if context.get_context("device_target") != "Ascend" or self.func_type != "aot":
+    def _generate_reg_info(self):
+        if not self.is_ascend_c:
             return
-        args = self.reg_info.get("input_args", [])
-        if args == []:
-            return
-        inputs_type = []
-        outputs_type = []
-        for item in args:
-            inputs_type.append(item.get("dtype"))
-        output_args = self.reg_info.get("output_args", [])
-        if output_args == []:
-            raise RuntimeError("output_args is empty,Please confirm whether to use 'output_args' to register output.")
+        if self.reg_info == None:
+            func_name, _ = self._split_func()
+            if func_name.startwith("aclnn"):
+                func_name = func_name[len("aclnn"):]
+            reg_info_generator = CustomRegInfoGenerator(func_name)
+            self.reg_info = reg_info_generator.generate_custom_reg_op()
 
-        for item in output_args:
-            outputs_type.append(item.get("dtype"))
-
+    def _split_func(self):
         func_list = self.func.split(":")
+        func_path = ""
         if len(func_list) == 2:
+            func_path = func_list[0]
             func_name = func_list[1]
         else:
             func_name = self.func
+        return func_name, func_path
+
+    def _generate_get_workspace_size_func(self):
+        """generate custom GetWorkSpaceSize func"""
+        if self.is_ascend_c:
+            return
+        func_name, _ = self._split_func()
         file_path = os.path.join("./rank_0/", func_name, func_name + "_callback.cc")
         custom_builder = CustomCodeGenerator()
         callback_func = custom_builder.generate_code(func_name, self.reg_info)
@@ -1135,16 +1137,23 @@ class Custom(ops.PrimitiveWithInfer):
         os.makedirs(dir_path, exist_ok=True)
 
         with open(file_path, 'w') as f:
-            f.write(code)
+            f.write(callback_func)
 
         custom_callback_func_path = _compile_aot(file_path)
         custom_callback_func = custom_callback_func_path + ":" + func_name
         self.add_prim_attr("custom_callback_func", custom_callback_func)
+
+        inputs = self.reg_info.get("inputs", [])
+        outputs = self.reg_info.get("outputs", [])
+        attrs = self.get("attr", [])
+
+        inputs_type = ["tensor"] * len(inputs) + [attr.get("type") for attr in attrs]
+        outputs_type = ["tensor"] * len(outputs)
         self.add_prim_attr("custom_inputs_type", ",".join(inputs_type))
         self.add_prim_attr("custom_outputs_type", ",".join(outputs_type))
 
     def __call__(self, *args):
-        if self.enable_pyboost:
+        if self.is_ascend_c:
             res = pyboost_custom_ext(self.custom_pyboost, [args])
             return res if self.multi_output else res[0]
         should_elim, output = self.check_elim(*args)
