@@ -69,7 +69,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc,
 # 6
 
 # 7
-
+from mindspore.ops.auto_generate import acos_
 # 8
 
 # 9
@@ -192,7 +192,6 @@ tuple_to_tensor_ = TupleToTensor()
 # Private Operation Functions.
 #####################################
 accumulate_ = P.AccumulateNV2()
-acos_ = P.ACos()
 acosh_ = P.Acosh()
 addcdiv_ = P.Addcdiv()
 addcuml_ = P.Addcmul()
@@ -13902,6 +13901,7 @@ __all__ = [
     'tan',
     'asin',
     'acos',
+    'acos_',
     'arccos',
     'atan',
     'sinc',

@@ -314,6 +314,7 @@ from .math_func import (
     tan,
     asin,
     acos,
+    acos_,
     arccos,
     atan,
     arcsin,
