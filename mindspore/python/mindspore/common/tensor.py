@@ -607,21 +607,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         return self._size
 
     @property
-    def ndim(self):
-        """
-        Return the number of tensor dimensions.
-
-        Examples:
-            >>> from mindspore import Tensor
-            >>> import numpy as np
-            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
-            >>> output = x.ndim
-            >>> print(output)
-            2
-        """
-        return len(self._shape)
-
-    @property
     def H(self):
         """
         Returns a view of a matrix (2-D tensor) conjugated and transposed.
@@ -756,7 +741,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         r"""
         Alias for :attr:`mindspore.Tensor.ndim`.
         """
-        return len(self._shape)
+        return self.ndim
 
     @jit_forbidden_register
     def set_const_arg(self, const_arg=True):
