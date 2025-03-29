@@ -3,7 +3,7 @@ mindspore.ops.leaky_relu
 
 .. py:function:: mindspore.ops.leaky_relu(input, alpha=0.2)
 
-    leaky_relu激活函数。 `input` 中小于0的元素乘以 `alpha` 。
+    逐元素计算输入的leaky_relu激活函数值。
 
     该激活函数定义如下：
 
@@ -21,12 +21,8 @@ mindspore.ops.leaky_relu
         :align: center
 
     参数：
-        - **input** (Tensor) - 计算leaky_relu的任意维度的Tensor。
-        - **alpha** (Union[int, float]，可选) - `input` 的元素小于0时激活函数的斜率，默认值： ``0.2`` 。
+        - **input** (Tensor) - 输入tensor。
+        - **alpha** (Union[int, float]，可选) - `input` 的元素小于0时激活函数的斜率，默认 ``0.2`` 。
 
     返回：
-        Tensor，数据类型和shape与 `input` 相同。
-
-    异常：
-        - **TypeError** - `input` 不是Tensor。
-        - **TypeError** - `alpha` 不是浮点数或整数。
+        Tensor

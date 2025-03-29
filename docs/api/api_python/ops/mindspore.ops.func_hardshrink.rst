@@ -3,7 +3,9 @@ mindspore.ops.hardshrink
 
 .. py:function:: mindspore.ops.hardshrink(input, lambd=0.5)
 
-    Hard Shrink激活函数。按输入元素计算输出。公式定义如下：
+    逐元素计算输入的Hard Shrink激活函数值。
+
+    公式定义如下：
 
     .. math::
         \text{HardShrink}(x) =
@@ -19,16 +21,8 @@ mindspore.ops.hardshrink
         :align: center
 
     参数：
-        - **input** (Tensor) - Hard Shrink的输入。支持数据类型：
-
-          - Ascend：float16、float32、bfloat16。
-          - CPU/GPU：float16、float32。
-        - **lambd** (number，可选) - Hard Shrink公式定义的阈值 :math:`\lambda` 。默认值： ``0.5`` 。
+        - **input** (Tensor) - 输入tensor。
+        - **lambd** (number，可选) - Hard Shrink公式定义的阈值 :math:`\lambda` 。默认 ``0.5`` 。
 
     返回：
-        Tensor，shape和数据类型与输入 `input` 相同。
-
-    异常：
-        - **TypeError** - `lambd` 不是float、int或bool。
-        - **TypeError** - `input` 不是Tensor。
-        - **TypeError** - `input` 的dtype不是float16、float32或bfloat16。
+        Tensor

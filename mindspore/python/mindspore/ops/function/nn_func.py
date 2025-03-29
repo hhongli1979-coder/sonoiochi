@@ -3398,7 +3398,7 @@ def selu(input_x):
 
 def logsigmoid(x):
     r"""
-    Applies LogSigmoid activation element-wise. The input is a Tensor with any valid shape.
+    Computes the LogSigmoid activation function values of the input element-wise.
 
     Logsigmoid is defined as:
 
@@ -3413,24 +3413,19 @@ def logsigmoid(x):
         :align: center
 
     Args:
-        x (Tensor): The input of LogSigmoid with data type of float16 or float32.
+        x (Tensor): The input tensor.
           The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Returns:
-        Tensor, with the same type and shape as the `x`.
-
-    Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU``  ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
-        >>> output = ops.logsigmoid(x)
+        >>> x = mindspore.tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> output = mindspore.ops.logsigmoid(x)
         >>> print(output)
         [-0.31326166 -0.12692806 -0.04858734]
     """
@@ -4904,7 +4899,7 @@ def threshold(input, thr, value):
 
 def leaky_relu(input, alpha=0.2):
     r"""
-    leaky_relu activation function. The element of `input` less than 0 times `alpha` .
+    Computes the leaky_relu activation function values of the input element-wise.
 
     The activation function is defined as:
 
@@ -4923,26 +4918,20 @@ def leaky_relu(input, alpha=0.2):
         :align: center
 
     Args:
-        input (Tensor): The input of leaky_relu is a Tensor of any dimension.
+        input (Tensor): The input tensor.
         alpha (Union[int, float], optional): Slope of the activation function when
-            the element of `input` is less than 0. Default: ``0.2`` .
+            the element of `input` is less than 0. Default ``0.2`` .
 
     Returns:
-        Tensor, has the same type and shape as the `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `alpha` is not a float or an int.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> print(ops.leaky_relu(x, alpha=0.2))
+        >>> x = mindspore.tensor([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]], mindspore.float32)
+        >>> print(mindspore.ops.leaky_relu(x, alpha=0.2))
         [[-0.2  4.  -1.6]
          [ 2.  -1.   9. ]]
     """
@@ -5038,7 +5027,7 @@ def lrn(x, depth_radius=5, bias=1.0, alpha=1.0, beta=0.5, norm_region="ACROSS_CH
 
 def mish(x):
     r"""
-    Computes MISH(A Self Regularized Non-Monotonic Neural Activation Function) of input tensors element-wise.
+    Computes the MISH (A Self Regularized Non-Monotonic Neural Activation Function) values of input element-wise.
 
     The function is shown as follows:
 
@@ -5055,32 +5044,23 @@ def mish(x):
         :align: center
 
     Args:
-        x (Tensor): The input Tensor.
-            Supported dtypes:
-
-            - GPU/CPU: float16, float32, float64.
-            - Ascend: float16, float32.
+        x (Tensor): The input tensor.
 
     Returns:
-        Tensor, with the same type and shape as the `x`.
-
-    Raises:
-        TypeError: If dtype of `x` is not float16, float32 or float64.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]]), mindspore.float32)
-        >>> output = ops.mish(input_x)
+        >>> input_x = mindspore.tensor([[-1.0, 4.0, -8.0], [2.0, -5.0, 9.0]], mindspore.float32)
+        >>> output = mindspore.ops.mish(input_x)
         >>> print(output)
         [[-3.0340147e-01  3.9974129e+00 -2.68311895e-03]
          [ 1.9439590e+00  -3.3576239e-02 8.99999990e+00]]
-        >>> input_x = Tensor(2.1, mindspore.float32)
-        >>> output = ops.mish(input_x)
+        >>> input_x = mindspore.tensor(2.1, mindspore.float32)
+        >>> output = mindspore.ops.mish(input_x)
         >>> print(output)
         2.050599
     """
@@ -6527,7 +6507,9 @@ def conv2d_ext(input, weight, bias=None, stride=1, padding=0, dilation=1, groups
 
 def hardtanh(input, min_val=-1.0, max_val=1.0):
     r"""
-    Applies the hardtanh activation function element-wise. The activation function is defined as:
+    Computes the hardtanh activation function values of the input element-wise.
+
+    The activation function is defined as:
 
     .. math::
         \text{hardtanh}(input) = \begin{cases}
@@ -6544,26 +6526,20 @@ def hardtanh(input, min_val=-1.0, max_val=1.0):
         :align: center
 
     Args:
-        input (Tensor): Input Tensor.
-        min_val (Union[int, float], optional): Minimum value of the linear region range. Default: ``-1.0`` .
-        max_val (Union[int, float], optional): Maximum value of the linear region range. Default: ``1.0`` .
+        input (Tensor): The input tensor.
+        min_val (Union[int, float], optional): Minimum value of the linear region range. Default ``-1.0`` .
+        max_val (Union[int, float], optional): Maximum value of the linear region range. Default ``1.0`` .
 
     Returns:
-        Tensor, with the same dtype and shape as `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `min_val` is neither float nor int.
-        TypeError: If dtype of `max_val` is neither float nor int.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor([-1, -2, 0, 2, 1], mindspore.float16)
-        >>> output = ops.hardtanh(x, min_val=-1.0, max_val=1.0)
+        >>> x = mindspore.tensor([-1, -2, 0, 2, 1], mindspore.float16)
+        >>> output = mindspore.ops.hardtanh(x, min_val=-1.0, max_val=1.0)
         >>> print(output)
         [-1. -1.  0.  1.  1.]
     """
@@ -7634,7 +7610,7 @@ def pixel_unshuffle(input, downscale_factor):
 
 def glu(x, axis=-1):
     r"""
-    Computes GLU (Gated Linear Unit activation function) of input tensors.
+    Computes the Gated Linear Unit (GLU) activation function values of the input element-wise.
 
     .. math::
         {GLU}(a, b)= a \otimes \sigma(b)
@@ -7645,24 +7621,20 @@ def glu(x, axis=-1):
     See `Language Modeling with Gated Convluational Networks <https://arxiv.org/abs/1612.08083>`_.
 
     Args:
-        x (Tensor): Tensor to be split. Its dtype is Number, and shape is :math:`(\ast_1, N, \ast_2)`
+        x (Tensor): The input tensor. Its shape is :math:`(\ast_1, N, \ast_2)`
             where `*` means, any number of additional dimensions.
-        axis (int, optional): the axis to split the input. It must be int. Default: ``-1`` , the last axis of `x`.
+        axis (int, optional): The axis to split the input. Default ``-1`` .
 
     Returns:
         Tensor, the same dtype as the `x`, with the shape :math:`(\ast_1, M, \ast_2)` where :math:`M=N/2`.
-
-    Raises:
-        TypeError: If dtype of `x` is not Number.
-        TypeError: If `x` is not a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore import Tensor, ops
-        >>> input = Tensor([[0.1,0.2,0.3,0.4],[0.5,0.6,0.7,0.8]])
-        >>> output = ops.glu(input)
+        >>> import mindspore
+        >>> input = mindspore.tensor([[0.1,0.2,0.3,0.4],[0.5,0.6,0.7,0.8]])
+        >>> output = mindspore.ops.glu(input)
         >>> print(output)
         [[0.05744425 0.11973753]
          [0.33409387 0.41398472]]
@@ -7921,7 +7893,7 @@ def multilabel_soft_margin_loss(input, target, weight=None, reduction='mean'):
 
 def gelu(input, approximate='none'):
     r"""
-    Gaussian Error Linear Units activation function.
+    Computes the Gaussian Error Linear Units activation function values of the input element-wise.
 
     GeLU is described in the paper `Gaussian Error Linear Units (GELUs) <https://arxiv.org/abs/1606.08415>`_.
     And also please refer to `BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding
@@ -7946,27 +7918,21 @@ def gelu(input, approximate='none'):
         :align: center
 
     Args:
-        input (Tensor): The input of the activation function GeLU, the data type is float16, float32 or float64.
-        approximate (str, optional): the gelu approximation algorithm to use.
-            Acceptable vaslues are ``'none'`` and ``'tanh'`` .
-            Default: ``'none'`` .
+        input (Tensor): The input tensor.
+        approximate (str, optional): The gelu approximation algorithm to use.
+            Acceptable values are ``'none'`` and ``'tanh'`` .
+            Default ``'none'`` .
 
     Returns:
-        Tensor, with the same type and shape as `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not bfloat16, float16, float32 or float64.
-        ValueError: If `approximate` value is neither `none` nor `tanh`.
+        Tensor
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor([1.0, 2.0, 3.0], mindspore.float32)
-        >>> result = ops.gelu(x, approximate='none')
+        >>> x = mindspore.tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> result = mindspore.ops.gelu(x, approximate='none')
         >>> print(result)
         [0.8413447 1.9544997 2.9959505]
     """
