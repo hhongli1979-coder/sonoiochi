@@ -491,10 +491,6 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
   auto device_address = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
   MS_EXCEPTION_IF_NULL(device_address);
   if (tensor_address == device_address) {
-    if (is_kv_cache) {
-      MS_LOG(EXCEPTION) << "The tensor address can not set into input node for kv cache: "
-                        << input_node->fullname_with_scope();
-    }
     tensor_address->SetNodeIndex(input_node, 0);
     tensor_address->set_original_ref_count(SIZE_MAX);
     tensor_address->ResetRefCount();
