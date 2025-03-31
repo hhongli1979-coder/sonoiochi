@@ -95,6 +95,26 @@ TensorStorageInfoPtrList ViewCalcImpl(const PrimitivePtr &prim, const tensor::Ba
   return {new_storage_info};
 }
 
+TensorStorageInfoPtrList ViewCalcImplNew(const tensor::BaseTensorPtr &input_tensor, const std::vector<int64_t> &shape) {
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  if (input_tensor->storage_info() == nullptr) {
+    auto old_strides = GetOriStrides(input_tensor->shape());
+    const auto &new_shape = update_shape(input_tensor->shape(), shape);
+    const auto &new_strides = GetOriStrides(new_shape);
+    auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, 0, input_tensor->shape(),
+                                                                old_strides, IsContiguous(new_shape, new_strides));
+    return {new_storage_info};
+  } else {
+    auto storage_info = input_tensor->storage_info();
+    const auto &new_shape = update_shape(storage_info->shape, shape);
+    const auto &new_strides = GetOriStrides(new_shape);
+    auto new_storage_info =
+      std::make_shared<TensorStorageInfo>(new_shape, new_strides, storage_info->storage_offset, storage_info->ori_shape,
+                                          storage_info->ori_strides, IsContiguous(new_shape, new_strides));
+    return {new_storage_info};
+  }
+}
+
 TensorStorageInfoPtrList ViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   auto input_tensor = inputs[kInputIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);

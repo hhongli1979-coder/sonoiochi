@@ -114,6 +114,7 @@ from mindspore._c_expression import pyboost_empty
 from mindspore._c_expression import pyboost_empty_like
 from mindspore._c_expression import pyboost_new_empty
 from mindspore._c_expression import pyboost_reshapesimple
+from mindspore._c_expression import pyboost_view_simple
 
 arg_max_with_value_ = ArgMaxWithValue()
 arg_min_with_value_ = ArgMinWithValue()
@@ -523,6 +524,10 @@ def reverse(x, axis):
 
 def reshape_simple(input, shape):
     return pyboost_reshapesimple([input, shape])
+
+
+def view_simple(input, shape):
+    return pyboost_view_simple([input, shape])
 
 
 def empty(*size, dtype=None, device=None):
