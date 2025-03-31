@@ -53,6 +53,35 @@ ShapeVector update_shape(const ShapeVector &input_shape, ShapeVector shape) {
   return shape;
 }
 
+TensorStorageInfoPtrList ViewCalcImplWithoutStorageInfo(const PrimitivePtr &prim,
+                                                        const tensor::BaseTensorPtr &input_tensor,
+                                                        const std::vector<int64_t> &shape) {
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  auto old_strides = GetOriStrides(input_tensor->shape());
+  const auto &old_shape = input_tensor->shape();
+
+  const auto &new_shape = update_shape(old_shape, shape);
+  const auto &new_strides = GetOriStrides(new_shape);
+  auto new_storage_info = std::make_shared<TensorStorageInfo>(new_shape, new_strides, 0, input_tensor->shape(),
+                                                              old_strides, IsContiguous(new_shape, new_strides));
+  return {new_storage_info};
+}
+
+TensorStorageInfoPtrList ViewCalcImplWithStorageInfo(const PrimitivePtr &prim,
+                                                     const tensor::BaseTensorPtr &input_tensor,
+                                                     const std::vector<int64_t> &shape) {
+  MS_EXCEPTION_IF_NULL(input_tensor);
+  auto old_tensor_info = GetOldTensorInfo(input_tensor);
+  const auto &storage_info = input_tensor->storage_info();
+
+  const auto &new_shape = update_shape(storage_info->shape, shape);
+  const auto &new_strides = GetOriStrides(new_shape);
+  auto new_storage_info =
+    std::make_shared<TensorStorageInfo>(new_shape, new_strides, storage_info->storage_offset, storage_info->ori_shape,
+                                        storage_info->ori_strides, IsContiguous(new_shape, new_strides));
+  return {new_storage_info};
+}
+
 TensorStorageInfoPtrList ViewCalcImpl(const PrimitivePtr &prim, const tensor::BaseTensorPtr &input_tensor,
                                       const std::vector<int64_t> &shape) {
   MS_EXCEPTION_IF_NULL(input_tensor);

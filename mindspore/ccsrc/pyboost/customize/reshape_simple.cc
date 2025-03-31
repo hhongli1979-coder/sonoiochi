@@ -53,7 +53,7 @@ tensor::BaseTensorPtr ReshapeSimpleCustomize(const std::shared_ptr<OpRunner> &op
   }
   // Contiguous
   MS_LOG(DEBUG) << "View View Call start";
-  auto storage_info_list = ops::ViewCalcImpl(op->primitive(), input_tensor, shape);
+  auto storage_info_list = ops::ViewCalcImplWithoutStorageInfo(op->primitive(), input_tensor, shape);
   if (!storage_info_list.empty()) {
     // Create device address for input tensors
     tensor::BaseTensorPtrList outputs;
