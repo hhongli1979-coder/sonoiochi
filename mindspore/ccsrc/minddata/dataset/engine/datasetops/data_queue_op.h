@@ -71,6 +71,10 @@ class DataQueueOp : public PipelineOp {
     MS_LOG(INFO) << "Received signal to stop sending data to device.";
     stop_send_ = true;
     send_finished_ = true;
+
+    if (ascend_data_queue_->DestroyTdtQueue() != DataQueueStatus::SUCCESS) {
+      MS_LOG(ERROR) << "Failed to destroy tdt queue.";
+    }
   }
 
   void ContinueSend() {
