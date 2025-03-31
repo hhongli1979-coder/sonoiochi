@@ -20,8 +20,27 @@
 #include <functional>
 #include <string>
 #include "utils/info.h"
+#include "utils/py_exception.h"
 
 namespace mindspore {
+#define HANDLE_EXCEPTION(py_exception)                               \
+  MS_LOG(INFO) << "Caught exception: " << e.what();                  \
+  if (other_error_handler) {                                         \
+    other_error_handler();                                           \
+  }                                                                  \
+  if (force_rethrow) {                                               \
+    std::rethrow_exception(std::current_exception());                \
+  }                                                                  \
+                                                                     \
+  if (debug_info == nullptr) {                                       \
+    throw py::py_exception(e.error_info());                          \
+  } else {                                                           \
+    std::stringstream ss;                                            \
+    ss << e.what() << ".\n\n" << trace::GetDebugInfoStr(debug_info); \
+    throw py::py_exception(ss.str());                                \
+  }                                                                  \
+  break;
+
 inline void HandleExceptionRethrow(const std::function<void(void)> &main_func,
                                    const std::function<void(void)> &already_set_error_handler,
                                    const std::function<void(void)> &other_error_handler,
@@ -44,6 +63,77 @@ inline void HandleExceptionRethrow(const std::function<void(void)> &main_func,
 
     // Re-throw this exception to Python interpreter to handle it
     throw(py::error_already_set(ex));
+  } catch (const MsPyException &e) {
+    switch (e.exception_type()) {
+      case ExceptionType::TypeError:
+        HANDLE_EXCEPTION(type_error);
+      case ExceptionType::ValueError:
+        HANDLE_EXCEPTION(value_error);
+      case ExceptionType::IndexError:
+        HANDLE_EXCEPTION(index_error);
+      case ExceptionType::KeyError:
+        HANDLE_EXCEPTION(key_error);
+      case ExceptionType::AttributeError:
+        HANDLE_EXCEPTION(attribute_error);
+      case ExceptionType::NameError:
+        HANDLE_EXCEPTION(name_error);
+      case ExceptionType::AssertionError:
+        HANDLE_EXCEPTION(assertion_error);
+      case ExceptionType::BaseException:
+        HANDLE_EXCEPTION(base_exception);
+      case ExceptionType::KeyboardInterrupt:
+        HANDLE_EXCEPTION(keyboard_interrupt);
+      case ExceptionType::StopIteration:
+        HANDLE_EXCEPTION(stop_iteration);
+      case ExceptionType::OverflowError:
+        HANDLE_EXCEPTION(overflow_error);
+      case ExceptionType::ZeroDivisionError:
+        HANDLE_EXCEPTION(zero_division_error);
+      case ExceptionType::EnvironmentError:
+        HANDLE_EXCEPTION(environment_error);
+      case ExceptionType::IOError:
+        HANDLE_EXCEPTION(io_error);
+      case ExceptionType::OSError:
+        HANDLE_EXCEPTION(os_error);
+      case ExceptionType::MemoryError:
+        HANDLE_EXCEPTION(memory_error);
+      case ExceptionType::UnboundLocalError:
+        HANDLE_EXCEPTION(unbound_local_error);
+      case ExceptionType::NotImplementedError:
+        HANDLE_EXCEPTION(not_implemented_error);
+      case ExceptionType::IndentationError:
+        HANDLE_EXCEPTION(indentation_error);
+      case ExceptionType::RuntimeWarning:
+        HANDLE_EXCEPTION(runtime_warning);
+      case RuntimeError:
+      case NoExceptionType:
+      case UnknownError:
+      case ArgumentError:
+      case NotSupportError:
+      case NotExistsError:
+      case DeviceProcessError:
+      case AbortedError:
+      case ShapeError:
+      case Exception:
+      case ImportError: {
+        MS_LOG(INFO) << "Caught exception: " << e.what();
+        if (other_error_handler) {
+          other_error_handler();
+        }
+        if (force_rethrow) {
+          std::rethrow_exception(std::current_exception());
+        }
+
+        // Re-throw this exception to Python interpreter to handle it.
+        if (debug_info == nullptr) {
+          throw std::runtime_error(e.what());
+        } else {
+          std::stringstream ss;
+          ss << e.what() << ".\n\n" << trace::GetDebugInfoStr(debug_info);
+          throw std::runtime_error(ss.str());
+        }
+      }
+    }
   } catch (const py::type_error &ex) {
     MS_LOG(INFO) << "Caught exception: " << ex.what();
     if (other_error_handler) {

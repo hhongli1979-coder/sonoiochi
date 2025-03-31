@@ -35,6 +35,7 @@
 #include <limits>
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "utils/py_exception.h"
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -427,16 +428,7 @@ void LogWriter::operator^(const LogStream &stream) const {
     }
     running = false;
   }
-
-  const auto &exception_handler = GetExceptionHandler();
-  if (exception_handler != nullptr) {
-    exception_handler(exception_type_, oss.str());
-  } else {
-    MS_LOG(ERROR) << "Runtime error for null exception handler.";
-    throw std::runtime_error(oss.str());
-  }
-  MS_LOG(ERROR) << "Runtime error for unknown exception type:" << exception_type_ << ".";
-  throw std::runtime_error(oss.str());
+  throw MsPyException(exception_type_, oss.str());
 }
 
 enum class LogConfigToken : size_t {
