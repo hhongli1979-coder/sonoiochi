@@ -19,6 +19,7 @@
 #include <atomic>
 
 #include "utils/log_adapter.h"
+#include "include/backend/mem_reuse/memory_checker.h"
 
 namespace mindspore {
 namespace device {
@@ -277,8 +278,13 @@ bool MultiStreamController::DispatchRecordWaitEvent(uint32_t user_stream_id, uin
     });
   }
   auto event = event_pool_->Get();
+  auto event_info = new device::checker::EventInfo(memory_stream_id, 0, event.get());
+  device::checker::TRACE(event_info);
   // Note : record event on memory stream id and wait event on user stream id to make sure memory is safe.
   event->RecordEvent(memory_stream_id);
+
+  event_info = new device::checker::EventInfo(user_stream_id, 1, event.get());
+  device::checker::TRACE(event_info);
   event->WaitEvent(user_stream_id);
   return true;
 }

@@ -28,6 +28,8 @@
 #include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
 
+#include "include/backend/mem_reuse/memory_checker.h"
+
 namespace mindspore {
 namespace device {
 MemBuf::MemBuf(size_t size, void *addr, uint32_t stream_id, MemBlock *mem_block, MemBufStatus status)
@@ -511,6 +513,11 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
   // Update stat.
   mem_stat_.used_size_ += mem_buf->size_;
   mem_stat_.UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
+
+  auto address = new checker::Address(mem_buf->addr_, mem_buf->size_);
+  auto mem_info = new checker::MemoryInfo(0, address);
+  checker::TRACE(mem_info);
+
   return std::make_pair(mem_buf, allocator);
 }
 
@@ -524,6 +531,10 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
     return device_addr_list;
   }
 
+  auto address = new checker::Address(device_addr, total_size);
+  auto mem_info = new checker::MemoryInfo(1, address);
+  checker::TRACE(mem_info);
+
   (void)device_addr_list.emplace_back(device_addr);
   if (size_list.size() == 1) {
     return device_addr_list;
@@ -536,12 +547,22 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
     auto mem_buf = it->second.first;
     auto allocator = it->second.second;
     mem_buf->size_ = size_list[0];
+
+    auto address = new checker::Address(mem_buf->addr_, mem_buf->size_);
+    auto mem_info = new checker::MemoryInfo(0, address);
+    checker::TRACE(mem_info);
+
     MemBuf *prev_mem_buf = mem_buf;
     void *next_addr = static_cast<uint8_t *>(mem_buf->addr_) + size_list[0];
     total_size -= size_list[0];
     for (size_t i = 1; i < size_list.size(); i++) {
       auto new_mem_buf = new MemBuf(size_list[i], next_addr, stream_id, mem_buf->mem_block_, MemBufStatus::kMemBufUsed);
       new_mem_buf->Link(prev_mem_buf, prev_mem_buf->next_);
+      
+      auto address = new checker::Address(new_mem_buf->addr_, new_mem_buf->size_);
+      auto mem_info = new checker::MemoryInfo(0, address);
+      checker::TRACE(mem_info);
+      
       (void)addr_mem_buf_allocators_.emplace(new_mem_buf->addr_, std::make_pair(new_mem_buf, allocator));
       // Update result.
       (void)device_addr_list.emplace_back(next_addr);
@@ -584,6 +605,11 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
     if (MS_LIKELY(allocator->Free(mem_buf))) {
       mem_stat_.used_size_ -= free_size;
       (void)addr_mem_buf_allocators_.erase(it);
+
+      auto address = new checker::Address(addr, free_size);
+      auto mem_info = new checker::MemoryInfo(1, address);
+      checker::TRACE(mem_info);
+
       return true;
     }
   } else {
@@ -670,6 +696,11 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
       keep_mem_buf =
         new MemBuf(keep_addr_sizes[i], keep_addr, mem_buf->stream_id_, mem_buf->mem_block_, mem_buf->status_);
       keep_mem_buf->Link(mem_buf, mem_buf->next_);
+      
+      auto address = new checker::Address(keep_mem_buf->addr_, keep_mem_buf->size_);
+      auto mem_info = new checker::MemoryInfo(0, address);
+      checker::TRACE(mem_info);
+      
       (void)addr_mem_buf_allocators_.emplace(keep_addr, std::make_pair(keep_mem_buf, allocator));
       size_t prev_remain_size = keep_start - base_start;
       mem_buf->size_ = prev_remain_size;
@@ -682,6 +713,11 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
       auto last_mem_buf = new MemBuf(base_end - keep_end, last_addr, keep_mem_buf->stream_id_, keep_mem_buf->mem_block_,
                                      mem_buf->status_);
       last_mem_buf->Link(keep_mem_buf, keep_mem_buf->next_);
+
+      auto address = new checker::Address(last_mem_buf->addr_, last_mem_buf->size_);
+      auto mem_info = new checker::MemoryInfo(0, address);
+      checker::TRACE(mem_info);
+
       (void)addr_mem_buf_allocators_.emplace(last_mem_buf->addr_, std::make_pair(last_mem_buf, allocator));
       if (candidates.count(last_mem_buf->addr_) > 0) {
         MS_LOG(INFO) << "Duplicate address : " << last_mem_buf->addr_ << ".";
