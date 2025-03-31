@@ -6,7 +6,7 @@ mindspore.parallel.nn.Pipeline
     指定流水线并行（pp）的micro_batch个数以及网络中各cell放到哪个stage去执行。
 
     参数：
-        - **net** (Cell) - 将进行pp并行的网络。
+        - **network** (Cell) - 将进行pp并行的网络。
         - **micro_size** (int) - MicroBatchsize。
         - **stage_config** (dict，可选) - 流水线并行对于每个cell的stage配置。默认值： ``None``。
 
