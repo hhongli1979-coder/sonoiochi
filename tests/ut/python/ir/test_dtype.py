@@ -22,7 +22,7 @@ from mindspore.common import dtype
 
 
 def test_dtype_to_nptype():
-    """test_dtype2nptype"""
+    """test_dtype2nptype test dtype to nptype"""
     assert ms.dtype_to_nptype(ms.bool_) == np.bool_
     assert ms.dtype_to_nptype(ms.int8) == np.int8
     assert ms.dtype_to_nptype(ms.int16) == np.int16
