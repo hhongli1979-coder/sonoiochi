@@ -20,8 +20,7 @@ import pytest
 from tests.mark_utils import arg_mark
 import mindspore as ms
 import mindspore.nn as nn
-from mindspore.nn.buffer import Buffer
-from mindspore import Tensor
+from mindspore import Tensor, Buffer
 
 
 class SimpleNet(nn.Cell):

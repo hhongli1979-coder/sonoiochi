@@ -27,7 +27,6 @@ from mindspore.parallel.nn.parallel_cell_wrapper import PipelineCell, MicroBatch
 from mindspore.nn.learning_rate_schedule import *
 from mindspore.nn.dynamic_lr import *
 from mindspore.nn.cell import Cell, GraphCell
-from mindspore.nn.buffer import Buffer
 from mindspore.nn.layer import *
 from mindspore.nn.loss import *
 from mindspore.nn.optim import *

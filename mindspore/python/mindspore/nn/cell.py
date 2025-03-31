@@ -48,7 +48,7 @@ from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_
     _no_grad
 from mindspore.common.api import _convert_python_data, _get_args_for_run_predict
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
-from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.parameter import Buffer, Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
 from mindspore.ops.primitive import Primitive
@@ -59,7 +59,6 @@ from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.nn.utils.hooks import RemovableHandle
-from mindspore.nn.buffer import Buffer
 
 __all__ = [
     "register_cell_buffer_registration_hook",
@@ -561,7 +560,7 @@ class Cell(Cell_):
             >>> class NetC(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_c = mindspore.nn.Buffer(mindspore.tensor([0, 0, 0]))
+            ...         self.buffer_c = mindspore.Buffer(mindspore.tensor([0, 0, 0]))
             ...
             ...     def construct(self, x):
             ...         return x + self.buffer_c
@@ -571,7 +570,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_c):
             ...         super().__init__()
             ...         self.net_c = net_c
-            ...         self.buffer_b = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.buffer_b = mindspore.Buffer(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
             ...         return self.net_c(x) + self.buffer_b
@@ -581,7 +580,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_b):
             ...         super().__init__()
             ...         self.net_b = net_b
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.buffer_a = mindspore.Buffer(mindspore.tensor([4, 5, 6]))
             ...
             ...     def construct(self, x):
             ...         return self.net_b(x) + self.buffer_a
@@ -634,7 +633,7 @@ class Cell(Cell_):
             >>> class NetB(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_b = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.buffer_b = mindspore.Buffer(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
             ...         return x + self.buffer_b
@@ -644,7 +643,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_b):
             ...         super().__init__()
             ...         self.net_b = net_b
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.buffer_a = mindspore.Buffer(mindspore.tensor([4, 5, 6]))
             ...
             ...     def construct(self, x):
             ...         return self.net_b(x) + self.buffer_a
@@ -686,7 +685,7 @@ class Cell(Cell_):
             >>> class NetB(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_b = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.buffer_b = mindspore.Buffer(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
             ...         return x + self.buffer_b
@@ -696,7 +695,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_b):
             ...         super().__init__()
             ...         self.net_b = net_b
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.buffer_a = mindspore.Buffer(mindspore.tensor([4, 5, 6]))
             ...
             ...     def construct(self, x):
             ...         return self.net_b(x) + self.buffer_a
@@ -781,7 +780,7 @@ class Cell(Cell_):
             >>> class NetC(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_c = mindspore.nn.Buffer(mindspore.tensor([0, 0, 0]))
+            ...         self.buffer_c = mindspore.Buffer(mindspore.tensor([0, 0, 0]))
             ...         self.dense_c = mindspore.nn.Dense(5, 3)
             ...
             ...     def construct(self, x):
@@ -792,7 +791,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_c):
             ...         super().__init__()
             ...         self.net_c = net_c
-            ...         self.buffer_b = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.buffer_b = mindspore.Buffer(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
             ...         return self.net_c(x) + self.buffer_b
@@ -802,7 +801,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_b):
             ...         super().__init__()
             ...         self.net_b = net_b
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.buffer_a = mindspore.Buffer(mindspore.tensor([4, 5, 6]))
             ...
             ...     def construct(self, x):
             ...         return self.net_b(x) + self.buffer_a
@@ -3016,7 +3015,7 @@ class Cell(Cell_):
             >>> class NetA(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.buffer_a = mindspore.Buffer(mindspore.tensor([1, 2, 3]))
             ...         self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
@@ -3108,7 +3107,7 @@ class Cell(Cell_):
             >>> class Model(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.buffer_a = mindspore.Buffer(mindspore.tensor([4, 5, 6]))
             ...         self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
@@ -3371,7 +3370,7 @@ class Cell(Cell_):
             >>> class Model(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.buffer_a = mindspore.Buffer(mindspore.tensor([4, 5, 6]))
             ...         self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):

@@ -1,7 +1,7 @@
-mindspore.nn.Buffer
-===================
+mindspore.common.parameter.Buffer
+=================================
 
-.. py:class:: mindspore.nn.Buffer(data, *, persistent=True)
+.. py:class:: mindspore.common.parameter.Buffer(data, *, persistent=True)
 
     一种不被视为模型参数的Tensor。例如，BatchNorm的 `running_mean` 不是参数，而是Cell状态的一部分。
 

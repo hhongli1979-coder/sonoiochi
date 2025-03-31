@@ -19,7 +19,6 @@ Basic Block
 
     mindspore.nn.Cell
     mindspore.nn.GraphCell
-    mindspore.nn.Buffer
     mindspore.nn.LossBase
     mindspore.nn.Optimizer
 
