@@ -446,6 +446,9 @@ from mindspore.ops.function.math_func import addmv
 # 916 index_add
 from mindspore._checkparam import check_is_number
 
+# 981 signbit
+from mindspore.ops.function.math_func import signbit
+
 # 985
 from mindspore.ops.auto_generate import take_along_dim
 
@@ -1861,6 +1864,11 @@ def tensor_flip(input, dims):
 # 931
 def deprecated_tensor_nansum(input, axis=(), keepdims=False, *, dtype=None):
     return nansum(input, axis, keepdims, dtype=dtype)
+
+
+# 981 signbit
+def tensor_signbit(input):
+    return signbit(input)
 
 
 # 985

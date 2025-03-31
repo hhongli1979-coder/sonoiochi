@@ -403,6 +403,8 @@ deprecated_tensor_method_map = {
     "deg2rad": "deprecated_tensor_deg2rad",
     "rad2deg": "deprecated_tensor_rad2deg",
 
+    # 981
+    "signbit": "tensor_signbit",
     # 1028
     "var": "deprecated_tensor_var",
     # 1100
