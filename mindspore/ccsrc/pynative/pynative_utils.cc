@@ -1364,6 +1364,22 @@ void PyBoost::DataSyncForGraph(const kernel::pyboost::OpPtr &op) {
   }
 }
 
+void PyBoost::DataSyncForGraphNew(const tensor::BaseTensorPtr &output) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
+      !runtime::OpExecutor::GetInstance().async_for_graph()) {
+    // If execution mode is Graph Mode in MsContext, the tensor will be the input of graph which will execute in Graph
+    // Mode, if the graph contain no CNode after optimization, the tensor need sync to host.
+    auto device_address = std::static_pointer_cast<device::DeviceAddress>(output->device_address());
+    if (device_address == nullptr) {
+      return;
+    }
+    runtime::DeviceAddressUtils::CreateKernelTensor(device_address, output.get());
+    output->data_sync(true);
+  }
+}
+
 PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {
   const auto &adapter = obj.cast<PrimitivePyAdapterPtr>();
   MS_EXCEPTION_IF_NULL(adapter);
@@ -1427,6 +1443,22 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad
   }
   // Inplace op need save clone tensor.
   grad_info->clone_value = op->clone_tensor();
+  // Check and set input auto grad meta info and InputType
+  if (MS_LIKELY(!forward->grad()->top_cell()->is_bprop_need_get_forward_graph())) {
+    MarkPyBoostInputs(grad_info, forward->grad()->top_cell());
+  }
+  forward->ForwardOpGradImpl(grad_info, async_status);
+}
+
+void PyBoost::DoGradNew(const OpGradInfoPtr &grad_info, const AsyncStatus &async_status) {
+  static const std::string kDoGradName = "DoGrad";
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
+                                     kDoGradName, false);
+
+  const auto &pynative_executor = Common::GetPyNativeExecutor();
+  const auto &forward = pynative_executor->forward_executor();
+  // Inplace op need save clone tensor.
+  grad_info->clone_value = nullptr;
   // Check and set input auto grad meta info and InputType
   if (MS_LIKELY(!forward->grad()->top_cell()->is_bprop_need_get_forward_graph())) {
     MarkPyBoostInputs(grad_info, forward->grad()->top_cell());

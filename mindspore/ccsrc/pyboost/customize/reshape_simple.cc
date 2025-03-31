@@ -28,8 +28,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ReshapeSimpleCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                             const std::vector<int64_t> &shape) {
+tensor::BaseTensorPtr ReshapeSimpleCustomize(const DeviceContext *device_context, const size_t &stream_id,
+                                             const BaseTensorPtr &input_tensor, const std::vector<int64_t> &shape) {
   auto old_storage_info = input_tensor->storage_info();
   // Uncontiguous
   if (old_storage_info != nullptr && !old_storage_info->is_contiguous) {
@@ -37,48 +37,41 @@ tensor::BaseTensorPtr ReshapeSimpleCustomize(const std::shared_ptr<OpRunner> &op
     if (!storage_info_list.empty()) {
       MS_LOG(DEBUG) << "View Uncontiguous Reshape Call start";
       tensor::BaseTensorPtrList outputs;
-      PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
-      PyBoostUtils::CreateOutputTensor(op->device_context(), input_tensor, storage_info_list, &outputs);
-      op->set_outputs(outputs);
-      PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+      PyBoostUtils::PrepareOpInputs(device_context, stream_id, input_tensor);
+      PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
+      PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([device_context, input_tensor]() {
         MS_LOG(DEBUG) << "View device task Uncontiguous Reshape start";
-        auto device_context = op->device_context();
         PyBoostUtils::MallocOpInputs(device_context, input_tensor);
         MS_LOG(DEBUG) << "View device task Uncontiguous Reshape end";
       }));
-      op->CreateOutputSimpleInfo();
       MS_LOG(DEBUG) << "View Uncontiguous Reshape Call end";
-      return op->output(0);
+      return outputs[0];
     }
   }
   // Contiguous
   MS_LOG(DEBUG) << "View View Call start";
-  auto storage_info_list = ops::ViewCalcImplWithoutStorageInfo(op->primitive(), input_tensor, shape);
+  auto storage_info_list = ops::ViewCalcImplWithoutStorageInfo(input_tensor, shape);
   if (!storage_info_list.empty()) {
     // Create device address for input tensors
     tensor::BaseTensorPtrList outputs;
     auto addr = input_tensor->device_address();
     if (addr != nullptr) {
-      PyBoostUtils::CreateOutputTensor(op->device_context(), input_tensor, storage_info_list, &outputs);
-      op->set_outputs(outputs);
+      PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
     } else {
-      PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
-      PyBoostUtils::CreateOutputTensor(op->device_context(), input_tensor, storage_info_list, &outputs);
-      op->set_outputs(outputs);
+      PyBoostUtils::PrepareOpInputs(device_context, stream_id, input_tensor);
+      PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
       // Async
-      PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor]() {
+      PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([device_context, input_tensor]() {
         MS_LOG(DEBUG) << "View device task View start";
-        auto device_context = op->device_context();
         PyBoostUtils::MallocOpInputsForView(device_context, input_tensor);
         MS_LOG(DEBUG) << "View device task View end";
       }));
     }
+    MS_LOG(DEBUG) << "View View Call end";
+    return outputs[0];
   } else {
-    MS_LOG_EXCEPTION << "View unsupported:" << op->primitive()->name() << " or input ERROR";
+    MS_LOG_EXCEPTION << "View unsupported: Reshape_Simple or input ERROR";
   }
-  op->CreateOutputSimpleInfo();
-  MS_LOG(DEBUG) << "View View Call end";
-  return op->output(0);
 }
 }  // namespace pyboost
 }  // namespace kernel

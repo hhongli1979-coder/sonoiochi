@@ -53,8 +53,7 @@ ShapeVector update_shape(const ShapeVector &input_shape, ShapeVector shape) {
   return shape;
 }
 
-TensorStorageInfoPtrList ViewCalcImplWithoutStorageInfo(const PrimitivePtr &prim,
-                                                        const tensor::BaseTensorPtr &input_tensor,
+TensorStorageInfoPtrList ViewCalcImplWithoutStorageInfo(const tensor::BaseTensorPtr &input_tensor,
                                                         const std::vector<int64_t> &shape) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   auto old_strides = GetOriStrides(input_tensor->shape());
@@ -67,8 +66,7 @@ TensorStorageInfoPtrList ViewCalcImplWithoutStorageInfo(const PrimitivePtr &prim
   return {new_storage_info};
 }
 
-TensorStorageInfoPtrList ViewCalcImplWithStorageInfo(const PrimitivePtr &prim,
-                                                     const tensor::BaseTensorPtr &input_tensor,
+TensorStorageInfoPtrList ViewCalcImplWithStorageInfo(const tensor::BaseTensorPtr &input_tensor,
                                                      const std::vector<int64_t> &shape) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   auto old_tensor_info = GetOldTensorInfo(input_tensor);

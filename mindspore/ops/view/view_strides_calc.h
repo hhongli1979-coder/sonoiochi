@@ -25,8 +25,7 @@ namespace ops {
 OPS_API TensorStorageInfoPtrList ViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
 OPS_API TensorStorageInfoPtrList ViewCalcImpl(const PrimitivePtr &prim, const tensor::BaseTensorPtr &input_tensor,
                                               const std::vector<int64_t> &shape);
-OPS_API TensorStorageInfoPtrList ViewCalcImplWithoutStorageInfo(const PrimitivePtr &prim,
-                                                                const tensor::BaseTensorPtr &input_tensor,
+OPS_API TensorStorageInfoPtrList ViewCalcImplWithoutStorageInfo(const tensor::BaseTensorPtr &input_tensor,
                                                                 const std::vector<int64_t> &shape);
 }  // namespace ops
 }  // namespace mindspore
