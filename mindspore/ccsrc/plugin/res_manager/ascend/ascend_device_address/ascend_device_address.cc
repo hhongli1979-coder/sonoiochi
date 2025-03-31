@@ -304,10 +304,6 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
 
   // Only apply asynchronous copy in Pynative && ACL_MEMCPY_HOST_TO_DEVICE mode
   if (execution_mode != kPynativeMode || kind != ACL_MEMCPY_HOST_TO_DEVICE) {
-    auto ret = SyncStreamUtils();
-    if (!ret) {
-      MS_LOG(EXCEPTION) << "Sync stream error!";
-    }
     if (!common::IsDryRun()) {
       auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
       if (ret_rt_memcpy != ACL_ERROR_NONE) {
@@ -504,7 +500,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) co
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
-  SyncStream();
+  SyncStream(address_common_->stream_id_);
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
@@ -531,7 +527,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
     return true;
   }
   BindDevice();
-  SyncStream();
+  SyncStream(address_common_->stream_id_);
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
