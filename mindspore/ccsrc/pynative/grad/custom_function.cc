@@ -118,6 +118,12 @@ void CustomBackward::Release() {
   bprop_inputs_ = py::object();
 }
 
+PyBackwardNode::~PyBackwardNode() {
+  py::gil_scoped_acquire gil_acquire;
+  backward_fn_ = py::object();
+  obj_ = py::object();
+}
+
 ValuePtrList PyBackwardNode::CallBackward(const ValuePtrList &grads) {
   runtime::Pipeline::Get().WaitFrontend();
   MS_LOG(DEBUG) << "Begin PyBackwardNode CallBackward";
