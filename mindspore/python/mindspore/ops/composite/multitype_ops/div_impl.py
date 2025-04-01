@@ -16,6 +16,7 @@
 """Implementation for internal polymorphism `div` operations."""
 from __future__ import division
 
+from mindspore.ops.auto_generate import divs_op, reciprocal_op, muls_op
 from mindspore.ops.composite.multitype_ops import _compile_utils as utils
 from mindspore.ops.composite.multitype_ops._constexpr_utils import log_warning, check_equal
 from mindspore.ops.composite import base
@@ -84,7 +85,7 @@ def _div_tensor(x, y):
     Returns:
         Tensor, has the same dtype as x.
     """
-    return F.tensor_div(x, y)
+    return F.tensor_div_(x, y)
 
 
 @div.register("Number", "Tensor")
@@ -99,7 +100,7 @@ def _scalar_div_tensor(x, y):
     Returns:
         Tensor, has the same dtype as x.
     """
-    return F.tensor_div(x, y)
+    return muls_op(reciprocal_op(y), x)
 
 
 @div.register("Tensor", "Number")
@@ -114,7 +115,7 @@ def _tensor_div_scalar(x, y):
     Returns:
         Tensor, has the same dtype as x.
     """
-    return F.tensor_div(x, y)
+    return divs_op(x, y)
 
 
 @div.register("Tuple", "Tensor")
@@ -130,7 +131,7 @@ def _tuple_div_tensor(x, y):
         Tensor, has the same dtype as x.
     """
     x = utils.sequence_to_tensor(x, y.dtype)
-    return F.tensor_div(x, y)
+    return F.tensor_div_(x, y)
 
 
 @div.register("Tensor", "Tuple")
@@ -146,7 +147,7 @@ def _tensor_div_tuple(x, y):
         Tensor, has the same dtype as x.
     """
     y = utils.sequence_to_tensor(y, x.dtype)
-    return F.tensor_div(x, y)
+    return F.tensor_div_(x, y)
 
 
 @div.register("List", "Tensor")
@@ -178,7 +179,7 @@ def _tensor_div_list(x, y):
         Tensor, has the same dtype as x.
     """
     y = utils.sequence_to_tensor(y, x.dtype)
-    return F.tensor_div(x, y)
+    return F.tensor_div_(x, y)
 
 
 # pylint: disable=protected-access
