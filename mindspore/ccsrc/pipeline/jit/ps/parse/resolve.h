@@ -243,6 +243,7 @@ bool ResolveAll(const FuncGraphManagerPtr &manager);
 
 py::object GetSymbolObject(const NameSpacePtr &name_space, const SymbolPtr &symbol, const AnfNodePtr &node);
 ValuePtr GetParameterValue(const py::object &param_obj);
+void ClearCNodeAbstract(const FuncGraphPtr &func_graph);
 }  // namespace parse
 }  // namespace mindspore
 
