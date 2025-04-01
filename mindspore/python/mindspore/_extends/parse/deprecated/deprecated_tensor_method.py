@@ -220,8 +220,8 @@ deprecated_tensor_method_map = {
 
     # 100 square
 
-    # 101 squeeze
-
+    # 101 
+    "squeeze": "deprecated_tensor_squeeze",
     # 102 std
     "std": "deprecated_tensor_std",
     # 103 sub
