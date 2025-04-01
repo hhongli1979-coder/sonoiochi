@@ -521,8 +521,8 @@ def deprecated_tensor_all(x, dim=None, keepdim=False):
 
 
 # 7 allclose
-def tensor_allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
-    return isclose(input, other, rtol, atol, equal_nan).all().item()
+def deprecated_allclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
+    return F.allclose(input, other, rtol, atol, equal_nan)
 
 
 # 8 any
