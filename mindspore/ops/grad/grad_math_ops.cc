@@ -2662,6 +2662,28 @@ REG_BPROP_BUILDER("CumProd").FreeUselessValues_O({}).SetBody(BODYFUNC(ib) {
   return {ib->RealDiv(out, x), ib->OutZeros(axis), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
 });
 
+REG_BPROP_BUILDER("CumprodExt").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->GetShape(x);
+  auto dim = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto dim_one_branch = [&](Emitter *e) -> NodePtrList { return {dout}; };
+  auto dim_not_one_branch = [&](Emitter *e) -> NodePtrList {
+    // auto prod = e->CumprodExt(x, dim,dtype);
+    auto flip = e->ReverseV2(e->Mul(out, dout), e->MakeTuple({dim}));
+    auto dx = e->CumsumExt(flip, dim, dtype);
+    dx = e->ReverseV2(dx, e->MakeTuple({dim}));
+    dx = e->Div(dx, x);
+    return {dx};
+  };
+  auto dim_to_tuple = ib->ShapeCalc(g_cumprod_axis2tuple, {x, dim}, {1})[0];
+  auto cond = ib->Equal(ib->TupleGetItem(dim_to_tuple, 0), ib->Value<int64_t>(1));
+  auto dx = ib->Conditional(cond, dim_one_branch, dim_not_one_branch);
+  return {dx, ib->OutZeros(dim), ib->OutZeros(dtype)};
+});
+
 REG_BPROP_BUILDER("IsFinite").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
 
 REG_BPROP_BUILDER("IsNan").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);
