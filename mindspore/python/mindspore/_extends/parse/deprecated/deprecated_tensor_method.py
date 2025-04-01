@@ -125,7 +125,7 @@ deprecated_tensor_method_map = {
     # 53 less
     "less": "deprecated_tensor_less",
     # 54 less_equal
-
+    "less_equal": "tensor_less_equal",
     # 55 log
 
     # 56 log2

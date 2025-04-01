@@ -5,7 +5,8 @@ less_equal:
     Computes the boolean value of :math:`self <= other` element-wise.
 
     .. math::
-        out_{i} =\begin{cases}
+
+        out_{i} = \begin{cases}
             & \text{True,    if } self_{i}<=other_{i} \\
             & \text{False,   if } self_{i}>other_{i}
             \end{cases}
@@ -13,17 +14,17 @@ less_equal:
     .. note::
         - Inputs of `self` and `other` comply with the implicit type conversion rules to make the data types
           consistent.
-        - When `other` is scalar, it could only be a constant.
+        - When `other` is a Scalar, it could only be a constant.
 
     Args:
-        other (Union[Tensor, Number, bool]): A Number or a bool or a tensor whose data type is 
-            number or bool\_.
+        other (Union[Tensor, Number, bool]): The `other` should be a Number or bool value,
+            or a Tensor whose data type is number or bool\_.
 
     Returns:
         Tensor, the shape is the same as the one after broadcasting, and the data type is bool.
 
     Raises:
-        TypeError: If neither `self` nor `other` is a Tensor, number.Number or bool.
+        TypeError: If neither `self` nor `other` is a Tensor, Number or bool.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
