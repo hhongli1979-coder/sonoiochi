@@ -433,9 +433,10 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
                                    size_t from_output_index, size_t to_input_index, const AnfNodePtr &from_kernel) {
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
-  MS_LOG(DEBUG) << "Add data arrow from actor:" << from_actor->GetAID() << " index:" << from_output_index
-                << " to actor:" << to_actor->GetAID() << " to index:" << to_input_index
-                << " from kernel:" << (from_kernel == nullptr ? "null" : from_kernel->fullname_with_scope());
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+    << "Add data arrow from actor:" << from_actor->GetAID() << " index:" << from_output_index
+    << " to actor:" << to_actor->GetAID() << " to index:" << to_input_index
+    << " from kernel:" << (from_kernel == nullptr ? "null" : from_kernel->fullname_with_scope());
   // Check the data arrow legitimacy.
   if (IsControlFlowActor(to_actor->type()) && (from_actor->type() == KernelTransformType::kKernelActor) &&
       (to_actor->type() != KernelTransformType::kExitActor)) {
@@ -533,9 +534,9 @@ void SchedulerHelper::GetUnusedRefCount(AbstractActor *const from_actor, Abstrac
   if (only_depend_shape[to_input_index]) {
     device_tensor->UpdateFlag(device::kDeviceAddressFlagNullptr);
     from_kernel_actor->output_free_index_.emplace_back(from_input_index);
-    MS_LOG(DEBUG) << "Add output free index:" << from_input_index
-                  << " and null flag to device address:" << device_tensor
-                  << " by only shape depend flag for actor:" << from_actor->GetAID();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Add output free index:" << from_input_index << " and null flag to device address:" << device_tensor
+      << " by only shape depend flag for actor:" << from_actor->GetAID();
   }
 }
 
@@ -606,9 +607,10 @@ void SchedulerHelper::InsertParameterIndexsForActor(AbstractActor *const to_acto
                   << " and skip increase user count for outer index:" << real_outer_idx
                   << " and inner index:" << real_inner_idx;
   } else {
-    MS_LOG(DEBUG) << "Insert parameter store user count to actor:" << to_actor->GetAID()
-                  << " front node:" << front_node_with_idx.first->DebugString() << " out index:" << real_outer_idx
-                  << " inner index:" << real_inner_idx << " device address:" << cur_device_tensor->PrintInfo();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Insert parameter store user count to actor:" << to_actor->GetAID()
+      << " front node:" << front_node_with_idx.first->DebugString() << " out index:" << real_outer_idx
+      << " inner index:" << real_inner_idx << " device address:" << cur_device_tensor->PrintInfo();
     cur_graph_parameter_store->IncreaseUserCnt(real_outer_idx, real_inner_idx, cur_device_tensor->GetDeviceType());
     cur_device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
   }
@@ -650,13 +652,12 @@ void SchedulerHelper::AddResultParameter(AbstractActor *const from_actor, Output
     device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
     // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
     UpdateRefCount(device_tensor, true);
-    MS_LOG(DEBUG) << "Add result arrow from actor:" << (from_actor != nullptr ? from_actor->GetAID().Name() : "null")
-                  << " to actor:" << to_actor->GetAID() << " from kernel"
-                  << (from_kernel == nullptr ? "null" : from_kernel->DebugString())
-                  << " device address:" << device_tensor
-                  << " original ref count:" << device_tensor->original_ref_count()
-                  << " ref count:" << device_tensor->ref_count()
-                  << " dynamic ref count:" << device_tensor->dynamic_ref_count();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+      << "Add result arrow from actor:" << (from_actor != nullptr ? from_actor->GetAID().Name() : "null")
+      << " to actor:" << to_actor->GetAID() << " from kernel"
+      << (from_kernel == nullptr ? "null" : from_kernel->DebugString()) << " device address:" << device_tensor
+      << " original ref count:" << device_tensor->original_ref_count() << " ref count:" << device_tensor->ref_count()
+      << " dynamic ref count:" << device_tensor->dynamic_ref_count();
   }
 
   // Set the device contexts of to_actor.
@@ -694,12 +695,12 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
   // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
   UpdateRefCount(device_tensor.get(), true);
 
-  MS_LOG(DEBUG) << "Add result arrow from actor:" << (from_actor != nullptr ? from_actor->GetAID().Name() : "null")
-                << " to actor:" << to_actor->GetAID() << " from kernel"
-                << (from_kernel == nullptr ? "null" : from_kernel->DebugString()) << " device address:" << device_tensor
-                << " original ref count:" << device_tensor->original_ref_count()
-                << " ref count:" << device_tensor->ref_count()
-                << " dynamic ref count:" << device_tensor->dynamic_ref_count();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+    << "Add result arrow from actor:" << (from_actor != nullptr ? from_actor->GetAID().Name() : "null")
+    << " to actor:" << to_actor->GetAID() << " from kernel"
+    << (from_kernel == nullptr ? "null" : from_kernel->DebugString()) << " device address:" << device_tensor
+    << " original ref count:" << device_tensor->original_ref_count() << " ref count:" << device_tensor->ref_count()
+    << " dynamic ref count:" << device_tensor->dynamic_ref_count();
 
   // Set the device contexts of to_actor.
   if (output_position >= to_actor->device_contexts_.size()) {
@@ -747,7 +748,8 @@ void SchedulerHelper::AddControlArrow(AbstractActor *const from_actor, AbstractA
   (void)from_actor->output_control_arrows_.emplace_back(control_arrow);
   to_actor->input_controls_num_++;
   (void)to_actor->input_control_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), control_arrow.get()));
-  MS_LOG(DEBUG) << "Add control arrow from actor:" << from_actor->GetAID() << " to actor:" << to_actor->GetAID();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+    << "Add control arrow from actor:" << from_actor->GetAID() << " to actor:" << to_actor->GetAID();
   AddMemorySign(from_actor, to_actor);
 }
 
@@ -772,7 +774,8 @@ void SchedulerHelper::AddBranchIDArrow(ControlActor *const from_actor, ControlAc
 void SchedulerHelper::AddLoopBodyControlArrow(AbstractActor *from_actor, EntranceActor *to_actor) {
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
-  MS_LOG(DEBUG) << "Link loop body control arrow from:" << from_actor->GetAID() << " to actor:" << to_actor->GetAID();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+    << "Link loop body control arrow from:" << from_actor->GetAID() << " to actor:" << to_actor->GetAID();
   auto control_arrow = std::make_shared<ControlArrow>(to_actor->GetAID());
   (void)from_actor->output_control_arrows_.emplace_back(control_arrow);
   to_actor->loop_body_input_controls_nums_++;
@@ -791,8 +794,9 @@ void SchedulerHelper::AddDataArrowForExitActor(ExitActor *const exit_actor, Abst
   MS_EXCEPTION_IF_NULL(exit_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
 
-  MS_LOG(DEBUG) << "Link data arrow from actor:" << exit_actor->GetAID() << " from index:" << from_index
-                << " to actor:" << to_actor->GetAID() << " to index:" << to_index;
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+    << "Link data arrow from actor:" << exit_actor->GetAID() << " from index:" << from_index
+    << " to actor:" << to_actor->GetAID() << " to index:" << to_index;
   auto data_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
   (void)exit_actor->output_branch_data_arrows_[branch_id].emplace_back(data_arrow);
   (void)to_actor->input_data_arrow_aids_.emplace_back(std::make_pair(exit_actor->GetAID(), data_arrow.get()));
@@ -802,8 +806,9 @@ void SchedulerHelper::AddPartialArrowForExitActor(ExitActor *const exit_actor, C
                                                   size_t from_index, size_t to_index, int branch_id) {
   MS_EXCEPTION_IF_NULL(exit_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
-  MS_LOG(DEBUG) << "Link partial arrow from actor:" << exit_actor->GetAID() << " from index:" << from_index
-                << " to actor:" << to_actor->GetAID() << " to index:" << to_index;
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+    << "Link partial arrow from actor:" << exit_actor->GetAID() << " from index:" << from_index
+    << " to actor:" << to_actor->GetAID() << " to index:" << to_index;
   auto partial_arrow = std::make_shared<DataArrow>(from_index, to_actor->GetAID(), to_index);
   (void)exit_actor->output_branch_partial_arrows_[branch_id].emplace_back(partial_arrow);
   (void)to_actor->input_partial_arrow_aids_.emplace_back(exit_actor->GetAID(), partial_arrow.get());
@@ -813,7 +818,8 @@ void SchedulerHelper::AddControlArrowForExitActor(ExitActor *from_actor, Abstrac
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
 
-  MS_LOG(DEBUG) << "Link control arrow from:" << from_actor->GetAID() << " to:" << to_actor->GetAID();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+    << "Link control arrow from:" << from_actor->GetAID() << " to:" << to_actor->GetAID();
   (void)from_actor->output_branch_control_arrows_[branch_id].emplace_back(to_actor->GetAID());
   to_actor->input_controls_num_++;
   (void)to_actor->input_control_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), nullptr));

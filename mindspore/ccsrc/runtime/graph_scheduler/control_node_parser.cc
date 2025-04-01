@@ -417,8 +417,9 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   const auto &node = front_node_with_index.first;
 
   MS_EXCEPTION_IF_NULL(node);
-  MS_LOG(DEBUG) << "Start create device tensor for front node:" << front_node_with_index.first->DebugString()
-                << " index:" << front_node_with_index.second;
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+    << "Start create device tensor for front node:" << front_node_with_index.first->DebugString()
+    << " index:" << front_node_with_index.second;
 
   // Create kernel info for front node.
   if (node->kernel_info() == nullptr) {
@@ -2980,7 +2981,8 @@ void ControlNodeParser::CreateDeviceTensorForRootGraphParameter(DeviceContext *c
     for (size_t i = 0; i < output_num; ++i) {
       KernelWithIndex parameter_with_index(parameter, i);
       if (front_to_backend_parameters_.find(parameter_with_index) == front_to_backend_parameters_.end()) {
-        MS_LOG(DEBUG) << "Create device tensor for root graph parameter:" << parameter->DebugString();
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+          << "Create device tensor for root graph parameter:" << parameter->DebugString();
         CreateDeviceTensorForFrontNode(parameter_with_index, default_context);
         (void)front_to_backend_parameters_[parameter_with_index].emplace(parameter_with_index, default_context);
       }

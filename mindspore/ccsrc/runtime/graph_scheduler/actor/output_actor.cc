@@ -183,8 +183,8 @@ void OutputActor::FreeSummaryNodeMem() {
       continue;
     }
     if ((output_device_addr == nullptr) || (output_device_addr->GetPtr() == nullptr)) {
-      MS_LOG(DEBUG) << "Empty ptr in summary node:" << summary_node->DebugString() << " index:" << index
-                    << " device address:" << output_device_addr;
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Empty ptr in summary node:" << summary_node->DebugString()
+                                                   << " index:" << index << " device address:" << output_device_addr;
       continue;
     }
     if (!IsOutputAddressPersisted(output_device_addr.get(), summary_nodes_[i])) {
@@ -252,10 +252,10 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
       kernel_tensor->set_size(device_tensor->GetSize());
       auto tensor_device_address = kernel_tensor->device_address();
       MS_EXCEPTION_IF_NULL(tensor_device_address);
-      MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
-                    << " type:" << tensor_device_address->type_id()
-                    << " output node:" << output_node->fullname_with_scope() << " output position:" << output_position
-                    << ", origin output device tensor: " << device_tensor;
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+        << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
+        << " type:" << tensor_device_address->type_id() << " output node:" << output_node->fullname_with_scope()
+        << " output position:" << output_position << ", origin output device tensor: " << device_tensor;
       old_to_new_device_address_[device_tensor] = tensor_device_address;
       new_tensor->set_device_address(tensor_device_address);
     }
@@ -460,10 +460,10 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   auto output_kernel_tensor =
     old_kernel_tensor == nullptr ? AnfAlgo::GetOutputKernelTensor(output_node, output_index, false) : old_kernel_tensor;
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
-  MS_LOG(DEBUG) << "Create output tensor, output node: " << output_node->fullname_with_scope()
-                << " debug string:" << output_node->DebugString() << ", output index: " << output_index
-                << ", output position: " << output_position
-                << ", output kernel tensor: " << output_kernel_tensor->ToString();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+    << "Create output tensor, output node: " << output_node->fullname_with_scope()
+    << " debug string:" << output_node->DebugString() << ", output index: " << output_index
+    << ", output position: " << output_position << ", output kernel tensor: " << output_kernel_tensor->ToString();
 
   // For dynamice sequence output, the Type(Tuple) hasn't been re-inferred, only Shape has been re-inferred, need update
   // real Type of Tuple into kernel tensor to restore the tuple output.
@@ -560,10 +560,11 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
     kernel_tensor->set_size(device_tensor->GetSize());
     auto tensor_device_address = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(tensor_device_address);
-    MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
-                  << " type:" << tensor_device_address->type_id()
-                  << " output node:" << output_node->fullname_with_scope() << " output index:" << output_index
-                  << " output position:" << output_position << ", origin output device tensor: " << device_tensor;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Create device tensor:" << tensor_device_address << ", size: " << kernel_tensor->size()
+      << " type:" << tensor_device_address->type_id() << " output node:" << output_node->fullname_with_scope()
+      << " output index:" << output_index << " output position:" << output_position
+      << ", origin output device tensor: " << device_tensor;
     tensor->set_device_address(tensor_device_address);
     tensor_device_address->set_new_ref_count(SIZE_MAX);
     old_to_new_device_address_[device_tensor] = tensor_device_address;
@@ -598,14 +599,15 @@ void HandleEmptySequenceOutput(DeviceTensor *const device_tensor, const tensor::
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device_tensor->device_name(), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_LOG(DEBUG) << "Free device address:" << device_tensor << " for actor:" << actor_name;
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+    << "Free device address:" << device_tensor << " for actor:" << actor_name;
   MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_context, actor_name);
   if (device_tensor->user_data() != nullptr && tensor->device_address() != nullptr) {
     auto tensor_device_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(tensor_device_address);
     tensor_device_address->set_user_data(device_tensor->user_data());
-    MS_LOG(DEBUG) << "Set user data from device address:" << device_tensor
-                  << " to tensor device address:" << tensor_device_address;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Set user data from device address:" << device_tensor << " to tensor device address:" << tensor_device_address;
   }
 }
 
@@ -673,14 +675,16 @@ void OutputActor::HandleOutput() {
         const auto &src_address = std::dynamic_pointer_cast<DeviceTensor>(outputs_[repeat_index[i]]->device_address());
         MS_EXCEPTION_IF_NULL(src_address);
         tensor_device_address->set_pointer_ref_count(src_address->pointer_ref_count());
-        MS_LOG(DEBUG) << "Output actor share the same pointer ref count:" << src_address->pointer_ref_count()
-                      << " between device address:" << tensor_device_address << " and:" << src_address;
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+          << "Output actor share the same pointer ref count:" << src_address->pointer_ref_count()
+          << " between device address:" << tensor_device_address << " and:" << src_address;
         continue;
       }
 
-      MS_LOG(DEBUG) << "Swap ptr:" << device_tensor->GetPtr() << " from device tensor:" << device_tensor
-                    << " device type:" << device_tensor->GetDeviceType() << " to :" << tensor_device_address
-                    << " device type:" << tensor_device_address->GetDeviceType();
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+        << "Swap ptr:" << device_tensor->GetPtr() << " from device tensor:" << device_tensor
+        << " device type:" << device_tensor->GetDeviceType() << " to :" << tensor_device_address
+        << " device type:" << tensor_device_address->GetDeviceType();
       // Move the device ptr from device_tensor to tensor_device_address.
       device_tensor->Swap(tensor_device_address.get());
       tensor_device_address->set_user_data(device_tensor->user_data());

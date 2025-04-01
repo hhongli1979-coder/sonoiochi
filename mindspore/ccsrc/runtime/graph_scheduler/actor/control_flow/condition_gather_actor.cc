@@ -57,9 +57,9 @@ void ConditionGatherActor::RunBranchName(const std::string &branch_name, OpConte
 
 void ConditionGatherActor::ExecuteInferShapeTask(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(kernel_);
-  MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope();
   Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
-  MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel_->fullname_with_scope();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End InferShape for kernel: " << kernel_->fullname_with_scope();
 }
 
 void ConditionGatherActor::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context) {
@@ -68,7 +68,7 @@ void ConditionGatherActor::ExecuteResizeKernelModTask(OpContext<KernelTensor> *c
 
 void ConditionGatherActor::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(kernel_);
-  MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch kernel: " << kernel_->fullname_with_scope();
   new_memory_free_list_.clear();
   for (size_t i = 0; i < branch_names_.size(); ++i) {
     branch_flags_.get()[i] = false;
@@ -113,7 +113,7 @@ void ConditionGatherActor::ExecuteLaunchKernelTask(OpContext<KernelTensor> *cons
   if (new_memory_free_list_.size() > 0) {
     SendMemoryFreeReq(context);
   }
-  MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch kernel: " << kernel_->fullname_with_scope();
 }
 
 void ConditionGatherActor::Init() {
@@ -169,8 +169,9 @@ void ConditionGatherActor::Init() {
     auto &output_address = output_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(output_address);
     if (output_address->stream_id() != kernel_info_->stream_id()) {
-      MS_LOG(DEBUG) << "Output address : " << output_address << " stream id :" << output_address->stream_id()
-                    << " is not equal kernel info stream id : " << kernel_info_->stream_id() << ".";
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+        << "Output address : " << output_address << " stream id :" << output_address->stream_id()
+        << " is not equal kernel info stream id : " << kernel_info_->stream_id() << ".";
     }
     (void)output_kernel_tensors_.emplace_back(output_kernel_tensor);
     // The output taken over by soma does not need to allocate memory.
@@ -183,7 +184,8 @@ void ConditionGatherActor::Init() {
       }
       // Used to keep graph output address when somas block memory free, and reused by the ref conut in other graphs.
       if (somas_graph_output_indexes_.count(i) > 0) {
-        MS_LOG(DEBUG) << "Somas keep output device address:" << output_address << " ptr:" << output_address->GetPtr();
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+          << "Somas keep output device address:" << output_address << " ptr:" << output_address->GetPtr();
         MS_EXCEPTION_IF_NULL(somas_info_);
         (void)somas_info_->InsertGraphOutputInfo(output_address.get(), somas_outputs[i].first, somas_outputs[i].second);
         output_address->set_from_mem_pool(true);
@@ -375,7 +377,7 @@ void ConditionGatherActor::Run(OpContext<KernelTensor> *const context) {
     if (memory_free_list_.size() > 0) {
       SendMemoryFreeReq(context);
     }
-    MS_LOG(DEBUG) << "Launch kernel:" << kernel_->fullname_with_scope();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Launch kernel:" << kernel_->fullname_with_scope();
     EraseInput(context);
     for (const auto &output_kernel_tensor : output_kernel_tensors_) {
       output_kernel_tensor->device_address()->set_ptr(nullptr);
@@ -388,6 +390,7 @@ void ConditionGatherActor::Run(OpContext<KernelTensor> *const context) {
       "#umsg#Kernel error:#umsg#run kernel[" + kernel_->fullname_with_scope() + "] failed, exception: " + e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), error_info);
   }
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End Launch kernel:" << kernel_->fullname_with_scope();
 }
 }  // namespace runtime
 }  // namespace mindspore

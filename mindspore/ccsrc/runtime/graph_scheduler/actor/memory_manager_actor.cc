@@ -358,8 +358,9 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
   std::vector<void *> keep_addrs;
   for (auto &output_address : somas_info->graph_output_device_addresses_) {
     MS_EXCEPTION_IF_NULL(output_address);
-    MS_LOG(DEBUG) << "Keep address:" << output_address << " ptr:" << output_address->GetPtr()
-                  << " size:" << output_address->GetSize() << " for actor:" << from_aid;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Keep address:" << output_address << " ptr:" << output_address->GetPtr()
+      << " size:" << output_address->GetSize() << " for actor:" << from_aid;
     (void)keep_addrs.emplace_back(output_address->GetMutablePtr());
   }
 
@@ -394,7 +395,7 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "SomasOutput", "", false);
   for (auto &output_address : somas_info->graph_output_device_addresses_) {
     output_address->set_from_mem_pool(true);
-    MS_LOG(DEBUG) << "Set from mem pool for device address:" << output_address;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Set from mem pool for device address:" << output_address;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), memory::mem_pool::MemType::kSomasOutput,
                                                    output_address->GetSize(), output_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, output_address, output_address->GetPtr());
@@ -426,13 +427,16 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
                         << " index:" << node_with_index.second << " actor:" << op_name;
     }
 
-    MS_LOG(DEBUG) << "Op:" << op_name << " decrease new ref count for:" << device_tensor->PrintInfo();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Op:" << op_name << " decrease new ref count for:" << device_tensor->PrintInfo();
     if ((device_tensor->DecreaseNewRefCount(op_name) == 0) && device_tensor->IsPtrValid()) {
       device_tensor->ClearUserData();
-      MS_LOG(DEBUG) << "Op:" << op_name
-                    << " free memory by the new reference count, device address:" << device_tensor->GetPtr() << ".";
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+        << "Op:" << op_name << " free memory by the new reference count, device address:" << device_tensor->GetPtr()
+        << ".";
       if (device_tensor->deleter() != nullptr) {
-        MS_LOG(DEBUG) << "Free ptr:" << device_tensor->GetPtr() << " for device address:" << device_tensor;
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+          << "Free ptr:" << device_tensor->GetPtr() << " for device address:" << device_tensor;
         device_tensor->deleter()(static_cast<uint8_t *>(device_tensor->GetMutablePtr()));
         device_tensor->set_deleter(nullptr);
         device_tensor->set_ptr(nullptr);

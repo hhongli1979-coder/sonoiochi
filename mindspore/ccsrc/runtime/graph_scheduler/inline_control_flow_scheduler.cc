@@ -111,7 +111,7 @@ void InlineControlFlowScheduler::LinkControlArrowByExecutionOrder(const KernelGr
   mindspore::HashMap<std::string, AbstractActor *> branch_name_to_gather_actor;
   GetBranchNameToCondtionActor(graph, &branch_name_to_switch_actor, &branch_name_to_gather_actor);
 
-  MS_LOG(DEBUG) << "Link control arrow for graph:" << graph->ToString();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG) << "Link control arrow for graph:" << graph->ToString();
   // Only link control arrow between kernels in the same graph.
   mindspore::HashMap<std::string, AbstractActor *> branch_last_actor;
   for (size_t i = 0; i < graph->execution_order().size(); ++i) {
@@ -139,7 +139,8 @@ void InlineControlFlowScheduler::LinkControlArrowByExecutionOrder(const KernelGr
       }
       continue;
     }
-    MS_LOG(DEBUG) << "Add control arrow between " << actor_iter->second->GetAID() << " and " << to_actor->GetAID();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+      << "Add control arrow between " << actor_iter->second->GetAID() << " and " << to_actor->GetAID();
     SchedulerHelper::AddControlArrow(actor_iter->second, to_actor);
     if (common::AnfAlgo::CheckPrimitiveType(to_kernel, prim::kPrimConditionSwitch)) {
       // The control relation end after the condition switch node in graph.
@@ -719,8 +720,9 @@ void InlineControlFlowScheduler::LinkControlArrowForNoInputOrOutputActor(
       if (iter == branch_name_to_switch_actor.end()) {
         MS_LOG(EXCEPTION) << "Failed to get condition switch actor by branch name:" << branch_name;
       }
-      MS_LOG(DEBUG) << "Inline control flow scheduler add control flow from switch actor:" << iter->second->GetAID()
-                    << " to kernel actor:" << kernel_actor->GetAID();
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+        << "Inline control flow scheduler add control flow from switch actor:" << iter->second->GetAID()
+        << " to kernel actor:" << kernel_actor->GetAID();
       SchedulerHelper::AddControlArrow(iter->second, kernel_actor.get());
     }
     if (kernel_actor->output_data_arrows_.size() == 0 && kernel_actor->output_control_arrows_.size() == 0 &&
@@ -730,8 +732,9 @@ void InlineControlFlowScheduler::LinkControlArrowForNoInputOrOutputActor(
       if (iter == branch_name_to_gather_actor.end()) {
         MS_LOG(EXCEPTION) << "Failed to get condition gather actor by branch name:" << branch_name;
       }
-      MS_LOG(DEBUG) << "Inline control flow scheduler add control flow from kernel actor:" << kernel_actor->GetAID()
-                    << " to gather actor:" << iter->second->GetAID();
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+        << "Inline control flow scheduler add control flow from kernel actor:" << kernel_actor->GetAID()
+        << " to gather actor:" << iter->second->GetAID();
       SchedulerHelper::AddControlArrow(kernel_actor.get(), iter->second);
     }
   }

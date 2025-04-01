@@ -138,12 +138,12 @@ void AnyTypeGraphScheduler::TransArrowInDataSourceActorToAnyTypeKernelActor(
     }
     MS_EXCEPTION_IF_NULL(data_source_actor->output_data_arrows_[i]);
     MS_EXCEPTION_IF_NULL(data_source_actor->output_data_[i].first);
-    MS_LOG(DEBUG) << "change output index from arrow index:"
-                  << data_source_actor->output_data_arrows_[i]->from_output_index_
-                  << " and data index:" << data_source_actor->output_data_[i].first->index_
-                  << " to:" << iter - front_parameters.begin()
-                  << " arrow to actor:" << data_source_actor->output_data_arrows_[i]->to_op_id_
-                  << " to index:" << data_source_actor->output_data_arrows_[i]->to_input_index_;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+      << "change output index from arrow index:" << data_source_actor->output_data_arrows_[i]->from_output_index_
+      << " and data index:" << data_source_actor->output_data_[i].first->index_
+      << " to:" << iter - front_parameters.begin()
+      << " arrow to actor:" << data_source_actor->output_data_arrows_[i]->to_op_id_
+      << " to index:" << data_source_actor->output_data_arrows_[i]->to_input_index_;
 
     data_source_actor->output_data_arrows_[i]->from_output_index_ = iter - front_parameters.begin();
   }
@@ -175,8 +175,8 @@ void AnyTypeGraphScheduler::TransArrowInDataPrepareActorToAnyTypeKernelActor(
     if (!IsValidActorType(actor->type())) {
       continue;
     }
-    MS_LOG(DEBUG) << "Add control arrow:" << actor_name << " for actor:" << any_type_kernel_actor->GetAID()
-                  << " id:" << id;
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+      << "Add control arrow:" << actor_name << " for actor:" << any_type_kernel_actor->GetAID() << " id:" << id;
     any_type_kernel_actor->graph_input_control_arrows_[id].emplace_back(control_arrow);
     if (actor->type() != KernelTransformType::kFusionActor) {
       continue;
@@ -235,9 +235,10 @@ void AnyTypeGraphScheduler::TransArrowInOutputActorToAnyTypeKernelActor(AnyTypeK
         MS_EXCEPTION_IF_NULL(any_type_kernel_actor->graph());
         output_data_arrow->to_input_index_ += SizeToInt(any_type_kernel_actor->graph()->input_nodes().size());
         any_type_kernel_actor->graph_output_data_num_[id]++;
-        MS_LOG(DEBUG) << "Add graph output data arrow for actor:" << any_type_kernel_actor->GetAID()
-                      << " from actor:" << actor->GetAID() << " from index:" << output_data_arrow->from_output_index_
-                      << " to index:" << output_data_arrow->to_input_index_;
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+          << "Add graph output data arrow for actor:" << any_type_kernel_actor->GetAID()
+          << " from actor:" << actor->GetAID() << " from index:" << output_data_arrow->from_output_index_
+          << " to index:" << output_data_arrow->to_input_index_;
       }
     }
     auto &batch_output_data_arrows = actor->batch_output_data_arrows_;
@@ -246,27 +247,30 @@ void AnyTypeGraphScheduler::TransArrowInOutputActorToAnyTypeKernelActor(AnyTypeK
     }
     MS_EXCEPTION_IF_NULL(any_type_kernel_actor->graph());
     auto &data_arrows = batch_output_data_arrows[output_actor->GetAID().Name()];
-    MS_LOG(DEBUG) << "actor:" << actor->GetAID() << " to actor:" << output_actor->GetAID().Name()
-                  << " data arrow size:" << data_arrows.size();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+      << "actor:" << actor->GetAID() << " to actor:" << output_actor->GetAID().Name()
+      << " data arrow size:" << data_arrows.size();
     for (auto &data_arrow : data_arrows) {
       MS_EXCEPTION_IF_NULL(data_arrow);
       if (data_arrow->to_op_id_.Name() == output_actor->GetAID().Name()) {
         data_arrow->to_op_id_ = any_type_kernel_actor->GetAID();
         data_arrow->to_input_index_ += SizeToInt(any_type_kernel_actor->graph()->input_nodes().size());
-        MS_LOG(DEBUG) << "Add graph output batch data arrow for actor:" << any_type_kernel_actor->GetAID()
-                      << " from actor:" << actor->GetAID() << " from index:" << data_arrow->from_output_index_
-                      << " to index:" << data_arrow->to_input_index_;
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+          << "Add graph output batch data arrow for actor:" << any_type_kernel_actor->GetAID()
+          << " from actor:" << actor->GetAID() << " from index:" << data_arrow->from_output_index_
+          << " to index:" << data_arrow->to_input_index_;
         any_type_kernel_actor->graph_output_data_num_[id]++;
       }
     }
-    MS_LOG(DEBUG) << "Update batch arrow to actor:" << any_type_kernel_actor->GetAID().Name()
-                  << " for actor:" << actor->GetAID();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+      << "Update batch arrow to actor:" << any_type_kernel_actor->GetAID().Name() << " for actor:" << actor->GetAID();
     batch_output_data_arrows[any_type_kernel_actor->GetAID().Name()] =
       batch_output_data_arrows[output_actor->GetAID().Name()];
     batch_output_data_arrows.erase(output_actor->GetAID().Name());
     for (const auto &pair : actor->batch_output_data_arrows_) {
-      MS_LOG(DEBUG) << "print actor:" << actor->GetAID() << " batch data arrow to actor:" << pair.first
-                    << " arrow size:" << pair.second.size();
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+        << "print actor:" << actor->GetAID() << " batch data arrow to actor:" << pair.first
+        << " arrow size:" << pair.second.size();
     }
   }
 }
@@ -306,8 +310,9 @@ void AnyTypeGraphScheduler::TransArrowInActorSetToAnyTypeKernelActor(const Actor
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(model_graph);
   MS_EXCEPTION_IF_NULL(real_graph);
-  MS_LOG(DEBUG) << "Transform arrow in actor set:" << actor_set->name_ << " for model graph:" << model_graph->ToString()
-                << " real graph:" << real_graph->ToString();
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+    << "Transform arrow in actor set:" << actor_set->name_ << " for model graph:" << model_graph->ToString()
+    << " real graph:" << real_graph->ToString();
   const auto &any_type_kernel_actor_name = model_graph->ToString() + kAnyTypeKernelActorNameSuffix;
   auto base_actor = FetchActor(any_type_kernel_actor_name);
   MS_EXCEPTION_IF_NULL(base_actor);
@@ -356,11 +361,13 @@ void PrepareDataForValueNode(const AnfNodePtr &node, const DeviceContext *const 
       if (!real_device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
         MS_LOG(EXCEPTION) << "Failed to allocate memory for device tensor store:" << device_tensor;
       }
-      MS_LOG(DEBUG) << "Device address:" << device_tensor << " allocate ptr:" << device_tensor->GetPtr()
-                    << " for value node:" << node->DebugString();
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
+        << "Device address:" << device_tensor << " allocate ptr:" << device_tensor->GetPtr()
+        << " for value node:" << node->DebugString();
     } else {
-      MS_LOG(DEBUG) << "Device address:" << device_tensor << " already has ptr:" << device_tensor->GetPtr()
-                    << " for value node:" << node->DebugString();
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+        << "Device address:" << device_tensor << " already has ptr:" << device_tensor->GetPtr()
+        << " for value node:" << node->DebugString();
     }
 
     if (!device_tensor->SyncHostToDevice(kernel_tensor->GetShapeVector(), kernel_tensor->size(),
@@ -368,8 +375,9 @@ void PrepareDataForValueNode(const AnfNodePtr &node, const DeviceContext *const 
       MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to sync data for value node:" << node->DebugString();
     }
 
-    MS_LOG(DEBUG) << "Device address:" << device_tensor << " ptr:" << device_tensor->GetPtr()
-                  << " for value node:" << node->DebugString();
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Device address:" << device_tensor << " ptr:" << device_tensor->GetPtr()
+      << " for value node:" << node->DebugString();
   }
 }
 
@@ -421,10 +429,10 @@ void AnyTypeGraphScheduler::FixDeviceTensorStoreKeyInActor(const std::vector<Abs
             SchedulerHelper::AddDeviceTensorStore(front_node, kernel_tensor);
             PrepareDataForValueNode(pair.second, actor->device_contexts_[0]);
           } else {
-            MS_LOG(WARNING) << "Failed to get device tensor store by front node:" << front_node->DebugString()
-                            << " backend node:" << pair.second->DebugString()
-                            << " device type:" << actor->device_contexts()[0]->GetDeviceType()
-                            << " for actor:" << actor->GetAID();
+            MS_LOG(DEBUG) << "Failed to get device tensor store by front node:" << front_node->DebugString()
+                          << " backend node:" << pair.second->DebugString()
+                          << " device type:" << actor->device_contexts()[0]->GetDeviceType()
+                          << " for actor:" << actor->GetAID();
           }
         }
         pair.second = front_node;
