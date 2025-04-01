@@ -501,7 +501,7 @@ from mindspore.ops.auto_generate import take_along_dim
 
 # 1007
 from mindspore.ops.auto_generate import t_ext as t
-from mindspore.ops.auto_generate.pyboost_inner_prim import squeeze_impl
+from mindspore.ops.auto_generate import squeeze_ext
 from mindspore.ops.auto_generate.gen_ops_prim import equal_ext_op
 
 
@@ -1320,13 +1320,13 @@ def sqrt(input):
     return ops.auto_generate.sqrt(input)
 
 
-def squeeze(input, dim):
+def squeeze(input, dim=None):
     r"""
     Return the Tensor after deleting the dimension of size 1 in the specified `dim`.
 
-    If :math:`dim=()`, it will remove all the dimensions of size 1.
+    If :math:`dim=None`, it will remove all the dimensions of size 1.
     If `dim` is specified, it will remove the dimensions of size 1 in the given `dim`.
-    For example, if the dimension is not specified :math:`dim=()`, input shape is (A, 1, B, C, 1, D),
+    For example, if the dimension is not specified :math:`dim=None`, input shape is (A, 1, B, C, 1, D),
     then the shape of the output Tensor is (A, B, C, D). If the dimension is specified, the squeeze operation
     is only performed in the specified dimension. If input shape is (A, 1, B), when :math:`dim=0` or :math:`dim=2`,
     the input tensor is not changed, while when :math:`dim=1`, the input tensor shape is changed to (A, B).
@@ -1367,7 +1367,7 @@ def squeeze(input, dim):
          [1. 1.]
          [1. 1.]]
     """
-    return squeeze_impl(input, dim)
+    return squeeze_ext(input, dim)
 
 
 def swapaxes(input, axis0, axis1):

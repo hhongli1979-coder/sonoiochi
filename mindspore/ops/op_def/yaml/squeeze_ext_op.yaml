@@ -1,0 +1,21 @@
+#operator squeeze_ext
+squeeze_ext:
+  args:
+    input:
+      dtype: tensor
+    axis:
+      dtype: tuple[int]
+      type_cast: int, list[int]
+      default: None
+      prim_init: True
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: SqueezeExt
+  view: True
+  dispatch:
+    enable: True
+    Ascend: SqueezeExtAscend
+    CPU: SqueezeExtCPU
+    GPU: SqueezeExtGPU

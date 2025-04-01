@@ -254,7 +254,7 @@ from mindspore.ops.auto_generate import sqrt
 # 100 square
 from mindspore.ops.auto_generate import square
 # 101 squeeze
-
+from mindspore.ops.function.array_func import squeeze
 # 102 std
 
 # 103 sub
@@ -1125,7 +1125,17 @@ def tensor_square(input):
     return square(input)
 
 
-# 101 squeeze
+# 101 
+def tensor_squeeze(input, dim):
+    return
+
+
+def deprecated_tensor_squeeze(input, dim):
+    r"""
+    For details, please refer to :func:`mindspore.ops.squeeze`.
+    """
+    return squeeze(input, dim)
+
 
 # 102 std
 def tensor_std(input, dim=None, *, correction=0, keepdim=False):
