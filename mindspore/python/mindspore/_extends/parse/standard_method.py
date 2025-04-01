@@ -27,7 +27,7 @@ from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
     _extend, _dict_setitem, _dict_clear, _haskey, _update, _fromkeys
 from mindspore.ops.operations._sequence_ops import TensorToTuple
-from mindspore.ops.auto_generate import trace_v2_op, inplace_addmm_op, inplace_index_put_op, inplace_normal_op, inplace_index_add_op
+from mindspore.ops.auto_generate import tracev2_op, inplace_addmm_op, inplace_index_put_op, inplace_normal_op, inplace_index_add_op
 from mindspore.ops.auto_generate import inplace_copy_op, inplace_uniform_op, inplace_erfinv_op, triangular_solve_op, \
     inplace_sign_op
 from mindspore.ops.auto_generate import inplace_scatter_add as inplace_scatter_add_
@@ -1660,7 +1660,7 @@ def trace(x, offset=0, axis1=0, axis2=1, dtype=None):
         >>> print(x.trace())
         3.0
     """
-    return trace_v2_op(x, offset, axis1, axis2, dtype)
+    return tracev2_op(x, offset, axis1, axis2, dtype)
 
 
 def take(x, indices, axis=None, mode='clip'):

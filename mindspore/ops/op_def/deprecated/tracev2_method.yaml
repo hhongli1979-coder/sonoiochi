@@ -1,0 +1,21 @@
+#operator tracev2
+tracev2:
+  args:
+    input:
+      dtype: tensor
+    offset:
+      dtype: int
+      default: 0
+    axis1:
+      dtype: int
+      default: 1
+    axis2:
+      dtype: int
+      default: 0
+    dtype:
+      dtype: TypeId
+      arg_handler: dtype_to_type_id
+      default: None
+  returns:
+    output:
+      dtype: tensor
