@@ -32,7 +32,8 @@
 
 namespace mindspore {
 namespace parallel {
-class TensorLayout {
+// 张量并行：TensorLayout类
+  class TensorLayout {
  public:
   TensorLayout() = default;
   ~TensorLayout() = default;

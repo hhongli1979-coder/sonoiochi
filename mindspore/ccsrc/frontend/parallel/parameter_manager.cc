@@ -411,6 +411,8 @@ static bool IsAccuGradObj(const py::object &py_obj) {
   return false;
 }
 
+// void AutoParallelPostProcess -> void SliceParameterObj
+// 张量并行：切分Parameter
 void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor_layout) {
   auto param_info = parameter->param_info();
   if (param_info == nullptr) {
@@ -419,6 +421,7 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
   }
   auto graph_executor = pipeline::GraphExecutorPy::GetInstance();
   MS_EXCEPTION_IF_NULL(graph_executor);
+  // 提问：这个phase是个啥玩意
   auto phase = graph_executor->phase();
   auto py_obj = GetPyParameterObj(param_info, OBJ);
   if (py::isinstance<py::none>(py_obj)) {
@@ -441,9 +444,11 @@ void SliceParameterObj(const ParameterPtr &parameter, const TensorLayoutPtr &ten
     slice_shape = tensor_layout->opt_shard_slice_shape();
   }
   auto full_shape = tensor_layout->tensor_shape().array();
+  // 张量并行：传给Python侧的layout信息
   py::tuple layout =
     py::make_tuple(device_arrangement, tensor_map, slice_shape, field_size, uniform_split, opt_shard_group, full_shape);
 
+  // 张量并行：依据layout切分Parameter
   // Call Python _slice_parameter Fn to slice python parameter obj
   (void)python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_PARAMETER_FN_NAME, py_obj, py::str(phase), layout);
 
@@ -629,6 +634,8 @@ void InitPynativeNoShardParams(const FuncGraphPtr &root) {
   }
 }
 
+// void GraphExecutorPy::ParallelPostProcess -> void AutoParallelPostProcess
+// 张量并行：自动并行流程
 void AutoParallelPostProcess(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
   auto enable_param_init_prof = common::GetEnv("MS_DEV_PARAM_INIT_PROF_COLLECT");
@@ -652,6 +659,7 @@ void AutoParallelPostProcess(const FuncGraphPtr &root) {
       MS_LOG(WARNING) << "Slice start: " << param_ptr->name() << ", full_shape: " << full_shape
                       << ", slice_shape: " << slice_shape;
     }
+    // 张量并行：依据layout切分parameter
     SliceParameterObj(param_ptr, layout);
     if (layout != nullptr && !enable_param_init_prof.empty()) {
       MS_LOG(WARNING) << "Slice finish: " << param_ptr->name();

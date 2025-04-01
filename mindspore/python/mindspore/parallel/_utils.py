@@ -230,7 +230,8 @@ class ParallelParamInitProfCtx:
             logger.warning(f"{self.func_name}: {self.parameter.name}, shape: {self.parameter.shape}, "
                            f"sliced: {self.parameter.sliced}, duration: {duration}")
 
-
+# SliceParameterObj -> _slice_parameter
+# 张量并行：python侧切分parameter
 def _slice_parameter(parameter, phase, layout):
     """Slice python parameter obj according to the layout."""
     new_interface_flag = auto_parallel_context().get_auto_parallel_new_interface()
@@ -270,6 +271,7 @@ def _slice_parameter(parameter, phase, layout):
                 return
             if not parameter.sliced:
                 rank = get_rank()
+                # 张量并行：从完整Tensor中依据layout和rank_id取对应的分片local_tensor
                 new_tensor = _load_tensor_by_layout(parameter, layout, rank)
                 parameter.set_data(new_tensor, True)
         else:

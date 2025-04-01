@@ -935,6 +935,8 @@ class Parameter(Tensor_):
                 raise TypeError("The argument 'layout' should be tuple, but got {}.".format(type(layout)))
             if len(layout) < 6:
                 raise ValueError("The length of 'layout' must be larger than 5, but got {}.".format(len(layout)))
+            # 张量并行：layout=(0：device_arrangement, 1：tensor_map, 2：slice_shape, 3：field_size, 4：uniform_split,
+            #                  5：opt_shard_group, 6：full_shape);
             slice_index = int(_get_slice_index(layout[0], layout[1], layout[5]))
             init_data_args += (slice_index, layout[2], layout[5])
         return init_data_args
