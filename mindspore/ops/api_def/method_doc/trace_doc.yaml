@@ -1,0 +1,38 @@
+trace:
+    description: |
+        Return the sum along diagonals of the tensor.
+
+        .. note::
+            For the Ascend backend, when the dimension of the input Tensor is greater than 2,
+            at least one optional parameter must be filled in.
+
+        Args:
+            offset (int, optional): Offset of the diagonal from the main diagonal.
+                Can be positive or negative. Defaults to main diagonal. Default ``0``.
+            axis1 (int, optional): Axis to be used as the first axis of the 2-D
+                sub-arrays from which the diagonals should be taken. Defaults to
+                first axis (0). Default ``0``.
+            axis2 (int, optional): Axis to be used as the second axis of the 2-D
+                sub-arrays from which the diagonals should be taken. Defaults to
+                second axis. Default ``1``.
+            dtype (mindspore.dtype, optional): defaults to None. Overrides the dtype of the
+                output Tensor.
+
+        Returns:
+            Tensor, the sum along diagonals.
+
+        Raises:
+            ValueError: If the input tensor has less than two dimensions.
+
+        See also:
+            - :func:`mindspore.Tensor.diagonal`: Returns data in a specific diagonal direction.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as np
+            >>> from mindspore import Tensor
+            >>> x = Tensor(np.eye(3, dtype=np.float32))
+            >>> print(x.trace())
+            3.0

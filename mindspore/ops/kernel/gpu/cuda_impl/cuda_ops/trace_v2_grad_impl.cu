@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "tracev2_grad_impl.cuh"
+#include "trace_v2_grad_impl.cuh"
 
 template <typename T>
 __global__ void Tracev2GradKernel(T *din_addr, const T *dout_addr, const size_t row_st, const size_t col_st,

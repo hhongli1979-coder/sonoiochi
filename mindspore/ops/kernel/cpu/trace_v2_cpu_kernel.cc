@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/tracev2_cpu_kernel.h"
+#include "kernel/cpu/trace_v2_cpu_kernel.h"
 #include <functional>
 #include <algorithm>
 #include <utility>

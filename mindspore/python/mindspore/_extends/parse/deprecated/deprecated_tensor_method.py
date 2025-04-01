@@ -323,7 +323,8 @@ deprecated_tensor_method_map = {
 
     # 150 __eq__
 
-    # 151
+    # 151 trace
+    "trace": "deprecated_tensor_trace_v2",
 
     # 152
     'median': 'deprecated_tensor_median',

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/parallel/ops_info/tracev2_info.h"
+#include "frontend/parallel/ops_info/trace_v2_info.h"
 
 #include <utility>
 #include <algorithm>

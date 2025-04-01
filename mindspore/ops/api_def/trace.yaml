@@ -1,0 +1,21 @@
+trace:
+  - op_yaml: trace_ext_op.yaml
+    py_method: tensor_trace
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor
+  
+  - op_yaml: trace_v2_op.yaml
+    py_method: tensor_trace_v2
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: tensor
+
+  - op_yaml: deprecated/trace_v2_method.yaml
+    py_method: deprecated_tensor_trace_v2
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: tensor

@@ -1,5 +1,5 @@
-#operator tracev2_grad
-tracev2_grad:
+#operator trace_v2_grad
+trace_v2_grad:
     args:
         dout:
             dtype: tensor
@@ -19,5 +19,3 @@ tracev2_grad:
             dtype: tensor
     function:
         disable: True
-    class:
-        name: TraceV2Grad

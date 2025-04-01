@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "kernel/cpu/tracev2_grad_cpu_kernel.h"
+#include "kernel/cpu/trace_v2_grad_cpu_kernel.h"
 #include "ops_utils/op_utils.h"
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "common/common_utils.h"
