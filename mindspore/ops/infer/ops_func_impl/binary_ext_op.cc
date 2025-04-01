@@ -61,7 +61,7 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
   if (!std::any_of(common_valid_types_with_complex_and_bool.begin(), common_valid_types_with_complex_and_bool.end(),
                    [&typePtr](TypePtr accept) { return typePtr == accept; })) {
     MS_EXCEPTION(TypeError) << "For primitive[" << primitive->name()
-                            << "], the input arguments must have error data type, got Tensor[" << TypeIdToString(input)
+                            << "], the input arguments have error data type, got Tensor[" << TypeIdToString(input)
                             << "] and Tensor[" << TypeIdToString(other) << "]";
   }
   return {input};

@@ -95,6 +95,7 @@ mindspore.Tensor
     mindspore.Tensor.abs
     mindspore.Tensor.absolute
     mindspore.Tensor.acos
+    mindspore.Tensor.acos_
     mindspore.Tensor.acosh
     mindspore.Tensor.add_
     mindspore.Tensor.add
@@ -115,6 +116,7 @@ mindspore.Tensor
     mindspore.Tensor.angle
     mindspore.Tensor.approximate_equal
     mindspore.Tensor.arccos
+    mindspore.Tensor.arccos_
     mindspore.Tensor.arccosh
     mindspore.Tensor.arcsin
     mindspore.Tensor.arcsinh
