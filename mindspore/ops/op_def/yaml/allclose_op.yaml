@@ -1,0 +1,29 @@
+#operator allclose
+allclose:
+  args:
+    input:
+      dtype: tensor
+    other:
+      dtype: tensor
+    rtol:
+      dtype: float
+      default: 1e-05
+      type_cast: bool, int
+    atol:
+      dtype: float
+      default: 1e-08
+      type_cast: bool, int
+    equal_nan:
+      dtype: bool
+      default: False
+  returns:
+    output:
+        dtype: tensor
+  function:
+    name: allclose
+  bprop_expander: False
+  dispatch:
+    enable: True
+    Ascend: AllcloseAscend
+    CPU: AllcloseCPU
+    GPU: AllcloseGPU
