@@ -19,7 +19,7 @@ import mindspore as ms
 from mindspore.nn import Cell
 import mindspore.ops as ops
 from mindspore import context, Tensor
-from mindspore.ops import CustomRegOp
+from mindspore.ops import DataType, CustomRegOp
 from mindspore.ops import operations as P
 import mindspore.common.dtype as mstype
 from tests.mark_utils import arg_mark
@@ -45,10 +45,19 @@ def test_custom_argmin(context_mode):
     class CustomNet(Cell):
         def __init__(self):
             super(CustomNet, self).__init__()
+            reg_info = CustomRegOp("aclnnArgMin") \
+                .input(0, "x", "required") \
+                .output(0, "z", "required") \
+                .dtype_format(DataType.F16_Default, DataType.F16_Default) \
+                .attr("dim", "required", "int") \
+                .attr("keep_dim", "required", "bool") \
+                .target("Ascend") \
+                .get_op_info()
+
             self.custom_argmin = ops.Custom("./infer_file/custom_callback.cc:aclnnArgMin",
                                             lambda x, y, z: (x[1], x[2], x[3]), ms.dtype.int64,
                                             func_type="aot", bprop=None,
-                                            reg_info=None)
+                                            reg_info=reg_info)
 
         def construct(self, x, y, z):
             res = self.custom_argmin(x, y, z)

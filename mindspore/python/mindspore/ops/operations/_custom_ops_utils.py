@@ -31,6 +31,8 @@ OP_INFO_KEY_INPUT = "input"
 OP_INFO_KEY_OUTPUT = "output"
 OP_INFO_KEY_LIST = "list"
 OP_INFO_KEY_ATTR = "attr"
+OP_INFO_KEY_DTYPE = "dtype"
+OP_INFO_KEY_FORMAT = "format"
 
 REG_INFO_KEY_INPUTS = "inputs"
 REG_INFO_KEY_OUTPUTS = "outputs"
@@ -39,7 +41,7 @@ REG_INFO_KEY_ATTR = "attr"
 REG_INFO_KEY_NAME = "name"
 REG_INFO_KEY_PARAM_TYPE = "paramType"
 REG_INFO_KEY_VALUE = "value"
-REG_INFO_KEY_type = "type"
+REG_INFO_KEY_TYPE = "type"
 
 CUSTOM_TYPE_TENSOR = "tensor"
 CUSTOM_TYPE_INT = "int"
@@ -314,7 +316,7 @@ typedef struct aclScalarList aclScalarList;
         outputs = reg_info.get(REG_INFO_KEY_OUTPUTS, [])
         attrs = reg_info.get(REG_INFO_KEY_ATTR, [])
 
-        inputs_types = [CUSTOM_TYPE_TENSOR] * len(inputs) + [attr.get(REG_INFO_KEY_type) for attr in attrs]
+        inputs_types = [CUSTOM_TYPE_TENSOR] * len(inputs) + [attr.get(REG_INFO_KEY_TYPE) for attr in attrs]
         outputs_types = [CUSTOM_TYPE_TENSOR] * len(outputs)
 
         inputs_code = []
@@ -485,7 +487,7 @@ class CustomRegInfoGenerator:
                     attrs.append(attr_info)
                 else:
                     raise KeyError(
-                        f"Attr key '{attr_key}' not found in op '{self.op_name}' from JSON file '{self.json_path}'")
+                        f"Attr key '{attr_key}' not found in op '{self.op_name}' from JSON file '{self.target_json_path}'")
 
         reg_info = {
             REG_INFO_KEY_INPUTS: inputs,
@@ -495,15 +497,44 @@ class CustomRegInfoGenerator:
 
         return reg_info
 
+    def get_dtype_format(self, dtype, format):
+        return (dtype, format)
+
     def generate_custom_reg_op(self):
         reg_info = self.generate_reg_info()
         custom_reg_op = CustomRegOp(self.op_name)
+        inputs_types = []
+        inputs_formats = []
+        outputs_types = []
+        outputs_formats = []
         for i, input_data in enumerate(reg_info[REG_INFO_KEY_INPUTS]):
+            inputs_types.append(input_data.get(OP_INFO_KEY_DTYPE, "").split(","))
+            inputs_formats.append(input_data.get(OP_INFO_KEY_FORMAT, "").split(","))
             custom_reg_op.input(i, input_data[REG_INFO_KEY_NAME], input_data[REG_INFO_KEY_PARAM_TYPE])
+
         for i, output_data in enumerate(reg_info[REG_INFO_KEY_OUTPUTS]):
+            outputs_types.append(output_data.get(OP_INFO_KEY_DTYPE, "").split(","))
+            outputs_formats.append(output_data.get(OP_INFO_KEY_FORMAT, "").split(","))
             custom_reg_op.output(i, output_data[REG_INFO_KEY_NAME], output_data[REG_INFO_KEY_PARAM_TYPE])
         for attr_data in reg_info[REG_INFO_KEY_ATTRS]:
             custom_reg_op.attr(attr_data.get(REG_INFO_KEY_NAME, ""), attr_data.get(REG_INFO_KEY_PARAM_TYPE, ""),
-                               attr_data.get(REG_INFO_KEY_type, ""),
+                               attr_data.get(REG_INFO_KEY_TYPE, ""),
                                attr_data.get(REG_INFO_KEY_VALUE, ""))
+
+        for dtype_format_index in range(len(inputs_types[0])):
+            op_dtypes_formats = []
+            for input_index in range(len(inputs_types)):
+                dtype = inputs_types[input_index][dtype_format_index]
+                format = inputs_formats[input_index][
+                    dtype_format_index] if dtype_format_index < len(inputs_formats[input_index]) else "DefaultFormat"
+                dtype_format = self.get_dtype_format(dtype, format)
+                op_dtypes_formats.append(dtype_format)
+            for output_index in range(len(outputs_types)):
+                dtype = outputs_types[output_index][dtype_format_index]
+                format = outputs_formats[output_index][
+                    dtype_format_index] if dtype_format_index < len(outputs_formats[output_index]) else "DefaultFormat"
+                dtype_format = self.get_dtype_format(dtype, format)
+                op_dtypes_formats.append(dtype_format)
+            custom_reg_op.dtype_format(*op_dtypes_formats)
+
         return custom_reg_op.target("Ascend").get_op_info()

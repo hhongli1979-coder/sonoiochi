@@ -1109,7 +1109,7 @@ class Custom(ops.PrimitiveWithInfer):
             return
         if self.reg_info == None:
             func_name, _ = self._split_func()
-            if func_name.startwith("aclnn"):
+            if func_name.startswith("aclnn"):
                 func_name = func_name[len("aclnn"):]
             reg_info_generator = CustomRegInfoGenerator(func_name)
             self.reg_info = reg_info_generator.generate_custom_reg_op()
@@ -1126,7 +1126,7 @@ class Custom(ops.PrimitiveWithInfer):
 
     def _generate_get_workspace_size_func(self):
         """generate custom GetWorkSpaceSize func"""
-        if self.is_ascend_c:
+        if not self.is_ascend_c:
             return
         func_name, _ = self._split_func()
         file_path = os.path.join("./rank_0/", func_name, func_name + "_callback.cc")
@@ -1145,7 +1145,7 @@ class Custom(ops.PrimitiveWithInfer):
 
         inputs = self.reg_info.get("inputs", [])
         outputs = self.reg_info.get("outputs", [])
-        attrs = self.get("attr", [])
+        attrs = self.reg_info.get("attr", [])
 
         inputs_type = ["tensor"] * len(inputs) + [attr.get("type") for attr in attrs]
         outputs_type = ["tensor"] * len(outputs)
