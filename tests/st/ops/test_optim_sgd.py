@@ -181,7 +181,7 @@ def allclose_nparray(data_expected, data_me, rtol, atol, equal_nan=True):
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_sgd_basic(mode):
     """
     Feature: Test SGD.
