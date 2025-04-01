@@ -276,7 +276,7 @@ from mindspore.ops.auto_generate import argmin_ext as argmin
 # 110
 from mindspore.ops.functional_overload import softmax
 # 111
-
+from mindspore.ops.functional_overload import isin
 # 112
 
 # 113
@@ -1878,7 +1878,7 @@ __all__ = [
     # 110
     'softmax',
     # 111
-
+    'isin',
     # 112
 
     # 113

@@ -1,0 +1,21 @@
+#operator inner_unique
+inner_unique:
+    args:
+        input:
+            dtype: tensor
+        sorted:
+            dtype: bool
+        return_inverse:
+            dtype: bool
+    returns:
+        value:
+            dtype: tensor
+        inverse:
+            dtype: tensor
+    class:
+        disable: True
+    function:
+        disable: True
+    dispatch:
+        enable: True
+        Ascend: InnerUniqueAscend

@@ -15,22 +15,24 @@
  */
 
 #include "infer/ops_func_impl/concat.h"
+
 #include <map>
 #include <algorithm>
-
 #include <limits>
 #include <string>
 #include <utility>
 #include <vector>
 #include <memory>
 #include <optional>
-#include "mindspore/ops/op_def/op_name.h"
+
+#include "op_def/op_name.h"
 #include "utils/shape_utils.h"
 #include "utils/log_adapter.h"
+#include "utils/check_convert_utils.h"
+#include "utils/ms_context.h"
 #include "ir/primitive.h"
 #include "abstract/dshape.h"
-#include "utils/check_convert_utils.h"
-#include "mindspore/ops/ops_utils/op_utils.h"
+#include "ops_utils/op_utils.h"
 
 namespace mindspore::ops {
 namespace {
@@ -142,6 +144,24 @@ inline ShapeVector CheckAndCalOutputShapeInTupleCase(const ShapeArray &shapes, s
 
   return output_shape;
 }
+
+TypeId InferConcatOutputType(const std::vector<TypeId> &element_types, const std::string &op_name) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  auto execution_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto is_pynative = (execution_mode == kPynativeMode);
+  auto is_kbk = (execution_mode == kGraphMode && context->GetJitLevel() == "O0");
+  if (is_ascend && (is_pynative || is_kbk)) {
+    auto output_type_id = element_types[0];
+    for (size_t i = 1; i < element_types.size(); ++i) {
+      output_type_id = PromoteType(output_type_id, element_types[i], op_name);
+    }
+    return output_type_id;
+  }
+  CheckAndConvertUtils::CheckTypeIdsSame("tensors", element_types, op_name);
+  return element_types[0];
+}
 }  // namespace
 
 ShapeArray ConcatFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
@@ -169,13 +189,14 @@ ShapeArray ConcatFuncImpl::InferShape(const PrimitivePtr &primitive, const Infer
 
 std::vector<TypeId> ConcatFuncImpl::InferType(const PrimitivePtr &primitive,
                                               const InferInfoPtrList &input_infos) const {
+  const auto &op_name = primitive->name();
   std::vector<TypeId> element_types;
   auto &input = input_infos[kInputIndex0];
   if (input->IsSequence()) {
     if (MS_UNLIKELY(input->IsDynamicSequence())) {
       auto element_type = input->GetDynamicSequenceElement()->GetType();
       CheckAndConvertUtils::CheckTypeIdValid("tensors", element_type, common_valid_type_ids_with_complex_and_bool,
-                                             primitive->name());
+                                             op_name);
       return {element_type};
     } else {
       const auto &elements = input->GetSequenceElements();
@@ -188,8 +209,7 @@ std::vector<TypeId> ConcatFuncImpl::InferType(const PrimitivePtr &primitive,
   }
   MS_CHECK_VALUE(element_types.size() > 0, CheckAndConvertUtils::FormatCheckIntegerMsg(
                                              "elements size", element_types.size(), kGreaterThan, 0, primitive));
-  (void)CheckAndConvertUtils::CheckTypeIdsSame("tensors", element_types, primitive->name());
-  return {element_types[0]};
+  return {InferConcatOutputType(element_types, op_name)};
 }
 
 }  // namespace mindspore::ops
