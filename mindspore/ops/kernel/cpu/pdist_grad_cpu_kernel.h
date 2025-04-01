@@ -21,7 +21,6 @@
 #include <memory>
 #include <map>
 #include <functional>
-#include "mindspore/ops/infer/grad/pdist_grad.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "common/ms_factory.h"
 
