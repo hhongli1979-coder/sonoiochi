@@ -18,3 +18,6 @@ new_empty:
             dtype: tensor
     function:
         disable: True
+    dispatch:
+        enable: True
+        Ascend: NewEmptyAscend

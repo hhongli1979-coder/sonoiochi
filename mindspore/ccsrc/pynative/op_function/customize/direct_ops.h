@@ -22,11 +22,5 @@
 #include "include/common/visible.h"
 
 namespace py = pybind11;
-namespace mindspore::pynative {
-
-PYNATIVE_EXPORT py::object Empty(const py::list &args);
-PYNATIVE_EXPORT py::object EmptyLike(const py::list &args);
-PYNATIVE_EXPORT py::object NewEmpty(const py::list &args);
-PYNATIVE_EXPORT py::object Pyboost_Empty_Base(const PrimitivePtr &prim, const py::list &args);
-}  // namespace mindspore::pynative
-#endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_CUSTOMIZE_DIRECT_OPS_H
+namespace mindspore::pynative {}  // namespace mindspore::pynative
+#endif                            // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_OP_FUNCTION_CUSTOMIZE_DIRECT_OPS_H

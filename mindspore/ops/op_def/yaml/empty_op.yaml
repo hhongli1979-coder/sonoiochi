@@ -16,3 +16,6 @@ empty:
             dtype: tensor
     function:
         disable: True
+    dispatch:
+        enable: True
+        Ascend: EmptyAscend
