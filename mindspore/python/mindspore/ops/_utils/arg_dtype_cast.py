@@ -319,6 +319,28 @@ def tensor_to_number(data, dst_type):
     return tensor_to_scalar_(data)
 
 
+def is_int_tensor_mixed(data_sequence):
+    """Check if the sequence contains both int and tensor."""
+    contain_int = False
+    contain_tensor = False
+    for data in data_sequence:
+        if isinstance(data, Tensor):
+            contain_tensor = True
+        elif isinstance(data, int):
+            contain_int = True
+    return contain_int and contain_tensor
+
+def normalize_int_tensor(data):
+    """Normalize int tensor."""
+    data = ops.cast(data, ms.int64)
+    return TensorToScalar()(data)
+
+def normalize_int_sequence(data, to_tuple=True):
+    """Normalize mixed int sequence."""
+    if to_tuple:
+        return tuple(x if isinstance(x, int) else normalize_int_tensor(x) for x in data)
+    return list(x if isinstance(x, int) else normalize_int_tensor(x) for x in data)
+
 def do_type_cast(data, dst_type):
     """Type conversion."""
     if is_instance_of(data, dst_type):
@@ -329,6 +351,8 @@ def do_type_cast(data, dst_type):
     elif is_tuple(dst_type):
         if isinstance(data, (int, float, bool)):
             return scalar_to_tuple(data)
+        if isinstance(data, tuple) and is_int_tensor_mixed(data):
+            return normalize_int_sequence(data)
         if isinstance(data, list):
             return list_to_tuple(data)
         if isinstance(data, Tensor):
@@ -336,6 +360,8 @@ def do_type_cast(data, dst_type):
     elif is_list(dst_type):
         if isinstance(data, (int, float, bool)):
             return tuple_to_list(scalar_to_tuple(data))
+        if isinstance(data, list) and is_int_tensor_mixed(data):
+            return normalize_int_sequence(data, to_tuple=False)
         if isinstance(data, tuple):
             return tuple_to_list(data)
         if isinstance(data, Tensor):
