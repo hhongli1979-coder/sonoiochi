@@ -114,6 +114,7 @@ AMP_AUTO_BLACK_LIST = [
     P.Cdist,
     P.Renorm,
     gen.MSELossExt,
+    gen.CosineEmbeddingLoss,
 ]
 
 # Indicates which inputs of primitives need to be converted
@@ -433,7 +434,7 @@ def auto_mixed_precision(network, amp_level="O0", dtype=mstype.float16):
     ``BatchNormExt``, ``GroupNorm``, ``KLDivLoss``, ``SmoothL1Loss``, ``MultilabelMarginLoss``, ``SoftMarginLoss``,
     ``TripletMarginLoss``, ``MultiMarginLoss``, ``BCEWithLogitsLoss``, ``Pdist``, ``Cdist``, ``Renorm``,
     ``ReduceProd``, ``Softmax``, ``LogSoftmax``, ``CumProd``, ``CumSum``, ``CumsumExt``, ``ProdExt``, ``SumExt``,
-    ``Norm``, ``MSELossExt``
+    ``Norm``, ``MSELossExt``, ``CosineEmbeddingLoss``
 
     Operators in `promote_list` are:
 
