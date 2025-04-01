@@ -169,6 +169,8 @@ class GeGraphExecutor : public GraphExecutor {
   // <graph_ptr, refreshable_feature_mem_ptr>
   std::map<KernelGraphPtr, void *> graph_refreshable_feature_mem_;
   std::shared_ptr<GeDeviceResManager> ge_res_manager_;
+  mutable bool first_save_ = true;
+  mutable size_t free_mem_for_save_ = 0;
 };
 }  // namespace ascend
 }  // namespace device

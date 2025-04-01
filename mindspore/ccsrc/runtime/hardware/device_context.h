@@ -266,6 +266,10 @@ class BACKEND_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
+  virtual void D2D(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor){
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
+
   // Create a stream with assigning a stream id, the assigned stream id will be written to the parameter '*stream_id'.
   virtual bool CreateStream(size_t *stream_id) const {
     MS_LOG(WARNING) << "Unimplemented interface: 'CreateStream'.";
@@ -299,6 +303,8 @@ class BACKEND_EXPORT DeviceResManager {
   virtual size_t GetCurrentStreamId() const { return kSizeZero; }
 
   virtual void *GetStream() const { return nullptr; };
+
+  virtual size_t GetStorageStreamID() const { return kDefaultStreamIndex; };
 
   virtual size_t GetCommunicationStreamID() const { return kDefaultStreamIndex; };
 

@@ -48,15 +48,15 @@ class GeDeviceResManager {
   void FreeMemory(DeviceAddress *const &address) const;
   void FreeMemory(void *ptr) const;
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const;
-
   size_t GetMaxUsedMemorySize() const;
   bool BindDeviceToCurrentThread(bool force_bind) const;
   void *GetStream() const;
   bool SyncStream(size_t stream_id = 0) const;
   bool SyncStream(void *stream) const;
   void *GetCopyDataStream() const;
+  void *GetStorageDataStream() const;
   bool SyncCopyStream() const;
-
+  std::vector<tensor::TensorPtr> copy_weights;
  private:
   bool initialized_ = false;
   KernelRuntime *runtime_instance_ = nullptr;

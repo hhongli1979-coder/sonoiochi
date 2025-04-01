@@ -76,6 +76,7 @@ class AscendDeviceResManager : public DeviceResManager {
     return runtime_instance_->compute_stream();
   }
   void *GetCopyDataStream() const;
+  void *GetStorageDataStream() const;
 
   // Relevant function to allocate and free device memory of raw ptr.
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
@@ -148,6 +149,10 @@ class AscendDeviceResManager : public DeviceResManager {
   void UceMemRepair(int32_t device_id) override;
   void StopDevice(int32_t device_id) override;
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
+
+  size_t GetStorageStreamID() const override;
+  void D2D(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_tensor) override;
+  std::vector<tensor::TensorPtr> copy_weights;
 
  private:
   KernelRuntime *runtime_instance_ = nullptr;
