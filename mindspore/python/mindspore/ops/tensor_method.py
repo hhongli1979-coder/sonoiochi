@@ -437,6 +437,8 @@ from mindspore.ops.function.math_func import deg2rad, rad2deg
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
+# 881 range
+
 # 883
 from mindspore.ops.function.nn_func import flip
 
@@ -1848,6 +1850,10 @@ def tensor_lerp(input, end, weight):
 def tensor_lerp_scalar(input, end, weight):
     return lerp_scalar(input, end, weight)
 
+
+# 881 range
+def tensor_range_(start, end, step, *, dtype=None):
+    raise NotImplementedError("range is only supported in Ascend.")
 
 # 220 hardshrink
 def tensor_hardshrink(input, lambd=0.5):
