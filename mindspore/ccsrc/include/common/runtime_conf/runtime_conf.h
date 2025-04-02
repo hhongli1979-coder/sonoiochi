@@ -129,6 +129,8 @@ class COMMON_EXPORT RuntimeConf {
     ThreadBindCore::GetInstance().enable_thread_bind_core_with_policy(module_bind_core_policy);
   }
 
+  void EnableConfigBindCore() { ThreadBindCore::GetInstance().set_config_bind_core(true); }
+
  private:
   static std::shared_ptr<RuntimeConf> inst_context_;
 

@@ -37,6 +37,7 @@ void RegRuntimeConf(py::module *m) {
          "Check whether thread_bind_core configured.")
     .def("set_thread_bind_core_configured", &RuntimeConf::SetThreadBindCoreConfigured,
          "Set thread_bind_core configured.")
+    .def("enable_config_bind_core", &RuntimeConf::EnableConfigBindCore, "enable bind core using MS_DEV_RUNTIME_CONF")
     .def("thread_bind_core", &RuntimeConf::BindCore, "Bind thread to specific cpus")
     .def("thread_bind_core_with_policy", &RuntimeConf::BindCoreWithPolicy,
          "Bind thread to specific cpus with policy generated");

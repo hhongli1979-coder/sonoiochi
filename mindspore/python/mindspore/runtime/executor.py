@@ -14,6 +14,7 @@
 # ============================================================================
 
 """Executor manager interfaces."""
+import os
 from mindspore._c_expression import RuntimeConf
 from mindspore.runtime.thread_bind_core import _get_cpu_affinity_policy
 from mindspore._checkparam import args_type_check
@@ -129,6 +130,20 @@ def set_cpu_affinity(enable_affinity, affinity_cpu_list=None):
     if RuntimeConf.get_instance().is_thread_bind_core_configured():
         raise RuntimeError("The 'mindspore.runtime.set_cpu_affinity' cannot be set repeatedly.")
     if enable_affinity:
+        runtime_conf_str = os.environ.get('MS_DEV_RUNTIME_CONF')
+        if runtime_conf_str is not None and ("core_range" in runtime_conf_str or
+                                             "core_reserved_num" in runtime_conf_str):
+            config = {}
+            pairs = [pair.strip() for pair in runtime_conf_str.split(',')]
+            for pair in pairs:
+                if ":" not in pair:
+                    logger.warning("Syntax of 'MS_DEV_RUNTIME_CONF' is not correct. Will not bind core.")
+                    break
+                key, value = map(str.strip, pair.split(':', 1))
+                config[key] = value
+            else:
+                affinity_cpu_list = config.get("core_range", None)
+            RuntimeConf.get_instance().enable_config_bind_core()
         module_bind_core_policy, bind_policy_flag = _get_cpu_affinity_policy(affinity_cpu_list)
         if not module_bind_core_policy:
             logger.warning("set_cpu_affinity is not enabled because the environment does not meet the "
