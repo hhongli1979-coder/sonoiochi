@@ -27,6 +27,32 @@ namespace kernel {
 namespace custom {
 namespace {
 constexpr auto kCustomInputsType = "custom_inputs_type";
+constexpr auto kCustomAttrType = "custom_attr_type";
+}  // namespace
+
+void CustomV2AclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
+                                              const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(DEBUG) << "Start get custom v2 workspace info, op_type: " << op_type_;
+  InitInputOutputType(inputs, outputs);
+  CreateKernelTensorForAttr();
+  std::vector<KernelTensor *> new_inputs;
+  std::copy(inputs.begin(), inputs.end(), std::back_inserter(new_inputs));
+  std::transform(attr_.begin(), attr_.end(), std::back_inserter(new_inputs),
+                 [](const auto item) { return item.get(); });
+  GetWorkspaceForResize(new_inputs, outputs);
+  MS_LOG(DEBUG) << "End get custom v2 workspace info, op_type: " << op_type_;
+}
+bool CustomV2AclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                    const std::vector<KernelTensor *> &workspace,
+                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  MS_LOG(DEBUG) << "Start launch custom v2, op_type: " << op_type_;
+  std::vector<KernelTensor *> new_inputs;
+  std::copy(inputs.begin(), inputs.end(), std::back_inserter(new_inputs));
+  std::transform(attr_.begin(), attr_.end(), std::back_inserter(new_inputs),
+                 [](const auto item) { return item.get(); });
+  RunOp(stream_ptr, workspace, new_inputs, outputs);
+  MS_LOG(DEBUG) << "End launch custom v2, op_type: " << op_type_;
+  return true;
 }
 
 void CustomV2AclnnKernelMod::ConvertTypes(const std::vector<KernelTensor *> &inputs,
@@ -306,35 +332,79 @@ std::pair<aclOpExecutor *, std::function<void()>> CustomV2AclnnKernelMod::GetExe
   return std::make_pair(executor, nullptr);
 }
 
-void CustomV2AclnnKernelMod::InitInputType(const std::vector<KernelTensor *> &inputs,
-                                           const std::vector<KernelTensor *> &outputs) {
+void CustomV2AclnnKernelMod::InitInputOutputType(const std::vector<KernelTensor *> &inputs,
+                                                 const std::vector<KernelTensor *> &outputs) {
+  input_output_types_.clear();
   static const std::map<std::string, CustomSupportType> support_types = {{"tensor", CustomSupportType::kTypeTensor},
                                                                          {"float", CustomSupportType::kTypeFloat},
                                                                          {"int", CustomSupportType::kTypeInt},
                                                                          {"bool", CustomSupportType::kTypeBool},
                                                                          {"string", CustomSupportType::kTypeString}};
-  if (!primitive_->HasAttr(kCustomInputsType)) {
-    MS_LOG(EXCEPTION) << "Please set attribute [inputs_type] for custom " << op_type_;
+  if (!primitive_->HasAttr(kCustomAttrType)) {
+    MS_LOG(EXCEPTION) << "Can not find attribute [attr_type] for custom " << op_type_;
   }
-  auto inputs_type = GetValue<std::string>(primitive_->GetAttr(kCustomInputsType));
-  std::stringstream ss(inputs_type);
-  std::string input_type;
-  input_output_types_.clear();
-  while (std::getline(ss, input_type, ',')) {
-    MS_LOG(DEBUG) << "Input type: " << input_type;
-    auto iter = support_types.find(input_type);
+
+  for (size_t i = 0; i < inputs.size(); ++i) {
+    input_output_types_.emplace_back(CustomSupportType::kTypeTensor);
+  }
+  auto attr_type_value = primitive_->GetAttr(kCustomAttrType);
+  if (!attr_type_value->isa<ValueList>()) {
+    MS_LOG(EXCEPTION) << "For custom op [" << op_type_ << "], attribute [" << kCustomAttrType
+                      << "] type should be ValueList, but get " << attr_type_value->ToString();
+  }
+  auto attr_type_value_list = attr_type_value->cast<ValueListPtr>();
+  for (const auto &item : attr_type_value_list->value()) {
+    auto attr_type = GetValue<std::string>(item);
+    MS_LOG(DEBUG) << "Custom op " << op_type_ << " attr type: " << attr_type;
+    auto iter = support_types.find(attr_type);
     if (iter == support_types.end()) {
-      MS_LOG(EXCEPTION) << "Unsupported custom input type: " << input_type
+      MS_LOG(EXCEPTION) << "Unsupported custom input type: " << attr_type
                         << ", supported list: [tensor, float, int, bool, string]";
     }
-
-    input_output_types_.emplace_back(iter->second);
+    (void)input_output_types_.emplace_back(iter->second);
+    (void)attr_type_.emplace_back(iter->second);
   }
 
   for (size_t i = 0; i < outputs.size(); ++i) {
     input_output_types_.emplace_back(CustomSupportType::kTypeTensor);
   }
 }
+
+void CustomV2AclnnKernelMod::CreateKernelTensorForAttr() {
+  if (!primitive_->HasAttr(kAttrAttrNames)) {
+    return;
+  }
+  auto attr_names_value = primitive_->GetAttr(kAttrAttrNames);
+  if (!attr_names_value->isa<ValueList>()) {
+    MS_LOG(EXCEPTION) << "For custom op [" << op_type_ << "], attribute [" << kAttrAttrNames
+                      << "] type should be ValueList, but get: " << attr_names_value->ToString();
+  }
+  auto attr_names_list = attr_names_value->cast<ValueListPtr>();
+
+  attr_.clear();
+  for (const auto &item : attr_names_list->value()) {
+    auto attr_name = GetValue<std::string>(item);
+    auto attr_attr_name = "attr_" + attr_name;
+    if (!primitive_->HasAttr(attr_attr_name)) {
+      MS_LOG(EXCEPTION) << "Can not find attr [" << attr_attr_name << "] in custom op " << op_type_;
+    }
+    auto attr_value = primitive_->GetAttr(attr_attr_name);
+    MS_EXCEPTION_IF_NULL(attr_value);
+    auto abs = attr_value->ToAbstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    attr_.emplace_back(std::make_shared<KernelTensor>(abs->GetShape(), abs->GetType(), attr_value));
+  }
+}
+
+CustomV2AclnnKernelMod::~CustomV2AclnnKernelMod() {
+  converted_params_.clear();
+  input_output_types_.clear();
+  inputs_int_value_.clear();
+  inputs_float_value_.clear();
+  inputs_bool_value_.clear();
+  attr_.clear();
+}
+
 }  // namespace custom
 }  // namespace kernel
 }  // namespace mindspore

@@ -441,6 +441,7 @@ class Custom(ops.PrimitiveWithInfer):
         self._is_ms_kernel = False
         self.out_shape = out_shape
         self.out_dtype = out_dtype
+        self.is_ascend_c = context.get_context("device_target") == "Ascend" and self.func_type == "aot"
 
         self._check_platform()
         self._check_func()
@@ -456,10 +457,8 @@ class Custom(ops.PrimitiveWithInfer):
             add_pyfunc(func_id, self.func)
             self.add_prim_attr("fn_id", func_id)
 
-        if self.out_shape is None and self.func_type == "aot":
-            self.add_prim_attr("cpp_infer_shape", True)
-        if self.out_dtype is None and self.func_type == "aot":
-            self.add_prim_attr("cpp_infer_type", True)
+        self.set_infer_flag()
+
         self.multi_output = (reg_info is not None and (len(reg_info.get("outputs", [])) > 1))
         self.add_prim_attr("multi_output", self.multi_output)
 
@@ -485,11 +484,22 @@ class Custom(ops.PrimitiveWithInfer):
         self.add_prim_attr("func_type", self.func_type)
         self._update_attr()
 
-        self.enable_pyboost = (context.get_context("device_target") == "Ascend" and self.func_type == "aot")
-        if self.enable_pyboost:
+        if self.is_ascend_c:
+            self.set_attrs_type(reg_info)
             self.custom_pyboost = _CustomExt(self.func, self.out_shape, self.out_dtype, self.bprop)
             for key, value in super().get_attr_dict().items():
                 self.custom_pyboost.add_prim_attr(key, value)
+
+    def set_infer_flag(self):
+        if self.out_shape is None and self.func_type == "aot":
+            self.add_prim_attr("cpp_infer_shape", True)
+        if self.out_dtype is None and self.func_type == "aot":
+            self.add_prim_attr("cpp_infer_type", True)
+
+    def set_attrs_type(self, reg_info):
+        attrs = reg_info.get("attr", [])
+        attr_type = [attr.get("type") for attr in attrs]
+        self.add_prim_attr("custom_attr_type", attr_type)
 
     def __infer__(self, *args):
         if callable(self.out_shape):
@@ -1103,7 +1113,7 @@ class Custom(ops.PrimitiveWithInfer):
         return infer_shape, infer_dtype, infer_value
 
     def __call__(self, *args):
-        if self.enable_pyboost:
+        if self.is_ascend_c:
             res = pyboost_custom_ext(self.custom_pyboost, [args])
             return res if self.multi_output else res[0]
         should_elim, output = self.check_elim(*args)

@@ -38,21 +38,10 @@ using CustomSupportType = mindspore::device::ascend ::CustomSupportType;
 class CustomV2AclnnKernelMod : public AclnnKernelMod {
  public:
   explicit CustomV2AclnnKernelMod(std::string op_type) : AclnnKernelMod(std::move(op_type)) {}
-  ~CustomV2AclnnKernelMod() = default;
-  void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
-                        const std::vector<KernelTensor *> &outputs) override {
-    MS_LOG(DEBUG) << "Start get custom v2 workspace info, op_type: " << op_type_;
-    InitInputType(inputs, outputs);
-    GetWorkspaceForResize(inputs, outputs);
-    MS_LOG(DEBUG) << "End get custom v2 workspace info, op_type: " << op_type_;
-  }
+  ~CustomV2AclnnKernelMod();
+  void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
-              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
-    MS_LOG(DEBUG) << "Start launch custom v2, op_type: " << op_type_;
-    RunOp(stream_ptr, workspace, inputs, outputs);
-    MS_LOG(DEBUG) << "End launch custom v2, op_type: " << op_type_;
-    return true;
-  }
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  private:
   std::vector<void *> converted_params_;
@@ -60,7 +49,10 @@ class CustomV2AclnnKernelMod : public AclnnKernelMod {
   std::vector<int64_t> inputs_int_value_;
   std::vector<float> inputs_float_value_;
   std::vector<char> inputs_bool_value_;
-  void InitInputType(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
+  std::vector<KernelTensorPtr> attr_;
+  std::vector<CustomSupportType> attr_type_;
+  void CreateKernelTensorForAttr();
+  void InitInputOutputType(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   CacheTuple GenCustomExecutorForResize(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs);
   void GetWorkspaceForResize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
