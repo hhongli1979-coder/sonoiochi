@@ -326,6 +326,10 @@ constexpr auto kGetValueByUserDataHandler = "get_value_by_user_data_handler";
 
 constexpr auto kRealElementsSize = "real_elements_size";
 
+// view inplace backprop
+constexpr auto kFlagNeedCheckViewInplaceDout = "need_check_view_inplace_dout";
+constexpr auto kFlagNeedCheckViewInplaceDoutBprop = "need_check_view_inplace_dout_bprop";
+
 // // For expander and pynative grad graph
 // enum class InputType {
 //   // Scala or Constant tensor, no need to grad

@@ -23,6 +23,7 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/inplace_input_replace.h"
 #include "frontend/operator/composite/composite.h"
+#include "frontend/optimizer/irpass/check_invalid_view_inplace_dout.h"
 #include "ir/func_graph_cloner.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
@@ -387,6 +388,12 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
     auto get_real_bprop_out = std::make_shared<prim::GetRealBpropOut>("get_real_bprop_out");
     AnfNodePtr bout = tape->NewCNodeInOrder({NewValueNode(get_real_bprop_out), tape->output()});
     tape->set_output(bout);
+  }
+
+  // In the view + inplace scenario, ensure that the input corresponding to the inplace op that has not been updated in
+  // place must not require gradient.
+  if (is_view_inplace) {
+    mindspore::opt::irpass::MarkInvalidInplaceOpDout(res);
   }
 
   multi_graph_sink(res);
