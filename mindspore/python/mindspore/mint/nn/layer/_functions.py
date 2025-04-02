@@ -206,8 +206,6 @@ def construct_pynative(input, weight, bias, running_mean, running_var, eps, mome
         raise ValueError('World Size Error')
     if not input.is_contiguous():
         input = input.contiguous()
-    if weight is not None:
-        weight = weight.contiguous()
 
     input_shape = shape(input)
     input_numel = ops.numel(input)
@@ -236,13 +234,14 @@ def construct_pynative(input, weight, bias, running_mean, running_var, eps, mome
     # world_size * (2C + 1) -> world_size * C, world_size * C, world_size * 1
     mean_val_all, invstd_val_all, count_val_all = mint.split(
         combined, num_channels, dim=1)
+    count_val_all = count_val_all.view(-1)
     # calculate global mean & invstd
     mean, invstd = mint.batch_norm_gather_stats_with_counts(input, mean_val_all, invstd_val_all, running_mean,
-                                                            running_var, momentum, eps, count_val_all.view(-1))
+                                                            running_var, momentum, eps, count_val_all)
 
     # apply element-wise normalization
     out = mint.batch_norm_elemt(input, weight, bias, mean, invstd, eps)
-    return (out, mean, invstd, count_val_all.view(-1))
+    return (out, mean, invstd, count_val_all)
 
 
 def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum, process_group,
@@ -250,8 +249,6 @@ def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum,
     if self_world_size != world_size:
         raise ValueError('World Size Error')
     input = input.contiguous()
-    if weight is not None:
-        weight = weight.contiguous()
 
     input_shape = shape(input)
     input_numel = ops.numel(input)
@@ -280,6 +277,7 @@ def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum,
     # world_size * (2C + 1) -> world_size * C, world_size * C, world_size * 1
     mean_all, invstd_all, count_all = mint.split(
         combined, num_channels, dim=1)
+    count_all = count_all.view(-1)
     # calculate global mean & invstd
     mean, invstd = mint.batch_norm_gather_stats_with_counts(
         input,
@@ -289,12 +287,12 @@ def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum,
         running_var,
         momentum,
         eps,
-        count_all.view(-1)
+        count_all
     )
 
     # apply element-wise normalization
     out = mint.batch_norm_elemt(input, weight, bias, mean, invstd, eps)
-    return (out, mean, invstd, count_all.view(-1))
+    return (out, mean, invstd, count_all)
 
 
 class SyncBatchNormInner(Cell):
