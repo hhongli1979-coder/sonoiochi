@@ -1126,11 +1126,6 @@ def ones_like(input, *, dtype=None):
         >>> input = mindspore.ops.arange(4)
         >>> mindspore.ops.ones_like(input)
         Tensor(shape=[4], dtype=Int64, value= [1, 1, 1, 1])
-        >>> mindspore.ops.ones_like(x, dtype=mindspore.float32)
-        Tensor(shape=[3, 2], dtype=Float32, value=
-        [[ 1.00000000e+00,  1.00000000e+00],
-         [ 1.00000000e+00,  1.00000000e+00],
-         [ 1.00000000e+00,  1.00000000e+00]])
     """
     output = ones_like_(input)
     _dtype = input.dtype if dtype is None else dtype
@@ -5381,8 +5376,8 @@ def aminmax(input, *, axis=0, keepdims=False):
     Examples:
         >>> import mindspore
         >>> input = mindspore.tensor([[9, 3, 4, 5],
-        >>>                           [5, 2, 7, 4],
-        >>>                           [8, 1, 3, 6]])
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, 6]])
         >>>
         >>> # case 1: By default, compute along axis 0.
         >>> mindspore.ops.aminmax(input)
@@ -5391,8 +5386,8 @@ def aminmax(input, *, axis=0, keepdims=False):
         >>>
         >>> # case 2: Disregard NaN (Not a Number) values present in the input during computation.
         >>> input = mindspore.tensor([[9, 3, 4, 5],
-        >>>                           [5, 2, 7, 4],
-        >>>                           [8, 1, 3, float('nan')]])
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, float('nan')]])
         >>> mindspore.ops.aminmax(input, axis=None)
         (Tensor(shape=[], dtype=Float32, value= 1),
          Tensor(shape=[], dtype=Float32, value= 9))
