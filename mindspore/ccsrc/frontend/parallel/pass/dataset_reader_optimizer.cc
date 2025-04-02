@@ -27,6 +27,7 @@
 #include "frontend/parallel/step_parallel_utils.h"
 #include "utils/hash_set.h"
 #include "utils/tensor_construct_utils.h"
+#include "include/common/utils/utils.h"
 #include "frontend/parallel/pass/overlap_opt_shard_in_pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
@@ -478,22 +479,12 @@ void ControlOptShardCommAndDataBroadcastOrder(const FuncGraphPtr &graph) {
   if (opt_shard_comm_list.empty()) {
     return;
   }
-  if (opt_level == 2) {
-    for (const auto &opt_shard_comm : opt_shard_comm_list) {
-      std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), opt_shard_comm->input(1), broadcast_op};
-      auto depend_node = graph->NewCNode(depend_inputs);
-      depend_node->set_abstract(opt_shard_comm->input(1)->abstract()->Clone());
-      (void)manager->Replace(opt_shard_comm->input(1), depend_node);
-    }
-    return;
+  for (const auto &opt_shard_comm : opt_shard_comm_list) {
+    std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), opt_shard_comm->input(1), broadcast_op};
+    auto depend_node = graph->NewCNode(depend_inputs);
+    depend_node->set_abstract(opt_shard_comm->input(1)->abstract()->Clone());
+    (void)manager->Replace(opt_shard_comm->input(1), depend_node);
   }
-  std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
-  (void)std::copy(opt_shard_comm_list.begin(), opt_shard_comm_list.end(), std::back_inserter(make_tuple_inputs));
-  std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), broadcast_op->input(1),
-                                        graph->NewCNode(make_tuple_inputs)};
-  auto depend_node = graph->NewCNode(depend_inputs);
-  depend_node->set_abstract(broadcast_op->input(1)->abstract()->Clone());
-  (void)manager->Replace(broadcast_op->input(1), depend_node);
 }
 
 static std::vector<CNodePtr> GetPPComms(const AnfNodePtrList &nodes) {
@@ -508,6 +499,9 @@ static std::vector<CNodePtr> GetPPComms(const AnfNodePtrList &nodes) {
     }
     auto cnode = node->cast<CNodePtr>();
     if (!cnode->HasPrimalAttr(PIPELINE_PARAM)) {
+      continue;
+    }
+    if (cnode->HasPrimalAttr(kPrimalAttrForwardNodeName)) {
       continue;
     }
     pp_comms.emplace_back(cnode);
