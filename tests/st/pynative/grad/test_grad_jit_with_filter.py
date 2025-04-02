@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Test grad jit with filter"""
-import pytest
 from mindspore import context
 from mindspore import ops
 from mindspore import jit
@@ -142,7 +141,6 @@ def test_filter_grad_jit_psjit_with_multiple_position_2():
     compile_config.GRAD_JIT_FILTER = ""
 
 
-@pytest.mark.skip(reason="Need check before use filter graph, fix later")
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_filter_grad_jit_psjit_with_different_position():
     """
@@ -293,7 +291,6 @@ def test_filter_grad_jit_pijit_with_multiple_position_2():
     compile_config.GRAD_JIT_FILTER = ""
 
 
-@pytest.mark.skip(reason="Need check before use filter graph, fix later")
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_filter_grad_jit_pijit_with_different_position():
     """
