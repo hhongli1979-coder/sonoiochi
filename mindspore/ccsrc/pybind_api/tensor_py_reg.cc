@@ -1243,6 +1243,15 @@ static PyObject *TensorPython_GetHooks(PyObject *self, PyObject *args, PyObject 
   HANDLE_MS_EXCEPTION_END
 }
 
+static PyObject *TensorPython_Storage(PyObject *self, PyObject *args, PyObject *kwargs) {
+  HANDLE_MS_EXCEPTION
+  PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
+  auto tensorTmp = tensor->value.GetBaseTensor();
+  std::shared_ptr<hal::StoragePy> result = TensorPybind::GetStorage(tensorTmp);
+  return py::cast(result).release().ptr();
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyObject *TensorPython_GetDataPtr(PyObject *self, PyObject *args, PyObject *kwargs) {
   HANDLE_MS_EXCEPTION
   PyObject *tensor_obj;
@@ -1626,6 +1635,8 @@ static PyMethodDef Tensor_methods[] = {
                                 )mydelimiter"},
   {"_has_auto_grad", (PyCFunction)TensorPython_HasAutoGrad, METH_VARARGS | METH_KEYWORDS, "HasAutoGrad."},
   {"hooks", (PyCFunction)TensorPython_GetHooks, METH_VARARGS | METH_KEYWORDS, "get hooks."},
+  {"storage", (PyCFunction)TensorPython_Storage, METH_VARARGS | METH_KEYWORDS, "get storage."},
+  {"untyped_storage", (PyCFunction)TensorPython_Storage, METH_VARARGS | METH_KEYWORDS, "get storage."},
   {"_data_ptr", (PyCFunction)TensorPython_GetDataPtr, METH_VARARGS, "get Data ptr."},
   {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
   {"_load", (PyCFunction)TensorPython_SetLoad, METH_VARARGS, "SetLoad."},
