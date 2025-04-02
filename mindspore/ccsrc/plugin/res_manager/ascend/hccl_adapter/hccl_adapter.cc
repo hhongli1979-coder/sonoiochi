@@ -37,6 +37,60 @@
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "debug/profiler/mstx/mstx_impl.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include <stdio.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+
+typedef enum { DISABLE = 0, ENABLE = 1, DISABLE_AFTER_ENABLE = 2 } TRACE_TYPE;
+static TRACE_TYPE traceState = DISABLE;
+static int fd_mark = 0;
+static int fd_trace = 0;
+static auto start = std::chrono::steady_clock::now();
+static auto end = std::chrono::steady_clock::now();
+static double dur = 0;
+double traceDur_ = 100;
+static void start_trace() {
+  if (traceState != ENABLE) {
+    return;
+  }
+  /* add trace mark */
+  ssize_t bytes_written = write(fd_mark, "start time\n", 11);  // 监测起始点
+  if (bytes_written == -1) {
+    // Handle error
+    MS_LOG(ERROR) << "write start time failed";
+  }
+  MS_LOG(INFO) << "finish write start time";
+}
+static void end_trace() {
+  if (traceState != ENABLE) {
+    return;
+  }
+  ssize_t bytes_written = write(fd_mark, "end time\n", 11);  // 监测结束点
+  if (bytes_written == -1) {
+    // Handle error
+    MS_LOG(ERROR) << "write end time failed";
+  }
+  MS_LOG(INFO) << "finish write end time";
+  end = std::chrono::steady_clock::now();
+  dur = std::chrono::duration<double, std::micro>(end - start).count();
+  if (dur >= traceDur_) {
+    traceState = DISABLE_AFTER_ENABLE;
+    bytes_written = write(fd_mark, "time>set\n", 9);  // 监测结束点
+    if (bytes_written == -1) {
+      // Handle error
+      MS_LOG(ERROR) << "write failed";
+    }
+    bytes_written = write(fd_trace, "0", 2);  // 在满足某个条件（比如超时）则去使能trace，避免被覆盖
+    if (bytes_written == -1) {
+      // Handle error
+      MS_LOG(ERROR) << "write failed";
+    }
+    close(fd_mark);
+    close(fd_trace);
+    MS_LOG(WARNING) << "close trace dur=" << traceDur_;
+  }
+}
 
 static constexpr const auto kHcclPluginFileName = "libhccl_plugin.so";
 
@@ -149,6 +203,36 @@ HcclAdapter &HcclAdapter::GetInstance() {
 }
 
 void HcclAdapter::InitPlugin() {
+  char *tracEnv = getenv("TREACE_ENABLE");
+  if (tracEnv != nullptr) {
+    traceState = ENABLE;
+    MS_LOG(WARNING) << "TREACE_ENABLE  is Set.";
+    fd_mark = open("/sys/kernel/debug/tracing/trace_marker", O_CREAT | O_RDWR, 0666);
+    if (fd_mark == -1) {
+      // Handle error
+      MS_LOG(ERROR) << "open fd_mark failed";
+    }
+    fd_trace = open("/sys/kernel/debug/tracing/tracing_on", O_CREAT | O_RDWR, 0666);
+    if (fd_trace == -1) {
+      // Handle error
+      MS_LOG(ERROR) << "open fd_trace failed";
+    }
+    auto bytes_written = write(fd_trace, "1", 2);  // 程序运行初始阶段
+    if (bytes_written == -1) {
+      // Handle error
+      MS_LOG(ERROR) << "write failed";
+    }
+    char *tracDur = getenv("TREACE_DUR_TIME");
+    if (tracDur == nullptr) {
+      traceDur_ = 1000;
+      MS_LOG(WARNING) << "TREACE_DUR_TIME  not set traceDur=1000ms.";
+    } else {
+      traceDur_ = (double)(atoi(tracDur));
+      MS_LOG(WARNING) << "TREACE_DUR_TIME  set=" << tracDur << " dur=" << traceDur_;
+    }
+    start = std::chrono::steady_clock::now();
+  }
+
   if (plugin_handle_ != nullptr) {
     return;
   }
@@ -204,6 +288,22 @@ void HcclAdapter::InitPlugin() {
 void HcclAdapter::FinalizePlugin() {
   if (plugin_handle_ == nullptr) {
     return;
+  }
+  if (traceState == ENABLE) {
+    traceState = DISABLE_AFTER_ENABLE;
+    auto bytes_written = write(fd_mark, "time>set\n", 9);  // 监测结束点
+    if (bytes_written == -1) {
+      // Handle error
+      MS_LOG(ERROR) << "write failed";
+    }
+    bytes_written = write(fd_trace, "0", 2);  // 在满足某个条件（比如超时）则去使能trace，避免被覆盖
+    if (bytes_written == -1) {
+      // Handle error
+      MS_LOG(ERROR) << "write failed";
+    }
+    close(fd_mark);
+    close(fd_trace);
+    MS_LOG(WARNING) << "close trace dur=" << traceDur_;
   }
   init_hcom_graph_adapter_ = nullptr;
   set_hccl_global_comm_info_ = nullptr;
@@ -390,6 +490,7 @@ bool HcclAdapter::FinalizeHccl() {
 
 HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root,
                                       aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -404,11 +505,13 @@ HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType da
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
 HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -423,11 +526,13 @@ HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t c
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
 HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                    HcclReduceOp op, uint32_t root, const aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -442,11 +547,13 @@ HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t coun
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
 HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                     uint32_t root, HcclComm comm, aclrtStream stream) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -461,11 +568,13 @@ HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t cou
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
 HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                           const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -480,11 +589,13 @@ HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
 HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       const aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -499,11 +610,13 @@ HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t c
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
 HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType dataType, uint32_t destRank,
                                  const aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -518,11 +631,13 @@ HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType da
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
 HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
                                  const aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -537,19 +652,24 @@ HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType da
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
 HcclResult HcclAdapter::HcclBarrier(const aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
-  return launch_hccl_barrier_(hccl_comm, stream);
+  auto ret = launch_hccl_barrier_(hccl_comm, stream);
+  end_trace();
+  return ret;
 }
 
 HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint32_t itemNum, HcclComm comm,
                                             aclrtStream stream) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -565,6 +685,7 @@ HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
@@ -865,6 +986,7 @@ bool HcclAdapter::UseHcclCM() const {
 
 HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params,
                                       HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -885,6 +1007,7 @@ HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::Hccl
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
@@ -919,6 +1042,7 @@ HcclResult HcclAdapter::HcclAllGatherV(void *send_buf, void *recv_buf, hccl::Hcc
 
 HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllParams params,
                                      HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
+  start_trace();
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -937,6 +1061,7 @@ HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclA
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
+  end_trace();
   return ret;
 }
 
