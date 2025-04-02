@@ -30,6 +30,7 @@ def is_auto_dynamic_rank():
     return os.getenv("MS_DEV_AUTO_DYNAMIC_RANK") == "on"
 
 
+
 def is_auto_dynamic():
     """this is used only for test"""
     return is_auto_dynamic_shape() or is_auto_dynamic_rank()
