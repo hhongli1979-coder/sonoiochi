@@ -838,6 +838,18 @@ uintptr_t TensorPybind::DataPtr(const BaseTensorPtr &tensor) {
   return reinterpret_cast<uintptr_t>(data_ptr);
 }
 
+std::shared_ptr<hal::StoragePy> TensorPybind::GetStorage(const BaseTensorPtr &tensor) {
+  runtime::Pipeline::Get().WaitAll();
+  auto device_sync = tensor->device_address();
+  device::DeviceAddressPtr device_address = nullptr;
+  if (device_sync != nullptr) {
+    device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+  }
+  auto storage_base = std::make_shared<hal::StorageBase>(tensor->data_ptr(), device_address);
+  auto storage = std::make_shared<hal::StoragePy>(storage_base);
+  return storage;
+}
+
 TensorPtr TensorPybind::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
   py::gil_scoped_release gil_release;
   MS_LOG(INFO) << "Try move tensor to " << to;
