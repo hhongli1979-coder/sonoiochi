@@ -42,11 +42,11 @@ constexpr char kMainThread[] = "main";
 constexpr char kPynativeThread[] = "pynative";
 constexpr char kRunTimeThread[] = "runtime";
 constexpr char kDataThread[] = "minddata";
-constexpr int kMainCoreIdx = 5;
-constexpr int kRuntimeCoreIdxStart = 0;
-constexpr int kRuntimeCoreIdxEnd = 5;
-constexpr int kPynativeCoreIdxStart = 0;
-constexpr int kPynativeCoreIdxEnd = 4;
+constexpr int kMainCoreIdx = 0;
+constexpr int kRuntimeCoreIdxStart = 1;
+constexpr int kRuntimeCoreIdxEnd = 6;
+constexpr int kPynativeCoreIdxStart = 1;
+constexpr int kPynativeCoreIdxEnd = 5;
 constexpr int kDataCoreIdxStart = 6;
 constexpr int kMinimumCorePerProcess = 7;
 }  // namespace
@@ -92,8 +92,6 @@ void ThreadBindCore::enable_thread_bind_core_with_policy(const BindCorePolicy &b
   is_enable_with_policy = true;
   is_enable_thread_bind_core_ = true;
 }
-
-void ThreadBindCore::set_config_bind_core(bool flag) { is_enable_config_bind_core_ = flag; }
 
 bool ThreadBindCore::parse_thread_bind_core_policy(const kBindCoreModule &module_name, uint32_t device_id) {
   auto it = thread_bind_core_policy_.find(module_name);

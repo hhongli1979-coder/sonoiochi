@@ -1482,7 +1482,7 @@ void MSBackendBase::BindCoreForMainThread() {
     return;
   }
   auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
-  if (!bind_core_manager.is_enable_thread_bind_core_ || bind_core_manager.is_enable_config_bind_core_) {
+  if (!bind_core_manager.is_enable_thread_bind_core_) {
     return;
   }
 

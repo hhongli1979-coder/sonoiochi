@@ -81,8 +81,8 @@ def test_bind_core_manual():
         assert os.path.exists(output)
         with open(output, "r") as f:
             output_log = f.read()
-        manual_policy_str = ("Module bind core policy generated: {0: {'main': [5], 'runtime': "
-                             "[0, 1, 2, 3, 4], 'pynative': [0, 1, 2, 3], 'minddata': [6, 7, 8, 9, 10]}}")
+        manual_policy_str = ("Module bind core policy generated: {0: {'main': [0], 'runtime': "
+                             "[1, 2, 3, 4, 5], 'pynative': [1, 2, 3, 4], 'minddata': [6, 7, 8, 9, 10]}}")
         assert manual_policy_str in output_log
     else:
         print("Skip this ST, as the environment is not suitable for thread bind core.")
