@@ -24,7 +24,7 @@ from model_zoo import LeNet5
 from fake_dataset import FakeDataset
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_cpu_profiler():
     """
     Feature: CPU Profiler
@@ -58,6 +58,7 @@ def test_cpu_profiler():
         device_id = int(os.getenv('DEVICE_ID')) if os.getenv('DEVICE_ID') else 0
         res = profiler.op_analyse(op_name=op_name_list, device_id=device_id)
         for op_name in op_name_list:
+            print(res)
             assert op_name in res
         # Check profiler.log
         profiler_log_paths = glob.glob(f"{tmpdir}/*_ascend_ms/"
