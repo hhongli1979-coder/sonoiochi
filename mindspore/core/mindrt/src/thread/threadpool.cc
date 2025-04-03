@@ -18,6 +18,11 @@
 #include <unistd.h>
 #endif
 #include <sstream>
+#include <iostream>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+#include <algorithm>
 #include "thread/threadpool.h"
 #include "thread/core_affinity.h"
 
@@ -73,7 +78,19 @@ std::string MaskToStr(const cpu_set_t *mask) {
 }
 #endif
 
+std::vector<int> parse_cpu_list(const std::string &cpu_str) {
+  std::vector<int> cpus;
+  std::stringstream ss(cpu_str);
+  std::string item;
+
+  while (std::getline(ss, item, ',')) {
+    cpus.push_back(std::stoi(item));
+  }
+  return cpus;
+}
+
 void Worker::SetAffinity() {
+  MS_LOG(INFO) << "Start to bind core for actor thread.";
 #ifdef _WIN32
   SetWindowsSelfAffinity(core_id_);
 #elif defined(BIND_CORE)
@@ -87,7 +104,29 @@ void Worker::SetAffinity() {
 #if !defined(__APPLE__) && !defined(_MSC_VER)
 
   THREAD_INFO("Worker pthread_setaffinity_np, mask %s", MaskToStr(&mask_));
-  int ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
+  int ret = 1;
+
+  auto env_rank_core_reserved = std::getenv("RANK_CORE_RESERVED");
+  if (env_rank_core_reserved != nullptr) {
+    MS_LOG(WARNING) << "Start to bind core base on RANK_CORE_RESERVED.";
+
+    std::vector<int> cpu_list = parse_cpu_list(std::string(env_rank_core_reserved));
+    if (cpu_list.empty()) {
+      MS_LOG(WARNING) << "Cpu list is empty, bind core is not enabled.";
+      return;
+    }
+    cpu_set_t cpuset;
+    CPU_ZERO(&cpuset);
+
+    for (const auto &cpu_id : cpu_list) {
+      CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
+    }
+    ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
+    MS_LOG(WARNING) << "Successfully bind core to " << cpu_list;
+  } else {
+    ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
+  }
+
   if (ret != THREAD_OK) {
     THREAD_ERROR("bind thread %lu to cpu failed. ERROR %d", pthread_self(), errno);
   }

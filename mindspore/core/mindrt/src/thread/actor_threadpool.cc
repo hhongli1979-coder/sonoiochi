@@ -27,7 +27,7 @@ size_t ActorThreadPool::actor_queue_size_ = kMaxHqueueSize;
 void ActorWorker::CreateThread() { thread_ = std::make_unique<std::thread>(&ActorWorker::RunWithSpin, this); }
 
 void ActorWorker::RunWithSpin() {
-  if (!core_list_.empty()) {
+  if (!core_list_.empty() || std::getenv("RANK_CORE_RESERVED") != nullptr) {
     SetAffinity();
   }
 #if !defined(__APPLE__) && !defined(_MSC_VER)

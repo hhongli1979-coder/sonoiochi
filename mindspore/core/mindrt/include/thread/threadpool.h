@@ -28,6 +28,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <functional>
+#include "include/actor/log.h"
 #include "thread/threadlog.h"
 #include "thread/core_affinity.h"
 #ifndef _WIN32
