@@ -1100,6 +1100,8 @@ void ExecutorPy::InitCompileCacheResource(const ResourcePtr &resource, const std
   ConfigManager::GetInstance().ResetQueue(queue_name_);
 }
 
+// bool GraphExecutorPy::CompileInner -> void GraphExecutorPy::ParallelPostProcess
+// 张量并行：并行后处理流程
 void GraphExecutorPy::ParallelPostProcess(const std::string &phase, bool use_compile_cache) {
   // Slice Python parameter obj
   auto layout_graph = phase + kStepParallelGraph;
@@ -1151,6 +1153,8 @@ void GraphExecutorPy::CleanCompileRes(const ResourcePtr &resource) {
   MS_LOG(INFO) << "Clean compile resource end";
 }
 
+// ??? -> bool GraphExecutorPy::CompileInner
+// 张量并行：图编译流程
 bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs,
                                    const std::string &phase, bool trace_flag) {
   JitCompilingScope jit_compiling_scope;

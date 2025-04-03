@@ -213,6 +213,7 @@ using PointerRefCountPtr = std::shared_ptr<PointerRefCount>;
 namespace kernel {
 enum class NeedAllocateHeteRes : int64_t { NoNeedHeteRes = 0, NeedHostMem = 1, NeedDiskFile = 2 };
 
+// 异构计算：定义HeterogeneousInfo数据结构
 struct HeterogeneousInfo {
   // Address on cpu ddr when the KernelTensor is stored on CPU.
   void *host_ptr_;

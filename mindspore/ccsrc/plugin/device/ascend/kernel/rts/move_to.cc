@@ -180,6 +180,7 @@ bool MoveTo::WaitAioFinish(const KernelTensor *tensor) {
   return true;
 }
 
+// 异构计算：Dvice to Host
 bool MoveTo::D2H(void *host_ptr, const void *device_ptr, void *stream_ptr, size_t size) {
   const auto status =
     CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, size, device_ptr, size, ACL_MEMCPY_DEVICE_TO_HOST, stream_ptr);
@@ -191,6 +192,7 @@ bool MoveTo::D2H(void *host_ptr, const void *device_ptr, void *stream_ptr, size_
   return true;
 }
 
+// 异构计算：Host to Device
 bool MoveTo::H2D(void *device_ptr, const void *host_ptr, void *stream_ptr, size_t size) {
   const auto status =
     CALL_ASCEND_API(aclrtMemcpyAsync, device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream_ptr);
@@ -202,6 +204,7 @@ bool MoveTo::H2D(void *device_ptr, const void *host_ptr, void *stream_ptr, size_
   return true;
 }
 
+// 异构计算：File to Host
 bool MoveTo::F2H(void *host_ptr, const string &file_name, size_t size, const device::SwapManagerPtr &swap_manager,
                  device::AsyncIOToken *token) {
   MS_EXCEPTION_IF_NULL(swap_manager);
@@ -218,6 +221,7 @@ bool MoveTo::F2H(void *host_ptr, const string &file_name, size_t size, const dev
   return true;
 }
 
+// 异构计算：Host to File
 bool MoveTo::H2F(const string &file_name, const void *host_ptr, size_t size, const device::SwapManagerPtr &swap_manager,
                  device::AsyncIOToken *token) {
   MS_EXCEPTION_IF_NULL(swap_manager);
@@ -234,6 +238,7 @@ bool MoveTo::H2F(const string &file_name, const void *host_ptr, size_t size, con
   return true;
 }
 
+// 异构计算：Device to Host
 bool MoveTo::MoveFromDToH(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src device ptr.
   const auto device_ptr = src_tensor->device_ptr();
@@ -250,6 +255,7 @@ bool MoveTo::MoveFromDToH(const KernelTensor *dst_tensor, const KernelTensor *sr
   return D2H(host_ptr, device_ptr, stream_ptr, size);
 }
 
+// 异构计算：Host to Device
 bool MoveTo::MoveFromHToD(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src host ptr.
   const auto &hete_info = src_tensor->heterogeneous_info();
@@ -266,6 +272,7 @@ bool MoveTo::MoveFromHToD(const KernelTensor *dst_tensor, const KernelTensor *sr
   return H2D(device_ptr, host_ptr, stream_ptr, size);
 }
 
+// 异构计算：File to Host
 bool MoveTo::MoveFromFToH(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src file name.
   const auto &src_hete_info = src_tensor->heterogeneous_info();
@@ -286,6 +293,7 @@ bool MoveTo::MoveFromFToH(const KernelTensor *dst_tensor, const KernelTensor *sr
   return F2H(host_ptr, file_name, size, swap_manager, &token);
 }
 
+// 异构计算：Host to File
 bool MoveTo::MoveFromHToF(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src host ptr.
   const auto &src_hete_info = src_tensor->heterogeneous_info();
@@ -310,6 +318,7 @@ bool MoveTo::MoveFromHToF(const KernelTensor *dst_tensor, const KernelTensor *sr
   return true;
 }
 
+// 异构计算：File to Device
 bool MoveTo::MoveFromFToD(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src file name.
   const auto &src_hete_info = src_tensor->heterogeneous_info();
@@ -342,6 +351,7 @@ bool MoveTo::MoveFromFToD(const KernelTensor *dst_tensor, const KernelTensor *sr
   return true;
 }
 
+// 异构计算：Device to File
 bool MoveTo::MoveFromDToF(const KernelTensor *dst_tensor, const KernelTensor *src_tensor, void *stream_ptr) {
   // Get src device ptr.
   const auto device_ptr = src_tensor->device_ptr();

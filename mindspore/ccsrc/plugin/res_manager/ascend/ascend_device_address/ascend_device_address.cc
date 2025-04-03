@@ -950,6 +950,7 @@ void AscendDeviceAddress::ClearDeviceMemory() {
   }
 }
 
+// 异构计算：从device搬到host
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
   MS_EXCEPTION_IF_NULL(dst);
   const auto hete_info = kernel_tensor_ == nullptr ? nullptr : kernel_tensor_->heterogeneous_info();

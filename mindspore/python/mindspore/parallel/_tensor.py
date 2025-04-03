@@ -24,7 +24,8 @@ from mindspore._c_expression import TensorTransform
 
 _tensor_transform = TensorTransform.get_instance()
 
-
+# def _load_tensor -> _get_tensor_strategy
+# 张量并行：依据device_matrix_shape和tensor_map获取Tensor每个维度的切分份数
 def _get_tensor_strategy(dev_mat, tensor_map):
     """
     Get split strategy by device arrangement and tensor map.
@@ -51,7 +52,8 @@ def _get_tensor_strategy(dev_mat, tensor_map):
                 tensor_strategy.append(dev_mat[-dim - 1])
     return tensor_strategy
 
-
+# def _load_tensor -> def _get_tensor_slice_index
+# 张量并行：获取当前设备需要的local_tensor在global_tensor中的分片索引，原始rank_id->原始坐标->新坐标->新分片index
 def _get_tensor_slice_index(device_arrangement, tensor_strategy, tensor_map, rank_index):
     """
     Get the tensor slice index for the local device.
@@ -65,12 +67,16 @@ def _get_tensor_slice_index(device_arrangement, tensor_strategy, tensor_map, ran
     Returns:
         Integer, the index of the local device for tensor slices.
     """
+    # 张量并行：获取当前rank_id在设备矩阵中的坐标
     device_coordinate = _rank_to_coordinate(rank_index, device_arrangement)
+    # 张量并行：获取当前rank_id在新device_matrix中的坐标，因为tensor_map换了设备矩阵的轴顺序
     device_coordinate_new = _convert_to_new_device_coordinate(device_coordinate, tensor_map)
+    # 张量并行：获取当前rank_id在新device_matrix中的rank号
     tensor_slice_index = _coordinate_to_rank(device_coordinate_new, tensor_strategy)
     return tensor_slice_index
 
-
+# def _get_tensor_slice_index -> def _rank_to_coordinate
+# 张量并行：获取当前rank_id在设备矩阵中的坐标
 def _rank_to_coordinate(rank_index, device_arrangement):
     """
     Convert rank index to device coordinate.
@@ -91,6 +97,8 @@ def _rank_to_coordinate(rank_index, device_arrangement):
     return device_coordinate
 
 
+# def _get_tensor_slice_index -> def _coordinate_to_rank
+# 张量并行：获取当前rank_id在新device_matrix中的rank号
 def _coordinate_to_rank(device_coordinate, device_arrangement):
     """
     Convert device coordinate to rank index.
@@ -110,6 +118,8 @@ def _coordinate_to_rank(device_coordinate, device_arrangement):
     return rank_index
 
 
+# def _get_tensor_slice_index -> def _convert_to_new_device_coordinate
+# 张量并行：获取老device_matrix中rank在新device_matrix中的坐标，因为tensor_map换了设备矩阵的轴顺序
 def _convert_to_new_device_coordinate(device_coordinate, tensor_map):
     """
     Convert device_coordinate according to the tensor map.
@@ -130,7 +140,8 @@ def _convert_to_new_device_coordinate(device_coordinate, tensor_map):
             device_coordinate_new.insert(0, 0)
     return device_coordinate_new
 
-
+# def _chunk_tensor_by_strategy -> def _chunk_tensor
+# 张量并行：切分np_tensor
 def _chunk_tensor(np_tensor, strategy, depth):
     """
     Recursive function to chunk tensor.
@@ -159,7 +170,8 @@ def _chunk_tensor(np_tensor, strategy, depth):
 
     return output
 
-
+# def _load_tensor -> def _chunk_tensor_by_strategy
+# 张量并行：切分np_tensor校验
 def _chunk_tensor_by_strategy(np_tensor, strategy):
     """
     Split the input by strategy.
@@ -205,6 +217,8 @@ def _get_slice_index(dev_mat, tensor_map, opt_shard_group):
     return tensor_slice_index
 
 
+# def _load_tensor_by_layout -> def _load_tensor
+# 张量并行：获取分片np_tensor
 def _load_tensor(tensor, dev_mat, tensor_map, full_shape=None, rank_id=-1):
     """
     Get the tensor slice of the local device by the device matrix and the tensor map
@@ -229,15 +243,18 @@ def _load_tensor(tensor, dev_mat, tensor_map, full_shape=None, rank_id=-1):
     else:
         rank = rank_id
     tensor_strategy = _get_tensor_strategy(dev_mat, tensor_map)
+    # 张量并行：获取当前设备需要的local_tensor在global_tensor中的分片索引，原始rank_id->原始坐标->新坐标->新分片index
     tensor_slice_index = _get_tensor_slice_index(dev_mat, tensor_strategy, tensor_map, rank)
     np_tensor = tensor.asnumpy()
     if full_shape:
         np_tensor = np_tensor.reshape(full_shape)
+    # 张量并行：切分np_tensor
     np_tensor_list = _chunk_tensor_by_strategy(np_tensor, tensor_strategy)
     np_tensor_slice = np_tensor_list[int(tensor_slice_index)]
     return np_tensor_slice
 
-
+# def _slice_parameter -> def _load_tensor_by_layout
+# 张量并行：从完整Tensor中依据layout和rank_id取对应的分片local_tensor
 def _load_tensor_by_layout(tensor, layout, rank_id):
     """
     Load tensor by layout.
@@ -267,6 +284,7 @@ def _load_tensor_by_layout(tensor, layout, rank_id):
     full_shape = layout[6]
     if uniform_split == 0:
         raise RuntimeError("The load tensor only support uniform split now")
+    # 张量并行：获取local_tensor
     tensor_slice = _load_tensor(tensor, dev_mat, tensor_map, full_shape, rank_id)
     if tensor_slice.shape != slice_shape and not group:
         tensor_slice = tensor_slice.reshape(slice_shape)
