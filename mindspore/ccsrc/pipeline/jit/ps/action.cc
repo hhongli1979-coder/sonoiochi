@@ -1190,21 +1190,13 @@ abstract::AbstractBasePtrList GetArgsAbs(const ResourcePtr &resource) {
   return args_abs;
 }
 
-void AddHookNodeForArgs(const ResourcePtr &resource, const FuncGraphPtr &new_fg) {
-  AnfNodePtr j_node = nullptr;
-  for (const auto &node : resource->manager()->all_nodes()) {
-    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
-      j_node = node;
-      break;
-    }
-  }
-
-  if (j_node == nullptr) {
-    MS_LOG(DEBUG) << "No J node is found, so no hook will be added.";
-    return;
-  }
-
+bool AddHookNodeForArg(const ResourcePtr &resource const AnfNodePtr &jnode) {
+  bool hook_setted = false;
   auto forward_graph = GetValueNode<FuncGraphPtr>(j_node->cast<CNodePtr>()->input(1));
+  if (forward_graph == nullptr) {
+    return hook_setted;
+  }
+
   for (const auto &param : forward_graph->parameters()) {
     auto abs = param->abstract();
     if (abs == nullptr) {
@@ -1238,6 +1230,35 @@ void AddHookNodeForArgs(const ResourcePtr &resource, const FuncGraphPtr &new_fg)
       new_node->set_abstract(param->abstract());
       resource->manager()->Replace(param, new_node);
     }
+    hook_setted = true;
+  }
+
+  return hook_setted;
+}
+
+void AddHookNodeForArgs(const ResourcePtr &resource) {
+  AnfNodePtrList j_nodes;
+  for (const auto &node : resource->manager()->all_nodes()) {
+    if (IsPrimitiveCNode(node, prim::kPrimJ)) {
+      j_nodes.push_back(node)
+    }
+  }
+
+  if (j_nodes.empty()) {
+    MS_LOG(DEBUG) << "No J node is found, so no hook will be added.";
+    return;
+  }
+
+  AnfNodePtrList hook_setted_jnodes;
+  for (const auto &jnode : j_nodes) {
+    auto hook_setted = AddHookNodeForArg(resource, jnode);
+    if (hook_setted) {
+      hook_setted_jnodes.push_back(jnode);
+    }
+  }
+
+  if (!hook_setted_jnodes.empty() || hook_setted_jnodes.size() != j_nodes.size()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Higher-order differentiation does not support tensor `register_hook`."
   }
 }
 }  // namespace
@@ -1292,7 +1313,7 @@ bool TypeInferenceAction(const ResourcePtr &resource) {
   UpdateFuncGraphParameter(new_fg, resource->arguments());
   SetMindIRLoadFlag(resource);
 
-  AddHookNodeForArgs(resource, new_fg);
+  AddHookNodeForArgs(resource);
 
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
