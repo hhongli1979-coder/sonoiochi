@@ -1122,11 +1122,13 @@ def ones_like(input, *, dtype=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore
-        >>> input = mindspore.ops.arange(4)
-        >>> mindspore.ops.ones_like(input)
+        >>> from mindspore import ops
+        >>> from mindspore import dtype as mstype
+        >>> x = ops.arange(4)
+        >>> ops.ones_like(x)
         Tensor(shape=[4], dtype=Int64, value= [1, 1, 1, 1])
-        >>> mindspore.ops.ones_like(x, dtype=mindspore.float32)
+        >>> x = ops.zeros((3, 2), dtype=mstype.int32)
+        >>> ops.ones_like(x, dtype=mstype.float32)
         Tensor(shape=[3, 2], dtype=Float32, value=
         [[ 1.00000000e+00,  1.00000000e+00],
          [ 1.00000000e+00,  1.00000000e+00],
