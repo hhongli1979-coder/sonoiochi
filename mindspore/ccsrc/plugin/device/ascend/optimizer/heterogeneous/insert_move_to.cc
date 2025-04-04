@@ -192,13 +192,7 @@ bool InsertMoveTo::HandleParameter() {
       }
       pre_user_idx = user.execution_order_;
       if (user.side_effect_) {
-        const auto &kernel_info = dynamic_cast<device::KernelInfo *>(user.user_node_->kernel_info());
-        MS_EXCEPTION_IF_NULL(kernel_info);
-        const auto &ref_map = kernel_info->out_in_ref_map();
-        if (std::any_of(ref_map.cbegin(), ref_map.cend(),
-                        [&user](const auto &ref_out_in) { return ref_out_in.second == user.input_index_; })) {
-          last_size_effect_user = user;
-        }
+        last_size_effect_user = user;
       }
       changed = true;
     }
