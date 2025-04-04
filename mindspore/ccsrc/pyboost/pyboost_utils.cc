@@ -258,6 +258,21 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with " << storage_info->ToString();
 }
 
+void PyBoostUtils::CreateOutputTensorForView(const DeviceContext *device_context, const tensor::BaseTensorPtr &input,
+                                             const TensorStorageInfoPtr &storage_info,
+                                             std::vector<tensor::BaseTensorPtr> *outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyBoostCreateOutputTensor, "CreateOutputTensorForView",
+                                     false);
+  auto output_tensor = std::make_shared<tensor::Tensor>(input->data_type(), storage_info->shape, input->data_ptr());
+  output_tensor->set_need_pipeline_sync(true);
+  output_tensor->set_contiguous_callback(
+    [](const DeviceSyncPtr &device_address) -> DeviceSyncPtr { return ContiguousByDeviceAddress(device_address); });
+  output_tensor->set_storage_info(storage_info);
+  (void)outputs->emplace_back(output_tensor);
+  MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with " << storage_info->ToString();
+}
+
 AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs) {
   MS_EXCEPTION_IF_NULL(prim);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferByOpDef,

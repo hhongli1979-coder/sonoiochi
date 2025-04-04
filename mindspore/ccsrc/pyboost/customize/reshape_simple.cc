@@ -54,19 +54,21 @@ tensor::BaseTensorPtr ReshapeSimpleCustomize(const DeviceContext *device_context
   if (!storage_info_list.empty()) {
     // Create device address for input tensors
     tensor::BaseTensorPtrList outputs;
-    auto addr = input_tensor->device_address();
-    if (addr != nullptr) {
-      PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
-    } else {
-      PyBoostUtils::PrepareOpInputs(device_context, stream_id, input_tensor);
-      PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
-      // Async
-      PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([device_context, input_tensor]() {
-        MS_LOG(DEBUG) << "View device task View start";
-        PyBoostUtils::MallocOpInputsForView(device_context, input_tensor);
-        MS_LOG(DEBUG) << "View device task View end";
-      }));
-    }
+    PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list[0], &outputs);
+
+    // auto addr = input_tensor->device_address();
+    // if (addr != nullptr) {
+    //   PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
+    // } else {
+    //   PyBoostUtils::PrepareOpInputs(device_context, stream_id, input_tensor);
+    //   PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
+    //   // Async
+    //   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([device_context, input_tensor]() {
+    //     MS_LOG(DEBUG) << "View device task View start";
+    //     PyBoostUtils::MallocOpInputsForView(device_context, input_tensor);
+    //     MS_LOG(DEBUG) << "View device task View end";
+    //   }));
+    // }
     MS_LOG(DEBUG) << "View View Call end";
     return outputs[0];
   } else {
