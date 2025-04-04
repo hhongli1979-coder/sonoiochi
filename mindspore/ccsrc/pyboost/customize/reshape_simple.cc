@@ -50,27 +50,22 @@ tensor::BaseTensorPtr ReshapeSimpleCustomize(const DeviceContext *device_context
   }
   // Contiguous
   MS_LOG(DEBUG) << "View View Call start";
-  auto storage_info_list = ops::ViewCalcImplWithoutStorageInfo(input_tensor, shape);
-  if (!storage_info_list.empty()) {
+  auto storage_info = ops::ViewCalcImplWithoutStorageInfo(input_tensor, shape);
+  if (storage_info) {
     // Create device address for input tensors
-    tensor::BaseTensorPtrList outputs;
-    PyBoostUtils::CreateOutputTensorForView(input_tensor, storage_info_list[0], &outputs);
-
-    // auto addr = input_tensor->device_address();
-    // if (addr != nullptr) {
-    //   PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
-    // } else {
-    //   PyBoostUtils::PrepareOpInputs(device_context, stream_id, input_tensor);
-    //   PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info_list, &outputs);
-    //   // Async
-    //   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([device_context, input_tensor]() {
-    //     MS_LOG(DEBUG) << "View device task View start";
-    //     PyBoostUtils::MallocOpInputsForView(device_context, input_tensor);
-    //     MS_LOG(DEBUG) << "View device task View end";
-    //   }));
-    // }
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                       runtime::ProfilerEvent::kPyBoostCreateOutputTensor, "CreateOutputTensorForView",
+                                       false);
+    tensor::BaseTensorPtr output_tensor =
+      std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape, input_tensor->data_ptr());
+    output_tensor->set_need_pipeline_sync(true);
+    output_tensor->set_contiguous_callback([](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
+      return PyBoostUtils::ContiguousByDeviceAddress(device_address);
+    });
+    output_tensor->set_storage_info(std::move(storage_info));
+    MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with storage_info.";
     MS_LOG(DEBUG) << "View View Call end";
-    return outputs[0];
+    return output_tensor;
   } else {
     MS_LOG_EXCEPTION << "View unsupported: Reshape_Simple or input ERROR";
   }
