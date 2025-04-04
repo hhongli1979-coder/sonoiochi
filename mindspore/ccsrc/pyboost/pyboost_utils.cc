@@ -258,7 +258,7 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with " << storage_info->ToString();
 }
 
-void PyBoostUtils::CreateOutputTensorForView(const DeviceContext *device_context, const tensor::BaseTensorPtr &input,
+void PyBoostUtils::CreateOutputTensorForView(const tensor::BaseTensorPtr &input,
                                              const TensorStorageInfoPtr &storage_info,
                                              std::vector<tensor::BaseTensorPtr> *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
