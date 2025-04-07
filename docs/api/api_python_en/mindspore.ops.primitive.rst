@@ -705,6 +705,7 @@ Customizing Operator
     mindspore.ops.Custom
     mindspore.ops.custom_info_register
     mindspore.ops.kernel
+    mindspore.ops.CustomOpBuilder
 
 Spectral Operator
 -----------------
