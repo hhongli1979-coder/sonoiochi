@@ -1354,71 +1354,6 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
   }
 }
 
-std::string CalcMean(std::vector<KernelTensor *> kernel_tensors) {
-  std::stringstream ss;
-  double sum = 0.0;
-  size_t count = 0;
-  double norm = 0.0;
-  uint8_t min = 255;
-  uint8_t max = 0.0;
-  for (auto kernel_tensor : kernel_tensors) {
-    if (kernel_tensor == nullptr) {
-      MS_LOG(WARNING) << "kernel tensor is nullptr";
-      continue;
-    }
-    if (kernel_tensor->device_ptr() == nullptr) {
-      MS_LOG(WARNING) << "kernel tensor device_ptr is nullptr";
-      continue;
-    }
-    void *data_ptr = const_cast<void *>(kernel_tensor->GetValuePtr());
-    if (data_ptr == nullptr) {
-      MS_LOG(WARNING) << "kernel tensor data_ptr is nullptr";
-      continue;
-    }
-    uint8_t *ptr = reinterpret_cast<uint8_t *>(data_ptr);
-    size_t data_size = kernel_tensor->size();
-    count += data_size;
-    for (size_t i = 0; i < data_size; i++) {
-      sum += *ptr;
-      ptr++;
-      norm += (*ptr) * (*ptr);
-      min = std::min(min, *ptr);
-      max = std::max(max, *ptr);
-    }
-  }
-  double mean = 0.0;
-  if (count != 0) {
-    mean = sum / count;
-  }
-  double co_diff = 0.0;
-  if (count != 0) {
-    for (auto kernel_tensor : kernel_tensors) {
-      if (kernel_tensor == nullptr) {
-        MS_LOG(WARNING) << "kernel tensor is nullptr";
-        continue;
-      }
-      if (kernel_tensor->device_ptr() == nullptr) {
-        MS_LOG(WARNING) << "kernel tensor device_ptr is nullptr";
-        continue;
-      }
-      void *data_ptr = const_cast<void *>(kernel_tensor->GetValuePtr());
-      if (data_ptr == nullptr) {
-        MS_LOG(WARNING) << "kernel tensor data_ptr is nullptr";
-        continue;
-      }
-      uint8_t *ptr = reinterpret_cast<uint8_t *>(data_ptr);
-      size_t data_size = kernel_tensor->size();
-      for (size_t i = 0; i < data_size; i++) {
-        co_diff += (*ptr - mean)*(*ptr - mean);
-      }
-    }
-  }
-
-  ss << " mean : " << mean << " norm : " << std::sqrt(norm) << " co_diff : " << co_diff << " min : " << (int)min
-     << " max : " << (int)max;
-  return ss.str();
-}
-
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, const bool skip_launch) {
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
   static bool is_enable_mem_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
@@ -1471,13 +1406,6 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
     }
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
-    static bool enable_dump = common::GetEnv("MS_ENABLE_DUMP") == "1";
-    if (enable_dump) {
-      device_contexts_[0]->device_res_manager_->SyncAllStreams();
-      MS_LOG(WARNING) << "Dump kernel : " << kernel_->fullname_with_scope() << " input- "
-                      << CalcMean(input_kernel_tensors_) << " output- " << CalcMean(output_kernel_tensors_)
-                      << " workspace- " << CalcMean(workspace_kernel_tensors_);
-    }
   }
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
   DispatchDebugActor(context);
