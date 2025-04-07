@@ -1203,7 +1203,9 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
   if (is_auto_parallel) {
+    MS_LOG(WARNING) << ">>>START ParallelPostProcess";
     ParallelPostProcess(phase, CompileCacheContext::GetInstance().UseCompileCache());
+    MS_LOG(WARNING) << ">>END ParallelPostProcess";
   }
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
@@ -1294,7 +1296,9 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   SaveCompiledGraph(phase_);
   PROF_START(ParallelPostProcess);
   if (is_parallel_mode) {
+    MS_LOG(WARNING) << "--START ParallelPostProcess";
     ParallelPostProcess(phase_, CompileCacheContext::GetInstance().UseCompileCache());
+    MS_LOG(WARNING) << "--END ParallelPostProcess";
   }
   PROF_END(ParallelPostProcess);
 #ifdef ENABLE_DUMP_IR
