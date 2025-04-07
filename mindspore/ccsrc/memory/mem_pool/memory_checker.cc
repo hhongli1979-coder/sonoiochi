@@ -79,6 +79,8 @@ void MemoryChecker::Init() {
         auto checker_infos = std::move(checker_infos_);
         for (auto &checker_info : checker_infos) {
           checker_info->Dump(dump_file);
+        }
+        for (auto &checker_info : checker_infos) {
           delete checker_info;
         }
       }
