@@ -29,6 +29,7 @@ class Mstx:
     """
 
     NPU_PROFILER = c_expression.Profiler.get_instance(DeviceTarget.NPU.value)
+    TX_ENABLE = False
 
     @staticmethod
     def mark(message: str, stream: mindspore.runtime.Stream = None) -> None:
@@ -88,6 +89,8 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
+        if not Mstx.TX_ENABLE:
+            return
         if context.get_context('device_target') != DeviceTarget.NPU.value:
             return
         if not Mstx.NPU_PROFILER:
@@ -167,6 +170,8 @@ class Mstx:
             ...             train(net)
             ...             profiler.step()
         """
+        if not Mstx.TX_ENABLE:
+            return 0
         if context.get_context('device_target') != DeviceTarget.NPU.value:
             return 0
         if not Mstx.NPU_PROFILER:
@@ -202,6 +207,8 @@ class Mstx:
             >>> # model.train(1, data)
             >>> # mstx.range_end(range_id)
         """
+        if range_id == 0 or not Mstx.TX_ENABLE:
+            return
         if context.get_context('device_target') != DeviceTarget.NPU.value:
             return
         if not Mstx.NPU_PROFILER:
