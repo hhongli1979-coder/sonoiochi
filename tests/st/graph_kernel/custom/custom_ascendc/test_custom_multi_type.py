@@ -43,25 +43,26 @@ def test_custom_argmin(context_mode):
     """
 
     class CustomNet(Cell):
-        def __init__(self):
+        def __init__(self, dim, keep_dim):
             super(CustomNet, self).__init__()
             aclnn_reg_info = CustomRegOp("aclnnArgMin") \
                 .input(0, "x", "required") \
-                .input(1, "y", "required") \
-                .input(2, "w", "required") \
+                .attr("dim", "required", "int") \
+                .attr("keep_dim", "required", "bool") \
                 .output(0, "z", "required") \
-                .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
+                .dtype_format(DataType.F16_Default, DataType.F16_Default) \
                 .target("Ascend") \
                 .get_op_info()
 
             self.custom_argmin = ops.Custom("./infer_file/custom_callback.cc:aclnnArgMin",
-                                            lambda x, y, z: (x[1], x[2], x[3]), ms.dtype.int64,
+                                            lambda x: (x[1], x[2], x[3]), ms.dtype.int64,
                                             func_type="aot", bprop=None,
                                             reg_info=aclnn_reg_info)
-            self.custom_argmin.add_prim_attr("custom_inputs_type", "tensor,int,bool")
+            self.custom_argmin.add_prim_attr("attr_dim", dim)
+            self.custom_argmin.add_prim_attr("attr_keep_dim", keep_dim)
 
-        def construct(self, x, y, z):
-            res = self.custom_argmin(x, y, z)
+        def construct(self, x):
+            res = self.custom_argmin(x)
             return res
 
     context.set_context(mode=context_mode, save_graphs=False, save_graphs_path="./graphs",
@@ -70,8 +71,8 @@ def test_custom_argmin(context_mode):
     dim = 0
     keep_dim = False
 
-    net = CustomNet()
-    output = net(ms.Tensor(x), dim, keep_dim)
+    net = CustomNet(dim, keep_dim)
+    output = net(ms.Tensor(x))
     expect = generate_expect_forward_output(x, dim, keep_dim)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
@@ -98,7 +99,8 @@ def test_custom_mul_aclnn(context_mode):
 
             self.custom_mul = ops.Custom(func, out_shape, lambda x, _: x, func_type="aot", bprop=bprop,
                                          reg_info=aclnn_ref_info)
-            self.custom_mul.add_prim_attr("custom_inputs_type", "tensor,tensor")
+            # just for test case of custom v2
+            self.custom_mul.add_prim_attr("attr_names", [])
             self.add = P.Add()
             self.sub = P.Sub()
 
@@ -133,6 +135,7 @@ def test_custom_topk():
             super(MoeSoftMaxTopkNet, self).__init__()
             reg_info = CustomRegOp("MoeSoftMaxTopk") \
                 .input(0, "x", "required") \
+                .attr("k", "required", "int") \
                 .output(0, "y", "required") \
                 .output(1, "indices", "required") \
                 .dtype_format(DataType.F32_Default, DataType.F32_Default, DataType.I32_Default) \
@@ -143,11 +146,10 @@ def test_custom_topk():
             self.moe_softmax_topk_custom = ops.Custom(func=func, out_shape=out_shape,
                                                       out_dtype=[mstype.float32, mstype.int32], func_type="aot",
                                                       bprop=None, reg_info=reg_info)
-            self.moe_softmax_topk_custom.add_prim_attr("custom_inputs_type", "tensor,int")
             self.moe_softmax_topk_custom.add_prim_attr("attr_k", self.k)
 
         def construct(self, x):
-            res = self.moe_softmax_topk_custom(x, self.k)
+            res = self.moe_softmax_topk_custom(x)
             return res
 
     ms.set_context(mode=ms.GRAPH_MODE, save_graphs=False, save_graphs_path="./graph",
@@ -155,7 +157,6 @@ def test_custom_topk():
     ms.set_context(jit_config={"jit_level": "O1"})
 
     input_x = ms.Tensor(np.ones([1024, 16]), ms.float32)
-    # 通过lambda实现infer shape函数
     net = MoeSoftMaxTopkNet("./infer_file/custom_topk.cc:MoeSoftMaxTopk", None)
     output = net(input_x)
     print(output)

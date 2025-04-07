@@ -105,7 +105,7 @@ std::shared_ptr<AclnnKernelMod> GetCustomAclnnKernelMod(const AnfNodePtr &anf_no
   auto op_type = GetValue<std::string>(primitive->GetAttr(kRegOpName));
   op_type = AddPrefixForCustomNode(op_type, primitive->GetAttr(kCustomAclop) != nullptr);
 
-  if (primitive->HasAttr("custom_inputs_type")) {
+  if (primitive->HasAttr(kAttrAttrNames)) {
     return std::make_shared<custom::CustomV2AclnnKernelMod>(op_type);
   }
 

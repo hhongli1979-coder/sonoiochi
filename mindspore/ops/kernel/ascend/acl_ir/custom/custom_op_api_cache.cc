@@ -53,7 +53,7 @@ uint64_t CustomAclnnHash(const std::string &op_type, const std::vector<KernelTen
   g_hash_offset = 0;
   GatherHash(op_type);
   if ((inputs.size() + outputs.size()) != input_output_types.size()) {
-    MS_LOG(EXCEPTION) << "'input_output_types' size" << input_output_types.size()
+    MS_LOG(EXCEPTION) << "'input_output_types' size " << input_output_types.size()
                       << " is not equal to the sum of the sizes of the input " << inputs.size() << " and output "
                       << outputs.size();
   }
