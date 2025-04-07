@@ -19,6 +19,7 @@
 #include <vector>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/core/mindrt/include/thread/threadpool.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
@@ -1365,15 +1366,24 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
                << ", execution time: " << execution_time
                << " ms in multi thread or not: " << actor_set->is_multi_thread_execution_ << ".";
 
+  MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
+  auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
+  MS_EXCEPTION_IF_NULL(thread_pool);
+  static bool bind_core_flag = false;
+  static bool rank_core_reserved_empty = common::GetEnv("RANK_CORE_RESERVED").empty();
+  static size_t bind_core_on_step_idx =
+    common::GetEnv("BIND_CORE_ON_STEP_IDX").empty() ? 100 : std::stoul(common::GetEnv("BIND_CORE_ON_STEP_IDX"));
+  if (!rank_core_reserved_empty && bind_core_flag == false && actor_set->execution_count_ == bind_core_on_step_idx) {
+    thread_pool->ThreadPoolSetAffinity();
+    bind_core_flag = true;
+  }
+
   if (!CheckSingleThreadRunningCondition(actor_set, strategy)) {
     return;
   }
 
   // When the constraint condition of single thread execution is met,
   // if the actor threads num are less than or equal to 1, it will be run in sync mode.
-  MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
-  auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
-  MS_EXCEPTION_IF_NULL(thread_pool);
   if (thread_pool->GetActorThreadNum() <= 1) {
     actor_set->is_multi_thread_execution_ = false;
     return;

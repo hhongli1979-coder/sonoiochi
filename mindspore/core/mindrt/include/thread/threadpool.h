@@ -190,6 +190,7 @@ class MS_CORE_API ThreadPool {
   void SetMinSpinCount(int spin_count);
   void ActiveWorkers();
   void SetWorkerIdMap();
+  void ThreadPoolSetAffinity();
   // init task queues
   int TaskQueuesInit(size_t thread_num);
   void ChildAfterFork();

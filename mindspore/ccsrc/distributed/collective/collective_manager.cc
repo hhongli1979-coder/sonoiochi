@@ -647,20 +647,9 @@ std::map<int, std::string> parseRangeString(const std::string &s) {
     int key = std::stoi(pair.substr(0, colon_pos));
     std::string range_str = pair.substr(colon_pos + 1);
 
-    size_t dash_pos = range_str.find('-');
-    if (dash_pos == std::string::npos) continue;
+    std::replace(range_str.begin(), range_str.end(), '-', ',');
 
-    int start = std::stoi(range_str.substr(0, dash_pos));
-    int end = std::stoi(range_str.substr(dash_pos + 1));
-
-    std::stringstream cpu_list;
-    for (int i = start; i <= end; ++i) {
-      cpu_list << i;
-      if (i != end) {
-        cpu_list << ",";
-      }
-    }
-    result[key] = cpu_list.str();
+    result[key] = range_str;
   }
   return result;
 }

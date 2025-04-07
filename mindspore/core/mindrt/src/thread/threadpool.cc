@@ -17,12 +17,12 @@
 #include <sched.h>
 #include <unistd.h>
 #endif
-#include <sstream>
 #include <iostream>
+#include <vector>
 #include <cstdlib>
 #include <cstring>
-#include <vector>
 #include <algorithm>
+#include <sstream>
 #include "thread/threadpool.h"
 #include "thread/core_affinity.h"
 
@@ -78,19 +78,7 @@ std::string MaskToStr(const cpu_set_t *mask) {
 }
 #endif
 
-std::vector<int> parse_cpu_list(const std::string &cpu_str) {
-  std::vector<int> cpus;
-  std::stringstream ss(cpu_str);
-  std::string item;
-
-  while (std::getline(ss, item, ',')) {
-    cpus.push_back(std::stoi(item));
-  }
-  return cpus;
-}
-
 void Worker::SetAffinity() {
-  MS_LOG(INFO) << "Start to bind core for actor thread.";
 #ifdef _WIN32
   SetWindowsSelfAffinity(core_id_);
 #elif defined(BIND_CORE)
@@ -104,7 +92,30 @@ void Worker::SetAffinity() {
 #if !defined(__APPLE__) && !defined(_MSC_VER)
 
   THREAD_INFO("Worker pthread_setaffinity_np, mask %s", MaskToStr(&mask_));
-  int ret = 1;
+  int ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
+  if (ret != THREAD_OK) {
+    THREAD_ERROR("bind thread %lu to cpu failed. ERROR %d", pthread_self(), errno);
+  }
+  return;
+#endif
+#endif
+#endif
+}
+
+std::vector<int> parse_cpu_list(const std::string &cpu_str) {
+  std::vector<int> cpus;
+  std::stringstream ss(cpu_str);
+  std::string item;
+
+  while (std::getline(ss, item, ',')) {
+    cpus.push_back(std::stoi(item));
+  }
+  return cpus;
+}
+
+void ThreadPool::ThreadPoolSetAffinity() {
+  MS_LOG(INFO) << "Start to bind core for actor thread.";
+#if !defined(__APPLE__) && !defined(_MSC_VER)
 
   auto env_rank_core_reserved = std::getenv("RANK_CORE_RESERVED");
   if (env_rank_core_reserved != nullptr) {
@@ -121,18 +132,17 @@ void Worker::SetAffinity() {
     for (const auto &cpu_id : cpu_list) {
       CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
     }
-    ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
-    MS_LOG(WARNING) << "Successfully bind core to " << cpu_list;
-  } else {
-    ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
-  }
 
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("bind thread %lu to cpu failed. ERROR %d", pthread_self(), errno);
+    for (size_t i = 0; i < 5; i++) {
+      int ret = 1;
+      ret = pthread_setaffinity_np(workers_[i]->handle(), sizeof(cpu_set_t), &cpuset);
+      if (ret != 0) {
+        MS_LOG(WARNING) << "Fail to bind core to " << cpu_list << " for thread " << workers_[i]->thread_id();
+      } else {
+        MS_LOG(WARNING) << "Success to bind core to " << cpu_list << " for thread " << workers_[i]->thread_id();
+      }
+    }
   }
-  return;
-#endif
-#endif
 #endif
 }
 
