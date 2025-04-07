@@ -1111,6 +1111,14 @@ class CustomOpBuilder:
     r"""
     CustomOpBuilder is used to initialize and configure custom operators for MindSpore.
 
+    In most cases, users only need to provide the source files and additional compilation options in the constructor
+    and call the `load` method to complete the compilation and loading of the operator.
+    If users have specific customization requirements, they can inherit this class and override certain methods.
+    It is important to note that if methods are overridden, some parameters passed to the constructor may be ignored.
+
+    .. warning::
+        - This is an experimental API that is subject to change.
+
     Args:
         name (str): The unique name of the custom operator module, used to identify the operator.
         sources (str or list[str]): The source file(s) of the custom operator. It can be a single file path or
@@ -1119,19 +1127,21 @@ class CustomOpBuilder:
         include_paths (list[str], optional): Additional include paths needed during compilation. Default: ``None``.
         cflags (str, optional): Extra C++ compiler flags to be used during compilation. Default: ``None``.
         ldflags (str, optional): Extra linker flags to be used during linking. Default: ``None``.
+        kwargs (dict, optional): Additional keyword arguments for future extensions or specific custom requirements.
 
     .. note::
-        If the `backend` argument is provided, additional default flags will be automatically added to
-        the compilation and linking steps to support the operator's target backend.
-        The `sources` argument must point to valid source files for the custom operator.
-        If `include_paths`, `cflags`, or `ldflags` are not provided, default values will be used.
-        The `load()` method will use the provided arguments to compile and load the custom operator.
+        - If the `backend` argument is provided, additional default flags will be automatically added to
+        the compilation and linking steps to support the operator's target backend. The default options
+        can be referenced in the implementation of the `get_cflags` and `get_ldflags` methods in the `CustomOpBuilder 
+        <https://gitee.com/mindspore/mindspore/blob/master/mindspore/python/mindspore/ops/operations/custom_ops.py>`_.
+        - The `sources` argument must point to valid source files for the custom operator.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> builder = CustomOpBuilder(
+        >>> from mindspore import ops
+        >>> builder = ops.CustomOpBuilder(
         ...     name="custom_op_cpu",
         ...     sources="custom_ops_impl/pybind_op_cpu.cpp",
         ...     backend="CPU"
@@ -1142,7 +1152,7 @@ class CustomOpBuilder:
     _loaded_ops = {}
     _ms_code_base = None
 
-    def __init__(self, name, sources, backend=None, include_paths=None, cflags=None, ldflags=None):
+    def __init__(self, name, sources, backend=None, include_paths=None, cflags=None, ldflags=None, **kwargs):
         self.name = name
         self.source = sources
         self.backend = backend
