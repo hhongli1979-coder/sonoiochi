@@ -1,0 +1,18 @@
+#operator tensor_split_indices
+tensor_split_indices:
+  args:
+    input:
+      dtype: tensor
+    indices:
+      dtype: tuple[int]
+      type_cast: list[int]
+    dim:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tuple[tensor]
+  bprop_expander: False
+  dispatch:
+    enable: True
+    Ascend: TensorSplitIndicesAscend

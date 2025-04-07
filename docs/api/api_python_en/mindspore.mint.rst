@@ -65,6 +65,10 @@ Indexing, Slicing, Joining, Mutating Operations
     mindspore.mint.scatter
     mindspore.mint.scatter_add
     mindspore.mint.split
+    mindspore.mint.tensor_split
+    mindspore.mint.vsplit
+    mindspore.mint.hsplit
+    mindspore.mint.dsplit
     mindspore.mint.narrow
     mindspore.mint.nonzero
     mindspore.mint.tile

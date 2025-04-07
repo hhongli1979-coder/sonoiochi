@@ -1,0 +1,15 @@
+#operator dsplit_array
+dsplit_array:
+  args:
+    input:
+      dtype: tensor
+    indices_or_sections:
+      dtype: tuple[int]
+      type_cast: list[int]
+  returns:
+    output:
+      dtype: tuple[tensor]
+  bprop_expander: False
+  dispatch:
+    enable: True
+    Ascend: DsplitArrayAscend

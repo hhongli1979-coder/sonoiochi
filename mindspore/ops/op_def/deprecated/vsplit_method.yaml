@@ -1,0 +1,10 @@
+#deprecated vsplit
+vsplit:
+  args:
+    input:
+      dtype: tensor
+    indices_or_sections:
+      dtype: int
+  returns:
+    output:
+      dtype: tuple[tensor]

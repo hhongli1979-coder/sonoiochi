@@ -1,0 +1,17 @@
+#operator tensor_split_sections
+tensor_split_sections:
+  args:
+    input:
+      dtype: tensor
+    sections:
+      dtype: int
+    dim:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tuple[tensor]
+  bprop_expander: False
+  dispatch:
+    enable: True
+    Ascend: TensorSplitSectionsAscend

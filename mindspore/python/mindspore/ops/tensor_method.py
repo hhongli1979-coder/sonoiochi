@@ -365,6 +365,7 @@ from mindspore.ops.auto_generate import acos_ext, acosh_ext, asin_ext, asinh_ext
 
 # 155
 from mindspore.ops.function.math_func import median
+from mindspore.ops.function.array_func import tensor_split, vsplit, hsplit, dsplit
 
 # 156
 
@@ -1063,6 +1064,30 @@ def tensor_split_with_size(input, split_size, dim=0):
     return deprecated_tensor_split(input, split_size, dim)
 
 
+def deprecated_tensor_vsplit(input, indices_or_sections):
+    return vsplit(input, indices_or_sections)
+
+
+def tensor_vsplit(input, indices_or_sections):
+    return vsplit(input, indices_or_sections)
+
+
+def deprecated_tensor_hsplit(input, indices_or_sections):
+    return hsplit(input, indices_or_sections)
+
+
+def tensor_hsplit(input, indices_or_sections):
+    return hsplit(input, indices_or_sections)
+
+
+def deprecated_tensor_dsplit(input, indices_or_sections):
+    return dsplit(input, indices_or_sections)
+
+
+def tensor_dsplit(input, indices_or_sections):
+    return dsplit(input, indices_or_sections)
+
+
 # 99 sqrt
 def tensor_sqrt(x):
     return sqrt(x)
@@ -1497,6 +1522,14 @@ def tensor_median(input):
 
 def tensor_median_dim(input, dim=-1, keepdim=False):
     return median(input, dim, keepdim)
+
+
+def tensor_tensor_split(input, indices_or_sections, dim=0):
+    return tensor_split(input, indices_or_sections, axis=dim)
+
+
+def deprecated_tensor_tensor_split(input, indices_or_sections, dim=0):
+    return tensor_split(input, indices_or_sections, axis=dim)
 
 
 # 156

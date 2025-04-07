@@ -1,0 +1,36 @@
+tensor_split:
+  description: |
+    tensor_split(input, indices_or_sections, dim=0) -> List of Tensors
+
+    Splits a tensor into multiple sub-tensors, along dimension `dim` according to the indices
+    or number of sections specified by `indices_or_sections` .
+
+    Args:
+        input (Tensor): The tensor to split.
+        indices_or_sections (Tensor, int or list or tuple of ints): 
+            - If `indices_or_sections` is an integer n, input tensor will be split into n sections.
+
+              - If :math:`input.shape[dim]` can be divisible by n, sub-sections will have equal size
+                :math:`input.shape[dim] / n` .
+              - If :math:`input.shape[dim]` is not divisible by n, the first :math:`input.shape[dim] \bmod n` sections
+                will have size :math:`input.shape[dim] // n + 1` , and the rest will have
+                size :math:`input.shape[dim] // n` .
+            - If `indices_or_sections` is of type tuple(int) or list(int), the input tensor will be split at the
+              indices in the list or tuple. For example, given parameters :math:`indices\_or\_sections=[1, 4]`
+              and :math:`dim=0` , the input tensor will be split into sections :math:`input[:1]` ,
+              :math:`input[1:4]` , and :math:`input[4:]` .
+            - If `indices_or_sections` is a tensor, it must be a zero-dimensional or one-dimensional long tensor on the CPU.
+        dim (int, optional): dimension along which to split the tensor. Default: ``0`` .
+
+    Returns:
+        tuple[Tensor].
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, mint
+        >>> input_x = np.arange(9).astype("float32")
+        >>> output = mint.tensor_split(Tensor(input_x), 3)
+        >>> print(output)
+        (Tensor(shape=[3], dtype=Float32, value= [ 0.00000000e+00,  1.00000000e+00,  2.00000000e+00]),
+        Tensor(shape=[3], dtype=Float32, value= [ 3.00000000e+00,  4.00000000e+00,  5.00000000e+00]),
+        Tensor(shape=[3], dtype=Float32, value= [ 6.00000000e+00,  7.00000000e+00,  8.00000000e+00]))
