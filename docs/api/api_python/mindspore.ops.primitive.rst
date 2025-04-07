@@ -703,6 +703,7 @@ Parameter操作算子
     mindspore.ops.Custom
     mindspore.ops.custom_info_register
     mindspore.ops.kernel
+    mindspore.ops.CustomOpBuilder
 
 光谱算子
 ----------

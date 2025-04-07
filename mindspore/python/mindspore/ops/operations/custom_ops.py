@@ -1111,6 +1111,9 @@ class CustomOpBuilder:
     r"""
     CustomOpBuilder is used to initialize and configure custom operators for MindSpore.
 
+    .. warning::
+        - This is an experimental API that is subject to change.
+
     Args:
         name (str): The unique name of the custom operator module, used to identify the operator.
         sources (str or list[str]): The source file(s) of the custom operator. It can be a single file path or
