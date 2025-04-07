@@ -18,6 +18,8 @@
 
 #include <unistd.h>
 
+#include "utils/ms_utils.h"
+
 namespace mindspore {
 namespace device {
 namespace checker {
@@ -60,6 +62,11 @@ MemoryChecker &MemoryChecker::GetInstance() {
   static std::once_flag flag;
   std::call_once(flag, [&]() { instance.Init(); });
   return instance;
+}
+
+bool MemoryChecker::IsEnabled() { 
+  static bool is_enabled = common::GetEnv("MS_ENABLE_MEMORY_CHECKER") == "1";
+  return is_enabled;
 }
 
 void MemoryChecker::Init() {
@@ -111,6 +118,11 @@ bool MemoryChecker::IsRunning() {
   memory::mem_pool::LockGuard guard(lock_);
   return is_running_;
 }
+
+bool IsEnabled() {
+  return MemoryChecker::GetInstance().IsEnabled();
+}
+
 }  // namespace checker
 }  // namespace device
 }  // namespace mindspore

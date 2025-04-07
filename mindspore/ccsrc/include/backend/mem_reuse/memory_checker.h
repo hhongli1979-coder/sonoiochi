@@ -117,6 +117,7 @@ class BACKEND_EXPORT MemoryChecker {
  public:
   ~MemoryChecker();
   static MemoryChecker &GetInstance();
+  bool IsEnabled();
   void Init();
   void Clear();
 
@@ -135,6 +136,8 @@ class BACKEND_EXPORT MemoryChecker {
   std::list<CheckerInfo *> checker_infos_;
   std::thread dump_thread_;
 };
+
+bool BACKEND_EXPORT IsEnabled();
 
 #define TRACE(checker_info) MemoryChecker::GetInstance().Trace(checker_info, FILE_NAME, __LINE__);
 }  // namespace checker

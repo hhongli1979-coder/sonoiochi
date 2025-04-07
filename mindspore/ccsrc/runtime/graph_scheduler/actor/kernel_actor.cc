@@ -1368,36 +1368,41 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
   bool ret = true;
   if (!skip_launch) {
     if (is_stream_send_ || is_stream_recv_) {
-      auto event_info = new device::checker::EventInfo(kernel_info_->stream_id(), is_stream_send_ ? 0 : 1, event_ptr_);
-      device::checker::TRACE(event_info);
+      if (device::checker::IsEnabled()) {
+        auto event_info =
+          new device::checker::EventInfo(kernel_info_->stream_id(), is_stream_send_ ? 0 : 1, event_ptr_);
+        device::checker::TRACE(event_info);
+      }
     } else {
-      std::vector<device::checker::Address *> inputs;
-      for (auto &input : input_kernel_tensors_) {
-        if (input == nullptr) {
-          MS_LOG(ERROR) << "input is nullptr";
-          continue;
+      if (device::checker::IsEnabled()) {
+        std::vector<device::checker::Address *> inputs;
+        for (auto &input : input_kernel_tensors_) {
+          if (input == nullptr) {
+            MS_LOG(ERROR) << "input is nullptr";
+            continue;
+          }
+          inputs.push_back(new device::checker::Address(input->device_ptr(), input->size()));
         }
-        inputs.push_back(new device::checker::Address(input->device_ptr(), input->size()));
-      }
-      std::vector<device::checker::Address *> outputs;
-      for (auto &output : output_kernel_tensors_) {
-        if (output == nullptr) {
-          MS_LOG(ERROR) << "output is nullptr";
-          continue;
+        std::vector<device::checker::Address *> outputs;
+        for (auto &output : output_kernel_tensors_) {
+          if (output == nullptr) {
+            MS_LOG(ERROR) << "output is nullptr";
+            continue;
+          }
+          outputs.push_back(new device::checker::Address(output->device_ptr(), output->size()));
         }
-        outputs.push_back(new device::checker::Address(output->device_ptr(), output->size()));
-      }
-      std::vector<device::checker::Address *> workspaces;
-      for (auto &workspace : workspace_kernel_tensors_) {
-        if (workspace == nullptr) {
-          MS_LOG(ERROR) << "workspace is nullptr";
-          continue;
+        std::vector<device::checker::Address *> workspaces;
+        for (auto &workspace : workspace_kernel_tensors_) {
+          if (workspace == nullptr) {
+            MS_LOG(ERROR) << "workspace is nullptr";
+            continue;
+          }
+          workspaces.push_back(new device::checker::Address(workspace->device_ptr(), workspace->size()));
         }
-        workspaces.push_back(new device::checker::Address(workspace->device_ptr(), workspace->size()));
+        auto *launch_info = new device::checker::LaunchInfo(kernel_->fullname_with_scope(), kernel_info_->stream_id(),
+                                                            inputs, outputs, workspaces);
+        device::checker::TRACE(launch_info);
       }
-      auto *launch_info = new device::checker::LaunchInfo(kernel_->fullname_with_scope(), kernel_info_->stream_id(),
-                                                          inputs, outputs, workspaces);
-      device::checker::TRACE(launch_info);
     }
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
