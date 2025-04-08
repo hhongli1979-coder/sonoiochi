@@ -1366,11 +1366,6 @@ uint32_t fnv1a_hash(const void* data, size_t size) {
 
 std::string CalcMean(std::vector<KernelTensor *> kernel_tensors, void *stream) {
   std::stringstream ss;
-  double sum = 0.0;
-  size_t count = 0;
-  double norm = 0.0;
-  uint8_t min = 255;
-  uint8_t max = 0.0;
   uint32_t hash = 0;
   for (auto kernel_tensor : kernel_tensors) {
     if (kernel_tensor == nullptr) {
@@ -1383,56 +1378,17 @@ std::string CalcMean(std::vector<KernelTensor *> kernel_tensors, void *stream) {
     }
     void *data_ptr = std::malloc(kernel_tensor->size());
     std::memset(data_ptr, 0, kernel_tensor->size());
+
     CALL_ASCEND_API(aclrtMemcpy, data_ptr, kernel_tensor->size(), kernel_tensor->device_ptr(), kernel_tensor->size(),
                     ACL_MEMCPY_DEVICE_TO_HOST);
     AscendStreamMng::GetInstance().SyncAllStreams();
 
     hash = fnv1a_hash(data_ptr, kernel_tensor->size());
 
-    uint8_t *ptr = reinterpret_cast<uint8_t *>(data_ptr);
-    size_t data_size = kernel_tensor->size();
-    count += data_size;
-    for (size_t i = 0; i < data_size; i++) {
-      sum += *ptr;
-      ptr++;
-      norm += 1.0 * (double)(*ptr) * (double)(*ptr);
-      min = std::min(min, *ptr);
-      max = std::max(max, *ptr);
-    }
     std::free(data_ptr);
   }
-  double mean = 0.0;
-  if (count != 0) {
-    mean = sum / count;
-  }
-  double co_diff = 0.0;
-  if (count != 0) {
-    for (auto kernel_tensor : kernel_tensors) {
-      if (kernel_tensor == nullptr) {
-        MS_LOG(WARNING) << "kernel tensor is nullptr";
-        continue;
-      }
-      if (kernel_tensor->device_ptr() == nullptr) {
-        MS_LOG(WARNING) << "kernel tensor device_ptr is nullptr";
-        continue;
-      }
-      void *data_ptr = std::malloc(kernel_tensor->size());
-      std::memset(data_ptr, 0, kernel_tensor->size());
-      CALL_ASCEND_API(aclrtMemcpy, data_ptr, kernel_tensor->size(), kernel_tensor->device_ptr(), kernel_tensor->size(),
-                      ACL_MEMCPY_DEVICE_TO_HOST);
-      AscendStreamMng::GetInstance().SyncAllStreams();
 
-      uint8_t *ptr = reinterpret_cast<uint8_t *>(data_ptr);
-      size_t data_size = kernel_tensor->size();
-      for (size_t i = 0; i < data_size; i++) {
-        co_diff += (*ptr - mean) * (*ptr - mean);
-      }
-      std::free(data_ptr);
-    }
-  }
-
-  ss << " hash : " << hash << " mean : " << mean << " norm : " << std::sqrt(norm) << " co_diff : " << co_diff
-     << " min : " << (int)min << " max : " << (int)max;
+  ss << " hash : " << hash;
   return ss.str();
 }
 
