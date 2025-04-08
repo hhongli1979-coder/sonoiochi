@@ -214,6 +214,18 @@ void *GeDeviceResManager::GetCopyDataStream() const {
   return copy_data_stream;
 }
 
+void *GeDeviceResManager::GetStorageDataStream() const {
+  auto storage_data_stream = AscendStreamMng::GetInstance().GetStorageStream();
+  if (storage_data_stream == nullptr) {
+    size_t &storage_stream_id = runtime_instance_->storage_stream_id();
+    AscendStreamMng::GetInstance().CreateStream(&storage_stream_id);
+    MS_LOG(INFO) << "Create ascend storage data stream, stream id: " << storage_stream_id;
+    storage_data_stream = AscendStreamMng::GetInstance().GetStream(storage_stream_id);
+    AscendStreamMng::GetInstance().SetStorageStream(storage_data_stream);
+  }
+  return storage_data_stream;
+}
+
 bool GeDeviceResManager::SyncCopyStream() const {
   auto copy_stream = GetCopyDataStream();
   MS_EXCEPTION_IF_NULL(copy_stream);

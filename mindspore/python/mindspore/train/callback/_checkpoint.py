@@ -18,6 +18,7 @@ from __future__ import absolute_import
 import os
 import stat
 import time
+import threading
 
 import mindspore.context as context
 from mindspore import log as logger
@@ -544,6 +545,19 @@ class ModelCheckpoint(Callback):
         self._d2h_async = os.environ.get("MS_ENABLE_CKPT_D2H_ASYNC") == "1"
         self._run_mode = context.get_context("mode")
 
+    def step_begin(self, run_context):
+        """
+        Waiting the checkpoint at the end of step.
+
+        Args:
+            run_context (RunContext): Context of the train running.
+        """
+        if self._d2h_async:
+            thread_list = threading.enumerate()
+            for thread in thread_list:
+                if thread.getName() == "async_save_ckpt_cb":
+                    thread.join()
+
     def step_end(self, run_context):
         """
         Save the checkpoint at the end of step.
@@ -726,15 +740,35 @@ class ModelCheckpoint(Callback):
 
                     def choice_func(x):
                         return save_param_names is not None and x in save_param_names
-                save_checkpoint(network, cur_file, False, self._config.async_save,
-                                self._append_dict, self._config.enc_key, self._config.enc_mode,
-                                crc_check=self._config.crc_check, format=self._config.format,
-                                incremental=self._map_param_inc, choice_func=choice_func)
+                if self._d2h_async:
+                    thread = threading.Thread(target=save_checkpoint,
+                                              args=(network, cur_file, False, self._config.async_save,
+                                                    self._append_dict, self._config.enc_key, self._config.enc_mode),
+                                              kwargs={"crc_check": self._config.crc_check,
+                                                      "format": self._config.format, "incremental": self._map_param_inc,
+                                                      "choice_func":choice_func},
+                                              name="asyn_save_ckpt_cb")
+                    thread.start()
+                else:
+                    save_checkpoint(network, cur_file, False, self._config.async_save,
+                                    self._append_dict, self._config.enc_key, self._config.enc_mode,
+                                    crc_check=self._config.crc_check, format=self._config.format,
+                                    incremental=self._map_param_inc, choice_func=choice_func)
             else:
-                save_checkpoint(network, cur_file, self._config.integrated_save, self._config.async_save,
-                                self._append_dict, self._config.enc_key, self._config.enc_mode,
-                                crc_check=self._config.crc_check, format=self._config.format,
-                                incremental=self._map_param_inc)
+                if self._d2h_async:
+                    thread = threading.Thread(target=save_checkpoint,
+                                              args=(network, cur_file, self._config.integrated_save,
+                                                    self._config.async_save, self._append_dict, self._config.enc_key,
+                                                    self._config.enc_mode), kwargs={"crc_check": self._config.crc_check,
+                                                                                    "format": self._config.format,
+                                                                                    "incremental": self._map_param_inc},
+                                              name="asyn_save_ckpt_cb")
+                    thread.start()
+                else:
+                    save_checkpoint(network, cur_file, self._config.integrated_save, self._config.async_save,
+                                    self._append_dict, self._config.enc_key, self._config.enc_mode,
+                                    crc_check=self._config.crc_check, format=self._config.format,
+                                    incremental=self._map_param_inc)
 
             self._latest_ckpt_file_name = cur_file
 
