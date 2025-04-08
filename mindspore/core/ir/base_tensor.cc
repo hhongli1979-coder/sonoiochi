@@ -252,6 +252,7 @@ void BaseTensor::ExecuteLazyTask() const {
 }
 
 DeviceSyncPtr BaseTensor::CallContiguousCallback() const {
+  // test
   DeviceSyncPtr contiguous_device_address = nullptr;
   auto st_info = storage_info();
   if (st_info != nullptr && st_info->is_contiguous && st_info->storage_offset == 0) {
