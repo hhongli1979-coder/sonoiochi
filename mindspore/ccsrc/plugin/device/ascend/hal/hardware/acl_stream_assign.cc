@@ -446,8 +446,11 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
                                 &no_event_streams, last_kernel, kernel);
     }
     std::vector<AnfNodePtr> real_inputs;
-    ProcessSideEffect(kernel_graph, kernel, process_stream_id, last_kernel, &real_inputs, &side_effect_map,
-                      &no_event_streams, &new_exec_orders);
+    static bool disable_side_effect = common::GetEnv("MS_SKIP_SIDE_EFFECT") == "1";
+    if (!disable_side_effect) {
+      ProcessSideEffect(kernel_graph, kernel, process_stream_id, last_kernel, &real_inputs, &side_effect_map,
+                        &no_event_streams, &new_exec_orders);
+    }
 
     for (auto real_input : real_inputs) {
       side_effect_map[real_input].insert(process_stream_id);

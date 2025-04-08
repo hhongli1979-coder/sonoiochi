@@ -353,6 +353,7 @@ class KernelActor : public DebugAwareActor {
   bool is_stream_recv_{false};
   void *event_ptr_{nullptr};
   bool need_sync_{false};
+  bool is_broadcast_{false};
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

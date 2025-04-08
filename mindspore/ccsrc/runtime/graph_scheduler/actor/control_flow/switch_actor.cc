@@ -40,9 +40,14 @@ void SwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
   // Call the base class interface to get input data and input partial.
   ControlActor::FetchInput(context);
 
-  MS_LOG(INFO) << "Sync stream in the condition switch.";
+  MS_LOG(INFO) << "Sync stream in the switch.";
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
   size_t index = GetIndex(context);
+  // Add sync stream for condition switch to make sure data is safe.
+  if (device_contexts_[0] != nullptr && device_contexts_[0]->device_res_manager_ != nullptr) {
+    device_contexts_[0]->device_res_manager_->SyncAllStreams();
+  }
+  MS_LOG(INFO) << "End sync stream in the switch.";
   if (common::IsDryRun()) {
     // dry run switch index is always 0.
     index = input_partials_.size() - kSwitchCondPos - 1;

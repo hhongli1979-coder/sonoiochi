@@ -322,6 +322,7 @@ void KernelActor::InitMultiStreamInfo() {
       MS_LOG(ERROR) << "Read wait attribute failed.";
     }
   }
+  is_broadcast_ = IsPrimitiveCNode(kernel_, prim::kPrimBroadcast);
   // kernel_ may be ValueNode<FuncGraph>, skip exception situation.
   auto cnode = kernel_->cast<CNodePtr>();
   if (cnode == nullptr) {
@@ -1377,7 +1378,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
       if (device::checker::IsEnabled()) {
         std::vector<device::checker::Address *> inputs;
         for (auto &input : input_kernel_tensors_) {
-          if (input == nullptr) {
+          if (input == nullptr || input->device_ptr() == nullptr) {
             MS_LOG(ERROR) << "input is nullptr";
             continue;
           }
@@ -1385,7 +1386,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
         }
         std::vector<device::checker::Address *> outputs;
         for (auto &output : output_kernel_tensors_) {
-          if (output == nullptr) {
+          if (output == nullptr || output->device_ptr() == nullptr) {
             MS_LOG(ERROR) << "output is nullptr";
             continue;
           }
@@ -1393,7 +1394,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
         }
         std::vector<device::checker::Address *> workspaces;
         for (auto &workspace : workspace_kernel_tensors_) {
-          if (workspace == nullptr) {
+          if (workspace == nullptr || workspace->device_ptr() == nullptr) {
             MS_LOG(ERROR) << "workspace is nullptr";
             continue;
           }
@@ -1584,7 +1585,9 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
       if (safe_task_id_on_stream >= memory_task_id_on_stream) {
         MS_LOG(DEBUG) << "Safe_task_id_on_stream : " << safe_task_id_on_stream
                       << " is bigger than memory_task_id_on_stream : " << memory_task_id_on_stream << ".";
-        continue;
+        static bool no_stream_opt = common::GetEnv("MS_NO_STREAM_OPT") == "1";
+        if (!no_stream_opt)
+          continue;
       }
       multi_stream_controller->DispatchRecordWaitEvent(user_stream_id, memory_stream_id);
       // Add recv process.
@@ -1632,6 +1635,14 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
       device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
     multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
     MS_LOG(ERROR) << "Dispatch record/wait stream, record on " << stream_id << ", wait on " << kDefaultStreamIndex;
+  }
+
+  if (is_broadcast_) {
+    auto &multi_stream_controller =
+      device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
+    multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
+    MS_LOG(INFO) << "Dispatch record/wait stream, record on " << stream_id << ", wait on " << kDefaultStreamIndex
+                 << " for broadcast.";
   }
 }
 
