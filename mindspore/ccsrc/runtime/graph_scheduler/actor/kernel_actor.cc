@@ -35,6 +35,7 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -289,6 +290,7 @@ void KernelActor::InitMultiStreamInfo() {
     output_kernel_tensor->set_task_id_on_stream(task_id_on_stream_);
   }
   is_stream_recv_actor_ = IsPrimitiveCNode(kernel_, prim::kPrimStreamRecv);
+  is_broadcast_ = IsPrimitiveCNode(kernel_, prim::kPrimBroadcast);
   // kernel_ may be ValueNode<FuncGraph>, skip exception situation.
   auto cnode = kernel_->cast<CNodePtr>();
   if (cnode == nullptr) {
@@ -1553,6 +1555,13 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
         device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
       multi_stream_controller->RecordEvent(*task_id_on_stream_, stream_id, cross_stream_addresses_);
     }
+  }
+  if (is_broadcast_) {
+    auto &multi_stream_controller =
+      device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
+    multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
+    MS_LOG(INFO) << "Dispatch record/wait stream, record on " << stream_id << ", wait on " << kDefaultStreamIndex
+                 << " for broadcast.";
   }
 }
 
