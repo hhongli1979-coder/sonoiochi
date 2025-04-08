@@ -40,7 +40,9 @@ namespace runtime {
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::kernel::Address;
+using mindspore::kernel::InputDataInfo;
 using mindspore::kernel::KernelLaunchAddr;
+using mindspore::kernel::KernelLaunchInfoWithStream;
 using mindspore::kernel::KernelMod;
 using mindspore::kernel::KernelTensor;
 using mindspore::kernel::KernelTensorPtr;
@@ -48,28 +50,6 @@ using mindspore::session::SomasInfo;
 using mindspore::tensor::TensorPtr;
 
 class SuperKernelActor;
-
-struct InputDataInfo {
-  InputDataInfo(const std::string &format, const ShapeVector &shape, size_t size, TypeId type_id)
-      : format_(format), shape_(shape), size_(size), type_id_(type_id) {}
-  std::string format_;
-  ShapeVector shape_;
-  size_t size_;
-  TypeId type_id_;
-};
-
-struct KernelLaunchInfo {
-  KernelLaunchInfo(std::vector<KernelTensor *> input_kernel_tensors, std::vector<KernelTensor *> output_kernel_tensors,
-                   std::vector<KernelTensor *> workspace_kernel_tensors, void *stream)
-      : input_kernel_tensors_(input_kernel_tensors),
-        output_kernel_tensors_(output_kernel_tensors),
-        workspace_kernel_tensors_(workspace_kernel_tensors),
-        stream_(stream) {}
-  std::vector<KernelTensor *> input_kernel_tensors_;
-  std::vector<KernelTensor *> output_kernel_tensors_;
-  std::vector<KernelTensor *> workspace_kernel_tensors_;
-  void *stream_;
-};
 
 // The kernel actor is used to receive the device tensors and control info to luanch kernel.
 // The processing flow is RunOpData/RunOpControl -> CheckRunningCondition -> SendMemoryAllocReq
@@ -91,8 +71,9 @@ class KernelActor : public DebugAwareActor {
   void OnMemoryAllocFinish(OpContext<KernelTensor> *const context) override;
 
   const CNodePtr &kernel() const { return kernel_; }
-  KernelLaunchInfo kernel_launch_info() const {
-    return KernelLaunchInfo(input_launch_tensors_, output_launch_tensors_, workspace_launch_tensors_, stream_);
+  KernelLaunchInfoWithStream kernel_launch_info() const {
+    return KernelLaunchInfoWithStream(input_launch_tensors_, output_launch_tensors_, workspace_launch_tensors_,
+                                      stream_);
   }
   const std::set<size_t> &modifiable_ref_input_indexes() const { return modifiable_ref_input_indexes_; }
   const std::set<size_t> &modifiable_ref_output_indexes() const { return modifiable_ref_output_indexes_; }
