@@ -16,6 +16,7 @@
 
 #include <memory>
 #include "utils/ms_context.h"
+<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/template/tensor_api_source.tpl
 #include "frontend/ir/arg_handler.h"
 #include "pybind_api/ir/tensor_api/auto_generate/tensor_api.h"
 #include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
@@ -23,6 +24,12 @@
 #include "pynative/op_function/auto_generate/pyboost_functions.h"
 #include "pipeline/jit/trace/trace_recorder.h"
 ${ops_inc}
+=======
+#include "pybind_api/ir/arg_handler.h"
+#include "pybind_api/ir/tensor_api/auto_generate/tensor_api.h"
+#include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
+#include "pipeline/pynative/op_function/converter.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/op_function/template/tensor_api_source.tpl
 
 namespace mindspore {
 namespace tensor {

@@ -40,7 +40,12 @@
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "ir/cell.h"
 #include "ir/func_graph_cloner.h"
+<<<<<<< HEAD
 #include "frontend/ir/primitive_py.h"
+=======
+#include "pybind_api/ir/primitive_py.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
 #include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "include/common/utils/tensor_py.h"

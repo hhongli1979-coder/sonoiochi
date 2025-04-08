@@ -15,6 +15,10 @@
  */
 
 #include "pybind_api/ir/tensor_index_py.h"
+<<<<<<< HEAD
+=======
+
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
 #include <pybind11/stl.h>
 #include <memory>
 #include <string>

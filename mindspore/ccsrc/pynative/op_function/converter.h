@@ -26,7 +26,6 @@
 #include "include/common/pybind_api/api_register.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "ops/op_def.h"
-#include "include/common/visible.h"
 
 namespace mindspore {
 namespace pynative {
@@ -107,6 +106,7 @@ struct FunctionParameter {
 };
 
 // single overload
+<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/converter.h
 struct PYNATIVE_EXPORT FunctionSignature {
   explicit FunctionSignature(const std::string &fmt, int index, const std::string &name);
   bool CheckParamValid(const py::object &obj, const FunctionParameter &param, bool raise_error,
@@ -116,6 +116,12 @@ struct PYNATIVE_EXPORT FunctionSignature {
   bool RaiseParseKeywordArgsError(size_t nkwargs, bool raise_error, std::string *out_error_msg, size_t nargs,
                                   const py::dict &kwargs);
   std::string ToString();
+=======
+struct FunctionSignature {
+  explicit FunctionSignature(const std::string &fmt, int index);
+  bool CheckParamValid(const py::object &obj, const FunctionParameter &param);
+  bool Parse(const py::list &args, const py::dict &kwargs, py::list *python_args);
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/op_function/converter.h
 
   std::string name_;
   std::vector<FunctionParameter> params_;
@@ -175,7 +181,11 @@ struct PYNATIVE_EXPORT ParserArgs {
 };
 
 // parser util
+<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/converter.h
 struct PYNATIVE_EXPORT PythonArgParser {
+=======
+struct PythonArgParser {
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/op_function/converter.h
   explicit PythonArgParser(std::vector<std::string> fmts, const std::string &function_name);
   inline const ParserArgs Parse(const py::list &args, const py::dict &kwargs, const bool &is_method);
   const std::vector<std::string> GetParseTypeListString(const py::list &args, const py::dict &kwargs);
@@ -203,9 +213,13 @@ inline const ParserArgs PythonArgParser::Parse(const py::list &args, const py::d
   MS_EXCEPTION(TypeError) << PrintParseError(args, kwargs, is_method);
 }
 
+<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/converter.h
 PYNATIVE_EXPORT ValuePtr UnpackTensor(const py::object &input, const std::string &func_name);
 
 class PYNATIVE_EXPORT Converter {
+=======
+class Converter {
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/op_function/converter.h
  public:
   explicit Converter(ops::OpDef *op_def);
   void Parse(const py::list &python_args);

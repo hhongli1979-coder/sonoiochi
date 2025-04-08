@@ -15,6 +15,7 @@
  */
 #include "ir/named.h"
 #include "include/common/pybind_api/api_register.h"
+<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/template/pyboost_overload_functions_cc.tpl
 #include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
 #include "pynative/op_function/converter.h"
 #include "frontend/ir/arg_handler.h"
@@ -22,6 +23,13 @@
 #include "pynative/op_function/auto_generate/pyboost_functions.h"
 #include "pynative/op_function/customize/direct_ops.h"
 ${ops_inc}
+=======
+#include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
+#include "pipeline/pynative/op_function/converter.h"
+#include "pybind_api/ir/arg_handler.h"
+#include "pipeline/pynative/op_function/auto_generate/pyboost_functions.h"
+#include "pybind_api/ops/direct_ops.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/op_function/template/pyboost_overload_functions_cc.tpl
 
 
 namespace mindspore::pynative {
