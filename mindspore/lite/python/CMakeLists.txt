@@ -37,11 +37,11 @@ if(Python3_FOUND)
 
     if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
       target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-extendrt
-              -Wl,--no-whole-archive -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
+              -Wl,--no-whole-archive -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all )
     endif()
     if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_RUNTIME_GLOG)
       target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--no-as-needed mindspore::glog
-              -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
+              -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all )
     endif()
     if(MSLITE_ENABLE_RUNTIME_GLOG AND NOT MSLITE_ENABLE_CONVERTER)
       target_link_options(_c_lite_wrapper PRIVATE -Wl,-init,mindspore_log_init)
@@ -66,7 +66,7 @@ if(Python3_FOUND)
       endif()
       if(NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
         target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-lite_static
-                -Wl,--no-whole-archive -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
+                -Wl,--no-whole-archive -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all )
       endif()
     endif()
   else()
