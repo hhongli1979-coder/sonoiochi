@@ -126,20 +126,20 @@ void ThreadPool::ThreadPoolSetAffinity() {
       MS_LOG(WARNING) << "Cpu list is empty, bind core is not enabled.";
       return;
     }
-    cpu_set_t cpuset;
-    CPU_ZERO(&cpuset);
-
-    for (const auto &cpu_id : cpu_list) {
-      CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
-    }
 
     for (size_t i = 0; i < 5; i++) {
+      cpu_set_t cpuset;
+      CPU_ZERO(&cpuset);
+      CPU_SET(cpu_list[i % cpu_list.size()], &cpuset);
+
       int ret = 1;
       ret = pthread_setaffinity_np(workers_[i]->handle(), sizeof(cpu_set_t), &cpuset);
       if (ret != 0) {
-        MS_LOG(WARNING) << "Fail to bind core to " << cpu_list << " for thread " << workers_[i]->thread_id();
+        MS_LOG(WARNING) << "Fail to bind core to " << cpu_list[i % cpu_list.size()] << " for thread "
+                        << workers_[i]->thread_id();
       } else {
-        MS_LOG(WARNING) << "Success to bind core to " << cpu_list << " for thread " << workers_[i]->thread_id();
+        MS_LOG(WARNING) << "Success to bind core to " << cpu_list[i % cpu_list.size()] << " for thread "
+                        << workers_[i]->thread_id();
       }
     }
   }
