@@ -51,10 +51,11 @@ enum kThreadWaitLevel : int {
 // Create a new thread to execute the tasks in the queue sequentially.
 class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
  public:
-  explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level)
+  explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level, bool enable)
       : name_(std::move(name)),
         wait_level_(wait_level),
-        tasks_queue_(std::make_unique<RingQueue<AsyncTaskPtr, kQueueCapacity>>()) {}
+        tasks_queue_(std::make_unique<RingQueue<AsyncTaskPtr, kQueueCapacity>>()),
+        enable_(enable) {}
   virtual ~AsyncRQueue();
 
   // Add task to the end of the queue.
@@ -112,6 +113,8 @@ class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
 #else
   bool disable_multi_thread_{false};
 #endif
+
+  bool enable_;
 
   std::map<std::string, int> thread_to_core_idx = {
     {"frontend_queue", 0}, {"backend_queue", 1}, {"launch_queue", 2}, {"bprop_queue", 3}};
