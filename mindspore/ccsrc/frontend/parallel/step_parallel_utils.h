@@ -108,6 +108,7 @@ int64_t GetTupleGetItemIndex(const CNodePtr &cnode);
 std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t get_item_index,
                                                  CNodePtr *call_node = nullptr, bool ignore_get_item = true);
 
+AnfNodePtr SkipNonRealKernel(const AnfNodePtr &input_node);
 std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesWithFilter(const AnfNodePtr &node,
                                                                  std::function<bool(const AnfNodePtr &)> filter,
                                                                  bool get_all_nodes_according_search = false);

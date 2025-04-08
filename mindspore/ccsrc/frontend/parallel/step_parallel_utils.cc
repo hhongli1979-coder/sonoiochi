@@ -212,6 +212,13 @@ static bool IsRealKernelNode(const AnfNodePtr &node) {
   return true;
 }
 
+AnfNodePtr SkipNonRealKernel(const AnfNodePtr &input_node) {
+  if (!IsRealKernelNode(input_node)) {
+    return SkipNonRealKernel(input_node->cast<CNodePtr>()->input(kIndex1));
+  }
+  return input_node;
+}
+
 std::pair<AnfNodePtr, int64_t> GetRealKernelNode(const AnfNodePtr &node, int64_t get_item_index, CNodePtr *call_node,
                                                  bool ignore_get_item) {
   if (!IsRealKernelNode(node)) {

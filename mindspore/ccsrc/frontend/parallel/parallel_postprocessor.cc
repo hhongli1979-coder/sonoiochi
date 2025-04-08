@@ -646,6 +646,7 @@ void ParallelPostprocessor::PipelinePostProcessStep1() {
       pipeline_processor->GraphPartition(processor_context_->all_nodes);
     }
     AddVirtualAssignKvCache(processor_context_->root);
+    pipeline_processor->MicroPartitionIfDualPP(); 
     pipeline_processor->ElimGraphStage();
     pipeline_processor->ModifyParameterList();
   }

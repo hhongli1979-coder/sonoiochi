@@ -195,6 +195,7 @@ static bool PipelineInterleaved(const FuncGraphManagerPtr &mng, const FuncGraphP
                                 bool gen_mask_not_fusion) {
   auto pipeline_interleave = std::make_shared<parallel::PipelineInterleave>(mng, stage, root);
   pipeline_interleave->Init();
+  pipeline_interleave->SymmetrizeGraphStageForSecondHalfStageIfDualPP();
   pipeline_interleave->Coloring();
   if (!pipeline_interleave->MainGraph()) {
     MS_LOG(EXCEPTION) << "Cannot find main graph with virtual_dataset in pipeline parallel";
@@ -207,6 +208,7 @@ static bool PipelineInterleaved(const FuncGraphManagerPtr &mng, const FuncGraphP
   pipeline_interleave->ParameterColoring();
   pipeline_interleave->CutBorder();
   pipeline_interleave->ElimParameter();
+  pipeline_interleave->ModifyVShapeSendRecvAttrIfDualPP();
   return true;
 }
 

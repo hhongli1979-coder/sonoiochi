@@ -214,7 +214,8 @@ void PipelineInterleave::Init() {
     }
     global_rank_ = UintToInt(rank_id);
   }
-  is_v_shape_ = true;
+  is_v_shape_ = false;
+  is_dualpipe_ = true;
   int64_t device_num = 0;
   auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
   if (!parallel::ParallelContext::GetInstance()->device_num_is_set()) {
@@ -226,6 +227,7 @@ void PipelineInterleave::Init() {
   } else {
     device_num = parallel::ParallelContext::GetInstance()->device_num();
   }
+  global_rank_size_ = device_num;
   per_stage_rank_num_ = device_num / stage_num;
   return;
 }
@@ -371,6 +373,23 @@ void PipelineInterleave::LabelGenMaskFusion() {
   }
 }
 
+void PipelineInterleave::SymmetrizeGraphStageForSecondHalfStageIfDualPP() {
+  if (is_dualpipe_ && is_v_shape_) {
+    MS_LOG(EXCEPTION) << "DualPP and ZBV can't be configured at same time.";
+  }
+  const auto &parallel_context = parallel::ParallelContext::GetInstance();
+  const int64_t stage_num = parallel_context->pipeline_stage_split_num();
+  if (!is_dualpipe_ || stage_ < stage_num / 2) {
+    return;
+  }
+  for (const FuncGraphPtr &fg : manager_->func_graphs()) {
+    const int64_t current_stage = fg->stage();
+    if (current_stage != -1) {
+      fg->set_stage(stage_num - 1 - current_stage);
+    }
+  }
+}
+
 void PipelineInterleave::Coloring() {
   auto need_coloring = true;
   std::set<int64_t> stage_set;
@@ -398,7 +417,7 @@ void PipelineInterleave::Coloring() {
         for (auto &user_pair : node_users) {
           auto user_node = user_pair.first->cast<CNodePtr>();
           auto stage_info = std::make_shared<NodeStageInfo>(graph->stage());
-          if (graph->segment() != -1 && is_v_shape_) {
+          if (graph->segment() != -1 && (is_v_shape_ || is_dualpipe_)) {
             stage_info->set_chunk(graph->segment());
           }
           user_node->set_user_data<NodeStageInfo>(stage_info);
@@ -413,7 +432,24 @@ void PipelineInterleave::Coloring() {
   }
   MS_EXCEPTION_IF_NULL(g_device_manager);
   auto stage_num = g_device_manager->stage_num();
-  if (SizeToLong(stage_set.size()) != stage_num) {
+  if (is_dualpipe_ && stage_ < stage_num / 2) {
+    for (int64_t i = stage_num / 2; i < stage_num; ++i) {
+      if (stage_set.count(i) != 0) {
+        MS_LOG(EXCEPTION) << "For DualPP, stage_ which >= " << stage_num / 2
+                          << "shouldn't be configured in first half stages. bug got configured stage id: " << i;
+      }
+    }
+  }
+
+  if (is_dualpipe_ && stage_ >= stage_num / 2) {
+    for (int64_t i = 0; i < stage_num / 2; ++i) {
+      if (stage_set.count(i) != 0) {
+        MS_LOG(EXCEPTION) << "For DualPP, stage which <" << stage_num / 2
+                          << "shouldn't be configured in second half stages. but got configured stage id: " << i;
+      }
+    }
+  }
+  if (!is_dualpipe_ && SizeToLong(stage_set.size()) != stage_num) {
     MS_LOG(EXCEPTION) << "Stage num is " << stage_num << " which is not equal to stage used: " << stage_set.size();
   }
 }
@@ -459,7 +495,7 @@ void PipelineInterleave::BroadCastColoring() {
           user_node->AddPrimalAttr(STAGE, MakeValue(stage));
           continue;
         }
-        if (is_v_shape_) {
+        if (is_v_shape_ || is_dualpipe_) {
           continue;
         }
         auto user_node_stage = user_stage_info->stage();
@@ -730,6 +766,11 @@ void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNo
     auto stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
     auto node_chunk = stage_info->chunk();
     auto user_node_chunk = user_stage_info->chunk();
+    if (is_dualpipe_ && node_chunk < user_node_chunk && (stage_ == stage_num / 2 - 1 || stage_ == stage_num / 2)) {
+      InsertSendReceive(node, user_node, *order, user_pair.second, true);
+      (*order) += 1;
+      continue;
+    }
     if (is_v_shape_ && node_chunk < user_node_chunk && stage_ == stage_num - 1) {
       InsertSendReceive(node, user_node, *order, user_pair.second, true);
       (*order) += 1;
@@ -985,6 +1026,44 @@ void PipelinePostProcess::ModifySendRecvAttr(const std::vector<AnfNodePtr> &all_
   }
 }
 
+void PipelineInterleave::ModifyVShapeSendRecvAttrIfDualPP() {
+  const int64_t stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+  if (!is_dualpipe_) {
+    return;
+  }
+  AnfNodePtrList share_cell_nodes = TopoSort(shared_cell_->get_return());
+  auto rank_list = g_device_manager->GetDeviceListBetweenStage();
+  for (const auto &node : share_cell_nodes) {
+    if (IsPrimitiveCNode(node, prim::kPrimSend)) {
+      CNodePtr sendc = node->cast<CNodePtr>();
+      auto prim = GetCNodePrimitive(node);
+      auto primal_attrs = sendc->primal_attrs();
+      int64_t prim_dst_rank = GetValue<int64_t>(prim->GetAttr(DEST_RANK));
+      bool v_shape_tag = false;
+      if (sendc->HasPrimalAttr(V_SHAPE)) {
+        v_shape_tag = GetValue<bool>(sendc->GetPrimalAttr(V_SHAPE));
+      }
+      if (v_shape_tag) {
+        prim->set_attr(DEST_RANK, MakeValue(stage_num - 1 - prim_dst_rank));
+        prim->set_attr(DST_GLOBAL_RANK, MakeValue(rank_list[stage_num - 1 - prim_dst_rank]));
+      }
+    } else if (IsPrimitiveCNode(node, prim::kPrimReceive)) {
+      CNodePtr rcvc = node->cast<CNodePtr>();
+      auto prim = GetCNodePrimitive(node);
+      auto primal_attrs = rcvc->primal_attrs();
+      int64_t prim_src_rank = GetValue<int64_t>(prim->GetAttr(SRC_RANK));
+      bool v_shape_tag = false;
+      if (rcvc->HasPrimalAttr(V_SHAPE)) {
+        v_shape_tag = GetValue<bool>(rcvc->GetPrimalAttr(V_SHAPE));
+      }
+      if (v_shape_tag) {
+        prim->set_attr(SRC_RANK, MakeValue(stage_num - 1 - prim_src_rank));
+        prim->set_attr(SRC_GLOBAL_RANK, MakeValue(rank_list[stage_num - 1 - prim_src_rank]));
+      }
+    }
+  }
+}
+
 static int64_t CalSrTag(int64_t order, int64_t micro, int64_t interleave_index, int64_t seq_chunk) {
   return order * MAX_MICRO_BATCH_NUM * MAX_INTERLEAVE_NUM + seq_chunk * MAX_SEQ_CHUNK_NUM +
          interleave_index * MAX_INTERLEAVE_NUM + micro;
@@ -1088,7 +1167,8 @@ AnfNodePtr PipelinePostProcess::GenerateMainGraphRecv(const AnfNodePtr &fg_node,
 void PipelinePostProcess::Init(const std::vector<AnfNodePtr> &nodes) {
   shared_cell_ = nullptr;
   shared_cell_users_.clear();
-  is_v_shape_ = true;
+  is_v_shape_ = false;
+  is_dualpp_ = true;
   for (auto &node : nodes) {
     if ((IsPrimitiveCNode(node, prim::kPrimSend) || IsPrimitiveCNode(node, prim::kPrimReceive)) &&
         shared_cell_ == nullptr) {
@@ -1119,8 +1199,12 @@ void PipelinePostProcess::Init(const std::vector<AnfNodePtr> &nodes) {
     if (fg != shared_cell_) {
       continue;
     }
+    int64_t micro_id = GetValue<int64_t>(cnode->GetPrimalAttr(MICRO));
+    micro_size_ = micro_id > micro_size_ ? micro_id : micro_size_;
+    micro_size_++;
     shared_cell_users_.emplace_back(cnode);
   }
+  MS_LOG(INFO) << "In PipelinePostProcess, Get micro_size is: " << micro_size_;
 }
 
 void PipelinePostProcess::GetSendsRecvs(const FuncGraphPtr &fg, int64_t chunk, std::vector<AnfNodePtr> *recvs,
@@ -1181,7 +1265,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionChunkGraph(const FuncGraph
   std::vector<AnfNodePtr> temp;
   std::vector<AnfNodePtr> recvs;
   std::vector<AnfNodePtr> sends;
-  if (is_v_shape_) {
+  if (is_dualpp_ || is_v_shape_) {
     RemoveMonadNode(fg, chunk);
   }
   GetSendsRecvs(fg, chunk, &recvs, &sends, &temp);
@@ -1293,10 +1377,23 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionVSahpeChunkGraph(const std
 void PipelinePostProcess::GraphPartition(const std::vector<AnfNodePtr> &all_nodes) {
   LabelInterleaveIndex();
   std::vector<AnfNodePtr> send_ops;
-  auto no_need_clone_stage = is_v_shape_ ? 0 : stage_num_ - 1;
+  mindspore::CompactSet<int64_t> no_need_clone_stages;
+  if (is_dualpp_ && is_v_shape_) {
+    MS_LOG(EXCEPTION) << "DualPP and ZBV can't be configured at same time.";
+  }
+  no_need_clone_stages.add(stage_num_ - 1);
+  if (is_v_shape_) {
+    no_need_clone_stages.clear();
+    no_need_clone_stages.add(0);
+  }
+  if (is_dualpp_) {
+    no_need_clone_stages.clear();
+    no_need_clone_stages.add(0);
+    no_need_clone_stages.add(stage_num_ - 1);
+  }
   for (size_t i = 0; i < LongToSize(chunk_num_); ++i) {
     auto chunk_fg = shared_cell_;
-    if (stage_ != no_need_clone_stage || i != LongToSize(chunk_num_ - 1)) {
+    if (!no_need_clone_stages.contains(stage_) || i != LongToSize(chunk_num_ - 1)) {
       chunk_fg = BasicClone(shared_cell_);
       chunk_fg->set_flag(FUNC_GRAPH_FLAG_CELL_REUSE, true);
       manager_->AddFuncGraph(chunk_fg);
@@ -1306,7 +1403,7 @@ void PipelinePostProcess::GraphPartition(const std::vector<AnfNodePtr> &all_node
   }
   auto make_tuple = CreateMakeTupleNode(main_graph_, send_ops);
   auto outputs = GetZeroOutputs(main_graph_);
-  if (stage_ == no_need_clone_stage) {
+  if (no_need_clone_stages.contains(stage_)) {
     outputs = main_graph_->output();
   }
   std::vector<AnfNodePtr> out = {NewValueNode(prim::kPrimDepend), outputs, make_tuple};
@@ -1367,6 +1464,126 @@ void PipelinePostProcess::HandleSendParam() {
       break;
     }
   }
+}
+
+void PipelinePostProcess::MicroPartitionIfDualPP() {
+  if (!is_dualpp_) {
+    return;
+  }
+  if (chunk_num_ != 2) {
+    MS_LOG(EXCEPTION) << "For DualPP, Current only support 2 chunk_num, but got chunk size is: " << chunk_num_;
+  }
+  mindspore::CompactSet<int64_t> first_half_micro;
+  mindspore::CompactSet<int64_t> second_half_micro;
+  if (micro_size_ <= 2 || micro_size_ % 2 != 0) {
+    MS_EXCEPTION(ValueError) << "For DualPP, micro_size should be greater than 2, "
+                             << "and micro_size % 2 should equal to zero, but got micro_size_: " << micro_size_;
+  }
+  for (int64_t i = 0; i < micro_size_; ++i) {
+    if (i < micro_size_ / 2) {
+      first_half_micro.insert(i);
+    } else {
+      second_half_micro.insert(i);
+    }
+  }
+  AnfNodePtr main_graph_output = main_graph_->output();
+  if (!IsPrimitiveCNode(main_graph_output, prim::kPrimDepend)) {
+    return;
+  }
+  if (stage_ < stage_num_ / 2) {
+    // 对于前一半stage， chunk0 send 前一半micro， chunk1 send 后一半micro， 但对于stage0 的chunk1 来说，没有send，
+    // 需要特殊处理
+    AnfNodePtr sends_tuple = main_graph_output->cast<CNodePtr>()->input(kIndex2);
+    if (stage_ == 0) {
+      AnfNodePtr mid_add_of_micros_accu = GetMidFromMicrosAdds(main_graph_output);
+      AnfNodePtr add_rhs_input = mid_add_of_micros_accu->cast<CNodePtr>()->input(kIndex2);
+      auto add_user_pairs = manager_->node_users()[mid_add_of_micros_accu];
+      if (add_user_pairs.size() != SIZE_ONE && !IsPrimitiveCNode(add_user_pairs.front().first, prim::kPrimAdd)) {
+        MS_LOG(EXCEPTION) << "Current micro Add node's successor is not an Add Node, Match pattern failed";
+      }
+      manager_->SetEdge(add_user_pairs.front().first, add_user_pairs.front().second, add_rhs_input);
+      CutMicro(sends_tuple, first_half_micro, mindspore::CompactSet<int64_t>());
+    } else {
+      CutMicro(sends_tuple, first_half_micro, second_half_micro);
+    }
+  } else {
+    AnfNodePtr sends_tuple = main_graph_output->cast<CNodePtr>()->input(kIndex2);
+    if (stage_ == stage_num_ - 1) {
+      AnfNodePtr mid_add_of_micros_accu = GetMidFromMicrosAdds(main_graph_output);
+      AnfNodePtr mid_add_of_micros_accu_parent = mid_add_of_micros_accu->cast<CNodePtr>()->input(kIndex1);
+      manager_->SetEdge(main_graph_output, kIndex1, mid_add_of_micros_accu_parent);
+      CutMicro(sends_tuple, second_half_micro, mindspore::CompactSet<int64_t>());
+    } else {
+      CutMicro(sends_tuple, second_half_micro, first_half_micro);
+    }
+  }
+}
+
+AnfNodePtr PipelinePostProcess::GetMidFromMicrosAdds(const AnfNodePtr &main_graph_output) {
+  AnfNodePtr pp_micro_accu_last_add_node = SkipNonRealKernel(main_graph_output);
+  if (!IsPrimitiveCNode(pp_micro_accu_last_add_node, prim::kPrimAdd)) {
+    MS_LOG(EXCEPTION) << "Can't Find PP last micro Add Node"
+                      << "Got node: " << pp_micro_accu_last_add_node->DebugString();
+  }
+  CNodePtr pp_micro_accu_add_cnode = pp_micro_accu_last_add_node->cast<CNodePtr>();
+  CNodePtr add_rhs_input = SkipNonRealKernel(pp_micro_accu_add_cnode->input(kIndex2))->cast<CNodePtr>();
+  while (pp_micro_accu_add_cnode && add_rhs_input && add_rhs_input->HasPrimalAttr(MICRO) &&
+         GetValue<int64_t>(add_rhs_input->GetPrimalAttr(MICRO)) > micro_size_ / 2) {
+    pp_micro_accu_add_cnode = SkipNonRealKernel(pp_micro_accu_add_cnode->input(kIndex1))->cast<CNodePtr>();
+    if (!IsPrimitiveCNode(pp_micro_accu_add_cnode, prim::kPrimAdd)) {
+      break;
+    }
+    add_rhs_input = SkipNonRealKernel(pp_micro_accu_add_cnode->input(kIndex2))->cast<CNodePtr>();
+  }
+  if (!IsPrimitiveCNode(pp_micro_accu_add_cnode, prim::kPrimAdd)) {
+    MS_LOG(EXCEPTION) << "Whe  search mid Add operator from PP micros accumulation, Can't get Add-op, But got: "
+                      << pp_micro_accu_add_cnode->DebugString();
+  }
+  CNodePtr mid_add_rhs_input = SkipNonRealKernel(pp_micro_accu_add_cnode->input(kIndex2))->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(mid_add_rhs_input);
+  if (!mid_add_rhs_input->HasPrimalAttr(MICRO) ||
+      (GetValue<int64_t>(mid_add_rhs_input->GetPrimalAttr(MICRO)) != micro_size_ / 2)) {
+    MS_LOG(EXCEPTION) << "When search mid Add operator from micros accumulation, "
+                      << "Can't get Add-op with (micro_id == micro_size / 2). Got Node is: "
+                      << pp_micro_accu_add_cnode->DebugString();
+  }
+  return pp_micro_accu_add_cnode;
+}
+
+void PipelinePostProcess::CutMicro(const AnfNodePtr &sends_tuple,
+                                   const mindspore::CompactSet<int64_t> &chunk0_micros_reserve,
+                                   const mindspore::CompactSet<int64_t> &chunk1_micros_reserve) {
+  if (!IsPrimitiveCNode(sends_tuple, prim::kPrimMakeTuple)) {
+    return;
+  }
+  constexpr int64_t CHUNK0 = 0;
+  constexpr int64_t CHUNK1 = 1;
+  CNodePtr sends_tuple_cnode = sends_tuple->cast<CNodePtr>();
+  AnfNodePtrList reserve_sends;
+  for (size_t i = 1; i < sends_tuple_cnode->inputs().size(); ++i) {
+    AnfNodePtr send = sends_tuple_cnode->input(i);
+    if (!IsPrimitiveCNode(send, prim::kPrimSend)) {
+      MS_LOG(EXCEPTION) << "For DualPP, Micros sends operator tuple format is incorrect.";
+    }
+    CNodePtr sendc = send->cast<CNodePtr>();
+    int64_t micro_id = -1;
+    int64_t chunk_id = -1;
+    if (sendc->HasPrimalAttr(MICRO) && sendc->HasPrimalAttr(CHUNK)) {
+      micro_id = GetValue<int64_t>(sendc->GetPrimalAttr(MICRO));
+      chunk_id = GetValue<int64_t>(sendc->GetPrimalAttr(CHUNK));
+    }
+    if (micro_id == -1 || chunk_id == -1) {
+      MS_EXCEPTION(ValueError) << "Can't find micro_id or chunk_id for send-op";
+    }
+    if ((chunk_id == CHUNK0 && chunk0_micros_reserve.contains(micro_id)) ||
+        (chunk_id == CHUNK1 && chunk1_micros_reserve.contains(micro_id))) {
+      reserve_sends.emplace_back(send);
+    }
+  }
+  AnfNodePtrList new_sends_maketuple_input = {sends_tuple_cnode->input(kIndex0)};
+  new_sends_maketuple_input.insert(new_sends_maketuple_input.end(), reserve_sends.begin(), reserve_sends.end());
+  AnfNodePtr new_sends_maketuple_node = main_graph_->NewCNode(new_sends_maketuple_input);
+  manager_->Replace(sends_tuple, new_sends_maketuple_node);
 }
 
 void PipelinePostProcess::ElimGraphStage() {

@@ -39,6 +39,7 @@ class PipelineInterleave {
       : manager_(manager), stage_(stage), root_(root), main_graph_(nullptr), virtual_dataset_(nullptr) {}
   virtual ~PipelineInterleave() = default;
   void Init();
+  void SymmetrizeGraphStageForSecondHalfStageIfDualPP();
   void Coloring();
   void BroadCastColoring();
   void CutBorder();
@@ -48,6 +49,7 @@ class PipelineInterleave {
   void ParameterColoring();
   void ElimParameter();
   bool HasNoUpdateParameter();
+  void ModifyVShapeSendRecvAttrIfDualPP();
 
  private:
   void CreateSendReceiveGroup();
@@ -79,7 +81,9 @@ class PipelineInterleave {
   std::vector<std::string> group_;
   bool is_train_{true};
   bool is_v_shape_{false};
+  bool is_dualpipe_{false};
   int64_t global_rank_ = 0;
+  int64_t global_rank_size_ = 0;
   int64_t per_stage_rank_num_ = 0;
 };
 
@@ -95,6 +99,7 @@ class PipelinePostProcess {
   void ElimGraphStage();
   void ModifyParameterList();
   void HandleSendParam();
+  void MicroPartitionIfDualPP();
 
  private:
   void LabelInterleaveIndex();
@@ -109,12 +114,17 @@ class PipelinePostProcess {
   std::vector<AnfNodePtr> GenerateMainGraphSend(const std::vector<AnfNodePtr> &nodes, const AnfNodePtr &node,
                                                 const ValuePtr &micro, const ValuePtr &index);
   AnfNodePtr GenerateMainGraphRecv(const AnfNodePtr &fg_node, const AnfNodePtr &recv);
+  void CutMicro(const AnfNodePtr &send_tuple, const mindspore::CompactSet<int64_t> &chunk0_micros_reserve,
+                const mindspore::CompactSet<int64_t> &chunk1_micros_reserve);
+  AnfNodePtr GetMidFromMicrosAdds(const AnfNodePtr &last_micro_accu_add_node);
   FuncGraphManagerPtr manager_;
   int64_t stage_;
   int64_t stage_num_;
+  int64_t micro_size_ = 0;
   FuncGraphPtr root_;
   int64_t chunk_num_ = 1;
   bool is_v_shape_{false};
+  bool is_dualpp_{false};
   FuncGraphPtr main_graph_;
   FuncGraphPtr shared_cell_;
   std::vector<AnfNodePtr> shared_cell_users_;
