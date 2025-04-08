@@ -4,7 +4,7 @@ project(kernel)
 #set(TOOLCHAIN_DIR $ENV{TOOLCHAIN_DIR})
 set(TOOLCHAIN_DIR "${ASCEND_HOME}/toolkit/toolchain/hcc")
 set(CMAKE_BUILD_TYPE "Release")
-set(CMAKE_CXX_FLAGS_RELEASE "-fPIC -O2 -Wall -s")
+set(CMAKE_CXX_FLAGS_RELEASE "-fPIC -O2 -Wall ")
 set(CMAKE_CXX_FLAGS_DEBUG "-fPIC -O0 -g -Wall")
 set(CAMKE_SKIP_RPATH TRUE)
 set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,-z,relro,-z,now,-z,noexecstack -pie")
@@ -154,7 +154,7 @@ if(EXISTS "${ASCEND_AICPU_PATH}/opp/built-in/op_impl/aicpu/aicpu_kernel/lib/${AI
         -Wl,--whole-archive
         ${ASCEND_AICPU_PATH}/opp/built-in/op_impl/aicpu/aicpu_kernel/lib/${AICPU_OPP_PATH}/libascend_protobuf.a
         -Wl,--no-whole-archive
-        -s
+        
         -Wl,-Bsymbolic
         -Wl,--exclude-libs=libascend_protobuf.a
     )
