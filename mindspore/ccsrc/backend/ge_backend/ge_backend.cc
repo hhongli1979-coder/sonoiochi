@@ -75,6 +75,7 @@
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
 #include "runtime/hardware/device_context_manager.h"
 
+
 namespace mindspore {
 namespace backend {
 namespace ge_backend {
