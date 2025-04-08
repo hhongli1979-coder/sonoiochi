@@ -848,8 +848,8 @@ class _Context:
                              f"{speedup_config_real_path} does not exist, please check whether the "
                              f"'parallel_speed_up_json_path' is correct.")
         try:
-            valid_option = {"recompute_comm_overlap": (ms_ctx_param.recompute_comm_overlap, bool),
-                            "recomputation_communication_overlap": (ms_ctx_param.recompute_comm_overlap, bool),
+            valid_option = {"recompute_comm_overlap": (ms_ctx_param.recompute_comm_overlap, str),
+                            "recomputation_communication_overlap": (ms_ctx_param.recompute_comm_overlap, str),
                             "matmul_grad_comm_overlap": (ms_ctx_param.matmul_grad_comm_overlap, bool),
                             "grad_matmul_communication_overlap": (ms_ctx_param.matmul_grad_comm_overlap, bool),
                             "enable_task_opt": (ms_ctx_param.enable_task_opt, bool),
@@ -910,13 +910,20 @@ class _Context:
                                        f"Please use '{name_replace.get(key)}' instead.")
                     set_func, valid_type = valid_option.get(key)
                     if not isinstance(value, valid_type):
-                        raise TypeError(f"The value type of {key} must be {valid_type}, "
-                                        f"but got value is {value} and type is {type(value)}.")
-                    if key == "pp_1f1b_overlap":
+                        if not ((key == "recompute_comm_overlap" or key == "recomputation_communication_overlap")
+                                and isinstance(value, bool)):
+                            raise TypeError(f"The value type of {key} must be {valid_type}, "
+                                            f"but got value is {value} and type is {type(value)}.")
+                    if key == "pp_1f1b_overlap" or key == "recompute_comm_overlap" \
+                            or key == "recomputation_communication_overlap":
+                        if value == True:
+                            value = ['AlltoAll', 'AlltoAllV', 'AllGather', 'ReduceScatter']
+                        elif value == False:
+                            value = ['']
                         values = value.split(",")
                         for v in values:
                             if v not in ['AlltoAll', 'AlltoAllV', 'MorphAllGather',
-                                         'AllGather', 'ReduceScatter', 'MorphReduceScatter']:
+                                         'AllGather', 'ReduceScatter', 'MorphReduceScatter', '']:
                                 raise ValueError("{} 's value should be subset of ['AlltoAll', 'AlltoAllV',"
                                                  " 'MorphAllGather', 'AllGather', 'ReduceScatter',"
                                                  " 'MorphReduceScatter'].".format(key))
