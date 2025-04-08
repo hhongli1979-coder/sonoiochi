@@ -31,6 +31,7 @@
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace device {
@@ -430,6 +431,18 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
     }
     auto process_stream_id = AnfAlgo::GetStreamId(kernel);
     if (process_stream_id != kDefaultStreamIndex) {
+      if (last_kernel != nullptr) {
+        auto last_process_stream_id = AnfAlgo::GetStreamId(last_kernel);
+        if (last_process_stream_id != kDefaultStreamIndex && last_process_stream_id != process_stream_id) {
+          MS_LOG(WARNING) << "TEST - last_kernel : " << IsPrimitiveCNode(last_kernel, prim::kPrimSend)
+                          << " kernel name : " << last_kernel->fullname_with_scope();
+          if (IsPrimitiveCNode(kernel, prim::kPrimSend)) {
+            AddBoundarySendRecvKernel(kernel_graph, last_process_stream_id, kDefaultStreamIndex, &new_exec_orders,
+                                      &no_event_streams, last_kernel, kernel);
+          }
+        }
+      }
+
       AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, process_stream_id, &new_exec_orders,
                                 &no_event_streams, last_kernel, kernel);
       auto it = producer_streams.find(kernel);
@@ -447,6 +460,10 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
       AddBoundarySendRecvKernel(kernel_graph, process_stream_id, kDefaultStreamIndex, &new_exec_orders,
                                 &no_event_streams, last_kernel, kernel);
     }
+    MS_LOG(WARNING) << "TEST - is privide insert send recv: "
+                    << IsPrimitiveCNode(kernel, std::make_shared<Primitive>(kSendOpName))
+                    << " for kernel: " << kernel->fullname_with_scope()
+                    << ", recv : " << IsPrimitiveCNode(kernel, prim::kPrimReceive);
     std::vector<AnfNodePtr> real_inputs;
     ProcessSideEffect(kernel_graph, kernel, process_stream_id, last_kernel, &real_inputs, &side_effect_map,
                       &no_event_streams, &new_exec_orders);
@@ -460,6 +477,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
       }
     }
     new_exec_orders.push_back(kernel);
+  
     AddDelayedSendRecvKernel(kernel_graph, kernel, cur_idx, process_stream_id, &new_exec_orders, &no_event_streams,
                              &delayed_recv_nodes);
     last_kernel = kernel;
