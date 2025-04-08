@@ -349,8 +349,8 @@ bool AscendKernelRuntime::Run(const session::KernelGraph &graph, bool is_task_si
 #if defined(_WIN32) || defined(_WIN64)
     auto start_time = std::chrono::steady_clock::now();
 #else
-    struct timeval start_time {};
-    struct timeval end_time {};
+    struct timeval start_time{};
+    struct timeval end_time{};
     (void)gettimeofday(&start_time, nullptr);
 #endif
     ret = RunTask(graph);
