@@ -39,7 +39,8 @@ void CommonCommRunTask(const std::function<void(void)> &run_func) {
 }
 void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
                           const StringImmPtr &group, const std::function<void(const HcclComm &, void *)> &launch_func,
-                          const std::function<void(const DeviceEventPtr &, size_t)> &post_func) {
+                          const std::function<void(const DeviceEventPtr &, size_t)> &post_func,
+                          bool enable_lccl_op_stream) {
   const auto &op_name = op->primitive()->name();
   MS_LOG(DEBUG) << "Run device task " << op_name << " end";
 
@@ -65,8 +66,9 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const BaseTensorP
   if (common::IsEnableRuntimeConfig(common::kRuntimeMultiStream)) {
     // multi_stream:true, all communication op use the same communication stream
     comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamID();
-  } else if (common::IsDisableRuntimeConfig(common::kRuntimeMultiStream)) {
+  } else if (common::IsDisableRuntimeConfig(common::kRuntimeMultiStream) || enable_lccl_op_stream) {
     // multi_stream:false, all communication op use the same op stream
+    MS_LOG(WARNING) << "Communication op " << op_name << " use the same op stream";
     comm_stream_id = op->stream_id();
   } else {
     // Default scene, multi_stream:group, all communication op use the communication stream by group

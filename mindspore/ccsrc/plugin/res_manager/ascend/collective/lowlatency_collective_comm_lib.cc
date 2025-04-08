@@ -42,6 +42,7 @@ bool LowlatencyCollectiveCommLib::CreateCommunicationGroup(const std::string &gr
   LowlatencyCommunicationGroupPtr group = std::make_shared<LowlatencyCommunicationGroup>(
     group_name, group_ranks, global_rank_id_, local_group_rank, local_group_size);
   CHECK_IF_NULL(group);
+  MS_LOG(WARNING) << "Create lccl comm group: " << group_name;
   groups_[group_name] = group;
   return true;
 }
