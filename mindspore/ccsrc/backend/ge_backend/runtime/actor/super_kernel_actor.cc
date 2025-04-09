@@ -49,10 +49,12 @@ inline void UpdateShape(const AnfNodePtr &input_node, const KernelTensorPtr &nod
 
 inline bool InputDataNoNeedCopy(const AnfNodePtr &input_node, const KernelTensorPtr &input_kernel_tensor,
                                 const KernelTensorPtr &node_kernel_tensor, const KernelTransformType &type) {
+  if (input_kernel_tensor == nullptr) {
+    return true;
+  }
   auto node_device_tensor = node_kernel_tensor->device_address().get();
   auto input_device_tensor = input_kernel_tensor->device_address().get();
   MS_EXCEPTION_IF_NULL(node_device_tensor);
-  MS_EXCEPTION_IF_NULL(input_device_tensor);
   if (input_device_tensor == nullptr) {
     return true;
   }
@@ -446,15 +448,15 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
     auto &node_device_tensor = node_device_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(node_device_tensor);
     auto &input_kernel_tensor = input_kernel_tensors_[i];
+    if (InputDataNoNeedCopy(input_nodes[i], input_kernel_tensor, node_device_kernel_tensor, type_)) {
+      MS_LOG(DEBUG) << "Actor:" << GetAID() << " input kernel tensor " << i << ":" << input_kernel_tensor
+                    << " no need copy.";
+      continue;
+    }
     MS_EXCEPTION_IF_NULL(input_kernel_tensor);
     auto input_device_tensor = input_kernel_tensors_[i]->device_address().get();
     MS_EXCEPTION_IF_NULL(input_device_tensor);
     MS_EXCEPTION_IF_NULL(input_nodes[i]);
-    if (InputDataNoNeedCopy(input_nodes[i], input_kernel_tensor, node_device_kernel_tensor, type_)) {
-      MS_LOG(DEBUG) << "Actor:" << GetAID() << " input device tensor " << i << ":" << input_device_tensor
-                    << " no need copy.";
-      continue;
-    }
     UpdateShape(input_nodes[i], node_device_kernel_tensor, input_kernel_tensor, type_);
     node_device_tensor->set_user_data(input_device_tensor->user_data());
     node_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
