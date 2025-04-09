@@ -99,11 +99,7 @@ bool GetNextAclKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
     (void)wingman_queue->Pop();
   }
 
-  uint64_t range_id = 0;
-  MSTX_START_WITHOUT_DOMAIN(range_id, mindspore::profiler::MSTX_GETNEXT, stream_ptr);
-  auto ret = AclKernelMod::Launch(inputs, workspace, outputs, stream_ptr);
-  MSTX_END_WITHOUT_DOMAIN(range_id);
-  return ret;
+  return AclKernelMod::Launch(inputs, workspace, outputs, stream_ptr);
 }
 MS_KERNEL_FACTORY_REG(AclKernelMod, GetNext, GetNextAclKernelMod);
 }  // namespace kernel
