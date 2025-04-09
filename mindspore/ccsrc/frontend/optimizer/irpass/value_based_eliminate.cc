@@ -27,10 +27,18 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
+namespace {
 #define UPPER_FLT_LIMIT (FLT_MAX / 2.0)
 #define LOWER_FLT_LIMIT (-FLT_MAX / 2.0)
 // Define the checking mode
 enum class ScalarCheckingMode : int64_t { GREATER_EQUAL = 0, LESS };
+
+template <typename T>
+bool CheckScalarValue(const ScalarPtr &scalar, const ScalarCheckingMode &checking_mode, const float &check_value) {
+  auto value = GetValue<T>(scalar);
+  auto compare_value = static_cast<T>(check_value);
+  return checking_mode == ScalarCheckingMode::GREATER_EQUAL ? value >= compare_value : value < compare_value;
+}
 
 bool IsNodeScalarTrueWith(const AnfNodePtr &node, const ScalarCheckingMode &checking_mode, const float &check_value) {
   auto value_node = node->cast<ValueNodePtr>();
@@ -45,11 +53,12 @@ bool IsNodeScalarTrueWith(const AnfNodePtr &node, const ScalarCheckingMode &chec
 
   auto scalar = value->cast<ScalarPtr>();
   if (scalar != nullptr) {
-    if (scalar->isa<FloatImm>()) {
-      if (checking_mode == ScalarCheckingMode::GREATER_EQUAL) {
-        return GetValue<float>(scalar) >= check_value;
-      }
-      return GetValue<float>(scalar) < check_value;
+    if (scalar->isa<FP32Imm>()) {
+      return CheckScalarValue<float>(scalar, checking_mode, check_value);
+    } else if (scalar->isa<FP64Imm>()) {
+      return CheckScalarValue<double>(scalar, checking_mode, check_value);
+    } else {
+      MS_LOG(EXCEPTION) << "Scalar is neither a FP32Imm nor a FP64Imm.";
     }
   }
   // Check for Tensor [] or Tensor [1]
@@ -105,6 +114,7 @@ bool IsNodeScalarMaxFLT(const AnfNodePtr &node) {
 bool IsNodeScalarMinFLT(const AnfNodePtr &node) {
   return IsNodeScalarTrueWith(node, ScalarCheckingMode::LESS, LOWER_FLT_LIMIT);
 }
+}  // namespace
 
 AnfNodePtr ValueBasedEliminate::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   PatternNode x;
