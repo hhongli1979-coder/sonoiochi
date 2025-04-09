@@ -106,3 +106,4 @@ def test_deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_8p_bmm():
     real_log_path = log_path_preprocess(case_name, device_num)
     for log_path in real_log_path:
         check_log(log_path, check_pair)
+
