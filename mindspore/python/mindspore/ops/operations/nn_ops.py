@@ -8132,10 +8132,10 @@ class FractionalMaxPool3DWithFixedKsize(Primitive):
         This is an experimental API that is subject to change or deletion.
 
     Args:
-        ksize (Union[float, tuple]): Size of the pooling window. `ksize` can be a tuple of three values specify a
+        ksize (Union[int, tuple]): Size of the pooling window. `ksize` can be a tuple of three values specify a
             shape :math:`(k_D, k_H, k_W)`, or a single int `K` for :math:`(K, K, K)`.
         output_shape (Union[int, tuple]): The target output shape. `output_shape` can be a tuple of three values
-            specify a shape :math:`(D_{out}, H_{out}, W_{out})`, or a single float `S` for :math:`(S, S, S)`.
+            specify a shape :math:`(D_{out}, H_{out}, W_{out})`, or a single int `S` for :math:`(S, S, S)`.
         data_format (str, optional): The optional value for data format.
             Currently support ``'NCDHW'`` and ``'NHDWC'`` . Default: ``'NCDHW'`` .
 
@@ -8993,7 +8993,7 @@ class FractionalMaxPoolWithFixedKsize(Primitive):
         ksize (Union[int, tuple[int]]): Size of the pooling window. `ksize` can be a tuple of two values
           specify a shape :math:`(k_H, k_W)`, or a single int `K` for :math:`(K, K)`.
         output_shape (Union[int, tuple[int]]): The target output shape. `output_shape` can be a
-          tuple of two values specify a shape :math:`(H_{out}, W_{out})`, or a single float `S` for :math:`(S, S)`.
+          tuple of two values specify a shape :math:`(H_{out}, W_{out})`, or a single int `S` for :math:`(S, S)`.
         data_format (str, optional): The optional value for data format, is ``'NCHW'`` .
             Default: ``"NCHW"`` .
 

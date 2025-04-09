@@ -123,7 +123,7 @@ std::vector<float> ConvertAnyUtil(const ValuePtr &value, const AnyTraits<std::ve
   std::vector<float> list;
   list.resize(vec->value().size());
   (void)std::transform(vec->value().begin(), vec->value().end(), list.begin(),
-                       [](const ValuePtr &val) { return GetValueWithCheck<float>(val); });
+                       [](const ValuePtr &val) { return GetCastFloatValue<float>(val); });
   return list;
 }
 
