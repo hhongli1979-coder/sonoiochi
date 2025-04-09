@@ -727,7 +727,7 @@ Status FlashAttentionScoreInfo::CheckInputInRingAttention() {
     MS_LOG(ERROR) << "Ring attention currently only supports sparse mode 0";
     return FAILED;
   }
-  if (!common::IsFloatEqual(keep_prob_, 1.0)) {
+  if (!common::IsDoubleEqual(keep_prob_, 1.0)) {
     MS_LOG(ERROR) << "Ring attention currently only supports keep prob 1.0";
   }
   if (is_input_passed_[ops::kFlashAttentionScoreInputAttnMaskIndex] &&
@@ -748,8 +748,8 @@ void FlashAttentionScoreInfo::CheckDynamicShape() {
 
 void FlashAttentionScoreInfo::InitFromInput() {
   head_num_ = GetInputValueFromCNode<int64_t>(cnode_, ops::kFlashAttentionScoreInputHeadNumIndex + 1);
-  keep_prob_ = GetInputValueFromCNode<float>(cnode_, ops::kFlashAttentionScoreInputKeepProbIndex + 1);
-  scale_value_ = GetInputValueFromCNode<float>(cnode_, ops::kFlashAttentionScoreInputScaleValueIndex + 1);
+  keep_prob_ = GetInputValueFromCNode<pyfloat>(cnode_, ops::kFlashAttentionScoreInputKeepProbIndex + 1);
+  scale_value_ = GetInputValueFromCNode<pyfloat>(cnode_, ops::kFlashAttentionScoreInputScaleValueIndex + 1);
   pre_tokens_ = GetInputValueFromCNodeWithDefaultValue<int64_t>(
     cnode_, ops::kFlashAttentionScoreInputPreTokensIndex + 1, kDefaultInt64Value);
   next_tokens_ = GetInputValueFromCNodeWithDefaultValue<int64_t>(

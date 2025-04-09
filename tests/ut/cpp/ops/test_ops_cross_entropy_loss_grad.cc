@@ -26,8 +26,8 @@ std::vector<GeneralInferParam> prepare_params() {
        InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16}, InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(Reduction::NONE)},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(-100)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)}})
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)},
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)}})
     .FeedExpectedOutput({{7, 10}}, {kNumberTypeBFloat16});
   generator
     .FeedInputArgs(
@@ -36,8 +36,8 @@ std::vector<GeneralInferParam> prepare_params() {
        InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16}, InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(Reduction::NONE)},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(-100)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)}})
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)},
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)}})
     .FeedExpectedOutput({{7, 10}}, {kNumberTypeFloat32});
   generator
     .FeedInputArgs(
@@ -46,8 +46,8 @@ std::vector<GeneralInferParam> prepare_params() {
        InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16}, InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(Reduction::NONE)},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(-100)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)}})
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)},
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)}})
     .FeedExpectedOutput({{-1, 10}}, {kNumberTypeBFloat16});
   generator
     .FeedInputArgs(
@@ -56,8 +56,8 @@ std::vector<GeneralInferParam> prepare_params() {
        InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16}, InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(Reduction::NONE)},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(-100)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)}})
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)},
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)}})
     .FeedExpectedOutput({{-1, -1}}, {kNumberTypeFloat16});
 
   generator
@@ -67,8 +67,8 @@ std::vector<GeneralInferParam> prepare_params() {
        InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16}, InferInfoParam{ShapeVector{7}, kNumberTypeBFloat16},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(Reduction::MEAN)},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(-100)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)}})
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)},
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)}})
     .FeedExpectedOutput({{-1, -1}}, {kNumberTypeBFloat16});
 
   generator
@@ -78,8 +78,8 @@ std::vector<GeneralInferParam> prepare_params() {
        InferInfoParam{ShapeVector{-2}, kNumberTypeBFloat16}, InferInfoParam{ShapeVector{-2}, kNumberTypeBFloat16},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(Reduction::MEAN)},
        InferInfoParam{ShapeVector{}, kNumberTypeInt64, CreateScalar<int64_t>(-100)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)},
-       InferInfoParam{ShapeVector{}, kNumberTypeFloat32, CreateScalar<float>(0.0)}})
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)},
+       InferInfoParam{ShapeVector{}, kNumberTypeFloat64, CreateScalar<double>(0.0)}})
     .FeedExpectedOutput({{-2}}, {kNumberTypeFloat32});
 
   return generator.Generate();

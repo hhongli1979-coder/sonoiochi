@@ -17,6 +17,7 @@
 #include "kernel/cpu/multi_margin_loss_cpu_kernel.h"
 
 #include "mindspore/ops/infer/multi_margin_loss.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,7 +36,7 @@ bool MultiMarginLossCPUKernelMod::Init(const std::vector<KernelTensor *> &inputs
                                        const std::vector<KernelTensor *> &outputs) {
   reduction_ = GetValue<std::string>(primitive_->GetAttr(ops::kReduction));
   p_ = GetValue<int64_t>(primitive_->GetAttr(ops::kP));
-  margin_ = GetValue<float>(primitive_->GetAttr(ops::kMargin));
+  margin_ = GetValue<pyfloat>(primitive_->GetAttr(ops::kMargin));
 
   dtype_ = inputs[kZero]->dtype_id();
   input_num_ = inputs.size();

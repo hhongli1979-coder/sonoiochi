@@ -16,6 +16,7 @@
 
 #include "infer/ops_func_impl/fill_scalar.h"
 #include <memory>
+#include <unordered_map>
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
@@ -23,12 +24,27 @@
 
 namespace mindspore {
 namespace ops {
+namespace {
+TypePtr FetchOutTypeFromScalarType(TypeId scalar_type_id) {
+  static const std::unordered_map<TypeId, TypeId> type_map{
+    {kNumberTypePyFloat, kNumberTypeFloat32}, {kNumberTypeInt64, kNumberTypeInt64}, {kNumberTypeBool, kNumberTypeBool}};
+  auto it = type_map.find(scalar_type_id);
+  if (it == type_map.end()) {
+    MS_EXCEPTION(TypeError) << "For 'FillScalar', the type of scalar should be bool, int or float, but got "
+                            << TypeIdToString(scalar_type_id);
+  }
+  return TypeIdToType(it->second);
+}
+}  // namespace
 TypePtr FillScalarFuncImpl::InferType(const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) const {
   auto prim_name = primitive->name();
   auto dtype_type = input_args[kInputIndex2]->GetType();
   if (dtype_type->isa<TypeNone>()) {
-    return std::make_shared<TensorType>(input_args[kInputIndex1]->GetType());
+    auto scalar_type = input_args[kInputIndex1]->GetType();
+    MS_EXCEPTION_IF_NULL(scalar_type);
+    auto scalar_type_id = scalar_type->type_id();
+    return std::make_shared<TensorType>(FetchOutTypeFromScalarType(scalar_type_id));
   }
   auto dtype_ptr = input_args[kInputIndex2]->GetValue();
   if (!dtype_ptr->isa<Int64Imm>()) {
@@ -46,7 +62,8 @@ TypePtrList FillScalarFuncImpl::InferType(const PrimitivePtr &primitive, const V
   MS_EXCEPTION_IF_NULL(value_ptr);
   auto dtype_ptr = input_values[kInputIndex2];
   if (dtype_ptr->isa<None>()) {
-    return {value_ptr->type()};
+    auto scalar_type_id = value_ptr->type()->type_id();
+    return {FetchOutTypeFromScalarType(scalar_type_id)};
   }
   if (!dtype_ptr->isa<Int64Imm>()) {
     MS_EXCEPTION(TypeError) << "For '" << prim_name

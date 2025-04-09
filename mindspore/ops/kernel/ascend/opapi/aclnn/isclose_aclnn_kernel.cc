@@ -19,6 +19,7 @@
 #include <functional>
 #include "ir/tensor.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore {
 namespace kernel {
@@ -26,8 +27,8 @@ namespace isclose {
 
 void IsCloseAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
-  rtol_ = static_cast<double>(device::ascend::ConvertKernelTensor<float>(inputs[kIndex2]));
-  atol_ = static_cast<double>(device::ascend::ConvertKernelTensor<float>(inputs[kIndex3]));
+  rtol_ = static_cast<double>(device::ascend::ConvertKernelTensor<pyfloat>(inputs[kIndex2]));
+  atol_ = static_cast<double>(device::ascend::ConvertKernelTensor<pyfloat>(inputs[kIndex3]));
   equal_nan_ = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex4]);
 
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], rtol_, atol_, equal_nan_, outputs[kIndex0]);

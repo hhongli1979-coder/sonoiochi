@@ -88,7 +88,7 @@ class CrossEntropyLossInfo : public SoftmaxCrossEntropyWithLogitsInfo {
 
   int64_t reduction_ = Reduction::MEAN;
   int64_t ignore_index_ = -100;
-  float_t label_smoothing_ = 0.0;
+  pyfloat label_smoothing_ = 0.0;
 };
 }  // namespace parallel
 }  // namespace mindspore

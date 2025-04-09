@@ -217,6 +217,8 @@ class FillInfer : public abstract::OpInferBase {
       infer_result = CreateValuedTensor<bool>(infered_type, infered_shape, GetValue<bool>(input_value_ptr));
     } else if (input_value_type_id == kNumberTypeFloat32) {
       infer_result = CreateValuedTensor<float>(infered_type, infered_shape, GetValue<float>(input_value_ptr));
+    } else if (input_value_type_id == kNumberTypeFloat64) {
+      infer_result = CreateValuedTensor<double>(infered_type, infered_shape, GetValue<double>(input_value_ptr));
     } else if (input_value_type_id == kNumberTypeInt32) {
       infer_result = CreateValuedTensor<int32_t>(infered_type, infered_shape, GetValue<int32_t>(input_value_ptr));
     } else if (input_value_type_id == kNumberTypeInt64) {

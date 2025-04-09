@@ -35,10 +35,15 @@ bool CheckAllFormatsSame(const DefaultIrBuilder *ib,
   }
   const auto &fmt_0 = inputs[0]->GetFormat();
   for (size_t i = 1; i < inputs.size(); i++) {
-    MS_LOG(INFO) << i << "th format: " << inputs[i]->GetFormat();
-    bool is_same = check == nullptr ? (inputs[i]->GetFormat() == fmt_0) : check(inputs[i]->GetFormat(), fmt_0);
+    const auto &input_i = inputs[i];
+    const auto &input_i_type = input_i->GetDtype();
+    if (!input_i_type->isa<TensorType>()) {
+      continue;
+    }
+    MS_LOG(INFO) << i << "th format: " << input_i->GetFormat();
+    bool is_same = check == nullptr ? (input_i->GetFormat() == fmt_0) : check(input_i->GetFormat(), fmt_0);
     if (!is_same) {
-      MS_LOG(INFO) << "The " << i << "th format: " << inputs[i]->GetFormat() << " is not same as 0th format: " << fmt_0
+      MS_LOG(INFO) << "The " << i << "th format: " << input_i->GetFormat() << " is not same as 0th format: " << fmt_0
                    << " of op " << ib->name();
       return false;
     }

@@ -514,7 +514,7 @@ def test_concat_is_the_input_of_padv3():
 
     phase = compile_net(net, input_x)
     validator = ParallelValidator(net, phase)
-    assert validator.check_node_inputs_has('PadV3-0', ['Concat-0'])
+    assert validator.check_node_inputs_has('PadV3-0', ['TensorToTuple-0'])
 
 
 def test_dynamic_fillv2():

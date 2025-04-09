@@ -25,7 +25,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr Dropout2dExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input,
-                                              const FP32ImmPtr &p, const BoolImmPtr &training,
+                                              const FP64ImmPtr &p, const BoolImmPtr &training,
                                               const BoolImmPtr &inplace, const TensorPtr &seed,
                                               const TensorPtr &offset) {
   auto training_ = training->value();
@@ -72,7 +72,7 @@ tensor::TensorPtr Dropout2dExtAscendCustomize(const std::shared_ptr<OpRunner> &o
   noise_shape[kIndex1] = input_shape[kIndex1];
   auto empty =
     new_empty(input, MakeValue<std::vector<int64_t>>(noise_shape)->cast<ValueTuplePtr>(), std::nullopt, std::nullopt);
-  auto noise_p = std::make_shared<FP32Imm>(static_cast<float>(1 - p_));
+  auto noise_p = std::make_shared<FP64Imm>(static_cast<float>(1 - p_));
   auto bernoulli_out = inplace_bernoulli_scalar(empty, noise_p, seed, offset);
   auto noise = inplace_divs(bernoulli_out, noise_p);
 

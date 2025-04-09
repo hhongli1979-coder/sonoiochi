@@ -32,7 +32,7 @@ std::tuple<mindspore::tensor::TensorPtr, mindspore::tensor::TensorPtr> InternalM
   const std::optional<mindspore::tensor::TensorPtr> &deq_scale_pv_tensor,
   const std::optional<mindspore::tensor::TensorPtr> &q_seq_lens_tensor,
   const std::optional<mindspore::tensor::TensorPtr> &context_lens_tensor, const mindspore::Int64ImmPtr &head_num,
-  const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &kv_head_num,
+  const mindspore::FP64ImmPtr &scale_value, const mindspore::Int64ImmPtr &kv_head_num,
   const mindspore::Int64ImmPtr &mask_mode, const mindspore::Int64ImmPtr &is_ring);
 }  // namespace pyboost
 }  // namespace kernel

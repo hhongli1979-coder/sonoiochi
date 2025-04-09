@@ -32,7 +32,7 @@
 #include "acl/acl_base.h"
 #include "ir/tensor.h"
 #include "kernel/ascend/acl_ir/acl_convert.h"
-#include "common/device_address.h"
+#include "include/runtime/hardware_abstract/kernel_base/device_address.h"
 #include "kernel/ascend/acl_ir/acl_helper.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 
@@ -197,6 +197,26 @@ class OpApiTensorConverter : public AttrHelper<OpApiTensorConverter> {
   }
 };
 
+inline static std::vector<int64_t> GetStorageShape(const DeviceSyncPtr &device_sync, TypeId type_id) {
+  auto size = device_sync->GetSize();
+  auto item_size = abstract::TypeIdSize(type_id);
+  int64_t num = size / item_size;
+  return std::vector<int64_t>{num};
+}
+
+inline static std::vector<int64_t> GetStridesFromShape(const std::vector<int64_t> &shape) {
+  // Create strides.
+  auto strides = shape;
+  if (!strides.empty()) {
+    strides.erase(strides.begin());
+  }
+  strides.push_back(1);
+  for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
+    strides[i] = strides[i] * strides[i + 1];
+  }
+  return strides;
+}
+
 inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
@@ -227,85 +247,14 @@ inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
     format = ACL_FORMAT_FRACTAL_NZ;
   }
 
-  aclTensor *acl_tensor = nullptr;
   const auto &storage_info = tensor->tensor_storage_info();
-  if (storage_info == nullptr) {
-    // Create strides.
-    auto strides = shape;
-    if (!strides.empty()) {
-      strides.erase(strides.begin());
-    }
-    strides.push_back(1);
-    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-      strides[i] = strides[i] * strides[i + 1];
-    }
-    acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                 shape.size(), tensor->device_ptr());
-  } else {
-    const auto &strides = storage_info->strides;
-    const auto &storage_shape = storage_info->ori_shape;
-    acl_tensor =
-      aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), SizeToLong(storage_info->storage_offset),
-                      format, storage_shape.data(), storage_shape.size(), tensor->device_ptr());
-  }
+  auto strides = storage_info ? storage_info->strides : GetStridesFromShape(shape);
+  int64_t storage_offset = storage_info ? storage_info->storage_offset : 0;
+  auto storage_shape = GetStorageShape(tensor->device_address(), tensor->dtype_id());
+  aclTensor *acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), storage_offset,
+                                          format, storage_shape.data(), storage_shape.size(), tensor->device_ptr());
 
   return acl_tensor;
-}
-
-inline aclTensor *ConvertType(device::DeviceAddress *device_address) {
-  static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
-  if (aclCreateTensor == nullptr) {
-    return nullptr;
-  }
-  if (device_address == nullptr) {
-    return nullptr;
-  }
-
-  auto acl_data_type = AclConverter::ConvertType(device_address->type_id());
-  const auto &shape = device_address->GetShapeVector();
-  const auto shape_size = shape.size();
-  aclFormat format = ACL_FORMAT_ND;
-  switch (shape_size) {
-    case 3:
-      format = ACL_FORMAT_NCL;
-      break;
-    case 4:
-      format = ACL_FORMAT_NCHW;
-      break;
-    case 5:
-      format = ACL_FORMAT_NCDHW;
-      break;
-    default:
-      format = ACL_FORMAT_ND;
-  }
-
-  aclTensor *acl_tensor = nullptr;
-  const auto &storage_info = device_address->GetTensorStorageInfo();
-  if (storage_info == nullptr) {
-    // Create strides.
-    auto strides = shape;
-    if (!strides.empty()) {
-      strides.erase(strides.begin());
-    }
-    strides.push_back(1);
-    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-      strides[i] = strides[i] * strides[i + 1];
-    }
-    acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                 shape.size(), device_address->GetMutablePtr());
-  } else {
-    const auto &strides = storage_info->strides;
-    const auto &storage_shape = storage_info->ori_shape;
-    acl_tensor =
-      aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), SizeToLong(storage_info->storage_offset),
-                      format, storage_shape.data(), storage_shape.size(), device_address->GetMutablePtr());
-  }
-
-  return acl_tensor;
-}
-
-inline aclTensor *ConvertType(const device::DeviceAddressPtr &device_address) {
-  return ConvertType(device_address.get());
 }
 
 inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
@@ -336,37 +285,19 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
     default:
       format = ACL_FORMAT_ND;
   }
-  aclTensor *acl_tensor = nullptr;
+
   const auto &storage_info = tensor->tensor_storage_info();
-  if (storage_info == nullptr) {
-    // Create strides.
-    auto strides = shape;
-    if (!strides.empty()) {
-      strides.erase(strides.begin());
-    }
-    strides.push_back(1);
-    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-      strides[i] = strides[i] * strides[i + 1];
-    }
-    // Check if shape need transpose.
-    if (trans) {
-      std::swap(shape[shape.size() - 1], shape[shape.size() - 2]);
-      std::swap(strides[strides.size() - 1], strides[strides.size() - 2]);
-    }
-    acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                 shape.size(), tensor->device_ptr());
-  } else {
-    auto strides = storage_info->strides;
-    const auto &storage_shape = storage_info->ori_shape;
-    // Check if shape need transpose.
-    if (trans) {
-      std::swap(shape[shape.size() - 1], shape[shape.size() - 2]);
-      std::swap(strides[strides.size() - 1], strides[strides.size() - 2]);
-    }
-    acl_tensor =
-      aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), SizeToLong(storage_info->storage_offset),
-                      format, storage_shape.data(), storage_shape.size(), tensor->device_ptr());
+  auto strides = storage_info ? storage_info->strides : GetStridesFromShape(shape);
+  int64_t storage_offset = storage_info ? storage_info->storage_offset : 0;
+  // Check if shape need transpose.
+  if (trans) {
+    std::swap(shape[shape.size() - 1], shape[shape.size() - 2]);
+    std::swap(strides[strides.size() - 1], strides[strides.size() - 2]);
   }
+  auto storage_shape = GetStorageShape(tensor->device_address(), tensor->dtype_id());
+  aclTensor *acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), storage_offset,
+                                          format, storage_shape.data(), storage_shape.size(), tensor->device_ptr());
+
   return acl_tensor;
 }
 
@@ -400,19 +331,8 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
                       << tensor->ToString();
   }
 
-  static const auto GetTensorNum = [](const std::vector<int64_t> &shape) {
-    auto num = std::accumulate(shape.begin(), shape.end(), int64_t(1), std::multiplies<int64_t>());
-    return num;
-  };
   const auto &strides = tensor->stride();
-  std::vector<int64_t> storage_shape;
-  const auto &storage_info = tensor->storage_info();
-  if (storage_info) {
-    storage_shape = std::vector<int64_t>{GetTensorNum(storage_info->ori_shape)};
-  } else {
-    storage_shape = std::vector<int64_t>{GetTensorNum(shape)};
-  }
-
+  auto storage_shape = GetStorageShape(device_address, tensor->data_type());
   auto acl_tensor =
     aclCreateTensor(shape.data(), shape.size(), acl_data_type, strides.data(), tensor->storage_offset(), format,
                     storage_shape.data(), storage_shape.size(), device_address->GetMutablePtr());

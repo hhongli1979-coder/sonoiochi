@@ -29,7 +29,7 @@ std::tuple<mindspore::tensor::TensorPtr, mindspore::tensor::TensorPtr> InternalM
   const std::optional<mindspore::tensor::TensorPtr> &deq_scale_pv_tensor,
   const std::optional<mindspore::tensor::TensorPtr> &q_seq_lens_tensor,
   const std::optional<mindspore::tensor::TensorPtr> &context_lens_tensor, const mindspore::Int64ImmPtr &head_num,
-  const mindspore::FP32ImmPtr &scale_value, const mindspore::Int64ImmPtr &kv_head_num,
+  const mindspore::FP64ImmPtr &scale_value, const mindspore::Int64ImmPtr &kv_head_num,
   const mindspore::Int64ImmPtr &mask_mode, const mindspore::Int64ImmPtr &is_ring) {
   op->InferOutput(query_tensor, q_rope_tensor, kv_cache_tensor, k_rope_tensor, block_tables_tensor, attn_mask_tensor,
                   deq_scale_qk_tensor, deq_scale_pv_tensor, q_seq_lens_tensor, context_lens_tensor, head_num,
@@ -37,7 +37,7 @@ std::tuple<mindspore::tensor::TensorPtr, mindspore::tensor::TensorPtr> InternalM
 
   // Convert ValuePtr to c++ scalar
   auto head_num_imm = GetValue<int64_t>(head_num);
-  auto scale_value_imm = GetValue<float>(scale_value);
+  auto scale_value_imm = static_cast<float>(scale_value->value());
   auto kv_head_num_imm = GetValue<int64_t>(kv_head_num);
   auto mask_mode_imm = GetValue<int64_t>(mask_mode);
   auto is_ring_imm = GetValue<int64_t>(is_ring);

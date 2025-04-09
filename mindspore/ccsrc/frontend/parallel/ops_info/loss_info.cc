@@ -179,10 +179,10 @@ Status CrossEntropyLossInfo::GetAttrs() {
   }
 
   // label_smoothing
-  const std::optional<float_t> &label_smoothing_opt_ =
-    GetScalarValueFromInputs<float_t>(input_value_, op_name, LABEL_SMOOTHING);
-  if (label_smoothing_opt_.has_value()) {
-    const float_t label_smoothing_val = label_smoothing_opt_.value();
+  const std::optional<pyfloat> &label_smoothing_opt =
+    GetScalarValueFromInputs<pyfloat>(input_value_, op_name, LABEL_SMOOTHING);
+  if (label_smoothing_opt.has_value()) {
+    const pyfloat label_smoothing_val = label_smoothing_opt.value();
     if ((label_smoothing_val < 0.0) || (label_smoothing_val > 1.0)) {
       MS_LOG(ERROR) << name_ << " : 'label_smoothing' is " << label_smoothing_val << ", it is out of range [0.0, 1.0].";
       return FAILED;

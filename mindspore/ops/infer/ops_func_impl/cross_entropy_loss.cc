@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore {
 namespace ops {
@@ -82,7 +83,7 @@ ShapeArray CrossEntropyLossFuncImpl::InferShape(const PrimitivePtr &primitive,
     }
   }
 
-  const auto &lse_for_zloss_opt = input_infos[kInputIndex6]->GetScalarValue<float>();
+  const auto &lse_for_zloss_opt = input_infos[kInputIndex6]->GetScalarValue<pyfloat>();
   if (!lse_for_zloss_opt.has_value()) {
     out_lse_for_zloss_shape = ShapeVector({abstract::TensorShape::kShapeDimAny});
   } else {
