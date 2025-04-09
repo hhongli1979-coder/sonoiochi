@@ -71,7 +71,7 @@
 #include "backend/common/pass/ir_fission/seed_adapter.h"
 #include "backend/common/pass/insert_tensor_move_for_communication.h"
 #include "backend/common/pass/other/process_partial_inline.h"
-#include "backend/ge_backend/pass/expander_fallback.h"
+#include "plugin/device/ascend/optimizer/ge/expander_fallback.h"
 #include "backend/common/pass/other/convert_pad_v3_paddings.h"
 #include "backend/common/pass/other/convert_embedding_dense_grad_padding.h"
 #include "backend/common/pass/mindir/renorm_split.h"
