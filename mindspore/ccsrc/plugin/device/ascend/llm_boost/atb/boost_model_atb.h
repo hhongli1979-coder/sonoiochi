@@ -25,7 +25,6 @@
 #include "plugin/device/ascend/llm_boost/atb/workspace.h"
 
 #include "atb_speed/base/model.h"
-#include "atb_speed/utils/timer.h"
 
 namespace mindspore {
 namespace kernel {
