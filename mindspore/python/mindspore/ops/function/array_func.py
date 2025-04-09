@@ -1120,7 +1120,7 @@ def chunk_ext(input, chunks, dim=0):
     Cut the input Tensor into `chunks` sub-tensors along the specified axis.
 
     Note:
-        This function may return less than the specified number of chunks!
+        This function may return less than the specified number of chunks! 
 
     .. warning::
         This is an experimental API that is subject to change or deletion.
