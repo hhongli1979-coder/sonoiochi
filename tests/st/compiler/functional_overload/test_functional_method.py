@@ -487,7 +487,7 @@ def test_method_wrong_type_of_keyword():
     with pytest.raises(TypeError) as raise_info:
         func(Tensor(1))
 
-    assert "max(): argumeent 'initial' must be Number but got list of Any" in str(raise_info.value)
+    assert "max(): argument 'initial' must be Number but got list of Any" in str(raise_info.value)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_method_wrong_type_of_1_candidate():

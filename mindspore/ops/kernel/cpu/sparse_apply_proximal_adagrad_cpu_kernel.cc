@@ -26,7 +26,7 @@ namespace kernel {
 namespace sparse_apply_proximal_adagrad_cpu {
 using namespace sparse_optimizer_cpu;
 namespace {
-constexpr size_t kSparseApplyProximalAdagradInputsNum = 7;
+constexpr size_t kSparseApplyProximalAdagradInputsNum = 8;
 constexpr size_t kSparseApplyProximalAdagradWorkspaceSize = 4;
 constexpr char kKernelName[] = "SparseApplyProximalAdagrad";
 constexpr size_t kVarIndex = 0;
@@ -209,6 +209,7 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &SparseApplyProximalAdag
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
        .AddOutputAttr(kNumberTypeFloat32)
        .AddOutputAttr(kNumberTypeFloat32)
        .AddOutInRef(0, 0),
@@ -221,6 +222,7 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &SparseApplyProximalAdag
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
        .AddOutputAttr(kNumberTypeFloat32)
        .AddOutputAttr(kNumberTypeFloat32)
        .AddOutInRef(0, 0),

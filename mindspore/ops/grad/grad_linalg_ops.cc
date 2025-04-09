@@ -71,7 +71,7 @@ NodePtr Syminvadj(BpropBuilder *ib, const NodePtr &x) {
   auto diag_half = ib->Emit(
     "Muls", {ib->Emit("Diagonal", {ret, ib->EmitValue(MakeValue<int64_t>(0)), ib->EmitValue(MakeValue<int64_t>(-2)),
                                    ib->EmitValue(MakeValue<int64_t>(-1))}),
-             ib->Value<float>(0.5)});
+             ib->Value<pyfloat>(0.5)});
   ret = ib->Emit("MatrixSetDiagV3", {ret, diag_half, ib->Tensor(0, kInt32)},
                  {{"align", MakeValue("RIGHT_LEFT")}, {"max_length", MakeValue(matrix_max_length)}});
   return ret;
@@ -82,7 +82,7 @@ NodePtr Syminvadj_dyn(Emitter *e, const NodePtr &x) {
   auto diag_half =
     e->Emit("Muls", {e->Emit("Diagonal", {ret, e->EmitValue(MakeValue<int64_t>(0)),
                                           e->EmitValue(MakeValue<int64_t>(-2)), e->EmitValue(MakeValue<int64_t>(-1))}),
-                     e->Value<float>(0.5)});
+                     e->Value<pyfloat>(0.5)});
   ret = e->Emit("MatrixSetDiagV3", {ret, diag_half, e->Tensor(0, kInt32)},
                 {{"align", MakeValue("RIGHT_LEFT")}, {"max_length", MakeValue(matrix_max_length)}});
 

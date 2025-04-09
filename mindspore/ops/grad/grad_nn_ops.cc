@@ -32,6 +32,7 @@
 #include "utils/ms_context.h"
 #include "mindapi/base/types.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore::expander::bprop {
 namespace {
@@ -44,7 +45,7 @@ NodePtr ApplyAdam(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std
 
   auto grad_dtype = ib->GetDtype(dout);
 
-  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  auto backward_float_params = GetValue<std::vector<pyfloat>>(ib->GetAttr("backward_float_params"));
   MS_ASSERT(backward_float_params.size() == kIndex6);
   auto beta1_power = ib->Tensor(backward_float_params[0], grad_dtype);
   auto beta2_power = ib->Tensor(backward_float_params[1], grad_dtype);
@@ -80,7 +81,7 @@ NodePtr ApplyFtrl(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std
 
   auto grad_dtype = ib->GetDtype(dout);
 
-  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  auto backward_float_params = GetValue<std::vector<pyfloat>>(ib->GetAttr("backward_float_params"));
   MS_ASSERT(backward_float_params.size() == kIndex4);
   auto lr = ib->Tensor(backward_float_params[0], grad_dtype);
   auto lr_power = ib->Tensor(backward_float_params[1], grad_dtype);
@@ -113,7 +114,7 @@ NodePtr ApplyAdamW(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const st
 
   auto grad_dtype = ib->GetDtype(dout);
 
-  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  auto backward_float_params = GetValue<std::vector<pyfloat>>(ib->GetAttr("backward_float_params"));
   MS_ASSERT(backward_float_params.size() == kIndex7);
   auto beta1_power = ib->Tensor(backward_float_params[0], grad_dtype);
   auto beta2_power = ib->Tensor(backward_float_params[1], grad_dtype);
@@ -159,7 +160,7 @@ NodePtr ApplyAdaGrad(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const 
 
   auto grad_dtype = ib->GetDtype(dout);
 
-  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  auto backward_float_params = GetValue<std::vector<pyfloat>>(ib->GetAttr("backward_float_params"));
   assert(backward_float_params.size() == kIndex1);
   auto lr = ib->Tensor(backward_float_params.at(0), grad_dtype);
 
@@ -189,7 +190,7 @@ NodePtr ApplySgd(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const std:
 
   auto grad_dtype = ib->GetDtype(dout);
 
-  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  auto backward_float_params = GetValue<std::vector<pyfloat>>(ib->GetAttr("backward_float_params"));
   assert(backward_float_params.size() == kIndex1);
   auto lr = ib->Tensor(backward_float_params[0], grad_dtype);
 
@@ -219,7 +220,7 @@ NodePtr ApplyRmsprop(BpropBuilder *ib, const std::vector<NodePtr> &nodes, const 
 
   auto grad_dtype = ib->GetDtype(dout);
 
-  auto backward_float_params = GetValue<std::vector<float>>(ib->GetAttr("backward_float_params"));
+  auto backward_float_params = GetValue<std::vector<pyfloat>>(ib->GetAttr("backward_float_params"));
   assert(backward_float_params.size() == kIndex4);
   auto lr = ib->Tensor(backward_float_params[kIndex0], grad_dtype);
   auto rho = ib->Tensor(backward_float_params[kIndex1], grad_dtype);
@@ -263,7 +264,7 @@ NodePtr FakeRemoteAndTableFindInitBackwardFunc(BpropBuilder *ib, const std::vect
 }
 
 NodePtrList Dropout2DBpropExpander(BpropBuilder *ib) {
-  auto keep_prob = GetValue<float>(ib->GetAttr("keep_prob"));
+  auto keep_prob = GetValue<pyfloat>(ib->GetAttr("keep_prob"));
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
@@ -3693,7 +3694,7 @@ REG_BPROP_BUILDER("CeLU").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto x_dtype = ib->GetDtype(x);
   auto alpha = ib->GetInput(kIndex1);
-  auto alpha_value = GetValue<float>(alpha->BuildValue());
+  auto alpha_value = GetValue<pyfloat>(alpha->BuildValue());
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
   auto greater = ib->GreaterEqual(x, ib->Tensor(0.0, x_dtype));
