@@ -1,0 +1,7 @@
+tqdm
+numpy
+openai
+matplotlib
+scipy
+datasets
+scikit-learn
