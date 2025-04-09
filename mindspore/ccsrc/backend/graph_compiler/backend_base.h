@@ -155,6 +155,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
 
   void ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &);
 
+  void RecordMultiStream(const GraphCompilerInfo &graph_compiler_info);
   // Wait multi stream finish.
   void WaitMultiStream(const GraphCompilerInfo &graph_compiler_info);
 

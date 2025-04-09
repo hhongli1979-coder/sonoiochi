@@ -463,6 +463,7 @@ void MindRTBackend::RunActorSet(const ActorInfo &actor_info, runtime::ActorSet *
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
+  RecordMultiStream(graph_compiler_info);
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
 }
 
@@ -569,6 +570,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     }
     WaitTaskFinish();
   }
+  RecordMultiStream(graph_compiler_info);
   python_adapter::PyAdapterCallback::ProcessUnPairedCellHook(true);
   MS_LOG(INFO) << "Status record: end run graph by single op";
 }
