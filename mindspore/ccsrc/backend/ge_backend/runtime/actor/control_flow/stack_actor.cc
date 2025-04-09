@@ -325,7 +325,10 @@ void StackActor::FetchInput(OpContext<KernelTensor> *const context) {
   ControlActor::FetchInput(context);
   for (size_t i = 0; i < input_kernel_tensors_.size(); ++i) {
     const auto &kernel_tensor = input_kernel_tensors_[i];
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    if (kernel_tensor == nullptr) {
+      MS_LOG(DEBUG) << "Index " << i << " input kernel tensor is null.";
+      continue;
+    }
     const auto &device_tensor = kernel_tensor->device_address();
     MS_LOG(DEBUG) << "Input device tensor:" << device_tensor
                   << " ptr:" << (device_tensor == nullptr ? nullptr : device_tensor->GetPtr())
