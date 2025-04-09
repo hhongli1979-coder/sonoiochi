@@ -17,11 +17,12 @@
 #include "backend/ge_backend/pass/expander_fallback.h"
 #include <vector>
 #include "backend/common/expander/fallback/expander_fallback.h"
-#include "backend/ge_backend/graph_ir/utils.h"
 #include "backend/common/pass/value_graph_binder.h"
 #include "common/device_type.h"
 #include "include/backend/kernel_graph.h"
+#include "include/common/utils/anfalgo.h"
 #include "kernel/ascend/opapi/aclnn_kernel_build.h"
+#include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
 
 namespace mindspore {
 namespace opt {
@@ -33,7 +34,7 @@ bool ExpanderFallback::Run(const FuncGraphPtr &graph) {
   auto IsEnableAclnn = [&is_kbk](const AnfNodePtr &node) {
     return is_kbk && kernel::IsRegisteredAclnnOp(common::AnfAlgo::GetCNodeName(node));
   };
-  auto IsRegisteredAdapter = [](const AnfNodePtr &node) { return backend::ge_backend::ConvertCheck(node); };
+  auto IsRegisteredAdapter = [](const AnfNodePtr &node) { return device::ascend::ConvertCheck(node); };
 
   bool changed = false;
   std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());

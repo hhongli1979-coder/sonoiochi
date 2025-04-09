@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "plugin/device/ascend/optimizer/ir_fusion/flash_attention_fusion.h"
+#include "backend/common/pass/ir_fusion/flash_attention_fusion.h"
 #include <memory>
 #include "backend/common/pass/common/gllo_utils.h"
 #include "ops_utils/op_utils.h"
