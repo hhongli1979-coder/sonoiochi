@@ -321,6 +321,28 @@ bool MultiStreamController::SyncNotDefaultStreams() {
   return ret;
 }
 
+bool MultiStreamController::RecordMultiStream(size_t record_stream_id) {
+  LockGuard lock(lock_);
+  MS_LOG(INFO) << "Record multi stream on stream id : " << record_stream_id << ".";
+  const auto &stream_ids = device_res_base_->GetStreamIds();
+  if (event_pool_ == nullptr) {
+    MS_LOG(WARNING) << "Event pool is not initialized.";
+    event_pool_ = std::make_shared<EventPool>([&]() {
+      // Event in pool need to do synchronization between streams, need to enable blocking.
+      return device_res_base_->CreateRuntimeEvent(true, false);
+    });
+  }
+  device_res_base_->BindDeviceToCurrentThread(true);
+  auto event = event_pool_->Get();
+  for (auto stream_id : stream_ids) {
+    if (stream_id != record_stream_id) {
+      event->RecordEvent(record_stream_id);
+      event->WaitEvent(stream_id);
+    }
+  }
+  return true;
+}
+
 bool MultiStreamController::WaitMultiStream(size_t wait_stream_id) {
   LockGuard lock(lock_);
   MS_LOG(INFO) << "Wait multi stream on wait stream id : " << wait_stream_id << ".";

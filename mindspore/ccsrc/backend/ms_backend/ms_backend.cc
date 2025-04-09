@@ -461,6 +461,7 @@ void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_se
                    graph_compiler_info.enable_graph_pipeline_);
   actor_set->output_actor_->FreeSummaryNodeMem();
   runtime::GraphScheduler::GetInstance().ClearActorData(actor_set);
+  RecordMultiStream(graph_compiler_info);
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
   MS_LOG(INFO) << "Status record: end run actor: " << graph_id;
@@ -571,6 +572,7 @@ void MSBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info,
     }
     WaitTaskFinish();
   }
+  RecordMultiStream(graph_compiler_info);
   python_adapter::PyAdapterCallback::ProcessUnPairedCellHook(true);
   MS_LOG(INFO) << "Status record: end run graph by single op";
 }
