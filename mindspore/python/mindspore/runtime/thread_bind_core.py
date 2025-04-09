@@ -18,6 +18,7 @@ import subprocess
 from dataclasses import dataclass
 from typing import Union
 import re
+import os
 from mindspore import log as logger
 from mindspore import context
 
@@ -320,12 +321,15 @@ def _assign_cpu_to_module(device_to_cpu_map):
         dict: Mapping of device to its affinity CPUs based on module segmentation.
     """
     module_bind_core_policy = {}
+    data_core_idx = os.getenv("DATA_CORE_IDX")
+    if data_core_idx:
+        core_idx = [int(num) for num in data_core_idx.split(",")]
+    else:
+        logger.warning(f"data_core_idx is set to {data_core_idx}, data bind core is not enabled.") 
+
     for device, cpu_list in device_to_cpu_map.items():
         thread_to_cpu_map = {}
-        thread_to_cpu_map["main"] = [cpu_list[0]]
-        thread_to_cpu_map["runtime"] = cpu_list[1:6]
-        thread_to_cpu_map["pynative"] = cpu_list[1:5]
-        thread_to_cpu_map["minddata"] = cpu_list[6:]
+        thread_to_cpu_map["minddata"] = [cpu_list[idx] for idx in core_idx if idx < len(cpu_list)]
         module_bind_core_policy[device] = thread_to_cpu_map
     return module_bind_core_policy
 
