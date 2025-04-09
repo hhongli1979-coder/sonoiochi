@@ -305,6 +305,8 @@ def get_support_dtype_list(src_type, dst_type):
 
 def tensor_to_number(data, dst_type):
     """Convert tensor to python number"""
+    if data.shape != ():
+        raise ValueError("Only support conversion to scalar from 0-dim tensor.")
     if dst_type == DT_INT_VAL:
         data = ops.cast(data, ms.int64)
     elif dst_type == DT_FLOAT_VAL:

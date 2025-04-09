@@ -63,3 +63,39 @@ def test_scalar_tensor_to_scalar(mode):
         assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
         output = tensor_net(x, y, alpha)
         assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_non_zero_dim_tensor_to_scalar(mode):
+    """
+    Feature: default cast of scalar tensor
+    Description: non-zero dim tensor to scalar is not supported
+    Expectation: raise ValueError
+    """
+    ms.set_context(mode=mode, jit_level="O0")
+
+    # test int scalar
+    x = ms.Tensor(2)
+    y = ms.Tensor(3)
+    net = Net()
+    tensor_net = TensorNet()
+    for dtype in [ms.int8, ms.int16, ms.int32, ms.int64, ms.uint8]:
+        alpha = ms.Tensor([5], dtype=dtype)
+        with pytest.raises(ValueError):
+            net(x, y, alpha)
+        with pytest.raises(ValueError):
+            tensor_net(x, y, alpha)
+
+    # test float scalar
+    x = ms.Tensor(2.0)
+    y = ms.Tensor(3.0)
+    net = Net()
+    tensor_net = TensorNet()
+    for dtype in [ms.float16, ms.float32, ms.float64]:
+        alpha = ms.Tensor([5], dtype=dtype)
+        with pytest.raises(ValueError):
+            net(x, y, alpha)
+        with pytest.raises(ValueError):
+            tensor_net(x, y, alpha)

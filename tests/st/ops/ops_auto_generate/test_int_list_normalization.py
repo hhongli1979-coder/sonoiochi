@@ -48,7 +48,13 @@ def test_list_normalization(mode):
         output = tensor_net(x, size)
         assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
 
-    error_size = (0, ms.Tensor(1, dtype=ms.float32))
+    error_size = (0, ms.Tensor(1, dtype=ms.float32)) # float type not supported
+    with pytest.raises((ValueError, RuntimeError)):
+        output = net(x, error_size)
+    with pytest.raises((ValueError, RuntimeError)):
+        output = tensor_net(x, error_size)
+
+    error_size = (0, ms.Tensor([1], dtype=ms.int32)) # non-zero dim tensor not supported
     with pytest.raises((ValueError, RuntimeError)):
         output = net(x, error_size)
     with pytest.raises((ValueError, RuntimeError)):

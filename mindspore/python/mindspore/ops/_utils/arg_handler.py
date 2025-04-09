@@ -131,10 +131,12 @@ _integer_mstype = (mstype.int8, mstype.int16, mstype.int32, mstype.int64,
                    mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64)
 def normalize_int_sequence(op_name, arg_name, data):
     """Normalize mixed int sequence."""
+    def is_valid_tensor(tensor):
+        return tensor.dtype in _integer_mstype and tensor.shape == ()
     if not isinstance(data, (tuple, list)):
         return data
     for item in data:
-        if isinstance(item, Tensor) and item.dtype not in _integer_mstype:
+        if isinstance(item, Tensor) and not is_valid_tensor(item):
             raise ValueError(arg_invalid_info(op_name, arg_name, data))
     return arg_dtype_cast.normalize_int_sequence(data)
 
