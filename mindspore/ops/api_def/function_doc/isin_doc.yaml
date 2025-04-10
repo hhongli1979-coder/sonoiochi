@@ -1,0 +1,38 @@
+isin:
+    description: |
+        isin(elements, test_elements, *, assume_unique=False, invert=False) -> Tensor
+
+        Tests if each element of `elements` is in `test_elements`. Returns
+        a boolean tensor of the same shape as `elements`. If the element is
+        in `test_elements`, the value of corresponding position is set to True,
+        otherwise, the value is set to False.
+
+        .. note::
+            - `elements` or `test_elements` can be a scalar, but not both.
+            - When `elements` and `test_elements` are both tensor, only pynative mode is supported.
+            - For Atlas training products, if `elements` or `test_elements` is float32, the accuracy will
+              be reduced to float16 for calculation, causing accuracy problems.
+
+        Args:
+            elements (Union[Tensor, number]): Input elements.
+            test_elements (Union[Tensor, number]): Used to test for each input element.
+        
+        Keyword Args:
+            assume_unique (bool, optional): If set to True, and both `elements` and
+                `test_elements` contain unique elements, which can speed up the
+                calculation. Default: ``False`` .
+            invert (bool, optional): If True, inverts the boolean return tensor, resulting in True
+                values for elements not in `test_elements`. Default: ``False`` .
+
+        Returns:
+            A boolean tensor of the same shape as `elements`. If the element is in `test_elements`,
+            the value of corresponding position is set to True, otherwise, the value is set to False.
+
+        Supported Platforms:
+            ``Ascend``
+
+        Example:
+            >>> from mindspore import mint, Tensor
+            >>> mint.isin(Tensor([[1, 2], [3, 4]]), Tensor([2, 3]))
+            [[False,  True],
+             [ True, False]]
