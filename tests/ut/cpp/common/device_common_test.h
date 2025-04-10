@@ -26,9 +26,10 @@
 #include "runtime/graph_scheduler/control_node_parser.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #include "backend/common/pass/communication_op_fusion.h"
-#include "backend/graph_compiler/backend.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "common/device_address.h"
+#include "common/kernel_tensor.h"
 #include "common/kernel_utils.h"
 #include "common/common_utils.h"
 #include "kernel/framework_utils.h"
@@ -49,6 +50,7 @@ using device::DeviceContextKey;
 using device::DeviceContextRegister;
 using device::DeviceType;
 using kernel::AddressPtr;
+using kernel::KernelTensorPtr;
 using session::KernelGraph;
 
 class TestDeviceAddress : public DeviceAddress {
