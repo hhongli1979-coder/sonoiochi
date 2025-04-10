@@ -126,7 +126,7 @@ void ThreadPool::ThreadPoolSetAffinity() {
       MS_LOG(WARNING) << "Cpu list is empty, bind core is not enabled.";
       return;
     }
-    int ret = 1;
+    int ret;
     auto env_enable_split = std::getenv("ACTOR_SPLIT_BIND_CORE");
     if (env_enable_split != nullptr && std::string(env_enable_split) == "on") {
       for (size_t i = 0; i < 5; i++) {
