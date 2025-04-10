@@ -172,6 +172,12 @@ CNodePtr GetInputsAfterUnpackCall(const CNodePtr &source_node, const AnalysisEng
                                   const AnfNodeConfigPtr &out_conf) {
   AnfNodePtrList new_inputs;
   auto fg = out_conf->node()->func_graph();
+  const auto &call_fg_node = source_node->input(1);
+  auto call_fg = GetValueNode<FuncGraphPtr>(call_fg_node);
+  bool has_hook = false;
+  if (call_fg != nullptr) {
+    has_hook = call_fg->has_flag("registered_hook");
+  }
   for (size_t idx = 0; idx < source_node->size(); ++idx) {
     auto input = source_node->input(idx);
     AnfNodeConfigPtr config = engine->MakeConfig(input, out_conf->context(), out_conf->func_graph());
@@ -201,6 +207,10 @@ CNodePtr GetInputsAfterUnpackCall(const CNodePtr &source_node, const AnalysisEng
     } else {
       (void)new_inputs.emplace_back(input);
     }
+  }
+  if (has_hook) {
+    (void)new_inputs.emplace_back(source_node->input(source_node->size() - 2));
+    (void)new_inputs.emplace_back(source_node->input(source_node->size() - 1));
   }
   return fg->NewCNodeInOrder(new_inputs);
 }

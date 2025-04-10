@@ -216,6 +216,7 @@ class Cell(Cell_):
         self._recompute_cell = None
         self.mixed_precision_type = None
         self.sig = inspect.signature(self.construct)
+        self.modify_hook = 0
         init_pipeline()
 
         # call gc to release GE session resources used by non-used cell objects
@@ -2732,11 +2733,35 @@ class Cell(Cell_):
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         check_hook_fn(hook_fn)
-        handle = HookHandle(self._forward_pre_hook, extra_dict=self._forward_pre_hook_with_kwargs)
+        handle = HookHandle(self._forward_pre_hook, self, extra_dict=self._forward_pre_hook_with_kwargs)
         self._forward_pre_hook[handle.handle_id] = hook_fn
         if with_kwargs:
             self._forward_pre_hook_with_kwargs[handle.handle_id] = True
+        self.modify_hook += 1
         return handle
+
+    def _jit_forward_pre_hook(self, args, kwargs):
+        """
+        Running forward pre hook function registered on Cell object.
+        """
+        for hook_id, hook_fn in self._forward_pre_hook.items():
+            if hook_id in self._forward_pre_hook_with_kwargs:
+                ret = hook_fn(self, args, kwargs)
+                if ret is not None:
+                    if isinstance(ret, tuple) and len(ret) == 2:
+                        args, kwargs = ret
+                    else:
+                        raise RuntimeError(
+                            "forward pre hook with kwargs must return None or a tuple of (new_args, new_kwargs), "
+                            f"but got {ret}"
+                        )
+            else:
+                ret = hook_fn(self, args)
+                if ret is not None:
+                    if not isinstance(ret, tuple):
+                        ret = (ret,)
+                    args = ret
+        return args, kwargs
 
     def _run_forward_pre_hook(self, args, kwargs):
         """
@@ -2837,11 +2862,25 @@ class Cell(Cell_):
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         check_hook_fn(hook_fn)
-        handle = HookHandle(self._forward_hook, extra_dict=self._forward_pre_hook_with_kwargs)
+        handle = HookHandle(self._forward_hook, self, extra_dict=self._forward_pre_hook_with_kwargs)
         self._forward_hook[handle.handle_id] = hook_fn
         if with_kwargs:
             self._forward_hook_with_kwargs[handle.handle_id] = True
+        self.modify_hook += 1
         return handle
+
+    def _jit_forward_hook(self, args, kwargs, output):
+        """
+        Running forward hook function registered on Cell object.
+        """
+        for hook_id, hook_fn in self._forward_hook.items():
+            if hook_id in self._forward_hook_with_kwargs:
+                ret = hook_fn(self, args, kwargs, output)
+            else:
+                ret = hook_fn(self, args, output)
+            if ret is not None:
+                output = ret
+        return output
 
     def _run_forward_hook(self, args, kwargs, output):
         """
@@ -2913,7 +2952,7 @@ class Cell(Cell_):
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         check_hook_fn(hook_fn)
-        handle = HookHandle(self._backward_pre_hook)
+        handle = HookHandle(self._backward_pre_hook, self)
         self._backward_pre_hook[handle.handle_id] = hook_fn
         if self._cell_backward_pre_hook is None:
             # Generate a CellBackwardHook prim, and add function for it
@@ -3529,7 +3568,7 @@ class Cell(Cell_):
         if context._get_mode() == context.GRAPH_MODE:
             return HookHandle()
         check_hook_fn(hook_fn)
-        handle = HookHandle(self._backward_hook)
+        handle = HookHandle(self._backward_hook, self)
         self._backward_hook[handle.handle_id] = hook_fn
         if self._cell_backward_hook is None:
             # Generate a CellBackwardHook prim, and add function for it
