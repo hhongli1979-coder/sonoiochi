@@ -119,7 +119,9 @@ KernelTensorPtr GraphParameterStore::FetchWithFreshRefMap(size_t outer_index, si
         !common::AnfAlgo::IsParameterWeight(iter->second->cast<ParameterPtr>())) {
       const auto &device_tensor = kernel_tensor->device_address();
       const auto &heter_device_tensor = heter_kernel_tensor->device_address();
-      DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), heter_device_tensor.get());
+      if (device_tensor != nullptr && heter_device_tensor != nullptr) {
+        DeviceTensorCopyStore::GetInstance().Insert(device_tensor.get(), heter_device_tensor.get());
+      }
     }
   }
 
@@ -143,19 +145,28 @@ KernelTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_inde
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
   const auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
   const auto &kernel_tensor = kernel_tensor_with_info.first;
-  if (kernel_tensor != nullptr && device::GetDeviceTypeByName(kernel_tensor->device_name()) == value_type) {
-    return kernel_tensor;
+  if (kernel_tensor != nullptr) {
+    auto &device_tensor = kernel_tensor->device_address();
+    if (device_tensor != nullptr && device::GetDeviceTypeByName(device_tensor->device_name()) == value_type) {
+      return kernel_tensor;
+    }
   }
 
   const auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[outer_index][inner_index];
   const auto &heter_kernel_tensor = heter_kernel_tensor_with_info.first;
-  if (heter_kernel_tensor != nullptr && device::GetDeviceTypeByName(heter_kernel_tensor->device_name()) == value_type) {
-    return heter_kernel_tensor;
+  if (heter_kernel_tensor != nullptr) {
+    auto &heter_device_tensor = heter_kernel_tensor->device_address();
+    if (heter_device_tensor != nullptr &&
+        device::GetDeviceTypeByName(heter_device_tensor->device_name()) == value_type) {
+      return heter_kernel_tensor;
+    }
   }
 
   // The parameter and actor input is heterogeneous, kernel actor will use copy input kernel tensor.
-  if (heter_kernel_tensor == nullptr && kernel_tensor != nullptr) {
-    return kernel_tensor;
+  if (heter_kernel_tensor != nullptr && kernel_tensor != nullptr) {
+    if (heter_kernel_tensor->device_address() == nullptr && kernel_tensor->device_address() != nullptr) {
+      return kernel_tensor;
+    }
   }
   return nullptr;
 }
@@ -166,13 +177,13 @@ std::vector<KernelTensorPtr> GraphParameterStore::Fetch(size_t outer_index, size
   std::vector<KernelTensorPtr> input_list;
   const auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
   const auto &kernel_tensor = kernel_tensor_with_info.first;
-  if (kernel_tensor != nullptr) {
+  if (kernel_tensor != nullptr && kernel_tensor->device_address() != nullptr) {
     input_list.push_back(kernel_tensor);
   }
 
   const auto &heter_kernel_tensor_with_info = heter_kernel_tensors_[outer_index][inner_index];
   const auto &heter_kernel_tensor = heter_kernel_tensor_with_info.first;
-  if (heter_kernel_tensor != nullptr) {
+  if (heter_kernel_tensor != nullptr && heter_kernel_tensor->device_address() != nullptr) {
     input_list.push_back(heter_kernel_tensor);
   }
   return input_list;

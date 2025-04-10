@@ -614,6 +614,7 @@ void KernelActor::ConvertInputContiguous(OpContext<KernelTensor> *const context)
       storage_store_[i] = old_storage_info;
       temp_input_kernel_tensors_[i] = input_kernel_tensors_[i];
       input_kernel_tensors_[i] = new_kernel_tensor;
+      input_launch_tensors_[i] = new_kernel_tensor.get();
     }
   }
 }
