@@ -464,7 +464,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
                  << " size:" << copy_device_tensor->GetSize() << ", type:" << copy_device_tensor->GetDeviceType()
                  << ", is ref node need copy back:" << is_parameters_need_copy_[i] << " for actor:" << GetAID();
     if (!Copy(copy_device_tensor.get(), input_device_tensor)) {
-      MS_LOG(ERROR) << "Copy data failed for actor:" << GetAID() << " input index:" << i;
+      MS_LOG(ERROR) << "Copy data1 failed for actor:" << GetAID() << " input index:" << i;
       continue;
     }
 
