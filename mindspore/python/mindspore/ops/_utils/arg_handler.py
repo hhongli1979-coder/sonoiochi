@@ -133,6 +133,8 @@ def normalize_int_sequence(op_name, arg_name, data):
     """Normalize mixed int sequence."""
     def is_valid_tensor(tensor):
         return tensor.dtype in _integer_mstype and tensor.shape == ()
+    if isinstance(data, int):
+        return (data,)
     if not isinstance(data, (tuple, list)):
         return data
     for item in data:
