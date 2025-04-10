@@ -60,7 +60,7 @@ py::object Pyboost_Reshape_Simple_Save(const py::list &args) {
       kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
 
       // Run op
-      auto output = kernel::pyboost::ReshapeSimpleCustomize(
+      auto output = kernel::pyboost::ReshapeSimpleCustomize_Save(
         runtime::OpRunner::GetDeviceContext(op_run_info->base_op_run_info.device_target),
         op_run_info->base_op_run_info.stream_id, input_tensor, shape);
 
@@ -102,19 +102,23 @@ py::object Pyboost_Reshape_Simple(const py::list &args) {
 
   auto py_output = tensor::MakeTuple<tensor::TensorWrapper, 1>();
   auto promises = tensor::TransformPromise(py_output);
-  auto requires_grad = GradState::Get().RequiresGrad();
-  MS_LOG(DEBUG) << "Run frontend task Pyboost_Reshape_Simple start";
-  // stub tensor to tensor.
-  auto input_tensor = PyNativeAlgo::Common::ConvertStubNodeToTensor(input, false, requires_grad);
-  // Run op
-  auto output =
-    kernel::pyboost::ReshapeSimpleCustomize(runtime::OpRunner::GetDeviceContext("Ascend"), 0, input_tensor, shape);
-  // Set output value and grad info
-  auto real_out = PyNativeAlgo::AutoGradUtil::MakeOutputNew(
-    requires_grad, output,
-    requires_grad ? PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index() : 0,
-    input_tensor);
-  tensor::SetPromise(promises, output);
+
+  pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>(
+    [input, shape, promises]() {
+      auto requires_grad = GradState::Get().RequiresGrad();
+      MS_LOG(DEBUG) << "Run frontend task Pyboost_Reshape_Simple start";
+      // stub tensor to tensor.
+      auto input_tensor = PyNativeAlgo::Common::ConvertStubNodeToTensor(input, false, requires_grad);
+      // Run op
+      auto output = kernel::pyboost::ReshapeSimpleCustomize(input_tensor, shape);
+      // Set output value and grad info
+      auto real_out = PyNativeAlgo::AutoGradUtil::MakeOutputNew(
+        requires_grad, output,
+        requires_grad ? PyNativeAlgo::Common::GetPyNativeExecutor()->grad_executor()->top_cell()->op_index() : 0,
+        input_tensor);
+      tensor::SetPromise(promises, output);
+    },
+    [promises]() { tensor::SetException(promises); }));
   MS_LOG(DEBUG) << "Run Pyboost_Reshape_Simple end";
   return py::reinterpret_steal<py::object>(tensor::TransformOutput(py_output));
 }

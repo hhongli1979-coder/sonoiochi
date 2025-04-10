@@ -27,8 +27,11 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr PYBOOST_API ReshapeSimpleCustomize(const DeviceContext *device_context, const size_t &stream_id,
-                                                         const BaseTensorPtr &input_tensor,
+tensor::BaseTensorPtr PYBOOST_API ReshapeSimpleCustomize_Save(const DeviceContext *device_context,
+                                                              const size_t &stream_id,
+                                                              const BaseTensorPtr &input_tensor,
+                                                              const std::vector<int64_t> &shape);
+tensor::BaseTensorPtr PYBOOST_API ReshapeSimpleCustomize(const BaseTensorPtr &input_tensor,
                                                          const std::vector<int64_t> &shape);
 }  // namespace pyboost
 }  // namespace kernel

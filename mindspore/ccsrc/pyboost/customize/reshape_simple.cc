@@ -28,8 +28,9 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ReshapeSimpleCustomize(const DeviceContext *device_context, const size_t &stream_id,
-                                             const BaseTensorPtr &input_tensor, const std::vector<int64_t> &shape) {
+tensor::BaseTensorPtr ReshapeSimpleCustomize_Save(const DeviceContext *device_context, const size_t &stream_id,
+                                                  const BaseTensorPtr &input_tensor,
+                                                  const std::vector<int64_t> &shape) {
   auto old_storage_info = input_tensor->storage_info();
   // Uncontiguous
   if (old_storage_info != nullptr && !old_storage_info->is_contiguous) {
@@ -48,6 +49,30 @@ tensor::BaseTensorPtr ReshapeSimpleCustomize(const DeviceContext *device_context
       return outputs[0];
     }
   }
+  // Contiguous
+  MS_LOG(DEBUG) << "View View Call start";
+  auto storage_info = ops::ViewCalcImplWithoutStorageInfo(input_tensor, shape);
+  if (storage_info) {
+    // Create device address for input tensors
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                       runtime::ProfilerEvent::kPyBoostCreateOutputTensor, "CreateOutputTensorForView",
+                                       false);
+    tensor::BaseTensorPtr output_tensor =
+      std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape, input_tensor->data_ptr());
+    output_tensor->set_need_pipeline_sync(true);
+    output_tensor->set_contiguous_callback([](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
+      return PyBoostUtils::ContiguousByDeviceAddress(device_address);
+    });
+    output_tensor->set_storage_info(std::move(storage_info));
+    MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with storage_info.";
+    MS_LOG(DEBUG) << "View View Call end";
+    return output_tensor;
+  } else {
+    MS_LOG_EXCEPTION << "View unsupported: Reshape_Simple or input ERROR";
+  }
+}
+
+tensor::BaseTensorPtr ReshapeSimpleCustomize(const BaseTensorPtr &input_tensor, const std::vector<int64_t> &shape) {
   // Contiguous
   MS_LOG(DEBUG) << "View View Call start";
   auto storage_info = ops::ViewCalcImplWithoutStorageInfo(input_tensor, shape);
