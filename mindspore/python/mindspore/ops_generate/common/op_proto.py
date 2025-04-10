@@ -352,7 +352,7 @@ def get_op_args(op_name: str, op_data: dict) -> List[OpArg]:
         if arg_dtype in ("tuple[int]", "list[int]") and not arg_handler:
             arg_handler = 'normalize_int_sequence'
         # support cast from tensor to scalar by default
-        if arg_dtype in ['int', 'float', 'number'] and not arg_handler:
+        if arg_dtype in ['int', 'float', 'number'] and not arg_handler and not prim_init:
             type_cast.add('tensor')
         op_arg = OpArg(arg_name, arg_dtype, type_cast, is_type_id, as_init_arg, default,
                        is_prim_init=prim_init, arg_handler=arg_handler)
