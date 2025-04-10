@@ -138,6 +138,8 @@ def normalize_int_sequence(op_name, arg_name, data):
     if not isinstance(data, (tuple, list)):
         return data
     for item in data:
+        if not isinstance(item, (int, Tensor)):
+            raise TypeError(arg_invalid_info(op_name, arg_name, data))
         if isinstance(item, Tensor) and not is_valid_tensor(item):
             raise ValueError(arg_invalid_info(op_name, arg_name, data))
     return arg_dtype_cast.normalize_int_sequence(data)

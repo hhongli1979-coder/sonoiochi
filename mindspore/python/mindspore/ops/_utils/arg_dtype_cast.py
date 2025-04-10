@@ -303,10 +303,10 @@ def get_support_dtype_list(src_type, dst_type):
     return support_list
 
 
-def tensor_to_number(data, dst_type):
+def tensor_to_number(data, dst_type, op_name):
     """Convert tensor to python number"""
     if data.shape != ():
-        raise ValueError("Only support conversion to scalar from 0-dim tensor.")
+        raise ValueError("Only support conversion to scalar from 0-dim tensor: {}".format(op_name))
     if dst_type == DT_INT_VAL:
         data = ops.cast(data, ms.int64)
     elif dst_type == DT_FLOAT_VAL:
@@ -339,11 +339,15 @@ def normalize_int_tensor(data):
 
 def normalize_int_sequence(data, to_tuple=True):
     """Normalize mixed int sequence."""
-    if to_tuple:
-        return tuple(x if isinstance(x, int) else normalize_int_tensor(x) for x in data)
-    return list(x if isinstance(x, int) else normalize_int_tensor(x) for x in data)
+    res = []
+    for x in data:
+        if isinstance(x, int):
+            res.append(x)
+        else:
+            res.append(normalize_int_tensor(x))
+    return tuple(res) if to_tuple else res
 
-def do_type_cast(data, dst_type):
+def do_type_cast(data, dst_type, op_name):
     """Type conversion."""
     if is_instance_of(data, dst_type):
         return data
@@ -377,8 +381,8 @@ def do_type_cast(data, dst_type):
             return list_to_tensor(data)
     elif is_number(dst_type):
         if isinstance(data, Tensor):
-            return tensor_to_number(data, dst_type)
-    raise TypeError("Type conversion failed.")
+            return tensor_to_number(data, dst_type, op_name)
+    raise TypeError("Type conversion failed: {}".format(op_name))
 
 
 def type_it(op_name, arg_name, data, src_type, dst_type):
@@ -396,4 +400,4 @@ def type_it(op_name, arg_name, data, src_type, dst_type):
         support_list = get_support_dtype_list(src_type, dst_type)
         raise TypeError(f"For '{op_name}', the type of '{arg_name}' should be one of '[{support_list}]', "
                         f"but got {type(data)}.")
-    return do_type_cast(data, dst_type)
+    return do_type_cast(data, dst_type, op_name)
