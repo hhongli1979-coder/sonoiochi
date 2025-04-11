@@ -25,6 +25,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_exception.h"
 #include "debug/profiler/profiler.h"
+#include "runtime/pipeline/cpu_affinity.h"
 
 #include "utils/profile.h"
 
@@ -103,6 +104,10 @@ void AsyncRQueue::WorkerLoop() {
     (void)kill(this_pid, SIGTERM);
   });
 #endif
+
+  if (!cpu_ids_.empty()) {
+    set_cpu_affinity(cpu_ids_);
+  }
 
   // Thread init.
   SetThreadName();

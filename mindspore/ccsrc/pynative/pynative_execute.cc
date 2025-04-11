@@ -185,6 +185,7 @@ void PyNativeExecutor::ClearRes() const {
 }
 
 void PyNativeExecutor::Init() {
+  set_cpu_affinity({0, 1, 2, 3});
   MS_LOG(DEBUG) << "Init PyNativeExecutor";
   forward_executor_ = std::make_shared<ForwardExecutor>();
   forward_executor_->Init();
