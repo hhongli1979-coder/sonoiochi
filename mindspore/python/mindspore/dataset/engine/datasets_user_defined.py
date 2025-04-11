@@ -460,8 +460,8 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
         """Only the main process can call join. All the sub-process / sub-thread will be stopped."""
         if self.need_join is True and self.ppid == os.getpid():
             # abort the monitor first
-            self._abort_monitor()
             self.need_join = False
+            self._abort_monitor()
 
             # waiting for the sub-process stop
             for w in self.workers:
