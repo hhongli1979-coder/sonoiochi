@@ -7,7 +7,7 @@ mindspore.Tensor.new_full
 
     参数：
         - **size** (Union[tuple(int), list(int)]) - 输出的shape。
-        - **fill_value** (Union[number.Number, bool]) - 填充值。
+        - **fill_value** (Union[Number, bool]) - 填充值。
 
     关键字参数：
         - **dtype** (:class:`mindspore.dtype`, 可选) - 输出的数据类型。默认值： ``None`` ，返回的Tensor使用和 `self` 相同的数据类型。
