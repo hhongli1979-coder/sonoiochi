@@ -1577,7 +1577,7 @@ bool GradExecutor::NeedIncreaseGradOrder(const std::string &obj_id) {
 
 py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj,
                                          const py::object &weights, const py::object &grad_position,
-                                         const py::args &args) {
+                                         const py::object &keep_graph, const py::args &args) {
   const auto &obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
 
   // The rule of grad order is:
@@ -1590,8 +1590,13 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // same. GradOperation information includes grad order for distinguish high-order.
   // Use a flag: call_grad_api_first_ for distinguish these two scenarios. If scenarios 1 are taken,
   // call_grad_api_first_ will not take effect, otherwise, it works.
-  bool neee_increase_grad_order = NeedIncreaseGradOrder(obj_id);
-
+  bool high_order = py::cast<bool>(keep_graph);
+  bool neee_increase_grad_order = false;
+  if (!high_order) {
+    grad_order_ = 1;
+  } else {
+    neee_increase_grad_order = NeedIncreaseGradOrder(obj_id);
+  }
   // Include grad position
   std::string grad_position_str;
   if (!py::isinstance<py::none>(grad_position)) {
@@ -1672,7 +1677,10 @@ py::object GradExecutor::RunGradFunc(const autograd::GradAttr &grad_attr,
   std::string swap_grad_operation;
   std::swap(grad_operation_, swap_grad_operation);
   auto cur_top_cell = top_cell_;
+  auto pre_grad_flag = GradState::Get().grad_flag();
+  GradState::Get().set_grad_flag(false);
   auto grads = auto_grad_cell->Finish(w_args, p_args, grad_attr, has_aux, sens);
+  GradState::Get().set_grad_flag(pre_grad_flag);
   top_cell_ = cur_top_cell;
   std::swap(grad_operation_, swap_grad_operation);
   MS_EXCEPTION_IF_NULL(grads);
