@@ -17,6 +17,9 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include <algorithm>
 #include <string>
+#include <iostream>
+#include <map>
+#include <sstream>
 #include <numeric>
 #include <vector>
 #include <functional>
@@ -629,6 +632,28 @@ bool CollectiveManager::InitDeviceCommLib() {
   return true;
 }
 
+std::map<int, std::string> parseRangeString(const std::string &s) {
+  std::map<int, std::string> result;
+  std::string content = s.substr(1, s.size() - 2);
+  std::stringstream ss(content);
+  std::string pair;
+  while (std::getline(ss, pair, '/')) {
+    pair.erase(0, pair.find_first_not_of(" \t"));
+    pair.erase(pair.find_last_not_of(" \t") + 1);
+
+    size_t colon_pos = pair.find(':');
+    if (colon_pos == std::string::npos) continue;
+
+    int key = std::stoi(pair.substr(0, colon_pos));
+    std::string range_str = pair.substr(colon_pos + 1);
+
+    std::replace(range_str.begin(), range_str.end(), '-', ',');
+
+    result[key] = range_str;
+  }
+  return result;
+}
+
 bool CollectiveManager::AssignLocalRank() {
   char host_name[MAX_HOSTNAME_LEN] = {0};
 #ifndef _WIN32
@@ -697,6 +722,31 @@ bool CollectiveManager::AssignLocalRank() {
     MS_LOG(INFO) << "The device_id of ms_context is set to local rank id [" << local_rank_id_ << "].";
   }
 
+  const auto &reserved_core_str = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeReservedCoreMap);
+  MS_LOG(INFO) << "Got reserved_core_map: " << reserved_core_str;
+  if (!reserved_core_str.empty()) {
+    std::string env_visible_device = common::GetEnv("ASCEND_RT_VISIBLE_DEVICES");
+    uint32_t physical_device_id;
+    if (env_visible_device.empty()) {
+      physical_device_id = local_rank_id_;
+    } else {
+      std::vector<uint32_t> list_visible_device;
+      std::stringstream ss(env_visible_device);
+      std::string item;
+      while (std::getline(ss, item, ',')) {
+        list_visible_device.push_back(std::stoi(item));
+      }
+      std::sort(list_visible_device.begin(), list_visible_device.end());
+      physical_device_id = list_visible_device[local_rank_id_];
+    }
+
+    auto parseMap = parseRangeString(reserved_core_str);
+    std::string rank_core_reserved = parseMap[physical_device_id];
+    common::SetEnv("RANK_CORE_RESERVED", rank_core_reserved.c_str());
+    MS_LOG(WARNING) << "Core reserved for global rank[" << global_rank_id_ << "], local rank[" << local_rank_id_
+                    << "] is " << rank_core_reserved << ", set env 'RANK_CORE_RESERVED' to "
+                    << common::GetEnv("RANK_CORE_RESERVED");
+  }
   return true;
 }
 
