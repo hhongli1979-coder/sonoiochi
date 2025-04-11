@@ -60,7 +60,7 @@ bool RecomputeBeforeInline() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
-  const auto enable_recompute_before_inline = common::GetCompileConfig("ENABLE_RECOMPUTE_BEFORE_INLINE") == "1";
+  const auto enable_recompute_before_inline = common::GetMsJitConf("ENABLE_RECOMPUTE_BEFORE_INLINE") == "1";
   return cell_reuse || enable_recompute_before_inline;
 }
 }  // namespace opt

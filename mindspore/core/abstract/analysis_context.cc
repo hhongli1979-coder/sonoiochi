@@ -117,7 +117,7 @@ AnalysisContextPtr AnalysisContext::GetCachedContext(const FuncGraphPtr &fg, con
   FuncGraphPtr parent_graph = fg->parent();
   auto parent_context = FindContext(parent_graph);
   if (parent_context == nullptr) {
-    if (common::GetCompileConfig("STRICT_CHECK_PARENT_CONTEXT") != "1") {
+    if (common::GetMsJitConf("STRICT_CHECK_PARENT_CONTEXT") != "1") {
       MS_LOG(INFO) << "Failed to find context for: " << parent_graph->ToString() << ", use dummy context instead.";
       return DummyContext();
     } else {

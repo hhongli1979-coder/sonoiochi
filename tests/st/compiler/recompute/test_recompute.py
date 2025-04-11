@@ -13,11 +13,12 @@
 # limitations under the License.
 # ============================================================================
 import numpy as np
+import os
 from mindspore.nn import Cell
 from mindspore.common import Tensor, Parameter
 import mindspore.ops.operations as P
 from mindspore import context, ops, lazy_inline, nn, jit
-from mindspore._extends.parse import compile_config
+
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 context.set_context(jit_level='O0')
@@ -736,9 +737,9 @@ def test_recompute_block_recompute_with_jit2():
             return out
 
     context.set_context(mode=context.PYNATIVE_MODE)
-    compile_config.ENABLE_RECOMPUTE_BEFORE_INLINE = 1
+    os.environ['MS_JIT'] = 'ENABLE_RECOMPUTE_BEFORE_INLINE:1'
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     net = Net()
     grad_net = GradInJit(net)
     grad_net(x)
-    compile_config.ENABLE_RECOMPUTE_BEFORE_INLINE = ''
+    del os.environ["MS_JIT"]

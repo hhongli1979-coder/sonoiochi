@@ -202,7 +202,7 @@ int MindIRSerializer::Save(const std::shared_ptr<ConverterPara> &param, const Fu
   }
 
   // Serialize to protobuf using unique parameter name label.
-  common::SetCompileConfig("TRACE_LABEL_WITH_UNIQUE_ID", "1", true);
+  common::SetMsJitConf("TRACE_LABEL_WITH_UNIQUE_ID", "1", true);
   trace::SetWithUniqueId(true);
 
   // Do preprocess on func_graph and check conditions for saving together.

@@ -29,7 +29,7 @@
 
 namespace mindspore {
 inline bool *EnabledProfilePtr() {
-  static auto enabled_profile = common::GetCompileConfig("COMPILE_PROFILE") == "1";
+  static auto enabled_profile = common::GetMsJitConf("COMPILE_PROFILE") == "1";
   return &enabled_profile;
 }
 

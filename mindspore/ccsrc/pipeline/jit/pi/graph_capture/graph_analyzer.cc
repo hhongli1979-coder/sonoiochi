@@ -753,7 +753,7 @@ bool IsEnableSubGraphBreakOptimize(const Graph *graph) {
   return false;
 #else
   return graph->Config().GetBoolConfig(GraphJitConfig::kSubgraphBreakOpt) &&
-         common::GetCompileConfig("PIJIT_SUBGRAPH_BREAK_OPTIMIZE") != "0";
+         common::GetMsJitConf("PIJIT_SUBGRAPH_BREAK_OPTIMIZE") != "0";
 #endif
 }
 }  // namespace

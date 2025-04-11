@@ -21,26 +21,23 @@
 #include <memory>
 #include <map>
 #include <functional>
+#include <unordered_map>
 #include "mindapi/base/macros.h"
 
 namespace mindspore {
-class MS_CORE_API CompileConfigManager {
+class MS_CORE_API MsJitConfManager {
  public:
-  using CompileConfigCollectFunc = std::function<std::map<std::string, std::string>()>;
-
-  /// \brief Get instance of CompileConfigManager.
+  /// \brief Get instance of MsJitConfManager.
   ///
-  /// \return Instance of CompileConfigManager.
-  static CompileConfigManager &GetInstance() noexcept;
+  /// \return Instance of MsJitConfManager.
+  static MsJitConfManager &GetInstance() noexcept;
 
   /// \brief Disable the default constructor.
-  CompileConfigManager(const CompileConfigManager &) = delete;
+  MsJitConfManager(const MsJitConfManager &) = delete;
   /// \brief Disable the default copy constructor.
-  CompileConfigManager &operator=(const CompileConfigManager &) = delete;
+  MsJitConfManager &operator=(const MsJitConfManager &) = delete;
   /// \brief Destructor.
-  ~CompileConfigManager() = default;
-
-  static void set_collect_func(CompileConfigCollectFunc func) { collect_func_ = func; }
+  ~MsJitConfManager() = default;
 
   void CollectCompileConfig();
 
@@ -49,15 +46,15 @@ class MS_CORE_API CompileConfigManager {
   std::string GetConfig(const std::string &config_name);
 
  private:
-  CompileConfigManager() = default;
-  inline static CompileConfigCollectFunc collect_func_{nullptr};
+  MsJitConfManager() = default;
   std::map<std::string, std::string> compile_config_;
+  std::string ms_jit_cfg_;
   bool collect_finished_{false};
 };
 
 namespace common {
-MS_CORE_API std::string GetCompileConfig(const std::string &config_name);
-MS_CORE_API void SetCompileConfig(const std::string &config_name, const std::string &value, bool overwrite = true);
+MS_CORE_API std::string GetMsJitConf(const std::string &config_name);
+MS_CORE_API void SetMsJitConf(const std::string &config_name, const std::string &value, bool overwrite = true);
 }  // namespace common
 }  // namespace mindspore
 

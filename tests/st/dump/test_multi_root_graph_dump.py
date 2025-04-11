@@ -23,7 +23,7 @@ import mindspore.context as context
 from mindspore import Tensor
 from mindspore.ops import operations as P
 from mindspore.nn import Cell
-from mindspore._extends.parse import compile_config
+
 from dump_test_utils import generate_dump_json
 from tests.mark_utils import arg_mark
 from tests.security_utils import security_off_wrap
@@ -133,7 +133,6 @@ def test_GPU_e2e_multi_root_graph_dump():
     Expectation:
         Dump for two different graphs, graph 0 even iterations and graph 1 odd iterations.
     """
-    saved_config = compile_config.FALLBACK_SUPPORT_LIST_DICT_INPLACE
-    compile_config.FALLBACK_SUPPORT_LIST_DICT_INPLACE = 0
+    os.environ['MS_JIT'] = 'FALLBACK_SUPPORT_LIST_DICT_INPLACE:0'
     run_multi_root_graph_dump("GPU", "e2e_dump", "test_GPU_e2e_multi_root_graph_dump")
-    compile_config.FALLBACK_SUPPORT_LIST_DICT_INPLACE = saved_config
+    del os.environ["MS_JIT"]

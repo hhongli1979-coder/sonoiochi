@@ -321,7 +321,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
   const AnfNodePtr &func_node = fg->get_return();
   const auto &all_nodes = TopoSort(func_node, SuccIncoming, [](const AnfNodePtr &node) -> IncludeType {
     MS_EXCEPTION_IF_NULL(node);
-    static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
+    static const bool enable_pre_lift = (common::GetMsJitConf("PRE_LIFT") == "1");
     if (node->isa<ValueNode>() || node->isa<Parameter>() ||
         (enable_pre_lift && IsPrimitiveCNode(node, prim::kPrimPartial))) {
       return EXCLUDE;
@@ -427,7 +427,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
     MS_EXCEPTION_IF_NULL(engine->root_func_graph());
     if (engine->root_func_graph() == func_graph_evaluator->func_graph()) {
       engine->set_root_context(context);
-      if (common::GetCompileConfig("STRICT_CHECK_PARENT_CONTEXT") != "1") {
+      if (common::GetMsJitConf("STRICT_CHECK_PARENT_CONTEXT") != "1") {
         MS_LOG(INFO) << "Add root_func_graph_backup";
         engine->set_root_func_graph_backup(fg);
       }
@@ -1134,7 +1134,7 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
   if (this->bound_node()->isa<CNode>()) {
     sense_param_flag = this->bound_node()->cast<CNodePtr>()->HasAttr("sens_param_");
   }
-  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
   // Check each parameter and argument match;
   for (std::size_t i = 0; i < args_abs_list.size(); i++) {
     MS_EXCEPTION_IF_NULL(args_abs_list[i]);

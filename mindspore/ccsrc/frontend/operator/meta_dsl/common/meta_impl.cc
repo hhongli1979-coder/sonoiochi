@@ -200,7 +200,7 @@ void MetaImpl::DefineCustomBprop(const FuncGraphPtr &graph) {
 }
 
 void MetaImpl::DumpIRForMetaDsl(const FuncGraphPtr &graph) const {
-  std::string str(common::GetCompileConfig("DUMP_IR_META_DSL"));
+  std::string str(common::GetMsJitConf("DUMP_IR_META_DSL"));
   if (!str.empty() && str == name_) {
     std::string file_name = "MetaDSL_" + name_ + ".ir";
     DumpIR(file_name, graph);

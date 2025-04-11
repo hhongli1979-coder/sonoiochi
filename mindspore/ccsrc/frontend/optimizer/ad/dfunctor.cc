@@ -330,7 +330,7 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
     bprop_app = tape_->NewCNodeInFront({bprop, node_adjoint->dout()});
     tape_->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   } else {
-    if (common::GetCompileConfig("PUT_ALL_CNODE_INTO_ORDER_LIST") == "0") {
+    if (common::GetMsJitConf("PUT_ALL_CNODE_INTO_ORDER_LIST") == "0") {
       bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
     } else {
       bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
@@ -449,7 +449,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
 
   // Run in pynative mode, when @jit is used.
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-      common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1") {
+      common::GetMsJitConf("PYNATIVE_JIT_GRAD_MODE") == "1") {
     pynative::PyNativeAdapter::ProcessCnodeFromAdGrad(k_app, cnode_morph);
   }
   for (size_t i = 0; i < param_adjoints.size(); ++i) {
@@ -668,7 +668,7 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
 
 bool StopGradientForScalar(const CNodePtr &cnode) {
   auto grad_for_scalar = (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) ||
-                          common::GetCompileConfig("GRAD_FOR_SCALAR") == "1");
+                          common::GetMsJitConf("GRAD_FOR_SCALAR") == "1");
   if (grad_for_scalar) {
     return false;
   }
@@ -829,7 +829,7 @@ void DFunctor::MapValueObject() {
   // Map ValueNode.
   auto manager = resources_->manager();
   if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    if (pynative::GradState::Get().RequiresGrad() && common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") != "1") {
+    if (pynative::GradState::Get().RequiresGrad() && common::GetMsJitConf("PYNATIVE_JIT_GRAD_MODE") != "1") {
       CopyPrimitivePtrForFpropReplace(primal_graph_, manager);
     }
   }

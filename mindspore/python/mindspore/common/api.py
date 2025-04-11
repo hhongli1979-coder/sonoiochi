@@ -341,10 +341,18 @@ def _get_parameter_layout():
         layout.update(graph_executor.get_parameter_layout(phase))
     return layout
 
+def _get_ms_jit_config(config_name):
+    """Get MS_JIT config from environment variable"""
+    input_str = os.environ.get("MS_JIT", "")
+    for item in input_str.split(","):
+        if ":" in item:
+            k, v = item.split(":")
+            if k == config_name:
+                return v
+    return ""
 
 def _handle_arg(obj, arg, compile_arg):
     """Handle arg for runtime .If need handle the arg, return True"""
-    from mindspore._extends.parse import compile_config
     if isinstance(arg, PythonTensor):
         if arg.has_init:
             arg.init_data()
@@ -357,7 +365,7 @@ def _handle_arg(obj, arg, compile_arg):
         if isinstance(arg, list) and not arg:
             return None
         return arg
-    elif (context.get_context("grad_for_scalar") or str(compile_config.GRAD_FOR_SCALAR) == '1') and \
+    elif (context.get_context("grad_for_scalar") or _get_ms_jit_config("GRAD_FOR_SCALAR") == '1') and \
             isinstance(arg, (int, float)):
         return arg
     elif hasattr(obj, "enable_tuple_broaden") and obj.enable_tuple_broaden and isinstance(arg, tuple) and \

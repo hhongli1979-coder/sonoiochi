@@ -538,7 +538,7 @@ py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
 
 bool EnableFallbackListDictInplace() {
   const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-  static const auto allow_inplace_ops = common::GetCompileConfig("FALLBACK_SUPPORT_LIST_DICT_INPLACE") != "0";
+  static const auto allow_inplace_ops = common::GetMsJitConf("FALLBACK_SUPPORT_LIST_DICT_INPLACE") != "0";
   return allow_fallback_runtime && allow_inplace_ops;
 }
 

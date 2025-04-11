@@ -246,7 +246,7 @@ void SavePassesConfig(const std::string &func_graph) {
   // Clear custom config passes.
   py::list passes;
   opt::PassConfigure::Instance().SetConfigPasses(passes);
-  auto path = common::GetCompileConfig("AUTO_PASSES_OPTIMIZE_PATH");
+  auto path = common::GetMsJitConf("AUTO_PASSES_OPTIMIZE_PATH");
   Strim(&path);
   if (path.empty() || py::len(running_passes) < 1) {
     return;
@@ -272,7 +272,7 @@ void SavePassesConfig(const std::string &func_graph) {
 }
 
 void LoadPassesConfig(const std::string &func_graph) {
-  auto path = common::GetCompileConfig("AUTO_PASSES_OPTIMIZE_PATH");
+  auto path = common::GetMsJitConf("AUTO_PASSES_OPTIMIZE_PATH");
   Strim(&path);
   MS_LOG(INFO) << "AUTO_PASSES_OPTIMIZE_PATH: " << path;
   if (path.empty()) {

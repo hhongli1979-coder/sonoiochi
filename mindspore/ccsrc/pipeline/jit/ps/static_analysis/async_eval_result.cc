@@ -412,7 +412,7 @@ std::string ArgsToString(const AbstractBasePtrList &args_abs_list) {
   return buffer.str();
 }
 bool enable_waiting_branch_eval() {
-  static const bool enable_waiting_branch_eval = common::GetCompileConfig("NOT_WAIT_BRANCH_EVAL") != "1";
+  static const bool enable_waiting_branch_eval = common::GetMsJitConf("NOT_WAIT_BRANCH_EVAL") != "1";
   return enable_waiting_branch_eval;
 }
 }  // namespace abstract

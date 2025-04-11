@@ -415,7 +415,7 @@ std::pair<bool, FuncGraphPtr> GetBpropGraphWithValueNodeReplacement(const pynati
 
 // Entrance for gradjit get bprop graph
 std::pair<bool, FuncGraphPtr> GetBpropGraph(const pynative::GradParamPtr &grad_param) {
-  static bool enable_valuenode_replace = (common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1");
+  static bool enable_valuenode_replace = (common::GetMsJitConf("PYNATIVE_JIT_GRAD_MODE") == "1");
   MS_LOG(INFO) << "Process bprop graph with enable valuenode replacement method : " << enable_valuenode_replace;
   if (enable_valuenode_replace) {
     return GetBpropGraphWithValueNodeReplacement(grad_param);

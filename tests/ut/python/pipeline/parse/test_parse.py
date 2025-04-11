@@ -21,6 +21,7 @@
 import logging
 import pytest
 import numpy as np
+import os
 
 import mindspore as ms
 import mindspore.nn as nn
@@ -32,7 +33,6 @@ from mindspore.common.api import jit, _cell_graph_executor
 from mindspore.ops._grad_experimental.grad_base import bprop_getters
 from mindspore.ops.primitive import prim_attr_register, PrimitiveWithInfer
 from mindspore.ops.functional import tensor_add
-from mindspore._extends.parse import compile_config
 from ...ut_filter import non_graph_engine
 
 
@@ -41,9 +41,9 @@ from ...ut_filter import non_graph_engine
 
 @pytest.fixture(name='enable_check_bprop')
 def fixture_enable_check_bprop():
-    compile_config.CHECK_BPROP = 1
+    os.environ['MS_JIT'] = 'CHECK_BPROP:1'
     yield
-    compile_config.CHECK_BPROP = ''
+    del os.environ["MS_JIT"]
 
 
 grad_all = C.GradOperation(get_all=True)

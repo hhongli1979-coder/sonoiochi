@@ -813,7 +813,7 @@ bool EnableGradFirstForTuple(const AbstractTuplePtr &tuple_arg, bool enable_tupl
 
 bool EnableGradForScalar(const AbstractBasePtr &abs) {
   return (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) ||
-          common::GetCompileConfig("GRAD_FOR_SCALAR") == "1") &&
+          common::GetMsJitConf("GRAD_FOR_SCALAR") == "1") &&
          abs->BuildType() != nullptr && abs->BuildType()->isa<Number>();
 }
 
@@ -1309,7 +1309,7 @@ void GradOperation::GradByParameter(const FuncGraphPtr &k_child, const AnfNodePt
         k_child->NewCNodeInOrder({NewValueNode(prim::kPrimPartial), NewValueNode(prim::GetPythonOps("env_get")), env});
       MetaFuncGraphPtr hyper_map = std::make_shared<HyperMap>();
       fv_bprop = k_child->NewCNodeInOrder({NewValueNode(hyper_map), partial_env_get, weights});
-      if (common::GetCompileConfig("CELL_PARAMETERS_HOOK") == "1") {
+      if (common::GetMsJitConf("CELL_PARAMETERS_HOOK") == "1") {
         fv_bprop = AddBackwardCallbackToFuncGraph(k_child, forward_graph, fv_bprop);
       }
       if (return_ids_) {

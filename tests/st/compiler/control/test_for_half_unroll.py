@@ -14,11 +14,12 @@
 # ============================================================================
 
 import numpy as np
+import os
 from tests.st.compiler.control.cases_register import case_register
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore.nn import Cell
-from mindspore._extends.parse import compile_config
+
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -46,9 +47,9 @@ def test_for_half_unroll_basic():
 
     net = ForLoopBasic()
     x = Tensor(np.array(10).astype(np.int32))
-    compile_config.FOR_HALF_UNROLL = 1
+    os.environ['MS_JIT'] = 'FOR_HALF_UNROLL:1'
     res = net(x)
-    compile_config.FOR_HALF_UNROLL = ''
+    del os.environ["MS_JIT"]
     assert res == 25
 
 
@@ -76,7 +77,7 @@ def test_for_half_unroll_if():
 
     net = ForLoopIf()
     x = Tensor(np.array(10).astype(np.int32))
-    compile_config.FOR_HALF_UNROLL = 1
+    os.environ['MS_JIT'] = 'FOR_HALF_UNROLL:1'
     res = net(x)
-    compile_config.FOR_HALF_UNROLL = ''
+    del os.environ["MS_JIT"]
     assert res == 15

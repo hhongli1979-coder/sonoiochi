@@ -15,6 +15,7 @@
 """ test graph raise """
 # pylint: disable=R1705
 import pytest
+import os
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
@@ -22,7 +23,7 @@ import mindspore.ops.operations as P
 from mindspore import Tensor, context, jit
 from mindspore import dtype as mstype
 from mindspore.ops.operations._inner_ops import TopTypeof
-from mindspore._extends.parse import compile_config
+
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -40,14 +41,14 @@ def test_raise_with_variable_1():
             if x > 10:
                 raise ValueError(f"The input can not be {x}.")
 
-    compile_config.FALLBACK_SUPPORT_LIST_DICT_INPLACE = 1
+    os.environ['MS_JIT'] = 'FALLBACK_SUPPORT_LIST_DICT_INPLACE:1'
     with pytest.raises(ValueError) as raise_info_9:
         net = RaiseNet()
         x = Tensor(11)
         res = net(x)
         print("res:", res)
     assert "The input can not be 11." in str(raise_info_9.value)
-    compile_config.FALLBACK_SUPPORT_LIST_DICT_INPLACE = 0
+    del os.environ["MS_JIT"]
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')

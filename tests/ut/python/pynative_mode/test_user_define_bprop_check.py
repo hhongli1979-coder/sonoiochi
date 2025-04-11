@@ -15,10 +15,10 @@
 """ test implicit conversion """
 import numpy as np
 import pytest
+import os
 
 from mindspore import Tensor, nn, context
 from mindspore.ops import composite as C
-from mindspore._extends.parse import compile_config
 
 
 grad_all_with_sens = C.GradOperation(get_all=True, sens_param=True)
@@ -48,11 +48,11 @@ def test_user_define_bprop_check_ok():
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
     context.set_context(mode=context.PYNATIVE_MODE)
-    compile_config.CHECK_BPROP = 1
+    os.environ['MS_JIT'] = 'CHECK_BPROP:1'
     net = Net()
     grad_net = GradNet(net)
     ret = grad_net(x, sens)
-    compile_config.CHECK_BPROP = ''
+    del os.environ["MS_JIT"]
 
 
 def test_user_define_bprop_check_shape():
@@ -79,12 +79,12 @@ def test_user_define_bprop_check_shape():
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
     context.set_context(mode=context.PYNATIVE_MODE)
-    compile_config.CHECK_BPROP = 1
+    os.environ['MS_JIT'] = 'CHECK_BPROP:1'
     net = Net()
     grad_net = GradNet(net)
     with pytest.raises(ValueError) as ex:
         ret = grad_net(x, sens)
-    compile_config.CHECK_BPROP = ''
+    del os.environ["MS_JIT"]
 
 
 def test_user_define_bprop_check_dtype():
@@ -111,12 +111,12 @@ def test_user_define_bprop_check_dtype():
     x = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
     context.set_context(mode=context.PYNATIVE_MODE)
-    compile_config.CHECK_BPROP = 1
+    os.environ['MS_JIT'] = 'CHECK_BPROP:1'
     net = Net()
     grad_net = GradNet(net)
     with pytest.raises(TypeError) as ex:
         ret = grad_net(x, sens)
-    compile_config.CHECK_BPROP = ''
+    del os.environ["MS_JIT"]
 
 
 def test_user_define_bprop_check_number():
@@ -144,10 +144,10 @@ def test_user_define_bprop_check_number():
     y = Tensor(np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]], dtype=np.float32))
     sens = Tensor(np.array([[1.0, 2.0, 0.0], [0.0, 3.0, 4.0]], dtype=np.float32))
     context.set_context(mode=context.PYNATIVE_MODE)
-    compile_config.CHECK_BPROP = 1
+    os.environ['MS_JIT'] = 'CHECK_BPROP:1'
     net = Net()
     grad_net = GradNet(net)
     with pytest.raises(TypeError) as ex:
         ret = grad_net(x, y, sens)
     assert "For user defined method 'bprop' of net" in str(ex.value)
-    compile_config.CHECK_BPROP = ''
+    del os.environ["MS_JIT"]

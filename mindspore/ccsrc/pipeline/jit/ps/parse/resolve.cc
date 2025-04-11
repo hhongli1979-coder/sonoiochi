@@ -176,7 +176,7 @@ std::string GetPyObjId(const py::object &obj) {
 
 void ClearCNodeAbstract(const FuncGraphPtr &func_graph) {
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple, AlwaysInclude);
-  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
   for (const auto &node : nodes) {
     if (node == nullptr || node->isa<Parameter>()) {
       continue;

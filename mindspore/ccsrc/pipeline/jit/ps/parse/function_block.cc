@@ -538,7 +538,7 @@ AnfNodePtr FunctionBlock::MakeResolve(const NameSpacePtr &name_space, const Symb
 
 AnfNodePtr FunctionBlock::DoResolve(const AnfNodePtr &node, const std::shared_ptr<NameSpace> &name_space,
                                     const std::shared_ptr<Symbol> &resolve_symbol) {
-  static const auto boost_parse = common::GetCompileConfig("GREED_PARSE");
+  static const auto boost_parse = common::GetMsJitConf("GREED_PARSE");
   if (Parser::defer_resolve() || boost_parse != "1") {
     return node;
   }

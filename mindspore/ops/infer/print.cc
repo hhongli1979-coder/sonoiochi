@@ -146,7 +146,7 @@ class PrintInfer : public abstract::OpInferBase {
     auto shape = InferShape(primitive, input_args);
     auto type = InferType(primitive, input_args);
     std::ostringstream buffer;
-    if (common::GetCompileConfig("COMPILE_PRINT") == "1") {
+    if (common::GetMsJitConf("COMPILE_PRINT") == "1") {
       for (const auto &input_arg : input_args) {
         buffer << PrintAbstractToString(input_arg);
       }

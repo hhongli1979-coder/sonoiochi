@@ -456,7 +456,7 @@ int64_t ProcessStatus::GetMemoryCost(const std::string &key) const {
 }
 
 void ProcessStatus::RecordStart(const std::string &step_name) {
-  static const bool record_memory_flag = common::GetCompileConfig("RECORD_MEMORY") == "1";
+  static const bool record_memory_flag = common::GetMsJitConf("RECORD_MEMORY") == "1";
   if (!record_memory_flag) {
     return;
   }
@@ -468,7 +468,7 @@ void ProcessStatus::RecordStart(const std::string &step_name) {
 }
 
 void ProcessStatus::RecordEnd() {
-  static const bool record_memory_flag = common::GetCompileConfig("RECORD_MEMORY") == "1";
+  static const bool record_memory_flag = common::GetMsJitConf("RECORD_MEMORY") == "1";
   if (!record_memory_flag) {
     return;
   }
@@ -482,7 +482,7 @@ void ProcessStatus::RecordEnd() {
 }
 
 void ProcessStatus::Print() {
-  static const bool record_memory_flag = common::GetCompileConfig("RECORD_MEMORY") == "1";
+  static const bool record_memory_flag = common::GetMsJitConf("RECORD_MEMORY") == "1";
   if (!record_memory_flag) {
     return;
   }

@@ -703,7 +703,7 @@ BackwardNodePtr BuildGraphBackwardNode(const GradParamPtr &grad_param) {
   bool is_jit_dynamic_shape = grad_param->is_jit_graph;
   // Save replace info in first time
   if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v &&
-      common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1") {
+      common::GetMsJitConf("PYNATIVE_JIT_GRAD_MODE") == "1") {
     const auto &jit = PyNativeExecutor::grad_executor()->jit();
     jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
   }

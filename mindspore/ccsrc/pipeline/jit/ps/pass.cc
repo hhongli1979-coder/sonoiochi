@@ -307,7 +307,7 @@ FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormaliz
   if (need_renormalize) {
     opt::OptPassConfig after_resolve_pass = opt::OptPassConfig({irpass.replace_old_param_});
     // Disable after_resolve_pass if Pre-Lift is enabled.
-    static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
+    static const bool enable_pre_lift = (common::GetMsJitConf("PRE_LIFT") == "1");
     if (enable_pre_lift) {
       after_resolve_pass.set_disabled(true);
     }
@@ -594,7 +594,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig after_resolve_pass = opt::OptPassConfig({irpass.replace_old_param_});
   // Disable after_resolve_pass if Pre-Lift is enabled.
-  static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
+  static const bool enable_pre_lift = (common::GetMsJitConf("PRE_LIFT") == "1");
   if (enable_pre_lift) {
     after_resolve_pass.set_disabled(true);
   }

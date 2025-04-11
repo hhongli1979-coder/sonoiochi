@@ -49,7 +49,7 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
   bool already_print_profile = false;
   ProfileExecute(MsProfile::GetProfile(), [&resource, &passes, &already_print_profile]() {
     static const std::string last_compile_action = kValidate;
-    static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
+    static const auto compile_profile_finish_action = common::GetMsJitConf("COMPILE_PROFILE_FINISH_ACTION");
     size_t counter = 0;
     for (auto &pass : passes) {
       std::string pass_name = pass.first;

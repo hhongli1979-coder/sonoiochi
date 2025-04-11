@@ -14,10 +14,11 @@
 # ============================================================================
 """ test map for lambda with fv. """
 import pytest
+import os
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import context
-from mindspore._extends.parse import compile_config
+
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -31,8 +32,7 @@ def test_map_lambda_with_fv():
     Description: Support map for lambda with FV.
     Expectation: No exception.
     """
-    saved_config = compile_config.PRE_LIFT
-    compile_config.PRE_LIFT = 1
+    os.environ['MS_JIT'] = 'PRE_LIFT:1'
 
     @ms.jit()
     def map_lambda_with_fv(x, y, z):
@@ -40,7 +40,7 @@ def test_map_lambda_with_fv():
         return map(number_add, (x,), (y,))
 
     res = map_lambda_with_fv(1, 5, 9)
-    compile_config.PRE_LIFT = saved_config
+    del os.environ["MS_JIT"]
     assert res == (15,)
 
 
