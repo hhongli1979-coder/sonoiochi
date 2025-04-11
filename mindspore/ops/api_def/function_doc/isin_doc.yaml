@@ -21,12 +21,13 @@ isin:
             assume_unique (bool, optional): If set to True, and both `elements` and
                 `test_elements` contain unique elements, which can speed up the
                 calculation. Default: ``False`` .
-            invert (bool, optional): If True, inverts the boolean return tensor, resulting in True
-                values for elements not in `test_elements`. Default: ``False`` .
+            invert (bool, optional): If it is True, return an inverted boolean Tensor, meaning that
+                if the element is in `test_elements`, the value at the corresponding position in
+                the output Tensor would be ``False`` . Default: ``False`` .
 
         Returns:
             A boolean tensor of the same shape as `elements`. If the element is in `test_elements`,
-            the value of corresponding position is set to True, otherwise, the value is set to False.
+            the value of corresponding position is set to ``True``, otherwise, the value is set to ``False``.
 
         Supported Platforms:
             ``Ascend``

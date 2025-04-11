@@ -16,7 +16,7 @@ mindspore.mint.isin
     
     关键字参数：
         - **assume_unique** (bool，可选) - 如果为True，且 `elements` 和 `test_elements` 都包含唯一元素，可以加快计算。默认值： ``False`` 。
-        - **invert** (bool，可选) - 如果为True，返回反转的bool Tensor，则不在 `test_elements` 中的元素返回True。默认值： ``False`` 。
+        - **invert** (bool，可选) - 如果为True，返回反转的bool Tensor，表示若元素在 `test_elements` 中，其在输出Tensor中对应位置的值为 ``False``。默认值： ``False`` 。
 
     返回：
-        一个bool类型的Tensor，其shape与 `elements` 相同。若元素在 `test_elements` 中，则对应位置的值为True，否则为False。
+        一个bool类型的Tensor，其shape与 `elements` 相同。若元素在 `test_elements` 中，则对应位置的值为 ``True``，否则为 ``False``。

@@ -93,7 +93,7 @@ void InplaceMatmulAddCheckShapeIsMatch(const PrimitivePtr &primitive, const Infe
   }
   if (MS_UNLIKELY(expect_c_shape != c_shape)) {
     MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", given x.shape: " << x_shape
-                             << " and weight.shape: " << weight_shape << ", c.shape should be " << expect_c_shape
+                             << " and weight.shape: " << weight_shape << ", C.shape should be " << expect_c_shape
                              << ", but got " << c_shape;
   }
 }
@@ -109,7 +109,7 @@ void InplaceMatmulAddFuncImpl::CheckShapes(const PrimitivePtr &primitive, const 
 
   const auto &c_info = input_infos[kIndex2];
   const auto &c_shape = c_info->GetShape();
-  InplaceMatmulAddCheckInputShape(primitive, c_info, c_shape, "c");
+  InplaceMatmulAddCheckInputShape(primitive, c_info, c_shape, "C");
 
   const auto &expect_c_shape = InplaceMatmulAddInferShape(primitive, x_info, x_shape, weight_info, weight_shape);
   InplaceMatmulAddCheckShapeIsMatch(primitive, c_info, c_shape, x_shape, weight_shape, expect_c_shape);
@@ -136,7 +136,7 @@ std::vector<TypeId> InplaceMatmulAddFuncImpl::InferType(const PrimitivePtr &prim
   }
 
   const auto &c_type = input_infos[kIndex2]->GetType();
-  (void)CheckAndConvertUtils::CheckTypeIdValid("c", c_type, {kNumberTypeFloat32}, prim_name);
+  (void)CheckAndConvertUtils::CheckTypeIdValid("C", c_type, {kNumberTypeFloat32}, prim_name);
 
   return {c_type};
 }
