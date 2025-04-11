@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,22 +14,14 @@
  * limitations under the License.
  */
 
-#include "infer/ops_func_impl/inplace_binary_op.h"
+#include "infer/ops_func_impl/isin_scalar_tensor.h"
 #include <memory>
 
 namespace mindspore {
 namespace ops {
-ShapeArray InplaceBinaryFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
-  const InferInfoPtr &x = input_infos[kInputIndex0];
-  ShapeVector shape = x->GetShape();
-  return {shape};
-}
-
-std::vector<TypeId> InplaceBinaryFuncImpl::InferType(const PrimitivePtr &primitive,
-                                                     const InferInfoPtrList &input_infos) const {
-  const InferInfoPtr &x = input_infos[kInputIndex0];
-  TypeId type = x->GetType();
-  return {type};
+ShapeArray IsInScalarTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                const InferInfoPtrList &input_infos) const {
+  return {ShapeVector{}};
 }
 }  // namespace ops
 }  // namespace mindspore
