@@ -28,6 +28,7 @@ from mindspore import log as logger
 from .common import dtype as mstype
 from . import context
 from . import ops
+
 from .ops import constexpr
 from .common.api import jit_class, jit
 from .common.parameter import Parameter
