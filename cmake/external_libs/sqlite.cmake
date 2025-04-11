@@ -15,6 +15,7 @@ if(WIN32)
             URL https://sqlite.org/2021/sqlite-amalgamation-3360000.zip
             SHA256 999826fe4c871f18919fdb8ed7ec9dd8217180854dd1fe21eea96aed36186729
             PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/sqlite.windows.msvc.patch001
+            PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/CVE-2025-29088.patch
             CMAKE_OPTION " "
         )
     else()
@@ -24,6 +25,7 @@ if(WIN32)
             URL https://sqlite.org/2021/sqlite-amalgamation-3360000.zip
             SHA256 999826fe4c871f18919fdb8ed7ec9dd8217180854dd1fe21eea96aed36186729
             PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/sqlite.windows.patch002
+            PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/CVE-2025-29088.patch
             CMAKE_OPTION " "
         )
     endif()
@@ -46,6 +48,7 @@ else()
         PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/CVE-2022-35737.patch
         PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/CVE-2021-36690.patch
         PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/CVE-2023-7104.patch
+        PATCHES ${CMAKE_SOURCE_DIR}/third_party/patch/sqlite/CVE-2025-29088.patch
         CONFIGURE_COMMAND ./configure --enable-shared=no --disable-tcl --disable-editline --enable-json1)
 endif()
 
