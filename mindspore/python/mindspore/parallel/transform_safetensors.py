@@ -949,6 +949,7 @@ def _load_parallel_checkpoint(file_info):
             sf_obj = f.get_slice(cur_param_name)
             qint4 = False
             if f.metadata() is not None and param_name in f.metadata().keys():
+                # check if is int4
                 qint4 = True
                 sf_dtype = f.metadata()[param_name]
                 ms_dtype = safetensors_to_mstype[sf_dtype]
