@@ -219,9 +219,6 @@ void KernelRunner::Init() {
   }
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
 
-  // Set the number of actor running dependent messages.
-  running_dependent_msg_num_ = SizeToInt(input_datas_num_ + input_controls_num_);
-
   MS_EXCEPTION_IF_NULL(kernel_);
   real_input_num_ = common::AnfAlgo::GetInputTensorNum(kernel_);
   kernel_info_ = dynamic_cast<KernelInfo *>(kernel_->kernel_info());
@@ -253,23 +250,6 @@ void KernelRunner::Init() {
   InitInputInfo();
   InitOutputInfo();
   InitWorkspaceInfo();
-
-  // Init the output data.
-  InitOutputData();
-  if (output_data_.size() != output_data_arrows_.size()) {
-    MS_LOG(EXCEPTION) << "The output data size is wrong: " << GetAID().Name();
-  }
-  size_t output_data_index = 0;
-  for (auto &data_arrow : output_data_arrows_) {
-    auto data = output_data_[output_data_index].first.get();
-    MS_EXCEPTION_IF_NULL(data);
-    MS_EXCEPTION_IF_NULL(data_arrow);
-    if (IntToSize(data_arrow->from_output_index_) >= output_device_tensors_.size()) {
-      MS_LOG(EXCEPTION) << "The output index is out of range: " << GetAID().Name();
-    }
-    data->data_ = output_device_tensors_[IntToSize(data_arrow->from_output_index_)];
-    ++output_data_index;
-  }
   this->InitMultiStreamInfo();
 }
 
@@ -515,105 +495,6 @@ void KernelRunner::SetShapeDependInfo() {
   input_free_index_.swap(need_free_input_index);
 }
 
-void KernelRunner::Run(OpContext<DeviceTensor> *const context) {
-  try {
-    MS_EXCEPTION_IF_NULL(kernel_);
-    MS_EXCEPTION_IF_NULL(kernel_->func_graph());
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), kernel_->fullname_with_scope(),
-                                                   kernel_->func_graph()->ToString(), false);
-    FetchInputDeviceTensor(context);
-    UpdateRefDeviceAddress(context, true);
-    if (ActorDispatcher::enable_runtime_multi_pipeline()) {
-      RunWithMultiPipeline(context);
-      return;
-    }
-
-    device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-    InferAndUpdateDeviceTensorSize(context);
-
-    // Set the memory address for the tensors which use the somas.
-    SetSomasMemory(context);
-
-    if (ActorDispatcher::enable_async_launch_kernel()) {
-      RunWithAsyncLaunchKernel(context);
-      return;
-    }
-
-    if (!memory_alloc_list_.empty()) {
-      // Allocate the memory address for other tensors which don't use the somas.
-      SendMemoryAllocReq(context);
-    }
-    OnMemoryAllocFinish(context);
-  } catch (const std::exception &e) {
-    MsException::Instance().SetException();
-    std::string error_info =
-      "#umsg#Kernel error:#umsg#run kernel[" + kernel_->fullname_with_scope() + "] failed, exception: " + e.what();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
-  }
-}
-
-void KernelRunner::RunWithMultiPipeline(OpContext<DeviceTensor> *const context) {
-  // 1. Set the memory address for the tensors which use the somas if need.
-  SetSomasMemory(context);
-
-  // If the kernel need user data and is dynamic, maybe need input kernel's output user data to infer shape, this value
-  // depend case can not handle in KernelTensor auto sync phase currently.
-  if (kernel_mod_->need_user_data() && has_dynamic_) {
-    MS_LOG(DEBUG) << "Begin wait runtime pipeline for kernel: " << kernel_->fullname_with_scope();
-    if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
-      MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
-      return;
-    }
-    MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_->fullname_with_scope();
-  }
-
-  // 2. Push run task to pipeline.
-  // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel execution
-  // order.
-  if (IsRunningFailed(context)) {
-    MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
-    return;
-  }
-
-  Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, this);
-
-  // The computed depend kernel should wait output shape update after kernel launch.
-  if (kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
-    MS_LOG(DEBUG) << "Begin wait runtime pipeline for kernel: " << kernel_->fullname_with_scope();
-    if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
-      MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
-      return;
-    }
-    MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_->fullname_with_scope();
-  }
-
-  // 3. Post run.
-  EraseInput(context);
-  SendOutput(context);
-}
-
-void KernelRunner::RunWithAsyncLaunchKernel(OpContext<DeviceTensor> *const context) {
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
-
-  if (IsRunningFailed(context)) {
-    MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
-    return;
-  }
-
-  if (kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
-    MS_LOG(DEBUG) << "Begin wait runtime pipeline for kernel: " << kernel_->fullname_with_scope();
-    if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
-      MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
-      return;
-    }
-    MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_->fullname_with_scope();
-  }
-
-  // PostLaunchKernel
-  EraseInput(context);
-  SendOutput(context);
-}
-
 void KernelRunner::FetchWorkspaceDeviceTensor() {
   auto workspace_sizes = kernel_mod_->GetWorkspaceSizeList();
   // Resize of workspace_device_tensors_, memory_alloc_list_ and memory_free_list_, because of
@@ -789,32 +670,6 @@ void KernelRunner::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   }
 }
 
-void KernelRunner::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
-  if (IsRunningFailed(context)) {
-    MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
-    return;
-  }
-  PreLaunchKernel(context);
-
-  if (debug_aid_ != nullptr) {
-    ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPreLaunch, kernel_, input_device_tensors_,
-                              output_device_tensors_, device_contexts_[0], context, &GetAID());
-  }
-
-  bool skip_launch = CollectiveManager::instance()->need_reinit() || IsSkippedLaunch(kernel_, nullptr);
-  if (!LaunchKernel(context, skip_launch)) {
-    MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
-                                              kernel_->fullname_with_scope()
-                                         << trace::DumpSourceLines(kernel_);
-  }
-  // Record mem info, because async send may free device info.
-  if (recorder_aid_ != nullptr) {
-    SetMemInfoForRdr();
-  }
-
-  PostLaunchKernel(context);
-}
-
 void KernelRunner::SetMemInfoForRdr() {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     if (is_monad_input_[i]) {
@@ -950,75 +805,6 @@ void KernelRunner::CopyInputDeviceTensor(DeviceTensor *device_tensor, size_t inp
   }
 }
 
-void KernelRunner::UpdateInputDeviceTensor(const OpData<DeviceTensor> *input_data,
-                                           OpContext<DeviceTensor> *const context) {
-  size_t input_index = IntToSize(input_data->index_);
-  if (input_index >= input_device_tensors_.size()) {
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(
-      strategy_, (*context),
-      "The input index:" + std::to_string(input_index) + " is out of vector size:" +
-        std::to_string(input_device_tensors_.size()) + " for kernel:" + kernel_->fullname_with_scope());
-  }
-
-  // Update the input device tensor.
-  if (input_device_tensors_[input_index] != input_data->data_) {
-    input_device_tensors_[input_index] = input_data->data_;
-    memory_free_list_[input_index] = input_data->data_;
-  }
-
-  // Update the input kernel tensor.
-  const auto &kernel_tensor = input_device_tensors_[input_index]->kernel_tensor();
-  if (input_kernel_tensors_[input_index] != kernel_tensor.get()) {
-    input_kernel_tensors_[input_index] = kernel_tensor.get();
-    if (is_dynamic_shape_) {
-      input_kernel_tensors_for_infer_[input_index] = kernel_tensor;
-    }
-  }
-}
-
-void KernelRunner::FetchInputDeviceTensor(OpContext<DeviceTensor> *const context) {
-  // Collect the inputs from graph root parameter.
-  if (enable_input_optimize_) {
-    FetchParameterByTensorStore(&input_device_tensors_, &input_kernel_tensors_, &input_kernel_tensors_for_infer_,
-                                &memory_free_list_, context);
-  }
-
-  // Collect the inputs from input data.
-  const auto &data_iter = input_op_datas_.find(context->sequential_num_);
-  if (data_iter != input_op_datas_.end()) {
-    for (auto &input_data : data_iter->second) {
-      UpdateInputDeviceTensor(input_data, context);
-      CopyInputDeviceTensor(input_data->data_, IntToSize(input_data->index_), context);
-    }
-  }
-
-  // Collect the inputs from device tensor store.
-  FetchInputByTensorStore(&input_device_tensors_, &input_kernel_tensors_, &input_kernel_tensors_for_infer_,
-                          &memory_free_list_, context);
-
-  // Collect the input free device tensor, when the pre input device tensor is not nullptr, it means the input device
-  // tensor is heterogeneous and it should be freed in memory free list. And the real input will be freed by the copy
-  // device tensors.
-  for (size_t i = 0; i < input_free_index_.size(); ++i) {
-    if (input_free_index_[i] >= input_device_tensors_.size() ||
-        input_free_index_[i] >= pre_input_device_tensors_.size()) {
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(
-        strategy_, (*context),
-        "Invalid input index:" + std::to_string(input_free_index_[i]) +
-          "] input size:" + std::to_string(input_device_tensors_.size()) + " pre input size:" +
-          std::to_string(pre_input_device_tensors_.size()) + " for kernel:" + kernel_->fullname_with_scope());
-    }
-    new_memory_free_list_[i] =
-      (pre_input_device_tensors_[input_free_index_[i]] == nullptr ? input_device_tensors_[input_free_index_[i]]
-                                                                  : pre_input_device_tensors_[input_free_index_[i]]);
-    MS_LOG(DEBUG) << "Add new memory free list for input index:" << input_free_index_[i]
-                  << " input device address:" << input_device_tensors_[input_free_index_[i]]
-                  << " and pre input device tensor:" << pre_input_device_tensors_[input_free_index_[i]]
-                  << " for actor:" << GetAID();
-    pre_input_device_tensors_[input_free_index_[i]] = nullptr;
-  }
-}
-
 void KernelRunner::UpdateGraphOutputRefCount(OpContext<DeviceTensor> *const context) {
   for (const auto &pair : increase_ref_count_size_) {
     if (pair.first >= output_device_tensors_.size() || output_device_tensors_[pair.first] == nullptr) {
@@ -1096,29 +882,6 @@ void KernelRunner::FetchOutputDeviceTensor(OpContext<DeviceTensor> *const contex
       continue;
     }
     output_addresses[i]->SetSize(output_size_list[i]);
-  }
-}
-
-void KernelRunner::PreLaunchKernel(OpContext<DeviceTensor> *) {
-  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
-    if (input_device_tensors_[i] == nullptr || !input_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id())) {
-      MS_LOG(DEBUG) << "For kernel: " << kernel_->fullname_with_scope() << ", input device tensor "
-                    << input_device_tensors_[i] << " has no device ptr.";
-    }
-  }
-
-  for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
-    if (!output_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id())) {
-      MS_LOG(DEBUG) << "For kernel: " << kernel_->fullname_with_scope() << ", output device tensor "
-                    << output_device_tensors_[i] << " has no device ptr.";
-    }
-  }
-
-  for (size_t i = 0; i < workspace_device_tensors_.size(); ++i) {
-    if (!workspace_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id())) {
-      MS_LOG(DEBUG) << "For kernel: " << kernel_->fullname_with_scope() << ", workspace device tensor "
-                    << workspace_device_tensors_[i] << " has no device ptr.";
-    }
   }
 }
 
@@ -1220,7 +983,6 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const contex
 
   // 3. Fix ref count.
   if (!ActorDispatcher::enable_use_trace_memory()) {
-    IncreaseNewRefCounts(context);
     if (new_memory_free_list_.size() > 0 && copy_output_device_tensors_.empty()) {
       SendMemoryFreeReq(context);
     }
@@ -1555,33 +1317,27 @@ void KernelRunner::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *
   }
 }
 
-void KernelRunner::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
-  if (is_dynamic_shape_ && kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
-    kernel_mod_->UpdateOutputShapeAndSize(input_kernel_tensors_, output_kernel_tensors_);
+void KernelRunner::PreLaunchKernel(OpContext<DeviceTensor> *) {
+  for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
+    if (input_device_tensors_[i] == nullptr || !input_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id())) {
+      MS_LOG(DEBUG) << "For kernel: " << kernel_->fullname_with_scope() << ", input device tensor "
+                    << input_device_tensors_[i] << " has no device ptr.";
+    }
   }
 
-  if (kernel_mod_->need_user_data()) {
-    for_each(output_device_tensors_.begin(), output_device_tensors_.end(),
-             [](auto &device_tensor) { device_tensor->set_need_sync_user_data(true); });
+  for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
+    if (!output_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id())) {
+      MS_LOG(DEBUG) << "For kernel: " << kernel_->fullname_with_scope() << ", output device tensor "
+                    << output_device_tensors_[i] << " has no device ptr.";
+    }
   }
 
-  if ((modifiable_ref_input_indexes_.size() != 0) || (modifiable_ref_output_indexes_.size() != 0)) {
-    RefreshDeviceTensorCopyStore(context);
+  for (size_t i = 0; i < workspace_device_tensors_.size(); ++i) {
+    if (!workspace_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id())) {
+      MS_LOG(DEBUG) << "For kernel: " << kernel_->fullname_with_scope() << ", workspace device tensor "
+                    << workspace_device_tensors_[i] << " has no device ptr.";
+    }
   }
-
-  // The input is invalid and needs to be erased when finish kernel launch.
-  EraseInput(context);
-
-  IncreaseNewRefCounts(context);
-  // Note that SendMemoryFreeReq must be in front of SendOutput, because SendOutput will trigger SendMemoryAllocReq
-  // of the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq
-  // of the current actor is in front of SendMemoryAllocReq of the next actor. One is to reuse the memory more
-  // fully, the other is to ensure the execution order and avoid the illegal memory timing problem.
-  if (new_memory_free_list_.size() > 0) {
-    SendMemoryFreeReq(context);
-  }
-
-  SendOutput(context);
 }
 
 void KernelRunner::RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context) {
@@ -1699,11 +1455,6 @@ void KernelRunner::ResetState() {
   MS_LOG(INFO) << "Kernel actor " << kernel_->fullname_with_scope() << " end to reset state.";
 }
 
-void KernelRunner::EraseInput(const OpContext<DeviceTensor> *context) {
-  (void)input_op_datas_.erase(context->sequential_num_);
-  (void)input_op_controls_.erase(context->sequential_num_);
-}
-
 void KernelRunner::FetchInputByTensorStore(std::vector<DeviceTensor *> *const input_device_tensors,
                                            std::vector<KernelTensor *> *const input_kernel_tensors,
                                            std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
@@ -1731,168 +1482,6 @@ void KernelRunner::FetchInputByTensorStore(std::vector<DeviceTensor *> *const in
       (*input_kernel_tensors_for_infer)[device_tensor_store_key.first] = kernel_tensor;
     }
   }
-}
-
-void KernelRunner::FetchParameterByTensorStore(
-  std::vector<DeviceTensor *> *const input_device_tensors, std::vector<KernelTensor *> *const input_kernel_tensors,
-  std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
-  std::vector<DeviceTensor *> *const memory_free_tensors, OpContext<DeviceTensor> *const context) {
-  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kInputProcess, "FetchParameter", true);
-  for (const auto &parameter_index : parameter_indexs_) {
-    auto device_tensor = FetchParameter(parameter_index.second, context, device_contexts_[0], GetAID());
-    MS_EXCEPTION_IF_NULL(device_tensor);
-    if ((*input_device_tensors)[parameter_index.first] != device_tensor) {
-      (*input_device_tensors)[parameter_index.first] = device_tensor;
-      (*memory_free_tensors)[parameter_index.first] = device_tensor;
-    }
-    // Collect the input kernel tensor.
-    const auto &kernel_tensor = (*input_device_tensors)[parameter_index.first]->kernel_tensor();
-    if (input_kernel_tensors && input_kernel_tensors_for_infer &&
-        ((*input_kernel_tensors)[parameter_index.first] != kernel_tensor.get())) {
-      (*input_kernel_tensors)[parameter_index.first] = kernel_tensor.get();
-      (*input_kernel_tensors_for_infer)[parameter_index.first] = kernel_tensor;
-    }
-  }
-}
-
-void KernelRunner::InitOutputData() {
-  mindspore::HashMap<std::string, size_t> batch_op_count;
-  for (auto &data_arrow : output_data_arrows_) {
-    MS_EXCEPTION_IF_NULL(data_arrow);
-    auto data = std::make_unique<OpData<DeviceTensor>>(data_arrow->to_op_id_, nullptr, data_arrow->to_input_index_);
-    auto &to_op_name = data_arrow->to_op_id_.Name();
-
-    // Identify whether the output data flag is kOutputDataFlagToStack.
-    bool is_to_stack = (to_op_name.find(kStackActorNameSuffix) != std::string::npos);
-    size_t output_data_flag = is_to_stack ? kOutputDataFlagToStack : kOutputDataFlagInit;
-
-    // Add the batch output data.
-    if (TEST_FLAG(data_arrow->flag_, kOutputDataFlagBatch)) {
-      if (is_to_stack) {
-        MS_LOG(EXCEPTION) << "Not support the batch output data to stack actor.";
-      }
-      (void)batch_output_data_[to_op_name].emplace_back(data.get());
-
-      SET_FLAG(output_data_flag, kOutputDataFlagBatch);
-      // Identify whether the output data flag is kOutputDataFlagLastBatch.
-      ++(batch_op_count[to_op_name]);
-      if (batch_op_count[to_op_name] == batch_output_data_arrows_[to_op_name].size()) {
-        SET_FLAG(output_data_flag, kOutputDataFlagLastBatch);
-      }
-    }
-
-    // Add the internal fusion flag.
-    if (TEST_FLAG(data_arrow->flag_, kOutputDataFlagBetweenFusion)) {
-      SET_FLAG(output_data_flag, kOutputDataFlagBetweenFusion);
-    }
-
-    // Add the fusion flag.
-    if (TEST_FLAG(data_arrow->flag_, kOutputDataFlagToFusion)) {
-      SET_FLAG(output_data_flag, kOutputDataFlagToFusion);
-    }
-
-    // Add the output data.
-    (void)output_data_.emplace_back(std::make_pair(std::move(data), output_data_flag));
-  }
-}
-
-void KernelRunner::SendOutput(OpContext<DeviceTensor> *const context) {
-  // Must be the execution order: send data --> send control, avoid the illegal timing problem.
-  // 1.Send output data.
-  SendOutputData(context, output_data_nodes_, output_data_arrows_, output_data_, data_arrow_to_fusion_actor_indexs_,
-                 &batch_output_data_);
-
-  // 2.Send output control.
-  if (output_control_arrows_.size() > 0) {
-    // auto from_aid = const_cast<AID *>(&GetAID());
-    for (auto &output_control : output_control_arrows_) {
-      if (TEST_FLAG(output_control->flag_, kOutputDataFlagBetweenFusion)) {
-        // const auto &to_actor = FetchSubActorInFusionActor(output_control->to_op_id_.Name());
-        // ActorDispatcher::SendSync(to_actor, &OpActor::RunOpControl, from_aid, context);
-      } else {
-        // ActorDispatcher::Send(output_control->to_op_id_, &OpActor::RunOpControl, from_aid, context);
-      }
-    }
-  }
-
-  // 3.Send recorder info.
-  SendRecorderInfo(context);
-}
-
-void KernelRunner::SendOutputData(
-  OpContext<DeviceTensor> *const context, const std::vector<AnfNodePtr> &output_data_nodes,
-  const std::vector<DataArrowPtr> &output_data_arrows,
-  const std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, size_t>> &output_data_list,
-  const mindspore::HashMap<DataArrow *, size_t> &data_arrow_to_fusion_actor_indexs,
-  mindspore::HashMap<std::string, std::vector<OpData<DeviceTensor> *>> *batch_output_data) {
-  for (size_t i = 0; i < output_data_list.size(); ++i) {
-    auto &output_data = output_data_list[i];
-    auto &to_op_id = output_data.first->op_id_;
-    auto &output_data_arrow = output_data_arrows[i];
-    UpdateOutputData(output_data.first.get(), output_data_arrow, output_data_nodes[i], context);
-    // The index of output data will be modified the real actor input index in the fusion actor, so need recovery the
-    // fusion actor index before sending output data to the fusion actor.
-    if (TEST_FLAG(output_data.second, kOutputDataFlagToFusion)) {
-      output_data.first->index_ = SizeToInt(data_arrow_to_fusion_actor_indexs.at(output_data_arrow.get()));
-    }
-
-    if (TEST_FLAG(output_data.second, kOutputDataFlagLastBatch)) {
-      // Send batch output data. As the data need update, so all data must be collected completely before sending.
-      if (TEST_FLAG(output_data.second, kOutputDataFlagBetweenFusion)) {
-        const auto &to_actor = FetchSubActorInFusionActor(to_op_id.Name());
-        MS_EXCEPTION_IF_NULL(to_actor);
-        ActorDispatcher::SendSync(to_actor, &AbstractActor::RunBatchOpData, &((*batch_output_data)[to_op_id.Name()]),
-                                  context);
-      } else {
-        ActorDispatcher::Send(to_op_id, &AbstractActor::RunBatchOpData, &((*batch_output_data)[to_op_id.Name()]),
-                              context);
-      }
-    } else if (TEST_FLAG(output_data.second, kOutputDataFlagToStack)) {
-      // Create a new op data for stack actor.
-      auto to_stack_data =
-        std::make_unique<OpData<DeviceTensor>>(to_op_id, output_data.first->data_, output_data.first->index_);
-      (void)to_stack_data_.emplace_back(std::move(to_stack_data));
-      if (TEST_FLAG(output_data.second, kOutputDataFlagBetweenFusion)) {
-        const auto &to_actor = FetchSubActorInFusionActor(to_op_id.Name());
-        MS_EXCEPTION_IF_NULL(to_actor);
-        // ActorDispatcher::SendSync(to_actor, &OpActor::RunOpData, to_stack_data_.back().get(), context);
-      } else {
-        // ActorDispatcher::Send(to_op_id, &OpActor::RunOpData, to_stack_data_.back().get(), context);
-      }
-    } else if (!TEST_FLAG(output_data.second, kOutputDataFlagBatch)) {
-      // The batch output data only send when the output flag is kOutputDataFlagLastBatch.
-      if (TEST_FLAG(output_data.second, kOutputDataFlagBetweenFusion)) {
-        const auto &to_actor = FetchSubActorInFusionActor(to_op_id.Name());
-        if (to_actor == nullptr) {
-          MS_LOG(EXCEPTION) << "Failed to fetch to actor:" << to_op_id << " in actor:" << GetAID();
-        }
-        // ActorDispatcher::SendSync(to_actor, &OpActor::RunOpData, output_data.first.get(), context);
-      } else {
-        // ActorDispatcher::Send(to_op_id, &OpActor::RunOpData, output_data.first.get(), context);
-      }
-    }
-  }
-}
-
-AbstractActor *KernelRunner::FetchSubActorInFusionActor(const std::string &sub_actor_name) const {
-  if (parent_fusion_actor_ == nullptr) {
-    return nullptr;
-  }
-  // return (parent_fusion_actor_->sub_actors_[sub_actor_name]).get();
-  return nullptr;
-}
-
-void KernelRunner::IncreaseNewRefCounts(OpContext<DeviceTensor> *const context) {
-  std::for_each(output_data_.begin(), output_data_.end(),
-                [this](const auto &pair) { IncreaseNewRefCount(pair.first.get()); });
-}
-
-void KernelRunner::IncreaseNewRefCount(const OpData<DeviceTensor> *op_data) const {
-  MS_EXCEPTION_IF_NULL(op_data);
-  MS_EXCEPTION_IF_NULL(op_data->data_);
-  op_data->data_->IncreaseNewRefCount(GetAID().Name());
-  MS_LOG(DEBUG) << "Actor:" << GetAID() << " increase new ref count for:" << op_data->data_
-                << " count:" << op_data->data_->new_ref_count();
 }
 }  // namespace runtime
 }  // namespace mindspore
