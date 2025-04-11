@@ -52,6 +52,11 @@ void CustomV2AclnnKernelMod::ConvertTypes(const std::vector<KernelTensor *> &inp
     MS_LOG(EXCEPTION) << "Inputs size " << inputs.size()
                       << " is greater than input_output_types_ size: " << input_output_types_.size();
   }
+
+  inputs_bool_value_.reserve(inputs.size());
+  inputs_float_value_.reserve(inputs.size());
+  inputs_int_value_.reserve(inputs.size());
+
   for (size_t i = 0; i < inputs.size(); i++) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
     auto type = input_output_types_[i];
@@ -160,7 +165,6 @@ CacheTuple CustomV2AclnnKernelMod::GenCustomExecutorForResize(const std::vector<
     MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";
   }
 
-  device::ascend::SetExecutorRepeatable(workspace_api_name, executor);
   int32_t repeat_ret = device::ascend::SetExecutorRepeatable(workspace_api_name, executor);
   auto graph_cache = device::ascend::CustomGraphCache(executor, std::move(converted_params_), input_output_types_);
   auto process_cache = device::ascend::ProcessCache(graph_cache);
@@ -171,8 +175,10 @@ void CustomV2AclnnKernelMod::GetWorkspaceForResize(const std::vector<KernelTenso
                                                    const std::vector<KernelTensor *> &outputs) {
   hash_id_ = device::ascend::CustomAclnnHash(op_type_, inputs, outputs, input_output_types_);
   size_t cur_workspace = 0;
-  if (hash_map_.count(hash_id_)) {
-    hash_cache_.splice(hash_cache_.begin(), hash_cache_, hash_map_[hash_id_]);
+  auto iter = hash_map_.find(hash_id_);
+  if (iter != hash_map_.end()) {
+    MS_LOG(DEBUG) << "op " << op_type_ << " hit cache with hash id: " << hash_id_;
+    hash_cache_.splice(hash_cache_.begin(), hash_cache_, iter->second);
     cur_workspace = std::get<kWorkspaceIndex>(hash_cache_.front());
   } else {
     auto [workspace, executor, cache, fail_cache] = GenCustomExecutorForResize(inputs, outputs);
@@ -180,16 +186,16 @@ void CustomV2AclnnKernelMod::GetWorkspaceForResize(const std::vector<KernelTenso
     if (!fail_cache) {
       hash_cache_.emplace_front(hash_id_, executor, cache, workspace);
       hash_map_[hash_id_] = hash_cache_.begin();
+      if (hash_cache_.size() > capacity_) {
+        hash_map_.erase(std::get<0>(hash_cache_.back()));
+        auto release_func = std::get<kReleaseFuncIndex>(hash_cache_.back());
+        release_func(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});
+        hash_cache_.pop_back();
+      }
     } else {
       hash_id_ = 0;
       cache(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});
     }
-  }
-  if (hash_cache_.size() > capacity_) {
-    hash_map_.erase(std::get<0>(hash_cache_.back()));
-    auto release_func = std::get<kReleaseFuncIndex>(hash_cache_.back());
-    release_func(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});
-    hash_cache_.pop_back();
   }
 
   if (cur_workspace != 0) {
