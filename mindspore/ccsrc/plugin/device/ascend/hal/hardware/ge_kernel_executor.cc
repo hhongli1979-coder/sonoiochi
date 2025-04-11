@@ -1344,7 +1344,18 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
     AscendDeviceResManager *ascend_res_manager = dynamic_cast<AscendDeviceResManager *>(res_manager_);
     if (SkipOrResetCopyAction()) {
       MS_LOG(INFO) << "Enable async d2h copy";
-      SavePrevStepWeight(kg->GetRootWeights(), ascend_res_manager->GetCopyDataStream());
+      std::vector<AnfNodePtr> pre_part;
+      std::vector<AnfNodePtr> storage_part;
+      const std::vector<AnfNodePtr> &root_weights = kg->GetRootWeights();
+      if (first_save_) {
+        free_mem_for_save_ = GetFreeMemoryInfo();
+      }
+
+      SplitWeightsByFreeMemory(root_weights, pre_part, storage_part, free_mem_for_save_);
+      auto &copy_weights = ascend_res_manager->copy_weights;
+      StorageWeights(copy_weights, storage_part, const_cast<bool &>(first_save_));
+      SavePrevStepWeight(pre_part, ascend_res_manager->GetCopyDataStream());
+      SaveCopyWeight(copy_weights, storage_part, ascend_res_manager->GetStorageDataStream());
     }
     if (common::AnfAlgo::HasNodeAttr(kFromRefGraph, kernel) &&
         common::AnfAlgo::GetNodeAttr<bool>(kernel, kFromRefGraph) && SkipOrResetSyncAction()) {
