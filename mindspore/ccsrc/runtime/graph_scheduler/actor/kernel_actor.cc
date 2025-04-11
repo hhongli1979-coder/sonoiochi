@@ -35,6 +35,7 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -300,6 +301,7 @@ void KernelActor::InitMultiStreamInfo() {
     output_kernel_tensor->set_task_id_on_stream(task_id_on_stream_);
   }
   is_stream_recv_actor_ = IsPrimitiveCNode(kernel_, prim::kPrimStreamRecv);
+  is_broadcast_ = IsPrimitiveCNode(kernel_, prim::kPrimBroadcast);
   // kernel_ may be ValueNode<FuncGraph>, skip exception situation.
   auto cnode = kernel_->cast<CNodePtr>();
   if (cnode == nullptr) {
@@ -1476,6 +1478,10 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
   if (is_mc2_kernel_) {
     multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, kWorldGroupStreamIndex);
   }
+  // Add protection for broadcast before launching.
+  if (is_broadcast_) {
+    multi_stream_controller->WaitMultiStream(stream_id);
+  }
   MS_LOG(DEBUG) << "device context : " << device_context
                 << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
                 << ", actor name : " << GetAID().Name() << ", task_id_on_stream : " << task_id_on_stream << ".";
@@ -1604,6 +1610,13 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
         device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
       multi_stream_controller->RecordEvent(*task_id_on_stream_, stream_id, cross_stream_addresses_);
     }
+  }
+  // Add protection for broadcast after launching.
+  if (is_broadcast_) {
+    auto device_context = device_contexts_[0];
+    auto &multi_stream_controller =
+      device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+    multi_stream_controller->RecordMultiStream(stream_id);
   }
 }
 
