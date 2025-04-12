@@ -57,49 +57,6 @@ bool ContainsWeights(const py::tuple &grads) {
   }
   return true;
 }
-
-void check_bprop_input_grads(const py::tuple &py_args, const py::tuple &grads, const std::string &bprop_cls_name,
-                             int filter_args_size) {
-  if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_CHECK_BPROP_FLAG) &&
-      common::GetCompileConfig("CHECK_BPROP") != "1") {
-    return;
-  }
-  if (grads.size() != py_args.size() - filter_args_size) {
-    MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name
-                            << "', the number of return values(gradients) should be equal to the number of input "
-                               "arguments except 'out' and 'dout', which is: "
-                            << (py_args.size() - filter_args_size) << ", but got:" << grads.size() << ".";
-  }
-  for (size_t i = 0; i < grads.size(); i++) {
-    if (tensor::IsTensorPy(py_args[i])) {
-      if (!tensor::IsTensorPy(grads[i])) {
-        MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
-                                << "th return value(gradient of the " << i << "th argument) should be Tensor, but got "
-                                << py::cast<std::string>(grads[i].attr("__class__").attr("__name__"))
-                                << ", and the value is " << py::cast<py::str>(grads[i]) << ".";
-      }
-
-      py::object arg_dtype = py_args[i].attr("dtype");
-      py::object grad_dtype = grads[i].attr("dtype");
-      py::tuple arg_shape = py_args[i].attr("shape");
-      py::tuple grad_shape = grads[i].attr("shape");
-      if (!grad_dtype.equal(arg_dtype)) {
-        MS_EXCEPTION(TypeError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
-                                << "th return value(gradient of the " << i
-                                << "th argument) should have the same dtype as the " << i
-                                << "th argument, which is:" << py::cast<py::str>(arg_dtype)
-                                << ", but got: " << py::cast<py::str>(grad_dtype) << ".";
-      }
-      if (!grad_shape.equal(arg_shape)) {
-        MS_EXCEPTION(ValueError) << "For user defined method 'bprop' of net '" << bprop_cls_name << "', the " << i
-                                 << "th return value(gradient of the " << i
-                                 << "th argument) should have the same shape as the " << i
-                                 << "th argument, which is:" << py::cast<py::str>(arg_shape)
-                                 << ", but got: " << py::cast<py::str>(grad_shape) << ".";
-      }
-    }
-  }
-}
 }  // namespace
 
 py::object BuiltinsToPyData(const Any &value);
@@ -1113,7 +1070,6 @@ py::tuple CheckBpropOut(const py::object &grads_obj, const py::tuple &py_args, c
     MS_LOG(DEBUG) << "Contain weights";
     py::tuple input_grads = py::cast<py::tuple>(grads[0]);
     py::dict weight_grads = py::cast<py::dict>(grads[1]);
-    check_bprop_input_grads(py_args, input_grads, bprop_cls_name, 1);
     if (weight_grads.empty()) {
       return input_grads;
     }
@@ -1128,9 +1084,7 @@ py::tuple CheckBpropOut(const py::object &grads_obj, const py::tuple &py_args, c
     }
     return all_grads;
   } else {
-    constexpr auto kArgsSize = 2;
     MS_LOG(DEBUG) << "Not contain weights";
-    check_bprop_input_grads(py_args, grads, bprop_cls_name, kArgsSize);
     return grads;
   }
 }
