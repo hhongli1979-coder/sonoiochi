@@ -50,6 +50,7 @@ class BACKEND_EXPORT GraphParameterStore {
   void Resize(size_t front_parameter_size) {
     parameter_device_tensors_.resize(front_parameter_size);
     heter_device_tensors_.resize(front_parameter_size);
+    async_copy_funcs_.resize(front_parameter_size);
     is_dynamic_.resize(front_parameter_size);
   }
 
@@ -59,11 +60,12 @@ class BACKEND_EXPORT GraphParameterStore {
     }
     parameter_device_tensors_[outer_index].resize(tuple_unfold_length);
     heter_device_tensors_[outer_index].resize(tuple_unfold_length);
+    async_copy_funcs_[outer_index].resize(tuple_unfold_length, nullptr);
     is_dynamic_[outer_index].resize(tuple_unfold_length, false);
     buffer_size_ += tuple_unfold_length;
   }
 
-  void CheckIndexValid(size_t outer_index, size_t inner_index) {
+  void CheckIndexValid(size_t outer_index, size_t inner_index) const {
     if (outer_index >= parameter_device_tensors_.size()) {
       MS_LOG(EXCEPTION) << "Outer index is larger than the size of parameter device tensors ["
                         << parameter_device_tensors_.size() << "].";
@@ -224,6 +226,9 @@ class BACKEND_EXPORT GraphParameterStore {
   std::vector<DeviceTensor *> Fetch(size_t outer_index, size_t inner_index);
   std::vector<DeviceTensorPtr> FetchMutableAddr(size_t outer_index, size_t inner_index);
 
+  const std::function<void(size_t)> &GetAsyncMemcpyFun(size_t outer_index, size_t inner_index) const;
+  void SetAsyncMemcpyFun(size_t outer_index, size_t inner_index, std::function<void(size_t)> &&func);
+
   // Push the device tensor and user count to parameter_device_tensors_.
   void Push(size_t outer_index, size_t inner_index, const DeviceTensorPtr &value, DeviceTensorType value_type,
             size_t cnt);
@@ -284,6 +289,8 @@ class BACKEND_EXPORT GraphParameterStore {
   std::vector<std::vector<std::pair<DeviceTensorPtr, UserCntWithPrepared>>> parameter_device_tensors_;
   // Record the heterogeneous device tensor of parameter_device_tensors_.
   std::vector<std::vector<std::pair<DeviceTensorPtr, size_t>>> heter_device_tensors_;
+
+  std::vector<std::vector<std::function<void(size_t)>>> async_copy_funcs_;
   // Record non-weight ref max input, so that do not tranverse the store when releasing data.
   std::set<std::pair<size_t, size_t>> non_weight_ref_max_inputs_;
   std::map<DeviceTensorPosition, std::pair<TypePtr, KernelWithIndex>> release_data_info_;

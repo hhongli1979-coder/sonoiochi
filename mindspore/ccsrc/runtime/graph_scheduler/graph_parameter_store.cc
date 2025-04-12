@@ -180,6 +180,18 @@ std::vector<DeviceTensor *> GraphParameterStore::Fetch(size_t outer_index, size_
   return input_list;
 }
 
+const std::function<void(size_t)> &GraphParameterStore::GetAsyncMemcpyFun(size_t outer_index,
+                                                                          size_t inner_index) const {
+  CheckIndexValid(outer_index, inner_index);
+  return async_copy_funcs_[outer_index][inner_index];
+}
+
+void GraphParameterStore::SetAsyncMemcpyFun(size_t outer_index, size_t inner_index,
+                                            std::function<void(size_t)> &&func) {
+  CheckIndexValid(outer_index, inner_index);
+  async_copy_funcs_[outer_index][inner_index] = std::move(func);
+}
+
 void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const DeviceTensorPtr &value,
                                DeviceTensorType value_type, size_t cnt) {
   auto is_heter = CheckDeviceTensorHeter(outer_index, inner_index, value_type);
