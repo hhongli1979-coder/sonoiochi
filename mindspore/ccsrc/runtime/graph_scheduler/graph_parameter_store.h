@@ -50,6 +50,7 @@ class BACKEND_EXPORT GraphParameterStore {
 
   void Resize(size_t front_parameter_size) {
     parameter_kernel_tensors_.resize(front_parameter_size);
+    async_copy_funcs_.resize(front_parameter_size);
     is_dynamic_.resize(front_parameter_size);
     is_weights_.resize(front_parameter_size, false);
     parameter_used_times_.resize(front_parameter_size);
@@ -60,6 +61,7 @@ class BACKEND_EXPORT GraphParameterStore {
       MS_LOG(EXCEPTION) << "inner index is larger than the size of parameter kernel tensors [" << outer_index << "].";
     }
     parameter_kernel_tensors_[outer_index].resize(tuple_unfold_length);
+    async_copy_funcs_[outer_index].resize(tuple_unfold_length, nullptr);
     is_dynamic_[outer_index].resize(tuple_unfold_length, false);
     parameter_used_times_[outer_index].resize(tuple_unfold_length, 0);
     buffer_size_ += tuple_unfold_length;
@@ -181,6 +183,8 @@ class BACKEND_EXPORT GraphParameterStore {
 
   // Push the kernel tensor and user count to parameter_kernel_tensors_.
   void Push(size_t outer_index, size_t inner_index, const KernelTensorPtr &value, size_t cnt);
+  const std::function<void(size_t)> &GetAsyncMemcpyFun(size_t outer_index, size_t inner_index) const;
+  void SetAsyncMemcpyFun(size_t outer_index, size_t inner_index, std::function<void(size_t)> &&func);
 
   // Fetch Tensor with index from input_args_.
   Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node) const;
@@ -234,6 +238,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::vector<bool> is_weights_;
   // Record the parameter may be concurrently used, if equal to 1, fetch parameter can not use lock.
   std::vector<std::vector<size_t>> parameter_used_times_;
+  std::vector<std::vector<std::function<void(size_t)>>> async_copy_funcs_;
   // Record non-weight ref max input, so that do not tranverse the store when releasing data.
   std::set<std::pair<size_t, size_t>> non_weight_ref_max_inputs_;
   std::map<DeviceTensorPosition, std::pair<TypePtr, KernelWithIndex>> release_data_info_;

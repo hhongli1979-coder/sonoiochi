@@ -44,6 +44,8 @@ std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_;
 std::vector<DeviceEventPtr> SuperKernelActor::events_;
 std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
 
+static SpinLock spin_lock;
+
 namespace {
 inline void UpdateShape(const AnfNodePtr &input_node, const KernelTensorPtr &node_device_kernel_tensor,
                         const KernelTensorPtr &input_kernel_tensor, const KernelTransformType &type) {
@@ -762,16 +764,25 @@ void SuperKernelActor::UpdateOutputAddress(
   }
 }
 
-void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor,
-                                           OpContext<KernelTensor> *const context) {
+void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, OpContext<KernelTensor> *const context,
+                                           size_t stream_id) {
   if (!enable_input_optimize_) {
     return;
   }
   static bool is_disable_new_ref_count = common::IsDisableRuntimeConfig(common::kRuntimeNewRefCount);
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FetchParameterInput");
+  const auto &iter = first_used_kernel_actor_to_graph_parameters_map_.find(kernel_actor);
+  bool is_first_use_param_kernel_actor = iter != first_used_kernel_actor_to_graph_parameters_map_.end();
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
     auto device_context = (is_disable_new_ref_count ? kernel_actor->device_contexts()[0] : device_contexts_[0]);
-    auto kernel_tensor = FetchParameter(parameter_index.second, context, device_context, kernel_actor->GetAID());
+    size_t kernel_input_index = parameter_index.first;
+    bool is_first_user =
+      is_first_use_param_kernel_actor && (std::find_if(iter->second.begin(), iter->second.end(),
+                                                       [kernel_input_index](const std::pair<size_t, size_t> &item) {
+                                                         return item.first == kernel_input_index;
+                                                       }) != iter->second.end());
+    auto kernel_tensor =
+      FetchParameter(parameter_index.second, context, device_context, kernel_actor->GetAID(), is_first_user, stream_id);
     const auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
@@ -783,8 +794,7 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor,
     kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
   }
 
-  const auto &iter = kernel_actor_to_graph_parameters_map_.find(kernel_actor);
-  if (iter != kernel_actor_to_graph_parameters_map_.end()) {
+  if (is_first_use_param_kernel_actor) {
     for (const auto &input_pair : iter->second) {
       auto actor_input_idx = input_pair.first;
       if (memory_free_lists_.empty()) {
@@ -792,6 +802,7 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor,
       }
       if (ActorDispatcher::enable_use_trace_memory()) {
         if (kernel_actor->input_kernel_tensors_[actor_input_idx]->new_ref_count() != SIZE_MAX) {
+          std::lock_guard<SpinLock> locker(spin_lock);
           memory_free_lists_.back().emplace_back(kernel_actor->input_kernel_tensors_[actor_input_idx]);
           MS_LOG(DEBUG) << "Add memory free list for trace:"
                         << kernel_actor->input_kernel_tensors_[actor_input_idx]->PrintInfo()
@@ -1012,6 +1023,7 @@ void SuperKernelActor::DispatchParallelLaunchKernels(size_t index, OpContext<Ker
       }
 
       const auto &kernel = kernel_actor->kernel_;
+      FetchParameterInput(kernel_actor, context, real_stream_id);
       if (!FetchMsgInputAndConstValueForKernel(kernel_actor.get(), context)) {
         MS_LOG(EXCEPTION) << "Failed to fetch input and const value for kernel: " << kernel->fullname_with_scope();
       }
@@ -1051,6 +1063,7 @@ void SuperKernelActor::DispatchSerialLaunchKernels(OpContext<KernelTensor> *cons
     }
 
     const auto &kernel = kernel_actor->kernel_;
+    FetchParameterInput(kernel_actor, context, 0);
     if (!FetchMsgInputAndConstValueForKernel(kernel_actor.get(), context)) {
       MS_LOG(EXCEPTION) << "Failed to fetch input and const value for kernel: " << kernel->fullname_with_scope();
     }
@@ -2301,7 +2314,7 @@ void SuperKernelActor::AnalyseNodesDependence(
   }
 
   CollectStreamFirstUsedParamKernelActors(&param_first_used_actors_on_stream);
-  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors, &kernel_actor_to_graph_parameters_map_);
+  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors, &first_used_kernel_actor_to_graph_parameters_map_);
   RecordInputParamsWithoutUser(graph_, parameter_indexs_map, input_params_use_cnt_, &input_params_no_user_);
   CalculateParameterUsedTimes(parameter_used_times);
 }

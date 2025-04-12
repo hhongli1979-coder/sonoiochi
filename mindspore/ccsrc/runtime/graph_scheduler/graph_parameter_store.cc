@@ -120,6 +120,18 @@ KernelTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_inde
   return kernel_tensor_with_info.first;
 }
 
+const std::function<void(size_t)> &GraphParameterStore::GetAsyncMemcpyFun(size_t outer_index,
+                                                                          size_t inner_index) const {
+  CheckIndexValid(outer_index, inner_index);
+  return async_copy_funcs_[outer_index][inner_index];
+}
+
+void GraphParameterStore::SetAsyncMemcpyFun(size_t outer_index, size_t inner_index,
+                                            std::function<void(size_t)> &&func) {
+  CheckIndexValid(outer_index, inner_index);
+  async_copy_funcs_[outer_index][inner_index] = std::move(func);
+}
+
 void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const KernelTensorPtr &value, size_t cnt) {
   CheckIndexValid(outer_index, inner_index);
   std::unique_lock<std::shared_mutex> lock(param_mutex_);

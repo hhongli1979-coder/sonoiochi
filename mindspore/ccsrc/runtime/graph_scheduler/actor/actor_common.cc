@@ -469,7 +469,8 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   }
 }
 
-bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
+bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor,
+               size_t stream_id = SIZE_MAX) {
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
   if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
@@ -483,13 +484,13 @@ bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_de
   MS_LOG(DEBUG) << "src device tensor type: " << src_device_tensor->GetDeviceType()
                 << ", dst device tensor type: " << dst_device_tensor->GetDeviceType();
   if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
-    return dst_device_tensor->AsyncDeviceToDevice(src_device_tensor);
+    return dst_device_tensor->AsyncDeviceToDevice(src_device_tensor, stream_id);
   } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // CPU device tensor copy to other device tensor.
-    return dst_device_tensor->AsyncHostToDevice(copy_size, src_device_tensor->GetPtr());
+    return dst_device_tensor->AsyncHostToDevice(copy_size, src_device_tensor->GetPtr(), stream_id);
   } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // Other device tensor copy to CPU device tensor.
-    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
+    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr(), stream_id);
   } else {
     MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
                   << ", dst device type: " << dst_device_tensor->GetDeviceType();
@@ -1009,7 +1010,8 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, const KernelTensorP
 }
 
 void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::Tensor *tensor,
-                                OpContext<KernelTensor> *const context, const AID &from_aid, const AnfNodePtr &node) {
+                                OpContext<KernelTensor> *const context, const AID &from_aid, const AnfNodePtr &node,
+                                bool is_first_user, size_t stream_id) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData, from_aid.Name());
   MS_EXCEPTION_IF_NULL(context);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -1061,9 +1063,19 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
   }
 
   auto tensor_size = LongToSize(tensor->data().nbytes());
-  if (tensor_size > 0 && !device_tensor->AsyncHostToDevice(tensor_size, tensor->data_type(), tensor->data_ptr(),
-                                                           tensor->device_info().host_format_)) {
-    MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
+  if (is_first_user) {
+    if (tensor_size > 0 && !device_tensor->AsyncHostToDevice(tensor_size, tensor->data_type(), tensor->data_ptr(),
+                                                             tensor->device_info().host_format_, stream_id)) {
+      MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
+    }
+  } else if (graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index) == nullptr) {
+    graph_parameter_store->SetAsyncMemcpyFun(
+      outer_index, inner_index, [tensor_size, device_tensor, tensor](size_t stream_id) {
+        if (tensor_size > 0 && !device_tensor->AsyncHostToDevice(tensor_size, tensor->data_type(), tensor->data_ptr(),
+                                                                 tensor->device_info().host_format_, stream_id)) {
+          MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
+        }
+      });
   }
 
   graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
@@ -1071,7 +1083,7 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
 
 KernelTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
                                            const DeviceContext *device_context, OpContext<KernelTensor> *const context,
-                                           const AID &from_aid) {
+                                           const AID &from_aid, bool is_first_user, size_t stream_id) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
@@ -1109,7 +1121,8 @@ KernelTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size
 
   auto front_node = parameter_index.first;
   MS_EXCEPTION_IF_NULL(front_node.first);
-  SyncHostToDeviceFromTensor(outer_index, inner_index, tensor, context, from_aid, front_node.first);
+  SyncHostToDeviceFromTensor(outer_index, inner_index, tensor, context, from_aid, front_node.first, is_first_user,
+                             stream_id);
   if ((graph_parameter_store->IsWeight(outer_index) || common::AnfAlgo::HasAbstractRef(front_node.first))) {
     tensor->set_device_address(device_tensor);
     device_tensor->set_new_ref_count(SIZE_MAX);
@@ -1147,13 +1160,20 @@ void SetNodeIndexForTensorAddress(const DeviceTensorPtr &device_tensor, const De
 
 KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                                  const DeviceContext *device_context, OpContext<KernelTensor> *const context,
-                                 const AID &from_aid) {
+                                 const AID &from_aid, bool is_first_user, size_t stream_id) {
   // Check parameter prepared for concurrent
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
   auto kernel_tensor = graph_parameter_store->Fetch(outer_index, inner_index);
   if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
+    if (is_first_user && EnableParallelDispatchKernel()) {
+      const auto &copy_func = graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index);
+      if (copy_func != nullptr) {
+        copy_func(stream_id);
+        graph_parameter_store->SetAsyncMemcpyFun(outer_index, inner_index, nullptr);
+      }
+    }
     return kernel_tensor;
   }
   auto front_node = parameter_index.first;
@@ -1182,6 +1202,9 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
 
       // Flatten weight need sync data from tensor.
       if (IsNeedSync(tensor)) {
+        if (EnableParallelDispatchKernel()) {
+          MS_LOG(EXCEPTION) << "Can not sync a tensor which has sub data for parallel dispatch kernel mode currently.";
+        }
         if (!tensor_address->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(),
                                                tensor->data_ptr(), tensor->device_info().host_format_)) {
           MS_LOG(EXCEPTION) << "Sync tensor host to device failed.";
@@ -1210,7 +1233,8 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
     }
 
     // Prepare data for kernel tensor not from tensor.
-    kernel_tensor = PrepareForNonTensorAddress(parameter_index, tensor, device_context, context, from_aid);
+    kernel_tensor =
+      PrepareForNonTensorAddress(parameter_index, tensor, device_context, context, from_aid, is_first_user, stream_id);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info =
@@ -1226,7 +1250,7 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
 
 KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                                OpContext<KernelTensor> *const context, const DeviceContext *device_context,
-                               const AID &from_aid) {
+                               const AID &from_aid, bool is_first_user, size_t stream_id) {
   auto front_node = parameter_index.first.first;
   MS_EXCEPTION_IF_NULL(front_node);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -1242,6 +1266,14 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
     auto kernel_tensor = graph_parameter_store->Fetch(outer_index, inner_index);
     if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
       MS_EXCEPTION_IF_NULL(kernel_tensor);
+      // parallel dispatch kernel can not support multi graph parallel execute, no need lock.
+      if (is_first_user && EnableParallelDispatchKernel()) {
+        const auto &copy_func = graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index);
+        if (copy_func != nullptr) {
+          copy_func(stream_id);
+          graph_parameter_store->SetAsyncMemcpyFun(outer_index, inner_index, nullptr);
+        }
+      }
       return kernel_tensor;
     }
 
@@ -1261,6 +1293,14 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
   auto kernel_tensor = graph_parameter_store->Fetch(outer_index, inner_index);
   if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
     MS_EXCEPTION_IF_NULL(kernel_tensor);
+    // parallel dispatch kernel can not support multi graph parallel execute, no need lock.
+    if (is_first_user && EnableParallelDispatchKernel()) {
+      const auto &copy_func = graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index);
+      if (copy_func != nullptr) {
+        copy_func(stream_id);
+        graph_parameter_store->SetAsyncMemcpyFun(outer_index, inner_index, nullptr);
+      }
+    }
     return kernel_tensor;
   }
 
