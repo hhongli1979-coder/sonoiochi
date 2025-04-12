@@ -128,6 +128,7 @@ class BACKEND_EXPORT MemoryChecker {
   void Trace(CheckerInfo *checker_info, const std::string &file_name, size_t file_no);
 
   bool IsRunning();
+  bool IsEmpty();
 
   std::atomic<size_t> index_;
 

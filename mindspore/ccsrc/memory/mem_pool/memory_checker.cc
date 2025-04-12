@@ -16,6 +16,7 @@
 
 #include "include/backend/mem_reuse/memory_checker.h"
 
+#include <chrono>
 #include <unistd.h>
 
 #include "utils/ms_utils.h"
@@ -75,8 +76,13 @@ void MemoryChecker::Init() {
     auto dump_path = memory::mem_pool::GeneratePath((size_t)pid, "memory_checker", "dat");
     std::ofstream dump_file(dump_path);
     try {
-      while (IsRunning() || !checker_infos_.empty()) {
+      while (IsRunning() || !IsEmpty()) {
+        lock_.lock();
         auto checker_infos = std::move(checker_infos_);
+        lock_.unlock();
+        if (checker_infos.empty()) {
+          std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+        }
         for (auto &checker_info : checker_infos) {
           checker_info->Dump(dump_file);
         }
@@ -110,7 +116,8 @@ void MemoryChecker::TraceEventInfo(EventInfo *event_info) {
 }
 
 void MemoryChecker::Trace(CheckerInfo *checker_info, const std::string &file_name, size_t line_no) {
-  MS_LOG(INFO) << "Trace : " << checker_info->InfoType();
+  MS_LOG(INFO) << "Trace : " << checker_info->InfoType() << ", file_name : " << file_name << ", line no :" << line_no
+               << ".";
   checker_info->SetFileInfo(file_name, line_no);
   memory::mem_pool::LockGuard guard(lock_);
   checker_infos_.push_back(checker_info);
@@ -119,6 +126,11 @@ void MemoryChecker::Trace(CheckerInfo *checker_info, const std::string &file_nam
 bool MemoryChecker::IsRunning() {
   memory::mem_pool::LockGuard guard(lock_);
   return is_running_;
+}
+
+bool MemoryChecker::IsEmpty() {
+  memory::mem_pool::LockGuard guard(lock_);
+  return checker_infos_.empty();
 }
 
 bool IsEnabled() {

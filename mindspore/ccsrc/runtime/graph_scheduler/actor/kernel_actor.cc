@@ -1379,7 +1379,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
         std::vector<device::checker::Address *> inputs;
         for (auto &input : input_kernel_tensors_) {
           if (input == nullptr || input->device_ptr() == nullptr) {
-            MS_LOG(ERROR) << "input is nullptr";
+            MS_LOG(INFO) << "input is nullptr";
             continue;
           }
           inputs.push_back(new device::checker::Address(input->device_ptr(), input->size()));
@@ -1387,7 +1387,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
         std::vector<device::checker::Address *> outputs;
         for (auto &output : output_kernel_tensors_) {
           if (output == nullptr || output->device_ptr() == nullptr) {
-            MS_LOG(ERROR) << "output is nullptr";
+            MS_LOG(INFO) << "output is nullptr";
             continue;
           }
           outputs.push_back(new device::checker::Address(output->device_ptr(), output->size()));
@@ -1395,7 +1395,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
         std::vector<device::checker::Address *> workspaces;
         for (auto &workspace : workspace_kernel_tensors_) {
           if (workspace == nullptr || workspace->device_ptr() == nullptr) {
-            MS_LOG(ERROR) << "workspace is nullptr";
+            MS_LOG(INFO) << "workspace is nullptr";
             continue;
           }
           workspaces.push_back(new device::checker::Address(workspace->device_ptr(), workspace->size()));
@@ -1497,6 +1497,9 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
   // Adapter for mc2 kernel, need more process later.
   if (is_mc2_kernel_) {
     multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, kWorldGroupStreamIndex);
+  }
+  if (is_broadcast_) {
+    multi_stream_controller->WaitMultiStream(stream_id);
   }
   MS_LOG(DEBUG) << "device context : " << device_context
                 << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
@@ -1640,9 +1643,8 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
   if (is_broadcast_) {
     auto &multi_stream_controller =
       device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
-    multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
-    MS_LOG(INFO) << "Dispatch record/wait stream, record on " << stream_id << ", wait on " << kDefaultStreamIndex
-                 << " for broadcast.";
+    multi_stream_controller->RecordMultiStream(stream_id);
+    MS_LOG(INFO) << "Dispatch record/wait stream, record on " << stream_id;
   }
 }
 
