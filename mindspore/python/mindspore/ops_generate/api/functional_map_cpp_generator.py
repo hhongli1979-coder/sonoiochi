@@ -52,6 +52,7 @@ class FunctionalMapCppGenerator(BaseGenerator):
                                 "to_kernel_size": ["tuple[int]", "list[int]", "int"],
                                 "to_strides": ["tuple[int]", "list[int]", "int"],
                                 "str_to_enum": ["str"],
+                                "normalize_int_sequence": ["tuple[int]", "list[int]", "int"],
                                 "to_pair": ["tuple[int]", "list[int]", "int", "float"],
                                 "to_dilations": ["tuple[int]", "list[int]", "int"],
                                 "to_output_padding": ["tuple[int]", "list[int]", "int"],

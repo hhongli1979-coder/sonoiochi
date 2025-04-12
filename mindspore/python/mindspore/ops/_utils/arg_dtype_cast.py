@@ -303,8 +303,10 @@ def get_support_dtype_list(src_type, dst_type):
     return support_list
 
 
-def tensor_to_number(data, dst_type):
+def tensor_to_number(data, dst_type, op_name):
     """Convert tensor to python number"""
+    if data.shape != ():
+        raise ValueError("Only support conversion to scalar from 0-dim tensor: {}".format(op_name))
     if dst_type == DT_INT_VAL:
         data = ops.cast(data, ms.int64)
     elif dst_type == DT_FLOAT_VAL:
@@ -319,7 +321,33 @@ def tensor_to_number(data, dst_type):
     return tensor_to_scalar_(data)
 
 
-def do_type_cast(data, dst_type):
+def is_int_tensor_mixed(data_sequence):
+    """Check if the sequence contains both int and tensor."""
+    contain_int = False
+    contain_tensor = False
+    for data in data_sequence:
+        if isinstance(data, Tensor):
+            contain_tensor = True
+        elif isinstance(data, int):
+            contain_int = True
+    return contain_int and contain_tensor
+
+def normalize_int_tensor(data):
+    """Normalize int tensor."""
+    data = ops.cast(data, ms.int64)
+    return TensorToScalar()(data)
+
+def normalize_int_sequence(data, to_tuple=True):
+    """Normalize mixed int sequence."""
+    res = []
+    for x in data:
+        if isinstance(x, int):
+            res.append(x)
+        else:
+            res.append(normalize_int_tensor(x))
+    return tuple(res) if to_tuple else res
+
+def do_type_cast(data, dst_type, op_name):
     """Type conversion."""
     if is_instance_of(data, dst_type):
         return data
@@ -329,6 +357,8 @@ def do_type_cast(data, dst_type):
     elif is_tuple(dst_type):
         if isinstance(data, (int, float, bool)):
             return scalar_to_tuple(data)
+        if isinstance(data, tuple) and is_int_tensor_mixed(data):
+            return normalize_int_sequence(data)
         if isinstance(data, list):
             return list_to_tuple(data)
         if isinstance(data, Tensor):
@@ -336,6 +366,8 @@ def do_type_cast(data, dst_type):
     elif is_list(dst_type):
         if isinstance(data, (int, float, bool)):
             return tuple_to_list(scalar_to_tuple(data))
+        if isinstance(data, list) and is_int_tensor_mixed(data):
+            return normalize_int_sequence(data, to_tuple=False)
         if isinstance(data, tuple):
             return tuple_to_list(data)
         if isinstance(data, Tensor):
@@ -349,8 +381,8 @@ def do_type_cast(data, dst_type):
             return list_to_tensor(data)
     elif is_number(dst_type):
         if isinstance(data, Tensor):
-            return tensor_to_number(data, dst_type)
-    raise TypeError("Type conversion failed.")
+            return tensor_to_number(data, dst_type, op_name)
+    raise TypeError("Type conversion failed: {}".format(op_name))
 
 
 def type_it(op_name, arg_name, data, src_type, dst_type):
@@ -368,4 +400,4 @@ def type_it(op_name, arg_name, data, src_type, dst_type):
         support_list = get_support_dtype_list(src_type, dst_type)
         raise TypeError(f"For '{op_name}', the type of '{arg_name}' should be one of '[{support_list}]', "
                         f"but got {type(data)}.")
-    return do_type_cast(data, dst_type)
+    return do_type_cast(data, dst_type, op_name)
