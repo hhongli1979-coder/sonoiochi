@@ -17,6 +17,7 @@
 #include "ops/op_def.h"
 #include <iostream>
 #include <memory>
+
 namespace mindspore::ops {
 
 std::unordered_map<std::string, OpDefPtr> &GetOpDefTable() {
