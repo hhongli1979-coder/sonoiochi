@@ -915,9 +915,9 @@ class _Context:
                     if key == "pp_1f1b_overlap" or key == "recompute_comm_overlap" \
                             or key == "recomputation_communication_overlap":
                         if value == True:
-                            value = ['AlltoAll', 'AlltoAllV', 'AllGather', 'ReduceScatter']
+                            value = 'AlltoAll,AlltoAllV,AllGather,ReduceScatter'
                         elif value == False:
-                            value = ['']
+                            value = ''
                         values = value.split(",")
                         for v in values:
                             if v not in ['AlltoAll', 'AlltoAllV', 'MorphAllGather',
