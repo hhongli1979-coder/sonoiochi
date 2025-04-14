@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/ascend/kernel/internal/logical_not.h"
-
+#include <functional>
 #include <memory>
 #include "common/kernel.h"
 
