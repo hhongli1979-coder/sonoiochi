@@ -769,6 +769,10 @@ void ControlActor::ResetState() {
       device_tensor->set_new_ref_count(0);
     }
   }
+  if (common::GetEnv("ENABLE_CLEAR2") == "1") {
+    created_device_tensors_.clear();
+    last_step_created_device_tensors_.clear();
+  }
   MS_LOG(INFO) << "End free control actor " << GetAID();
 }
 }  // namespace runtime
