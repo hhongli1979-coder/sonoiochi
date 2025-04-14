@@ -42,6 +42,8 @@ class Conv2DExtAscend : public AclnnKernelMod {
                                                   const TensorStorageInfoPtr &old_tensor_storage_info);
   template <typename T>
   void SetTensorStorageInfo(T kernel_tensor, ShapeVector shape);
+  template <typename T>
+  void SetBackTensorStorageInfo(T kernel_tensor, ShapeVector shape);
 
   std::vector<int64_t> stride_;
   std::vector<int64_t> padding_;
@@ -52,6 +54,7 @@ class Conv2DExtAscend : public AclnnKernelMod {
   bool is_batchify_{false};
   std::vector<int64_t> output_padding_{0, 0};
   std::shared_ptr<KernelTensor> input_kernel_tensor_;
+  ShapeVector expand_out_shape_{};
 };
 }  // namespace conv2d_ext
 }  // namespace kernel
