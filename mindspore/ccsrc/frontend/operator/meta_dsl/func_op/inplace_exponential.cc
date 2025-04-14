@@ -61,7 +61,7 @@ BeginFunction(InplaceExponential, input, lambd, seed, offset) {
   auto cond = IsInstance(lambd, kNumberTypeBool);
   auto cond_t = [&]() { Return(Call(Prim(ScalarCast), lambd, Value(static_cast<int64_t>(kNumberTypeFloat64)))); };
   auto cond_f = [&]() { Return(lambd); };
-  auto lambd_ = If(cond, cond_t, cond_f, (lambd));
+  auto lambd_ = If(cond, cond_t, cond_f);
   auto neg_lambd = Call(Prim(ScalarUsub), lambd_);
   output = Call(Prim(InplaceDivs), output, neg_lambd);
   Return(output);
