@@ -13,7 +13,6 @@ class DynamicFactory:
         self.ps_net = ps_net
 
     def forward_cmp(self, inputs):
-        context.set_context(mode=context.PYNATIVE_MODE)
         jit(function=self.ps_net.construct, capture_mode="bytecode")(inputs)
         self.ps_net(inputs)
 

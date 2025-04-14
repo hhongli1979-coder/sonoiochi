@@ -48,7 +48,6 @@ def test_switch_partial_eliminate():
     Description: Eliminate partial node of pass: SwitchPartialEliminater
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = np.array([3], np.float32)
     y = np.array([1], np.float32)
     net1 = Net()

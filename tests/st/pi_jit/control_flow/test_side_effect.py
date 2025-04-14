@@ -77,7 +77,6 @@ def test_store_subscr_side_effect_1():
         if i.opname == "STORE_SUBSCR":
             flag = True
     assert flag
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     assert jcr["break_count_"] == 0
 
@@ -97,7 +96,6 @@ def test_store_subscr_side_effect_2():
 
     pi_jit_with_config(func, jit_config=jit_cfg)()
     jcr = get_code_extra(func)
-    context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
 
@@ -124,7 +122,6 @@ def test_del_subscr_side_effect_3():
         if i.opname == "DELETE_SUBSCR":
             flag = True
     assert flag
-    context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
 
@@ -145,7 +142,6 @@ def test_dict_pop_side_effect_4():
     assert len(d) == 1
     match_array(d['a'], Tensor([1, 2]))
     jcr = get_code_extra(func)
-    context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
 
@@ -166,7 +162,6 @@ def test_dict_pop_side_effect_5():
     assert len(d) == 1
     match_array(d['a'], Tensor([1, 2]))
     jcr = get_code_extra(func)
-    context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
 
@@ -187,7 +182,6 @@ def test_store_global_side_effect_6():
     pi_jit_with_config(func, jit_config=jit_cfg)()
     match_array(tmp, Tensor([2, 6]))
     jcr = get_code_extra(func)
-    context.set_context(mode=context.PYNATIVE_MODE)
     assert jcr["break_count_"] == 0
 
 
@@ -209,7 +203,6 @@ def test_del_global_side_effect_7():
     with pytest.raises(NameError, match="name 'tmp' is not defined"):
         pi_jit_with_config(func, jit_config=jit_cfg)()
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')

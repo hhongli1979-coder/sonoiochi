@@ -23,7 +23,6 @@ def test_if_raise_raise():
             out = out * 2
         out = out + out
         return out
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = 3
     y = 2
     z = Tensor([5], mstype.int32)

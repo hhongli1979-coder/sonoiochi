@@ -27,7 +27,6 @@ def pynative_not_in(a, b):
 
 
 def common_test_case(func, ms_func, a, b, error=0, type_check='array'):
-    context.set_context(mode=context.PYNATIVE_MODE)
     if type_check == 'string':
         ms_res = ms_func(a, b)
         res = func(a, b)
@@ -60,9 +59,7 @@ def test_tensor_in_list(func, ms_func, a, b):
     Description: Validate the behavior of 'in' and 'not in' operators when a Tensor is in a list.
     Expectation: Both PIJit and PSJit functions should return the same results.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, [a, b])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, [a, b])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 

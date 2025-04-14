@@ -84,9 +84,7 @@ def test_list_with_input_tuple(func, ms_func, a):
     1. Test list() in PYNATIVE mode
     2. give the input data: tuple'''
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -103,9 +101,7 @@ def test_list_with_input_dict(func, ms_func, a):
     1. Test list() in PYNATIVE mode
     2. give the input data: dict'''
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -123,9 +119,7 @@ def test_list_with_input_array(func, ms_func, a):
     1. Test list() in PYNATIVE mode
     2. give the input data: numpy array'''
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func()
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -144,9 +138,7 @@ def test_list_with_input_tensor(func, ms_func, a, b):
     1. Test list() in PYNATIVE mode
     2. give the input data: tensor and (); output tuple
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res[0], ms_res[0], error=0, err_msg=str(ms_res))
     match_array(res[1], ms_res[1], error=0, err_msg=str(ms_res))

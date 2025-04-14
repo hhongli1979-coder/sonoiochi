@@ -93,9 +93,7 @@ def test_call_function1(python_func, jit_func, x):
     Description: PIJit can support bytecode CALL_FUNCTION/CALL_FUNCTION_KW/CALL_FUNCTION_EX.
     Expectation: The result of PIJit is same as python exe.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = python_func(x)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = jit_func(x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -110,9 +108,7 @@ def test_call_function2(python_func, jit_func, x):
     Description: PIJit can support bytecode CALL_FUNCTION/CALL_FUNCTION_KW/CALL_FUNCTION_EX.
     Expectation: The result of PIJit is same as python exe.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = python_func(x)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = jit_func(x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -128,9 +124,7 @@ def test_call_function3(python_func, jit_func, x):
     Description: PIJit can support bytecode CALL_FUNCTION/CALL_FUNCTION_KW/CALL_FUNCTION_EX.
     Expectation: The result of PIJit is same as python exe.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = python_func(x)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = jit_func(x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -146,9 +140,7 @@ def test_call_function4(python_func, jit_func, x):
     Description: PIJit can support bytecode CALL_FUNCTION/CALL_FUNCTION_KW/CALL_FUNCTION_EX.
     Expectation: The result of PIJit is same as python exe.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = python_func(x)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = jit_func(x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -164,9 +156,7 @@ def test_call_function5(python_func, jit_func, x):
     Description: PIJit can support bytecode CALL_FUNCTION/CALL_FUNCTION_KW/CALL_FUNCTION_EX.
     Expectation: The result of PIJit is same as python exe.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = python_func(x)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = jit_func(x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -182,9 +172,7 @@ def test_call_function6(python_func, jit_func, x):
     Description: PIJit can support bytecode CALL_FUNCTION/CALL_FUNCTION_KW/CALL_FUNCTION_EX.
     Expectation: The result of PIJit is same as python exe.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = python_func(x)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = jit_func(x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -196,7 +184,6 @@ def test_subgraph_return_a_freevar():
     Description: A subgraph returns a free variable.
     Expectation: no graph break.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def fn(x: Tensor):
         y = ops.add(x, 1)

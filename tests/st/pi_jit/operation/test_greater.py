@@ -20,7 +20,6 @@ def test_greater_forward():
     Description: test op greater.
     Expectation: expect correct result.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = ms.Tensor(np.array([1, 2, 3]), ms.int32)
     y = ms.Tensor(np.array([1, 1, 4]), ms.int32)
     expect_out = np.array([False, True, False])
@@ -35,7 +34,6 @@ def test_greater_backward():
     Description: test auto grad of op greater.
     Expectation: expect correct result.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = ms.Tensor(np.array([1, 2, 3]), ms.int32)
     y = ms.Tensor(np.array([1, 1, 4]), ms.int32)
     expect_out = np.array([0, 0, 0])

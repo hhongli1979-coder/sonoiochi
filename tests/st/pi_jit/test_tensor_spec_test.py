@@ -45,7 +45,6 @@ def test_tensor_spec_case(fun):
     Description: Test tensor specializing function when pruning case.
     Expectation: The result of the case should test whether the tensor specilizing can work.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = fr(five)
     expect = Tensor([3], mstype.int32)
     assert ret == expect

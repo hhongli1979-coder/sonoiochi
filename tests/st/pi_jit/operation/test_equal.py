@@ -71,7 +71,6 @@ def test_p_equal_normal_outshape_sameas_first_input():
     fact = EqualFactory(input_shape=(256, 1), dtype=np.float32)
     net = Equal()
     jit(net.construct, capture_mode="bytecode")(fact.left_input, fact.right_input)
-    context.set_context(mode=context.PYNATIVE_MODE)
     out = fact.forward_mindspore_impl(net)
     assert out.shape == (256, 1), out.dtype == ms.bool_
 
@@ -236,7 +235,6 @@ def test_p_equal_forward_input_num():
     input_2 = 1.0
     net = op.Equal()
     jit(net, capture_mode="bytecode")(input_1, input_2)
-    context.set_context(mode=context.PYNATIVE_MODE)
     out = net(input_1, input_2)
     assert out
 
@@ -269,12 +267,10 @@ def test_p_equal_forward_input_bool_for_gpu():
     input_2 = True
     ps_net = op.Equal()
     jit(ps_net, capture_mode="bytecode")(Tensor(input_1), input_2)
-    context.set_context(mode=context.PYNATIVE_MODE)
     out1 = ps_net(Tensor(input_1), input_2)
 
     pi_net = op.Equal()
     jit(pi_net, capture_mode="bytecode")(Tensor(input_1), input_2)
-    context.set_context(mode=context.PYNATIVE_MODE)
     out2 = pi_net(Tensor(input_1), input_2)
 
     allclose_nparray(out2[0].numpy(), out1[0].asnumpy(), 0.001, 0.001)

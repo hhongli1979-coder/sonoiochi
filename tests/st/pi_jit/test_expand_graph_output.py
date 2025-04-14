@@ -32,7 +32,6 @@ def test_call_result(func, x, y):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     t = create_nested_tuple(x, y)
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(x, y, t)
@@ -51,7 +50,6 @@ def test_nested_tuple(func, x, y):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     t = create_nested_tuple(x, y)
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(x, y, t)

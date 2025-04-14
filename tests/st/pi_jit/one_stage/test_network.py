@@ -136,10 +136,8 @@ def test_method_lenet(func, ms_func, x):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     onp.random.seed(0)
     res = func(x)
-    context.set_context(mode=context.GRAPH_MODE)
     onp.random.seed(0)
     ms_res = ms_func(x)
     match_array(res.asnumpy(), ms_res.asnumpy(), error=6, err_msg=str(ms_res))
@@ -155,10 +153,8 @@ def test_func_lenet(func, ms_func, x):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     onp.random.seed(0)
     res = func(x)
-    context.set_context(mode=context.GRAPH_MODE)
     onp.random.seed(0)
     ms_res = ms_func(x)
     match_array(res.asnumpy(), ms_res.asnumpy(), error=6, err_msg=str(ms_res))

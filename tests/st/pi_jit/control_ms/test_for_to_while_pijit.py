@@ -44,14 +44,12 @@ def test_single_for_01():
     z = Tensor([4], mstype.int32)
 
     # graph mode
-    context.set_context(mode=context.GRAPH_MODE)
     for_net = SingleForNet()
     net = GradNet(for_net)
     graph_forward_res = for_net(x, y, z)
     graph_backward_res = net(x, y, z)
 
     # pynative mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     for_net = SingleForNet()
     net = GradNet(for_net)
     pynative_forward_res = for_net(x, y, z)

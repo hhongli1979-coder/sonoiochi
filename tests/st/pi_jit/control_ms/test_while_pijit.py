@@ -49,7 +49,6 @@ def test_const_branch():
     when all the branches can not be inferred.
     Expectation: No error raised.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     y = Tensor(5)
     with pytest.raises(TypeError) as exc:
         with const_branch(y):
@@ -66,7 +65,6 @@ def test_net():
     when all the branches can not be inferred.
     Expectation: No error raised.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     c1 = Tensor([2], mstype.int32)
     c2 = Tensor([14], mstype.int32)
     expect = Tensor([21], mstype.int32)

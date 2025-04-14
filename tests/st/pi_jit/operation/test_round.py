@@ -36,9 +36,7 @@ def test_round_operations(func, ms_func, x, n, error):
     Description: test cases for round in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x, n)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(x, n)
     match_array(res, ms_res, error=error, err_msg=str(ms_res))
 

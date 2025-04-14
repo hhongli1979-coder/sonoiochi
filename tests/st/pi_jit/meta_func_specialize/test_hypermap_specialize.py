@@ -55,7 +55,6 @@ def test_hypermap_specialize_param():
         ret2 = hypermap(F.partial(net, factor1), [x, y])
         return ret1, ret2
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     expected_ret = (Tensor(np.full(1, 5).astype(np.int32)),
                     Tensor(np.full(2, 5).astype(np.int32)))
     ret = hypermap_specialize_param()

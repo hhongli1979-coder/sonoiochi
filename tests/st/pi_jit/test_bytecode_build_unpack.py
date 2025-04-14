@@ -58,7 +58,6 @@ def test_build_list_unpack(func, x, y, z):
     Description: test cases for BUILD_LIST_UNPACK in 3.8
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x, y, z)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x, y, z)
@@ -76,7 +75,6 @@ def test_build_set_unpack(func, x, y, z):
     Description: test cases for BUILD_SET_UNPACK in 3.8
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x, y, z)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = set(wrapped_func(x, y, z))
@@ -94,7 +92,6 @@ def test_build_tuple_unpack(func, x, y, z):
     Description: test cases for BUILD_TUPLE_UNPACK in 3.8
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x, y, z)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x, y, z)
@@ -112,7 +109,6 @@ def test_build_tuple_unpack_with_call(func, x, y, z):
     Description: test cases for BUILD_TUPLE_UNPACK_WITH_CALL in 3.8
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x, y, z)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x, y, z)
@@ -130,7 +126,6 @@ def test_build_map_unpack(func, x, y, z):
     Description: test cases for BUILD_MAP_UNPACK in 3.8
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x, y, z)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x, y, z)
@@ -148,7 +143,6 @@ def test_build_map_unpack_with_call(func, x, y, z):
     Description: test cases for BUILD_MAP_UNPACK_WITH_CALL in 3.8
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x, y, z)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x, y, z)
@@ -167,7 +161,6 @@ def test_build_mix_unpack_with_call(func, a, b, c, d):
     Description: test cases for BUILD_TUPLE_UNPACK_WITH_CALL & BUILD_MAP_UNPACK_WITH_CALL in 3.8
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b, c, d)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(a, b, c, d)

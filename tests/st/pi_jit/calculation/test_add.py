@@ -33,9 +33,7 @@ def test_add_int(func, ms_func, test_data):
         No errors should occur during execution.
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -57,9 +55,7 @@ def test_add_float(func, ms_func, test_data):
         No errors should occur during execution.
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -82,9 +78,7 @@ def test_add_float_tensor(func, ms_func, test_data):
         No errors should occur during execution.
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -107,9 +101,7 @@ def test_add_tensor(func, ms_func, test_data):
         No errors should occur during execution.
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -131,9 +123,7 @@ def test_add_tuple(func, ms_func, test_data):
         No errors should occur during execution.
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = a + b
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -155,8 +145,6 @@ def test_add_str(func, ms_func, test_data):
         No errors should occur during execution.
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))

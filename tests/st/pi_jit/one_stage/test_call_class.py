@@ -31,7 +31,6 @@ def test_create_tensor():
         a = Tensor([1, 2, 3])
         return a + 1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     expect = fn()
     actual = jit(fn, capture_mode="bytecode")()
@@ -51,7 +50,6 @@ def test_create_tensor_list():
         t2 = Tensor([2, 2, 2])
         return [t1, t2]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     expect = fn()
     actual = jit(fn, capture_mode="bytecode")()
@@ -73,7 +71,6 @@ def test_create_tensor_by_ms_api():
         a = ms.tensor([1, 2, 3])
         return a + 1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     expect = fn()
 
     fn = jit(fn, capture_mode="bytecode")

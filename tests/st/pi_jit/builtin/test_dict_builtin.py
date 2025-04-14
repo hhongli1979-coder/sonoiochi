@@ -23,7 +23,6 @@ from tests.st.pi_jit.share.utils import assert_equal, assert_no_graph_break, ass
     assert_has_graph_break
 from tests.st.pi_jit.share.utils import pi_jit_with_config
 
-context.set_context(mode=context.PYNATIVE_MODE)
 
 jit_cfg = {'compile_with_try': False}
 

@@ -22,7 +22,6 @@ from mindspore.common.api import jit
 from mindspore._c_expression import jit_mode_pi_enable, jit_mode_pi_disable, get_code_extra
 from tests.mark_utils import arg_mark
 
-context.set_context(mode=context.GRAPH_MODE)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_invert_operation_int():
@@ -36,7 +35,6 @@ def test_invert_operation_int():
         def construct(self, x):
             return ~x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     invert = InvertNet()
     x = 1
     jit_mode_pi_disable()
@@ -61,7 +59,6 @@ def test_invert_operation_bool():
         def construct(self, x):
             return ~x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     invert = InvertNet()
     x = True
     y = False
@@ -90,7 +87,6 @@ def test_invert_operation_tensor():
         def construct(self, x):
             return ~x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     invert = InvertNet()
     x = Tensor([1,2,3,4])
     jit_mode_pi_disable()
@@ -116,7 +112,6 @@ def test_invert_operation_tensor_bool():
         def construct(self, x):
             return ~x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     invert = InvertNet()
     x = Tensor([True, False])
     jit_mode_pi_disable()
@@ -142,7 +137,6 @@ def test_invert_operation_float():
         def construct(self, x):
             return ~x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     invert = InvertNet()
     x = 1.1
     jit_mode_pi_disable()

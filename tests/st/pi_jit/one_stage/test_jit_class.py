@@ -51,7 +51,6 @@ def test_create_jit_class_instance():
         a = UserDefinedNet(x)
         return a.val
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = foo(1)
     assert ret == 1
 
@@ -68,7 +67,6 @@ def test_create_jit_class_instance_2():
         a = UserDefinedNet(x)
         return a.val
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = foo((1, 2, 3, 4))
     assert ret == (1, 2, 3, 4)
 
@@ -85,7 +83,6 @@ def test_create_jit_class_instance_3():
         a = UserDefinedNet(x)
         return a.val + 1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = foo(Tensor([1, 2, 3]))
     assert np.all(ret.asnumpy() == np.array([2, 3, 4]))
 
@@ -103,7 +100,6 @@ def test_call_jit_class_method():
         a = UserDefinedNet(x)
         return a.func(x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = foo(1)
     assert ret == 2
 
@@ -120,7 +116,6 @@ def test_call_jit_class_method_2():
         a = UserDefinedNet(x)
         return a.func(x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = foo(Tensor([1, 1, 1]))
     assert np.all(ret.asnumpy() == np.array([2, 2, 2]))
 
@@ -140,7 +135,6 @@ def test_create_jit_class_in_subgraph():
         a = inner_foo(x)
         return a.val
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = foo(1)
     assert ret == 1
 
@@ -160,7 +154,6 @@ def test_create_jit_class_in_subgraph_2():
         a = inner_foo(x)
         return a.val
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = foo((1, 2, 3, 4))
     assert ret == (1, 2, 3, 4)
 
@@ -184,7 +177,6 @@ def test_create_subclass_tuple_jit_class():
         a = UserDefinedTuple((1, 2, 3, 4))
         return isinstance(a, tuple)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     assert foo()
 
 
@@ -200,5 +192,4 @@ def test_create_subclass_tuple_jit_class_2():
         a = UserDefinedTuple((1, 2, 3, 4))
         return isinstance(a, UserDefinedTuple)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     assert foo()

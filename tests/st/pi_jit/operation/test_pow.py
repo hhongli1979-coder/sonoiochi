@@ -233,12 +233,10 @@ def test_p_pow_input_num_exp_tensor():
     exp = Tensor(2, dtype=ms.float32)
     pow_net = Net(input_np)
     jit(pow_net.construct, capture_mode="ast")(exp)
-    context.set_context(mode=context.GRAPH_MODE)
     psjit_out = pow_net(exp)
 
     pow_net = Net(input_np)
     jit(pow_net.construct, capture_mode="bytecode")(exp)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pijit_out = pow_net(exp)
 
     allclose_nparray(pijit_out.asnumpy(), psjit_out.asnumpy(), 0.001, 0.001)
@@ -264,12 +262,10 @@ def test_p_pow_input_float_exp_tensor():
     exp = Tensor(2, dtype=ms.float32)
     net = Net(input_np)
     jit(net.construct, capture_mode="ast")
-    context.set_context(mode=context.GRAPH_MODE)
     psjit_out = net(exp)
 
     net = Net(input_np)
     jit(net.construct, capture_mode="ast")
-    context.set_context(mode=context.GRAPH_MODE)
     pijit_out = net(exp)
 
     allclose_nparray(pijit_out.asnumpy(), psjit_out.asnumpy(), 0.001, 0.001)
@@ -295,11 +291,9 @@ def test_p_pow_input_bool_exp_tensor():
     exp = Tensor(2, dtype=ms.float32)
     net = Net(input_np)
     jit(net.construct, capture_mode="ast")(exp)
-    context.set_context(mode=context.GRAPH_MODE)
     psjit_out = net(exp)
     net = Net(input_np)
     jit(net.construct, capture_mode="bytecode")(exp)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pijit_out = net(exp)
 
     allclose_nparray(pijit_out.asnumpy(), psjit_out.asnumpy(), 0.001, 0.001)

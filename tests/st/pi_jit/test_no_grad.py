@@ -65,7 +65,6 @@ def test_network_func(input):
         gradients = grad_fn(x)
         return gradients
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     gradient_jit = test_network(input)
     gradient_py = ops.grad(model_py)(input)
     match_array(gradient_jit, gradient_py, error=0, err_msg=str(gradient_jit))
@@ -86,7 +85,6 @@ def test_network_jit_func(input):
         gradients = grad_fn(x)
         return gradients
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     gradient_jit = test_network(input)
     gradient_py = ops.grad(model_py)(input)
     match_array(gradient_jit, gradient_py, error=0, err_msg=str(gradient_jit))

@@ -31,11 +31,9 @@ def test_control_flow_for_range_1_10_3_return():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForReturnRange1()
     jit(function=CtrlForReturnRange1.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForReturnRange1()
     jit(function=CtrlForReturnRange1.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -64,11 +62,9 @@ def test_control_flow_for_range_4_n8_n4_return():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForReturnRange2()
     jit(function=CtrlForReturnRange2.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForReturnRange2()
     jit(function=CtrlForReturnRange2.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -97,11 +93,9 @@ def test_control_flow_for_range_n5_5_2_return():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForReturnRange3()
     jit(function=CtrlForReturnRange3.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForReturnRange3()
     jit(function=CtrlForReturnRange3.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -130,11 +124,9 @@ def test_control_flow_for_range_n2_n8_n2_return():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForReturnRange4()
     jit(function=CtrlForReturnRange4.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForReturnRange4()
     jit(function=CtrlForReturnRange4.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -172,11 +164,9 @@ def test_control_flow_for_return_in_elif_else():
     Expectation: No exception.
     """
     x = Tensor([0.5], ms.float32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForReturnElifElse()
     jit(function=CtrlForReturnElifElse.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForReturnElifElse()
     jit(function=CtrlForReturnElifElse.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -215,7 +205,6 @@ def test_control_flow_for_2elif_return_in_if():
     t1 = 1
     t2 = 2
     x = Tensor([-3], ms.int32)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlFor2ElifReturnInIf(t1, t2)
     jit(function=CtrlFor2ElifReturnInIf.construct, capture_mode="bytecode")(pi_net, x)
     pi_net(x)
@@ -245,11 +234,9 @@ def test_control_flow_for_return_fib():
     Expectation: No exception.
     """
     x = Tensor([4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForReturnAll()
     jit(function=CtrlForReturnAll.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForReturnAll()
     jit(function=CtrlForReturnAll.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)

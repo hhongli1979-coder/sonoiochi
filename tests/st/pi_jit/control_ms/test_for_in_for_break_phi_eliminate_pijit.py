@@ -37,7 +37,6 @@ def test_for_in_for_break_phi_node_eliminate():
     Expectation: Compiling success.
     """
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([2])
     y = Tensor(np.ones((2, 2, 2)), dtype.int32)
     net = IfInFor()

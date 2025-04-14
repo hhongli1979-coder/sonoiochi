@@ -103,7 +103,6 @@ def test_break_func(func):
     TEST_SUMMARY: graph break due to cfunction
     """
     set_device()
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([1])
     y = Tensor([2])
     func[0](x, y)

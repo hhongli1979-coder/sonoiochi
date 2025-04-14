@@ -23,7 +23,6 @@ from tests.mark_utils import arg_mark
 from tests.st.pi_jit.share.utils import assert_executed_by_graph_mode
 from tests.st.pi_jit.share.utils import pi_jit_with_config
 
-context.set_context(mode=context.PYNATIVE_MODE)
 
 jit_cfg = {'compile_with_try': False}
 

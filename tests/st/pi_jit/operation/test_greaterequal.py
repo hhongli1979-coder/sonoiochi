@@ -19,7 +19,6 @@ def test_greater_equal_forward():
     Description: test op greater_equal.
     Expectation: expect correct result.
     """
-    ms.context.set_context(mode=ms.PYNATIVE_MODE)
     x = ms.Tensor(np.array([1, 2, 3]), ms.int32)
     y = ms.Tensor(np.array([1, 1, 4]), ms.int32)
     expect_out = np.array([True, True, False])
@@ -34,7 +33,6 @@ def test_greater_equal_backward():
     Description: test op greater_equal.
     Expectation: expect correct result.
     """
-    ms.context.set_context(mode=ms.PYNATIVE_MODE)
     x = ms.Tensor(np.array([1, 2, 3]), ms.int32)
     y = ms.Tensor(np.array([1, 1, 4]), ms.int32)
     expect_out = np.array([0, 0, 0])
