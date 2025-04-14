@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -339,6 +339,11 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
     if (ref_key != nullptr) {
       buffer << ", ref_key=" << ref_key->value();
     }
+    if (abstract->isa<abstract::AbstractRefTensor>()) {
+      const auto &ref_tensor = abstract->cast_ptr<abstract::AbstractRefTensor>();
+      auto ref_type = ref_tensor->ref_type();
+      buffer << ", ref_type: " << ref_tensor->ToString(ref_type);
+    }
     PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";
   } else if (type != nullptr) {
@@ -348,6 +353,11 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
     }
     if (ref_key != nullptr) {
       buffer << ", ref_key=" << ref_key->value();
+    }
+    if (abstract->isa<abstract::AbstractRefTensor>()) {
+      const auto &ref_tensor = abstract->cast_ptr<abstract::AbstractRefTensor>();
+      auto ref_type = ref_tensor->ref_type();
+      buffer << ", ref_type: " << ref_tensor->ToString(ref_type);
     }
     PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";
