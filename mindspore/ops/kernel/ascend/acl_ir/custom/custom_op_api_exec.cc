@@ -23,7 +23,7 @@ void CheckParamsSize(size_t params_size, size_t input_output_types_size) {
     MS_LOG(EXCEPTION) << "Params number is invalid, it should greater than 2, but got " << params_size;
   }
   if (params_size - kSizeTwo != input_output_types_size) {
-    MS_LOG(EXCEPTION) << "Params size " << (params_size - 2) << " is not equal to input_output_types_ size "
+    MS_LOG(EXCEPTION) << "Params size " << (params_size - kSizeTwo) << " is not equal to input_output_types_ size "
                       << input_output_types_size;
   }
 }
@@ -71,9 +71,9 @@ void CustomGraphCache::UpdateAddressForTensor(aclOpExecutor *executor,
                                               const std::vector<std::vector<void *>> &address_list,
                                               const std::vector<void *> &params) {
   CheckParamsSize(params.size(), input_output_types_.size());
-  if (address_list.size() != params.size() - 2) {
+  if (address_list.size() != params.size() - kSizeTwo) {
     MS_LOG(EXCEPTION) << "The size of address_list " << address_list.size()
-                      << " is not equal to params size: " << (params.size() - 2);
+                      << " is not equal to params size: " << (params.size() - kSizeTwo);
   }
   size_t valid_index = 0;
   for (size_t i = 0; i < params.size() - kIndex2; i++) {
