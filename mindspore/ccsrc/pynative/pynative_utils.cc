@@ -1774,11 +1774,11 @@ tensor::TensorPtr Common::CaculateGradNorm(const tensor::TensorPtr &grad) {
   if (grad->Dtype()->type_id() == kNumberTypeBool) {
     return grad;
   }
-  static constexpr const float norm_val = 2;
+  static constexpr const double norm_val = 2;
   kernel::pyboost::OpStatus status{false, false, 0,
                                    MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET)};
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
-  return kernel::pyboost::norm(grad, std::make_shared<FP32Imm>(norm_val), std::nullopt,
+  return kernel::pyboost::norm(grad, std::make_shared<FP64Imm>(norm_val), std::nullopt,
                                std::make_shared<BoolImm>(false), std::nullopt);
 }
 

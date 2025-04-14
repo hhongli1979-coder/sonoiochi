@@ -62,15 +62,6 @@ void PromptFlashAttentionAscendCall(
 }
 }  // namespace
 
-<<<<<<< HEAD
-tensor::TensorPtr PromptFlashAttentionAscendCustomize(
-  const std::shared_ptr<OpRunner> &op, const TensorPtr &query, const TensorPtr &key, const TensorPtr &value,
-  const std::optional<TensorPtr> &atten_mask, const std::optional<ValueTuplePtr> &actual_seq_qlen,
-  const std::optional<ValueTuplePtr> &actual_seq_qlen_kv, const std::optional<TensorPtr> &pse_shift,
-  const std::optional<TensorPtr> &deq_scale1, const std::optional<TensorPtr> &quant_scale1,
-  const std::optional<TensorPtr> &deq_scale2, const std::optional<TensorPtr> &quant_scale2,
-  const std::optional<TensorPtr> &quant_offset2, const Int64ImmPtr num_heads, const FP32ImmPtr scale_value,
-=======
 tensor::TensorPtr PromptFlashAttentionAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const TensorPtr &query, const TensorPtr &key, const TensorPtr &value,
   const std::optional<TensorPtr> &atten_mask, const std::optional<ValueTuplePtr> &actual_seq_qlen,
@@ -78,7 +69,6 @@ tensor::TensorPtr PromptFlashAttentionAscendCustomize(
   const std::optional<TensorPtr> &deq_scale1, const std::optional<TensorPtr> &quant_scale1,
   const std::optional<TensorPtr> &deq_scale2, const std::optional<TensorPtr> &quant_scale2,
   const std::optional<TensorPtr> &quant_offset2, const Int64ImmPtr num_heads, const FP64ImmPtr scale_value,
->>>>>>> 7462e5fb150 (pyfloat)
   const Int64ImmPtr pre_tokens, const Int64ImmPtr next_tokens, const Int64ImmPtr input_layout,
   const Int64ImmPtr num_key_value_heads, const Int64ImmPtr sparse_mode, const Int64ImmPtr inner_precise) {
   OpRunner::InferOpOutput(op, query, key, value, atten_mask, actual_seq_qlen, actual_seq_qlen_kv, pse_shift, deq_scale1,

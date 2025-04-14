@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,27 +16,19 @@
 
 #ifndef MINDSPORE_CORE_OPS_APPLY_ADA_MAX_H_
 #define MINDSPORE_CORE_OPS_APPLY_ADA_MAX_H_
-#include <map>
 #include <memory>
-#include <string>
 #include <vector>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameApplyAdaMax = "ApplyAdaMax";
-class OPS_API ApplyAdaMax : public BaseOperator {
+class OPS_API ApplyAdaMaxFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(ApplyAdaMax);
-  ApplyAdaMax() : BaseOperator(kNameApplyAdaMax) {
-    InitIOName({"var", "m", "v", "beta1_power", "lr", "beta1", "beta2", "epsilon", "grad"}, {"var", "m", "v"});
-  }
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
-OPS_API abstract::AbstractBasePtr ApplyAdaMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                   const std::vector<abstract::AbstractBasePtr> &input_args);
 
-using kPrimApplyAdaMaxPtr = std::shared_ptr<ApplyAdaMax>;
 }  // namespace ops
 }  // namespace mindspore
 

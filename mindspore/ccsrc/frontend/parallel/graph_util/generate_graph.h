@@ -52,6 +52,7 @@ AnfNodePtr CreateTypeInt(int64_t nbits);
 AnfNodePtr CreateTypeFloat(int64_t nbits);
 AnfNodePtr CreatInt64Imm(int64_t value);
 AnfNodePtr CreateFP32Imm(float value);
+AnfNodePtr CreateFP64Imm(double value);
 AnfNodePtr CreateBoolImm(bool value);
 AnfNodePtr CreateInt32Tensor(int64_t value, bool int64_type = false);
 AnfNodePtr CreateFP32Tensor(float value);

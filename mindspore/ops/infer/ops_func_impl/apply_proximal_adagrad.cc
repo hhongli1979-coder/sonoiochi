@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,41 +14,39 @@
  * limitations under the License.
  */
 
-#include "infer/apply_proximal_adagrad.h"
+#include "infer/ops_func_impl/apply_proximal_adagrad.h"
 
+#include <memory>
 #include <map>
 #include <set>
-#include <type_traits>
-#include <utility>
+#include <string>
+#include <vector>
 
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "abstract/utils.h"
 #include "base/base.h"
+#include "base/float16.h"
 #include "ir/anf.h"
-#include "ir/dtype/container.h"
-#include "ir/dtype/number.h"
 #include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "mindapi/base/type_id.h"
 #include "mindapi/helper.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::TupleShapePtr ApplyProximalAdagradInferShape(const PrimitivePtr &primitive,
-                                                       const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr ApplyProximalAdagradInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const int64_t kInputNum = 6;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   auto var_shape_ptr = input_args[kInputIndex0]->GetShape();
   auto accum_shape_ptr = input_args[kInputIndex1]->GetShape();
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->GetShape())[kShape];
@@ -69,6 +67,7 @@ abstract::TupleShapePtr ApplyProximalAdagradInferShape(const PrimitivePtr &primi
   if (grad_shape_ptr->IsDynamic()) {
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape_ptr, accum_shape_ptr});
   }
+
   // var, accum and grad must have the same shape
   std::map<std::string, abstract::BaseShapePtr> same_shape_args_map;
   (void)same_shape_args_map.insert(std::make_pair("accum", accum_shape_ptr));
@@ -81,14 +80,14 @@ abstract::TupleShapePtr ApplyProximalAdagradInferShape(const PrimitivePtr &primi
                                << ", 'var' shape: " << var_shape_ptr->ToString() << ".";
     }
   }
+
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape_ptr, accum_shape_ptr});
 }
 
-TuplePtr ApplyProximalAdagradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr ApplyProximalAdagradInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const int64_t kInputNum = 6;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
+
   auto var_type = input_args[kInputIndex0]->GetType();
   auto accum_type = input_args[kInputIndex1]->GetType();
   auto lr_type = input_args[kInputIndex2]->GetType();
@@ -109,40 +108,22 @@ TuplePtr ApplyProximalAdagradInferType(const PrimitivePtr &primitive, const std:
   (void)args_l1.insert(std::make_pair("l1", l1_type));
   std::map<std::string, TypePtr> args_l2;
   (void)args_l2.insert(std::make_pair("l2", l2_type));
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_lr, valid_types, prim_name);
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_l1, valid_types, prim_name);
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_l2, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_lr, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_l1, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_l2, valid_types, prim_name);
+
   return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, accum_type});
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(ApplyProximalAdagrad, BaseOperator);
-AbstractBasePtr ApplyProximalAdagradInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto infer_type = ApplyProximalAdagradInferType(primitive, input_args);
-  auto infer_shape = ApplyProximalAdagradInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
+BaseShapePtr ApplyProximalAdagradFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyProximalAdagradInferShape(primitive, input_args);
 }
 
-// AG means auto generated
-class OPS_API AGApplyProximalAdagradInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyProximalAdagradInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyProximalAdagradInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyProximalAdagradInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(ApplyProximalAdagrad, prim::kPrimApplyProximalAdagrad, AGApplyProximalAdagradInfer,
-                                 false);
+TypePtr ApplyProximalAdagradFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyProximalAdagradInferType(primitive, input_args);
+}
 }  // namespace ops
 }  // namespace mindspore

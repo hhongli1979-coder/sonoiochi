@@ -22,6 +22,7 @@
 #include "runtime/device/kernel_runtime.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore {
 namespace kernel {
@@ -29,8 +30,7 @@ namespace batch_norm_elemt {
 
 void BatchNormElemtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &outputs) {
-  auto eps = device::ascend::ConvertKernelTensor<float>(inputs[kIndex5]);
-  double eps_d = static_cast<double>(eps);
+  double eps_d = device::ascend::ConvertKernelTensor<pyfloat>(inputs[kIndex5]);
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4], eps_d,
                         outputs[kIndex0]);
 }
@@ -39,8 +39,7 @@ bool BatchNormElemtAscend::Launch(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &workspace,
                                   const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto eps = device::ascend::ConvertKernelTensor<float>(inputs[kIndex5]);
-  double eps_d = static_cast<double>(eps);
+  double eps_d = device::ascend::ConvertKernelTensor<float>(inputs[kIndex5]);
   RunOp(stream_ptr, workspace, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
         eps_d, outputs[kIndex0]);
   return true;

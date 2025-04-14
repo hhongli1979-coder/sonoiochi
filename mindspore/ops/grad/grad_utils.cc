@@ -27,6 +27,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/ms_context.h"
 #include "ops_utils/op_utils.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore::expander::bprop {
 NodePtrList ReturnZeros(BpropBuilder *ib) {
@@ -915,7 +916,7 @@ NodePtr VectorNormGrad(BpropBuilder *ib, const NodePtr &input_node, const NodePt
   }
   auto keepdim_value = GetScalarValue<bool>(keepdim->BuildValue());
   auto input = input_node;
-  float p_value = GetValue<float>(p->BuildValue());
+  float p_value = GetValue<pyfloat>(p->BuildValue());
   auto tensor_zero = ib->Tensor(0, input->dtype());
   auto input_shape = ib->GetShape(input);
   auto out = out_node;

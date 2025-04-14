@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,39 +14,39 @@
  * limitations under the License.
  */
 
-#include "infer/apply_centered_rms_prop.h"
+#include "infer/ops_func_impl/apply_centered_rms_prop.h"
 
+#include <memory>
 #include <map>
 #include <set>
+#include <string>
+#include <vector>
 
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "abstract/utils.h"
 #include "base/base.h"
+#include "base/float16.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
 #include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "mindapi/base/type_id.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/math_ops.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "utils/shape_utils.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::ShapePtr ApplyCenteredRMSPropInferShape(const PrimitivePtr &primitive,
-                                                  const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr ApplyCenteredRMSPropInferShape(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
-  MS_LOG(INFO) << "For '" << op_name << "', it's now doing infer shape.";
-  const int64_t kInputNum = 9;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, op_name);
   auto var_shape = input_args[0]->GetShape();
   auto mg_shape = input_args[1]->GetShape();
   auto ms_shape = input_args[2]->GetShape();
@@ -100,15 +100,12 @@ abstract::ShapePtr ApplyCenteredRMSPropInferShape(const PrimitivePtr &primitive,
                                << grad_shape->ToString() << ", 'var' shape: " << var_shape->ToString() << ".";
     }
   }
-  auto shape_element = var_shape->cast<abstract::ShapePtr>();
-  MS_EXCEPTION_IF_NULL(shape_element);
-  return shape_element;
+
+  return var_shape->Clone();
 }
 
 TypePtr ApplyCenteredRMSPropInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t kInputNum = 9;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
   auto var_dtype = input_args[0]->GetType();
   auto mean_gradient_dtype = input_args[1]->GetType();
   auto mean_square_dtype = input_args[2]->GetType();
@@ -138,36 +135,19 @@ TypePtr ApplyCenteredRMSPropInferType(const PrimitivePtr &primitive, const std::
   (void)types_lr.emplace("learning rate dtype", learning_rate_dtype);
   (void)types_lr.emplace("decay dtype", decay_dtype);
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(types_lr, valid_types, primitive->name(), true);
+
   return var_dtype;
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(ApplyCenteredRMSProp, BaseOperator);
-AbstractBasePtr ApplyCenteredRMSPropInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                          const std::vector<AbstractBasePtr> &input_args) {
-  auto infer_type = ApplyCenteredRMSPropInferType(primitive, input_args);
-  auto infer_shape = ApplyCenteredRMSPropInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
+BaseShapePtr ApplyCenteredRMSPropFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyCenteredRMSPropInferShape(primitive, input_args);
 }
 
-// AG means auto generated
-class OPS_API AGApplyCenteredRMSPropInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyCenteredRMSPropInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyCenteredRMSPropInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyCenteredRMSPropInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(ApplyCenteredRMSProp, prim::kPrimApplyCenteredRMSProp, AGApplyCenteredRMSPropInfer,
-                                 false);
+TypePtr ApplyCenteredRMSPropFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyCenteredRMSPropInferType(primitive, input_args);
+}
 }  // namespace ops
 }  // namespace mindspore

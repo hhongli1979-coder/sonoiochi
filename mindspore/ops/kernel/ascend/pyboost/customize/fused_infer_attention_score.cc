@@ -104,10 +104,9 @@ tensor::TensorPtr FusedInferAttentionScoreAscendCustomize(
 
   // Convert ValuePtr to c++ scalar
   auto num_heads_imm = GetValue<int64_t>(num_heads);
-  auto scale_value_imm = GetValue<pyfloat>(scale_value);
   // Note: aclnn requires the scale_value to be of type double. If a float value is passed, aclnn will internally
   // treat it as 0, which will result in incorrect computation.
-  double scale_value_imm_d = static_cast<double>(scale_value_imm);
+  double scale_value_imm_d = GetValue<pyfloat>(scale_value);
   auto pre_tokens_imm = GetValue<int64_t>(pre_tokens);
   auto next_tokens_imm = GetValue<int64_t>(next_tokens);
   auto input_layout_imm = FASInputLayoutMode::ConvertEnumToString(GetValue<int64_t>(input_layout));

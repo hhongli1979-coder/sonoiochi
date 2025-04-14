@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,43 +14,37 @@
  * limitations under the License.
  */
 
-#include "infer/apply_ada_max.h"
+#include "infer/ops_func_impl/apply_ada_max.h"
 
+#include <memory>
 #include <map>
 #include <set>
-#include <utility>
+#include <string>
+#include <vector>
 
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "abstract/utils.h"
 #include "base/base.h"
+#include "base/float16.h"
 #include "ir/anf.h"
-#include "ir/dtype/container.h"
-#include "ir/dtype/number.h"
 #include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "mindapi/base/type_id.h"
 #include "mindapi/helper.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::TupleShapePtr ApplyAdaMaxInferShape(const PrimitivePtr &primitive,
-                                              const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr ApplyAdaMaxInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  const int64_t kInputNum = 9;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, kInputNum,
-                                           primitive->name());
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto prim_name = primitive->name();
   auto var_shape = input_args[kInputIndex0]->GetShape();
   auto m_shape = input_args[kInputIndex1]->GetShape();
@@ -175,42 +169,23 @@ TuplePtr ApplyAdaMaxInferType(const PrimitivePtr &prim, const std::vector<Abstra
   (void)args_epsilon.insert(std::make_pair("epsilon_type", epsilon_type));
 
   // beta1_power,lr,beta1,beta2,epsilon must be a scalar or zero dimension tensor type
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_beta1_power, valid_types, prim_name);
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_lr, valid_types, prim_name);
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_beta1, valid_types, prim_name);
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_beta2, valid_types, prim_name);
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_epsilon, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_beta1_power, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_lr, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_beta1, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_beta2, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_epsilon, valid_types, prim_name);
 
-  return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, m_type, v_type});
+return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, m_type, v_type});
 }
 }  // namespace
-
-MIND_API_OPERATOR_IMPL(ApplyAdaMax, BaseOperator);
-AbstractBasePtr ApplyAdaMaxInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto infer_type = ApplyAdaMaxInferType(primitive, input_args);
-  auto infer_shape = ApplyAdaMaxInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
+BaseShapePtr ApplyAdaMaxFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyAdaMaxInferShape(primitive, input_args);
 }
 
-// AG means auto generated
-class OPS_API AGApplyAdaMaxInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAdaMaxInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAdaMaxInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAdaMaxInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(ApplyAdaMax, prim::kPrimApplyAdaMax, AGApplyAdaMaxInfer, false);
+TypePtr ApplyAdaMaxFuncImpl::InferType(const PrimitivePtr &primitive,
+                                       const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyAdaMaxInferType(primitive, input_args);
+}
 }  // namespace ops
 }  // namespace mindspore

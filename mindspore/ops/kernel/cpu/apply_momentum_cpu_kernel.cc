@@ -107,28 +107,35 @@ void ApplyMomentumCpuKernelMod::LaunchApplyMomentum(const std::vector<KernelTens
   ParallelLaunchAutoSearch(task, elem_num, this, &parallel_search_info_);
 }
 
-#define APPLY_MOMENTUM_ADD_KERNEL_1(dtype) \
-  {                                        \
-    KernelAttr()                           \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddOutputAttr(kNumberType##dtype)   \
-      .AddOutInRef(0, 0)                   \
+#define APPLY_MOMENTUM_ADD_KERNEL_1(dtype)                 \
+  {                                                        \
+    KernelAttr()                                           \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)    \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)    \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypePyFloat) \
+      .AddOutputAttr(kNumberType##dtype)                   \
+      .AddOutInRef(0, 0)                                   \
   }
-#define APPLY_MOMENTUM_ADD_KERNEL_2(dtype) \
-  {                                        \
-    KernelAttr()                           \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddInputAttr(kNumberType##dtype)    \
-      .AddOutputAttr(kNumberType##dtype)   \
-      .AddOutputAttr(kNumberType##dtype)   \
-      .AddOutInRef(0, 0)                   \
+
+#define APPLY_MOMENTUM_ADD_KERNEL_2(dtype)                 \
+  {                                                        \
+    KernelAttr()                                           \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kNumberType##dtype)                    \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)    \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)    \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypePyFloat) \
+      .AddOutputAttr(kNumberType##dtype)                   \
+      .AddOutputAttr(kNumberType##dtype)                   \
+      .AddOutInRef(0, 0)                                   \
   }
 
 std::vector<KernelAttr> ApplyMomentumCpuKernelMod::GetOpSupport() {

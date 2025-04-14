@@ -39,7 +39,6 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> BatchNormGatherStatsWithCountsA
   // ValueTuple to std::vector
 
   // Convert ValuePtr to c++ scalar
-  // Convert ValuePtr to c++ scalar
   auto momentum_imm = GetValue<pyfloat>(momentum);
   auto eps_imm = GetValue<pyfloat>(eps);
 

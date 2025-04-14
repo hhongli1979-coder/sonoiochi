@@ -40,7 +40,7 @@ void SpeedFusionAttentionGradAscendCustomize(
   const std::optional<ValueTuplePtr> &actual_seq_kvlen, const Int64ImmPtr &sparse_mode,
   const BoolImmPtr &gen_mask_parallel, const BoolImmPtr &sync, const Int64ImmPtr &pse_type,
   const std::optional<ValueTuplePtr> &q_start_idx, const std::optional<ValueTuplePtr> &kv_start_idx) {
-  OpRunner::InferOpOutput(op, query, key, value, dy, head_num, input_layout, pse, padding_mask, attFen_mask, softmax_max,
+  OpRunner::InferOpOutput(op, query, key, value, dy, head_num, input_layout, pse, padding_mask, atten_mask, softmax_max,
                           softmax_sum, softmax_in, attention_in, scale, keep_prob, pre_tokens, next_tokens,
                           inner_precise, seed, offset, numels, prefix, actual_seq_qlen, actual_seq_kvlen, sparse_mode,
                           gen_mask_parallel, sync, pse_type, q_start_idx, kv_start_idx);

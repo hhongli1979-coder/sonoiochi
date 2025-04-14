@@ -23,6 +23,7 @@
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "op_def/auto_generate/gen_lite_ops.h"
 #include "infer/custom.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -35,7 +36,7 @@ constexpr auto kNameGNSNZPatternForSD15WithoutSilu = "GNSNZPatternForSD15Without
 
 constexpr size_t kNumIndex1 = 1;
 constexpr size_t kNumIndex2 = 2;
-constexpr float kNumEps = 0.00001;
+constexpr pyfloat kNumEps = 0.00001;
 
 int64_t GetInstanceNormGroups(const AnfNodePtr &instance_norm_node) {
   auto instance_norm_cnode = instance_norm_node->cast<CNodePtr>();

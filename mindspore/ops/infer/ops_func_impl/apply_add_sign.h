@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,29 +16,20 @@
 
 #ifndef MINDSPORE_CORE_OPS_APPLY_ADD_SIGN_H_
 #define MINDSPORE_CORE_OPS_APPLY_ADD_SIGN_H_
-
-#include <map>
 #include <memory>
-#include <string>
 #include <vector>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameApplyAddSign = "ApplyAddSign";
-
-class OPS_API ApplyAddSign : public BaseOperator {
+class OPS_API ApplyAddSignFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(ApplyAddSign);
-  ApplyAddSign() : BaseOperator(kNameApplyAddSign) {
-    InitIOName({"var", "m", "lr", "alpha", "sign_decay", "beta", "grad"}, {"var", "m"});
-  }
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 
-OPS_API abstract::AbstractBasePtr ApplyAddSignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                    const std::vector<abstract::AbstractBasePtr> &input_args);
-using kPrimApplyAddSignPtr = std::shared_ptr<ApplyAddSign>;
 }  // namespace ops
 }  // namespace mindspore
-#endif
+
+#endif  // MINDSPORE_CORE_OPS_APPLY_ADD_SIGN_H_

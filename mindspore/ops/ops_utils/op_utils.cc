@@ -1069,29 +1069,6 @@ size_t CalOutputSize(const std::vector<int64_t> &output_shape, const size_t &typ
   return output_size;
 }
 
-double GetDoubleValueFromScalar(const FP32ImmPtr &scalar) {
-  MS_EXCEPTION_IF_NULL(scalar);
-  constexpr double eps = 1e-6;
-  auto float_value = scalar->value();
-  auto doubel_value = scalar->prim_value();
-  // If double value is default value 0, don't use double value.
-  if (std::abs(doubel_value) > std::numeric_limits<double>::epsilon() && std::abs(float_value - doubel_value) < eps) {
-    MS_LOG(DEBUG) << "Use the real double float value in FP32Imm, which is inherited from python float object.";
-    return doubel_value;
-  }
-  return static_cast<double>(float_value);
-}
-
-ScalarPtr FetchRealScalar(const ScalarPtr &scalar) {
-  MS_EXCEPTION_IF_NULL(scalar);
-  auto real_scalar = scalar;
-  if (scalar->isa<FP32Imm>()) {
-    auto fp32imm_ptr = scalar->cast<FP32ImmPtr>();
-    real_scalar = std::make_shared<FP64Imm>(GetDoubleValueFromScalar(fp32imm_ptr));
-  }
-  return real_scalar;
-}
-
 ValueTuplePtr ConvertShapeVectorToValueTuple(const ShapeVector &shape_vector) {
   std::vector<ValuePtr> shape_out_vector;
   std::transform(shape_vector.begin(), shape_vector.end(), std::back_inserter(shape_out_vector),
