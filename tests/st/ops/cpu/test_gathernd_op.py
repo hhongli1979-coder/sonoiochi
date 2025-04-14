@@ -177,7 +177,7 @@ def test_gather_nd_vmap():
     Description: test the rightness of gathernd vmap feature.
     Expectation: use vmap rule's result equal to manually batched.
     """
-
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU")
     def cal_gather_nd(x, index):
         return P.GatherNd()(x, index)
 
