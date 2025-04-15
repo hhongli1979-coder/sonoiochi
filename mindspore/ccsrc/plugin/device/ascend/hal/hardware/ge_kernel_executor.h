@@ -111,7 +111,12 @@ class GeKernelExecutor : public KernelExecutor {
   // Maybe AscendDeviceResManager and GEDeviceResManager now
   DeviceResManager *res_manager_{nullptr};
   bool initialized_ = false;
+<<<<<<< HEAD
   mutable bool acl_option_initialized_ = false;
+=======
+  mutable bool first_save_ = true;
+  mutable size_t free_mem_size_for_save = 0;
+>>>>>>> 51f0ceabf6e (ckpt_memory_stage)
 };
 }  // namespace ascend
 }  // namespace device
