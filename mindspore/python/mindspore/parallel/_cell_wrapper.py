@@ -135,18 +135,19 @@ def _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy):
             context.set_auto_parallel_context(dataset_strategy=origin_dataset_strategy)
 
 
-def _get_group_name(group_map, group):
+def _get_group_name(group):
     """get group name"""
-    group_name = str(group)
+    group_name = "remove_redundancy_" + str(group)
     is_manual_communication_group = True
+    find_name = None
+    group_map = _get_group_map()
     if group_map:
         for name, rank_list in group_map.items():
-            if list(group) == rank_list:
-                group_name = name
+            if list(group) == rank_list and (find_name is None or find_name < name):
+                find_name = name
                 is_manual_communication_group = False
-                break
-    if is_manual_communication_group:
-        create_group(str(group), list(group))
+    if find_name is not None:
+        group_name = find_name
     return group_name, is_manual_communication_group
 
 
@@ -190,9 +191,8 @@ def _single_parameter_broadcast(net, layout, param_not_load=None):
         return
     net_param_dict = net.parameters_dict()
     _chang_parallel_context(origin_dataset_strategy)
-    group_map = _get_group_map()
     for group, params in param_redundancy_reversed.items():
-        group_name, is_manual_communication_group = _get_group_name(group_map, group)
+        group_name, is_manual_communication_group = _get_group_name(group)
         allreduce_input = []
         for param in params:
             if param not in net_param_dict:
@@ -206,6 +206,8 @@ def _single_parameter_broadcast(net, layout, param_not_load=None):
             allreduce_input.append(real_param)
         if not allreduce_input:
             continue
+        if is_manual_communication_group:
+            create_group(group_name, list(group))
         allreduce_input.sort(key=lambda param: (str(param.shape), str(param.dtype)))
         communicator = SingleCommunicator(group_name)
         for real_param in allreduce_input:
