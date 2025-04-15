@@ -29,6 +29,8 @@
 namespace mindspore {
 namespace parallel {
 Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::parallel::StrategyPtr &strategy) {
+  MS_LOG(WARNING) << "---Iolan----SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy--------------------------"
+                  << "mindspore::parallel::StrategyPtr &strategy " << &strategy;
   if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     return FAILED;
   }
@@ -36,6 +38,9 @@ Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::paralle
   Strategies stra = strategy->GetInputDim();
   Dimensions input_strategy = stra.at(0);
   Dimensions label_strategy = stra.at(1);
+  MS_LOG(WARNING) << "---Iolan----41-----"
+                  << "Strategies stra = " << stra << ", input_strategy = " << input_strategy
+                  << ", label_strategy = " << label_strategy;
   if (input_strategy != label_strategy) {
     MS_LOG(ERROR) << name_ << " : Strategies of relevant dimensions are not equal.";
     return FAILED;
@@ -45,10 +50,14 @@ Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::paralle
   if (axis_ < 0) {
     size_t input_dim = inputs_shape_.at(0).size();
     axis_index = static_cast<int64_t>(input_dim) + axis_;
+    MS_LOG(WARNING) << "---Iolan---53-----"
+                    << "input_dim is " << input_dim << ", axis_index is " << axis_index;
   }
 
   int64_t input_axis_strategy = input_strategy.at(LongToSize(axis_index));
   int64_t label_axis_strategy = label_strategy.at(LongToSize(axis_index));
+  MS_LOG(WARNING) << "---Iolan----59----"
+                  << "input_axis_strategy = " << input_axis_strategy << ", label_axis_strategy " << label_axis_strategy;
   // Dimension corresponding to axis is un-splittable
   if ((input_axis_strategy != MIN_SLICE_NUM) && (label_axis_strategy != MIN_SLICE_NUM)) {
     MS_LOG(ERROR) << name_ << " : The strategy corresponding to axis dimension is not 1, input: " << input_axis_strategy
@@ -60,6 +69,9 @@ Status SoftmaxCrossEntropyWithLogitsInfo::CheckStrategy(const mindspore::paralle
 }
 
 Status SoftmaxCrossEntropyWithLogitsInfo::GetAttrs() {
+  MS_LOG(WARNING) << "---Iolan----SoftmaxCrossEntropyWithLogitsInfo::GetAttrs-------------72------------------"
+                  << "name_ is " << name_;
+  MS_LOG(WARNING) << "inputs_shape_ = " << inputs_shape_ << ", outputs_shape_ = " << outputs_shape_;
   if ((inputs_shape_.size() != SoftmaxCrossEntropyWithLogitsInputsSize) ||
       (outputs_shape_.size() != SoftmaxCrossEntropyWithLogitsOutputsSize)) {
     MS_LOG(ERROR) << name_ << " : Inputs shape size or outputs shape size is wrong.";
@@ -72,15 +84,22 @@ Status SoftmaxCrossEntropyWithLogitsInfo::InferDevMatrixShape() {
   Strategies stra = strategy_->GetInputDim();
   Dimensions input_strategy = stra.at(0);
   dev_matrix_shape_ = input_strategy;
+  MS_LOG(WARNING) << "---Iolan----SoftmaxCrossEntropyWithLogitsInfo::InferDevMatrixShape-----------87---------------"
+                  << "Strategies stra = " << stra << ", Dimensions input_strategy = " << input_strategy
+                  << ", dev_matrix_shape_ is " << dev_matrix_shape_;
   return SUCCESS;
 }
 
 Status SoftmaxCrossEntropyWithLogitsInfo::InferTensorMap() {
   Shape tensor_map_index;
   size_t size = inputs_shape_[0].size();
+  MS_LOG(WARNING) << "---Iolan----SoftmaxCrossEntropyWithLogitsInfo::InferTensorMap()-----------102---------------"
+                  << ", size_t size = " << size;
+
   // such as 4: tensor_map_index [3,2,1,0]
   for (size_t i = 0; i < size; ++i) {
     tensor_map_index.push_back(static_cast<int64_t>(size - i - 1));
+    MS_LOG(WARNING) << "[size - i - 1] = " << size - i - 1;
   }
 
   Shape first_output_tensor_map = {tensor_map_index[0]};
@@ -88,11 +107,24 @@ Status SoftmaxCrossEntropyWithLogitsInfo::InferTensorMap() {
   inputs_tensor_map_.push_back(tensor_map_index);          // label
   outputs_tensor_map_.push_back(first_output_tensor_map);  // output-0
   outputs_tensor_map_.push_back(tensor_map_index);         // output-1
+
+  MS_LOG(WARNING) << "[inputs_tensor_map_] = " << inputs_tensor_map_
+                  << ", first_output_tensor_map = " << first_output_tensor_map;
+
+  for (size_t i = 0; i < inputs_tensor_map_.size(); ++i) {
+    MS_LOG(WARNING) << "[inputs_tensor_map_] = " << inputs_tensor_map_[i] << " ";
+  }
+
+  for (size_t i = 0; i < outputs_tensor_map_.size(); ++i) {
+    MS_LOG(WARNING) << "[outputs_tensor_map_] = " << outputs_tensor_map_[i] << " ";
+  }
+
   return SUCCESS;
 }
 
 // There are two outputs for SoftmaxCrossEntropyWithLogits, and outputs[1] is used for grad and overload the function.
 Status SoftmaxCrossEntropyWithLogitsInfo::InferAsLossDivisor() {
+  MS_LOG(WARNING) << "---Iolan----SoftmaxCrossEntropyWithLogitsInfo::InferAsLossDivisor----------118---------------";
   if (outputs_tensor_map_.size() != 2) {
     MS_LOG(ERROR) << name_ << " : The size of outputs tensor map " << outputs_tensor_map_.size() << " is error.";
     return FAILED;
@@ -105,22 +137,37 @@ Status SoftmaxCrossEntropyWithLogitsInfo::InferAsLossDivisor() {
 }
 
 void SoftmaxCrossEntropyWithLogitsInfo::ReComputeBatchSplitFlagList() {
+  MS_LOG(WARNING)
+    << "---Iolan----SoftmaxCrossEntropyWithLogitsInfo::ReComputeBatchSplitFlagList----------141---------------";
   for (size_t i = 0; i < inputs_shape_.size(); ++i) {
     split_flag_list_[i] = true;
+    MS_LOG(WARNING) << "split_flag_list_[i] = " << split_flag_list_[i];
   }
 }
 
 std::vector<StrategyPtr> SoftmaxCrossEntropyWithLogitsInfo::GenerateOpStrategies(int64_t stage_id) {
+  MS_LOG(WARNING) << "---Iolan----SoftmaxCrossEntropyWithLogitsInfo::GenerateOpStrategies----------150---------------"
+                  << "stage_id is " << stage_id;
   int64_t axis_index = axis_;
   if (axis_ < 0) {
     size_t input_dim = inputs_shape_[0].size();
     axis_index = static_cast<int64_t>(input_dim) + axis_;
+    MS_LOG(WARNING) << "size_t input_dim = " << input_dim << ", axis_index = " << axis_index << ", axis_ = " << axis_;
   }
 
   Shape input0_split;
   (void)input0_split.insert(input0_split.cbegin(), inputs_shape_[0].size(), 1);
   input0_split[LongToSize(axis_index)] = 0;
+
   Shapes splittable_inputs = {input0_split, input0_split};
+
+  for (size_t i = 0; i < splittable_inputs.size(); ++i) {
+    MS_LOG(WARNING) << "Shape " << i << ": ";
+    for (size_t j = 0; j < splittable_inputs[i].size(); ++j) {
+      MS_LOG(WARNING) << splittable_inputs[i][j] << " ";
+    }
+  }
+
   std::vector<StrategyPtr> sp_vector;
   if (GenerateStrategiesWithBroadcast(stage_id, inputs_shape_, splittable_inputs, &sp_vector) != SUCCESS) {
     MS_LOG_WITH_NODE(EXCEPTION, cnode_) << name_ << " : Generate strategies failed.";
@@ -130,6 +177,8 @@ std::vector<StrategyPtr> SoftmaxCrossEntropyWithLogitsInfo::GenerateOpStrategies
 }
 
 Status SoftmaxCrossEntropyWithLogitsInfo::SetCostUnderStrategy(const StrategyPtr &strategy) {
+  MS_LOG(WARNING) << "---Iolan----SoftmaxCrossEntropyWithLogitsInfo::SetCostUnderStrategy----------173---------------"
+                  << "[StrategyPtr &strategy] = " << &strategy;
   return SetCostUnderStrategyBase(strategy);
 }
 
