@@ -283,6 +283,29 @@ TypeId GetElementType(const abstract::AbstractBasePtr &abstract) {
   MS_EXCEPTION_IF_NULL(type);
   return type->type_id();
 }
+
+void UpdateGraphOutputKernelTensor(const KernelTensorPtr &graph_output_kernel_tensor,
+                                   const KernelTensorPtr &graph_output_data_kernel_tensor, const AID &aid) {
+  MS_EXCEPTION_IF_NULL(graph_output_kernel_tensor);
+  MS_EXCEPTION_IF_NULL(graph_output_data_kernel_tensor);
+  MS_LOG(DEBUG) << "actor:" << aid << " set shape kernel tensor:" << graph_output_data_kernel_tensor
+                << " to:" << graph_output_kernel_tensor
+                << " for shape:" << graph_output_data_kernel_tensor->GetShape()->ToString();
+  graph_output_kernel_tensor->SetType(graph_output_data_kernel_tensor->GetType()->Clone());
+  graph_output_kernel_tensor->SetShape(graph_output_data_kernel_tensor->GetShape()->Clone());
+
+  auto node_with_index = graph_output_data_kernel_tensor->device_address()->node_index();
+  graph_output_kernel_tensor->device_address()->SetNodeIndex(node_with_index.first.lock(), node_with_index.second);
+  MS_LOG(DEBUG) << "Actor:" << aid << "src kernel tensor:" << graph_output_data_kernel_tensor
+                << " shape:" << graph_output_data_kernel_tensor->host_shape()
+                << " type:" << graph_output_data_kernel_tensor->device_address()->type_id()
+                << "dst kernel tensor:" << graph_output_kernel_tensor
+                << " shape:" << graph_output_kernel_tensor->host_shape()
+                << " type:" << graph_output_kernel_tensor->dtype_id();
+  graph_output_kernel_tensor->set_dtype_id(graph_output_data_kernel_tensor->dtype_id());
+  graph_output_kernel_tensor->set_host_shape(graph_output_data_kernel_tensor->host_shape());
+  graph_output_kernel_tensor->set_user_data(graph_output_data_kernel_tensor->user_data());
+}
 }  // namespace
 
 void AnyTypeKernelActor::UpdataDynamicShapeParameterForGraphInput(OpContext<KernelTensor> *const context) {
@@ -1028,28 +1051,7 @@ void AnyTypeKernelActor::FetchGraphOutput(OpContext<KernelTensor> *const context
       graph_output_device_tensor->SetSize(graph_data_device_tensor->GetSize());
 
       // Update Shape.
-      const auto &graph_output_kernel_tensor = graph_ouput_kernel_tensors_[index];
-      const auto &graph_output_data_kernel_tensor = graph_output_data->data_;
-      MS_EXCEPTION_IF_NULL(graph_output_kernel_tensor);
-      MS_EXCEPTION_IF_NULL(graph_output_data_kernel_tensor);
-      MS_LOG(DEBUG) << "actor:" << GetAID() << " set shape kernel tensor:" << graph_output_data->data_
-                    << " to:" << graph_ouput_kernel_tensors_[index]
-                    << " for shape:" << graph_output_data_kernel_tensor->GetShape()->ToString();
-      graph_output_kernel_tensor->SetType(graph_output_data_kernel_tensor->GetType()->Clone());
-      graph_output_kernel_tensor->SetShape(graph_output_data_kernel_tensor->GetShape()->Clone());
-
-      auto node_with_index = graph_output_data->data_->device_address()->node_index();
-      graph_ouput_kernel_tensors_[index]->device_address()->SetNodeIndex(node_with_index.first.lock(),
-                                                                         node_with_index.second);
-      MS_LOG(DEBUG) << "Actor:" << GetAID() << "src kernel tensor:" << graph_output_data->data_
-                    << " shape:" << graph_output_data->data_->host_shape()
-                    << " type:" << graph_output_data->data_->device_address()->type_id()
-                    << "dst kernel tensor:" << graph_ouput_kernel_tensors_[index]
-                    << " shape:" << graph_ouput_kernel_tensors_[index]->host_shape()
-                    << " type:" << graph_ouput_kernel_tensors_[index]->dtype_id();
-      graph_ouput_kernel_tensors_[index]->set_dtype_id(graph_output_data->data_->dtype_id());
-      graph_ouput_kernel_tensors_[index]->set_host_shape(graph_output_data->data_->host_shape());
-      graph_ouput_kernel_tensors_[index]->set_user_data(graph_output_data->data_->user_data());
+      UpdateGraphOutputKernelTensor(graph_ouput_kernel_tensors_[index], graph_output_data->data_, GetAID());
     }
     for_each(clear_kernel_tensors.begin(), clear_kernel_tensors.end(),
              [](const KernelTensorPtr &kernel_tensor) { kernel_tensor->set_device_ptr(nullptr); });

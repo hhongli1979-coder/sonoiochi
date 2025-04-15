@@ -461,7 +461,9 @@ KernelTensorPtr HandleOverflow(const std::vector<TensorInfoForDump> &tensor_info
   return datadump::CalCheckOverflowAsync(device_context, kernel_tensors, stream_id);
 }
 
-bool ProcessOverflow(const device::DeviceAddressPtr &overflow_result, uint32_t set_overflow_num) {
+bool ProcessOverflow(const KernelTensorPtr &overflow_kernel_tensor, uint32_t set_overflow_num) {
+  device::DeviceAddressPtr overflow_result =
+    (overflow_kernel_tensor) ? overflow_kernel_tensor->device_address() : nullptr;
   const void *add = (overflow_result) ? overflow_result->GetPtr() : nullptr;
   mindspore::tensor::TensorPtr my_overflow = DeviceAddressTensor(overflow_result, add);
   bool is_overflow = (TensorToString(my_overflow) == "True");
@@ -478,12 +480,11 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
   bool dump_tensor = DumpJsonParser::GetInstance().IsTensorDump();
   bool overflow_flag = (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_BOTH_OVERFLOW);
   uint32_t set_overflow_num = DumpJsonParser::GetInstance().overflow_number();
-  device::DeviceAddressPtr overflow_result;
+  KernelTensorPtr overflow_kernel_tensor;
 
   if (overflow_flag) {
-    auto overflow_kernel_tensor =
+    overflow_kernel_tensor =
       HandleOverflow(tensor_info_list, device_context, stream_id, tensor_info_comm, set_overflow_num);
-    overflow_result = overflow_kernel_tensor == nullptr ? nullptr : overflow_kernel_tensor->device_address();
   }
 
   bool dump_host_stat =
@@ -492,9 +493,9 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
     return;
   }
   device::CallbackFunc callback_func = [tensor_info_list, device_context, stream_id, tensor_info_comm, dump_tensor,
-                                        dump_host_stat, overflow_flag, set_overflow_num, overflow_result]() {
+                                        dump_host_stat, overflow_flag, set_overflow_num, overflow_kernel_tensor]() {
     if (overflow_flag) {
-      bool is_overflow = ProcessOverflow(overflow_result, set_overflow_num);
+      bool is_overflow = ProcessOverflow(overflow_kernel_tensor, set_overflow_num);
       if (!is_overflow) {
         return;
       }

@@ -610,7 +610,8 @@ TEST_F(RuntimeFaultModeTest, OutofMemoryByMemoryLeak) {
   MS_EXCEPTION_IF_NULL(device_context->graph_executor_);
   auto device_tensor = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, 1024, shp, Format::DEFAULT_FORMAT, TypeId::kNumberTypeUInt16, "CPU", 0, 0);
-  AnfAlgo::SetOutputAddr(device_tensor, 0, add_node);
+  auto kernel_tensor = std::make_shared<KernelTensor>(device_tensor);
+  AnfAlgo::SetOutputKernelTensor(kernel_tensor, 0, add_node.get());
 
   std::vector<tensor::TensorPtr> tensors;
   std::map<string, string> compile_options;
@@ -618,7 +619,6 @@ TEST_F(RuntimeFaultModeTest, OutofMemoryByMemoryLeak) {
 
   AID aid;
   auto &memory_manager_actor = MemoryManagerActor::GetInstance();
-  auto kernel_tensor = std::make_shared<KernelTensor>(device_tensor);
   std::vector<KernelTensorPtr> alloc_list{kernel_tensor};
   OpContext<KernelTensor> op_context;
   std::vector<Promise<int>> result(1);

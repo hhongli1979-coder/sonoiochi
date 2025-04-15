@@ -87,6 +87,27 @@ void UpdateDynamicSequenceType(const AnfNodePtr &output_node, const kernel::Kern
   output_kernel_tensor->SetType(std::make_shared<List>(types));
 }
 
+void SyncOutputFromTensor(const DeviceTensorPtr &tensor_device_address, const DeviceTensorPtr &device_tensor,
+                          const AnfNodePtr &output_node) {
+  if (common::IsDisableRuntimeConfig(common::kRuntimeCopyAsync)) {
+    MS_LOG(DEBUG) << "Sync device data from device tensor: " << device_tensor
+                  << ", to device tensor: " << tensor_device_address << ", size: " << device_tensor->GetSize();
+    if (!tensor_device_address->SyncDeviceToDevice(device_tensor.get())) {
+      MS_LOG_WITH_NODE(EXCEPTION, output_node)
+        << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType()
+        << ", output node: " << output_node->fullname_with_scope();
+    }
+  } else {
+    MS_LOG(DEBUG) << "Async device data from device tensor: " << device_tensor
+                  << ", to device tensor: " << tensor_device_address << ", size: " << device_tensor->GetSize();
+    if (!tensor_device_address->AsyncDeviceToDevice(device_tensor.get())) {
+      MS_LOG_WITH_NODE(EXCEPTION, output_node)
+        << "Async device to device failed, device type: " << tensor_device_address->GetDeviceType()
+        << ", output node: " << output_node->fullname_with_scope();
+    }
+  }
+}
+
 void OutputActor::Init() {
   // Check device contexts number.
   if (device_contexts_.size() != output_nodes_.size()) {
@@ -629,23 +650,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
           << ") memory isn't enough and alloc failed in output actor, kernel name: "
           << output_node->fullname_with_scope() << ", alloc size: " << tensor_device_address->GetSize() << "B.";
       }
-      if (common::IsDisableRuntimeConfig(common::kRuntimeCopyAsync)) {
-        MS_LOG(DEBUG) << "Sync device data from device tensor: " << device_tensor
-                      << ", to device tensor: " << tensor_device_address << ", size: " << device_tensor->GetSize();
-        if (!tensor_device_address->SyncDeviceToDevice(device_tensor.get())) {
-          MS_LOG_WITH_NODE(EXCEPTION, output_node)
-            << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType()
-            << ", output node: " << output_node->fullname_with_scope();
-        }
-      } else {
-        MS_LOG(DEBUG) << "Async device data from device tensor: " << device_tensor
-                      << ", to device tensor: " << tensor_device_address << ", size: " << device_tensor->GetSize();
-        if (!tensor_device_address->AsyncDeviceToDevice(device_tensor.get())) {
-          MS_LOG_WITH_NODE(EXCEPTION, output_node)
-            << "Async device to device failed, device type: " << tensor_device_address->GetDeviceType()
-            << ", output node: " << output_node->fullname_with_scope();
-        }
-      }
+      SyncOutputFromTensor(tensor_device_address, device_tensor, output_node);
       MS_LOG(DEBUG) << "Copy graph output from device address:" << device_tensor << " to:" << tensor_device_address;
     } else {
       MS_LOG(DEBUG) << "Swap ptr:" << device_tensor->GetPtr() << " from device tensor:" << device_tensor
@@ -668,8 +673,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
   old_to_new_device_address_.clear();
   output_nodes_.clear();
   output_nodes_.resize(outputs_num_);
-  // output_kernel_tensors_.clear();
-  // output_kernel_tensors_.resize(outputs_num_);
+  output_kernel_tensors_.clear();
+  output_kernel_tensors_.resize(outputs_num_);
   if (!flatten_stub_nodes_.empty()) {
     flatten_stub_nodes_.clear();
   }

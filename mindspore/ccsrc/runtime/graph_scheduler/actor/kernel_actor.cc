@@ -912,6 +912,7 @@ void KernelActor::UpdateDeviceTensorCopyStore(DeviceTensor *const new_device_ten
 void KernelActor::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
                                         OpContext<KernelTensor> *const context) {
   // The ignored input address that is not used in the kernel launch and no need copy.
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
   auto device_tensor = kernel_tensor->device_address().get();
   MS_EXCEPTION_IF_NULL(device_tensor);
   if (!launch_ignored_inputs_.empty() && (std::find(launch_ignored_inputs_.begin(), launch_ignored_inputs_.end(),
@@ -971,7 +972,6 @@ void KernelActor::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t in
     }
 
     copy_input_kernel_tensors_[input_index] = new_kernel_tensor;
-    MS_EXCEPTION_IF_NULL(copy_input_kernel_tensors_[input_index]);
     MS_LOG(DEBUG) << "Create copy kernel tensor:" << copy_input_kernel_tensors_[input_index] << " index:" << input_index
                   << " for actor:" << GetAID();
   }

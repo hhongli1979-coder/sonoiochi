@@ -728,7 +728,7 @@ void GeGraphExecutor::FreeInputOutputMemory(const KernelGraphPtr &graph) const {
 }
 
 device::DeviceAddressPtr GeGraphExecutor::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor,
-                                                      bool is_need_alloc_mem) const {
+                                                              bool is_need_alloc_mem) const {
   auto address = kernel_tensor->device_address();
   if (is_need_alloc_mem) {
     ge_res_manager_->AllocateMemory(address.get(), kDefaultStreamIndex);
@@ -1252,8 +1252,8 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
     auto output_addr = output_kernel_tensor->device_address().get();
     MS_EXCEPTION_IF_NULL(output_addr);
     if (is_dynamic_shape) {
-      auto ge_tensor_desc = device::ascend::TransformUtil::GetGeTensorDesc(output_kernel_tensor->GetShapeVector(),
-                                                                      output_addr->type_id(), output_addr->format());
+      auto ge_tensor_desc = device::ascend::TransformUtil::GetGeTensorDesc(
+        output_kernel_tensor->GetShapeVector(), output_addr->type_id(), output_addr->format());
       MS_EXCEPTION_IF_NULL(ge_tensor_desc);
       ge_tensor_desc->SetPlacement(::ge::kPlacementDevice);
       (void)ge_inputs[i].SetTensorDesc(*ge_tensor_desc);
@@ -1318,8 +1318,7 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
     }
     MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update output "
                  << output_node->DebugString() << " out_idx " << index << " address to "
-                 << output_device_addr->GetMutablePtr()
-                 << ", shape:" << output_kernel_tensor->GetShapeVector()
+                 << output_device_addr->GetMutablePtr() << ", shape:" << output_kernel_tensor->GetShapeVector()
                  << ", type: " << TypeIdToString(output_device_addr->type_id())
                  << ", format: " << output_device_addr->format() << ", memory size: " << output_device_addr->GetSize();
     if (node_output_device_addr != ge_outputs[idx].GetData() ||
