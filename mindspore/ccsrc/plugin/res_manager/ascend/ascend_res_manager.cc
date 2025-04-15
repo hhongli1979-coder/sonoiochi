@@ -54,6 +54,7 @@
 #include "common/kernel_callback.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -214,6 +215,14 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 
   if (stream_id == UINT32_MAX) {
     stream_id = address->stream_id();
+  }
+  static bool enable_multi_stream_memory = common::GetEvnv("MS_MULTI_STREAM_MEMORY") == "1";
+  if (enable_multi_stream_memory) {
+    if (stream_id != address->stream_id()) {
+      MS_LOG(INFO) << "Enable multi stream memory, rewrite stream id from : " << stream_id
+                   << " to : " << address->stream_id();
+      stream_id = address->stream_id();
+    }
   }
 
   const auto &hete_info =
