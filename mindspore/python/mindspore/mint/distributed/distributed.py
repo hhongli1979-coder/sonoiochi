@@ -232,7 +232,7 @@ class TCPStore:
         if not isinstance(value, (str, bytes)):
             raise TypeError(
                 "For 'TCPStore.set', the argument 'value' must be type of string or bytes, "
-                "but got 'key' type : {}.".format(type(value))
+                "but got 'value' type : {}.".format(type(value))
             )
         return self.instance.set(key, value)
 
