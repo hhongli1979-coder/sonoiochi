@@ -1005,16 +1005,19 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   }
   top_input_args_info_ = input_args_info;
   forward()->ClearNodeAbsMap();
+  top_cell_->set_has_construct_graph(true);
   auto cur_top_cell = top_cell_;
   if (input_args_info->is_inner_grad_topest_cell) {
     MS_LOG(DEBUG) << "cur innner top cell: " << input_args_info->cell_id;
     top_cell_->ResetMetaGradInfo();
     top_cell_ = PopTopCellStack();
+    MS_EXCEPTION_IF_NULL(top_cell_);
     top_cell_->ResumeMetaGradInfo();
   } else if (cur_top_cell->is_pipeline_top_cell() && !cur_top_cell->is_high_order_top_cell() &&
              !pipeline_top_cell_map_[input_args_info->already_run_cell_id].front()->inner_has_high_order()) {
     (void)PopTopCellStack();
   }
+
   MS_LOG(DEBUG) << "Cur top last cell " << input_args_info->cell_id;
 }
 
@@ -1203,6 +1206,10 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   runtime::Pipeline::Get().WaitAll();
 
   RegBackpropStageHook(true);
+  TopCellInfoPtr forward_top_cell = nullptr;
+  if (top_cell_ != nullptr && !top_cell_->has_construct_graph()) {
+    forward_top_cell = top_cell_;
+  }
   GetTopCellWithInputArgsRespectTo(grad, obj, args);
   MS_EXCEPTION_IF_NULL(top_cell_);
   MS_LOG(DEBUG) << "Run top cell " << top_cell_;
@@ -1257,6 +1264,9 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   }
   auto ret = RunGradFunc(grad_attr, w_args, p_args, has_aux_val);
   RegBackpropStageHook(false);
+  if (forward_top_cell != nullptr) {
+    top_cell_ = forward_top_cell;
+  }
   return ret;
 }
 
@@ -1907,7 +1917,8 @@ void GradExecutor::ClearGlobalRes() const {
 void GradExecutor::ClearGradRes() {
   MS_LOG(DEBUG) << "Top cell run finish " << top_cell_ << " and its shadow top cell " << top_cell_->shadow_top_cell();
   // Pop the current top cell on stack
-  if (!top_cell_->is_pipeline_top_cell()) {
+  if (!top_cell_->is_pipeline_top_cell() && !top_cell_stack_.empty() &&
+      top_cell_.get() == top_cell_stack_.top().get()) {
     (void)PopTopCellStack();
   }
 
