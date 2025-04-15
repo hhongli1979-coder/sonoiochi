@@ -229,6 +229,11 @@ void ConditionSwitchActor::Run(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(input_device_tensors_[0]);
     MS_EXCEPTION_IF_NULL(input_device_tensors_[0]->kernel_tensor());
     bool index = input_device_tensors_[0]->kernel_tensor()->GetValueWithCheck<bool>();
+    // Add sync stream for condition switch to make sure data is safe.
+    if (device_contexts_[0] != nullptr && device_contexts_[0]->device_res_manager_ != nullptr) {
+      device_contexts_[0]->device_res_manager_->SyncAllStreams();
+    }
+    MS_LOG(INFO) << "End sync stream in the condition switch.";
     if (common::IsDryRun()) {
       index = true;
     }
