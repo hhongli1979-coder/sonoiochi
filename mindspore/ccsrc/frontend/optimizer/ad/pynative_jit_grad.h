@@ -21,6 +21,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include "ir/anf.h"
 #include "ir/tensor.h"
 #include "pynative/base.h"
@@ -66,6 +67,34 @@ FRONTEND_EXPORT std::pair<FuncGraphPtr, FuncGraphPtr> GetGradAndForwardGraph(con
 FRONTEND_EXPORT void StoreOriginGradGraph(const std::string &key, const FuncGraphPtr &fg);
 FRONTEND_EXPORT FuncGraphPtr GetOriginGradGraph(const std::string &key);
 FRONTEND_EXPORT bool HasOriginGradGraph(const std::string &key);
+
+class LRUCacheFilteredGradGraph {
+ public:
+  explicit LRUCacheFilteredGradGraph(size_t capacity) : capacity_{capacity}, head_{nullptr}, tail_{nullptr}, cache_{} {}
+
+  FuncGraphPtr GetGraph(size_t key);
+  void InsertGraph(size_t key, const FuncGraphPtr &graph);
+  size_t size() const { return cache_.size(); }
+
+ private:
+  struct CacheNode {
+    size_t key_;
+    FuncGraphPtr graph_;
+    CacheNode *prev_;
+    CacheNode *next_;
+    CacheNode(size_t key, const FuncGraphPtr &graph) : key_(key), graph_(graph), prev_(nullptr), next_(nullptr) {}
+    std::string ToString() { return "CacheNode " + std::to_string(key_); }
+  };
+  std::string NodeToString(CacheNode *node);
+  void DetachNode(CacheNode *node);
+  void MoveNodeToHead(CacheNode *node);
+  void EvictTailNode();
+  size_t capacity_;
+  CacheNode *head_;
+  CacheNode *tail_;
+  std::unordered_map<size_t, std::unique_ptr<CacheNode>> cache_;
+};
+
 FRONTEND_EXPORT void StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const FuncGraphPtr &fg);
 FRONTEND_EXPORT FuncGraphPtr GetFilteredGradGraph(const std::string &cache_key, size_t hash_key);
 }  // namespace ad
