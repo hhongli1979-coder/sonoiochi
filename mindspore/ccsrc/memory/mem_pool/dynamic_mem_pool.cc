@@ -48,16 +48,19 @@ static const std::map<DynamicMemBufStatus, std::string> kBufStatusString = {
 
 const std::string &DynamicMemBufStatusToString(DynamicMemBufStatus status) { return kBufStatusString.at(status); }
 
-bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event) {
+bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id,
+                            const DeviceEventPtr &event) {
   MS_EXCEPTION_IF_NULL(event);
   if (events_ == nullptr) {
-    events_ = std::make_shared<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>>();
+    events_ = std::make_shared<
+      std::unordered_map<std::pair<uint32_t, uint32_t>, std::shared_ptr<std::list<TaskIdOnStreamEvent>>, pair_hash>>();
   }
   std::shared_ptr<std::list<TaskIdOnStreamEvent>> event_list = nullptr;
-  auto iter = events_->find(user_stream_id);
+  auto key = std::make_pair(user_stream_id, memory_stream_id);
+  auto iter = events_->find(key);
   if (iter == events_->end()) {
     event_list = std::make_shared<std::list<TaskIdOnStreamEvent>>();
-    (void)events_->emplace(user_stream_id, event_list);
+    (void)events_->emplace(key, event_list);
   } else {
     event_list = iter->second;
     MS_EXCEPTION_IF_NULL(event_list);
@@ -66,11 +69,12 @@ bool EventBase::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, 
   return true;
 }
 
-bool EventBase::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id) {
+bool EventBase::WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
   if (events_ == nullptr) {
     return false;
   }
-  auto iter = events_->find(user_stream_id);
+  auto key = std::make_pair(user_stream_id, memory_stream_id);
+  auto iter = events_->find(key);
   if (iter == events_->end()) {
     return false;
   }

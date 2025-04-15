@@ -328,6 +328,12 @@ bool MultiStreamController::WaitMultiStream(size_t wait_stream_id) {
       event->WaitEvent(wait_stream_id);
     }
   }
+  for (auto user_stream_id : stream_ids) {
+    for (auto memory_stream_id : stream_ids) {
+      device_res_base_->WaitEvent(QueryTaskIdOnStream(user_stream_id, memory_stream_id), user_stream_id,
+                                  memory_stream_id);
+    }
+  }
   return true;
 }
 }  // namespace device

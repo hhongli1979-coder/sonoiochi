@@ -292,10 +292,10 @@ class BACKEND_EXPORT DynamicMemAllocatorDebugInfo {
 using TaskIdOnStreamEvent = std::pair<int64_t, DeviceEventPtr>;
 struct BACKEND_EXPORT EventBase {
   // Record event on mem buf.
-  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event);
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id, const DeviceEventPtr &event);
 
   // Release events on mem buf.
-  bool WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id);
+  bool WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id);
 
   // Indicates if mem buf used by event, return true when no event bind on mem buf.
   bool IsEventNotUsed();
@@ -304,7 +304,7 @@ struct BACKEND_EXPORT EventBase {
   bool SyncAllEvents();
 
   // Parameter: user_stream_id, list of <task_id_on_stream, event>.
-  std::shared_ptr<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>> events_{nullptr};
+  std::shared_ptr<std::unordered_map<std::pair<uint32_t, uint32_t>, std::shared_ptr<std::list<TaskIdOnStreamEvent>>, pair_hash>> events_{nullptr};
 };
 
 struct BACKEND_EXPORT JsonBuilder {
