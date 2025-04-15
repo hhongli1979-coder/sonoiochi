@@ -1560,85 +1560,6 @@ class AfterOptARewriter : public BaseRewriter {
   // TupleGetItem/ListGetItem(sequence, index) -> PyExecute(sequence[index], ...)
   AnfNodePtr ConvertSequenceGetItem(const CNodePtr &node) const { return ConvertSequenceGetItemInner(node); }
 
-  // raise(string, keys, values, io) --> PyExecute(string, keys, values, io)
-  AnfNodePtr ConvertRaise(const CNodePtr &cnode) const {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime) {
-      MS_LOG(WARNING) << "When using the raise statement, it is best to set jit_syntax_level to LAX, "
-                      << "because there is no the real raise operator.\n";
-      return nullptr;
-    }
-    MS_EXCEPTION_IF_NULL(cnode);
-    const auto &fg = cnode->func_graph();
-    MS_EXCEPTION_IF_NULL(fg);
-    MS_LOG(DEBUG) << "Raise node: " << cnode->DebugString();
-    const auto &inputs = cnode->inputs();
-    std::shared_ptr<raiseutils::KeyValueInfo> key_value = std::make_shared<raiseutils::KeyValueInfo>();
-    key_value->keys = {NewValueNode(prim::kPrimMakeTuple)};
-    key_value->values = {NewValueNode(prim::kPrimMakeTuple)};
-    size_t index_begin = 2;
-    constexpr auto end_num = 2;
-    size_t index_end = inputs.size() - end_num;
-    size_t size_if_empty = 4;
-    std::string exception_type = raiseutils::GetExceptionType(inputs[1]->abstract(), inputs[index_end], key_value);
-    std::string exception_string;
-    // Process raise ValueError()
-    if (inputs.size() == size_if_empty) {
-      std::string key = raiseutils::MakeRaiseKey(key_value->num_str);
-      (void)key_value->keys.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
-      (void)key_value->values.emplace_back(NewValueNode(std::make_shared<StringImm>("")));
-      exception_string = key;
-    }
-    // Processed in units of nodes. Raise ValueError(xxxx)
-    for (size_t index = index_begin; index < index_end; ++index) {
-      const auto input = inputs[index];
-      auto input_abs = input->abstract();
-      MS_EXCEPTION_IF_NULL(input_abs);
-      const bool need_symbol = raiseutils::CheckNeedSymbol(input_abs);
-      if (need_symbol) {
-        exception_string += "'";
-      }
-      bool need_comma = !IsPrimitiveCNode(input, prim::kPrimMakeTuple);
-      exception_string += raiseutils::GetExceptionString(input_abs, input, key_value, need_symbol, need_comma);
-      if (need_symbol) {
-        exception_string += "'";
-      }
-      if (index != inputs.size() - 1) {
-        exception_string += ", ";
-      }
-    }
-    bool need_out_symbol = inputs.size() > 5;
-    if (need_out_symbol) {
-      exception_string = "(" + exception_string + ")";
-    }
-    // Condition has variable but script does not.
-    if (key_value->keys.size() <= 1) {
-      std::string key = raiseutils::MakeRaiseKey(key_value->num_str);
-      (void)key_value->keys.emplace_back(NewValueNode(std::make_shared<StringImm>(key)));
-      (void)key_value->values.emplace_back(NewValueNode(std::make_shared<StringImm>(exception_string)));
-      exception_string = key;
-    }
-    // Build PyExecute node for raise
-    const std::string error_msg =
-      "__import__('mindspore').common._utils._jit_fallback_raise_func(" + exception_type + "," + exception_string + ")";
-    const auto script_str = std::make_shared<StringImm>(error_msg);
-    // Pack local parameter keys
-    const auto key_value_name_tuple = fg->NewCNodeInOrder(key_value->keys);
-    // Pack local parameter values
-    const auto key_value_tuple = fg->NewCNodeInOrder(key_value->values);
-    // Build the PyExecute node for raise error.
-    const auto raise_pyexecute_node = fallback::CreatePyExecuteCNodeInOrder(
-      fg, NewValueNode(script_str), key_value_name_tuple, key_value_tuple, cnode->debug_info());
-    raise_pyexecute_node->add_input(inputs[inputs.size() - 1]);
-    auto old_abs = cnode->abstract();
-    MS_EXCEPTION_IF_NULL(old_abs);
-    const auto &type = old_abs->BuildType();
-    MS_EXCEPTION_IF_NULL(type);
-    fallback::SetRealType(raise_pyexecute_node, type);
-    MS_LOG(DEBUG) << "Raise convert to PyExecute node: " << raise_pyexecute_node->DebugString();
-    return raise_pyexecute_node;
-  }
-
   // ScalarCast(x, dtype) --> PyExecute(string, keys, values)
   AnfNodePtr ConvertScalarCast(const CNodePtr &cnode) const {
     if (not_convert_jit_) {
@@ -1802,6 +1723,22 @@ class AfterOptARewriter : public BaseRewriter {
   // B = PyExecute("".join(__inner_str_list__)", ("__inner_str_list__",), (A,)).
   // replace(B --> JoinedStr)
   AnfNodePtr ConvertJoinedStr(const CNodePtr &cnode) const {
+    const auto &cnode_users_iter = manager_->node_users().find(cnode);
+    if (cnode_users_iter != manager_->node_users().end()) {
+      bool only_use_for_raise = true;
+      for (const auto &user : cnode_users_iter->second) {
+        const auto &user_node = user.first;
+        if (!IsPrimitiveCNode(user_node, prim::kPrimRaise)) {
+          only_use_for_raise = false;
+          break;
+        }
+      }
+      MS_LOG(ERROR) << "Only use for raise: " << only_use_for_raise;
+      if (only_use_for_raise) {
+        return nullptr;
+      }
+    }
+
     if (not_convert_jit_) {
       MS_LOG(WARNING) << "If the forward graph is in graph mode and the grad graph is in pynative mode, "
                          "the JoinedStr operator is not supported.\n";
@@ -2074,7 +2011,6 @@ class AfterOptARewriter : public BaseRewriter {
     {prim::kPrimListGetItem, &ThisClass::ConvertSequenceGetItem},
     {prim::kPrimTupleGetItem, &ThisClass::ConvertSequenceGetItem},
     {prim::kPrimMakeDict, &ThisClass::ConvertMakeDict},
-    {prim::kPrimRaise, &ThisClass::ConvertRaise},
     {prim::kPrimScalarCast, &ThisClass::ConvertScalarCast},
     {prim::kPrimMakeSlice, &ThisClass::ConvertMakeSlice},
     {prim::kPrimIsInstance, &ThisClass::ConvertIsInstance},
