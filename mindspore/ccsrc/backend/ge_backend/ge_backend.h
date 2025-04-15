@@ -92,6 +92,7 @@ class BACKEND_EXPORT GEBackend : public BackendBase {
   void RunWholeGraph(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs);
   void RunSubGraph(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs);
   void WaitTaskFinish() const;
+  void RecordMultiStream();
   void WaitMultiStream();
   // inputs
   void ConstructInputs(const KernelGraphPtr &func_graph, const VectorRef &args,

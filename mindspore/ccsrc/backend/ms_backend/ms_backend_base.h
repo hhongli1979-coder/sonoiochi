@@ -114,6 +114,9 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
 
   void ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &);
 
+
+  // Record multi stream finish.
+  void RecordMultiStream(const GraphCompilerInfo &graph_compiler_info);
   // Wait multi stream finish.
   void WaitMultiStream(const GraphCompilerInfo &graph_compiler_info);
 

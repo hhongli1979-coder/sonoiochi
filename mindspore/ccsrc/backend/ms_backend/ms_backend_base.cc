@@ -1495,6 +1495,17 @@ void MSBackendBase::BindCoreForMainThread() {
   is_bind_core_ = true;
 }
 
+void MSBackendBase::RecordMultiStream(const GraphCompilerInfo &graph_compiler_info) {
+  for (auto device_context : graph_compiler_info.device_contexts_) {
+    MS_EXCEPTION_IF_NULL(device_context);
+    if (device_context->device_res_manager_->single_op_multi_stream_enable()) {
+      device::HalResManager::GetInstance()
+        .GetMultiStreamController(device_context->DeviceName())
+        ->RecordMultiStream(kDefaultStreamIndex);
+    }
+  }
+}
+
 void MSBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_info) {
   for (auto device_context : graph_compiler_info.device_contexts_) {
     MS_EXCEPTION_IF_NULL(device_context);
@@ -2221,6 +2232,7 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
                  false);
   }
   StrictCheckForDeviceAddress(actor_set);
+  RecordMultiStream(graph_compiler_info);
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, start_time_,

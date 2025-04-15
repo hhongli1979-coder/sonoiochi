@@ -1126,6 +1126,18 @@ void GEBackend::WaitTaskFinish() const {
   runtime::Pipeline::Get().WaitAll();
 }
 
+void GEBackend::RecordMultiStream() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+
+  if (device::ascend::AscendStreamMng::GetInstance().single_op_multi_stream_enable()) {
+    device::HalResManager::GetInstance()
+      .GetMultiStreamController(device_target)
+      ->RecordMultiStream(device::ascend::AscendStreamMng::GetInstance().default_stream_id());
+  }
+}
+
 void GEBackend::WaitMultiStream() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);

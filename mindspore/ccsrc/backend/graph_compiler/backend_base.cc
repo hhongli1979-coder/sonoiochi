@@ -1880,6 +1880,17 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
   }
 }
 
+void MindRTBackendBase::RecordMultiStream(const GraphCompilerInfo &graph_compiler_info) {
+  for (auto device_context : graph_compiler_info.device_contexts_) {
+    MS_EXCEPTION_IF_NULL(device_context);
+    if (device_context->device_res_manager_->single_op_multi_stream_enable()) {
+      device::HalResManager::GetInstance()
+        .GetMultiStreamController(device_context->DeviceName())
+        ->RecordMultiStream(kDefaultStreamIndex);
+    }
+  }
+}
+
 void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_info) {
   for (auto device_context : graph_compiler_info.device_contexts_) {
     MS_EXCEPTION_IF_NULL(device_context);
@@ -2102,6 +2113,9 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
 
   StrictCheckForDeviceAddress(actor_set);
+
+  RecordMultiStream(graph_compiler_info);
+
   // Close abstract_lock for dynamic_shape
   AnfUtils::CloseAbstractLock();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, start_time_,
