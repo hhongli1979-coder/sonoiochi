@@ -30,6 +30,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
+#include "utils/distributed_meta.h"
 #include "include/backend/distributed/constants.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
@@ -54,13 +55,17 @@ static void start_trace() {
   if (traceState != ENABLE) {
     return;
   }
-  /* add trace mark */
-  ssize_t bytes_written = write(fd_mark, "start time\n", 11);  // 监测起始点
+  ssize_t bytes_written = write(fd_trace, "1", 2);  // 打开trace
   if (bytes_written == -1) {
     // Handle error
-    MS_LOG(ERROR) << "write start time failed";
+    MS_LOG(ERROR) << "write tracing_on to 1 failed";
   }
-  MS_LOG(INFO) << "finish write start time";
+  /* add trace mark */
+  bytes_written = write(fd_mark, "start time\n", 11);  // 监测起始点
+  if (bytes_written == -1) {
+    // Handle error
+    MS_LOG(ERROR) << "write trace_marker start time failed";
+  }
 }
 static void end_trace() {
   if (traceState != ENABLE) {
@@ -69,26 +74,25 @@ static void end_trace() {
   ssize_t bytes_written = write(fd_mark, "end time\n", 11);  // 监测结束点
   if (bytes_written == -1) {
     // Handle error
-    MS_LOG(ERROR) << "write end time failed";
+    MS_LOG(ERROR) << "write trace_marker end time failed";
   }
-  MS_LOG(INFO) << "finish write end time";
+  bytes_written = write(fd_trace, "0", 2);  // 关闭trace
+  if (bytes_written == -1) {
+    // Handle error
+    MS_LOG(ERROR) << "write tracing_on to 0 failed";
+  }
   end = std::chrono::steady_clock::now();
-  dur = std::chrono::duration<double, std::micro>(end - start).count();
+  dur = std::chrono::duration<double>(end - start).count();
   if (dur >= traceDur_) {
     traceState = DISABLE_AFTER_ENABLE;
     bytes_written = write(fd_mark, "time>set\n", 9);  // 监测结束点
     if (bytes_written == -1) {
       // Handle error
-      MS_LOG(ERROR) << "write failed";
-    }
-    bytes_written = write(fd_trace, "0", 2);  // 在满足某个条件（比如超时）则去使能trace，避免被覆盖
-    if (bytes_written == -1) {
-      // Handle error
-      MS_LOG(ERROR) << "write failed";
+      MS_LOG(ERROR) << "write trace_marker time>set failed";
     }
     close(fd_mark);
     close(fd_trace);
-    MS_LOG(WARNING) << "close trace dur=" << traceDur_;
+    MS_LOG(WARNING) << "close trace dur=" << traceDur_ << " seconds.";
   }
 }
 
@@ -213,11 +217,11 @@ void HcclAdapter::InitPlugin() {
       // Handle error
       MS_LOG(ERROR) << "open fd_trace failed";
     }
-    auto bytes_written = write(fd_trace, "1", 2);  // 程序运行初始阶段
-    if (bytes_written == -1) {
-      // Handle error
-      MS_LOG(ERROR) << "write failed";
-    }
+    // auto bytes_written = write(fd_trace, "1", 2);  // 程序运行初始阶段
+    // if (bytes_written == -1) {
+    //   // Handle error
+    //   MS_LOG(ERROR) << "write failed";
+    // }
     char *tracDur = getenv("TREACE_DUR_TIME");
     if (tracDur == nullptr) {
       traceDur_ = 1000;
@@ -480,7 +484,11 @@ bool HcclAdapter::FinalizeHccl() {
 
 HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root,
                                       aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
+
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -495,13 +503,18 @@ HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType da
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -516,13 +529,18 @@ HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t c
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                    HcclReduceOp op, uint32_t root, const aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -537,13 +555,18 @@ HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t coun
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                     uint32_t root, HcclComm comm, aclrtStream stream) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   uint64_t rangeId = 0;
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     size_t streamId = mindspore::device::ascend::AscendStreamMng::GetInstance().GetStreamId(stream);
@@ -554,13 +577,18 @@ HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t cou
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                           const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -575,13 +603,18 @@ HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       const aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -596,13 +629,18 @@ HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t c
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType dataType, uint32_t destRank,
                                  const aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -617,13 +655,18 @@ HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType da
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
                                  const aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -638,24 +681,34 @@ HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType da
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclBarrier(const aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
   auto ret = launch_hccl_barrier_(hccl_comm, stream);
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint32_t itemNum, HcclComm comm,
                                             aclrtStream stream) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -671,7 +724,9 @@ HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
@@ -955,7 +1010,10 @@ bool HcclAdapter::UseHcclCM() const {
 
 HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params,
                                       HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -976,13 +1034,18 @@ HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::Hccl
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
 HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllParams params,
                                      HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
-  start_trace();
+  uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
+  if (local_rank_id == 1) {
+    start_trace();
+  }
   static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
@@ -1001,7 +1064,9 @@ HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclA
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     MSTX_END(rangeId, mindspore::profiler::MSTX_DOMAIN_COMMUNICATION);
   }
-  end_trace();
+  if (local_rank_id == 1) {
+    end_trace();
+  }
   return ret;
 }
 
