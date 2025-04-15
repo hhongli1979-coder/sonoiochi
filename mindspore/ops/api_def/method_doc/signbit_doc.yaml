@@ -1,0 +1,23 @@
+signbit:
+  description: |
+    signbit() -> Tensor
+
+    Determine the symbol of each element. If the element value is less than 0,
+    the corresponding output position is True; otherwise, it is False.
+
+    Returns:
+        Tensor, has the same shape as `self`, and the data type is bool.
+
+    Raises:
+        TypeError: If `self` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor
+        >>> input = Tensor([0.3, 1.2, 0., -2.5])
+        >>> output = mint.signbit(input)
+        >>> print(output)
+        [False False False True]
