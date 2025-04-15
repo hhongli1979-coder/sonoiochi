@@ -65,6 +65,7 @@ const AnfNodePtr ProcessCallInline::Process(const FuncGraphPtr &graph, const Anf
     MS_EXCEPTION_IF_NULL(new_call_node);
     new_call_node->set_scope(node->scope());
     new_call_node->set_abstract(cnode->abstract());
+    new_call_node->set_attrs(cnode->attrs());
     common::AnfAlgo::SetNodeAttr(kAttrKernelGraph, MakeValue(sub_kernel_graph), new_call_node);
     return new_call_node;
   }
