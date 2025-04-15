@@ -20,17 +20,17 @@
 #include <sstream>
 #include <map>
 #include <set>
-#include "backend/ge_backend/graph_ir/utils.h"
-#include "backend/ge_backend/executor/ge_graph_executor.h"
 #include "include/common/utils/utils.h"
 #include "include/common/debug/common.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_precision_conf.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_tuning_conf.h"
+#include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 #include "debug/profiler/profiling.h"
@@ -40,13 +40,14 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
-#include "backend/ge_backend/pass/ge_backend_optimization.h"
+#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_compiler_symbol.h"
 #include "kernel/ascend/availability/silent_check/ascend_silent_check.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
+#include "plugin/res_manager/ascend/op_adapter/op_adapter_util.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "acl/acl_dump.h"
 #include "debug/dump/tensordump_control.h"
@@ -154,19 +155,19 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
         if (GetCNodePrimitive(node) == nullptr) {
           continue;
         }
-        if (!backend::ge_backend::ConvertCheck(node)) {
+        if (!device::ascend::ConvertCheck(node)) {
           all_support = false;
           common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue<std::string>(kCPUDevice), node);
           MS_LOG(DEBUG) << node->fullname_with_scope() << " can not find adpt, run on CPU";
           continue;
         }
-        if (!backend::ge_backend::DynamicShapeSupportCheck(node)) {
+        if (!device::ascend::DynamicShapeSupportCheck(node)) {
           all_support = false;
           common::AnfAlgo::SetNodeAttr(kAttrGraphSplitGroup, MakeValue<std::string>(kKernelGroup), node);
           MS_LOG(DEBUG) << node->fullname_with_scope() << " not support dynamic shape, will run in KernelGraph";
           continue;
         }
-        if (!backend::ge_backend::SinkGraphCheck(node)) {
+        if (!device::ascend::SinkGraphCheck(node)) {
           all_support = false;
           common::AnfAlgo::SetNodeAttr(kAttrGraphSplitGroup, MakeValue<std::string>(kKernelGroup), node);
           MS_LOG(DEBUG) << node->fullname_with_scope() << " have attrs is not ValueNode, will run in KernelGraph";
@@ -213,17 +214,22 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   }
 }
 
-void GeDeviceContext::ContextInitGe() const {
-  if (ge_initialized_) {
+void GeDeviceContext::InitializeForAclop() const {
+  if (initialized_aclop_) {
     return;
   }
   if (!UseSimulationApi()) {
-    dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->GraphInitGe();
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    device::ResKey res_key{device::DeviceType::kAscend, device_id};
+    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+    res_manager->InitializeForGe();
   }
   // should be called after ge initialize.
   SetAclOpDebugOption();
   TensorDumpStepManager::GetInstance().SetAclDumpCallbackReg(reinterpret_cast<void *>(acldumpRegCallback));
-  ge_initialized_ = true;
+  initialized_aclop_ = true;
 }
 
 void GeDeviceContext::Initialize() {
@@ -257,14 +263,11 @@ void GeDeviceContext::Initialize() {
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
 
-  // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
+  // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
-  if (!UseSimulationApi()) {
-    graph_executor_->Initialize();
-  }
 
   if (ms_context->GetBackend() == kBackendGE) {
-    ContextInitGe();
+    InitializeForAclop();
   }
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
@@ -275,15 +278,6 @@ void GeDeviceContext::Initialize() {
   GetKernelExecutor(false)->Initialize();
 
   InitDump();
-  auto op_tuning_conf = OpTuningConf::GetInstance();
-  MS_EXCEPTION_IF_NULL(op_tuning_conf);
-  if (op_tuning_conf->EnableAoeOnline()) {
-    std::string aoe_job_type = op_tuning_conf->aoe_job_type();
-    backend::ge_backend::InitializeAoeUtil(aoe_job_type);
-  }
-  if (op_tuning_conf->EnableAoeOffline()) {
-    backend::ge_backend::EnableAoeOffline();
-  }
   // open tsd
   if (!common::UseDynamicCluster()) {
     if (!GetDeprecatedInterface()->OpenTsd(ms_context)) {
@@ -301,17 +295,7 @@ void GeDeviceContext::Destroy() {
     MS_LOG(INFO) << "The device context is not initialized by current process, it doesn't need to be destroyed.";
     return;
   }
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto op_tuning_conf = OpTuningConf::GetInstance();
-  MS_EXCEPTION_IF_NULL(op_tuning_conf);
-  if (op_tuning_conf->EnableAoeOnline()) {
-    backend::ge_backend::DestroyAoeUtil();
-  }
-  if (graph_executor_ == nullptr) {
-    return;
-  }
-  dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->Finalize();
+
   if (device_res_manager_ == nullptr) {
     return;
   }

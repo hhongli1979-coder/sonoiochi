@@ -25,7 +25,6 @@
 #include "utils/ms_context.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
-#include "backend/ge_backend/executor/ge_graph_executor.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 
 namespace mindspore {
@@ -41,15 +40,14 @@ struct AscendDeviceProperties {
   size_t free_memory;
 };
 
-class GeDeviceContext
-    : public DeviceInterface<backend::ge_backend::GeGraphExecutor, GeKernelExecutor, AscendDeviceResManager> {
+class GeDeviceContext : public DeviceInterface<GeKernelExecutor, AscendDeviceResManager> {
  public:
   explicit GeDeviceContext(const DeviceContextKey &device_context_key) : DeviceInterface(device_context_key) {}
   ~GeDeviceContext() override = default;
 
   void Initialize() override;
 
-  void ContextInitGe() const;
+  void InitializeForAclop() const;
 
   void Destroy() override;
 
@@ -72,7 +70,7 @@ class GeDeviceContext
   void InitDump() const;
 
   std::unique_ptr<AscendDeprecatedInterface> deprecated_interface_;
-  mutable bool ge_initialized_{false};
+  mutable bool initialized_aclop_{false};
 };
 }  // namespace ascend
 }  // namespace device

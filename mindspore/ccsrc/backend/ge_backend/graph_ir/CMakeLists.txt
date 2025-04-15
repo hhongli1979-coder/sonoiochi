@@ -5,5 +5,5 @@ if(ENABLE_D OR ENABLE_ACL)
     endif()
     set_property(SOURCE ${_TRANSFORM_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
       SUBMODULE_ID=mindspore::SubModuleId::SM_GE_ADPT)
-    add_library(_mindspore_transform_graph_ir_obj OBJECT ${_TRANSFORM_SRC_LIST})
+    add_library(_mindspore_ge_graph_ir_obj OBJECT ${_TRANSFORM_SRC_LIST})
 endif()
