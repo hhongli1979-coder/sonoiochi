@@ -924,6 +924,7 @@ class Parameter(Tensor_):
         elif incoming_tensor_is_init or current_tensor_is_init:
             self._update_tensor_data(data)
         self.sliced = slice_shape
+        # self.set_need_release_device_mem(False)
         return self
 
     @staticmethod

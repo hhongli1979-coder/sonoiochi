@@ -397,10 +397,12 @@ void BaseTensor::data_sync(bool need_wait) const {
     ExecuteLazyTask();
   }
   if (device_sync_ == nullptr) {
+    MS_LOG(WARNING) << "---> device_sync_ is nullptr, skip data_sync!";
     return;
   }
   MS_EXCEPTION_IF_NULL(data_);
   if (data_->is_sub_data()) {
+    MS_LOG(WARNING) << "---> data_->is_sub_data(), skip data_sync!";
     return;
   }
 
@@ -408,6 +410,18 @@ void BaseTensor::data_sync(bool need_wait) const {
   (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), LongToSize);
   auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
   auto address = device_sync_;
+
+  // Debug log for data sync.
+  std::ostringstream oss;
+  oss << "---> before sync, shape:" << shape() << ", size: " << size << ", data_type: " << data_type()
+      << ", tensor.data_c(): ";
+  char *char_data = static_cast<char *>(data_c());
+  size_t byte_size = static_cast<size_t>(std::min(static_cast<int>(size), 64));
+  for (size_t i = 0; i < byte_size; ++i) {
+    oss << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(static_cast<unsigned char>(char_data[i]));
+  }
+  MS_LOG(WARNING) << oss.str();
+
   if (size != 0 && !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
     MS_LOG(INTERNAL_EXCEPTION) << "SyncDeviceToHost failed.";
   }
