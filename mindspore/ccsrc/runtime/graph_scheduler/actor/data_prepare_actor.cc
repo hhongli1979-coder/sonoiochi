@@ -388,6 +388,7 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
     }
     auto isDyn = graph_parameter_store->RecordGraphInputsAndIsDyn(input_index, parameters);
     if (has_dynamic_shape) {
+      MS_LOG(INFO) << "The run actor set: " << graph_compiler_info->name_ << " by static shape: " << (!isDyn);
       ActorDispatcher::set_enable_static_shape(!isDyn);
       const auto &phase = graph_compiler_info->graph_phase_;
       bool is_increment_graph = (phase.find("increment") != std::string::npos);
@@ -400,6 +401,11 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
           ActorDispatcher::set_enable_trace_dynamic_memory(true);
         } else {
           ActorDispatcher::set_enable_use_trace_memory(true);
+          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
+          if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
+            MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: " << graph_compiler_info->name_
+                         << ", graph phase: " << graph_compiler_info->graph_phase_;
+          }
         }
       }
     }

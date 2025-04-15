@@ -67,7 +67,7 @@ class BACKEND_EXPORT GraphParameterStore {
     buffer_size_ += tuple_unfold_length;
   }
 
-  void CheckIndexValid(size_t outer_index, size_t inner_index) {
+  void CheckIndexValid(size_t outer_index, size_t inner_index) const {
     if (outer_index >= parameter_kernel_tensors_.size()) {
       MS_LOG(EXCEPTION) << "Outer index is larger than the size of parameter kernel tensors ["
                         << parameter_kernel_tensors_.size() << "].";

@@ -1812,6 +1812,7 @@ SuperKernelActor::SuperKernelActor(const std::string &name, const KernelGraphPtr
   kernel_async_launch_aid_ = KernelAsyncLaunchActor::GetInstance()->GetAID();
   somas_info_ = graph_->MutableSomasInfo();
   enable_parallel_dispatch_ = EnableParallelDispatchKernel() && (graph_phase_.find("increment") != std::string::npos);
+  MS_LOG(INFO) << "The graph phase: " << graph_phase_;
 }
 
 void SuperKernelActor::GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &output_data_nodes,

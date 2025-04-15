@@ -469,8 +469,7 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   }
 }
 
-bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor,
-               size_t stream_id = SIZE_MAX) {
+bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor, size_t stream_id) {
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
   if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
@@ -490,7 +489,7 @@ bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_de
     return dst_device_tensor->AsyncHostToDevice(copy_size, src_device_tensor->GetPtr(), stream_id);
   } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // Other device tensor copy to CPU device tensor.
-    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr(), stream_id);
+    return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
   } else {
     MS_LOG(ERROR) << "Invalid device type, src device type: " << src_device_tensor->GetDeviceType()
                   << ", dst device type: " << dst_device_tensor->GetDeviceType();
@@ -1277,7 +1276,8 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
       return kernel_tensor;
     }
 
-    auto prepared_kernel_tensor = PrepareParameter(parameter_index, device_context, context, from_aid);
+    auto prepared_kernel_tensor =
+      PrepareParameter(parameter_index, device_context, context, from_aid, is_first_user, stream_id);
     MS_EXCEPTION_IF_NULL(prepared_kernel_tensor);
     auto is_weight = graph_parameter_store->IsWeight(outer_index);
     if (!is_weight && prepared_kernel_tensor->device_address() != nullptr &&
@@ -1306,7 +1306,8 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
 
   read_lock.unlock();
   std::unique_lock<std::shared_mutex> write_lock(mtx);
-  auto prepared_kernel_tensor = PrepareParameter(parameter_index, device_context, context, from_aid);
+  auto prepared_kernel_tensor =
+    PrepareParameter(parameter_index, device_context, context, from_aid, is_first_user, stream_id);
   MS_EXCEPTION_IF_NULL(prepared_kernel_tensor);
   auto is_weight = graph_parameter_store->IsWeight(outer_index);
   if (!is_weight && prepared_kernel_tensor->device_address() != nullptr &&
