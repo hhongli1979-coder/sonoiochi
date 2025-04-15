@@ -1358,7 +1358,7 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
   static bool bind_core_flag = false;
   static bool env_runtime_reserved_empty = common::GetEnv("CONFIG_BIND_RUNTIME_LIST").empty();
   if (!env_runtime_reserved_empty && bind_core_flag == false && actor_set->execution_count_ == kBindCoreThreadStep) {
-    thread_pool->ThreadPoolSetAffinity();
+    thread_pool->ThreadPoolSetAffinity(default_actor_thread_num_);
     bind_core_flag = true;
   }
 
