@@ -45,7 +45,7 @@ mindspore::HashMap<std::string, std::pair<FuncGraphPtr, FuncGraphPtr>> pass_grad
 mindspore::HashMap<std::string, FuncGraphPtr> pass_grad_graph_valuenode_;
 mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_forward_resource;
 mindspore::HashMap<std::string, FuncGraphPtr> origin_grad_graph_;
-mindspore::HashMap<std::string, mindspore::HashMap<size_t, FuncGraphPtr>> filtered_grad_graph;
+mindspore::HashMap<std::string, std::shared_ptr<LRUCacheFilteredGradGraph>> filtered_grad_graph;
 
 std::pair<FuncGraphPtr, FuncGraphPtr> GetGradAndForwardGraph(const std::string &key) {
   auto iter = pass_grad_graph_param_.find(key);
@@ -77,21 +77,103 @@ bool HasOriginGradGraph(const std::string &key) {
   return iter != origin_grad_graph_.end();
 }
 
+std::string LRUCacheFilteredGradGraph::NodeToString(CacheNode *node) {
+  if (node == nullptr) {
+    return "CacheNode NUll";
+  }
+  return node->ToString();
+}
+
+void LRUCacheFilteredGradGraph::DetachNode(CacheNode *node) {
+  const auto &detach_node_str = NodeToString(node);
+  if (node->prev_ != nullptr) {
+    node->prev_->next_ = node->next_;
+  } else {
+    head_ = node->next_;
+  }
+  if (node->next_ != nullptr) {
+    node->next_->prev_ = node->prev_;
+  } else {
+    tail_ = node->prev_;
+  }
+  MS_LOG(INFO) << "After detach node " << detach_node_str << " head " << NodeToString(head_) << " tail "
+               << NodeToString(tail_);
+}
+
+void LRUCacheFilteredGradGraph::MoveNodeToHead(CacheNode *node) {
+  if (node->prev_ != nullptr || node->next_ != nullptr) {
+    DetachNode(node);
+  }
+  node->next_ = head_;
+  node->prev_ = nullptr;
+  if (head_ != nullptr) {
+    head_->prev_ = node;
+  }
+  head_ = node;
+  if (tail_ == nullptr) {
+    tail_ = head_;
+  }
+  MS_LOG(INFO) << "After MoveNodeToHead for node " << NodeToString(node) << " head " << NodeToString(head_) << " tail "
+               << NodeToString(tail_);
+}
+
+void LRUCacheFilteredGradGraph::EvictTailNode() {
+  if (tail_ == nullptr) {
+    return;
+  }
+  auto delete_node = tail_;
+  const auto &delete_node_str = NodeToString(delete_node);
+  DetachNode(delete_node);
+  cache_.erase(delete_node->key_);
+  MS_LOG(INFO) << "After EvictTailNode" << delete_node_str << ", current head " << NodeToString(head_) << " tail "
+               << NodeToString(tail_);
+}
+
+FuncGraphPtr LRUCacheFilteredGradGraph::GetGraph(size_t key) {
+  auto iter = cache_.find(key);
+  if (iter == cache_.end()) {
+    MS_LOG(INFO) << "Fail to get filter grad graph for hash key " << key;
+    return nullptr;
+  }
+  const auto &node = iter->second;
+  MoveNodeToHead(node.get());
+  MS_LOG(INFO) << "After GetGraph for key " << std::to_string(key) << ", current head " << NodeToString(head_)
+               << " tail " << NodeToString(tail_);
+  return node->graph_;
+}
+
+void LRUCacheFilteredGradGraph::InsertGraph(size_t key, const FuncGraphPtr &graph) {
+  auto iter = cache_.find(key);
+  if (iter != cache_.end()) {
+    const auto &node = iter->second;
+    if (node->graph_.get() != graph.get()) {
+      MS_LOG(EXCEPTION) << "Hash key " << key << " has already set filtered grad graph.";
+    }
+    MoveNodeToHead(node.get());
+  } else {
+    if (cache_.size() >= capacity_) {
+      EvictTailNode();
+    }
+    auto new_cache_node = std::make_unique<CacheNode>(key, graph);
+    auto raw_new_cache_node = new_cache_node.get();
+    cache_[key] = std::move(new_cache_node);
+    MoveNodeToHead(raw_new_cache_node);
+  }
+  MS_LOG(INFO) << "After InsertGraph for key " << std::to_string(key) << ", current head " << NodeToString(head_)
+               << " tail " << NodeToString(tail_);
+}
+
 void StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const FuncGraphPtr &fg) {
   auto cache_key_iter = filtered_grad_graph.find(cache_key);
   if (cache_key_iter == filtered_grad_graph.end()) {
-    mindspore::HashMap<size_t, FuncGraphPtr> new_filtered_map = {
-      {hash_key, fg},
-    };
-    filtered_grad_graph[cache_key] = new_filtered_map;
+    constexpr size_t lru_capacity = 3;
+    auto new_lru_cache = std::make_shared<LRUCacheFilteredGradGraph>(lru_capacity);
+    new_lru_cache->InsertGraph(hash_key, fg);
+    filtered_grad_graph[cache_key] = new_lru_cache;
     return;
   }
-  auto &cur_filtered_map = cache_key_iter->second;
-  auto iter = cur_filtered_map.find(hash_key);
-  if (iter != cur_filtered_map.end()) {
-    MS_LOG(EXCEPTION) << "Hash key " << hash_key << " has already set filtered grad graph.";
-  }
-  cur_filtered_map[hash_key] = fg;
+  auto &lru_cache = cache_key_iter->second;
+  lru_cache->InsertGraph(hash_key, fg);
 }
 
 FuncGraphPtr GetFilteredGradGraph(const std::string &cache_key, size_t hash_key) {
@@ -100,13 +182,8 @@ FuncGraphPtr GetFilteredGradGraph(const std::string &cache_key, size_t hash_key)
     MS_LOG(INFO) << "Can not find cache key " << cache_key << " in filtered_grad_graph";
     return nullptr;
   }
-  const auto &cur_filter_map = cache_key_iter->second;
-  auto iter = cur_filter_map.find(hash_key);
-  if (iter == cur_filter_map.end()) {
-    MS_LOG(INFO) << "Can not find filtered grad graph by hash Key " << hash_key;
-    return nullptr;
-  }
-  return iter->second;
+  const auto &cur_lru_cache = cache_key_iter->second;
+  return cur_lru_cache->GetGraph(hash_key);
 }
 
 namespace {
