@@ -1067,6 +1067,46 @@ inline static void CopyTensorData(const TensorDataPtr &dest, const TensorDataPtr
     MS_LOG(INTERNAL_EXCEPTION) << "Copy tensor data failed! bytes: " << dest_bytes << "/" << src_bytes << ".";
   }
 }
+
+
+// Tensor pin memory data.
+class MS_CORE_API PinMemoryTensorData : public TensorData {
+  public:
+  explicit PinMemoryTensorData(const ShapeVector &shape, TypeId data_type);
+  ~PinMemoryTensorData() override;
+ 
+   void *data() override { return pin_memory_data_; }
+ 
+   ssize_t size() const override { return static_cast<ssize_t>(data_size_); }
+
+   ssize_t itemsize() const override;
+ 
+   ssize_t nbytes() const override { return size() * itemsize(); }
+ 
+   ssize_t ndim() const override { return static_cast<ssize_t>(ndim_); }
+ 
+   bool is_sub_data() const override { return false; }
+ 
+   bool has_sub_data() const override { return false; }
+
+   const void *const_data() const override {
+     // May return nullptr if data not initialized.
+     return pin_memory_data_;
+   }
+
+  std::string ToString(TypeId type, const ShapeVector &shape, bool use_comma) const override {
+    return "pin memory Tensor no implemented";
+  }
+ 
+  bool copy(void *data);
+
+  private:
+   size_t data_size_{0};
+   size_t ndim_{0};
+   TypeId data_type_;
+   std::string device_name_;
+   void *pin_memory_data_;
+ };
 }  // namespace tensor
 }  // namespace mindspore
 
