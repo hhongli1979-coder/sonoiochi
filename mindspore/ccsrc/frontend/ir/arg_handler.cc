@@ -21,6 +21,8 @@
 #include "frontend/ir/arg_handler.h"
 #include "ops/op_def.h"
 #include "mindspore/ops/op_def/op_enum.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
+#include "utils/anf_utils.h"
 
 namespace mindspore {
 
@@ -150,6 +152,34 @@ std::vector<int> ToOutputPadding(const std::string &op_name, const std::string &
 
 std::vector<int> ToRates(const std::string &op_name, const std::string &arg_name, const py::object &rates) {
   return ToVector(op_name, arg_name, rates);
+}
+
+std::vector<int> NormalizeIntSequence(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+  if (!py::isinstance<py::list>(arg) && !py::isinstance<py::tuple>(arg)) {
+    if (py::isinstance<py::int_>(arg)) {
+      return {arg.cast<int>()};
+    }
+    MS_LOG(EXCEPTION) << "For '" << op_name << "', the value of '" << arg_name << "' is invalid: '"
+                      << py::str(arg).cast<std::string>() << ". It should be a list or tuple.";
+  }
+  auto items = py::cast<std::vector<py::object>>(arg);
+  std::vector<int> int_list;
+  auto convert_type = parse::CombineTypesForTypeCast(ops::DT_TENSOR, ops::DT_INT);
+  auto convert_func = parse::GetConverterByType(convert_type);
+  MS_EXCEPTION_IF_NULL(convert_func);
+  for (const auto &item : items) {
+    if (py::isinstance<py::int_>(item)) {
+      int_list.push_back(item.cast<int>());
+    } else {
+      ValuePtr value = convert_func(item);
+      if (!value) {
+        MS_LOG(EXCEPTION) << "For '" << op_name << "', '" << arg_name << "' contain non-integer element: '"
+                          << py::str(item).cast<std::string>() << "'.";
+      }
+      int_list.push_back(AnfUtils::GetIntValue(value));
+    }
+  }
+  return int_list;
 }
 
 }  // namespace pynative

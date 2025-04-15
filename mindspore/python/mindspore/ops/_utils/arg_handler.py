@@ -18,6 +18,7 @@ from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
 
 from .arg_dtype_cast import DtypeToEnum, StringToEnum
+from . import arg_dtype_cast
 
 
 def arg_invalid_info(op_name, arg_name, arg_val):
@@ -126,6 +127,22 @@ def generator_handler(op_name, arg_name, inputs):
             new_inputs.append(input_)
     return tuple(new_inputs)
 
+_integer_mstype = (mstype.int8, mstype.int16, mstype.int32, mstype.int64,
+                   mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64)
+def normalize_int_sequence(op_name, arg_name, data):
+    """Normalize mixed int sequence."""
+    def is_valid_tensor(tensor):
+        return tensor.dtype in _integer_mstype and tensor.shape == ()
+    if isinstance(data, int):
+        return (data,)
+    if not isinstance(data, (tuple, list)):
+        return data
+    for item in data:
+        if not isinstance(item, (int, Tensor)):
+            raise TypeError(arg_invalid_info(op_name, arg_name, data))
+        if isinstance(item, Tensor) and not is_valid_tensor(item):
+            raise ValueError(arg_invalid_info(op_name, arg_name, data))
+    return arg_dtype_cast.normalize_int_sequence(data)
 
 dtype_to_type_id = DtypeToEnum()
 
