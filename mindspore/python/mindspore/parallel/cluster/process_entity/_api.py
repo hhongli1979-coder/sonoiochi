@@ -22,7 +22,8 @@ import socket
 import psutil
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url, \
-    _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
+    _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip, _parse_cpu_affinity, \
+    _print_config
 
 
 class _Node:
@@ -293,14 +294,21 @@ class _ProcessManager:
                 os.environ["RANK_ID"] = str(self.sim_rank_id)
                 logger.warning(f"In dryrun case, RANK_ID is assigned to {self.sim_rank_id}.")
 
-            if self.bind_core:
-                cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
-                if not cpu_num.isdigit():
-                    raise RuntimeError(f"Got cpu number from '/proc/cpuinfo' is {cpu_num}, failed to bind core.")
-                avg = int(cpu_num) // self.local_worker_num
-                cpu_start = avg * i
-                cpu_end = cpu_start + avg - 1
-                cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
+            if self.bind_core:             
+                env_var = os.getenv("SET_CPU_AFFINITY")
+                if not env_var:
+                    cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
+                    if not cpu_num.isdigit():
+                        raise RuntimeError(f"Got cpu number from '/proc/cpuinfo' is {cpu_num}, failed to bind core.")
+                    avg = int(cpu_num) // self.local_worker_num
+                    cpu_start = avg * i
+                    cpu_end = cpu_start + avg - 1
+                    cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
+                try:
+                    mode, device_map, module_map = _parse_cpu_affinity(env_var)
+                    _print_config(mode, device_map, module_map)
+                except Exception as e:
+                    print(f"Error parsing SET_CPU_AFFINITY: {e}")  
             else:
                 cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
             cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,

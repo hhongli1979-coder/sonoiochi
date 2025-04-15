@@ -33,7 +33,13 @@
 namespace mindspore {
 namespace runtime {
 using BindCorePolicy = std::map<int, std::map<std::string, std::vector<int>>>;
-enum kBindCoreModule : int { kMAIN = 0, kRUNTIME, kPYNATIVE, kMINDDATA, kBATCHLAUNCH };
+enum kBindCoreModule : int { kMAIN = 0, kRUNTIME = 1, kPYNATIVE = 2, kMINDDATA = 3, kBATCHLAUNCH = 4 };
+
+struct CpuAffinityConfig {
+  int mode;
+  std::map<std::string, std::vector<int>> device_to_cpu;
+  std::map<std::string, std::vector<int>> module_to_cpu_idx;
+};
 
 class COMMON_EXPORT ThreadBindCore {
  public:
