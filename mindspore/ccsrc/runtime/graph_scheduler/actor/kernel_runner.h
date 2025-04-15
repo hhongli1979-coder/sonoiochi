@@ -64,32 +64,13 @@ class KernelRunner {
   // The memory related operation interface.
   void SendMemoryAllocReq(OpContext<DeviceTensor> *const context);
   void SendMemoryFreeReq(OpContext<DeviceTensor> *const context);
-  // The callback after memory alloc finished.
-  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context);
 
   const CNodePtr &kernel() const { return kernel_; }
   KernelLaunchInfoWithStream kernel_launch_info() const {
     return KernelLaunchInfoWithStream(input_kernel_tensors_, output_kernel_tensors_, workspace_kernel_tensors_,
                                       stream_);
   }
-  const std::set<size_t> &modifiable_ref_input_indexes() const { return modifiable_ref_input_indexes_; }
-  const std::set<size_t> &modifiable_ref_output_indexes() const { return modifiable_ref_output_indexes_; }
-  bool is_dynamic_shape() const { return is_dynamic_shape_; }
-  bool is_launch_skipped() const { return is_launch_skipped_; }
-  bool inputs_continuous_memory() const { return inputs_continuous_memory_; }
-  SomasInfo *somas_info() const { return somas_info_; }
-  const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
   size_t get_stream() const { return kernel_info_->stream_id(); }
-
-  const mindspore::HashMap<size_t, size_t> &increase_ref_count_size() const { return increase_ref_count_size_; }
-  const std::vector<bool> &is_output_kernel() const { return is_output_kernel_; }
-  const std::vector<bool> &is_monad_input() const { return is_monad_input_; }
-  const std::vector<size_t> &input_free_index() const { return input_free_index_; }
-  const std::vector<size_t> &output_free_index() const { return output_free_index_; }
-  const std::vector<bool> &depend_shape_input_list() const { return depend_shape_input_list_; }
-  const std::vector<bool> &is_weight() const { return is_weight_; }
-
-  void set_enable_async_infer(bool enable_async_infer) { enable_async_infer_ = enable_async_infer; }
 
   // Really do infer shape and update kernel tensor shape.
   virtual void ExecuteInferShapeTask(OpContext<DeviceTensor> *const context);
@@ -119,13 +100,8 @@ class KernelRunner {
   // Reset state for UCE.
   void ResetState();
 
-  const std::vector<DeviceTensor *> &workspace_device_tensors() { return workspace_device_tensors_; }
-  const std::vector<DeviceTensor *> &output_device_tensors() { return output_device_tensors_; }
-  const std::vector<DeviceTensor *> &input_device_tensors() { return input_device_tensors_; }
-
  protected:
   void Init();
-  void Run(OpContext<DeviceTensor> *const context);
   void SendRecorderInfo(OpContext<DeviceTensor> *const context) const;
 
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
@@ -140,18 +116,8 @@ class KernelRunner {
   void UpdateGraphOutputRefCount(OpContext<DeviceTensor> *const context);
   // Update the input device tensors to the memory free list.
   void UpdateMemoryFreeList(OpContext<DeviceTensor> *const context);
-  // Execute infer shape, resize and launch kernel by runtime pipeline which executes by KernelAsyncInferActor,
-  // KernelAsyncResizeActor and KernelAsyncLaunchActor.
-  void RunWithMultiPipeline(OpContext<DeviceTensor> *const context);
-  // Execute launch kernel asynchronously in KernelAsyncLaunchActor.
-  void RunWithAsyncLaunchKernel(OpContext<DeviceTensor> *const context);
 
-  // Infer shape(and type) and resize kernel mod for dynamic shape or dynamic value, and update memory size from kernel
-  // mod to output/workspace device tensors.
-  void InferAndUpdateDeviceTensorSize(OpContext<DeviceTensor> *const context);
-
-  // Infer shape(and type) and resize kernel mod.
-  void InferAndResize(OpContext<DeviceTensor> *const context);
+  void ResizeKernelMod();
 
   // Re-Infer shape, type and resize before kernel launch in dynamic scenarios.
   void InferShapeAndType();
@@ -159,33 +125,11 @@ class KernelRunner {
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
   void InferShape();
 
-  void ResizeKernelMod();
-
-  // Update input_device_tensors by input op data.
-  void UpdateInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
-
   // Record the output and workspace memory pointer and size to optimize memory allocate/free performance in next step.
   // Note: only use in inference case.
   void TraceDynamicMemory();
 
-  /************ region Members of ActorBase and OpActor. ************/
   inline const AID &GetAID() const { return id; }
-
-  AID id;
-
-  // The op data.
-  mindspore::HashMap<int, std::vector<OpData<DeviceTensor> *>> input_op_datas_;
-  std::vector<DataArrowPtr> output_data_arrows_;
-
-  // The op controls.
-  mindspore::HashMap<int, std::vector<AID *>> input_op_controls_;
-  std::vector<ControlArrowPtr> output_control_arrows_;
-  /************ endregion ************/
-
-  /************ region Members of AbstractActor. ************/
-
-  // Erase input data and input controls when finish actor running.
-  virtual void EraseInput(const OpContext<DeviceTensor> *context);
 
   // Fetch input data from the device tensor store.
   void FetchInputByTensorStore(std::vector<DeviceTensor *> *const input_device_tensors,
@@ -194,32 +138,9 @@ class KernelRunner {
                                std::vector<DeviceTensor *> *const memory_free_tensors,
                                OpContext<DeviceTensor> *const context) const;
 
-  // Fetch input parameter data from the device tensor store.
-  void FetchParameterByTensorStore(std::vector<DeviceTensor *> *const input_device_tensors,
-                                   std::vector<KernelTensor *> *const input_kernel_tensors,
-                                   std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
-                                   std::vector<DeviceTensor *> *const memory_free_tensors,
-                                   OpContext<DeviceTensor> *const context);
-
-  // Init the member output_data_ and batch_output_data_ by output data arrows.
-  void InitOutputData();
-  // Update the output data before send output data.
-  virtual void UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
-                                const AnfNodePtr &output_node, OpContext<DeviceTensor> *const context) {}
-  // Send output to downstream actors to trigger running.
-  virtual void SendOutput(OpContext<DeviceTensor> *const context);
-  void SendOutputData(OpContext<DeviceTensor> *const context, const std::vector<AnfNodePtr> &output_data_nodes,
-                      const std::vector<DataArrowPtr> &output_data_arrows,
-                      const std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, size_t>> &output_data_list,
-                      const mindspore::HashMap<DataArrow *, size_t> &data_arrow_to_fusion_actor_indexs,
-                      mindspore::HashMap<std::string, std::vector<OpData<DeviceTensor> *>> *batch_output_data);
-  // Fetch the sub actor in the fusion actor by the name.
-  AbstractActor *FetchSubActorInFusionActor(const std::string &sub_actor_name) const;
-
-  virtual void IncreaseNewRefCounts(OpContext<DeviceTensor> *const context);
-  virtual void IncreaseNewRefCount(const OpData<DeviceTensor> *op_data) const;
-
   std::vector<const DeviceContext *> device_contexts_;
+
+  AID id;
 
   // The id of recorder actor. Send message to it for recording info.
   const AID *recorder_aid_;
@@ -227,23 +148,10 @@ class KernelRunner {
   // Auto increment id for actor.
   int64_t actor_id_;
 
-  // The output_data_nodes_ and output_data_ corresponds to the output_data_arrows_ one by one.
-  std::vector<AnfNodePtr> output_data_nodes_;
-
   // The second of pair indicates the output data flag. See constant prefixed with kOutputDataFalg for details.
   std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, size_t>> output_data_;
   // Record the fusion output index for output data arrow.
   mindspore::HashMap<DataArrow *, size_t> data_arrow_to_fusion_actor_indexs_;
-
-  // The dependent inputs number.
-  size_t input_datas_num_;
-  size_t input_controls_num_;
-
-  // The dependent messages number of actor running.
-  int running_dependent_msg_num_;
-
-  // Indicates whether the actor is in fusion actor.
-  AbstractActor *parent_fusion_actor_;
 
   // Whether use input optimize.
   bool enable_input_optimize_;
@@ -256,17 +164,6 @@ class KernelRunner {
   // Index is the input position, ParameterInfo is used to fetch args and device tensor.
   std::vector<std::pair<size_t, ParameterInfo>> parameter_indexs_;
 
-  // Used to send batch data in the message which RunBatchOpData needs, the key is the actor name of destination actor.
-  mindspore::HashMap<std::string, std::vector<OpData<DeviceTensor> *>> batch_output_data_;
-  mindspore::HashMap<std::string, std::vector<DataArrowPtr>> batch_output_data_arrows_;
-
-  // When there is recursion in the graph, the actor will send data to the same stack actor multiple times. Since
-  // messages are sent asynchronously between actors, there will be multiple messages that remain unprocessed in
-  // the channel. In order to prevent old data from being overwritten, it is necessary to allocate a new op data,
-  // and these op data will be uniformly cleared by the scheduler after the step ends.
-  std::vector<OpDataUniquePtr<DeviceTensor>> to_stack_data_;
-  /************ endregion ************/
-
   // The info of kernel.
   CNodePtr kernel_;
   bool is_dynamic_shape_;
@@ -274,7 +171,6 @@ class KernelRunner {
   bool is_dynamic_type_;
   bool has_dynamic_;
   // Whether enable asynchronously infer shape and resize kernel mod by KernelInferActor and KernelResizeActor.
-  bool enable_async_infer_;
   AID kernel_async_infer_aid_;
   AID kernel_async_resize_aid_;
   AID kernel_async_launch_aid_;
@@ -344,9 +240,6 @@ class KernelRunner {
   friend class ControlNodeScheduler;
   friend class InlineControlFlowScheduler;
   friend class SchedulerHelper;
-#ifdef ENABLE_RPC_ACTOR
-  friend class RpcNodeScheduler;
-#endif
   friend class SuperKernelActor;
 
   // Init the device tensors and kernel launch info.
@@ -357,7 +250,6 @@ class KernelRunner {
   void InitIsMonadInput();
 
   // Fetch the device tensor for launch.
-  void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
   void FetchOutputDeviceTensor(OpContext<DeviceTensor> *const context);
   void FetchWorkspaceDeviceTensor();
   // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
@@ -366,8 +258,6 @@ class KernelRunner {
                                    size_t input_index);
   // The processing before kernel launch: update the info of kernel launch.
   void PreLaunchKernel(OpContext<DeviceTensor> *const context);
-  // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.
-  void PostLaunchKernel(OpContext<DeviceTensor> *const context);
   // Back refresh the dynamic device tensor stores that have been triggered copy.
   void RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context);
 
@@ -378,8 +268,6 @@ class KernelRunner {
   void SetShapeDependInfo();
   void DispatchDebugActor(OpContext<DeviceTensor> *const context);
   bool LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, const bool skip_launch);
-
-  const AID &memory_manager_aid() const { return memory_manager_aid_; }
 
   // The real input number of kernel launch.
   size_t real_input_num_;
@@ -432,9 +320,6 @@ class KernelRunner {
   // The id of debug actor. Send message to it for debug.
   const AID *debug_aid_;
   const AID *profiler_aid_;
-
-  // The id of memory manager actor. Send message to it for alloc and free memory.
-  const AID memory_manager_aid_;
 };
 
 using KernelRunnerPtr = std::shared_ptr<KernelRunner>;
