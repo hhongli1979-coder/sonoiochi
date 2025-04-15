@@ -27,6 +27,7 @@ mindspore.mint.nn.SiLU
 
     输入：
         - **input** (Tensor) - `input` 即为上述公式中的 :math:`x`。数据类型为float16或float32的输入。任意维度的Tensor。
+        - **inplace** (bool, 可选) - 若为 ``True`` 则启用原地更新功能。默认值： ``False`` 。
 
     输出：
         Tensor，数据类型和shape与 `input` 的相同。
