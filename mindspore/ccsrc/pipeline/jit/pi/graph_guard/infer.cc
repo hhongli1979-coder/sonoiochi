@@ -23,7 +23,12 @@
 #include <set>
 #include "base/base.h"
 #include "abstract/ops/primitive_infer_map.h"
+<<<<<<< HEAD
 #include "frontend/ir/primitive_py.h"
+=======
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
+#include "pybind_api/ir/primitive_py.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/stub_tensor.h"
 #include "ir/anf.h"

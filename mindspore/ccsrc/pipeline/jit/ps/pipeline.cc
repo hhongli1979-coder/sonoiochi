@@ -115,7 +115,13 @@
 #include "ir/cell.h"
 #endif
 
+<<<<<<< HEAD
 #include "frontend/ir/py_execute_py.h"  // Only include one-time in the whole project.
+=======
+#include "pybind_api/ir/log_adapter_py.h"  // Only include one-time in the whole project.
+#include "pybind_api/ir/py_execute_py.h"   // Only include one-time in the whole project.
+#include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/utils/tensor_py.h"
 #include "include/common/utils/tensor_py_wrapper.h"

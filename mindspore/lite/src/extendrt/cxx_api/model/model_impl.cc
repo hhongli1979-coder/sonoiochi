@@ -20,7 +20,7 @@
 #include <cstring>
 #include <memory>
 #include <unordered_map>
-#include "frontend/ir/primitive_py.h"
+#include "pybind_api/ir/primitive_py.h"
 #include "ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/utils.h"

@@ -22,9 +22,14 @@ set(INSTALL_PLUGIN_DIR "${INSTALL_LIB_DIR}/plugin")
 
 # set package files
 install(
+<<<<<<< HEAD
         TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
             mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_profiler mindspore_memory_pool
             mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+=======
+        TARGETS mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost
+            mindspore_backend_manager mindspore_res_manager
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
 )

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/ir/tensor_py.h"
+#include "pybind_api/ir/tensor_py.h"
 
 #include <utility>
 #include <algorithm>
@@ -27,14 +27,23 @@
 #include "utils/cache_embedding_hashmap_struct.h"
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
+<<<<<<< HEAD:mindspore/ccsrc/frontend/ir/tensor_py.cc
 #include "debug/profiler/profiler.h"
 #include "include/common/pynative/adapter.h"
+=======
+#include "pybind_api/ir/tensor_index_py.h"
+#include "include/common/profiler.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pybind_api/ir/tensor_py.cc
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pipeline/pipeline.h"
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
+<<<<<<< HEAD:mindspore/ccsrc/frontend/ir/tensor_py.cc
 #include "runtime/device/move_to.h"
+=======
+#include "pybind_api/ir/tensor_register/tensor_func_reg.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pybind_api/ir/tensor_py.cc
 
 namespace mindspore {
 namespace tensor {

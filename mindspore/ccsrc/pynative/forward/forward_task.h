@@ -24,7 +24,6 @@
 #include "runtime/pipeline/task/task.h"
 #include "pynative/base.h"
 #include "backend/common/session/session_basic.h"
-#include "include/common/visible.h"
 
 namespace mindspore {
 namespace pynative {
@@ -41,7 +40,11 @@ class FrontendTask : public runtime::AsyncTask {
   FrontendOpRunInfoPtr op_run_info_;
 };
 
+<<<<<<< HEAD:mindspore/ccsrc/pynative/forward/forward_task.h
 class PYNATIVE_EXPORT PassthroughFrontendTask : public runtime::AsyncTask {
+=======
+class PassthroughFrontendTask : public runtime::AsyncTask {
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/forward/forward_task.h
  public:
   explicit PassthroughFrontendTask(std::function<void(void)> run_func)
       : AsyncTask(runtime::kFrontendTask), run_func_(std::move(run_func)) {}

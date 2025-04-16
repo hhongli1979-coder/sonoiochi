@@ -18,8 +18,13 @@
 #include <vector>
 #include <tuple>
 #include <string>
+<<<<<<< HEAD:mindspore/ccsrc/frontend/ir/arg_handler.cc
 #include "frontend/ir/arg_handler.h"
 #include "ops/op_def.h"
+=======
+#include "pybind_api/ir/arg_handler.h"
+#include "pipeline/pynative/pynative_utils.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pybind_api/ir/arg_handler.cc
 #include "mindspore/ops/op_def/op_enum.h"
 
 namespace mindspore {

@@ -14,7 +14,11 @@
  * limitations under the License.
  */
 
+<<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/tensor_func_utils.cc
 #include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
+========
+#include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
+>>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pybind_api/ir/tensor_register/tensor_func_utils.cc
 
 namespace mindspore {
 namespace tensor {

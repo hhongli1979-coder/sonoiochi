@@ -27,12 +27,15 @@
 #include "frontend/operator/composite/composite.h"
 #include "ir/anf.h"
 #include "include/fork_utils.h"
-#include "include/common/visible.h"
 
 namespace mindspore::pynative {
 namespace py = pybind11;
 
+<<<<<<< HEAD:mindspore/ccsrc/pynative/pynative_execute.h
 class PYNATIVE_EXPORT PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
+=======
+class ME_EXPORT PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/pynative_execute.h
  public:
   static const std::shared_ptr<PyNativeExecutor> &GetInstance() {
     std::lock_guard<std::mutex> i_lock(instance_lock_);

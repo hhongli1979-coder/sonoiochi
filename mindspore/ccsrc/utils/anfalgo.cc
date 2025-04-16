@@ -43,8 +43,13 @@
 #include "utils/phase.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
+<<<<<<< HEAD
 #include "frontend/ir/primitive_py.h"
 #include "common/kernel_build_info.h"
+=======
+#include "pybind_api/ir/primitive_py.h"
+#include "kernel/kernel_build_info.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
 #include "include/backend/anf_runtime_algorithm.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"

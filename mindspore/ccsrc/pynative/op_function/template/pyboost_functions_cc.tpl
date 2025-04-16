@@ -26,8 +26,13 @@
 #include "pynative/forward/forward_task.h"
 #include "pipeline/jit/trace/trace_recorder.h"
 #include "op_def/auto_generate/gen_ops_def.h"
+<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/template/pyboost_functions_cc.tpl
 #include "pynative/op_function/comm_handle_py.h"
 #include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
+=======
+#include "pybind_api/hal/comm_handle_py.h"
+#include "pybind_api/ir/tensor_register/auto_generate/tensor_func_utils.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/op_function/template/pyboost_functions_cc.tpl
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"

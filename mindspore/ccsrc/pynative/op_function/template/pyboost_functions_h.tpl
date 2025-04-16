@@ -16,12 +16,24 @@
 
 #include "pynative/pynative_utils.h"
 #include "pybind11/pybind11.h"
+<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/template/pyboost_functions_h.tpl
+=======
+#include "mindspore/core/include/ir/anf.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pybind_api/ops/direct_ops.h
 
 namespace py = pybind11;
 namespace mindspore::pynative {
 //primitive to pyboost op
 ${prim_func_list}
 
+<<<<<<< HEAD:mindspore/ccsrc/pynative/op_function/template/pyboost_functions_h.tpl
 //pyboost op api
 ${op_func_list}
 }// namespace mindspore::pynative
+=======
+py::object Empty(const py::list &args);
+py::object EmptyLike(const py::list &args);
+py::object NewEmpty(const py::list &args);
+py::object Pyboost_Empty_Base(const PrimitivePtr &prim, const py::list &args);
+}  // namespace mindspore::pynative
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pybind_api/ops/direct_ops.h

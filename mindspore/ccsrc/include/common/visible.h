@@ -65,6 +65,7 @@
 #define ME_EXPORT __attribute__((visibility("default")))
 #endif
 
+<<<<<<< HEAD
 #if (defined(_WIN32) || defined(__WIN32__) || defined(WIN32) || defined(__CYGWIN__))
 #ifdef PYNATIVE_DLL
 #define PYNATIVE_EXPORT __declspec(dllexport)
@@ -85,4 +86,6 @@
 #define FRONTEND_EXPORT __attribute__((visibility("default")))
 #endif
 
+=======
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_VISIBLE_H_

@@ -34,15 +34,6 @@ endif()
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/proto_compile_config.cmake)
 
-# for pybind_api/np_dtype/np_dtypes.cc
-find_package(Python3 COMPONENTS Interpreter Development)
-if(Python3_FOUND)
-    find_package(Python3 COMPONENTS NumPy Development)
-    if(Python3_NumPy_FOUND)
-        include_directories(${Python3_NumPy_INCLUDE_DIRS})
-    endif()
-endif()
-
 ## make sub objects
 set(SUB_COMP
         transform/express_ir
@@ -50,18 +41,24 @@ set(SUB_COMP
         frontend/parallel
         frontend/operator
         frontend/expander
-        frontend/ir
         pipeline/jit/ps
         pipeline/jit/pi
         pipeline/jit/trace
         pipeline/llm_boost
+        pybind_api
         )
+
+if(WIN32)
+    add_compile_definitions(BUILDING_ME_DLL)
+    add_compile_definitions(BUILDING_NP_DTYPE_DLL)
+endif()
 
 foreach(_comp ${SUB_COMP})
     add_subdirectory(${_comp})
     string(REPLACE "/" "_" sub ${_comp})
     if(TARGET _mindspore_${sub}_obj)
         list(APPEND SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_${sub}_obj>)
+<<<<<<< HEAD
         add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core mindspore_ops mindspore_ms_backend)
     endif()
     if(CMAKE_SYSTEM_NAME MATCHES "Windows")
@@ -82,6 +79,14 @@ target_link_libraries(mindspore_frontend PRIVATE mindspore_ms_backend mindspore_
                       mindspore_backend_common)
 # for PYBIND_SRC
 target_compile_definitions(mindspore_frontend PRIVATE FRONTEND_DLL BUILDING_ME_DLL BUILDING_NP_DTYPE_DLL)
+=======
+        add_dependencies(_mindspore_${sub}_obj proto_input mindspore_core mindspore_ops)
+    endif()
+endforeach()
+
+set_property(SOURCE ${SUB_OBJECTS_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_ME)
+add_library(mindspore STATIC ${SUB_OBJECTS_SRC})
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
 
 
 set(PROFILER_SUB_COMP
@@ -140,10 +145,10 @@ if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
 endif()
 
-target_link_libraries(mindspore_frontend PUBLIC securec mindspore::flatbuffers)
+target_link_libraries(mindspore PUBLIC securec mindspore::flatbuffers)
 
 if(NOT WIN32)
-    target_link_libraries(mindspore_frontend PUBLIC dl)
+    target_link_libraries(mindspore PUBLIC dl)
 endif()
 
 
@@ -264,22 +269,22 @@ endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
     if(MSVC)
-        target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf)
+        target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::sentencepiece)
     else()
-        target_link_libraries(mindspore_frontend PUBLIC -Wl,--start-group proto_input mindspore::protobuf
-                -Wl,--end-group)
+        target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf
+                mindspore::sentencepiece -Wl,--end-group)
     endif()
 elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
-    target_link_libraries(mindspore_frontend PUBLIC -Wl proto_input mindspore::protobuf -Wl)
+    target_link_libraries(mindspore PUBLIC -Wl proto_input mindspore::protobuf mindspore::sentencepiece -Wl)
 else()
-    target_link_libraries(mindspore_frontend PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
+    target_link_libraries(mindspore PUBLIC -Wl,--start-group proto_input mindspore::protobuf -Wl,--end-group)
 endif()
 
 # set c_expression building
 set(CMAKE_BUILD_WITH_INSTALL_RPATH TRUE)
-add_subdirectory(pybind_api)
-list(APPEND PYBIND_OBJ_SRC $<TARGET_OBJECTS:_mindspore_pybind_api_obj>)
-pybind11_add_module(_c_expression NO_EXTRAS ${PYBIND_OBJ_SRC})
+set_property(SOURCE "pipeline/jit/ps/init.cc" PROPERTY
+        COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PIPELINE)
+pybind11_add_module(_c_expression NO_EXTRAS "pipeline/jit/ps/init.cc" NO_EXTRAS)
 
 MESSAGE(STATUS "operation system is ${CMAKE_SYSTEM}")
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
@@ -295,8 +300,9 @@ else()
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-    target_link_libraries(mindspore_frontend PUBLIC mindspore::pybind11_module)
+    target_link_libraries(mindspore PUBLIC mindspore::pybind11_module)
     if(NOT MSVC)
+<<<<<<< HEAD
         target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore_ops_grad -Wl,--no-whole-archive
                 mindspore_core mindspore_frontend mindspore_res_manager mindspore_ops_kernel_common
                 mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
@@ -316,16 +322,39 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
         mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_backend_manager
         mindspore_ops_kernel_common mindspore_res_manager mindspore_frontend mindspore_pynative mindspore_profiler
         mindspore_runtime_pipeline mindspore_dump)
+=======
+        target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
+                -Wl,--no-whole-archive mindspore_core
+                mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
+                mindspore_res_manager)
+        target_link_libraries(_c_expression PRIVATE -Wl,--no-as-needed mindspore_ops_host -Wl,--as-needed)
+    else()
+        target_link_libraries(_c_expression PRIVATE mindspore_core mindspore_ops
+                mindspore_common mindspore_backend mindspore mindspore_ops_grad mindspore_pyboost
+                mindspore_backend_manager mindspore_res_manager mindspore_ops_host)
+        target_link_options(_c_expression PRIVATE "/WHOLEARCHIVE:mindspore_ops_grad.lib")
+    endif()
+elseif(CMAKE_SYSTEM_NAME MATCHES "Darwin")
+    target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
+    target_link_libraries(_c_expression PRIVATE -Wl,-all_load mindspore mindspore_ops_grad proto_input -Wl,-noall_load
+        mindspore_core mindspore_ops mindspore_common mindspore_backend mindspore_pyboost mindspore_backend_manager
+        mindspore_res_manager)
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 else()
     if(ENABLE_CPU AND NOT WIN32)
-        target_link_libraries(mindspore_frontend PUBLIC proto_input mindspore::protobuf mindspore::eigen
-                mindspore::json)
+        target_link_libraries(mindspore PUBLIC proto_input mindspore::protobuf mindspore::eigen mindspore::json)
     endif()
+<<<<<<< HEAD
     target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore_ops_grad proto_input
             -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_ops_kernel_common
             mindspore_ms_backend mindspore_frontend mindspore_runtime_pipeline mindspore_dump
             mindspore_pyboost mindspore_pynative mindspore_backend_manager mindspore_res_manager mindspore_profiler)
+=======
+    target_link_libraries(_c_expression PRIVATE -Wl,--whole-archive mindspore mindspore_ops_grad
+            proto_input -Wl,--no-whole-archive mindspore_core mindspore_ops mindspore_common mindspore_backend
+            mindspore_pyboost mindspore_backend_manager mindspore_res_manager)
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'")
     target_link_libraries(_c_expression PRIVATE mindspore::pybind11_module)
 endif()
 

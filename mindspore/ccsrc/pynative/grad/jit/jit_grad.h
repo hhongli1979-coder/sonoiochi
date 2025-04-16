@@ -25,7 +25,6 @@
 #include "pynative/base.h"
 #include "pynative/grad/ir/bprop_tensor_replace.h"
 #include "pipeline/jit/ps/resource.h"
-#include "include/common/visible.h"
 
 namespace mindspore {
 namespace pynative {
@@ -36,7 +35,11 @@ struct JitCompileInfo {
   bool is_dynamic_shape_{false};
 };
 
+<<<<<<< HEAD:mindspore/ccsrc/pynative/grad/jit/jit_grad.h
 class PYNATIVE_EXPORT Jit {
+=======
+class Jit {
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/grad/jit/jit_grad.h
  public:
   Jit() = default;
   ~Jit() = default;

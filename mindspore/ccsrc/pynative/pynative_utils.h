@@ -30,7 +30,6 @@
 #include "pynative/forward/forward_task.h"
 #include "include/common/utils/tensor_py.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
-#include "include/common/visible.h"
 
 namespace mindspore {
 namespace pynative {
@@ -58,11 +57,17 @@ struct Common {
   static ValuePtr StubNodeToValue(const ValuePtr &val);
   static void StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info);
   static tensor::BaseTensorPtr StubNodeToTensor(const ValuePtr &value);
+<<<<<<< HEAD:mindspore/ccsrc/pynative/pynative_utils.h
   PYNATIVE_EXPORT static tensor::BaseTensorPtr ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous,
                                                                        bool requires_grad);
   PYNATIVE_EXPORT static std::optional<tensor::BaseTensorPtr> ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
                                                                                       bool need_contiguous,
                                                                                       bool requires_grad);
+=======
+  static tensor::BaseTensorPtr ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous, bool requires_grad);
+  static std::optional<tensor::BaseTensorPtr> ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
+                                                                      bool need_contiguous, bool requires_grad);
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/pynative_utils.h
   static ValueTuplePtr ConvertStubNodeToValueTuple(const ValueListPtr &v, bool need_contiguous, bool requires_grad);
   static ValueTuplePtr ConvertStubNodeToValueTuple(const ValueTuplePtr &v, bool need_contiguous, bool requires_grad);
   static std::optional<ValueTuplePtr> ConvertStubNodeToValueTuple(const std::optional<ValueTuplePtr> &v,
@@ -246,7 +251,11 @@ struct GradCommon {
 };
 };  // namespace PyNativeAlgo
 
+<<<<<<< HEAD:mindspore/ccsrc/pynative/pynative_utils.h
 PYNATIVE_EXPORT void DispatchOp(const std::shared_ptr<runtime::AsyncTask> &task);
+=======
+void DispatchOp(const std::shared_ptr<runtime::AsyncTask> &task);
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/pynative_utils.h
 }  // namespace pynative
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_PYNATIVE_UTILS_H_

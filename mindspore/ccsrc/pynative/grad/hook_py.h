@@ -26,8 +26,12 @@
 #include "pybind11/pybind11.h"
 #include "pybind11/pytypes.h"
 #include "ir/tensor.h"
+<<<<<<< HEAD:mindspore/ccsrc/pynative/grad/hook_py.h
 #include "pynative/grad/variable.h"
 #include "include/common/visible.h"
+=======
+#include "pipeline/pynative/grad/variable.h"
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/grad/hook_py.h
 
 namespace mindspore::pynative::autograd {
 namespace py = pybind11;
@@ -36,15 +40,25 @@ struct RegisterHook {
   /// \brief Register a backward hook
   ///
   /// \ void
+<<<<<<< HEAD:mindspore/ccsrc/pynative/grad/hook_py.h
   PYNATIVE_EXPORT static uint64_t RegisterTensorBackwardHook(const tensor::BaseTensorPtr &tensor,
                                                              const py::function &hook);
+=======
+  static uint64_t RegisterTensorBackwardHook(const tensor::Tensor &tensor, const py::function &hook);
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/grad/hook_py.h
 
   /// \brief Remove a backward hook
   ///
   /// \ void
+<<<<<<< HEAD:mindspore/ccsrc/pynative/grad/hook_py.h
   PYNATIVE_EXPORT static void RemoveTensorBackwardHookOfGraph(uint64_t tensor_id, uint64_t handle_id);
   PYNATIVE_EXPORT static void RemoveTensorBackwardHook(uint64_t handle_id);
   PYNATIVE_EXPORT static py::list GetHooks(const tensor::BaseTensorPtr &tensor);
+=======
+  static void RemoveTensorBackwardHookOfGraph(uint64_t tensor_id, uint64_t handle_id);
+  static void RemoveTensorBackwardHook(uint64_t handle_id);
+  static py::list GetHooks(const tensor::Tensor &tensor);
+>>>>>>> parent of 0bbaf28b8d5 (1.Revert "回退 'Pull Request !80777 : Convert the mindspore library from static to shared'"):mindspore/ccsrc/pipeline/pynative/grad/hook_py.h
 
   /// \brief Update weight meta
   ///
