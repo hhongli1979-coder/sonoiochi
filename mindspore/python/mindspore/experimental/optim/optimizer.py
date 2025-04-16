@@ -187,7 +187,7 @@ class Optimizer(Cell):
 
         for param in param_group['params']:
             if not isinstance(param, Parameter):
-                raise TypeError("Optimizer can only optimize Parameters, but one of the params is " + type(param))
+                raise TypeError("Optimizer can only optimize Parameters, but one of the params is " + str(type(param)))
 
         if len(param_group['params']) != len(set(param_group['params'])):
             logger.warning("Optimizer contains a parameter group with duplicate parameters.")
