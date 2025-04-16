@@ -2319,10 +2319,14 @@ REG_BPROP_BUILDER("BesselK1e").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
-  auto bessel_k0e = ib->Emit("BesselK0e", {x});
-  auto one = ib->Tensor(1, ib->GetDtype(x));
-  auto dout_dx = ib->Sub((ib->Mul(out, (ib->Sub(one, (ib->Reciprocal(x)))))), bessel_k0e);
-  auto dx = ib->Mul(dout, dout_dx);
+  auto x_f32 = ib->Cast(x, kFloat32);
+  auto out_f32 = ib->Cast(out, kFloat32);
+  auto dout_f32 = ib->Cast(dout, kFloat32);
+
+  auto bessel_k0e = ib->Emit("BesselK0e", {x_f32});
+  auto one = ib->Tensor(1, ib->GetDtype(x_f32));
+  auto dout_dx = ib->Sub((ib->Mul(out_f32, (ib->Sub(one, (ib->Reciprocal(x_f32)))))), bessel_k0e);
+  auto dx = ib->Cast(ib->Mul(dout, dout_dx), ib->GetDtype(x));
   return {dx};
 });
 
