@@ -1426,5 +1426,6 @@ REGISTER(RemainderScalarTensorInfo);
 REGISTER(InvertInfo);           // has not bprop
 REGISTER(PopulationCountInfo);  // has not bprop
 REGISTER(SwigluInfo);
+REGISTER(CopyInfo);
 }  // namespace parallel
 }  // namespace mindspore

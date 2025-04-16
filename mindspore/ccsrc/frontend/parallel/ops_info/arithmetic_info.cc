@@ -1200,5 +1200,6 @@ REGISTER(AddcmulExtInfo);
 REGISTER(PolarInfo);
 REGISTER(IsCloseInfo);
 REGISTER(RemainderTensorTensorInfo);
+REGISTER(FmodTensorInfo);
 }  // namespace parallel
 }  // namespace mindspore
