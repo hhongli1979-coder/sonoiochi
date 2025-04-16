@@ -1,0 +1,7 @@
+cross_entropy:
+  - op_yaml: cross_entropy_op.yaml
+    py_method: deprecated_cross_entropy
+    Ascend: pyboost
+    CPU: pyboost
+    GPU: pyboost
+    interface: function

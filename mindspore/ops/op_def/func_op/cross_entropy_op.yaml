@@ -1,0 +1,29 @@
+#operator cross_entropy
+cross_entropy:
+    args:
+        input:
+          dtype: tensor
+        target:
+          dtype: tensor
+        weight:
+          dtype: tensor
+          default: None
+        reduction:
+          dtype: int
+          default: "'mean'"
+          arg_handler: str_to_enum
+        ignore_index:
+          dtype: int
+          default: -100
+        label_smoothing:
+          dtype: float
+          default: 0.0
+    returns:
+        loss:
+          dtype: tensor
+    function:
+        disable: True
+    bprop_expander: False
+    dispatch:
+        enable: True
+        Ascend: CrossEntropyAscend
