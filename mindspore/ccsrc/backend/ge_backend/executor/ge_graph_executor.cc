@@ -410,8 +410,7 @@ void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph
       continue;
     }
     auto real_index = output_node->isa<ValueNode>() ? 0 : index;
-    auto device_addr =
-      kernel_graph->has_flag(kFlagGeKernel) ? nullptr : AnfAlgo::GetMutableOutputAddr(output_node, real_index, false);
+    auto device_addr = AnfAlgo::GetMutableOutputAddr(output_node, real_index, false);
     (void)device_addrs.emplace_back(device_addr.get());
     auto shapes = AnfAlgo::GetRuntimePaddingShape(output_node, real_index);
     auto host_type = common::AnfAlgo::GetOutputInferDataType(output_node, real_index);

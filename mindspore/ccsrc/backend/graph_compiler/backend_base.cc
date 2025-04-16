@@ -1073,7 +1073,7 @@ void CheckRunMode(device::RunMode run_mode, const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context);
   // for some graph is hybrid, and some graph is graph_mode but not MS_CTX_IS_MULTI_GRAPH_SINK(AllReduce)
   static bool is_hybrid_mode = false;
-  if (!is_hybrid_mode && context->get_param<bool>(MS_CTX_ENABLE_HYBRID_MODE)) {
+  if (!is_hybrid_mode) {
     is_hybrid_mode = true;
   }
   if (run_mode != device::RunMode::kGraphMode) {
