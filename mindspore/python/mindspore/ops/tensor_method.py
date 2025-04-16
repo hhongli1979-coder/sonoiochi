@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """Tensor method for overload."""
-
+import mindspore
 from mindspore import _checkparam as validator
 from mindspore import log as logger
 from mindspore import ops
@@ -1884,3 +1884,6 @@ def tensor_gelu(input, *, approximate):
 
 def deprecated_pixel_shuffle(input, upscale_factor):
     return F.pixel_shuffle(input, upscale_factor)
+
+def deprecated_cross_entropy(input, target, weight=None, ignore_index=-100, reduction='mean', label_smoothing=0.0):
+    return mindspore.mint.nn.functional.cross_entropy(input, target, weight, ignore_index, reduction, label_smoothing)
