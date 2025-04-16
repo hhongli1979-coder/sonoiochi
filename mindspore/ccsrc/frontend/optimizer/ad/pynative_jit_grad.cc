@@ -79,14 +79,14 @@ bool HasOriginGradGraph(const std::string &key) {
   return iter != origin_grad_graph_.end();
 }
 
-void StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const FuncGraphPtr &fg) {
+size_t StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const FuncGraphPtr &fg) {
   auto cache_key_iter = filtered_grad_graph.find(cache_key);
   if (cache_key_iter == filtered_grad_graph.end()) {
     mindspore::HashMap<size_t, FuncGraphPtr> new_filtered_map = {
       {hash_key, fg},
     };
     filtered_grad_graph[cache_key] = new_filtered_map;
-    return;
+    return 1;
   }
   auto &cur_filtered_map = cache_key_iter->second;
   auto iter = cur_filtered_map.find(hash_key);
@@ -94,6 +94,7 @@ void StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const
     MS_LOG(EXCEPTION) << "Hash key " << hash_key << " has already set filtered grad graph.";
   }
   cur_filtered_map[hash_key] = fg;
+  return cur_filtered_map.size();
 }
 
 FuncGraphPtr GetFilteredGradGraph(const std::string &cache_key, size_t hash_key) {
