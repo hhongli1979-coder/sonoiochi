@@ -35,10 +35,13 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
+#include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/compile_config.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "include/backend/mem_reuse/memory_checker.h"
+
 namespace mindspore {
 namespace runtime {
 namespace {
@@ -271,6 +274,7 @@ void KernelActor::Init() {
     data->data_ = output_device_tensors_[IntToSize(data_arrow->from_output_index_)];
     ++output_data_index;
   }
+  need_sync_ = IsPrimitiveCNode(kernel_, prim::kPrimBroadcast);
   this->InitMultiStreamInfo();
 }
 
@@ -289,6 +293,25 @@ void KernelActor::InitMultiStreamInfo() {
     output_kernel_tensor->set_task_id_on_stream(task_id_on_stream_);
   }
   is_stream_recv_actor_ = IsPrimitiveCNode(kernel_, prim::kPrimStreamRecv);
+  is_stream_send_ = IsPrimitiveCNode(kernel_, prim::kPrimStreamSend);
+  if (is_stream_send_) {
+    if (common::AnfAlgo::HasNodeAttr(kAttrRecordEvent, kernel_)) {
+      auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel_);
+      event_ptr_ = reinterpret_cast<void *>(GetValue<uintptr_t>(primitive->GetAttr(kAttrRecordEvent)));
+    } else {
+      MS_LOG(ERROR) << "Read record attribute failed.";
+    }
+  }
+  is_stream_recv_ = IsPrimitiveCNode(kernel_, prim::kPrimStreamRecv);
+  if (is_stream_recv_) {
+    auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel_);
+    if (common::AnfAlgo::HasNodeAttr(kAttrWaitEvent, kernel_)) {
+      event_ptr_ = reinterpret_cast<void *>(GetValue<uintptr_t>(primitive->GetAttr(kAttrWaitEvent)));
+    } else {
+      MS_LOG(ERROR) << "Read wait attribute failed.";
+    }
+  }
+  is_broadcast_ = IsPrimitiveCNode(kernel_, prim::kPrimBroadcast);
   // kernel_ may be ValueNode<FuncGraph>, skip exception situation.
   auto cnode = kernel_->cast<CNodePtr>();
   if (cnode == nullptr) {
@@ -1372,6 +1395,43 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
   }
   bool ret = true;
   if (!skip_launch) {
+    if (is_stream_send_ || is_stream_recv_) {
+      if (device::checker::IsEnabled()) {
+        auto event_info =
+          new device::checker::EventInfo(kernel_info_->stream_id(), is_stream_send_ ? 0 : 1, event_ptr_);
+        device::checker::TRACE(event_info);
+      }
+    } else {
+      if (device::checker::IsEnabled()) {
+        std::vector<device::checker::Address *> inputs;
+        for (auto &input : input_kernel_tensors_) {
+          if (input == nullptr || input->device_ptr() == nullptr) {
+            MS_LOG(INFO) << "input is nullptr";
+            continue;
+          }
+          inputs.push_back(new device::checker::Address(input->device_ptr(), input->size()));
+        }
+        std::vector<device::checker::Address *> outputs;
+        for (auto &output : output_kernel_tensors_) {
+          if (output == nullptr || output->device_ptr() == nullptr) {
+            MS_LOG(INFO) << "output is nullptr";
+            continue;
+          }
+          outputs.push_back(new device::checker::Address(output->device_ptr(), output->size()));
+        }
+        std::vector<device::checker::Address *> workspaces;
+        for (auto &workspace : workspace_kernel_tensors_) {
+          if (workspace == nullptr || workspace->device_ptr() == nullptr) {
+            MS_LOG(INFO) << "workspace is nullptr";
+            continue;
+          }
+          workspaces.push_back(new device::checker::Address(workspace->device_ptr(), workspace->size()));
+        }
+        auto *launch_info = new device::checker::LaunchInfo(kernel_->fullname_with_scope(), kernel_info_->stream_id(),
+                                                            inputs, outputs, workspaces);
+        device::checker::TRACE(launch_info);
+      }
+    }
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
   }
@@ -1465,6 +1525,9 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
   if (is_mc2_kernel_) {
     multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, kWorldGroupStreamIndex);
   }
+  if (is_broadcast_) {
+    multi_stream_controller->WaitMultiStream(stream_id);
+  }
   MS_LOG(DEBUG) << "device context : " << device_context
                 << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
                 << ", actor name : " << GetAID().Name() << ", task_id_on_stream : " << task_id_on_stream << ".";
@@ -1552,7 +1615,9 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<DeviceTensor> *
       if (safe_task_id_on_stream >= memory_task_id_on_stream) {
         MS_LOG(DEBUG) << "Safe_task_id_on_stream : " << safe_task_id_on_stream
                       << " is bigger than memory_task_id_on_stream : " << memory_task_id_on_stream << ".";
-        continue;
+        static bool no_stream_opt = common::GetEnv("MS_NO_STREAM_OPT") == "1";
+        if (!no_stream_opt)
+          continue;
       }
       multi_stream_controller->DispatchRecordWaitEvent(user_stream_id, memory_stream_id);
       // Add recv process.
@@ -1593,6 +1658,20 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<DeviceTensor> *c
         device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
       multi_stream_controller->RecordEvent(*task_id_on_stream_, stream_id, cross_stream_addresses_);
     }
+  }
+  static bool enable_sync = common::GetEnv("MS_ENABLE_SYNC") == "1";
+  if (need_sync_ && enable_sync) {
+    auto &multi_stream_controller =
+      device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
+    multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
+    MS_LOG(ERROR) << "Dispatch record/wait stream, record on " << stream_id << ", wait on " << kDefaultStreamIndex;
+  }
+
+  if (is_broadcast_) {
+    auto &multi_stream_controller =
+      device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
+    multi_stream_controller->RecordMultiStream(stream_id);
+    MS_LOG(INFO) << "Dispatch record/wait stream, record on " << stream_id;
   }
 }
 

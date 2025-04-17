@@ -19,6 +19,7 @@
 #include <atomic>
 
 #include "utils/log_adapter.h"
+#include "include/backend/mem_reuse/memory_checker.h"
 
 namespace mindspore {
 namespace device {
@@ -277,8 +278,19 @@ bool MultiStreamController::DispatchRecordWaitEvent(uint32_t user_stream_id, uin
     });
   }
   auto event = event_pool_->Get();
+
+  if (checker::IsEnabled()) {
+    auto event_info = new device::checker::EventInfo(memory_stream_id, 0, event.get());
+    device::checker::TRACE(event_info);
+  }
   // Note : record event on memory stream id and wait event on user stream id to make sure memory is safe.
   event->RecordEvent(memory_stream_id);
+
+  if (checker::IsEnabled()) {
+    auto event_info = new device::checker::EventInfo(user_stream_id, 1, event.get());
+    device::checker::TRACE(event_info);
+  }
+
   event->WaitEvent(user_stream_id);
   return true;
 }
@@ -307,6 +319,28 @@ bool MultiStreamController::SyncNotDefaultStreams() {
     device_res_base_->WaitEvent(task_id_on_stream, stream_id);
   }
   return ret;
+}
+
+bool MultiStreamController::RecordMultiStream(size_t record_stream_id) {
+  LockGuard lock(lock_);
+  MS_LOG(INFO) << "Record multi stream on stream id : " << record_stream_id << ".";
+  const auto &stream_ids = device_res_base_->GetStreamIds();
+  if (event_pool_ == nullptr) {
+    MS_LOG(WARNING) << "Event pool is not initialized.";
+    event_pool_ = std::make_shared<EventPool>([&]() {
+      // Event in pool need to do synchronization between streams, need to enable blocking.
+      return device_res_base_->CreateRuntimeEvent(true, false);
+    });
+  }
+  device_res_base_->BindDeviceToCurrentThread(true);
+  auto event = event_pool_->Get();
+  for (auto stream_id : stream_ids) {
+    if (stream_id != record_stream_id) {
+      event->RecordEvent(record_stream_id);
+      event->WaitEvent(stream_id);
+    }
+  }
+  return true;
 }
 
 bool MultiStreamController::WaitMultiStream(size_t wait_stream_id) {

@@ -1354,6 +1354,44 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   }
 }
 
+uint32_t fnv1a_hash(const void* data, size_t size) {
+  const uint8_t* bytes = static_cast<const uint8_t*>(data);
+  uint32_t hash = 2166136261u;
+  for (size_t i = 0; i < size; ++i) {
+      hash ^= bytes[i];
+      hash *= 16777619u;
+  }
+  return hash;
+}
+
+std::string CalcMean(std::vector<KernelTensor *> kernel_tensors, void *stream) {
+  std::stringstream ss;
+  uint32_t hash = 0;
+  for (auto kernel_tensor : kernel_tensors) {
+    if (kernel_tensor == nullptr) {
+      MS_LOG(WARNING) << "kernel tensor is nullptr";
+      continue;
+    }
+    if (kernel_tensor->device_ptr() == nullptr) {
+      MS_LOG(WARNING) << "kernel tensor device_ptr is nullptr";
+      continue;
+    }
+    void *data_ptr = std::malloc(kernel_tensor->size());
+    std::memset(data_ptr, 0, kernel_tensor->size());
+
+    CALL_ASCEND_API(aclrtMemcpy, data_ptr, kernel_tensor->size(), kernel_tensor->device_ptr(), kernel_tensor->size(),
+                    ACL_MEMCPY_DEVICE_TO_HOST);
+    AscendStreamMng::GetInstance().SyncAllStreams();
+
+    hash = fnv1a_hash(data_ptr, kernel_tensor->size());
+
+    std::free(data_ptr);
+  }
+
+  ss << " hash : " << hash;
+  return ss.str();
+}
+
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &workspace,
                                     const std::vector<KernelTensor *> &outputs, KernelMod *kernel_mod,
@@ -1396,6 +1434,13 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
       SetUceError();
       SetArfError();
       return false;
+    }
+
+    static bool enable_dump = common::GetEnv("MS_ENABLE_DUMP") == "1";
+    if (enable_dump) {
+      AscendStreamMng::GetInstance().SyncAllStreams();
+      MS_LOG(WARNING) << "Dump kernel : " << kernel->fullname_with_scope() << " input- " << CalcMean(inputs, stream)
+                      << " output- " << CalcMean(outputs, stream) << " workspace- " << CalcMean(workspace, stream);
     }
   }
   // for PyNative and KBK Sync Run mode

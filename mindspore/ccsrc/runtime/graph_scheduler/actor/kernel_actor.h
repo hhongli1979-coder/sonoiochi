@@ -349,6 +349,11 @@ class KernelActor : public DebugAwareActor {
   // it sets the flag of the branch to true to enable the actor in this branch.
   bool *is_enable_{nullptr};
   bool need_wait_pipeline_{false};
+  bool is_stream_send_{false};
+  bool is_stream_recv_{false};
+  void *event_ptr_{nullptr};
+  bool need_sync_{false};
+  bool is_broadcast_{false};
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;
