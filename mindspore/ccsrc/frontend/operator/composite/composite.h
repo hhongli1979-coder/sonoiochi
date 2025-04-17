@@ -48,6 +48,12 @@ using ElemwiseMap = mindspore::HashMap<std::string, PrimitivePtr>;
 using ArgsPairList = std::vector<std::pair<AnfNodePtr, TypePtr>>;
 using AbstractListPtr = abstract::AbstractListPtr;
 
+typedef enum OpsType {
+  Type_Any = -1,
+  Type_Normal = 0,
+  Type_View,
+  Type_Inplace,
+} OpsType;
 class HyperMap : public MetaFuncGraph {
  public:
   explicit HyperMap(bool reverse = false, const std::shared_ptr<MultitypeFuncGraph> &fn_leaf = nullptr);
