@@ -28,7 +28,9 @@ namespace device {
 namespace cpu {
 class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
  public:
-  CPUDeviceAddress() : DeviceAddress() { SetDevicePtrDeleter(); }
+  explicit CPUDeviceAddress(const KernelTensorPtr &kernel_tensor) : DeviceAddress(kernel_tensor) {
+    SetDevicePtrDeleter();
+  }
 
   CPUDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
 
@@ -55,8 +57,7 @@ class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
   }
 
   ~CPUDeviceAddress() override = default;
-  DeviceSynchronizerPtr NewDeviceSynchronizer() override;
-  DeviceAddressPtr CloneDeviceAddress() override;
+  void DeviceSynchronizerInit() override;
 
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override;
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,

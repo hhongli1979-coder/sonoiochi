@@ -89,11 +89,11 @@ void ReleaseKernelRuntime(const std::string &device_name, uint32_t device_id) {
 }
 REGISTER_BACKEND_COMMON_CALLBACK(ReleaseKernelRuntime);
 
-KernelTensorPtr CreateWorkspaceKernelTensor(const device::DeviceContext *device_context, size_t stream_id,
-                                            const size_t &workspace_size) {
-  return runtime::DeviceAddressUtils::CreateWorkspaceKernelTensor(device_context, stream_id, workspace_size);
+device::DeviceAddressPtr CreateWorkspaceAddress(const device::DeviceContext *device_context, size_t stream_id,
+                                                const size_t &workspace_size) {
+  return runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context, stream_id, workspace_size);
 }
-REGISTER_BACKEND_COMMON_CALLBACK(CreateWorkspaceKernelTensor);
+REGISTER_BACKEND_COMMON_CALLBACK(CreateWorkspaceAddress);
 }  // namespace ms_backend
 }  // namespace backend
 }  // namespace mindspore

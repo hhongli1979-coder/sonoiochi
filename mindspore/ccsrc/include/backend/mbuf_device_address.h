@@ -18,7 +18,7 @@
 
 #include <string>
 #include <memory>
-#include "common/kernel.h"
+#include "common/device_address.h"
 
 namespace mindspore {
 namespace device {
@@ -31,8 +31,9 @@ class MbufDeviceAddress : public device::DeviceAddress {
     auto tensor_shape = std::make_shared<abstract::TensorShape>();
     tensor_shape->SetShapeVector(shape);
     auto tensor_type = std::make_shared<TensorType>(TypeIdToType(type));
-    address_common_ = std::make_shared<AddressCommon>(ptr, size, shape, kernel::GetFormatFromStrToEnum("DefaultFormat"),
-                                                      type, device_name, device_id, 0);
+    kernel_tensor_ = std::make_shared<KernelTensor>(tensor_shape, tensor_type, nullptr, ptr, size, "DefaultFormat",
+                                                    type, shape, device_name, device_id, nullptr);
+    address_common_ = kernel_tensor_->address_common();
   }
   void SetData(void *data) { set_ptr(data); }
 

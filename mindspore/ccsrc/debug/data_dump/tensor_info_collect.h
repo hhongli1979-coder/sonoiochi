@@ -21,24 +21,22 @@
 #include <string>
 #include <map>
 
-#include "common/kernel.h"
+#include "common/device_address.h"
 
 namespace mindspore {
-using KernelTensor = kernel::KernelTensor;
-using KernelTensorPtr = kernel::KernelTensorPtr;
 
 class TensorInfoForDump {
  public:
   TensorInfoForDump(std::string io, uint32_t io_index, std::string format, TypeId host_type,
-                    const ShapeVector &host_shape, size_t device_size, KernelTensor *kernel_tensor)
+                    const ShapeVector &host_shape, size_t device_size, device::DeviceAddress *device_tensor)
       : io(io),
         io_index(io_index),
         format(format),
         host_type(host_type),
         host_shape(host_shape),
         device_size(device_size),
-        kernel_tensor(kernel_tensor) {
-    this->device_ptr = kernel_tensor->device_address()->GetPtr();
+        device_tensor(device_tensor) {
+    this->device_ptr = device_tensor->GetPtr();
   }
 
   std::string io;
@@ -48,9 +46,9 @@ class TensorInfoForDump {
   TypeId host_type;
   const ShapeVector host_shape;
   size_t device_size;
-  KernelTensor *kernel_tensor;
+  device::DeviceAddress *device_tensor;
   const void *device_ptr;
-  std::map<std::string, std::vector<KernelTensorPtr>> stat_results;
+  std::map<std::string, std::vector<device::DeviceAddressPtr>> stat_results;
 };
 
 class TensorInfoCommForDump {

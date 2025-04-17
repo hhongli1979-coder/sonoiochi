@@ -23,14 +23,14 @@
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
-#include "common/kernel.h"
+#include "common/device_address.h"
 
 namespace mindspore {
 namespace ge_backend {
 namespace runtime {
-using mindspore::kernel::KernelTensor;
+using DeviceTensor = mindspore::device::DeviceAddress;
 using DeviceTensorType = mindspore::device::DeviceType;
-using KernelTensorPtr = std::shared_ptr<KernelTensor>;
+using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 
 // The device tensor mainly includes address ptr, size and reference count,
 // which represents the basic data structure of kernel launch and transfers between actors.
@@ -41,13 +41,13 @@ class BACKEND_EXPORT DeviceTensorStore {
   static DeviceTensorStore &GetInstance();
 
   //  Support value modifiable.
-  void Insert(AnfNode *key, const KernelTensorPtr &value) {
+  void Insert(AnfNode *key, const DeviceTensorPtr &value) {
     MS_EXCEPTION_IF_NULL(key);
     MS_EXCEPTION_IF_NULL(value);
     std::unique_lock<std::shared_mutex> lock(map_mutex_);
-    const auto &iter = kernel_tensors_.find(key);
-    if (iter == kernel_tensors_.end()) {
-      kernel_tensors_[key].emplace_back(value);
+    const auto &iter = device_tensors_.find(key);
+    if (iter == device_tensors_.end()) {
+      device_tensors_[key].emplace_back(value);
       return;
     }
 
@@ -70,33 +70,33 @@ class BACKEND_EXPORT DeviceTensorStore {
   void Remove(AnfNode *key) {
     MS_EXCEPTION_IF_NULL(key);
     std::unique_lock<std::shared_mutex> lock(map_mutex_);
-    const auto &iter = kernel_tensors_.find(key);
-    if (iter != kernel_tensors_.end()) {
-      (void)kernel_tensors_.erase(iter);
+    const auto &iter = device_tensors_.find(key);
+    if (iter != device_tensors_.end()) {
+      (void)device_tensors_.erase(iter);
     }
   }
 
-  std::vector<KernelTensorPtr> Fetch(AnfNode *key) const {
+  std::vector<DeviceTensorPtr> Fetch(AnfNode *key) const {
     MS_EXCEPTION_IF_NULL(key);
     std::shared_lock<std::shared_mutex> lock(map_mutex_);
-    const auto &iter = kernel_tensors_.find(key);
-    if (iter != kernel_tensors_.end()) {
+    const auto &iter = device_tensors_.find(key);
+    if (iter != device_tensors_.end()) {
       return iter->second;
     } else {
-      std::vector<KernelTensorPtr> empty_value;
+      std::vector<DeviceTensorPtr> empty_value;
       return empty_value;
     }
   }
 
-  KernelTensorPtr Fetch(AnfNode *key, DeviceTensorType value_type) const {
+  DeviceTensorPtr Fetch(AnfNode *key, DeviceTensorType value_type) const {
     MS_EXCEPTION_IF_NULL(key);
     std::shared_lock<std::shared_mutex> lock(map_mutex_);
-    const auto &iter = kernel_tensors_.find(key);
-    if (iter != kernel_tensors_.end()) {
-      for (const auto &kernel_tensor : iter->second) {
-        MS_EXCEPTION_IF_NULL(kernel_tensor);
-        if (kernel_tensor->GetDeviceType() == value_type) {
-          return kernel_tensor;
+    const auto &iter = device_tensors_.find(key);
+    if (iter != device_tensors_.end()) {
+      for (const auto &device_tensor : iter->second) {
+        MS_EXCEPTION_IF_NULL(device_tensor);
+        if (device_tensor->GetDeviceType() == value_type) {
+          return device_tensor;
         }
       }
     }
@@ -105,10 +105,10 @@ class BACKEND_EXPORT DeviceTensorStore {
 
   void Clear() {
     std::unique_lock<std::shared_mutex> lock(map_mutex_);
-    kernel_tensors_.clear();
+    device_tensors_.clear();
   }
 
-  const mindspore::HashMap<AnfNode *, std::vector<KernelTensorPtr>> &GetAll() const { return kernel_tensors_; }
+  const mindspore::HashMap<AnfNode *, std::vector<DeviceTensorPtr>> &GetAll() const { return device_tensors_; }
 
  private:
   DeviceTensorStore() = default;
@@ -117,7 +117,7 @@ class BACKEND_EXPORT DeviceTensorStore {
 
   // The data storage of device tensor. Key is the anf node, value is the vector which may contains the device
   // tensors from different devices.
-  mindspore::HashMap<AnfNode *, std::vector<KernelTensorPtr>> kernel_tensors_;
+  mindspore::HashMap<AnfNode *, std::vector<DeviceTensorPtr>> device_tensors_;
   // Read/Write lock for map.
   mutable std::shared_mutex map_mutex_;
 };
