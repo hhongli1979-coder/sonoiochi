@@ -26,7 +26,7 @@
 #include <set>
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
-#include "runtime/graph_scheduler/actor/kernel_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_runner.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
@@ -123,7 +123,7 @@ class SuperKernelActor : public DebugAwareActor {
     std::set<std::pair<KernelWithIndex, FreeNodeInfo>> *checked_nodes);
   void GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &output_data_nodes,
                                  const std::vector<DataArrowPtr> &output_data_arrows,
-                                 const mindspore::HashMap<AnfNodePtr, KernelActor *> &kernel_to_actor,
+                                 const mindspore::HashMap<AnfNodePtr, KernelRunner *> &kernel_to_actor,
                                  const std::map<uint32_t, std::vector<CNodePtr>> &inplace_groups,
                                  const std::string &actor_name);
 
@@ -201,7 +201,7 @@ class SuperKernelActor : public DebugAwareActor {
   void RecordKernelActorWeight();
 
   // Prepare non top cell input, such as internal parameter msg input, control flow msg input and const value.
-  bool FetchMsgInputAndConstValueForKernel(KernelActor *kernel_actor, OpContext<DeviceTensor> *const context);
+  bool FetchMsgInputAndConstValueForKernel(KernelRunner *kernel_actor, OpContext<DeviceTensor> *const context);
 
   void ParallelDispatchKernels(OpContext<DeviceTensor> *const context);
   // Dispatch kernel which can parallel launch.
@@ -247,7 +247,7 @@ class SuperKernelActor : public DebugAwareActor {
   // Record every param first used kernel actor to correct the ref count.
   mindspore::HashMap<KernelActorPtr, std::vector<std::pair<size_t, size_t>>> kernel_actor_to_graph_parameters_map_;
   // Record which kernel actor should insert event when fetch parameter on non-default stream.
-  mindspore::HashSet<KernelActor *> kernel_actors_insert_event_;
+  mindspore::HashSet<KernelRunner *> kernel_actors_insert_event_;
 
   // Record all parameter nodes of graph_ and their index positions in graph_'s input_nodes.
   mindspore::HashMap<AnfNode *, size_t> param_node_to_input_idx_;
@@ -255,7 +255,7 @@ class SuperKernelActor : public DebugAwareActor {
   // Kernel by kernel sub graph execute mode need not send actor message.
   bool enable_kbk_sub_graph_execute_;
   bool already_fetch_persistent_device_tensor_{false};
-  mindspore::HashMap<AnfNodePtr, KernelActor *> cnode_to_kernel_actor_;
+  mindspore::HashMap<AnfNodePtr, KernelRunner *> cnode_to_kernel_actor_;
   std::vector<KernelActorPtr> kernel_actors_;
   // Indices from other actor.
   mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, size_t>>> kernel_input_to_graph_input_indices_;
@@ -273,7 +273,7 @@ class SuperKernelActor : public DebugAwareActor {
   bool enable_parallel_dispatch_{false};
   std::vector<std::vector<KernelActorPtr>> parallel_launch_kernels_;
   std::vector<KernelActorPtr> serial_launch_kernels_;
-  HashMap<KernelActor *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
+  HashMap<KernelRunner *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
 
   static size_t parallel_dispatch_num_;
   static size_t parallel_slice_num_;
