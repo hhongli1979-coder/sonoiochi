@@ -172,7 +172,13 @@ size_t AbstractAscendMemoryPoolSupport::AllocDeviceMemByEagerFree(size_t size, D
 }
 
 size_t AbstractAscendMemoryPoolSupport::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const size_t size) {
-  return AscendVmmAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+  if (IsEnableVmm()) {
+    return AscendVmmAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+  } else if (IsEnableEagerFree()) {
+    return AscendGmemAdapter::GetInstance().EagerFreeDeviceMem(addr, size);
+  } else {
+    MS_LOG(EXCEPTION) << "Eager free and VMM are both disabled.";
+  }
 }
 
 size_t AbstractAscendMemoryPoolSupport::EmptyCache() { return AscendVmmAdapter::GetInstance().EmptyCache(); }
