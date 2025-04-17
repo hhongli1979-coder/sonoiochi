@@ -293,7 +293,7 @@ def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
     try:
         subprocess.run(cmd_first, shell=True, check=True)
     except Exception:
-        print("[ERROR] Worker process Exception!!!")
+        print("\n[ERROR] Worker process Exception!!!\n")
 
         def print_log(dirname: str):
             fpath = os.path.join(dirname, log_name)
