@@ -139,13 +139,13 @@ def test_del_subscr_side_effect_3():
 @pytest.mark.parametrize('y2', [Tensor([[1000., 2000.], [3000., 4000.]])])
 def test_list_pop(func, x1, x2, y1, y2):
     """
-    Feature: ALL TO ALL
-    Description: test cases for expand list in parameter
+    Feature: LIST POP
+    Description: test cases for list in parameter and pop element in func
     Expectation: the result match
     """
     context.set_context(mode=context.PYNATIVE_MODE)
     s = [x1, x2, y1, y2]
-    wrapped_func = pi_jit_with_config(func, jit_config=config)
+    wrapped_func = pi_jit_with_config(func, jit_config=jit_cfg)
     ms_res = wrapped_func(s)
     s1 = [x1, x2, y1, y2]
     res = func(s1)
