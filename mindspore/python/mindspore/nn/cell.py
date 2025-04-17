@@ -168,9 +168,13 @@ class Cell(Cell_):
     _buffers: Dict[str, Optional[Tensor]]
     _non_persistent_buffers_set: Set[str]
     global_cells = weakref.WeakKeyDictionary()
+    _no_auto_lazy_inline = True
 
     def __new__(cls, *args, **kwargs):
         this = Cell_.__new__(cls, *args, **kwargs)
+        if Cell._no_auto_lazy_inline:
+            return this
+
         Cell.global_cells[this] = (cls, args, kwargs)
         return this
 
