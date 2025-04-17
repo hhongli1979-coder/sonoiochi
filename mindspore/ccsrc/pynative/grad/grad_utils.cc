@@ -359,6 +359,21 @@ ValuePtr AutoGradUtil::MakeOutput(bool requires_grad, const kernel::pyboost::OpP
   return op->outputs()[0];
 }
 
+ValuePtr AutoGradUtil::MakeOutputNew(bool requires_grad, const tensor::BaseTensorPtr &output, size_t op_index,
+                                     const tensor::BaseTensorPtr &base_view) {
+  // delete NoneTypeNode check.
+  if (base_view != nullptr && output->storage_info() != nullptr) {
+    autograd::CreationType creationType =
+      requires_grad ? autograd::CreationType::kDefault : autograd::CreationType::kNoGradMode;
+    BuildViewAutoGradMeta(base_view, output, op_index, creationType);
+  } else if (requires_grad) {
+    if (output->auto_grad_meta_data() == nullptr) {
+      output->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>(op_index, InputType::kOpOutput));
+    }
+  }
+  return output;
+}
+
 ValuePtr AutoGradUtil::MakeMultiOutput(bool requires_grad, const kernel::pyboost::OpPtr &op, size_t op_index,
                                        const tensor::BaseTensorPtr &base_view) {
   size_t size = op->outputs().size();

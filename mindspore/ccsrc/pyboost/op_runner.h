@@ -281,6 +281,15 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   }
 };
 using OpPtr = std::shared_ptr<OpRunner>;
+inline ValueSimpleInfoPtr CreateOutputSimpleInfoNew(const tensor::BaseTensorPtr &output) {
+  ValueSimpleInfoPtr output_value_simple_info;
+  output_value_simple_info = std::make_shared<ValueSimpleInfo>();
+  output_value_simple_info->is_tuple_output_ = false;
+  output_value_simple_info->size_ = kIndex1;
+  output_value_simple_info->shape_vector_.emplace_back(output->shape());
+  output_value_simple_info->dtype_vector_.emplace_back(output->Dtype());
+  return output_value_simple_info;
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

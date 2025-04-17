@@ -241,7 +241,7 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
   output_tensor->set_contiguous_callback(
     [](const DeviceSyncPtr &device_address) -> DeviceSyncPtr { return ContiguousByDeviceAddress(device_address); });
 
-  auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input->device_address());
+  auto input_device_address = std::static_pointer_cast<device::DeviceAddress>(input->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
   input_device_address->set_is_view(true);
 
@@ -254,6 +254,21 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
   output_device_address->set_tensor_storage_info(storage_info);
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
   output_tensor->set_device_address(output_device_address);
+  (void)outputs->emplace_back(output_tensor);
+  MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with " << storage_info->ToString();
+}
+
+void PyBoostUtils::CreateOutputTensorForView(const tensor::BaseTensorPtr &input,
+                                             const TensorStorageInfoPtr &storage_info,
+                                             std::vector<tensor::BaseTensorPtr> *outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyBoostCreateOutputTensor, "CreateOutputTensorForView",
+                                     false);
+  auto output_tensor = std::make_shared<tensor::Tensor>(input->data_type(), storage_info->shape, input->data_ptr());
+  output_tensor->set_need_pipeline_sync(true);
+  output_tensor->set_contiguous_callback(
+    [](const DeviceSyncPtr &device_address) -> DeviceSyncPtr { return ContiguousByDeviceAddress(device_address); });
+  output_tensor->set_storage_info(storage_info);
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString() << " with " << storage_info->ToString();
 }

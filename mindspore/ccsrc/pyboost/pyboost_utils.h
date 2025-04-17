@@ -57,6 +57,9 @@ class PYBOOST_API PyBoostUtils {
   static void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::BaseTensorPtr> *outputs);
   static void CreateOutputTensor(const DeviceContext *device_context, const tensor::BaseTensorPtr &input,
                                  const TensorStorageInfoPtr &storage_info, std::vector<tensor::BaseTensorPtr> *outputs);
+  static void CreateOutputTensorForView(const tensor::BaseTensorPtr &input,
+                                        const TensorStorageInfoPtr &storage_info,
+                                        std::vector<tensor::BaseTensorPtr> *outputs);
   static void CreateOutputTensor(const DeviceContext *device_context, const tensor::BaseTensorPtr &input,
                                  const TensorStorageInfoPtrList &storage_info_list,
                                  std::vector<tensor::BaseTensorPtr> *outputs);
