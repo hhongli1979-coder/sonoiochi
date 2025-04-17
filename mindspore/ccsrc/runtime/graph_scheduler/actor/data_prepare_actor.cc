@@ -55,6 +55,9 @@ bool IsDataTakenOverByMemOffload(const DeviceContext *device_context, const Devi
   if (device_context->GetDeviceType() == device::DeviceType::kCPU || device_tensor->GetSize() == 0) {
     return false;
   }
+  if (device_tensor->GetSize() == 0) {
+    return false;
+  }
   const auto &hete_info = device_tensor->kernel_tensor()->heterogeneous_info();
   if (hete_info != nullptr && hete_info->need_alloc_hete_res_ != kernel::NeedAllocateHeteRes::NoNeedHeteRes) {
     return true;
