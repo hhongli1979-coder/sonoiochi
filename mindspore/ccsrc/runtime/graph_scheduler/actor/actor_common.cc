@@ -1043,6 +1043,27 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
       continue;
     }
 
+    if (graph_parameter_store->GetOffloaded(outer_index, inner_index)) {
+      MS_EXCEPTION_IF_NULL(device_tensor->kernel_tensor());
+        if (tensor->data_type() != device_tensor->type_id()) {
+          MS_LOG(EXCEPTION) << "Data type of host tensor[" << tensor->data_type() << " is different from device["
+                            << device_tensor->type_id() << "], which can not be offloaded.";
+        }
+        if (tensor->device_info().host_format_ != device_tensor->format()) {
+          MS_LOG(EXCEPTION) << "Data format of host tensor[" << tensor->device_info().host_format_
+                            << " is different from device[" << device_tensor->format()
+                            << "], which can not be offloaded.";
+        }
+        const auto &hete_info = std::make_shared<kernel::HeterogeneousInfo>();
+        hete_info->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
+        hete_info->host_ptr_ = tensor->data_c();
+        hete_info->file_name_ = tensor->GetOffloadFilePath();
+        device_tensor->kernel_tensor()->set_heterogeneous_info(hete_info);
+        MS_LOG(WARNING) << "Set heterogeneous info for offloaded tensor, host ptr:" << hete_info->host_ptr_
+                        << ", file name: " << hete_info->file_name_ << ", outer index: " << outer_index;
+        return;
+    }
+
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
       {device_tensor->device_name(), device_tensor->device_id()});
 
@@ -1251,7 +1272,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
   }
   auto front_node = parameter_index.first;
   MS_EXCEPTION_IF_NULL(front_node.first);
-  MS_LOG(DEBUG) << "Prepare parameter input, actor: " << from_aid.Name() << ", outer index: " << outer_index
+  MS_LOG(WARNING) << "Prepare parameter input, actor: " << from_aid.Name() << ", outer index: " << outer_index
                 << ", inner index:" << inner_index << ", front node: " << front_node.first->DebugString();
   auto tensor = graph_parameter_store->FetchTensor(outer_index, front_node);
   MS_EXCEPTION_IF_NULL(tensor);
@@ -1259,6 +1280,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
   try {
     // Prepare data if got tensor address.
     if (tensor_address != nullptr) {
+      MS_LOG(WARNING) << "parameter has tensor address";
       // New kernel tensor if has no one.
       if (tensor_address->kernel_tensor() == nullptr) {
         DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
@@ -1272,6 +1294,8 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         UpdateRefCount(device_tensor.get(), true);
         device_tensor->set_new_ref_count(SIZE_MAX);
         return device_tensor.get();
+      } else {
+        MS_LOG(WARNING) << "parameter has tensor address ptr.";
       }
       if (IsNeedSync(tensor)) {
         if (!tensor_address->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(),

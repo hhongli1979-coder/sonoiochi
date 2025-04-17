@@ -98,6 +98,7 @@ Format GetFormatByTensorShape(const DeviceContext *device_context, const ShapeVe
 }
 
 void SetHeteInfoForParamDeviceAddress(const ParameterPtr &parameter, const KernelTensorPtr &kernel_tensor) {
+  MS_LOG(WARNING) << "ld_log: Now we are in SetHeteInfoForParamDeviceAddress entry.";
   const auto value = parameter->default_param();
   if (value == nullptr) {
     return;
@@ -117,13 +118,18 @@ void SetHeteInfoForParamDeviceAddress(const ParameterPtr &parameter, const Kerne
   if (device_str.empty()) {
     return;
   }
+  MS_LOG(WARNING) << "ld_log: Now we are inside SetHeteInfoForParamDeviceAddress pos1.";
   if (device_str == kToCpu) {
+    MS_LOG(WARNING) << "ld_log: Now we are in device_address_utils.cc::SetHeteInfoForParamDeviceAddress branch device_str == kToCpu";
+    MS_LOG(WARNING) << "ld_log: kernel_tensor = " << kernel_tensor.get();
     kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
     kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedHostMem;
   } else if (device_str == kToDisk) {
+    MS_LOG(WARNING) << "ld_log: Now we are in SetHeteInfoForParamDeviceAddress branch device_str == kToDisk";
     kernel_tensor->set_heterogeneous_info(std::make_shared<kernel::HeterogeneousInfo>());
     kernel_tensor->heterogeneous_info()->need_alloc_hete_res_ = kernel::NeedAllocateHeteRes::NeedDiskFile;
   }
+  MS_LOG(WARNING) << "ld_log: Now we are in SetHeteInfoForParamDeviceAddress end.";
 }
 }  // namespace
 
@@ -217,6 +223,7 @@ void DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(const DeviceContext 
 
 void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *device_context,
                                                       const KernelGraphPtr &graph) {
+  MS_LOG(WARNING) << "ld_log: Now we are in CreateParameterDeviceAddress entry.";
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<AnfNodePtr> graph_inputs = graph->inputs();
@@ -253,7 +260,6 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
   // Create device address for anf node in nodes_list
   const auto &ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  const auto enable_offload = ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
   for (const auto &item : nodes_list) {
     MS_EXCEPTION_IF_NULL(item);
     const auto &real_device_context = device::FetchRealDeviceContext(item, device_context);
@@ -280,9 +286,10 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(item));
       auto device_address = real_device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       MS_EXCEPTION_IF_NULL(device_address);
-      MS_LOG(DEBUG) << "Create device address:" << device_address->PrintInfo() << " for item:" << item->DebugString()
+      MS_LOG(WARNING) << "ld_log: Create device address:" << device_address->PrintInfo() << " for item:" << item->DebugString()
                     << " in graph:" << graph->ToString();
       // Set the flag of no user parameter.
+      MS_LOG(WARNING) << "ld_log: Now we are in CreateParameterDeviceAddress pos1.";
       if (item->isa<Parameter>()) {
         auto input_param = item->cast<ParameterPtr>();
         MS_EXCEPTION_IF_NULL(input_param);
@@ -293,9 +300,10 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
                        << " is not used in the graph " << graph->graph_id();
           device_address->UpdateFlag(device::kDeviceAddressFlagNotUsed);
         }
-        if (enable_offload) {
-          SetHeteInfoForParamDeviceAddress(input_param, kernel_tensor);
-        }
+        MS_LOG(WARNING) << "ld_log: Now we are in CreateParameterDeviceAddress pos2.";
+        MS_LOG(WARNING) << "ld_log: input_param'name = " << input_param->name();
+        MS_LOG(WARNING) << "ld_log: kernel_tensor'info = " << kernel_tensor->PrintInfo();
+        SetHeteInfoForParamDeviceAddress(input_param, kernel_tensor);
       }
       device_address->SetNodeIndex(item, index);
       device_address->set_from_persistent_mem(item->isa<Parameter>());

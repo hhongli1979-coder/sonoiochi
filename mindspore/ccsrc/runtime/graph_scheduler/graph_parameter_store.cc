@@ -119,6 +119,14 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
   }
 }
 
+bool GraphParameterStore::GetOffloaded(size_t outer_index, size_t inner_index) {
+  return is_offload_parameter_[outer_index][inner_index];
+}
+
+void GraphParameterStore::SetOffloaded(size_t outer_index, size_t inner_index, bool is_offload) {
+  is_offload_parameter_[outer_index][inner_index] = is_offload;
+}
+
 DeviceTensorPtr GraphParameterStore::FetchMutableAddr(size_t outer_index, size_t inner_index,
                                                       DeviceTensorType value_type) {
   CheckIndexValid(outer_index, inner_index);

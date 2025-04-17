@@ -52,6 +52,7 @@ class BACKEND_EXPORT GraphParameterStore {
     heter_device_tensors_.resize(front_parameter_size);
     is_dynamic_.resize(front_parameter_size);
     is_weights_.resize(front_parameter_size, false);
+    is_offload_parameter_.resize(front_parameter_size);
   }
   bool HasHeter(size_t outer_index, size_t inner_index);
   void ResizePosition(size_t outer_index, size_t tuple_unfold_length) {
@@ -61,6 +62,7 @@ class BACKEND_EXPORT GraphParameterStore {
     parameter_device_tensors_[outer_index].resize(tuple_unfold_length);
     heter_device_tensors_[outer_index].resize(tuple_unfold_length);
     is_dynamic_[outer_index].resize(tuple_unfold_length, false);
+    is_offload_parameter_[outer_index].resize(tuple_unfold_length, false);
     buffer_size_ += tuple_unfold_length;
   }
 
@@ -250,6 +252,9 @@ class BACKEND_EXPORT GraphParameterStore {
   void InsertTensorDataIntoCallback(const TensorDataPtr &tensor_data);
   void InsertDeviceTensorIntoCallback(const DeviceTensorPtr &device_tensor);
 
+  void SetOffloaded(size_t outer_index, size_t inner_index, bool is_offload);
+  bool GetOffloaded(size_t outer_index, size_t inner_index);
+
   void Clear() {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);
     parameter_device_tensors_.clear();
@@ -303,6 +308,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::map<size_t, AnfNode *> index_to_front_node_;
   // Store tensor from args.
   std::vector<std::vector<TensorPtr>> buffers_;
+  std::vector<std::vector<bool>> is_offload_parameter_;
   size_t buffer_size_{0};
   // Protect async copy finished before release.
   std::vector<TensorDataPtr> tensor_data_in_callback_;
