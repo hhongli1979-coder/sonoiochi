@@ -131,7 +131,7 @@ void SetParamFirstUsedKernelActors(
 
 void CollectStreamFirstUsedParamKernelActors(
   mindspore::HashMap<size_t, mindspore::HashMap<size_t, KernelActorPtr>> *param_first_used_actors_on_stream,
-  mindspore::HashSet<KernelActor *> *kernel_actors_insert_event) {
+  mindspore::HashSet<KernelRunner *> *kernel_actors_insert_event) {
   if (!EnableInputOptimize()) {
     return;
   }
@@ -835,7 +835,7 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<DeviceTensor> *const 
   }
 }
 
-bool SuperKernelActor::FetchMsgInputAndConstValueForKernel(KernelActor *kernel_actor,
+bool SuperKernelActor::FetchMsgInputAndConstValueForKernel(KernelRunner *kernel_actor,
                                                            OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(kernel_actor);
   const auto &kernel = kernel_actor->kernel();
@@ -1675,7 +1675,7 @@ void SuperKernelActor::BuildKernelActors() {
       continue;
     }
 
-    KernelActorPtr kernel_actor = std::make_shared<KernelActor>(
+    KernelActorPtr kernel_actor = std::make_shared<KernelRunner>(
       GenerateActorIdByKernel(kernel), kernel, real_device_context, memory_manager_aid_, debug_aid_, recorder_aid_,
       GraphExecutionStrategy::kPipeline, ref_input_indexes, ref_output_indexes);
     MS_EXCEPTION_IF_NULL(kernel_actor);
@@ -1794,10 +1794,10 @@ SuperKernelActor::SuperKernelActor(const std::string &name, const KernelGraphPtr
 
 void SuperKernelActor::GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &output_data_nodes,
                                                  const std::vector<DataArrowPtr> &output_data_arrows,
-                                                 const mindspore::HashMap<AnfNodePtr, KernelActor *> &kernel_to_actor,
+                                                 const mindspore::HashMap<AnfNodePtr, KernelRunner *> &kernel_to_actor,
                                                  const std::map<uint32_t, std::vector<CNodePtr>> &inplace_groups,
                                                  const std::string &actor_name) {
-  mindspore::HashMap<KernelActor *, mindspore::HashMap<size_t, size_t>> kernel_actor_to_increase_new_ref_count;
+  mindspore::HashMap<KernelRunner *, mindspore::HashMap<size_t, size_t>> kernel_actor_to_increase_new_ref_count;
   if (output_data_nodes.size() != output_data_arrows.size()) {
     MS_LOG(EXCEPTION) << "Invalid output data node size:" << output_data_nodes.size()
                       << " and arrow size:" << output_data_arrows.size() << " for actor:" << actor_name;
@@ -2046,7 +2046,7 @@ void SuperKernelActor::SetOutputFreePositionForKernelActor(
 
 void SuperKernelActor::SetFreePositionForKernelActor() {
   mindspore::HashMap<AnfNodePtr, device::DeviceContextKey> kernel_to_context_key;
-  mindspore::HashMap<AnfNodePtr, KernelActor *> kernel_to_actor;
+  mindspore::HashMap<AnfNodePtr, KernelRunner *> kernel_to_actor;
   std::map<uint32_t, std::vector<CNodePtr>> inplace_groups;
 
   // 1. Clear free index in actors.
