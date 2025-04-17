@@ -180,7 +180,7 @@ void AclStreamAssign::AssignStream(
       MS_LOG(INFO) << "Set stream id by no group for node " << node->fullname_with_scope();
       if (common::AnfAlgo::IsCommunicationOp(node) && !common::AnfAlgo::IsLcclCommunicationOp(node)) {
         AddStreamIdForCommunicationOp(node);
-      } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+      } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo) || IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
         AssignStreamForMoveTo(node);
       } else {
         AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
