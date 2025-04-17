@@ -39,7 +39,7 @@ provide development experience with friendly design and efficient execution for
 the data scientists and algorithmic engineers, native support for Ascend AI
 processor, and software hardware co-optimization. At the meantime MindSpore as
 a global AI open source community, aims to further advance the development and
-enrichment of the AI software/hardware application ecosystem.
+enrichment of the AI software/hardware application ecosystem test.
 
 <img src="https://gitee.com/mindspore/mindspore/raw/master/docs/MindSpore-architecture.png" alt="MindSpore Architecture"/>
 
