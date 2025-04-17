@@ -115,12 +115,14 @@ def _compile_aot(file):
         ascend_include = os.path.join(ascend_cann_path, "include")
         include_file = "{} -I{}".format(include_file, ascend_include)
 
+    include_file = include_file.split(" ")
     if func_path not in Custom.compiled_bin:
         Custom.compiled_bin.append(func_path)
 
         if file.endswith("cpp") or file.endswith("cc"):
             cmd = ["g++", "-std=c++17", "--shared", "-fPIC", "-D_GLIBCXX_USE_CXX11_ABI=0"]
-            cmd += [include_file, "-o", func_path, file]
+            cmd += include_file
+            cmd += ["-o", func_path, file]
         elif file.endswith("cu"):
             cmd = ["nvcc"]
             cmd += ["--shared", "-Xcompiler", "-fPIC", "-O3", "-gencode", "arch=compute_70, code=sm_70"]
@@ -147,13 +149,13 @@ def _compile_aot(file):
                 logger.warning("The current version of nvcc, V{}.{}.{},  might have unfixed issues with std string, "
                                "which will lead to errors in aot custom op with attrs."
                                "The version higher than V10.1.168 is recommended".format(v_major, v_mid, v_minor))
-            cmd += [include_file, "-o", func_path, file]
+            cmd += include_file
+            cmd += ["-o", func_path, file]
         else:
             raise ValueError("The source file must be a cc/cpp/cu file, but get: {}".format(file))
 
-        cmd = " ".join(cmd)
         proc = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=True)
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False)
 
         (out, _) = proc.communicate(timeout=30)
 
