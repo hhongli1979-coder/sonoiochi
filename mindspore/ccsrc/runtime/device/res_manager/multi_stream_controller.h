@@ -72,9 +72,11 @@ class RES_EXPORT MultiStreamController {
   bool SyncAllStreams();
   bool SyncNotDefaultStreams();
 
+  bool RecordMultiStream(size_t record_stream_id);
   bool WaitMultiStream(size_t wait_stream_id);
 
  protected:
+  void InitEventPool();
   TaskIdOnStreamManagerPtr task_id_on_stream_manager_;
   std::unordered_map<uint32_t, std::mutex> stream_mutexes_;
   EventPoolPtr event_pool_;

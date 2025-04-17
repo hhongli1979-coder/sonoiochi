@@ -200,12 +200,7 @@ void MultiStreamController::Refresh() {
     stream_size = kDefaultStreamRefreshSize;
   }
   task_id_on_stream_manager_->Resize(stream_size);
-  if (event_pool_ == nullptr) {
-    event_pool_ = std::make_shared<EventPool>([&]() {
-      // Event in pool need to do synchronization between streams, need to enable blocking.
-      return device_res_base_->CreateRuntimeEvent(true, false);
-    });
-  }
+  InitEventPool();
 }
 
 bool MultiStreamController::UpdateTaskIdOnStream(int64_t task_id_on_stream, uint32_t user_stream_id,
@@ -271,10 +266,7 @@ bool MultiStreamController::DispatchRecordWaitEvent(uint32_t user_stream_id, uin
   LockGuard lock(lock_);
   if (event_pool_ == nullptr) {
     MS_LOG(WARNING) << "Event pool is not initialized.";
-    event_pool_ = std::make_shared<EventPool>([&]() {
-      // Event in pool need to do synchronization between streams, need to enable blocking.
-      return device_res_base_->CreateRuntimeEvent(true, false);
-    });
+    InitEventPool();
   }
   auto event = event_pool_->Get();
   // Note : record event on memory stream id and wait event on user stream id to make sure memory is safe.
@@ -309,26 +301,52 @@ bool MultiStreamController::SyncNotDefaultStreams() {
   return ret;
 }
 
+bool MultiStreamController::RecordMultiStream(size_t record_stream_id) {
+  LockGuard lock(lock_);
+  MS_LOG(INFO) << "Record multi stream on record stream id : " << record_stream_id << ".";
+  const auto &stream_ids = device_res_base_->GetStreamIds();
+  if (event_pool_ == nullptr) {
+    MS_LOG(WARNING) << "Event pool is not initialized.";
+    InitEventPool();
+  }
+  device_res_base_->BindDeviceToCurrentThread(true);
+  for (auto stream_id : stream_ids) {
+    if (stream_id != record_stream_id) {
+      auto event = event_pool_->Get();
+      event->RecordEvent(record_stream_id);
+      event->WaitEvent(stream_id);
+    }
+  }
+  return true;
+}
+
 bool MultiStreamController::WaitMultiStream(size_t wait_stream_id) {
   LockGuard lock(lock_);
   MS_LOG(INFO) << "Wait multi stream on wait stream id : " << wait_stream_id << ".";
   const auto &stream_ids = device_res_base_->GetStreamIds();
   if (event_pool_ == nullptr) {
     MS_LOG(WARNING) << "Event pool is not initialized.";
-    event_pool_ = std::make_shared<EventPool>([&]() {
-      // Event in pool need to do synchronization between streams, need to enable blocking.
-      return device_res_base_->CreateRuntimeEvent(true, false);
-    });
+    InitEventPool();
   }
   device_res_base_->BindDeviceToCurrentThread(true);
-  auto event = event_pool_->Get();
   for (auto stream_id : stream_ids) {
     if (stream_id != wait_stream_id) {
+      auto event = event_pool_->Get();
       event->RecordEvent(stream_id);
       event->WaitEvent(wait_stream_id);
     }
   }
   return true;
+}
+
+void MultiStreamController::InitEventPool() {
+  if (event_pool_ == nullptr) {
+    MS_LOG(INFO) << "Initialize event pool.";
+    event_pool_ = std::make_shared<EventPool>([&]() {
+      // Event in pool need to do synchronization between streams, need to enable blocking.
+      return device_res_base_->CreateRuntimeEvent(true, false);
+    });
+  }
 }
 }  // namespace device
 }  // namespace mindspore
