@@ -43,14 +43,25 @@ class SwitchSimplify : public OptimizerCaller {
     PatternNode<AnfNodePtr> true_br;
     PatternNode<AnfNodePtr> false_br;
     auto SwitchSimplLambda = [&node, &cond, &true_br, &false_br]() -> AnfNodePtr {
-      auto value_ptr = GetValueNode(cond.GetNode(node));
+      auto cond_node = cond.GetNode(node);
+      auto value_ptr = GetValueNode(cond_node);
       bool cond_value;
-      if (value_ptr->isa<BoolImm>()) {
+      auto node_abs = cond_node->abstract();
+      if (value_ptr != nullptr && value_ptr->isa<BoolImm>()) {
         cond_value = GetValue<bool>(value_ptr);
+      } else if (node_abs != nullptr && node_abs->isa<abstract::AbstractScalar>()) {
+        auto node_value_ptr = node_abs->BuildValue();
+        if (node_value_ptr != nullptr && node_value_ptr->isa<BoolImm>()) {
+          cond_value = GetValue<bool>(node_value_ptr);
+        } else {
+          MS_LOG_WITH_NODE(EXCEPTION, node)
+            << "The condition of branch must be a bool tensor value or a bool scalar value,"
+            << " not support this condition value.";
+        }
       } else {
         MS_LOG_WITH_NODE(EXCEPTION, node)
           << "The condition of branch must be a bool tensor value or a bool scalar value,"
-          << " not support this condition value: " << value_ptr->ToString();
+          << " not support this condition value.";
       }
 
       MS_LOG(DEBUG) << "condition value: " << value_ptr->ToString() << ", cond: " << cond_value
@@ -69,7 +80,22 @@ class SwitchSimplify : public OptimizerCaller {
       return branch_node;
     };
 
-    auto IsDeterminateCondition = [](const AnfNodePtr &node) -> bool { return IsValueNode<BoolImm>(node); };
+    auto IsDeterminateCondition = [](const AnfNodePtr &node) -> bool {
+      if (IsValueNode<BoolImm>(node)) {
+        return true;
+      }
+      if (node == nullptr) {
+        return false;
+      }
+      auto node_abs = node->abstract();
+      if (node_abs != nullptr && node_abs->isa<abstract::AbstractScalar>()) {
+        auto node_value_ptr = node_abs->BuildValue();
+        if (node_value_ptr != nullptr && node_value_ptr->isa<BoolImm>()) {
+          return true;
+        }
+      }
+      return false;
+    };
     MATCH_REPLACE_LAMBDA_IF(node, PPrimitive(prim::kPrimSwitch, cond, true_br, false_br), SwitchSimplLambda,
                             cond.CheckFunc(IsDeterminateCondition, node));
 

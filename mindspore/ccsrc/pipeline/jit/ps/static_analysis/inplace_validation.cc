@@ -335,7 +335,10 @@ bool InplaceValidationAfterExpand(const FuncGraphPtr &root) {
       auto func = node->func_graph();
       if (func != nullptr && ExistInplaceOps(func)) {
         MS_LOG(DEBUG) << "Check the inplace validation of func_graph in grad: " << func->ToString();
-        CheckInplaceValidationInGrad(func);
+        static const bool enable_view_op = (common::GetEnv("MS_DEV_JIT_ENABLE_VIEW_OP") == "1");
+        if (!enable_view_op) {
+          CheckInplaceValidationInGrad(func);
+        }
       }
     }
   }
