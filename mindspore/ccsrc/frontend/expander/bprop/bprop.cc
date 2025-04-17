@@ -462,7 +462,11 @@ void BpropExpander::PostProcess(const CNodePtr &cnode) const {
       << " vs " << (input_nodes_.size() - num_out_and_dout);
   }
   for (size_t i = 0; i < output_nodes_.size(); i++) {
-    (void)outputs_->emplace_back(output_nodes_[i]->get()->cast<CNodePtr>());
+    const auto &output = output_nodes_[i]->get()->cast<CNodePtr>();
+    if (cnode->debug_info() != nullptr) {
+      output->set_debug_info(cnode->debug_info());
+    }
+    (void)outputs_->emplace_back(output);
   }
 }
 

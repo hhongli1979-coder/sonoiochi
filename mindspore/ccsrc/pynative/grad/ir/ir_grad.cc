@@ -256,7 +256,7 @@ IrGrad::IrGrad(const std::vector<ValuePtr> &input_param_values, const AbstractBa
 
 bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
-
+  MS_LOG(DEBUG) << "KPynativeOp start: " << grad_param->DebugString();
   auto &prim = grad_param->op_grad_info->op_prim;
   if (!PyNativeAlgo::AutoGradUtil::IsPrimNeedGrad(prim) ||
       (grad_by_value_ && !PyNativeAlgo::AutoGradUtil::NeedGrad(grad_param->op_grad_info->input_value))) {
@@ -275,7 +275,6 @@ bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
     cloned_value = ShallowCopyTensorValue(grad_param->op_grad_info->out_value);
     PyNativeAlgo::Common::ClearDeviceAddress(cloned_value);
   }
-
   PyNativeAlgo::AutoGradUtil::CheckAndSetAbstract(grad_param->op_grad_info);
   // construct zeroslike placeholder, if need use in bprop, we replace it in backprogate.
   AnfNodePtr dout =
@@ -318,12 +317,13 @@ bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
   PyNativeAlgo::AutoGradUtil::SetGradMetaData(grad_param->op_grad_info->out_value, variable_adjoint);
   ir_bprop_->UpdateNextEdges(variable_adjoint, outputs, grad_param->op_grad_info->input_value,
                              grad_param->op_grad_info->input_abs, prim->name());
+  MS_LOG(DEBUG) << "KPynativeOp end";
   return true;
 }
 
 bool IrGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
-  MS_LOG(DEBUG) << "Do KPynativeWithFProp";
+  MS_LOG(DEBUG) << "Do KPynativeWithFProp start: " << grad_param->DebugString();
   AnfNodePtrList args_node_list;
   CNodePtr bprop_cnode = nullptr;
   AnfNodePtr k_node = nullptr;
@@ -366,6 +366,7 @@ bool IrGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   (void)ad_param()->anfnode_to_variable_adjoint_.insert(std::make_pair(grad_param->cnode, variable_adjoint));
   PyNativeAlgo::AutoGradUtil::SetGradMetaData(grad_param->op_grad_info->out_value, variable_adjoint);
   SetKNodeInfo(grad_param->op_grad_info->out_value, k_node, grad_param->op_grad_info->out_abs);
+  MS_LOG(DEBUG) << "KPynativeWithFProp end";
   return true;
 }
 
