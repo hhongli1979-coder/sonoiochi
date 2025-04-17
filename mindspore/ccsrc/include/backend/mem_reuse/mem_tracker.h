@@ -158,9 +158,6 @@ class BACKEND_EXPORT MemTracker {
   virtual void EmptyCache() = 0;
   virtual void AddMemInfo(const std::string &task_name, MemType type, size_t size, DeviceAddress *device_address,
                           const std::string &file_name, size_t line_num) = 0;
-  virtual void AddMemInfoForKernelTensor(const std::string &task_name, MemType type, size_t size,
-                                         KernelTensor *kernel_tensor, const std::string &file_name,
-                                         size_t line_num) = 0;
   virtual void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr,
                                      MemType mem_type, const std::string &file_name, size_t line_num) = 0;
   virtual void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name,
@@ -169,8 +166,6 @@ class BACKEND_EXPORT MemTracker {
   virtual void UseMemBlock(const std::string &task_name, DeviceMemPtr device_addr, const std::string &file_name,
                            size_t line_num) = 0;
   virtual void BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr, const std::string &file_name,
-                             size_t line_num) = 0;
-  virtual void BindDevicePtr(KernelTensor *kernel_tensor, DeviceMemPtr device_ptr, const std::string &file_name,
                              size_t line_num) = 0;
   virtual void MarkTensorAsInput(const std::string &task_name, const std::string &device_name, DeviceMemPtr device_ptr,
                                  TypeId dtype, const ShapeVector &shape, TensorStorageInfoPtr tensor_info,
@@ -210,8 +205,6 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   void EmptyCache() override;
   void AddMemInfo(const std::string &task_name, MemType type, size_t size, DeviceAddress *device_address,
                   const std::string &file_name, size_t line_num) override;
-  void AddMemInfoForKernelTensor(const std::string &task_name, MemType type, size_t size, KernelTensor *kernel_tensor,
-                                 const std::string &file_name, size_t line_num) override;
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override;
   void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name, size_t actual_peak_memory,
@@ -220,8 +213,6 @@ class BACKEND_EXPORT MemoryTrackerEnabled : public MemTracker {
   void UseMemBlock(const std::string &task_name, DeviceMemPtr device_addr, const std::string &file_name,
                    size_t line_num) override;
   void BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr, const std::string &file_name,
-                     size_t line_num) override;
-  void BindDevicePtr(KernelTensor *kernel_tensor, DeviceMemPtr device_ptr, const std::string &file_name,
                      size_t line_num) override;
   void Dump(size_t rank_id) override;
   void UpdateProfilingPos() override;
@@ -293,8 +284,6 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
   void EmptyCache() override {}
   void AddMemInfo(const std::string &task_name, MemType type, size_t size, DeviceAddress *device_address,
                   const std::string &file_name, const size_t line_num) override;
-  void AddMemInfoForKernelTensor(const std::string &task_name, MemType type, size_t size, KernelTensor *kernel_tensor,
-                                 const std::string &file_name, size_t line_num) override;
   void AddCompileTimeMemInfo(const std::string &task_name, size_t size, DeviceMemPtr device_ptr, MemType mem_type,
                              const std::string &file_name, size_t line_num) override {}
   void AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name, size_t actual_peak_memory,
@@ -303,8 +292,6 @@ class BACKEND_EXPORT MemoryTrackerDisabled : public MemTracker {
   void UseMemBlock(const std::string &task_name, DeviceMemPtr device_addr, const std::string &file_name,
                    size_t line_num) override {}
   void BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr, const std::string &file_name,
-                     size_t line_num) override {}
-  void BindDevicePtr(KernelTensor *kernel_tensor, DeviceMemPtr device_ptr, const std::string &file_name,
                      size_t line_num) override {}
   void MarkTensorAsInput(const std::string &task_name, const std::string &device_name, DeviceMemPtr device_ptr,
                          TypeId dtype, const ShapeVector &shape, TensorStorageInfoPtr tensor_info,

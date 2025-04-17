@@ -455,9 +455,8 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
                         << ", kernel graph: " << graph_->ToString() << ", node: " << info.node_full_name
                         << ", device address class ptr: " << output_address << ", device address size: " << info.size;
       }
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfoForKernelTensor, GetAID().Name(),
-                                                     memory::mem_pool::MemType::kGraphOutput, device_tensor->GetSize(),
-                                                     kernel_tensor.get());
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+        AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kGraphOutput, device_tensor->GetSize(), device_tensor);
     }
     SendMemoryAllocReq(context);
   } else {
@@ -1363,7 +1362,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
   copy_device_tensor->set_user_data(node_device_tensor->user_data());
   copy_device_tensor->set_need_sync_user_data(node_device_tensor->need_sync_user_data());
   if ((copy_device_tensor->GetPtr() == nullptr) &&
-      (!device_context->device_res_manager_->AllocateMemory(copy_kernel_tensor.get()))) {
+      (!device_context->device_res_manager_->AllocateMemory(copy_device_tensor.get()))) {
     MS_LOG(ERROR) << "Device(id:" << std::to_string(device_context->device_context_key().device_id_)
                   << ") memory isn't enough and alloc failed, kernel name: " << GetAID()
                   << ", alloc size: " + std::to_string(copy_device_tensor->GetSize()) << "B.";

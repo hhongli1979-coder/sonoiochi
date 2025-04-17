@@ -173,10 +173,6 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t
   return gpu_res_manager_->AllocateMemory(address, stream_id);
 }
 
-bool GPUDeviceResManager::AllocateMemory(KernelTensor *const &kernel_tensor, uint32_t stream_id) const {
-  return gpu_res_manager_->AllocateMemory(kernel_tensor, stream_id);
-}
-
 std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list,
                                                                   uint32_t stream_id) const {
   return gpu_res_manager_->AllocateContinuousMemory(size_list, stream_id);

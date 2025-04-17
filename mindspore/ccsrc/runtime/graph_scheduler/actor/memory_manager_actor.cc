@@ -44,14 +44,13 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
       continue;
     }
 
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfoForKernelTensor, from_aid.Name(),
-                                                   memory::mem_pool::MemType::kKernel, device_tensor->GetSize(),
-                                                   kernel_tensor.get());
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), memory::mem_pool::MemType::kKernel,
+                                                   device_tensor->GetSize(), device_tensor);
 
     try {
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
-        success = device_context->device_res_manager_->AllocateMemory(kernel_tensor.get(), kDefaultStreamIndex);
+        success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
       } else {
         device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "", false);
 
@@ -97,11 +96,11 @@ bool MemoryManagerActor::AllocateContinuousMemory(KernelTensor *kernel_tensor, c
       device_address->set_ptr(device_addresses[i]);
       device_address->set_from_mem_pool(true);
       device_address->IncreaseNewRefCount(from_aid.Name() + " alloc continue memory");
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfoForKernelTensor, from_aid.Name(),
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(),
                                                      memory::mem_pool::MemType::kContinuousMemory,
-                                                     device_address->GetSize(), kernel_tensor);
+                                                     device_address->GetSize(), device_tensor);
       if (device::tracker::MemTrackerManager::GetInstance().IsEnabled()) {
-        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, kernel_tensor, device_addresses[i]);
+        device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, device_tensor, device_addresses[i]);
       }
     }
     return true;
@@ -179,10 +178,10 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
         (void)new_dev_addr->SyncDeviceToDevice(old_dev_addr.get());
         device_context->device_res_manager_->FreeMemory(old_dev_addr.get());
       }
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfoForKernelTensor, from_aid.Name(),
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(),
                                                      memory::mem_pool::MemType::kContinuousMemory,
-                                                     old_dev_addr->GetSize(), old_dev_kernel_tensor.get());
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, old_dev_kernel_tensor.get(), dev_ptr_list[index]);
+                                                     old_dev_addr->GetSize(), old_dev_addr.get());
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, old_dev_addr.get(), dev_ptr_list[index]);
       old_dev_addr->set_ptr(dev_ptr_list[index]);
       old_dev_addr->SetSize(size_list[index]);
       old_dev_addr->set_from_mem_pool(true);
@@ -224,10 +223,9 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<KernelTensorPtr> 
     try {
       // Allocate memory through the device context.
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "BatchMemory", "", false);
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfoForKernelTensor, from_aid.Name(),
-                                                     memory::mem_pool::MemType::kBatchMemory, device_tensor->GetSize(),
-                                                     kernel_tensor.get());
-      if (!device_context->device_res_manager_->AllocateMemory(kernel_tensor.get(), kDefaultStreamIndex)) {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+        AddMemInfo, from_aid.Name(), memory::mem_pool::MemType::kBatchMemory, device_tensor->GetSize(), device_tensor);
+      if (!device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex)) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
         return;
       }
