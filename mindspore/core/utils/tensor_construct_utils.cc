@@ -23,11 +23,9 @@ tensor::TensorPtr TensorConstructUtils::CreateZerosTensor(const TypePtr &type, c
   MS_EXCEPTION_IF_NULL(type);
   auto type_id = ExtractTypeId(type);
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type_id, shape);
-  size_t mem_size = LongToSize(tensor->ElementsNum());
-  auto tensor_data = tensor->data_c();
-  char *data = reinterpret_cast<char *>(tensor_data);
-  MS_EXCEPTION_IF_NULL(data);
-  if (memset_s(data, mem_size, 0, mem_size) != EOK) {
+  size_t mem_size = LongToSize(tensor->ElementsNum()) * GetTypeByte(type);
+  uint8_t *data = reinterpret_cast<uint8_t *>(tensor->data_c());
+  if (common::huge_memset(data, mem_size, 0x0, mem_size) != EOK) {
     MS_LOG(ERROR) << "Cannot create zeros tensor.";
     return nullptr;
   }
