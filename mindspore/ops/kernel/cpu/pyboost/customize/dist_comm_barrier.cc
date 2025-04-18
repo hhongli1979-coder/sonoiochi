@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 #if defined(__linux__) && defined(WITH_BACKEND)
-using device::CollectiveOpReduceType::Reduce_Sum;
+using device::CollectiveOpReduceType;
 using device::cpu::kMCCLGlobalGroupName;
 using device::cpu::MsCollectiveCommLib;
 #endif
@@ -34,23 +34,24 @@ namespace pyboost {
 void DistCommBarrierCPUCustomize(const std::shared_ptr<OpRunner> &op, const StringImmPtr &group) {
 #if defined(__linux__) && defined(WITH_BACKEND)
   MS_LOG(DEBUG) << "Call start";
-  BaseTensorPtr input_tensor = std::make_shared<tensor::Tensor>(0.0);
+  const auto &group_str = GetValue<std::string>(group);
+  auto ranks = MsCollectiveCommLib::GetInstance().GetGroupRanks(group_str);
+  BaseTensorPtr input_tensor = std::make_shared<tensor::Tensor>(ShapeVector(ranks));
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
   op->set_outputs({input_tensor});
 
-  auto run_func = [op, input_tensor, group]() {
+  auto run_func = [op, input_tensor, group_str]() {
     PyBoostUtils::MallocOpOutputs(op->device_context(), {input_tensor});
     const auto &input_address_info =
       PyBoostUtils::GetAddressInfo(op->device_context(), op->stream_id(), op->input_abs(), input_tensor);
 
     auto in_addr = input_address_info.first;
-    const auto &group_str = GetValue<std::string>(group);
     size_t type_len = GetDataTypeSize(in_addr[0]->dtype_id());
-    bool ret =
-      MsCollectiveCommLib::GetInstance().Broadcast(in_addr[0]->device_ptr(), in_addr[0]->device_ptr(),
-                                                   in_addr[0]->size() / type_len, in_addr[0]->dtype_id(), 0, group_str);
+    bool ret = MsCollectiveCommLib::GetInstance().AllReduce(in_addr[0]->device_ptr(), in_addr[0]->device_ptr(),
+                                                            in_addr[0]->size() / type_len, in_addr[0]->dtype_id(),
+                                                            CollectiveOpReduceType::Reduce_Sum, group_str);
     if (!ret) {
-      MS_LOG(EXCEPTION) << "Broadcast failed.";
+      MS_LOG(EXCEPTION) << "AllReduce failed.";
     }
   };
 
