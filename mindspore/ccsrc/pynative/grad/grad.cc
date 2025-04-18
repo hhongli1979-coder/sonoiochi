@@ -826,6 +826,10 @@ void GradExecutor::MakeNewTopCell(const InputArgsInfoPtr &input_args_info) {
       (new_top_cell_is_pipeline_high_order || top_cell_->grad_is_running())) {
     PushTopCellStack(top_cell_);
   }
+  if (top_cell_ != nullptr && top_cell_->grad_is_running()) {
+    MS_LOG(DEBUG) << "Push inner top cell";
+    PushTopCellStack(top_cell_);
+  }
 
   const auto &obj_id_with_grad_order = GetAlreadyRunCellId(input_args_info->obj_id);
   MS_LOG(DEBUG) << "Get obj id with grad order " << obj_id_with_grad_order;
@@ -1007,6 +1011,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   forward()->ClearNodeAbsMap();
   top_cell_->set_has_construct_graph(true);
   auto cur_top_cell = top_cell_;
+  TopCellInfoPtr  normal_cell = nullptr;
   if (input_args_info->is_inner_grad_topest_cell) {
     MS_LOG(DEBUG) << "cur innner top cell: " << input_args_info->cell_id;
     top_cell_->ResetMetaGradInfo();
@@ -1016,8 +1021,20 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   } else if (cur_top_cell->is_pipeline_top_cell() && !cur_top_cell->is_high_order_top_cell() &&
              !pipeline_top_cell_map_[input_args_info->already_run_cell_id].front()->inner_has_high_order()) {
     (void)PopTopCellStack();
+  } else {
+    MS_LOG(DEBUG) << "Normal pop";
+    normal_cell = top_cell_stack_.top();
+    (void)PopTopCellStack();
   }
-
+  if (!top_cell_stack_.empty() && top_cell_stack_.top()->grad_is_running()) {
+    top_cell_->ResetMetaGradInfo();
+    top_cell_ = top_cell_stack_.top();
+    top_cell_->ResumeMetaGradInfo();
+    (void)PopTopCellStack();
+  }
+  if (normal_cell != nullptr) {
+    PushTopCellStack(normal_cell);
+  }
   MS_LOG(DEBUG) << "Cur top last cell " << input_args_info->cell_id;
 }
 

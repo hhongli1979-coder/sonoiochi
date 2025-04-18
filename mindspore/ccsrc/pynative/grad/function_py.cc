@@ -42,6 +42,9 @@ ValuePtr ConvertOutputTensorList(const py::object &obj) {
       res.emplace_back(tensor);
     }
   }
+  if (res.size() == 1) {
+    return res[0];
+  }
   return std::make_shared<ValueTuple>(res);
 }
 }  // namespace
