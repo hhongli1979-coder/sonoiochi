@@ -645,7 +645,7 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_ENABLE_INFER_OPT, false);
   set_param<bool>(MS_CTX_GRAD_FOR_SCALAR, false);
   set_param<bool>(MS_CTX_ENABLE_MINDRT, false);
-  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
+  set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, true);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
   set_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD, false);
   set_param<bool>(MS_CTX_ENABLE_HYBRID_MODE, false);
