@@ -35,6 +35,7 @@ from typing import (
 )
 
 import mindspore as ms
+import mindspore.ops as ops
 from mindspore._checkparam import args_type_check, check_hook_fn
 from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
 from mindspore import log as logger
@@ -2650,7 +2651,6 @@ class Cell(Cell_):
         Register forward pre hook function for Cell object.
 
         Note:
-            - The `register_forward_pre_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
             - 'hook_fn' must be defined as the following code.
               `cell` is the object of registered Cell. `inputs` is the forward
               input objects passed to the Cell. The 'hook_fn' can modify the forward input objects by returning new
@@ -2702,13 +2702,12 @@ class Cell(Cell_):
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]), Tensor(shape=[1], dtype=Float32,
             value= [ 2.00000000e+00]))
         """
-        if context._get_mode() == context.GRAPH_MODE:
-            return HookHandle()
         check_hook_fn(hook_fn)
         handle = HookHandle(self._forward_pre_hook)
         self._forward_pre_hook[handle.handle_id] = hook_fn
         return handle
 
+    @jit_forbidden_register
     def _run_forward_pre_hook(self, inputs):
         """
         Running forward pre hook function registered on Cell object.
@@ -2745,7 +2744,6 @@ class Cell(Cell_):
         Set the Cell forward hook function.
 
         Note:
-            - The `register_forward_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
             - 'hook_fn' must be defined as the following code.
               `cell` is the object of registered Cell. `inputs` is the forward
               input objects passed to the Cell. `output` is the forward output object of the Cell. The 'hook_fn' can
@@ -2801,13 +2799,12 @@ class Cell(Cell_):
         """
         if self.has_bprop:
             return HookHandle()
-        if context._get_mode() == context.GRAPH_MODE:
-            return HookHandle()
         check_hook_fn(hook_fn)
         handle = HookHandle(self._forward_hook)
         self._forward_hook[handle.handle_id] = hook_fn
         return handle
 
+    @jit_forbidden_register
     def _run_forward_hook(self, inputs, output):
         """
         Running forward hook function registered on Cell object.
@@ -2842,7 +2839,6 @@ class Cell(Cell_):
         Register the backward pre hook function.
 
         Note:
-            - The `register_backward_pre_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
             - The 'hook_fn' must be defined as the following code.
               `cell` is the Cell object. `grad_output` is the gradient passed to the Cell.
             - The 'hook_fn' should have the following signature:
@@ -2891,8 +2887,6 @@ class Cell(Cell_):
             >>> print(output)
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)
         """
-        if context._get_mode() == context.GRAPH_MODE:
-            return HookHandle()
         check_hook_fn(hook_fn)
         handle = HookHandle(self._backward_pre_hook)
         self._backward_pre_hook[handle.handle_id] = hook_fn
@@ -2903,6 +2897,7 @@ class Cell(Cell_):
             self._cell_backward_pre_hook.register_backward_pre_hook()
         return handle
 
+    @jit_forbidden_register
     def _run_backward_pre_hook(self, outputs):
         """
         Running backward pre hook function registered on Cell object.
@@ -3455,7 +3450,6 @@ class Cell(Cell_):
         Register the backward hook function.
 
         Note:
-            - The `register_backward_hook(hook_fn)` does not work in graph mode or functions decorated with 'jit'.
             - The 'hook_fn' must be defined as the following code.
               `cell` is the registered Cell object. `grad_input` is the gradient computed and passed to
               the next Cell or primitive, which can be return a new gradient or None. `grad_output` is the gradient
@@ -3507,8 +3501,6 @@ class Cell(Cell_):
             >>> print(output)
             (Tensor(shape=[1], dtype=Float32, value= [ 2.00000000e+00]),)
         """
-        if context._get_mode() == context.GRAPH_MODE:
-            return HookHandle()
         check_hook_fn(hook_fn)
         handle = HookHandle(self._backward_hook)
         self._backward_hook[handle.handle_id] = hook_fn
@@ -3519,6 +3511,7 @@ class Cell(Cell_):
             self._cell_backward_hook.register_backward_hook()
         return handle
 
+    @jit_forbidden_register
     def _backward_hook_construct(self, *inputs, **kwargs):
         """
         Backward hook construct method to replace original construct method.
@@ -3879,6 +3872,49 @@ class Cell(Cell_):
                 cell._parameters_forward_hook = forward_hook
                 cell._parameters_backward_hook = backward_hook
 
+    def _jit_backward_pre_hook(self, grad_output):
+        new_grad_output = grad_output
+        for fn in self._backward_pre_hook.values():
+            ret = fn(self, new_grad_output)
+            if ret is not None:
+                if not isinstance(ret, tuple):
+                    new_grad_output = (ret,)
+                else:
+                    new_grad_output = ret
+            else:
+                new_grad_output = ops.Depend()(new_grad_output, ret)
+
+        if isinstance(grad_output, tuple):
+            if not isinstance(new_grad_output, tuple):
+                new_grad_output = (new_grad_output,)
+            if len(new_grad_output) != len(grad_output):
+                raise TypeError(
+                    "The backward pre hook return value size is {} not equal to input size {}".format(
+                        len(new_grad_output), len(grad_output)))
+
+        return new_grad_output
+
+    def _jit_backward_hook(self, grad_input, grad_output):
+        backward_hook_input = grad_input
+        for fn in self._backward_hook.values():
+            ret = fn(self, backward_hook_input, grad_output)
+            if ret is not None:
+                if not isinstance(ret, tuple):
+                    backward_hook_input = (ret,)
+                else:
+                    backward_hook_input = ret
+            else:
+                backward_hook_input = ops.Depend()(backward_hook_input, ret)
+
+        if isinstance(grad_input, tuple):
+            if not isinstance(backward_hook_input, tuple):
+                backward_hook_input = (backward_hook_input,)
+            if len(backward_hook_input) != len(grad_input):
+                raise TypeError(
+                    "The backward hook return value size is {} not equal to input size {}".format(
+                        len(backward_hook_input), len(grad_input)))
+
+        return backward_hook_input
 
 class GraphCell(Cell):
     """
