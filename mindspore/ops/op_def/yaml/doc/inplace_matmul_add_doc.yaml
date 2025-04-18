@@ -11,7 +11,7 @@ inplace_matmul_add:
             x (Tensor): Matrix A in matrix multiplication, with shape :math:`(k, m)` or :math:`(batch, k, m)`,
                 whose type should be float16 or bfloat16.
             weight (Tensor): Matrix B in matrix multiplication, with shape :math:`(k, n)` or :math:`(batch, k, n)`,
-                whose type should be float16 or bfloat16.
+                whose type should be float16 or bfloat16. And the dtype of `weight` should be the same as `x` .
             C (Tensor): A Tensor acting as both input and output, with type of float32.
                 It's shape should be :math:`(m, n)` or :math:`(batch, m, n)`.
 
