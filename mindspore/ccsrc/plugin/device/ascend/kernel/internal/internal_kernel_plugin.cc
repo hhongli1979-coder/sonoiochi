@@ -44,6 +44,7 @@ constexpr auto kPhaseNameIncrement = "increment";
 constexpr auto kQuantLinearSparseName = "QuantLinearSparse";
 constexpr auto kQuantBatchMatmulName = "QuantBatchMatmul";
 constexpr auto kGroupedMatmulName = "GroupedMatmul";
+constexpr auto kMlaPreprocessName = "MlaPreprocess";
 constexpr auto CONST_2 = 2;
 constexpr auto Align16 = 16;
 constexpr auto kQuantLinearSparseBiasIdx = 5;  // primitive input weight deq_scale compress_idx bias
@@ -67,7 +68,9 @@ static std::unordered_map<std::string, std::vector<std::vector<std::vector<size_
   {kPagedAttentionOpName, {{{0, 1, 2, 7}, {0}}, {{0, 1, 2, 7}, {0}}}},
   {kFlashAttentionScoreOpName, {{{0, 1, 2, 6}, {3}}, {{0, 1, 2, 6}, {3}}}},
   {kReshapeAndCacheOpName, {{{2, 3}, {}}, {{2, 3}, {}}}},
-  {kGroupedMatmulName, {{{1}, {}}, {{1}, {}}}}};
+  {kGroupedMatmulName, {{{1}, {}}, {{1}, {}}}},
+  //{kMlaPreprocessName, {{{5, 18}, {}}, {{5, 18}, {}}}},
+};
 
 // unordered_map mean:
 // key is input_idx, value is special_format value
@@ -316,6 +319,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   auto format_idx_iter = kNzFormatOpsList.find(op_name);
   if (format_idx_iter != kNzFormatOpsList.end()) {
     auto input_nz_format_idx = format_idx_iter->second[phase_idx][0];
+    MS_LOG(ERROR) << "GetValidKernelBuildInfoWithInternalFormat input_nz_format_idx is " << input_nz_format_idx << ", Op is" << op_name;
     auto output_nz_format_idx = format_idx_iter->second[phase_idx][1];
     if (CheckMatMulWeightIsUnAlign(node) || support_nz_format_only) {
       input_nz_format_idx.push_back(0);
@@ -324,6 +328,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
 
     for (const auto &input_idx : input_nz_format_idx) {
       input_formats->at(input_idx) = kOpFormat_FRAC_NZ;
+      MS_LOG(ERROR) << "GetValidKernelBuildInfoWithInternalFormat input_formats->at(input_idx) is " << input_formats->at(input_idx) << ", Op is" << op_name;
     }
     for (const auto &output_idx : output_nz_format_idx) {
       output_formats->at(output_idx) = kOpFormat_FRAC_NZ;
