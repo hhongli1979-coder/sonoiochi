@@ -25,6 +25,7 @@
 #include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
@@ -37,6 +38,7 @@ AnfNodePtr ArithmeticSimplify::operator()(const OptimizerPtr &, const AnfNodePtr
   PatternNode x;
   PatternNode y;
   PatternNode z;
+  PatternNode w;
   PConstant one_(node, false, 1);
   PConstant one_scalar_(node, false, 1, true);
   PConstant zero_(node, false, 0);
@@ -122,9 +124,17 @@ AnfNodePtr ArithmeticSimplify::operator()(const OptimizerPtr &, const AnfNodePtr
   MATCH_REPLACE_IF(node, PPrimitive(prim::kPrimPow, x, one_scalar_), x,
                    one_scalar_.CheckFunc(IsValueNode<Scalar>, node));
 
-  // AssignAdd(x, ZerosLike(y), u_monad) -> x
+  // AssignAdd(x, ZerosLike(y), z) -> x
   MATCH_REPLACE(node, PPrimitive(prim::kPrimAssignAdd, x, PPrimitive(prim::kPrimZerosLike, y), z), x);
-
+  // AssignAdd(x, Cast(ZerosLike(y), w), z) -> x
+  MATCH_REPLACE(
+    node, PPrimitive(prim::kPrimAssignAdd, x, PPrimitive(prim::kPrimCast, PPrimitive(prim::kPrimZerosLike, y), w), z),
+    x);
+  // AssignAdd(x, ZerosLike(y)) -> x
+  MATCH_REPLACE(node, PPrimitive(prim::kPrimAssignAdd, x, PPrimitive(prim::kPrimZerosLike, y)), x);
+  // AssignAdd(x, Cast(ZerosLike(y), w) -> x
+  MATCH_REPLACE(
+    node, PPrimitive(prim::kPrimAssignAdd, x, PPrimitive(prim::kPrimCast, PPrimitive(prim::kPrimZerosLike, y), w)), x);
   return nullptr;
 }
 
