@@ -88,6 +88,7 @@ class BACKEND_EXPORT MsCollectiveCommLib : public CollectiveCommunicationLib {
                   CommunicationGroupInfo *group_info);
   bool CheckIfVal(const std::string &group_name, CommunicationGroupInfo *group_info);
   void ClearUniqueID(const std::string &group_name) const override;
+  uint32_t GetGroupRanks(const std::string &group_name);
 
  private:
   MsCollectiveCommLib();

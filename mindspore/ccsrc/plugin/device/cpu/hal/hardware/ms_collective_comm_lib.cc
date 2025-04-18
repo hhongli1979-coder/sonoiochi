@@ -531,6 +531,17 @@ bool MsCollectiveCommLib::Scatter(const void *send_buff, void *recv_buff, size_t
   }
 }
 
+uint32_t MsCollectiveCommLib::GetGroupRanks(const std::string &group_name) {
+  if (groups_.count(group_name) == 0) {
+    MS_LOG(ERROR) << "The group " << group_name << " does not exist.";
+    return false;
+  }
+
+  auto group = groups_[group_name];
+  CHECK_IF_NULL(group);
+  return group->group_size();
+}
+
 bool MsCollectiveCommLib::CheckIfVal(const std::string &group_name, CommunicationGroupInfo *group_info) {
   CHECK_IF_NULL(node_);
   CHECK_IF_NULL(group_info);
