@@ -14,6 +14,7 @@
 # ============================================================================
 import numpy as np
 import hashlib
+import time
 import mindspore as ms
 from mindspore import context
 from mindspore.ops import ReduceOp
@@ -414,6 +415,47 @@ def test_cpu_barrier():
         assert group == name
         output_handle = barrier(group=group)
         assert output_handle is None
+
+
+def test_cpu_barrier1():
+    """
+    Feature: test distributed op
+    Description: test comm op in python native
+    Expectation: success
+    """
+    a = ms.Tensor(np.random.randn(2, 3).astype(np.float32))
+    b = ms.Tensor(np.random.randn(2, 3).astype(np.float32))
+    ranks_list1 = [0, 1, 2, 3]
+    ranks_list2 = [4, 5, 6, 7]
+    if rank in ranks_list1:
+        mccl_group = new_group(ranks_list1, backend="mccl")
+        res = barrier(group=mccl_group, async_op=False)
+        assert res is None
+        start = time.time()
+        if rank in (0, 1):
+            time.sleep(2)
+        c = a + b
+        print(c)
+        res = barrier(group=mccl_group, async_op=False)
+        assert res is None
+        end = time.time()
+        t = end - start
+        assert 2 < t < 3
+    else:
+        mccl_group = new_group(ranks_list2, backend="mccl")
+        res = barrier(group=mccl_group, async_op=False)
+        assert res is None
+        start = time.time()
+        if rank in (5, 6):
+            time.sleep(4)
+        c = a + b
+        print(c)
+        res = barrier(group=mccl_group, async_op=False)
+        assert res is None
+        end = time.time()
+        t = end - start
+        assert 4 < t < 5
+
 
 def test_cpu_send():
     """
