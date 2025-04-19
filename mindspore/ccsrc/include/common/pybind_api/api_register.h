@@ -45,6 +45,7 @@ void RegRandomSeededGenerator(py::module *m);
 void RegStress(py::module *m);
 void RegSendRecv(py::module *m);
 void RegResetParams(py::module *m);
+void RegSyncParams(py::module *m);
 void RegCleanTdtChannel(py::module *m);
 void RegTFT(py::module *m);
 FRONTEND_EXPORT void RegTensorDoc(py::module *m);

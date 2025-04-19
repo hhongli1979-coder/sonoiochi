@@ -49,6 +49,22 @@ int ResetParams(const std::vector<py::object> &params) {
                        [](const py::object &p) { return tensor::ConvertToTensor(p); });
   return device_ctx->device_res_manager_->ResetParams(params_);
 }
+
+int SyncParams(const std::vector<py::object> &host_params, const std::vector<py::object> &device_params,
+               bool host_to_device) {
+  const auto &device_name = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetDeviceContext(device_name);
+  MS_EXCEPTION_IF_NULL(device_ctx);
+  MS_EXCEPTION_IF_NULL(device_ctx->device_res_manager_);
+  device::DeviceContextManager::GetInstance().SyncAllStreams();
+  tensor::TensorPtrList host_tensors;
+  tensor::TensorPtrList device_tensors;
+  (void)std::transform(host_params.begin(), host_params.end(), std::back_inserter(host_tensors),
+                       [](const py::object &p) { return tensor::ConvertToTensor(p); });
+  (void)std::transform(device_params.begin(), device_params.end(), std::back_inserter(device_tensors),
+                       [](const py::object &p) { return tensor::ConvertToTensor(p); });
+  return device_ctx->device_res_manager_->SyncParams(host_tensors, device_tensors, host_to_device);
+}
 }  // namespace
 
 void RegSendRecv(py::module *m) {
@@ -58,5 +74,10 @@ void RegSendRecv(py::module *m) {
 
 void RegResetParams(py::module *m) {
   (void)m->def("reset_params", &mindspore::ResetParams, "Reset parameter's value to zero", py::arg("params"));
+}
+
+void RegSyncParams(py::module *m) {
+  (void)m->def("sync_params", &mindspore::SyncParams, "Synchronize parameters between host and device",
+               py::arg("host_params"), py::arg("device_params"), py::arg("host_to_device"));
 }
 }  // namespace mindspore

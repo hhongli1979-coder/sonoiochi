@@ -126,6 +126,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
                                                         size_t end) override;
   TensorPtr GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start, size_t end) override;
   int ResetParams(const std::vector<tensor::TensorPtr> &params) const;
+  int SyncParams(const std::vector<tensor::TensorPtr> &host_params, const std::vector<tensor::TensorPtr> &device_params,
+                 bool host_to_device) const;
 
   DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait);
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) override;
