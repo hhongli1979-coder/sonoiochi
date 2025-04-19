@@ -302,6 +302,13 @@ std::shared_ptr<ValueNode> ConvertInt32BiasForMultiRank(const AnfNodePtr &bias_n
   MS_EXCEPTION_IF_NULL(bias_param);
   void *bias_data = bias_param->data_c();
   auto global_rank_id = distributed::collective::CollectiveManager::instance()->global_rank_id();
+  auto group_map = distributed::collective::CollectiveManager::instance()->get_group_map();
+  auto tp_itr = std::find_if(group_map.begin(), group_map.end(), [](auto &ele) {
+    return ele.first.find("tp") != ele.first.npos;
+  });
+  uint32_t global_rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+  uint32_t tp_world_size = tp_itr == group_map.end() ? global_rank_size : tp_itr->second.size();
+  global_rank_id = global_rank_id % tp_world_size;
   auto origin_shape = bias_param->shape();
   auto shape = common::AnfAlgo::GetOutputInferShape(bias_node, kIndex0);
   if (shape.size() != 1 || origin_shape.size() != 1) {
