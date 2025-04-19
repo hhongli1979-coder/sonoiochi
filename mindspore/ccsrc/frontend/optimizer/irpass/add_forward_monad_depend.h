@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,7 +35,8 @@ bool IsMemSideEffectNode(const AnfNodePtr &node) {
   return prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_MEM);
 }
 
-void AddUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr &bprop_graph, const AnfNodePtr &new_u_para) {
+void AddMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr &bprop_graph,
+                   const AnfNodePtr &new_monad_para) {
   auto fprop_graph = bprop_graph->parent();
   auto is_bprop_node = [&fprop_graph](const AnfNodePtr &node) {
     if (node->func_graph() == fprop_graph) {
@@ -48,21 +49,26 @@ void AddUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr &bpro
     if (!IsMemSideEffectNode(node)) {
       continue;
     }
-    MS_LOG(DEBUG) << "Add u monad input for node " << node->DebugString();
-    manager->AddEdge(node, new_u_para);
+    MS_LOG(DEBUG) << "Add monad input for node " << node->DebugString();
+    manager->AddEdge(node, new_monad_para);
   }
 }
 
-void PropagateUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr &bprop_graph,
-                          const AbstractBasePtr &u_abs, bool add_u_input) {
-  auto new_u_para = bprop_graph->add_parameter();
-  if (new_u_para->debug_info() != nullptr) {
-    new_u_para->debug_info()->set_name("forward_u");
+void PropagateMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr &bprop_graph,
+                         const AbstractBasePtr &monad_abs, bool add_monad_input) {
+  auto new_monad_para = bprop_graph->add_parameter();
+  if (new_monad_para->debug_info() != nullptr) {
+    if (monad_abs->isa<abstract::AbstractUMonad>()) {
+      new_monad_para->debug_info()->set_name("forward_u");
+      bprop_graph->set_flag(kFuncGraphFlagAddedForwardU, true);
+    } else if (monad_abs->isa<abstract::AbstractIOMonad>()) {
+      new_monad_para->debug_info()->set_name("forward_io");
+      bprop_graph->set_flag(kFuncGraphFlagAddedForwardIO, true);
+    }
   }
-  new_u_para->set_abstract(u_abs);
-  bprop_graph->set_flag(kFuncGraphFlagAddedForwardU, true);
-  if (add_u_input) {
-    AddUMonadInput(manager, bprop_graph, new_u_para);
+  new_monad_para->set_abstract(monad_abs);
+  if (add_monad_input) {
+    AddMonadInput(manager, bprop_graph, new_monad_para);
   }
   std::vector<CNodePtr> side_effect_bprop_app_propagate_nodes;
   for (const auto &node : bprop_graph->nodes()) {
@@ -79,7 +85,7 @@ void PropagateUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr
   }
 
   for (const auto &propagate_node : side_effect_bprop_app_propagate_nodes) {
-    manager->AddEdge(propagate_node, new_u_para);
+    manager->AddEdge(propagate_node, new_monad_para);
     auto bprop_getter_abs = dyn_cast<abstract::FuncGraphAbstractClosure>(propagate_node->input(0)->abstract());
     if (bprop_getter_abs == nullptr) {
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, propagate_node) << "The node " << propagate_node->input(0)->DebugString()
@@ -90,7 +96,21 @@ void PropagateUMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr
     if (bprop_fg->has_flag(kFuncGraphFlagAddedForwardU)) {
       continue;
     }
-    PropagateUMonadInput(manager, bprop_fg, u_abs, propagate_node->HasAttr(kAttrSideEffectBpropApp));
+    PropagateMonadInput(manager, bprop_fg, monad_abs, propagate_node->HasAttr(kAttrSideEffectBpropApp));
+  }
+}
+
+void AddPropagateMonadInput(const FuncGraphManagerPtr &manager, const FuncGraphPtr &bprop_graph,
+                            const AbstractBasePtr &monad_abs, const AbstractBasePtr &last_two_input_abs,
+                            bool add_monad_input) {
+  if (bprop_graph == nullptr) {
+    return;
+  }
+  if (monad_abs != nullptr) {
+    PropagateMonadInput(manager, bprop_graph, monad_abs, false);
+  }
+  if (last_two_input_abs != nullptr) {
+    PropagateMonadInput(manager, bprop_graph, last_two_input_abs, false);
   }
 }
 }  // namespace internal
@@ -153,7 +173,8 @@ bool AddForwardMonadDepend(const FuncGraphPtr &root, const opt::OptimizerPtr &op
       break;
     }
     FuncGraphPtr bprop_graph = nullptr;
-    AbstractBasePtr u_abs = nullptr;
+    AbstractBasePtr monad_abs = nullptr;
+    AbstractBasePtr last_two_input_abs = nullptr;
     for (const auto &entry : top_k_graph->func_graph_cnodes_index()) {
       auto k_graph_caller = entry.first->first->cast<CNodePtr>();
       auto index = entry.first->second;
@@ -161,10 +182,15 @@ bool AddForwardMonadDepend(const FuncGraphPtr &root, const opt::OptimizerPtr &op
       if (index != 0) {
         continue;
       }
-      // Get the monad input.
-      auto umonad_input = k_graph_caller->input(k_graph_caller->size() - 1);
-      if (!HasAbstractUMonad(umonad_input)) {
+      // Get the monad input, maybe u_monad or io_monad. caller(xx, u_monad, io_monad)
+      auto monad_input = k_graph_caller->input(k_graph_caller->size() - 1);
+      if (!HasAbstractMonad(monad_input)) {
         continue;
+      }
+      if (k_graph_caller->size() > 1) {
+        constexpr auto last_two = 2;
+        auto last_two_input = k_graph_caller->input(k_graph_caller->size() - last_two);
+        last_two_input_abs = last_two_input->abstract();
       }
       // Only handle the fprop which has bprop getter.
       auto bprop_getter = GetBpropGetter(manager, k_graph_caller);
@@ -187,20 +213,18 @@ bool AddForwardMonadDepend(const FuncGraphPtr &root, const opt::OptimizerPtr &op
         continue;
       }
 
-      auto update_state_to_depend = umonad_input;
+      auto update_state_to_depend = monad_input;
       if (bprop_auto_monad_level == ad::BpropAutoMonadLevel::kLevelWhole) {
-        std::vector<AnfNodePtr> new_update_state_inputs = {NewValueNode(prim::kPrimUpdateState), umonad_input,
+        std::vector<AnfNodePtr> new_update_state_inputs = {NewValueNode(prim::kPrimUpdateState), monad_input,
                                                            k_graph_caller};
         update_state_to_depend = k_graph_caller->func_graph()->NewCNodeInOrder(new_update_state_inputs);
-        update_state_to_depend->set_abstract(umonad_input->abstract());
+        update_state_to_depend->set_abstract(monad_input->abstract());
       }
       manager->AddEdge(bprop_user, update_state_to_depend);
       changed = true;
-      u_abs = umonad_input->abstract();
+      monad_abs = monad_input->abstract();
     }
-    if (bprop_graph != nullptr && u_abs != nullptr) {
-      internal::PropagateUMonadInput(manager, bprop_graph, u_abs, false);
-    }
+    internal::AddPropagateMonadInput(manager, bprop_graph, monad_abs, last_two_input_abs, false);
   }
   return changed;
 }

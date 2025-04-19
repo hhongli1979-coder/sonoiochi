@@ -357,7 +357,9 @@ class PartialUnusedArgsEliminate {
       const auto &node_users = manager->node_users();
       const auto &origin_parameters = fg->parameters();
       bool added_forward_u = fg->has_flag(kFuncGraphFlagAddedForwardU);
+      bool added_forward_io = fg->has_flag(kFuncGraphFlagAddedForwardIO);
       AnfNodePtr unused_arg_u = nullptr;
+      AnfNodePtr unused_arg_io = nullptr;
       for (size_t i = 0; i < origin_parameters.size(); ++i) {
         auto origin_para = origin_parameters[i];
         auto iter = node_users.find(origin_para);
@@ -368,6 +370,11 @@ class PartialUnusedArgsEliminate {
           // The fv u monad from fprop should be replaced with the forward u added by pass 'add_forward_monad_depend.h'.
           (void)unused_parameter_idx.emplace_back(i);
           unused_arg_u = origin_para;
+        } else if (added_forward_io && HasAbstractIOMonad(origin_para) && i < origin_parameters.size() - 1) {
+          // The fv io monad from fprop should be replaced with the forward io added
+          // by pass 'add_forward_monad_depend.h'.
+          (void)unused_parameter_idx.emplace_back(i);
+          unused_arg_io = origin_para;
         } else {
           (void)new_parameters.emplace_back(origin_para);
         }
@@ -381,6 +388,9 @@ class PartialUnusedArgsEliminate {
       }
       if (unused_arg_u != nullptr) {
         (void)manager->Replace(unused_arg_u, origin_parameters[origin_parameters.size() - 1]);
+      }
+      if (unused_arg_io != nullptr) {
+        (void)manager->Replace(unused_arg_io, origin_parameters[origin_parameters.size() - 1]);
       }
       fg->set_parameters(new_parameters);
       auto tr = manager->Transact();
