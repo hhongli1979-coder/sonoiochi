@@ -5,14 +5,15 @@ moe_distribute_dispatch:
       dtype: tensor
     expert_ids:     #1
       dtype: tensor
-    expert_scales:  #2
+    ep_world_size:  #2
+      dtype: int
+    ep_rank_id:     #3
+      dtype: int
+    moe_expert_num: #4
+      dtype: int
+    expert_scales:  #5
       dtype: tensor
-    ep_world_size:  #3
-      dtype: int
-    ep_rank_id:     #4
-      dtype: int
-    moe_expert_num: #5
-      dtype: int
+      default: None
     scales:         #6
       dtype: tensor
       default: None

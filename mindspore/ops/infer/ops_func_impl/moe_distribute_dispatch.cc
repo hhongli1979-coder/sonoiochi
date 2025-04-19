@@ -21,6 +21,7 @@
 #include "infer/ops_func_impl/moe_distribute_dispatch.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -28,9 +29,9 @@ namespace {
 constexpr size_t kXDim = 2;
 constexpr size_t kX = 0;
 constexpr size_t kExpertIds = 1;
-constexpr size_t kEpWorldSize = 3;
-constexpr size_t kEpRankId = 4;
-constexpr size_t kMoeExpertNum = 5;
+constexpr size_t kEpWorldSize = 2;
+constexpr size_t kEpRankId = 3;
+constexpr size_t kMoeExpertNum = 4;
 constexpr size_t kTpWorldSize = 10;
 constexpr size_t kSharedExpertNum = 13;
 constexpr size_t kSharedExpertRankNum = 14;
@@ -64,25 +65,45 @@ BaseShapePtr MoeDistributeDispatchFuncImpl::InferShape(const PrimitivePtr &primi
   auto shared_expert_rank_num = shared_expert_rank_num_scalar.has_value() ? shared_expert_rank_num_scalar.value() : 0;
   auto global_bs_scalar = GetScalarValue<int64_t>(input_args[kGlobalBs]->GetValue());
   auto global_bs = global_bs_scalar.has_value() ? global_bs_scalar.value() : 0;
+  global_bs = (global_bs == 0) ? BS * ep_world_size : global_bs;
 
   int64_t local_expert_num = moe_expert_num / (ep_world_size - shared_expert_rank_num);
   int64_t A = 0;
-  if (ep_rank_id < shared_expert_rank_num) {
-    A = BS * ep_world_size * shared_expert_num / shared_expert_rank_num;
-    local_expert_num = 1;
+  int64_t expand_idx_dim = BS * K;
+  if (BS == abstract::Shape::kShapeDimAny) {
+    A = abstract::Shape::kShapeDimAny;
+    expand_idx_dim = abstract::Shape::kShapeDimAny;
   } else {
-    if (global_bs == 0) {
-      A = BS * ep_world_size * std::min(local_expert_num, K);
+    if (ep_rank_id < shared_expert_rank_num) {
+      A = BS * ep_world_size * shared_expert_num / shared_expert_rank_num;
+      local_expert_num = 1;
     } else {
       A = global_bs * std::min(local_expert_num, K);
     }
+    A *= tp_world_size;
+  }
+
+  int64_t ep_recv_counts_dim = abstract::Shape::kShapeDimAny;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto &soc_version = ms_context->ascend_soc_version();
+  if (soc_version == kAscendVersion910b && BS != abstract::Shape::kShapeDimAny) {
+    constexpr int64_t one_node_cards = 8;
+    constexpr int64_t factor = 2;
+    int64_t server_num = ep_world_size / one_node_cards;
+    ep_recv_counts_dim = moe_expert_num + factor * global_bs * K * server_num;
+  } else if (soc_version == kAscendVersion910_93) {
+    ep_recv_counts_dim = ep_world_size * tp_world_size * local_expert_num;
+  } else {
+    MS_LOG(EXCEPTION) << "'MoeDistributeDispatch' only support [" << kAscendVersion910b << ", "
+                      << kAscendVersion910_93 << "], but got " << soc_version;
   }
 
   ShapeVector expand_x_shape = {A, H};
   ShapeVector dynamic_scales_shape = {A};
-  ShapeVector expand_idx_shape = {BS * K};
+  ShapeVector expand_idx_shape = {expand_idx_dim};
   ShapeVector expert_token_nums_shape = {local_expert_num};
-  ShapeVector ep_recv_counts_shape = {abstract::Shape::kShapeDimAny};
+  ShapeVector ep_recv_counts_shape = {ep_recv_counts_dim};
   ShapeVector tp_recv_counts_shape = {tp_world_size};
   ShapeVector expand_scales_shape = {A};
 
