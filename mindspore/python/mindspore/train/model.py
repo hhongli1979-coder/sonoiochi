@@ -57,6 +57,10 @@ from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_trai
 from mindspore.train import amp
 from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
 from mindspore._c_expression import _get_optimzer_timestamps
+from mindspore._c_expression import _stop_device
+from mindspore._c_expression import clean_tdt_channel
+from mindspore._c_expression import CollectiveManager
+from mindspore._c_expression import sync_params
 
 from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
 
@@ -165,6 +169,40 @@ def _handle_exception_info(obj, uce_env, tft, e):
         raise e
 
 
+def _handle_training_result_error(model, ckpt_load_fn):
+    """
+    Handle training result error for resuming training.
+    """
+
+    logger.warning("Process training result error start.")
+    # 1. Stop device
+    logger.warning("Stop device.")
+    device_id = context.get_context('device_id')
+    _stop_device(device_id)
+    # 2. Clear tdt channel
+    logger.warning("Clean tdt channel.")
+    clean_tdt_channel()
+    # 3. Resume hccl communication
+    logger.warning("Resume hccl communication.")
+    CollectiveManager.get_instance().resume_hccl_comm()
+    # 4. Load checkpoint
+    logger.warning("Load checkpoint.")
+    new_param_dict = ckpt_load_fn()
+    host_params = []
+    device_params = []
+    for param in model.train_network.trainable_params():
+        if param.name in new_param_dict:
+            host_params.append(new_param_dict[param.name])
+            device_params.append(param)
+            # assign(param, new_param_dict[param.name].value())
+    logger.warning("number of parameters to be sync is {len(host_params)}")
+    sync_params(host_params, device_params, True)
+    resume_epoch = new_param_dict.get('epoch_num')
+    resume_step = new_param_dict.get('step_num')
+    logger.warning("Process training result error end.")
+    return (resume_epoch, resume_step)
+
+
 def _handle_tft(func):
     """
     Decorator function, which starts uce handle process when an exception occurs during training.
@@ -183,18 +221,25 @@ def _handle_tft(func):
             tft = obj.tft
             tft_env = os.getenv("MS_ENABLE_TFT", "")
             uce_env = "UCE:1" in tft_env or "ARF:1" in tft_env
+            tre_env = "TRE:1" in tft_env
+            ckpt_load_func = obj.ckpt_load_func
             while True:
                 try:
                     return func(self, *args, **kwargs)
                 except RuntimeError as e:
-                    _handle_exception_info(obj, uce_env, tft, e)
-                    ret = tft.tft_wait_next_action()
-                    if ret == tft.Action.EXIT.value:
-                        raise e
-                    repair_step = tft.tft_get_repair_step()
-                    logger.warning(
-                        "uce wrapper caught repair finish REPAIR STEP: {} batch_num:{}".format(repair_step,
-                                                                                               self.batch_num))
+                    if tre_env and 'TREError' in str(e):
+                        _, resume_step = _handle_training_result_error(self, ckpt_load_func)
+                        repair_step = int(resume_step.asnumpy())
+                        logger.warning(f'Resume training after TREError from step {repair_step}.')
+                    else:
+                        _handle_exception_info(obj, uce_env, tft, e)
+                        ret = tft.tft_wait_next_action()
+                        if ret == tft.Action.EXIT.value:
+                            raise e
+                        repair_step = tft.tft_get_repair_step()
+                        logger.warning(
+                            "uce wrapper caught repair finish REPAIR STEP: {} batch_num:{}".format(repair_step,
+                                                                                                   self.batch_num))
                     initial_epoch = int(repair_step / self.batch_num)
                     initial_step = repair_step % self.batch_num
                     kwargs["initial_epoch"] = initial_epoch
@@ -957,6 +1002,7 @@ class Model:
         cb_params.latest_ckpt_file = None
         cb_params.loss_scale_mananger = self._loss_scale_manager
         cb_params.is_arf = _get_recovery_context("is_arf")
+        cb_params.cur_epoch_num = initial_epoch
 
         # build callback list
         with _CallbackManager(callbacks) as list_callback:
@@ -1101,8 +1147,8 @@ class Model:
                 self.epoch_iter = 0
                 cb_params.cur_step_num = 0
 
-        dataset_helper.stop_send()
-        dataset_helper.release()
+        # dataset_helper.stop_send()
+        # dataset_helper.release()
 
         list_callback.on_train_end(run_context)
 

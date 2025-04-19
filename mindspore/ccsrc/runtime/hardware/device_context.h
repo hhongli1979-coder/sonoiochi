@@ -349,6 +349,12 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Reset parameters is not supported.";
   }
 
+  // Synchronize parameters.
+  virtual int SyncParams(const std::vector<tensor::TensorPtr> &host_params,
+                         const std::vector<tensor::TensorPtr> &device_params, bool host_to_device) const {
+    MS_LOG(EXCEPTION) << "Synchronize parameters is not supported.";
+  }
+
   // Clean tdt channel
   virtual int CleanTdtChannel() const { MS_LOG(EXCEPTION) << "Clean tdt channel is not supported."; }
 

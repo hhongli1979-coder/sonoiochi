@@ -197,6 +197,7 @@ void RegModule(py::module *m) {
   RegStress(m);
   RegSendRecv(m);
   RegResetParams(m);
+  RegSyncParams(m);
   RegCleanTdtChannel(m);
   mindspore::dump::RegDumpControl(m);
   RegTFT(m);
