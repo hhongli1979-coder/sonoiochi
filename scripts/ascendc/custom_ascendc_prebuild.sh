@@ -36,3 +36,5 @@ if [[ $? -ne 0 ]]; then
   return
 fi
 echo "Unzip custom_ascendc.tar.gz SUCCESS!"
+
+bash ${BASEPATH}/scripts/ascendc/debug_ascendc.sh -f
