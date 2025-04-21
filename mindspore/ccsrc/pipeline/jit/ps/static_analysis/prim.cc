@@ -235,7 +235,7 @@ AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const Abstra
   // If output is a tensor.
   if (output_abs->isa<AbstractTensor>()) {
     auto inplace_index = inplace_indexes[0];
-    if (inplace_index != -1) {
+    if (inplace_index != -1 && !IsValueKnown(input_args[inplace_index])) {
       auto res_abs = input_args[inplace_index];
       return res_abs->isa<AbstractRefTensor>() ? res_abs : res_abs->inplace_abstract();
     }
@@ -248,12 +248,12 @@ AbstractBasePtr AddRefKeyForArgs(const AbstractBasePtr &output_abs, const Abstra
     const auto &output_args = output_abs->cast<AbstractSequencePtr>()->elements();
     if (inplace_indexes.size() > output_args.size()) {
       MS_LOG(EXCEPTION) << "The number of outputs must be greater than the inplace_indexes."
-                        << " But got the number of outputs: " << output_args.size() << ". the number of inplace_indexes"
-                        << inplace_indexes.size();
+                        << " But got the number of outputs: " << output_args.size()
+                        << ", the number of inplace_indexes: " << inplace_indexes.size();
     }
     for (size_t i = 0; i < inplace_indexes.size(); ++i) {
       auto inplace_index = inplace_indexes[i];
-      if (inplace_index != -1) {
+      if (inplace_index != -1 && !IsValueKnown(input_args[inplace_index])) {
         auto outi_arg = input_args[inplace_index]->isa<AbstractRefTensor>()
                           ? input_args[inplace_index]
                           : input_args[inplace_index]->inplace_abstract();
