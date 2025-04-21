@@ -112,6 +112,7 @@
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
 #include "frontend/optimizer/irpass/symbol_engine_optimizer.h"
 #include "frontend/optimizer/irpass/add_forward_monad_depend.h"
+#include "frontend/optimizer/irpass/inplace_input_replace.h"
 #include "pipeline/jit/ps/pass_config.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -327,6 +328,7 @@ FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormaliz
     irpass.depend_value_elim_,
     irpass.reshape_eliminate_,
     irpass.switch_simplify_,
+    irpass.merge_addn_,
     irpass.addn_zero_filter_,
     irpass.ad_related_special_op_eliminate_,
     irpass.special_op_eliminate_,
@@ -645,6 +647,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::Recomputation())},
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
+     {"inplace_input_replacement", opt::OptPassConfig(opt::irpass::InplaceInputReplace())},
      {kSetForwardCommIdForCommNodePass, opt::OptPassConfig(parallel::SetForwardCommIdForCommNode)},
      {kMetaFgExpandFlag, opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
@@ -745,6 +748,7 @@ OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, c
      {"cell_reuse_handle_not_recompute_node_pass",
       opt::OptPassConfig({irpass.remove_not_recompute_node_}, false, true)},
      {"j_node_and_user_rematch", opt::OptPassConfig({irpass.j_node_and_user_rematch_})},
+     {"inplace_input_replacement", opt::OptPassConfig(opt::irpass::InplaceInputReplace())},
      {kMetaFgExpandFlag, opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
      {"replace_old_param", opt::OptPassConfig({irpass.replace_old_param_})},
      {"inline_without_move", opt::OptPassConfig({irpass.inline_without_move_})},
@@ -1419,6 +1423,18 @@ bool RemoveValueNodeDuplicationsPass(const ResourcePtr &resource) {
       if (IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
         continue;
       }
+      // If valuenode is used by inplace_prim.
+      bool used_by_inplace_prim = std::any_of(users.begin(), users.end(), [](const auto &user) {
+        auto cnode = dyn_cast<CNode>(user.first);
+        if (cnode == nullptr) {
+          return false;
+        }
+        auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+        return (prim != nullptr) && prim->inplace_prim();
+      });
+      if (used_by_inplace_prim) {
+        continue;
+      }
       // For data parallel with some parameters redundant, the allreduce will share the same value node
       // which will raise an error when do allreduce fusion, so the solution is to make the allreduce's value node
       // not be removed, if we found the fusion tag.
@@ -1448,11 +1464,25 @@ bool RemoveValueNodeDuplicationsPassForJit(const ResourcePtr &resource) {
   HashCache hash_cache;
   HashValue hashes;
   // Remove duplicated value nodes across all graphs in manager
+  const auto &node_user_map = manager->node_users();
   for (auto &fg : manager->func_graphs()) {
     auto value_nodes = fg->value_nodes();
     for (const auto &value_pair : value_nodes) {
       auto prim = GetValueNode<PrimitivePtr>(value_pair.first);
       if (IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
+        continue;
+      }
+      // If valuenode is used by inplace_prim.
+      auto &users = node_user_map.at(value_pair.first);
+      bool used_by_inplace_prim = std::any_of(users.begin(), users.end(), [](const auto &user) {
+        auto cnode = dyn_cast<CNode>(user.first);
+        if (cnode == nullptr) {
+          return false;
+        }
+        auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+        return (prim != nullptr) && prim->inplace_prim();
+      });
+      if (used_by_inplace_prim) {
         continue;
       }
       TryToDoReplace(manager.get(), value_pair.first, &hash_cache, &hashes);
