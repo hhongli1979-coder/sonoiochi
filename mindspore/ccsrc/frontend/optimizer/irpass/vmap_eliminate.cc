@@ -16,16 +16,19 @@
 
 #include "frontend/optimizer/irpass/vmap_eliminate.h"
 
-#include <string>
-#include <vector>
-#include <set>
-#include <regex>
 #include <algorithm>
+#include <list>
+#include <regex>
+#include <string>
+#include <set>
+#include <vector>
+
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "utils/hash_map.h"
 #include "utils/compile_config.h"
+#include "include/common/utils/primitive_utils.h"
 #include "ir/func_graph_cloner.h"
 #include "base/complex_storage.h"
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
@@ -699,6 +702,8 @@ void UpdateOrderListForVmapFunc(const FuncGraphPtr &fg) {
   fg->set_order_list(std::move(new_order_list));
 }
 }  // namespace
+
+ExpandVmapPrim::ExpandVmapPrim() { prim_ = prim::kPrimVmap; }
 
 void ExpandVmapPrim::ExpandVmapValueNode(const FuncGraphPtr &vmap_fg, const pipeline::ResourceBasePtr &resource,
                                          VisitedHashSetPair *visited_pair, int axis_size) {

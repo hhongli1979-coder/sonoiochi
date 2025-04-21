@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,8 @@
 
 #include "frontend/optimizer/irpass/arithmetic_simplify.h"
 
+#include "frontend/optimizer/pattern_matcher.h"
+#include "frontend/optimizer/irpass.h"
 #include "include/common/utils/parallel_context.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"

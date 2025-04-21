@@ -31,6 +31,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/optimizer/optimizer.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"

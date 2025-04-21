@@ -24,6 +24,8 @@
 #include <queue>
 #include <stack>
 #include <unordered_map>
+
+#include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/array_op_name.h"
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "mindspore/ops/op_def/nn_op_name.h"

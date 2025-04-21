@@ -15,12 +15,15 @@
  */
 
 #include "frontend/parallel/pass/optimize_parallel_allgather_comm.h"
+
 #include <memory>
 #include <vector>
 #include <string>
 #include <list>
 #include <unordered_map>
 #include <algorithm>
+
+#include "include/common/utils/anfalgo.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "frontend/optimizer/optimizer.h"
