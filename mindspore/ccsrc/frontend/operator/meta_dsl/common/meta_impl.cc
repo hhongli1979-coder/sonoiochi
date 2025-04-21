@@ -300,6 +300,10 @@ NodePtr MetaImpl::Scan(const std::function<void(const NodePtr &, const NodePtr &
   return NewNode(node_list);
 }
 
+NodePtr MetaImpl::ZerosLike(const NodePtr &x) { return NewNode({GetMultitypeOps("zeros_like"), x}); }
+
+NodePtr MetaImpl::OnesLike(const NodePtr &x) { return NewNode({GetMultitypeOps("ones_like"), x}); }
+
 NodePtr MetaImpl::Equal(const NodePtr &x, const NodePtr &y) { return NewNode({GetMultitypeOps("equal"), x, y}); }
 
 NodePtr MetaImpl::NotEqual(const NodePtr &x, const NodePtr &y) { return NewNode({GetMultitypeOps("not_equal"), x, y}); }
