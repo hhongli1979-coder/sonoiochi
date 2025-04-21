@@ -19,7 +19,6 @@
 
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
