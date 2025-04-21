@@ -1255,7 +1255,7 @@ REG_BPROP_BUILDER("GroupedMatmulV2").SetUnusedInputs({i2, i3, i4, i5, i6, i10}).
   auto [num_x, num_w] = GMMBackwardParamsCheck(op_name, x, weight, split_item, group_type,
                                                {scale, offset, antiquant_scale, antiquant_offset}, none_params);
 
-  auto gradients = ib->Emit("GmmBackward", {dout, x, weight, group_list});
+  auto gradients = ib->Emit("GmmBackward", {dout, x, weight, group_list, ib->Value<int64_t>(0)});
   auto split_nodes = GMMSplitTuple(ib, gradients, {num_x, num_w});
   auto dx = split_nodes[kIndex0];
   auto dw = split_nodes[kIndex1];

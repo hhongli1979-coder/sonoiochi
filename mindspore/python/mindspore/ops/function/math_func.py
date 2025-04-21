@@ -60,7 +60,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc,
                                          frac_ext, pow_tensor_scalar_op, not_equal_op, isinf, addmv_op, cdist,
                                          addbmm_op, addmm_op, transpose_ext, inplace_erfinv_op)
 # 2
-
+from mindspore.ops.functional_overload import gmm
 # 3
 
 # 4
@@ -12496,200 +12496,22 @@ def _is_transposed(input_tensor):
     return False
 
 
-def gmm(x, weight, *, bias=None, group_list=None, group_type=0):
-    r"""
-    Grouping matrix multiplication.
-
-    .. warning::
-        - This is an experimental API that is subject to change or deletion.
-        - `group_type` must be a constant.
-        - Only support on Atlas A2 training series.
-
-    .. note::
-        - When `group_type` is 2, the tensors in `x` must be non-continuous tensors which has
-          been transposed.
-        - Only when `group_type` is 0 and `bias` is None, the reverse derivative is supported,
-          which is implemented by the function ops.gmm_backward or through automatic differentiation.
-
-    Args:
-        x (tuple[Tensor]): The first tensors to be multiplied, whose num should be 1.
-        weight (tuple[Tensor]): The second tensors to be multiplied, whose num should be 1.
-
-    Keyword Args:
-        bias (tuple[Tensor], optional): Biases added to outputs, whose num should be 1.
-            The shape of each tensor in `bias` should be :math: `(len(group_list), n)` .
-            In the training scenario, the bias only supports None. Default: ``None`` .
-        group_list (Union[list[int], tuple(int)], optional): Indexes of each group along the split axis.
-            It must be a non-negative ascending sequence, whose length should be less than or equal to 128.
-            Default: ``None`` .
-
-            - If `group_type` is 0, the last element in `group_list` should be equal to the
-              first dimension of the tensor in `x` .
-
-            - If `group_type` is 2, the last element in `group_list` should be equal to the
-              second dimension of the tensor in `x` .
-        group_type (int, optional): Represents the dim that need to be grouped. Default: ``0`` .
-            For example, :math: `C[m,n] = A[m,k] \times B[k,n]`.
-
-            - If `group_type` is 0, it means that the m-axis is grouped, meaning that the shape
-              of each tensor in `x` should be :math: `(m, k)` , the shape of each tensor in `weight`
-              should be :math: `(len(group_list), k, n)`, and the shape of each tensor in result would
-              be :math: `(m, n)` .
-
-            - If `group_type` is 2, it means that the k-axis is grouped, meaning that
-              the shape of each tensor in `x` should be :math: `(m, k)`, the shape of each
-              tensor in `weight` should be :math: `(k, n)`, and the shape of each tensor
-              in result would be :math: `(len(group_list), m, n)`.
-
-    The type constraint relationship between `x` , `weight` and `bias` :
-    +---------------+-----------+---------------+--------------+
-    |     arg       |           |               |              |
-    +===============+===========+===============+==============+
-    |     x         | float16   |    bfloat16   |   float32    |
-    +---------------+-----------+---------------+--------------+
-    |     weight    | float16   |    bfloat16   |   float32    |
-    +---------------+-----------+---------------+--------------+
-    |     bias      | float16   |    float32    |   float32    |
-    +---------------+-----------+---------------+--------------+
-
-    Returns:
-        tuple[Tensor], the results of grouping matrix multiplication.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.uniform(0,1, (10, 20)).astype(np.float32))
-        >>> weight = Tensor(np.random.uniform(0,1, (4, 20, 8)).astype(np.float32))
-        >>> group_list = [2, 6, 8, 10]
-        >>> y = ops.function.math_func.gmm([x,], [weight,], group_list=group_list)
-        >>> print(y[0].shape)
-        >>> [10, 8]
-    """
-    return ops.auto_generate.grouped_matmul_v2_op(x, weight, bias, None, None, None, None,
-                                                  group_list, 3, group_type)
-
-
-def gmm_backward(grad, x, weight, *, group_list=None):
+def gmm_backward(grad, x, weight, *, group_list=None, group_list_type=0):
     r"""
     the grad of ops.gmm
     """
-    gradients = ops.auto_generate.gmm_backward_op(grad, x, weight, group_list)
+    gradients = ops.functional_overload.gmm_backward(grad, x, weight, group_list, group_list_type)
     dx = gradients[:len(x)]
     dw = gradients[-len(weight):]
     db = []
     return dx, dw, db
 
 
-def gmm_backward_fusion(grad, weight, *, group_list=None):
+def gmm_backward_fusion(grad, weight, *, group_list=None, group_list_type=0):
     r"""
     the grad of ops.gmm, only dx
     """
-    dx = ops.auto_generate.gmm_backward_fusion_op(grad, weight, group_list)
-    dw = []
-    db = []
-    return dx, dw, db
-
-
-def gmm_v2(x, weight, *, bias=None, group_list=None, group_type=0, group_list_type=0):
-    r"""
-    Grouping matrix multiplication.
-
-    .. warning::
-        - This is an experimental API that is subject to change or deletion.
-        - `group_type` must be a constant.
-        - Only support on Atlas A2 training series.
-
-    .. note::
-        - When `group_type` is 2, the tensors in `x` must be non-continuous tensors which has
-          been transposed.
-        - Only when `group_type` is 0 and `bias` is None, the reverse derivative is supported,
-          which is implemented by ops.gmm_v2_backward or through automatic differentiation.
-
-    Args:
-        x (tuple[Tensor]): The first tensors to be multiplied, whose num should be 1.
-        weight (tuple[Tensor]): The second tensors to be multiplied, whose num should be 1.
-
-    Keyword Args:
-        bias (tuple[Tensor], optional): Biases added to outputs, whose num should be 1.
-            The shape of each tensor in `bias` should be :math: `(group_list.shape[0], n)` .
-            In the training scenario, the bias only supports None. Default: ``None`` .
-        group_list (Tensor, optional): 1-D Tensor. Indexes or sizes of each group along the
-            split axis, whose size should be less than or equal to 1024.
-            Supported dtypes: int64. Default: ``None`` .
-
-            - If `group_list_type` is 0, it must be a non-negative ascending sequence.
-              And when `group_type` is 0, the last element in `group_list` should be equal to
-              the first dimension of the tensor in `x` . When `group_type` is 2, the last element
-              in `group_list` should be equal to the second dimension of the tensor in `x` .
-
-            - If `group_list_type` is 1, the value in `group_list` are the sizes of each group.
-        group_type (int, optional): Represents the axes that need to be grouped. For example,
-            :math: `C[m,n] = A[m,k] \times B[k,n]`. Default: ``0`` .
-
-            - If `group_type` is 0, it means that the m-axis is grouped, meaning that the shape
-              of each tensor in `x` should be :math: `(m, k)` , the shape of each tensor in `weight`
-              should be :math: `(group_list.shape[0], k, n)`, and the shape of each tensor in result
-              would be :math: `(m, n)` .
-
-            - If `group_type` is 2, it means that the k-axis is grouped, meaning that
-              the shape of each tensor in `x` should be :math: `(m, k)`, the shape of each
-              tensor in `weight` should be :math: `(k, n)`, and the shape of each tensor
-              in result would be :math: `(len(group_list), m, n)`.
-        group_list_type (int, optional): If it's 0, the value in `group_list` are the cumsum
-            result of the size of each group. If it's 1, the value in `group_list` are the size
-            of each group. Default: ``0`` .
-
-    The type constraint relationship between `x` , `weight` and `bias` :
-    +---------------+-----------+---------------+--------------+
-    |     arg       |           |               |              |
-    +===============+===========+===============+==============+
-    |     x         | float16   |    bfloat16   |   float32    |
-    +---------------+-----------+---------------+--------------+
-    |     weight    | float16   |    bfloat16   |   float32    |
-    +---------------+-----------+---------------+--------------+
-    |     bias      | float16   |    float32    |   float32    |
-    +---------------+-----------+---------------+--------------+
-
-    Returns:
-        tuple[Tensor], the results of grouping matrix multiplication.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.uniform(0,1, (10, 20)).astype(np.float32))
-        >>> weight = Tensor(np.random.uniform(0,1, (4, 20, 8)).astype(np.float32))
-        >>> group_list = Tensor([2, 4, 2, 2])
-        >>> y = ops.function.math_func.gmm_v2([x,], [weight,], group_list=group_list, group_list_type=1)
-        >>> print(y[0].shape)
-        >>> [10, 8]
-    """
-    return ops.auto_generate.grouped_matmul_v4_op(x, weight, bias, None, None, None, None, None,
-                                                  group_list, None, None, None, 
-                                                  3, group_type, group_list_type, 0)
-
-
-def gmm_v2_backward(grad, x, weight, *, group_list=None, group_list_type=0):
-    r"""
-    the grad of ops.gmm_v2
-    """
-    gradients = ops.auto_generate.gmm_v2_backward_op(grad, x, weight, group_list, group_list_type)
-    dx = gradients[:len(x)]
-    dw = gradients[-len(weight):]
-    db = []
-    return dx, dw, db
-
-
-def gmm_v2_backward_fusion(grad, weight, *, group_list=None, group_list_type=0):
-    r"""
-    the grad of gmm_v2, only dx
-    """
-    dx = ops.auto_generate.gmm_v2_backward_fusion_op(grad, weight, group_list, group_list_type)
+    dx = ops.functional_overload.gmm_backward_fusion(grad, weight, group_list, group_list_type)
     dw = []
     db = []
     return dx, dw, db

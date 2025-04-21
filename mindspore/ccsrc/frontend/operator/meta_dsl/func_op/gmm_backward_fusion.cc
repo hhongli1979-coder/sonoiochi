@@ -34,7 +34,7 @@ void CheckGmmBackwardFusionInputs(const PrimitivePtr &primitive, const AbstractB
   CheckNumOfSequenceTensor(input_args.at(kIndex1), kIndex1, op_name, "weight");
 }
 
-BeginFunction(GmmBackwardFusion, grad, weight, group_list) {
+BeginFunction(GmmBackwardFusion, grad, weight, group_list, group_list_type) {
   auto ForEachTranspose = [&](const NodePtr &tensors) {
     auto tensors_num = SequenceLen(tensors);
     auto idxes = Call(Prim(MakeRange), tensors_num);

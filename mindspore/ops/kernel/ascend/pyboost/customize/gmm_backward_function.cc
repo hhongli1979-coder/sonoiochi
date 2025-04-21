@@ -119,7 +119,7 @@ std::vector<BaseTensorPtr> GmmV2(const ValueTuplePtr &x, const ValueTuplePtr &we
 }  // namespace
 void GmmBackwardAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &grad_tenor_list,
                                 const ValueTuplePtr &x_tensor_list, const ValueTuplePtr &weight_tensor_list,
-                                const std::optional<ValueTuplePtr> &group_list) {
+                                const std::optional<ValueTuplePtr> &group_list, const Int64ImmPtr &group_list_type) {
   MS_LOG(DEBUG) << "GMMBackward launch start.";
 
   auto xt = ForEachTranspose(x_tensor_list);
@@ -138,7 +138,8 @@ void GmmBackwardAscendCustomize(const std::shared_ptr<OpRunner> &op, const Value
 
 void GmmBackwardFusionAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &grad_tenor_list,
                                       const ValueTuplePtr &weight_tensor_list,
-                                      const std::optional<ValueTuplePtr> &group_list) {
+                                      const std::optional<ValueTuplePtr> &group_list,
+                                      const Int64ImmPtr &group_list_type) {
   MS_LOG(DEBUG) << "GMMBackwardFusion launch start.";
 
   auto wt = ForEachTranspose(weight_tensor_list);
@@ -150,7 +151,7 @@ void GmmBackwardFusionAscendCustomize(const std::shared_ptr<OpRunner> &op, const
 
 void GmmV2BackwardAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &grad_tenor_list,
                                   const ValueTuplePtr &x_tensor_list, const ValueTuplePtr &weight_tensor_list,
-                                  const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr group_list_type) {
+                                  const std::optional<BaseTensorPtr> &group_list, const Int64ImmPtr &group_list_type) {
   MS_LOG(DEBUG) << "GMMV2Backward launch start.";
 
   auto wt = ForEachTranspose(weight_tensor_list);
@@ -177,7 +178,7 @@ void GmmV2BackwardAscendCustomize(const std::shared_ptr<OpRunner> &op, const Val
 void GmmV2BackwardFusionAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &grad_tenor_list,
                                         const ValueTuplePtr &weight_tensor_list,
                                         const std::optional<BaseTensorPtr> &group_list,
-                                        const Int64ImmPtr group_list_type) {
+                                        const Int64ImmPtr &group_list_type) {
   MS_LOG(DEBUG) << "GMMV2BackwardFusion launch start.";
 
   auto wt = ForEachTranspose(weight_tensor_list);
