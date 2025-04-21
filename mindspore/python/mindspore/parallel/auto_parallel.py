@@ -21,8 +21,7 @@ from mindspore.communication.management import get_rank, get_group_size
 
 class AutoParallel(Cell):
     """
-    AutoParallel enable auto parallel configuration for neural network cells. This class provides multiple
-    parallel strategies to optimize distributed training across Ascend devices.
+    Encapsulation of top-level Cells or functions to realize static graph parallelism for a single network.
 
     Note:
         - When using the `Model` API, the network passed to the `Model` must be wrapped with `AutoParallel`.
@@ -40,7 +39,7 @@ class AutoParallel(Cell):
 
             - sharding_propagation:
               Automatic strategy propagation mode. Infers sharding strategies for non-annotated operators
-              based on configured operator strategies.
+              based on configured operator strategies. Dynamic shapes are not supported currently.
 
             - recursive_programming:
               Full automatic parallelization mode. Dynamically generates parallel strategies through
@@ -638,6 +637,12 @@ class AutoParallel(Cell):
         """
         self._loss_repeated_mean = False
 
+    def get_pipeline_stages(self):
+        """
+        Get the stages of net.
+        """
+        return self._pipeline_stages
+
     def transformer_opt(self, file_path):
         r"""
         Check and set speedup config for auto parallel, configuration can refer to `parallel_speed_up.json
@@ -671,8 +676,7 @@ class AutoParallel(Cell):
                   Default: False.
                 - computation_communication_fusion_level (int): Enable the fusion between compute and communicate.
                   Default: ``0``. Note: This function must be used with Ascend Training Solution 24.0.RC2 or later.
-                  This is an experimental configuration, it might cause accuracy degradation in specific use cases,
-                  may be changed or canceled in the future.
+                  This is an experimental configuration, may be changed or canceled in the future.
 
                   - 0: Disable fusion.
 
@@ -724,5 +728,5 @@ class AutoParallel(Cell):
         self._transformer_opt_config = file_path
         ctx.ascend_config['parallel_speed_up_json_path'] = file_path
 
-    def construct(self, *inputs):
-        return self.network(*inputs)
+    def construct(self, *args, **kwargs):
+        return self.network(*args, **kwargs)

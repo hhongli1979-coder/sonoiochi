@@ -218,7 +218,7 @@ const std::string TensorPy::GetOffloadFilePath() const { return GetTensor()->Get
 
 void TensorPy::SetCastDtype(const TypePtr &dtype) { GetTensor()->set_cast_dtype(dtype); }
 
-void TensorPy::DataSync(bool need_wait) const { GetBaseTensor()->data_sync(need_wait); }
+void TensorPy::DataSync(bool need_wait) const { GetBaseTensor()->data_sync(need_wait, false); }
 
 void TensorPy::ExecuteLazyTask() const { GetBaseTensor()->ExecuteLazyTask(); }
 
@@ -228,10 +228,7 @@ std::vector<int64_t> TensorPy::GetStride() const { return GetBaseTensor()->strid
 
 const int64_t TensorPy::GetStorageOffset() const { return GetBaseTensor()->storage_offset(); }
 
-std::string TensorPy::ToString() const {
-  DataSync(true);
-  return GetBaseTensor()->ToStringRepr();
-}
+std::string TensorPy::ToString() const { return GetBaseTensor()->ToString(); }
 
 std::string TensorPy::ToStringRepr() const { return GetBaseTensor()->ToStringRepr(); }
 

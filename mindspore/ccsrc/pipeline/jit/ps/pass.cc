@@ -47,6 +47,7 @@
 #include "frontend/parallel/pipeline_transformer/pipeline_interleave.h"
 #include "frontend/parallel/pipeline_transformer/gpipe_interleave_scheduler.h"
 #include "frontend/parallel/pass/merge_comm.h"
+#include "frontend/parallel/pass/merge_send_recv.h"
 #include "frontend/parallel/pass/set_forward_comm_id_for_comm_node.h"
 #include "frontend/parallel/cache_embedding/cache_embedding.h"
 #include "frontend/parallel/cache_embedding/ps_embedding_cache_inserter.h"
@@ -101,7 +102,6 @@
 #include "pipeline/jit/ps/pipeline_split.h"
 #include "pynative/pynative_execute.h"
 #include "pipeline/jit/ps/static_analysis/auto_monad.h"
-#include "pipeline/jit/ps/static_analysis/inplace_validation.h"
 #include "frontend/optimizer/irpass/branch_culling.h"
 #include "frontend/optimizer/irpass/meta_fg_eliminate.h"
 #include "frontend/optimizer/irpass/gradient_eliminate.h"
@@ -403,10 +403,6 @@ FuncGraphPtr FinalBpropGraphPass(const ResourcePtr &resource, bool has_control_f
 }
 
 namespace {
-bool InplaceValidationWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return InplaceValidation(root); }
-bool InplaceValidationAfterExpandWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
-  return InplaceValidationAfterExpand(root);
-}
 bool ReAutoMonadWrapper(const FuncGraphPtr &root, const opt::OptimizerPtr &) { return ReAutoMonad(root); }
 REGISTER_OPT_PASS_FUNC(ReAutoMonadWrapper)
 
@@ -632,6 +628,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"shard", opt::OptPassConfig(parallel::Shard)},
      {"meta_shard_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaShardFg())},
      {"shard_inline", opt::OptPassConfig({irpass.inline_})},
+     {"merge_send_recv", opt::OptPassConfig(parallel::MergeSendReceive)},
      {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
      {"parallel", opt::OptPassConfig(parallel::StepParallel)},
      {"flash_sp", opt::OptPassConfig(FlashSPFrontPass)},
@@ -648,10 +645,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, cons
      {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::Recomputation())},
      {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
      {"before_grad", before_grad},
-     {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
      {kSetForwardCommIdForCommNodePass, opt::OptPassConfig(parallel::SetForwardCommIdForCommNode)},
      {kMetaFgExpandFlag, opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
-     {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"flash_sp_send_recv_attached", opt::OptPassConfig(parallel::FlashSPSendRecvNodeAttach)},
      {"receive_attached", opt::OptPassConfig(parallel::IsolatedNodeAttach)},
      {"after_resolve", after_resolve_pass},
@@ -713,7 +708,6 @@ opt::OptPassConfig GetJitOptPassA1(const opt::irpass::OptimizeIRPassLib &irpass)
     irpass.accumulaten_eliminater_,
 
     // a2
-    irpass.specialize_transform_,
     irpass.merge_addn_,
     irpass.compare_switch_simplify_,
     irpass.addn_check_dump_,
@@ -741,6 +735,7 @@ OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, c
      {"updatestate_assign_eliminate", opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater())},
      {"updatestate_loads_eliminate", opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater())},
      {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
+     {"specialize_transform", opt::OptPassConfig({irpass.specialize_transform_})},
      {"updatestate_useless_node_eliminater", opt::OptPassConfig({irpass.updatestate_useless_node_eliminater_})},
      {"accelerated_algorithm", opt::OptPassConfig({irpass.less_batch_normalization_})},
      {"meta_shard_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaShardFg())},
@@ -750,9 +745,7 @@ OptPassGroupMap GetJitOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass, c
      {"cell_reuse_handle_not_recompute_node_pass",
       opt::OptPassConfig({irpass.remove_not_recompute_node_}, false, true)},
      {"j_node_and_user_rematch", opt::OptPassConfig({irpass.j_node_and_user_rematch_})},
-     {"inplace_validation", opt::OptPassConfig(InplaceValidationWrapper)},
      {kMetaFgExpandFlag, opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
-     {"inplace_validation_after_expand", opt::OptPassConfig(InplaceValidationAfterExpandWrapper)},
      {"replace_old_param", opt::OptPassConfig({irpass.replace_old_param_})},
      {"inline_without_move", opt::OptPassConfig({irpass.inline_without_move_})},
      {"renormalize", opt::OptPassConfig::Renormalize()},
@@ -1326,7 +1319,7 @@ bool OverlapOptShardInPipelinePass(const ResourcePtr &resource) {
 bool BeginEndOverlapInlinePass(const ResourcePtr &resource) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT);
+  auto is_enable = ms_context->get_param<bool>(MS_CTX_ENABLE_BEGIN_END_INLINE_OPT) && common::AnfAlgo::IsBackendGe();
   if (!is_enable) {
     return true;
   }
@@ -1489,6 +1482,8 @@ bool ControlDataBroadcastOrderPass(const ResourcePtr &resource) {
     return true;
   }
   auto graph = resource->func_graph();
+  parallel::FreezeParallelOptimizerCommOrder(graph);
+  parallel::ReplaceGetnextWithBroadcast(graph);
   parallel::ControlOptShardCommAndDataBroadcastOrder(graph);
   parallel::ControlPipelineCommAndDataBroadcastOrder(graph);
   return true;
@@ -1723,6 +1718,11 @@ bool AddEmbeddingCachePass(const ResourcePtr &resource) {
 }
 
 bool BackendPass(const ResourcePtr &resource) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->CellReuseLevel() != CellReuseLevel::kLazyInline) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(resource);
   auto func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -1736,6 +1736,7 @@ bool BackendPass(const ResourcePtr &resource) {
   });
   auto backend_pass = opt::Optimizer::MakeOptimizer("backend_pass", resource, map, false, true);
   (void)backend_pass->step(func_graph, false);
+  (void)EnvironConversionPass(resource);
   return true;
 }
 

@@ -337,7 +337,7 @@
             - `unexpected_keys` 是一个包含字符串的列表，表示state_dict中存在但当前Cell不需要的键。
 
         .. note::
-            如果某个参数或缓冲区被注册为 ``None`` ，但其对应的键在 :attr:`state_dict` 中存在，则 :func:`mindspore.nn.Cell.load_state_dict` 将会抛出 ``RuntimeError`` 。
+            如果 `strict` 为 ``True`` 且某个参数或缓冲区被注册为 ``None`` ，但其对应的键在 :attr:`state_dict` 中存在，则 :func:`mindspore.nn.Cell.load_state_dict` 将会抛出 ``RuntimeError`` 。
 
     .. py:method:: name_cells()
 
@@ -564,7 +564,7 @@
             - **hook** (Callable) - 在调用load_state_dict之后执行的钩子。
 
         返回：
-            RemovableHandle，一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
+            一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
 
     .. py:method:: register_load_state_dict_pre_hook(hook)
 
@@ -580,7 +580,7 @@
             - **hook** (Callable) - 在调用load_state_dict之前执行的钩子。
 
         返回：
-            RemovableHandle，一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
+            一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
 
     .. py:method:: register_state_dict_post_hook(hook)
 
@@ -596,7 +596,7 @@
             - **hook** (Callable) - 在调用state_dict之后执行的钩子。
 
         返回：
-            RemovableHandle，一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
+            一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
 
     .. py:method:: register_state_dict_pre_hook(hook)
 
@@ -612,7 +612,7 @@
             - **hook** (Callable) - 在调用state_dict之前执行的钩子。
 
         返回：
-            RemovableHandle，一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
+            一个句柄，可以通过调用 `handle.remove()` 来移除已添加的钩子。
 
     .. py:method:: remove_redundant_parameters()
 

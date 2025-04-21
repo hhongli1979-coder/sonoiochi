@@ -181,6 +181,11 @@ static void MicroBatchPreProcess(const FuncGraphPtr &root, const FuncGraphManage
   MS_EXCEPTION_IF_NULL(context);
   const auto no_cell_reuse = context->CellReuseLevel() == CellReuseLevel::kNoCellReuse;
   bool enable_grad_accu = ParallelContext::GetInstance()->grad_accumulation_step() > 1;
+  bool is_optimizer_level_2 = ParallelContext::GetInstance()->grad_accumulation_shard();
+  bool is_optimizer_level_3 = ParallelContext::GetInstance()->zero3();
+  if (enable_grad_accu && no_cell_reuse && (is_optimizer_level_2 || is_optimizer_level_3)) {
+    MS_LOG(EXCEPTION) << "For optimizer level 2/3, only support with lazy_inline mode.";
+  }
   if (no_cell_reuse && enable_grad_accu) {
     TagMicroBatchBpEndPrim(root);
     TagMicroBatchBpEnd(root);
@@ -340,7 +345,9 @@ static void InsertShapeOp(const CNodePtr &node, const AnfNodePtr &pre_node, cons
   // shape op doesn't have params and attrs.
   OperatorParams params;
   OperatorAttrs attrs;
-  auto shape_value = GetValueNode(node->input(2))->cast<ValueSequencePtr>();
+  auto shape_value_temp = GetValueNode(node->input(2));
+  MS_EXCEPTION_IF_NULL(shape_value_temp);
+  auto shape_value = shape_value_temp->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(shape_value);
   auto shape = shape_value->value();
   if (shape.empty()) {
@@ -676,7 +683,7 @@ void InsertParallelOpt(const FuncGraphManagerPtr &manager, const AnfNodeIndexSet
           MS_LOG(INFO) << "Parallel optimizer is shared between " << parameter->ToString() << " and "
                        << GetPrimName(cnode);
         } else {
-          MS_LOG(ERROR) << "Can not find the shared AllGather with multiple node users.";
+          MS_LOG(WARNING) << "Can not find the shared AllGather with multiple node users.";
         }
       } else {
         InsertAllGatherOp(root, opt_shard_group, param_pair, parameter, op_name, is_shared_param);

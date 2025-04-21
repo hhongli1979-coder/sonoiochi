@@ -116,11 +116,11 @@ void SeqvppScheduler::ComputeCycleList() {
   if (stage_num_ < seq_chunk_size_) {
     MS_LOG(EXCEPTION) << "For seq vpp scheduler, pp should large than seq_chunk_size.";
   }
+  if (micro_size_ * seq_chunk_size_ < stage_num_) {
+    MS_LOG(EXCEPTION) << "For seq vpp scheduler, micro_num * seq_chunk_size should be greater than or equal to pp.";
+  }
   size_t cycle_value = LongToSize(stage_num_ / seq_chunk_size_);
   size_t cycle_size = LongToSize(micro_size_ / cycle_value);
-  if (LongToSize(micro_size_) < cycle_size) {
-    MS_LOG(EXCEPTION) << "For seq vpp scheduler, micro_num * seq_chunk_size should large than pp.";
-  }
   cycle_list_.resize(cycle_size, cycle_value);
 
   size_t cycled_index = cycle_size * cycle_value;
@@ -708,6 +708,7 @@ void SeqpipeScheduler::Reorder() {
       auto prior_recv = GetBorderNode(kReceive, index);
       Add1f1bAttr(prior_recv, kCNodeAttr1f1bIndexRecv, index_1f1b);
       Add1f1bAttr(post_recv, kCNodeAttr1f1bIndexInterRecv, index_1f1b);
+      ControlOrder(prior_cell.second, next_cell.first, kPrimalAttr1b1fCallCall);
       ++index_1f1b;
     }
     if (IsPrimitiveCNode(post_recv.first.border, prim::kPrimReceive)) {
@@ -737,9 +738,16 @@ void SeqpipeScheduler::Reorder() {
       ControlOrder(prior_cell.second, send.first, "call_send");
     }
   }
+  auto last_cell = GetBorderNode(kCell, execute_order_.size() - 1);
+  auto last_send = GetBorderNode(kSend, execute_order_.size() - 1);
+  if (IsPrimitiveCNode(last_send.first.border, prim::kPrimSend)) {
+    ControlOrder(last_cell.second, last_send.first, "call_send");
+  }
+
   Reorder1f1bOverlap();
   SchedulerOrder();
   OptimizerShardCommReorder();
+  ReorderShardedParam();
 }
 
 AbstractBasePtr SeqpipeScheduler::GenerateTupleAbstract(const std::vector<AnfNodePtr> &nodes) {
@@ -920,6 +928,22 @@ void SeqpipeScheduler::SchedulerOrder() {
   if (stage_ != 0) {
     MS_LOG(INFO) << "(node, micro, chunk, seq_chunk, is_bp): (send, " << micro_size_ - 1 << ", 0, 0, 1)";
   }
+}
+
+void SeqpipeScheduler::ReorderShardedParam() {
+  if (fwd_params_.empty()) {
+    return;
+  }
+  auto fwd_begin_info = execute_order_.front();
+  auto bwd_end_info = execute_order_.back();
+  std::sort(fwd_params_.begin(), fwd_params_.end(), SortFuncInsideMicro);
+  std::sort(bwd_params_.begin(), bwd_params_.end(), SortFuncInsideMicro);
+  auto prior = fwd_params_.back();
+  auto last = sorted_fwd_begin_[fwd_begin_info.chunk][fwd_begin_info.micro][fwd_begin_info.seq_chunk];
+  ControlOrder(prior, last.first);
+  auto prior2 = sorted_bwd_end_[bwd_end_info.chunk][bwd_end_info.micro][bwd_end_info.seq_chunk];
+  auto last2 = bwd_params_.front();
+  ControlOrder(prior2.second, last2);
 }
 
 void SeqpipeScheduler::OptimizerShardCommReorder() {

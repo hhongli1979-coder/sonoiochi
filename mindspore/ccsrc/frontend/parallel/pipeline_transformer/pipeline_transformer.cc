@@ -888,7 +888,14 @@ AnfNodeIndexSet PipelineTransformer::GetParameterLoadUsers(const AnfNodePtr &nod
           continue;
         }
         const auto &param_users = param_iter->second;
-        users.insert(param_users.begin(), param_users.end());
+        for (const auto &u : param_users) {
+          if (IsPrimitiveCNode(u.first, prim::kPrimLoad)) {
+            const auto &load_users = node_users_map.at(u.first);
+            users.insert(load_users.begin(), load_users.end());
+          } else {
+            users.insert(u);
+          }
+        }
       } else {
         users.insert(user);
       }
@@ -1069,10 +1076,8 @@ void PipelineTransformer::RemoveMonadNode() {
       auto node_users = node_users_map[node];
       for (auto &user_node : node_users) {
         auto monad_node = NewValueNode(kUMonad);
-        monad_node->set_abstract(kUMonad->ToAbstract());
         if (abs->isa<abstract::AbstractIOMonad>()) {
           monad_node = NewValueNode(kIOMonad);
-          monad_node->set_abstract(kIOMonad->ToAbstract());
         }
         manager_->SetEdge(user_node.first, user_node.second, monad_node);
       }
@@ -1601,7 +1606,9 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
   auto send = CreateCNodeByInputsAndAttr(main_graph_, SEND, SEND, send_input, attrs);
   bool is_param = old->HasPrimalAttr(PIPELINE_END) ? false : true;
   auto prim = GetCNodePrimitive(send);
+  MS_EXCEPTION_IF_NULL(prim);
   auto old_prim = GetCNodePrimitive(old);
+  MS_EXCEPTION_IF_NULL(old_prim);
   prim->set_attr(SHAPE, old_prim->GetAttr(SHAPE));
   prim->set_attr(DTYPE, old_prim->GetAttr(DTYPE));
   if (!is_param) {
@@ -2018,10 +2025,8 @@ void PipelineTransformer::RedundancyNode(const AnfNodePtr &node,
       auto abs = cnode->abstract();
       MS_EXCEPTION_IF_NULL(abs);
       auto monad_node = NewValueNode(kUMonad);
-      monad_node->set_abstract(kUMonad->ToAbstract());
       if (abs->isa<abstract::AbstractIOMonad>()) {
         monad_node = NewValueNode(kIOMonad);
-        monad_node->set_abstract(kIOMonad->ToAbstract());
       }
       manager_->SetEdge(cnode, node_user_pair.second, monad_node);
       continue;

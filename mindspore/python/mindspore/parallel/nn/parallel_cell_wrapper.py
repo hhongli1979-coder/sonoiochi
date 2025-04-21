@@ -21,8 +21,11 @@ from mindspore import nn
 from mindspore.ops import operations as P
 from mindspore.nn.cell import Cell
 from mindspore.nn.wrap.cell_wrapper import _MicroBatch
+from mindspore import log as logger
+
 
 __all__ = ['PipelineCell', 'Pipeline', 'MicroBatchInterleaved', 'GradAccumulation']
+
 
 class PipelineCell(Cell):
     """
@@ -93,13 +96,13 @@ class PipelineCell(Cell):
             # if there are any config elements left, print them
             if config_dict:
                 for config_cell_name, config_stage_num in config_dict.items():
-                    print("pipeline_cell stage_config set pipeline_stage fail!")
-                    print("config cell name:" + str(config_cell_name) +
-                          " config stage num:" + str(config_stage_num))
-                print("network:" + str(self.network))
-                print("cell name available:")
+                    logger.error("pipeline_cell stage_config set pipeline_stage fail!")
+                    logger.warning("config cell name:" + str(config_cell_name) +
+                                   " config stage num:" + str(config_stage_num))
+                logger.warning("network:" + str(self.network))
+                logger.warning("cell name available:")
                 for cell_name, cell in self.network.cells_and_names():
-                    print(cell_name)
+                    logger.warning(cell_name)
                 raise KeyError("For 'PipelineCell', the argument 'stage_config' : {} is not "
                                "found in 'network' : {}".format(config_dict, network))
 
@@ -114,9 +117,10 @@ class PipelineCell(Cell):
                 ret = output
         return ret
 
+
 class Pipeline(PipelineCell):
     """
-    Slice MiniBatch into finer-grained MicroBatch for use in pipeline-parallel training.
+    Specify the number of micro_batch for pipeline parallelism and the division rules for stage.
 
     Note:
         micro_size must be greater or equal to pipeline stages.
@@ -125,6 +129,13 @@ class Pipeline(PipelineCell):
         network (Cell): The target network to wrap.
         micro_size (int): MicroBatch size.
         stage_config (dict, optional): Stage configuration for cell's execution in pipeline parallel. Default ``None``.
+
+    Raises:
+        TypeError: The type of `net` is not cell.
+        TypeError: If the type of `micro_size` is not int.
+        ValueError: When `micro_size` is 0 or negative value.
+        KeyError: `dict` cell name matching exception,
+            there are remaining configuration items after traversing all `cell` under the current net.
 
     Supported Platforms:
         ``Ascend``
@@ -137,10 +148,12 @@ class Pipeline(PipelineCell):
         >>> net = Pipeline(net, 4, stage_config={"cell_name_0": 0, "cell_name_1": 1})
     """
 
+
 class MicroBatchInterleaved(Cell):
     """
-    This function splits the input at the 0th into interleave_num pieces and then performs
-    the computation of the wrapped cell. Application scenario: When there is model parallelism in semi-automatic mode
+    Implement the static graph parallel multi-copy splitting function to enable concurrent computation
+    and communication.
+    Application scenario: When there is model parallelism in semi-automatic mode
     and network, if the first slice data is calculating forward, the second slice data will execute the
     communication operators at the same time, to achieve the performance acceleration of communication and computing
     concurrency.
@@ -194,11 +207,16 @@ class MicroBatchInterleaved(Cell):
 
 class GradAccumulation(Cell):
     """
-    Wrap the network with Micro Batch to enable the grad accumulation.
+    Implementation of parallel gradient accumulation for static graphs.
 
     Args:
         network (Cell): The target network to wrap.
         micro_size (int): MicroBatch size.
+
+    Raises:
+        TypeError: The type of `network` is not cell.
+        TypeError: If the type of `micro_size` is not int.
+        ValueError: When `micro_size` is 0 or negative value.
 
     Supported Platforms:
         ``Ascend``

@@ -19,7 +19,6 @@ Basic Block
 
     mindspore.nn.Cell
     mindspore.nn.GraphCell
-    mindspore.nn.Buffer
     mindspore.nn.LossBase
     mindspore.nn.Optimizer
 
@@ -51,7 +50,6 @@ Wrapper Layer
     mindspore.nn.GradAccumulationCell
     mindspore.nn.ParameterUpdate
     mindspore.nn.PipelineCell
-    mindspore.nn.PipelineGradReducer
     mindspore.nn.TimeDistributed
     mindspore.nn.TrainOneStepCell
     mindspore.nn.TrainOneStepWithLossScaleCell
@@ -409,4 +407,3 @@ Tools
     :template: classtemplate.rst
 
     mindspore.nn.utils.no_init_parameters
-    mindspore.nn.utils.hooks.RemovableHandle
