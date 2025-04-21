@@ -54,6 +54,8 @@ class ASCEND_RES_MANAGER_EXPORT DefaultAscendMemoryPool : public AbstractAscendM
   }
 
   const bool IsEnableEagerFree() const override { return AbstractAscendMemoryPoolSupport::IsEnableEagerFree(); }
+
+  size_t EmptyCache() override;
 };
 using DefaultAscendMemoryPoolPtr = std::shared_ptr<DefaultAscendMemoryPool>;
 
@@ -192,6 +194,8 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
   void SetEnableVmm(bool enable_vmm) override { instance_->SetEnableVmm(enable_vmm); }
 
   const bool SyncAllStreams() override { return instance_->SyncAllStreams(); }
+
+  size_t EmptyCache() override { return instance_->EmptyCache(); }
 
   size_t AllocDeviceMemByEagerFree(size_t size, DeviceMemPtr *addr) override {
     return instance_->AllocDeviceMemByEagerFree(size, addr);
