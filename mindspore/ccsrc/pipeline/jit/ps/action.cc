@@ -1166,7 +1166,8 @@ AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
   auto abs_tensor = value_abs->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(abs_tensor);
   auto ref_key = std::make_shared<RefKey>(param->name());
-  return std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
+  return std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key,
+                                                       abstract::AbstractRefTensor::RefTensorType::kParameter);
 }
 
 namespace {
@@ -1261,8 +1262,10 @@ bool IsCreatedByViewOp(const AnfNodePtr &node) {
   }
   auto abstract = node->abstract();
   if (abstract != nullptr && abstract->isa<abstract::AbstractRefTensor>()) {
-    constexpr auto kViewOp = abstract::AbstractRefTensor::RefTensorType::kViewOp;
-    if (abstract->cast_ptr<abstract::AbstractRefTensor>()->ref_type() == kViewOp) {
+    constexpr auto kViewInputOp = abstract::AbstractRefTensor::RefTensorType::kViewInputOp;
+    constexpr auto kViewOutputOp = abstract::AbstractRefTensor::RefTensorType::kViewOutputOp;
+    const auto &ref_type = abstract->cast_ptr<abstract::AbstractRefTensor>()->ref_type();
+    if (ref_type == kViewInputOp || ref_type == kViewOutputOp) {
       return true;
     }
   }

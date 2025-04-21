@@ -813,9 +813,10 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTupleUnfoldForTupleGetItem(c
   auto abs = GenerateAbsByOpInfer(prim::kPrimRealTupleGetItem, {input, index_input});
   MS_EXCEPTION_IF_NULL(abs);
   if (common::AnfAlgo::HasAbstractRef(node) && abs->isa<abstract::AbstractTensor>()) {
-    abs = std::make_shared<abstract::AbstractRefTensor>(
-      abs->cast<abstract::AbstractTensorPtr>(),
-      node->abstract()->cast<std::shared_ptr<abstract::AbstractRefTensor>>()->ref_key_value());
+    auto ref_tensor = node->abstract()->cast<std::shared_ptr<abstract::AbstractRefTensor>>();
+    MS_EXCEPTION_IF_NULL(ref_tensor);
+    abs = std::make_shared<abstract::AbstractRefTensor>(abs->cast<abstract::AbstractTensorPtr>(),
+                                                        ref_tensor->ref_key_value(), ref_tensor->ref_type());
   }
   MS_LOG(DEBUG) << "Abstract for RealTupleGetItem op is " << abs->ToString();
   node->set_abstract(abs);
