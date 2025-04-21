@@ -602,6 +602,19 @@ class ModelCheckpoint(Callback):
         
         self._step_start_time = time.time()
 
+    def step_begin(self, run_context):
+        """
+        Waiting the checkpoint at the begin of step.
+
+        Args:
+            run_context (RunContext): Context of the train running.
+        """
+        if self._d2h_async and self._config.async_save:
+            thread_list = threading.enumerate()
+            for thread in thread_list:
+                if thread.getName() == "async_save_ckpt_cb":
+                    thread.join()
+
     def step_end(self, run_context):
         """
         Save the checkpoint at the end of step.
