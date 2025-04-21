@@ -86,6 +86,9 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 }
 
 py::object ${func_name}(const py::args &args) {
+  if (trace::Compiled()){
+    return trace::DefaultOutput();
+  }
   if (args.size() != kIndex2) {
     MS_LOG(EXCEPTION) << "Two args are needed by RunOp"
                       << ", but got " << args.size();
@@ -104,10 +107,13 @@ class ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {
    ~${class_name}PrimAdapter() = default;
    std::string name() override { return "${class_name}"; }
    py::object Call(const py::list &args) {
+     if (trace::Compiled()){
+       return trace::DefaultOutput();
+     }
      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
                                         "${class_name}", false, true);
      auto res = ${func_name}_Base(prim::kPrim${class_name}, args);
-     trace::Capture(args, "${class_name}", &res);
+     trace::Capture(args, prim::kPrim${class_name}, &res);
      return res;
    }
 };
