@@ -69,43 +69,43 @@ if(MSLITE_ENABLE_CONVERTER)
         add_compile_definitions(ENABLE_GPU)
     endif()
 
-    if(MSLITE_ENABLE_GRAPH_KERNEL)
-
-        if(AKG_USE_LLVM)
-            add_compile_definitions(AKG_USE_LLVM)
-            message(STATUS "Converter support Graph Kernel CPU backend")
-        endif()
-
-        if(AKG_ENABLE_D)
-            add_compile_definitions(AKG_ENABLE_D)
-            message(STATUS "Converter support Graph Kernel Ascend backend")
-        endif()
-
-        if(AKG_USE_CUDA)
-            add_compile_definitions(AKG_USE_CUDA)
-            message(STATUS "Converter support Graph Kernel CUDA backend")
-        endif()
-
-        add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
-        file(GLOB_RECURSE GRAPH_KERNEL_SRC
-                ${TOOLS_DIR}/graph_kernel/common/*.cc
-                ${TOOLS_DIR}/graph_kernel/converter/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/core/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/expander/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/expanders/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/model/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/split_model/*.cc
-                ${CCSRC_DIR}/backend/common/graph_kernel/graph_kernel_flags.cc
-                ${CCSRC_DIR}/kernel/graph_kernel/graph_kernel_json_generator.cc
-                ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
-                )
-        set_property(SOURCE ${GRAPH_KERNEL_SRC}
-            PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_GRAPH_KERNEL)
-        set(CCSRC_SRC
-                ${CCSRC_SRC}
-                ${GRAPH_KERNEL_SRC}
-                )
-    endif()
+#    if(MSLITE_ENABLE_GRAPH_KERNEL)
+#
+#        if(AKG_USE_LLVM)
+#            add_compile_definitions(AKG_USE_LLVM)
+#            message(STATUS "Converter support Graph Kernel CPU backend")
+#        endif()
+#
+#        if(AKG_ENABLE_D)
+#            add_compile_definitions(AKG_ENABLE_D)
+#            message(STATUS "Converter support Graph Kernel Ascend backend")
+#        endif()
+#
+#        if(AKG_USE_CUDA)
+#            add_compile_definitions(AKG_USE_CUDA)
+#            message(STATUS "Converter support Graph Kernel CUDA backend")
+#        endif()
+#
+#        add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
+#        file(GLOB_RECURSE GRAPH_KERNEL_SRC
+#                ${TOOLS_DIR}/graph_kernel/common/*.cc
+#                ${TOOLS_DIR}/graph_kernel/converter/*.cc
+#                ${CCSRC_DIR}/backend/common/graph_kernel/core/*.cc
+#                ${CCSRC_DIR}/backend/common/graph_kernel/expander/*.cc
+#                ${CCSRC_DIR}/backend/common/graph_kernel/expanders/*.cc
+#                ${CCSRC_DIR}/backend/common/graph_kernel/model/*.cc
+#                ${CCSRC_DIR}/backend/common/graph_kernel/split_model/*.cc
+#                ${CCSRC_DIR}/backend/common/graph_kernel/graph_kernel_flags.cc
+#                ${CCSRC_DIR}/kernel/graph_kernel/graph_kernel_json_generator.cc
+#                ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
+#                )
+#        set_property(SOURCE ${GRAPH_KERNEL_SRC}
+#            PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_GRAPH_KERNEL)
+#        set(CCSRC_SRC
+#                ${CCSRC_SRC}
+#                ${GRAPH_KERNEL_SRC}
+#                )
+#    endif()
 
     set_property(SOURCE ${CCSRC_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
     add_library(ccsrc_src_mid OBJECT ${CCSRC_SRC})

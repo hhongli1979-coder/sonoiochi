@@ -203,14 +203,14 @@ else()
         )
 endif()
 
-if(MSLITE_ENABLE_GRAPH_KERNEL)
-    file(GLOB_RECURSE GRAPH_KERNEL_SRC
-        ${TOOLS_DIR}/graph_kernel/common/*.cc
-        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
-        ${OPS_DIR}/kernel/cpu/akg/akg_kernel_loader.cc
-        )
-    set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
-endif()
+#if(MSLITE_ENABLE_GRAPH_KERNEL)
+#    file(GLOB_RECURSE GRAPH_KERNEL_SRC
+#        ${TOOLS_DIR}/graph_kernel/common/*.cc
+#        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
+#        ${OPS_DIR}/kernel/cpu/akg/akg_kernel_loader.cc
+#        )
+#    set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
+#endif()
 
 if(NOT MSLITE_ENABLE_COREML)
     set(LITE_SRC ${LITE_SRC}
@@ -256,9 +256,9 @@ if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
             AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64)
         target_link_libraries(lite-unified-executor log)
     endif()
-    if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
-        target_link_libraries(lite-unified-executor minddata_eager_mid minddata-lite)
-    endif()
+#    if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
+#        target_link_libraries(lite-unified-executor minddata_eager_mid minddata-lite)
+#    endif()
 
     ########################## build optimize and float16 library #################################
     if(PLATFORM_ARM)

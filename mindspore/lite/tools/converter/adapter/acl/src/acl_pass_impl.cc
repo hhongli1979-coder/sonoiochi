@@ -1304,14 +1304,14 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(ERROR) << "Set acl model options error!";
     return false;
   }
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-  auto soc_version = this->options_->GetSocVersion();
-  param_->device = soc_version;
-  if (GraphKernelOptimize(func_graph, param_) != lite::RET_OK) {
-    MS_LOG(ERROR) << "Run graphkernel optimization failed.";
-    return false;
-  }
-#endif
+  //#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+  //  auto soc_version = this->options_->GetSocVersion();
+  //  param_->device = soc_version;
+  //  if (GraphKernelOptimize(func_graph, param_) != lite::RET_OK) {
+  //    MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+  //    return false;
+  //  }
+  //#endif
 
   if (PostProcCustomOp(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Post proc CustomOp failed.";

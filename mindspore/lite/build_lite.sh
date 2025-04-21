@@ -243,72 +243,72 @@ get_python_tag(){
     echo ${py_tags}
 }
 
-build_akg() {
-  local python_version=`python3 -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1}'` || true
-  if [[ "${python_version}" == "3" ]]; then
-    echo "---------------- AKG: build start ----------------"
-    AKG_DIR=${BASEPATH}/akg
-    BUILD_DIR=${BASEPATH}/mindspore/lite/build
-    write_version() {
-        cd ${AKG_DIR}
-        if [ ! -e ${AKG_DIR}/version.txt ]; then
-            version=$(git branch | sed -n '/\* /s///p')
-            if [ -z "${version}" ]; then
-                version='master'
-            fi
-            echo ${version#r} >${BUILD_DIR}/akg/version.txt
-        else
-          cp ${AKG_DIR}/version.txt ${BUILD_DIR}/akg
-        fi
-        cp ${AKG_DIR}/setup.py ${BUILD_DIR}/akg/akg_setup.py
-    }
-    cd ${BUILD_DIR}
-    mkdir -pv akg
-    write_version
-    cd ${BUILD_DIR}/akg
-    mkdir -pv build
-    cd build
-    if [[ "X${DEBUG_MODE}" == "Xon" ]]; then
-        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS}  -DCMAKE_BUILD_TYPE=Debug -DUSE_AKG_LOG=1"
-    fi
-    # check llvm version for akg
-    AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_RPC=ON "
-    USE_LLVM=`bash ${BASEPATH}/scripts/build/akg_find_llvm.sh`
-    if [[ "X$USE_LLVM" == "Xon" ]]; then
-        graph_kernel_cfg="-DAKG_USE_LLVM=ON ${graph_kernel_cfg}"
-        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_LLVM=ON"
-    fi
-    if [[ ("X${MSLITE_GPU_BACKEND}" == "Xtensorrt") && $1 == "x86_64" ]]; then
-        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_CUDA=ON"
-        graph_kernel_cfg="-DAKG_USE_CUDA=ON ${graph_kernel_cfg}"
-    fi
-    if [[ ("X${MSLITE_ENABLE_ACL}" == "Xon") ]]; then
-        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DENABLE_D=ON"
-        graph_kernel_cfg="-DAKG_ENABLE_D=ON ${graph_kernel_cfg}"
-    fi
-    echo "cmake ${AKG_CMAKE_ARGS}"
-    cmake -S ${AKG_DIR} ${AKG_CMAKE_ARGS} -B .
-    cmake --build . -j$THREAD_NUM
-    cmake --install .
-    cd ${BUILD_DIR}/akg
-    [ -d dist ] && rm -rf dist
-    python3 ${BUILD_DIR}/akg/akg_setup.py bdist_wheel
-    cd dist
-    for file in *.whl; do
-        file_name=$(basename $file)
-        prefix=$(echo $file_name | cut -d '-' -f 1-2)
-        PY_TAGS=`get_python_tag`
-        akg_pkg_name="${prefix}-${PY_TAGS}-linux_$1.whl"
-        mv $file ${akg_pkg_name}
-        sha256sum -b "$akg_pkg_name" >"$akg_pkg_name.sha256"
-        akg_package_path=dist/${akg_pkg_name}
-    done
-    echo "---------------- AKG: build end ----------------"
-    cd ${BUILD_DIR}
-  else
-    echo -e "\e[31mPython3 not found, so AKG will not be compiled. \e[0m"
-  fi
-}
+#build_akg() {
+#  local python_version=`python3 -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1}'` || true
+#  if [[ "${python_version}" == "3" ]]; then
+#    echo "---------------- AKG: build start ----------------"
+#    AKG_DIR=${BASEPATH}/akg
+#    BUILD_DIR=${BASEPATH}/mindspore/lite/build
+#    write_version() {
+#        cd ${AKG_DIR}
+#        if [ ! -e ${AKG_DIR}/version.txt ]; then
+#            version=$(git branch | sed -n '/\* /s///p')
+#            if [ -z "${version}" ]; then
+#                version='master'
+#            fi
+#            echo ${version#r} >${BUILD_DIR}/akg/version.txt
+#        else
+#          cp ${AKG_DIR}/version.txt ${BUILD_DIR}/akg
+#        fi
+#        cp ${AKG_DIR}/setup.py ${BUILD_DIR}/akg/akg_setup.py
+#    }
+#    cd ${BUILD_DIR}
+#    mkdir -pv akg
+#    write_version
+#    cd ${BUILD_DIR}/akg
+#    mkdir -pv build
+#    cd build
+#    if [[ "X${DEBUG_MODE}" == "Xon" ]]; then
+#        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS}  -DCMAKE_BUILD_TYPE=Debug -DUSE_AKG_LOG=1"
+#    fi
+#    # check llvm version for akg
+#    AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_RPC=ON "
+#    USE_LLVM=`bash ${BASEPATH}/scripts/build/akg_find_llvm.sh`
+#    if [[ "X$USE_LLVM" == "Xon" ]]; then
+#        graph_kernel_cfg="-DAKG_USE_LLVM=ON ${graph_kernel_cfg}"
+#        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_LLVM=ON"
+#    fi
+#    if [[ ("X${MSLITE_GPU_BACKEND}" == "Xtensorrt") && $1 == "x86_64" ]]; then
+#        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DUSE_CUDA=ON"
+#        graph_kernel_cfg="-DAKG_USE_CUDA=ON ${graph_kernel_cfg}"
+#    fi
+#    if [[ ("X${MSLITE_ENABLE_ACL}" == "Xon") ]]; then
+#        AKG_CMAKE_ARGS="${AKG_CMAKE_ARGS} -DENABLE_D=ON"
+#        graph_kernel_cfg="-DAKG_ENABLE_D=ON ${graph_kernel_cfg}"
+#    fi
+#    echo "cmake ${AKG_CMAKE_ARGS}"
+#    cmake -S ${AKG_DIR} ${AKG_CMAKE_ARGS} -B .
+#    cmake --build . -j$THREAD_NUM
+#    cmake --install .
+#    cd ${BUILD_DIR}/akg
+#    [ -d dist ] && rm -rf dist
+#    python3 ${BUILD_DIR}/akg/akg_setup.py bdist_wheel
+#    cd dist
+#    for file in *.whl; do
+#        file_name=$(basename $file)
+#        prefix=$(echo $file_name | cut -d '-' -f 1-2)
+#        PY_TAGS=`get_python_tag`
+#        akg_pkg_name="${prefix}-${PY_TAGS}-linux_$1.whl"
+#        mv $file ${akg_pkg_name}
+#        sha256sum -b "$akg_pkg_name" >"$akg_pkg_name.sha256"
+#        akg_package_path=dist/${akg_pkg_name}
+#    done
+#    echo "---------------- AKG: build end ----------------"
+#    cd ${BUILD_DIR}
+#  else
+#    echo -e "\e[31mPython3 not found, so AKG will not be compiled. \e[0m"
+#  fi
+#}
 
 build_python_wheel_package() {
   local python_version=`python3 -V 2>&1 | awk '{print $2}' | awk -F '.' '{print $1}'` || true
@@ -424,7 +424,7 @@ build_lite() {
     if [[ "$(uname)" == "Darwin" && "${local_lite_platform}" != "x86_64" ]]; then
       LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
       LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off"
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
       LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DENABLE_BITCODE=0 -G Xcode"
       CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
     fi
@@ -464,24 +464,24 @@ build_lite() {
         # CPU : iOS-aarch32
         pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch32
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DARCHS=armv7;armv7s"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
       elif [[ "${TOOLCHAIN_NAME}" == "ohos-lite" ]]; then
         # Hi3516D : OpenHarmony-aarch32
         CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/ohos-lite.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=ohos-lite"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off"
       elif [[ "${TOOLCHAIN_NAME}" == "himix200" ]]; then
         # Hi3516D : Linux-aarch32
         CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/himix200.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=himix200"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
       elif [[ "${TOOLCHAIN_NAME}" == "ohos" ]]; then
         pkg_name=mindspore-lite-${VERSION_STR}-ohos-arm32
         CMAKE_TOOLCHAIN_FILE=${OHOS_NDK}/build/cmake/ohos.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DCMAKE_OHOS_NDK=${OHOS_NDK} -DOHOS_ARCH=armeabi-v7a -DOHOS_STL=c++_static -DTOOLCHAIN_NAME=${TOOLCHAIN_NAME}"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
       else
         # CPU : Android-aarch32
@@ -492,7 +492,7 @@ build_lite() {
         fi
         export PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
         CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=armeabi-v7a -DANDROID_TOOLCHAIN_NAME=clang -DANDROID_STL=${MSLITE_ANDROID_STL}"
       fi
@@ -503,27 +503,27 @@ build_lite() {
         pkg_name=mindspore-lite-${VERSION_STR}-ios-aarch64
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DARCHS=arm64"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
       elif [[ "${TOOLCHAIN_NAME}" == "himix100" ]]; then
         # Hi3559A :
         CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/himix100.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=himix100"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
       elif [[ "${TOOLCHAIN_NAME}" == "mix210" ]]; then
         # SD3403 :
         CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/mix210.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=mix210"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
       elif [[ "${TOOLCHAIN_NAME}" == "ohos" ]]; then
         pkg_name=mindspore-lite-${VERSION_STR}-ohos-aarch64
         CMAKE_TOOLCHAIN_FILE=${OHOS_NDK}/build/cmake/ohos.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DCMAKE_OHOS_NDK=${OHOS_NDK} -DOHOS_ARCH=arm64-v8a -DOHOS_STL=c++_static -DTOOLCHAIN_NAME=${TOOLCHAIN_NAME}"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off"
       elif [[ "${AOS_SDK}" ]]; then
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
+#        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTARGET_AOS_ARM=on"
         if [[ "${TOOLCHAIN_NAME}" == "gcc" ]]; then
           LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=gcc"
@@ -545,7 +545,7 @@ build_lite() {
           export PATH=${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin:${ANDROID_NDK}/toolchains/arm-linux-androideabi-4.9/prebuilt/linux-x86_64/bin:${PATH}
           CMAKE_TOOLCHAIN_FILE=${ANDROID_NDK}/build/cmake/android.toolchain.cmake
           LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DANDROID_NATIVE_API_LEVEL=19 -DANDROID_NDK=${ANDROID_NDK} -DANDROID_ABI=arm64-v8a -DANDROID_TOOLCHAIN_NAME=aarch64-linux-android-clang -DANDROID_STL=${MSLITE_ANDROID_STL}"
-          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
+#          LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=full"
         fi
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_FP16=on"
       fi
@@ -554,7 +554,7 @@ build_lite() {
        CMAKE_TOOLCHAIN_FILE=${BASEPATH}/cmake/lite_ios.cmake
        LITE_CMAKE_ARGS=`echo $LITE_CMAKE_ARGS | sed 's/-DCMAKE_BUILD_TYPE=Debug/-DCMAKE_BUILD_TYPE=Release/g'`
        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM=SIMULATOR64 -DPLATFORM_ARM64=off -DENABLE_NEON=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_NPU=off"
-       LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
+#       LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off"
        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TOOLS=off -DMSLITE_ENABLE_CONVERTER=off"
        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -G Xcode .."
     else
@@ -566,7 +566,7 @@ build_lite() {
         CMAKE_TOOLCHAIN_FILE=${BASEPATH}/mindspore/lite/cmake/${TOOLCHAIN_NAME}.toolchain.cmake
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DTOOLCHAIN_NAME=${TOOLCHAIN_NAME}"
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_MCU=on"
-        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_MINDDATA_IMPLEMENT=off -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_TOOLS=off"
+        LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DMSLITE_ENABLE_TRAIN=off -DMSLITE_GPU_BACKEND=off -DMSLITE_ENABLE_TOOLS=off"
       else
         # CPU : Linux-x86_64
         LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} -DPLATFORM_X86_64=on"
@@ -585,15 +585,15 @@ build_lite() {
     if [[ ("${local_lite_platform}" == "arm64" || "${local_lite_platform}" == "arm32") && "${TOOLCHAIN_NAME}" != "ohos" ]]; then
       echo "default link libc++_static.a, export MSLITE_ANDROID_STL=c++_shared to link libc++_shared.so"
     fi
-    if [[ ("X${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" != "Xon") && ("X${MSLITE_ENABLE_CLOUD_INFERENCE}" != "Xon") ]]; then
-      ENABLE_AKG="off"
-    fi
-    if [[ ( ("${local_lite_platform}" == "x86_64" && "${machine}" == "x86_64") || ("${local_lite_platform}" == "arm64" && ${machine} == "aarch64") ) && ("${ENABLE_AKG}" == "on") ]]; then
-      akg_package_path=""
-      graph_kernel_cfg=""
-      build_akg ${machine}
-      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} ${graph_kernel_cfg} -DAKG_PKG_PATH=${akg_package_path}"
-    fi
+#    if [[ ("X${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" != "Xon") && ("X${MSLITE_ENABLE_CLOUD_INFERENCE}" != "Xon") ]]; then
+#      ENABLE_AKG="off"
+#    fi
+#    if [[ ( ("${local_lite_platform}" == "x86_64" && "${machine}" == "x86_64") || ("${local_lite_platform}" == "arm64" && ${machine} == "aarch64") ) && ("${ENABLE_AKG}" == "on") ]]; then
+#      akg_package_path=""
+#      graph_kernel_cfg=""
+#      build_akg ${machine}
+#      LITE_CMAKE_ARGS="${LITE_CMAKE_ARGS} ${graph_kernel_cfg} -DAKG_PKG_PATH=${akg_package_path}"
+#    fi
     echo "cmake ${LITE_CMAKE_ARGS} ${BASEPATH}/mindspore/lite"
     cmake ${LITE_CMAKE_ARGS} "${BASEPATH}/mindspore/lite"
 

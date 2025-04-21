@@ -36,9 +36,9 @@
 #include "src/extendrt/utils/func_graph_utils.h"
 #include "plugin/res_manager/ascend/op_adapter/transform_util.h"
 #include "flow_graph/data_flow.h"
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
-#endif
+//#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+//#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
+//#endif
 #include "src/extendrt/utils/tensor_utils.h"
 #include "external/ge_common/ge_api_error_codes.h"
 #include "src/extendrt/delegate/ascend_ge/aoe_api_tune_process.h"
@@ -79,22 +79,22 @@ size_t ALIGN_UP_REF_DATA(size_t size) {
   return ((size + kMemAlignSize + kAlignRefData - 1) / kMemAlignSize) * kMemAlignSize;
 }
 
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-std::shared_ptr<ConverterPara> ParseGraphKernelConfigs(const ConfigInfos &maps) {
-  if (maps.find(kGraphKernelParam) == maps.end()) {
-    return nullptr;
-  }
-  auto param = std::make_shared<ConverterPara>();
-  const auto &gk_map = maps.at(kGraphKernelParam);
-  std::stringstream oss;
-  for (const auto &item : gk_map) {
-    oss << "--" << item.first << "=" << item.second << " ";
-  }
-  param->device = GetSocVersion();
-  param->graphKernelParam.graph_kernel_flags = oss.str();
-  return param;
-}
-#endif
+//#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+// std::shared_ptr<ConverterPara> ParseGraphKernelConfigs(const ConfigInfos &maps) {
+//  if (maps.find(kGraphKernelParam) == maps.end()) {
+//    return nullptr;
+//  }
+//  auto param = std::make_shared<ConverterPara>();
+//  const auto &gk_map = maps.at(kGraphKernelParam);
+//  std::stringstream oss;
+//  for (const auto &item : gk_map) {
+//    oss << "--" << item.first << "=" << item.second << " ";
+//  }
+//  param->device = GetSocVersion();
+//  param->graphKernelParam.graph_kernel_flags = oss.str();
+//  return param;
+//}
+//#endif
 
 backend::ge_backend::DfGraphPtr GenExampleGraph(const std::string &name) {
   MS_LOG(INFO) << "Gen fake graph name is " << name;
@@ -1303,23 +1303,23 @@ backend::ge_backend::DfGraphPtr GeGraphExecutor::CompileGraphCommon(
     return nullptr;
   }
 
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-  auto param = ParseGraphKernelConfigs(config_infos_);
-  if (param != nullptr) {
-    auto rank_id = common::GetEnv("RANK_ID");
-    if (rank_id.empty()) {
-      auto ascend_device_info = GeUtils::GetAscendDeviceInfo(context_);
-      if (ascend_device_info != nullptr) {
-        auto rank_id_value = ascend_device_info->GetRankID();
-        common::SetEnv("RANK_ID", std::to_string(rank_id_value).c_str());
-      }
-    }
-    if (GraphKernelOptimize(anf_graph, param) != lite::RET_OK) {
-      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
-      return nullptr;
-    }
-  }
-#endif
+  //#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+  //  auto param = ParseGraphKernelConfigs(config_infos_);
+  //  if (param != nullptr) {
+  //    auto rank_id = common::GetEnv("RANK_ID");
+  //    if (rank_id.empty()) {
+  //      auto ascend_device_info = GeUtils::GetAscendDeviceInfo(context_);
+  //      if (ascend_device_info != nullptr) {
+  //        auto rank_id_value = ascend_device_info->GetRankID();
+  //        common::SetEnv("RANK_ID", std::to_string(rank_id_value).c_str());
+  //      }
+  //    }
+  //    if (GraphKernelOptimize(anf_graph, param) != lite::RET_OK) {
+  //      MS_LOG(ERROR) << "Run graphkernel optimization failed.";
+  //      return nullptr;
+  //    }
+  //  }
+  //#endif
 
   auto remove_load_pass = std::make_shared<opt::RemoveLoadPass>();
   remove_load_pass->Run(anf_graph);

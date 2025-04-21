@@ -53,12 +53,12 @@ if(MSLITE_ENABLE_STRING_KERNEL)
             )
 endif()
 
-if(MSLITE_ENABLE_GRAPH_KERNEL)
-    set(LITE_SRC_COMMON_MID_SRC
-            ${LITE_SRC_COMMON_MID_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_library_loader.cc
-            )
-endif()
+#if(MSLITE_ENABLE_GRAPH_KERNEL)
+#    set(LITE_SRC_COMMON_MID_SRC
+#            ${LITE_SRC_COMMON_MID_SRC}
+#            ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_library_loader.cc
+#            )
+#endif()
 
 if(MSVC)
     set(LITE_SRC_COMMON_MID_SRC

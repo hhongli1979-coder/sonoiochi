@@ -95,14 +95,14 @@ target_link_libraries(
     libnvinfer
 )
 
-if(MSLITE_DEPS_AKG_TENSORRT)
-    add_library(libcuda SHARED IMPORTED)
-    set_target_properties(libcuda PROPERTIES IMPORTED_LOCATION ${CUDA_LIB_PATH}/stubs/libcuda.so)
-    target_link_libraries(
-        tensorrt_plugin
-        libcuda
-    )
-endif()
+#if(MSLITE_DEPS_AKG_TENSORRT)
+#    add_library(libcuda SHARED IMPORTED)
+#    set_target_properties(libcuda PROPERTIES IMPORTED_LOCATION ${CUDA_LIB_PATH}/stubs/libcuda.so)
+#    target_link_libraries(
+#        tensorrt_plugin
+#        libcuda
+#    )
+#endif()
 
 add_subdirectory(cuda_impl)
 
