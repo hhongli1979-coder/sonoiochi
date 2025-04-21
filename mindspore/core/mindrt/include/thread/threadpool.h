@@ -192,6 +192,7 @@ class MS_CORE_API ThreadPool {
   void ActiveWorkers();
   void SetWorkerIdMap();
   void ThreadPoolSetAffinity();
+  void APIThreadPoolSetAffinity(const std::vector<int> &cpu_list);
   // init task queues
   int TaskQueuesInit(size_t thread_num);
   void ChildAfterFork();

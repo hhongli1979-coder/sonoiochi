@@ -2137,7 +2137,9 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      std::to_string(graph_id), true);
   // Main thread bind to core.
-  BindCoreForMainThread();
+  if (common::GetEnv("ORIGIN_BIND_CORE_MAIN") == "on") {
+    BindCoreForMainThread();
+  }
 
   // Fetch the graph compiler info.
   const auto &graph_iter = actor_to_graph_compiler_info_.find(graph_id);
