@@ -862,7 +862,7 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
   MS_EXCEPTION_IF_NULL(graph);
-  dynamic_cast<device::ascend::GeDeviceContext *>(device_context_)->ContextInitGe();
+  dynamic_cast<device::ascend::GeDeviceContext *>(device_context_)->GeInitialize();
 
   auto graph_name = GetGraphName(graph);
   uint64_t start_time = profiler::GetClockSyscnt();
@@ -1144,7 +1144,6 @@ void GeGraphExecutor::DoAsyncCkpt(const FuncGraphPtr &graph) {
   if (cur_step >= (last_triggered_step + save_steps)) {
     if (SkipOrResetCopyAction()) {
       MS_LOG(INFO) << "Enable async d2h copy";
-      SavePrevStepWeight(kg->GetRootWeights(), ge_res_manager_->GetCopyDataStream());
       std::vector<AnfNodePtr> prev_part;
       std::vector<AnfNodePtr> storage_part;
       const std::vector<AnfNodePtr> &root_weights = kg->parameters();
@@ -1350,7 +1349,7 @@ void GeGraphExecutor::RunInitGraph(const std::string &graph_name) {
   }
 }
 
-void GeGraphExecutor::GraphInitGe() {
+void GeGraphExecutor::InitializeGe() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
