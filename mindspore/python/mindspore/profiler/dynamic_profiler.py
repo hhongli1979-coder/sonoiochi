@@ -22,6 +22,7 @@ import atexit
 import struct
 import random
 import multiprocessing
+from typing import Dict
 
 from mindspore import log as logger
 from mindspore.train import Callback
@@ -38,6 +39,8 @@ from mindspore.profiler.common.constant import (
 )
 from mindspore.profiler.common.util import no_exception_func
 
+
+CFG_BUFFER_SIZE = 1024 * 1024
 
 def get_real_rank():
     """get rank id"""
@@ -253,9 +256,13 @@ class DynamicProfilerMonitorBase(Callback):
     """
 
     def __init__(self, cfg_path, output_path=None, poll_interval=2, **kwargs):
-        self._cfg_path = cfg_path
-        self._cfg_json_path = os.path.join(self._cfg_path, "profiler_config.json")
-        self._cfg_json_path = os.path.realpath(self._cfg_json_path)
+        self._is_dyno = is_dyno_mode()
+        self._rank_id = get_real_rank()
+        if not self._is_dyno:
+            self._cfg_path = cfg_path
+            self._cfg_json_path = os.path.join(self._cfg_path, "profiler_config.json")
+            self._cfg_json_path = os.path.realpath(self._cfg_json_path)
+            self._init_cfg_json()
         self._output_path = "dyn_profile_data" if output_path is None else output_path
         self._poll_interval = poll_interval
         if not isinstance(self._poll_interval, int):
@@ -268,7 +275,6 @@ class DynamicProfilerMonitorBase(Callback):
 
         self._kwargs = kwargs
         self._shm_name = time.strftime("DynamicProfileShm%Y%m%d%H", time.localtime())
-        self._rank_id = get_real_rank()
         self._shared_loop_flag = multiprocessing.Value('b', True)
         self._shm = None
         self._process = None
@@ -282,7 +288,6 @@ class DynamicProfilerMonitorBase(Callback):
         self._step_num = 0
 
         self._check_shm_for_killed()
-        self._init_cfg_json()
         self._create_shm()
         self._create_process()
         atexit.register(self._clean_resource)
@@ -451,7 +456,14 @@ class DynamicProfilerMonitorBase(Callback):
         """
 
         self._step_num += 1
-        prof_args = self._get_prof_args()
+        if self._is_dyno:
+            dyno_args = self._get_dyno_args()
+            if "NPU_MONITOR_START" in dyno_args:
+                self._call_dyno_monitor(dyno_args)
+                return
+            prof_args = self._convert_dyno_args_to_prof_args(dyno_args)
+        else:
+            prof_args = self._get_prof_args()
 
         if not prof_args.is_valid:
             logger.error("Dynamic profile json is not valid, please check the json file.")
@@ -489,6 +501,91 @@ class DynamicProfilerMonitorBase(Callback):
         if self._profiler:
             self._profiler.step()
 
+    def _convert_dyno_args_to_prof_args(self, dyno_args):
+        """ Convert dyno args to prof args """
+        dyno_dict = self._convert_dyno_dict_to_args(dyno_args)
+        prof_args = DynamicProfilerArgs(**dyno_dict)
+        prof_args.is_valid = True
+        return prof_args
+
+    def _convert_dyno_dict_to_args(self, dyno_args):
+        """ Convert dyno dict to prof args """
+        result_dict = {}
+        for key, value in dyno_args.items():
+            if key == "start_step":
+                result_dict["start_step"] = int(value)
+            elif key == "iterations":
+                result_dict["stop_step"] = int(dyno_args.get("start_step", 0)) + int(value)
+            elif key == "aic_metrics":
+                result_dict["aic_metrics"] = self._convert_aic_metrics_to_int(value)
+            elif key == "profiler_level":
+                result_dict["profiler_level"] = self._convert_profiler_level_to_int(value)
+            elif key == "activities":
+                result_dict["activities"] = self._convert_activities_to_int(value)
+            elif key == "msprof_tx":
+                result_dict["mstx"] = self._convert_string_to_bool(key, value)
+            elif key == "profile_memory" or key == "with_stack" or key == "data_simplification":
+                result_dict[key] = self._convert_string_to_bool(key, value)
+
+        return result_dict
+
+    @no_exception_func()
+    def _convert_aic_metrics_to_int(self, aic_metric: str) -> int:
+        """ Convert aic_metrics to corresponding integer value. """
+        metric_to_int = {
+            "AiCoreNone": -1,
+            "PipeUtilization": 0,
+            "ArithmeticUtilization": 1,
+            "Memory": 2,
+            "MemoryL0": 3,
+            "MemoryUB": 4,
+            "ResourceConflictRatio": 5,
+            "L2Cache": 6,
+            "MemoryAccess": 7
+        }
+        return metric_to_int.get(aic_metric, -1)
+
+    @no_exception_func()
+    def _convert_profiler_level_to_int(self, profiler_level: str) -> int:
+        """ Convert profiler_level to corresponding integer value. """
+        level_to_int = {
+            "Level_none": -1,
+            "Level0": 0,
+            "Level1": 1,
+            "Level2": 2
+        }
+        return level_to_int.get(profiler_level, -1)
+
+    @no_exception_func()
+    def _convert_string_to_bool(self, key: str, value: str) -> bool:
+        """ Convert a string 'true' to True, and 'false' to False. Other values will set to False. """
+        if value.lower() == 'true':
+            return True
+        if value.lower() == 'false':
+            return False
+        logger.warning(f"{key} should be 'true' or 'false', {key} will be reset to False.")
+        return False
+
+    @no_exception_func()
+    def _convert_activities_to_int(self, activities: str) -> int:
+        """Convert a list of activities to corresponding integer value."""
+        activity_to_int = {
+            "CPU,NPU": 0,
+            "CPU": 1,
+            "NPU": 2
+        }
+        return activity_to_int.get(activities, 0)
+
+    @no_exception_func()
+    def _call_dyno_monitor(self, dyno_args):
+        try:
+            from IPCMonitor import PyDynamicMonitorProxy
+        except Exception as e:  # pylint: disable=broad-except
+            logger.warning(f"Import IPCMonitor module failed: {e}!")
+            return
+        py = PyDynamicMonitorProxy()
+        py.enable_dyno_npu_monitor(dyno_args)
+
     @no_exception_func()
     def on_train_end(self, run_context):
         """
@@ -503,6 +600,11 @@ class DynamicProfilerMonitorBase(Callback):
         """ Get prof_args """
         logger.error("Dynamic profiler _get_prof_args is not implemented")
         return DynamicProfilerArgs()
+
+    def _get_dyno_args(self):
+        """ Get prof_args """
+        logger.error("dyno args is not implemented")
+        return {}
 
     def _clean_resource(self):
         """Clean resource"""
@@ -550,10 +652,12 @@ class DynamicProfilerMonitorBase(Callback):
     def _create_process(self):
         """Create json monitor process, one process will be created at one worker"""
         if self._is_create_process:
+            args = [self._shared_loop_flag, self._poll_interval, self._shm, self._rank_id] if self._is_dyno else \
+                [self._shared_loop_flag, self._poll_interval, self._shm, self._cfg_json_path]
             # daemon need to be set to True, otherwise the process will not be killed when the main process exits.
-            self._process = multiprocessing.Process(target=worker_func, daemon=True,
-                                                    args=(self._shared_loop_flag, self._poll_interval,
-                                                          self._shm, self._cfg_json_path))
+            self._process = multiprocessing.Process(target=worker_dyno_func if self._is_dyno else worker_func,
+                                                    daemon=True,
+                                                    args=args)
             self._process.start()
             logger.info("Config monitor process has been created by rank %d.", self._rank_id)
         else:
@@ -599,16 +703,29 @@ class DynamicProfilerMonitorBase(Callback):
 
 if sys.version_info >= (3, 8):
     @no_exception_func()
-    def write_bytes(shm, byte_data):
-        """Write bytes to shared memory"""
+    def write_prof_bytes(shm, byte_data):
+        """Write prof bytes to shared memory"""
         shm.buf[:DynamicProfilerArgs.SIZE] = byte_data
+
+
+    @no_exception_func()
+    def write_dyno_bytes(shm, byte_data):
+        """Write monitor bytes to shared memory"""
+        shm.buf[:len(byte_data)] = byte_data
+
 else:
     @no_exception_func()
-    def write_bytes(shm, byte_data):
-        """Write bytes to shared memory"""
+    def write_prof_bytes(shm, byte_data):
+        """Write prof bytes to shared memory"""
         shm.seek(0)
         shm.write(byte_data)
 
+
+    @no_exception_func()
+    def write_dyno_bytes(shm, byte_data):
+        """Write monitor bytes to shared memory"""
+        shm.seek(0)
+        shm.write(byte_data)
 
 @no_exception_func()
 def worker_func(loop_flag, poll_interval, shm, cfg_path):
@@ -633,12 +750,78 @@ def worker_func(loop_flag, poll_interval, shm, cfg_path):
                     prof_args.is_valid = False
                     logger.error("Dynamic profiler process load json failed: %s", e)
                 byte_data = prof_args.to_bytes()
-                write_bytes(shm, byte_data)
+                write_prof_bytes(shm, byte_data)
         else:
             logger.error("Dynamic profiler cfg json not exists")
         time.sleep(poll_interval)
     logger.info("Dynamic profiler process done")
 
+@no_exception_func()
+def worker_dyno_func(loop_flag, poll_interval, shm, rank_id):
+    """ dyno monitor process worker function python version >= 3.8"""
+    try:
+        from IPCMonitor import PyDynamicMonitorProxy
+    except Exception as e:  # pylint: disable=broad-except
+        logger.warning(f"Import IPCMonitor module failed: {e}!")
+        return
+
+    py_dyno_monitor = PyDynamicMonitorProxy()
+    ret = py_dyno_monitor.init_dyno(rank_id)
+    if not ret:
+        logger.warning("Init dynolog failed !")
+        return
+    logger.info("Init dynolog success !")
+
+    while loop_flag.value:
+        time.sleep(poll_interval)
+        res = py_dyno_monitor.poll_dyno()
+        dyno_dict = dyno_str_to_dict(res)
+
+        if not dyno_dict:
+            continue
+
+        byte_data = dyno_dict_to_bytes(dyno_dict)
+        write_dyno_bytes(shm, byte_data)
+
+
+def dyno_dict_to_bytes(dyno_dict: Dict):
+    """ Dyno dict to bytes """
+    json_string = json.dumps(dyno_dict)
+    json_bytes = json_string.encode('utf-8')
+
+    return json_bytes
+
+
+def dyno_str_to_dict(res: str):
+    """ Convert dyno str to json """
+    try:
+        res_dict = {}
+        pairs = str(res).split("\n")
+        char_equal = '='
+        for pair in pairs:
+            str_split = pair.split(char_equal)
+            if len(str_split) == 2:
+                if any(keyword in str_split[0] for keyword in ["PROFILE", "ACTIVITIES"]):
+                    res_dict[str_split[0].strip().split('_', 1)[-1].lower()] = str_split[1].strip()
+                else:
+                    res_dict[str_split[0].strip()] = str_split[1].strip()
+    except Exception as ex: # pylint: disable=broad-except
+        logger.warning(f"Dyno request response is not valid, occur error {ex}!")
+        res_dict = {}
+
+    return res_dict
+
+@no_exception_func()
+def is_dyno_mode():
+    """Check whether it is dyno mode"""
+    dyno_enable_flag = os.getenv("KINETO_USE_DAEMON", "0")
+    try:
+        dyno_enable_flag = int(dyno_enable_flag)
+    except ValueError:
+        print_msg("Environment variable KINETO_USE_DAEMON value not valid, will be set to 0 !")
+        dyno_enable_flag = 0
+
+    return dyno_enable_flag == 1
 
 if sys.version_info >= (3, 8):
     from multiprocessing import shared_memory
@@ -729,8 +912,8 @@ if sys.version_info >= (3, 8):
             ...     model.train(10, data, callbacks=[dynprof_cb])
         """
 
-        def __init__(self, cfg_path, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
-            if not isinstance(cfg_path, str):
+        def __init__(self, cfg_path=None, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
+            if not is_dyno_mode and not isinstance(cfg_path, str):
                 raise TypeError("The cfg_path must be a string.")
             if not isinstance(output_path, str):
                 logger.warning(f"The output_path must be a string, "
@@ -741,6 +924,26 @@ if sys.version_info >= (3, 8):
         def _get_prof_args(self):
             """ Get prof_args py38"""
             return DynamicProfilerArgs.from_bytes(self._shm.buf[:DynamicProfilerArgs.SIZE])
+
+        def _get_dyno_args(self):
+            """ Get dyno args py38"""
+            byte_length = 0
+            for i, byte in enumerate(self._shm.buf):
+                if byte == 0:
+                    byte_length = i
+                    break
+            valid_bytes = self._shm.buf[:byte_length]
+
+            try:
+                json_string = bytes(valid_bytes).decode("utf-8")
+            except UnicodeDecodeError:
+                raise ValueError("Failed to decode bytes to UTF-8 string.")
+
+            try:
+                json_data = json.loads(json_string)
+            except json.JSONDecodeError:
+                raise ValueError("Failed to parse JSON string.")
+            return json_data
 
         @no_exception_func()
         def _clean_resource(self):
@@ -789,7 +992,7 @@ if sys.version_info >= (3, 8):
                     try:
                         # Step 2: only one process can create shm successfully.
                         self._shm = shared_memory.SharedMemory(name=self._shm_name,
-                                                               create=True, size=DynamicProfilerArgs.SIZE)
+                                                               create=True, size=CFG_BUFFER_SIZE)
                         self._is_create_process = True
                         logger.info("Rank %d shared memory is created.", self._rank_id)
                         break
@@ -858,16 +1061,16 @@ else:
             ...     model.train(10, data, callbacks=[dynprof_cb])
         """
 
-        def __init__(self, cfg_path, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
-            if not isinstance(cfg_path, str):
+        def __init__(self, cfg_path=None, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
+            if not is_dyno_mode and not isinstance(cfg_path, str):
                 raise TypeError("The cfg_path must be a string.")
+
             if not isinstance(output_path, str):
                 logger.warning(f"The output_path must be a string, "
                                f"but got type {type(output_path)}, it will be set to './dyn_profile_data'.")
                 output_path = "./dyn_profile_data"
-            self._cfg_path = cfg_path
             self._shm_name = time.strftime("DynamicProfileShm%Y%m%d%H", time.localtime())
-            self._shm_dir = os.path.join(self._cfg_path, "shm")
+            self._shm_dir = os.path.join(output_path, "shm")
             PathManager.make_dir_safety(self._shm_dir)
             self._shm_path = os.path.realpath(os.path.join(self._shm_dir, self._shm_name))
 
@@ -879,6 +1082,28 @@ else:
             """ Get prof_args py37"""
             self._shm.seek(0)
             return DynamicProfilerArgs.from_bytes(self._shm.read(DynamicProfilerArgs.SIZE))
+
+        def _get_dyno_args(self):
+            """ Get monitor_args py37"""
+            self._shm.seek(0)
+            byte_length = 0
+            for i, byte in enumerate(self._shm.buf):
+                if byte == 0:
+                    byte_length = i
+                    break
+                # Step 2: Extract the valid bytes
+            valid_bytes = self._shm.buf[:byte_length]
+
+            try:
+                json_string = bytes(valid_bytes).decode("utf-8")
+            except UnicodeDecodeError:
+                raise ValueError("Failed to decode bytes to UTF-8 string.")
+
+            try:
+                json_data = json.loads(json_string)
+            except json.JSONDecodeError:
+                raise ValueError("Failed to parse JSON string.")
+            return json_data
 
         @no_exception_func()
         def _clean_resource(self):
@@ -923,7 +1148,7 @@ else:
                     self.fd = os.open(self._shm_path, os.O_EXCL | os.O_RDWR,
                                       stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
                     self._memory_mapped_file = os.fdopen(self.fd, 'rb')
-                    self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=DynamicProfilerArgs.SIZE)
+                    self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=CFG_BUFFER_SIZE)
                     self._is_create_process = False
                     logger.info("Rank %d shared memory is connected.", self._rank_id)
                     break
@@ -945,7 +1170,7 @@ else:
                         self.fd = os.open(self._shm_path, os.O_EXCL | os.O_RDWR,
                                           stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
                         self._memory_mapped_file = os.fdopen(self.fd, 'rb')
-                        self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=DynamicProfilerArgs.SIZE)
+                        self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=CFG_BUFFER_SIZE)
                         self._is_create_process = True
                         logger.info("Rank %d shared memory is created.", self._rank_id)
                         break
