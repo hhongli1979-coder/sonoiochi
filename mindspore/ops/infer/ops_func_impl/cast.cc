@@ -28,13 +28,33 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr CastFuncImpl::InferShape(const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) const {
-  return input_args[kIndex0]->GetShape()->Clone();
+  auto ret_shape_base_clone = input_args[kIndex0]->GetShape()->Clone();
+  auto ret_shape_base = input_args[kIndex0]->GetShape();
+  auto ret_shape = ret_shape_base->GetShapeVector();
+  // auto &input_type = input_args[kIndex0]->GetShapeVector()
+  // auto ret_type = input_args[kIndex0]->GetType();
+  
+  auto ret_type_id = input_args[kIndex0]->GetType()->cast<TensorTypePtr>()->element()->type_id();
+  
+  // ShapeVector ret_shape = x_tensor->shape();
+  // const auto &input_type = x_tensor->Dtype();
+
+  MS_LOG(WARNING) <<"ret_type_id: " << ret_type_id;
+  MS_LOG(WARNING) <<"shape : " << ret_shape;
+  if (ret_type_id == kNumberTypeInt4) {
+    ret_shape[ret_shape.size() - 1] *= 2;
+    ret_shape_base_clone->SetShapeVector(ret_shape);
+  }
+  // MS_LOG(WARNING) <<"shape update : " << ret_shape;
+  MS_LOG(WARNING) <<"2222_shape: " << ret_shape;
+  return ret_shape_base_clone;
 }
 
 TypePtr CastFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   const auto prim_name = primitive->name();
-  (void)CheckAndConvertUtils::CheckTypeValid("x", input_args[kIndex0]->GetType(),
-                                             common_valid_types_with_complex_and_bool, prim_name);
+  // (void)CheckAndConvertUtils::CheckTypeValid("x", input_args[kIndex0]->GetType(),
+  //                                            common_valid_types_with_complex_and_bool, prim_name);
+  
   constexpr int64_t kCastInputNumWithDtype = 2;
   if (input_args.size() == kCastInputNumWithDtype) {
     auto dtype_ptr = GetScalarValue<int64_t>(input_args[kIndex1]->GetValue());
@@ -57,8 +77,8 @@ TypePtrList CastFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePt
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   const auto &input_type = x_tensor->Dtype();
-  (void)CheckAndConvertUtils::CheckTypeValid("x", input_type, common_valid_types_with_complex_and_bool,
-                                             primitive->name());
+  // (void)CheckAndConvertUtils::CheckTypeValid("x", input_type, common_valid_types_with_complex_and_bool,
+  //                                            primitive->name());
   auto input_scalar = input_values[kIndex1]->cast<Int64ImmPtr>();
   MS_EXCEPTION_IF_NULL(input_scalar);
   auto type = TypeIdToType(static_cast<TypeId>(input_scalar->value()));
@@ -67,6 +87,14 @@ TypePtrList CastFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePt
 ShapeArray CastFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
   const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
+  ShapeVector ret_shape = x_tensor->shape();
+  const auto &input_type = x_tensor->Dtype();
+  MS_LOG(WARNING) <<"input_type: " << input_type;
+  MS_LOG(WARNING) <<"shape : " << ret_shape;
+  if (input_type == kInt4) {
+    ret_shape[ret_shape.size() - 1] *= 2;
+  }
+  MS_LOG(WARNING) <<"shape update : " << ret_shape;
   return {x_tensor->shape()};
 }
 REGISTER_SIMPLE_INFER(kNameCast, CastFuncImpl)

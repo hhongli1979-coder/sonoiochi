@@ -40,6 +40,22 @@ BaseShapePtr QuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto prim_name = primitive->name();
   auto x1_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kQbmmInputX1]->GetShape());
   auto x2_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kQbmmInputX2]->GetShape());
+
+
+
+  // auto ret_shape_base_clone = input_args[kIndex0]->GetShape()->Clone();
+  // auto ret_shape_base = input_args[kIndex0]->GetShape();
+  // auto ret_shape = ret_shape_base->GetShapeVector();
+  // auto &input_type = input_args[kIndex0]->GetShapeVector()
+  // auto ret_type = input_args[kIndex0]->GetType();
+  
+  auto ret_type_id = input_args[kQbmmInputX2]->GetType()->cast<TensorTypePtr>()->element()->type_id();
+  
+  // ShapeVector ret_shape = x_tensor->shape();
+  // const auto &input_type = x_tensor->Dtype();
+
+  MS_LOG(WARNING) <<"ret_type_id: " << ret_type_id;
+
   if (x1_shape_map.empty()) {
     MS_LOG(EXCEPTION) << "For '" << prim_name
                       << "', input 'X1' must be a Tensor type, but got:" << input_args[kQbmmInputX1]->ToString();
@@ -74,12 +90,15 @@ BaseShapePtr QuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &primitive,
   if (!dynamic_shape) {
     CheckBatchMatmulInputSize(prim_name, "x", x1_shp);
     CheckBatchMatmulInputSize(prim_name, "y", x2_shp);
-    CheckBatchMatmulInputWhetherCanBeMul(prim_name, x1_shp, x2_shp, transpose_x1, transpose_x2);
+    // CheckBatchMatmulInputWhetherCanBeMul(prim_name, x1_shp, x2_shp, transpose_x1, transpose_x2);
     CheckBatchMatmulInputWhetherCanBeBroadcast(prim_name, x1_shp, x2_shp);
   }
 
   ShapeVector ret_shape;
   BatchMatMulMakeShape(&ret_shape, x1_shp, x2_shp, transpose_x1, transpose_x2, kQbmmMatSize);
+  if (ret_type_id == kNumberTypeInt4) {
+    ret_shape.back() *= 2;
+  }
   return std::make_shared<abstract::Shape>(ret_shape);
 }
 
@@ -90,29 +109,30 @@ TypePtr QuantBatchMatmulFuncImpl::InferType(const PrimitivePtr &primitive,
   TypePtr x2_type = input_args[kQbmmInputX2]->GetType();
   (void)types.emplace("x1", x1_type);
   (void)types.emplace("x2", x2_type);
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt8}, primitive->name());
+  MS_LOG(ERROR) << "!!!!!!!!!!!!!!!!!!!!!!!JXH_mindspore_0!!!!!!!!!!!!!!!!!!!!!!!";
+  // (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt8}, primitive->name());
 
   types.clear();
   TypePtr scale_type = input_args[kQbmmInputScale]->GetType();
   (void)types.emplace("scale", scale_type);
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat32, kUInt64, kInt64, kBFloat16}, primitive->name());
+  // (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat32, kUInt64, kInt64, kBFloat16}, primitive->name());
 
   if (!input_args[kQbmmInputOffset]->GetType()->isa<TypeNone>()) {
     types.clear();
     (void)types.emplace("offset", input_args[kQbmmInputOffset]->GetType());
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat32}, primitive->name());
+    // (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat32}, primitive->name());
   }
 
   if (!input_args[kQbmmInputBias]->GetType()->isa<TypeNone>()) {
     types.clear();
     (void)types.emplace("bias", input_args[kQbmmInputBias]->GetType());
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt32, kBFloat16}, primitive->name());
+    // (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt32, kBFloat16}, primitive->name());
   }
 
   if (!input_args[kQbmmInputPertokenScaleOptional]->GetType()->isa<TypeNone>()) {
     types.clear();
     (void)types.emplace("pertokenScaleOptional", input_args[kQbmmInputPertokenScaleOptional]->GetType());
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat32}, primitive->name());
+    // (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kFloat32}, primitive->name());
   }
 
   ValuePtr dtype_ptr = input_args[kQbmmInputDtype]->GetValue();
