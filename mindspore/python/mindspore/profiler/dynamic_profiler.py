@@ -256,7 +256,7 @@ class DynamicProfilerMonitorBase(Callback):
     """
 
     def __init__(self, cfg_path, output_path=None, poll_interval=2, **kwargs):
-        self._is_dyno = self._is_dyno_mode()
+        self._is_dyno = is_dyno_mode()
         self._rank_id = get_real_rank()
         if not self._is_dyno:
             self._cfg_path = cfg_path
@@ -644,18 +644,6 @@ class DynamicProfilerMonitorBase(Callback):
             logger.info("rank_id is not 0, skip init cfg json")
         print_msg(f"Init config json file: {self._cfg_json_path}")
 
-    @no_exception_func()
-    def _is_dyno_mode(self):
-        """Check whether it is dyno mode"""
-        dyno_enable_flag = os.getenv("KINETO_USE_DAEMON", "0")
-        try:
-            dyno_enable_flag = int(dyno_enable_flag)
-        except ValueError:
-            print_msg("Environment variable KINETO_USE_DAEMON value not valid, will be set to 0 !")
-            dyno_enable_flag = 0
-
-        return dyno_enable_flag == 1
-
     def _create_shm(self):
         """Create a json monitor process based on whether the SharedMemory is successfully created"""
         logger.error("Dynamic profiler _create_shm is not implemented")
@@ -823,6 +811,18 @@ def dyno_str_to_dict(res: str):
 
     return res_dict
 
+@no_exception_func()
+def is_dyno_mode():
+    """Check whether it is dyno mode"""
+    dyno_enable_flag = os.getenv("KINETO_USE_DAEMON", "0")
+    try:
+        dyno_enable_flag = int(dyno_enable_flag)
+    except ValueError:
+        print_msg("Environment variable KINETO_USE_DAEMON value not valid, will be set to 0 !")
+        dyno_enable_flag = 0
+
+    return dyno_enable_flag == 1
+
 if sys.version_info >= (3, 8):
     from multiprocessing import shared_memory
     from unittest.mock import patch
@@ -913,7 +913,7 @@ if sys.version_info >= (3, 8):
         """
 
         def __init__(self, cfg_path=None, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
-            if not self._is_dyno and not isinstance(cfg_path, str):
+            if not is_dyno_mode and not isinstance(cfg_path, str):
                 raise TypeError("The cfg_path must be a string.")
             if not isinstance(output_path, str):
                 logger.warning(f"The output_path must be a string, "
@@ -1062,7 +1062,7 @@ else:
         """
 
         def __init__(self, cfg_path=None, output_path="./dyn_profile_data", poll_interval=2, **kwargs):
-            if not self._is_dyno and not isinstance(cfg_path, str):
+            if not is_dyno_mode and not isinstance(cfg_path, str):
                 raise TypeError("The cfg_path must be a string.")
 
             if not isinstance(output_path, str):
