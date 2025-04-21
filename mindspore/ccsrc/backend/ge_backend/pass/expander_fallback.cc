@@ -40,6 +40,7 @@ bool ExpanderFallback::Run(const FuncGraphPtr &graph) {
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (!(IsRegisteredAdapter(node) || IsEnableAclnn(node))) {
+      MS_LOG(WARNING) << "liuzihan debug contiguous enable aclnn " << IsEnableAclnn(node);
       auto f = [](const CNodePtr &n) { return true; };
       changed = expander::TryExpandCNode(node, f) || changed;
     }

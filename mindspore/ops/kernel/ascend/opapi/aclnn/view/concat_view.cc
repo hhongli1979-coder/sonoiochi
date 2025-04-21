@@ -16,6 +16,8 @@
 #include "kernel/ascend/opapi/aclnn/view/concat_view.h"
 #include <memory>
 #include <functional>
+#include <iomanip>
+#include <cstdio>
 #include "kernel/ascend/opapi/aclnn/view/view_utils.h"
 #include "runtime/device/kernel_runtime.h"
 
@@ -24,6 +26,12 @@ namespace kernel {
 
 void ConcatView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
+  // auto concat_dim = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+  // auto ori_shape = outputs[0]->GetShapeVector();
+  MS_LOG(WARNING) << "liuzihan debug concat view";
+  MS_LOG(WARNING) << "liuzihan debug bf16 device ptr " << std::hex << reinterpret_cast<uintptr_t>(inputs[kIndex0]->device_ptr());
+  MS_LOG(WARNING) << "liuzihan debug concat device ptr " << std::hex << reinterpret_cast<uintptr_t>(outputs[kIndex0]->device_ptr());
+
   auto input_num = inputs.size();
   size_t offset = 0;
   auto input_type = inputs[0]->dtype_id();
@@ -34,10 +42,12 @@ void ConcatView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &input
     ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[i]);
     auto new_storage_info = std::make_shared<TensorStorageInfo>(
       inputs[i]->GetShapeVector(), old_info->ori_strides, offset, ori_shape, old_info->ori_strides, true, ori_size);
+    MS_LOG(WARNING) << "liuzihan debug concat storage info i " << i << " " << new_storage_info->ToString();
     inputs[i]->set_tensor_storage_info(new_storage_info);
     offset += inputs[i]->size() / type_size;
   }
   GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
+  // outputs[kIndex0]->set_tensor_storage_info()
 }
 
 void ConcatView::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
@@ -51,5 +61,7 @@ bool ConcatView::Launch(const std::vector<KernelTensor *> &inputs, const std::ve
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(ConcatView, ConcatView);
+MS_ACLNN_KERNEL_FACTORY_REG(Concat, ConcatView);
+
 }  // namespace kernel
 }  // namespace mindspore

@@ -124,14 +124,17 @@ bool GraphViewReplacePass::Run(const FuncGraphPtr &func_graph) {
     auto kernel_name = AnfUtils::GetCNodeName(node);
 
     // The view op list defined in yamls. Spacial case: Transpose + GroupMatmul/Matmul
-    if (!(common::AnfAlgo::IsViewNode(node) || kernel_name == "Transpose")) {
+    if (!(common::AnfAlgo::IsViewNode(node) || kernel_name == "Transpose" || kernel_name == "Split" || kernel_name == "Concat")) {
+      MS_LOG(WARNING) << "liuzihan debug skip view 1 " << kernel_name;
       continue;
     }
     // Skip reshapeview when input is from view. Need to be done when the ref count is ready.
-    if (kernel_name == "Reshape" && IsInputsFromView(cnode)) {
-      continue;
-    }
+    // if (kernel_name == "Reshape" && IsInputsFromView(cnode)) {
+    //   MS_LOG(WARNING) << "liuzihan debug skip view 2 " << kernel_name;
+    //   continue;
+    // }
     MS_LOG(INFO) << "Process view for " << kernel_name;
+    MS_LOG(WARNING) << "liuzihan debug Process view for " << kernel_name;
     CreateViewNode(kernel_name, node, manager, func_graph);
   }
   return True;

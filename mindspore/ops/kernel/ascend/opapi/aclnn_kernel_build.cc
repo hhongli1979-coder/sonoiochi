@@ -57,6 +57,7 @@ KernelModPtr AclnnOpBuild(const AnfNodePtr &anf_node) {
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (CheckResizeCondition(cnode)) {
+    MS_LOG(WARNING) << "liuzihan debug kernel before resize";
     if (kernel_ptr->Resize(input_kernel_tensors, output_kernel_tensors) == KRET_RESIZE_FAILED) {
       MS_LOG_WITH_NODE(EXCEPTION, cnode) << "#dmsg#Kernel build failed:#dmsg#hostapi kernel op["
                                          << cnode->fullname_with_scope() << "] Resize failed.";
@@ -93,6 +94,7 @@ bool IsViewOp(const std::string &op_name) {
 bool IsAclnnViewOp(const std::string &op_name) {
   const auto &op_def = mindspore::ops::GetOpDef(op_name);
   const auto &graph_view_prim = op_def != nullptr ? op_def->is_graph_view_ : false;
+  MS_LOG(WARNING) << "liuzihan debug is aclnn view op " << op_name << " " << graph_view_prim;
   return graph_view_prim;
 }
 }  // namespace kernel

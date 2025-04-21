@@ -1,0 +1,20 @@
+#operator view_dtype
+view_dtype:
+  args:
+    input:
+      dtype: tensor
+    dtype:
+      dtype: TypeId
+      arg_handler: dtype_to_type_id
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: ViewDtype
+  view: True
+  graph_view: True
+  dispatch:
+    enable: True
+    Ascend: ViewDtypeAscend
+    CPU: None
+    GPU: None

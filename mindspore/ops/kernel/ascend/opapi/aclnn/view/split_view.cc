@@ -31,6 +31,7 @@ void SplitView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs
 
   info_ = ops::SplitProcess(old_info, axis, output_num);
   for (size_t i = 0; i < outputs.size(); i++) {
+    MS_LOG(WARNING) << "liuzihan debug split new tensor info " << info_[i]->ToString();
     outputs[i]->set_tensor_storage_info(info_[i]);
   }
 }
@@ -46,5 +47,7 @@ bool SplitView::Launch(const std::vector<KernelTensor *> &inputs, const std::vec
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(SplitView, SplitView);
+MS_ACLNN_KERNEL_FACTORY_REG(Split, SplitView);
+
 }  // namespace kernel
 }  // namespace mindspore

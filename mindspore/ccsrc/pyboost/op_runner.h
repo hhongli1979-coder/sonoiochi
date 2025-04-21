@@ -95,6 +95,7 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
   void InferOutput(T &... args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferOutput,
                                        primitive_->name(), false);
+    MS_LOG(WARNING) << "liuzihan debug do infer";
     if (output_value_simple_info_ = ops::DoGeneralInfer(primitive_, args...); output_value_simple_info_ != nullptr) {
       MS_LOG(DEBUG) << "Op " << primitive_->name() << " infer by infer_info, get output "
                     << ValueSimpleInfoToString(*output_value_simple_info_);

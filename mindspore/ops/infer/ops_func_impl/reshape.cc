@@ -80,6 +80,7 @@ BaseShapePtr ReshapeFuncImpl::InferShape(const PrimitivePtr &primitive,
                                  << input_shape_vec << ", and out_shape: " << shape_vec;
       }
     }
+    MS_LOG(WARNING) << "liuzihan debug not has unknown value " << shape_vec;
     return std::make_shared<abstract::Shape>(shape_vec);
   }
 
@@ -101,11 +102,14 @@ BaseShapePtr ReshapeFuncImpl::InferShape(const PrimitivePtr &primitive,
       }
     }
   }
+  MS_LOG(WARNING) << "liuzihan debug has unknown value " << output_shape;
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
 TypePtr ReshapeFuncImpl::InferType(const PrimitivePtr &primitive,
                                    const std::vector<AbstractBasePtr> &input_args) const {
+  MS_LOG(WARNING) << "liuzihan debug reshape infer";
+  // return TypeIdToType(kNumberTypeBFloat16);
   return input_args[kIndex0]->GetType();
 }
 }  // namespace ops

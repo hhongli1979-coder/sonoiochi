@@ -26,6 +26,7 @@ namespace kernel {
 void TransposeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
+  MS_LOG(WARNING) << "liuzihan debug aclnn transpose view";
   const auto &dims = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
   auto shape = inputs[kIndex0]->GetShapeVector();
   auto size = shape.size();
@@ -34,6 +35,7 @@ void TransposeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &in
   }
   info_ = ops::TransposeStridesCalc(old_info, dims);
   outputs[kIndex0]->set_tensor_storage_info(info_[0]);
+  GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
 }
 
 void TransposeView::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,

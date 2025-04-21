@@ -47,6 +47,7 @@ class PrimitiveFunctionEvaluator final : public TrivialPrimEvaluator {
   bool inplace_prim() const override { return prim_func_->inplace_prim(); }
   bool graph_view_prim() const {
     MS_EXCEPTION_IF_NULL(op_def_);
+    MS_LOG(WARNING) << "liuzihan debug graph view: " << op_def_->name_ << " is view " << op_def_->is_graph_view_;
     return op_def_->is_graph_view_;
   }
   std::vector<size_t> rw_write_input_indexes() const { return prim_func_->rw_write_input_indexes(); }

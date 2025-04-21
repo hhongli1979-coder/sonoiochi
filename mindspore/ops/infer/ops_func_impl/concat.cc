@@ -164,6 +164,7 @@ ShapeArray ConcatFuncImpl::InferShape(const PrimitivePtr &primitive, const Infer
                    [](const InferInfoPtr &info) { return info->GetShape(); });
     output_shape = CheckAndCalOutputShapeInTupleCase(shapes, axis, primitive);
   }
+  MS_LOG(WARNING) << "liuzihan debug concat output shape " << output_shape;
   return {output_shape};
 }
 

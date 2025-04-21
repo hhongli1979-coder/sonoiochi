@@ -261,9 +261,10 @@ from mindspore.ops.function.math_func import diff_ext as diff
 # 103
 
 # 104
-
+from mindspore.ops.auto_generate import view_dtype
 # 105
-
+from mindspore.ops.auto_generate import fp32_to_bf16
+from mindspore.ops.auto_generate import bf16_to_fp32
 # 106
 
 # 107
@@ -1848,8 +1849,10 @@ __all__ = [
     # 103
 
     # 104
-
+    'view_dtype',
     # 105
+    'fp32_to_bf16',
+    'bf16_to_fp32',
 
     # 106
 
