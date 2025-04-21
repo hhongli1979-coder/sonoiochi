@@ -148,32 +148,7 @@ bool IsBackPropagateFromUpdateState(const FuncGraphManagerPtr &manager, const CN
   return IsPrimitiveCNode(cnode, prim::kPrimUpdateState) || IsUpdateStateUseOnlyTuple(manager, cnode);
 }
 
-bool IsTensorAbstract(const AbstractBasePtr &abs) {
-  return abs->IsSameTypeId(abstract::AbstractTensor::kTypeId) ||
-         abs->IsSameTypeId(abstract::AbstractRefTensor::kTypeId);
-}
-
-bool ShouldBackPropagateFromUpdateState(const CNodePtr &cnode, size_t input_idx) {
-  // update_state(u, x) or update_state(u, make_tuple(x, ...))
-  if (input_idx == 0) {
-    return true;
-  }
-  auto input = cnode->input(input_idx);
-  MS_EXCEPTION_IF_NULL(input);
-  auto input_abs = input->abstract();
-  if (input_abs == nullptr) {
-    return true;
-  }
-  // Check the second input of UpdateState.
-  if (IsPrimitiveCNode(cnode, prim::kPrimUpdateState)) {
-    if (input_idx == 1) {
-      return true;
-    }
-    return input_abs->isa<abstract::AbstractTuple>() || IsTensorAbstract(input_abs);
-  }
-  // Check the inputs of MakeTuple.
-  return IsTensorAbstract(input_abs);
-}
+bool ShouldBackPropagateFromUpdateState(const CNodePtr &cnode, size_t input_idx) { return false; }
 }  // namespace
 
 DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBasePtr &resources, bool is_top,
