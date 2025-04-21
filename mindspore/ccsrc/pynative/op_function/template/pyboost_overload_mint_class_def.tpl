@@ -3,6 +3,9 @@ class ${cpp_func_name}Functional : public Functional {
   ${cpp_func_name}Functional() : Functional("${func_name}") {};
   ~${cpp_func_name}Functional() = default;
   py::object Call(const py::args &args, const py::kwargs &kwargs) {
+    if (trace::Compiled()){
+      return trace::DefaultOutput();
+    }
     static PythonArgParser parser({
     ${signatures}
       }, "${func_name}");
