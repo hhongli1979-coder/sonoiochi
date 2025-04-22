@@ -51,9 +51,9 @@ if [[ "$1" != "" ]]; then
   -f)
     delete_ascendc_custom
     bash ${script_path}/ascendc_compile.sh
-    if [ $? -eq 0 ]; then
-      copy_ascendc_custom
-    fi
+#    if [ $? -eq 0 ]; then
+#      copy_ascendc_custom
+#    fi
     ;;
   esac
 fi
