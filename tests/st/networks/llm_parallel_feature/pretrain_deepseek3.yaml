@@ -80,7 +80,7 @@ context:
   device_target: "Ascend"
   max_call_depth: 10000
   max_device_memory: "55GB"
-  save_graphs: True
+  save_graphs: False
   save_graphs_path: "./graph"
   jit_config:
     jit_level: "O1"
