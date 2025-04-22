@@ -55,8 +55,6 @@ void CheckInplaceExponentialInputs(const PrimitivePtr &primitive, const Abstract
 
 BeginFunction(InplaceExponential, input, lambd, seed, offset) {
   auto output = Call(Prim(InplaceUniform), input, Value(0.0), Value(1.0), seed, offset);
-  output = Call(Prim(InplaceSubScalar), output, Value(1.0), Value(1.0));
-  output = Call(Prim(InplaceMuls), output, Value(-1.0));
   output = Call(Prim(InplaceLog), output);
   auto cond = IsInstance(lambd, kNumberTypeBool);
   auto cond_t = [&]() { Return(Call(Prim(ScalarCast), lambd, Value(static_cast<int64_t>(kNumberTypeFloat64)))); };
