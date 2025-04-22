@@ -68,12 +68,12 @@ endif()
 
 if(ENABLE_D)
     install(
-        TARGETS mindspore_ge_backend mindspore_ascend_res_manager
+        TARGETS mindspore_ge_backend
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )
     install(
-        TARGETS mindspore_ascend mindspore_ops_ascend LIBRARY
+        TARGETS mindspore_ascend mindspore_ops_ascend mindspore_ascend_res_manager LIBRARY
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
         NAMELINK_SKIP
