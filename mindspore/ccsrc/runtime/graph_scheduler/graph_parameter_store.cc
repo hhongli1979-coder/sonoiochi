@@ -162,6 +162,7 @@ std::vector<DeviceTensorPtr> GraphParameterStore::FetchMutableAddr(size_t outer_
   if (device_tensor != nullptr) {
     input_list.push_back(device_tensor);
   }
+  MS_LOG(DEBUG) << "test";
 
   const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
   const auto &heter_device_tensor = heter_device_tensor_with_info.first;
