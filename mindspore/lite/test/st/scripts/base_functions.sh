@@ -313,6 +313,7 @@ function Run_Benchmark() {
         extra_info benchmark_mode infix mode model_file ms_model_type input_files output_file data_path threads acc_limit enableFp16 \
         run_result cfg_file input_data_mode enableGLTexture elapsed_time ret 
   cfg_file_list=$1
+  export GLOG_v=1
   for cfg_file in ${cfg_file_list[*]}; do
     cfg_file_name=${cfg_file##*/}
     while read line; do
