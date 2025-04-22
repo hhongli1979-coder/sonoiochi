@@ -303,8 +303,9 @@ std::tuple<std::string, std::string, std::string> MemoryTrackerEnabled::GetPath(
   return std::tuple(block_csv_path, task_csv_path, graph_path);
 }
 
-void MemoryTrackerEnabled::(const std::string &task_name, const std::string &node_name, const std::string &graph_name,
-                            const bool to_graph, const std::string &file_name, size_t line_num) {
+void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::string &node_name,
+                                   const std::string &graph_name, const bool to_graph, const std::string &file_name,
+                                   size_t line_num) {
   MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "AddTask - task_name " << task_name << ", node_name: " << node_name
                                        << ", graph_name: " << graph_name << ", to_graph: " << to_graph
                                        << ", file_name: " << file_name << ", line_num: " << line_num;
