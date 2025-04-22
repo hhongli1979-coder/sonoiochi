@@ -207,9 +207,6 @@ void RunTensorHook(ValuePtrList *grad_in, const BackwardNodePtr &grad_node) {
                                      kTensorHook, false);
   MS_EXCEPTION_IF_NULL(grad_in);
   MS_EXCEPTION_IF_NULL(grad_node);
-  if (grad_in->size() != kSizeOne) {
-    MS_LOG(EXCEPTION) << "Tensor hook just work on one tensor value, not support value sequence";
-  }
   runtime::Pipeline::Get().WaitFrontend();
   for (const auto &hook : grad_node->backward_hooks()) {
     MS_LOG(DEBUG) << "Run hook id T" << hook.first;

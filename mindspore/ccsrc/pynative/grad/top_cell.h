@@ -90,7 +90,8 @@ class TopCellInfo {
   bool grad_is_running() const { return grad_is_running_; }
   inline void set_grad_first(bool grad_first) { grad_first_ = grad_first; }
   bool grad_first() const { return grad_first_; }
-
+  void set_has_construct_graph(bool has_construct_graph) { has_construct_graph_ = has_construct_graph; }
+  bool has_construct_graph() const { return has_construct_graph_; }
  private:
   void SetMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node) const;
   void SetNestedMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node,
@@ -100,7 +101,7 @@ class TopCellInfo {
   bool is_high_order_top_cell_{false};
   bool jit_out_has_dict_{false};
   bool use_dynamic_shape_process_{false};
-
+  bool has_construct_graph_{false};
   // Top cell is running backward
   bool grad_is_running_{false};
   // if call grad not set_grad first, grad first is true

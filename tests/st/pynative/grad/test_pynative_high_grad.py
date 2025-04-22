@@ -210,7 +210,7 @@ def test_nested_highgrad_jit_net():
 
     net = HighGradNetJit()
     x = Tensor(np.array([2]).astype(np.float32))
-    dx = grad(net)(x)
+    dx = mindspore.grad(net)(x)
     assert (dx.asnumpy() == np.array([64.]).astype(np.float32)).all()
 
 

@@ -589,6 +589,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   top_input_args_info_ = input_args_info;
   forward()->ClearNodeAbsMap();
   ClearForwardGraph();
+  top_cell_->set_has_construct_graph(true);
   MS_LOG(DEBUG) << "Cur top last cell " << input_args_info->cell_id;
 }
 
@@ -606,6 +607,10 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   runtime::Pipeline::Get().WaitAll();
 
   RegBackpropStageHook(true);
+  TopCellInfoPtr forward_top_cell = nullptr;
+  if (top_cell_ != nullptr && !top_cell_->has_construct_graph()) {
+    forward_top_cell = top_cell_;
+  }
   GetTopCellWithInputArgsRespectTo(grad, obj, args);
   MS_EXCEPTION_IF_NULL(top_cell_);
   MS_LOG(DEBUG) << "Run top cell " << top_cell_;
@@ -629,6 +634,9 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
   bool has_aux_val = py::cast<bool>(has_aux);
   auto ret = RunGradFunc(grad_attr, w_args, p_args, has_aux_val, collect_default_param);
   RegBackpropStageHook(false);
+  if (forward_top_cell != nullptr) {
+    top_cell_ = forward_top_cell;
+  }
   return ret;
 }
 
@@ -743,6 +751,7 @@ bool GradExecutor::NeedIncreaseGradOrder(const std::string &obj_id) {
 
 py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, const py::object &obj,
                                          const py::object &weights, const py::object &grad_position,
+                                         const py::object &keep_graph,
                                          const py::args &args) {
   const auto &obj_id = PyNativeAlgo::PyParser::GetIdByPyObj(obj);
 
@@ -756,7 +765,13 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   // same. GradOperation information includes grad order for distinguish high-order.
   // Use a flag: call_grad_api_first_ for distinguish these two scenarios. If scenarios 1 are taken,
   // call_grad_api_first_ will not take effect, otherwise, it works.
-  bool need_increase_grad_order = NeedIncreaseGradOrder(obj_id);
+  bool high_order = py::cast<bool>(keep_graph);
+  bool need_increase_grad_order = false;
+  if (!high_order) {
+    grad_order_ = 1;
+  } else {
+    need_increase_grad_order = NeedIncreaseGradOrder(obj_id);
+  }
 
   auto input_args_id = GetInputArgsId(args);
   // Under the condition that the stack is empty (forward process completed or no forward process),
