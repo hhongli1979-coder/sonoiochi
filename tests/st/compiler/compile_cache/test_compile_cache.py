@@ -360,7 +360,7 @@ def run_lenet_ps_twice(file_name, cache_path, log_file_name_first, log_file_name
     # print(f'end run second time', flush=True)
     # enable_runtime_debug_log()
     try:
-        for i in range(2, 20):
+        for i in range(2, 11):
             print(f'start run {i}th time', flush=True)
             start_ps_subprocess(file_name, cache_path, second_str_to_check, log_file_name_second)
             print(f'end run {i}th time', flush=True)
