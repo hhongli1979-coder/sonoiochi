@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1444,7 +1444,7 @@ using AbstractEllipsisPtr = std::shared_ptr<AbstractEllipsis>;
 class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
  public:
   // The order of these enum values determines the priority in AbstractRefTensor::Join().
-  enum class RefTensorType : char { kParameter = 0, kInplaceOp, kViewOp };
+  enum class RefTensorType : char { kParameter = 0, kInplaceOp, kViewInputOp, kViewOutputOp };
   static std::string ToString(RefTensorType type);
 
  public:
@@ -1493,6 +1493,8 @@ class MS_CORE_API AbstractRefTensor final : public AbstractTensor {
   /// \brief Whether it is a Parameter.
   bool is_parameter() const { return ref_type_ == RefTensorType::kParameter; }
   RefTensorType ref_type() const { return ref_type_; }
+
+  void set_ref_type(const RefTensorType &ref_type) { ref_type_ = ref_type; }
 
   AbstractBasePtr Broaden() const override;
 

@@ -2133,7 +2133,12 @@ AbstractBasePtr AbstractRefTensor::Join(const AbstractBasePtr &other) {
     MS_LOG(INTERNAL_EXCEPTION) << "Expect an AbstractTensor, but got:" << joined_tensor->ToString()
                                << ", other:" << other->ToString();
   }
-  return joined_tensor;
+  if (ref_type_ == RefTensorType::kParameter) {
+    return joined_tensor;
+  }
+  auto new_joined_tensor = joined_tensor->cast<AbstractTensorPtr>();
+  auto joined_ref_key = ValueJoin(ref_key_value_, kValueAny);
+  return std::make_shared<AbstractRefTensor>(new_joined_tensor, joined_ref_key, ref_type_);
 }
 
 AbstractBasePtr AbstractRefTensor::Clone() const {

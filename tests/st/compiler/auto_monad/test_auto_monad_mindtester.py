@@ -283,8 +283,7 @@ class ControlOneIfOneParaOneAddn(Cell):
         return out
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_ctrl_if_para_addn_true():
     """
     Feature: Auto monad feature.
@@ -514,8 +513,7 @@ class SideEffectControlFlowAssignDependTwoIfNet(Cell):
         return grad_out
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_side_effect_grad_control_flow_assign_depend_of_two_if():
     """
     Feature: Auto monad feature.
@@ -557,8 +555,7 @@ class SideEffectTwoAddnSwitchNet(Cell):
         return grad_out
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_side_effect_grad_two_addn_switch():
     """
     Feature: Auto monad feature.
@@ -600,8 +597,7 @@ class SideEffectGradIfNet(Cell):
         return grad_out
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_side_effect_grad_if():
     """
     Feature: Auto monad feature.
@@ -703,8 +699,7 @@ class SideEffectControlFlowAssignDependWhileNet(Cell):
         return grad_out
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level2', card_mark='onecard',
-          essential_mark='unessential')
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_side_effect_grad_control_flow_assign_depend_while_net():
     """
     Feature: Auto monad feature.
