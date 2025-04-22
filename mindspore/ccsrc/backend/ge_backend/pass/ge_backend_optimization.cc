@@ -240,7 +240,6 @@ mindspore::opt::PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<mindspore::opt::MatMulAllReduceFusion>());
   return pm;
 }
-
 }  // namespace
 
 void UnifyMindIRPass(const FuncGraphPtr &func_graph) {
