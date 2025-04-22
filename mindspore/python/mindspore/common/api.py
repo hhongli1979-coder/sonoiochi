@@ -52,7 +52,7 @@ from mindspore.common._utils import is_shape_unknown, setattr_with_func, delattr
 from mindspore.common.mutable import mutable, _check_element_type
 from mindspore.common.dynamic_shape.auto_dynamic_shape import get_auto_dynamic_shape_args, \
     update_auto_dynamic_shape_phase
-from mindspore.common.dynamic_shape.dynamic_tensor_shapes import generate_dynamic_tensor_args, DYNAMIC_TENSOR_SHAPES
+from mindspore.common.dynamic_shape.enable_dynamic import generate_dynamic_tensor_args, ENABLE_DYNAMIC
 from mindspore.common._pijit_context import PIJitCaptureContext
 from mindspore.common.parameter import Parameter, set_parameter_hook_updated, parameter_hook_updated
 from mindspore.common.jit_context import jit_context
@@ -594,7 +594,8 @@ class _JitExecutor:
 
         self.fn = fn
         self.input_signature = input_signature
-        self.dynamic_tensor_shapes = getattr_with_func(fn, DYNAMIC_TENSOR_SHAPES)
+        self.enable_dynamic = getattr_with_func(fn, ENABLE_DYNAMIC)
+        self.enable_jit_dynamic = self.enable_dynamic is not None
         self.obj = None
         if obj and hasattr(obj, fn.__name__):
             self.obj = obj
@@ -697,7 +698,7 @@ class _JitExecutor:
         compile_args = self._generate_compile_args(args)
         key_id = self._get_key_id()
         if self.input_signature is None:
-            compile_args = get_auto_dynamic_shape_args(compile_args, key_id, self._enable_auto_dynamic)
+            compile_args = get_auto_dynamic_shape_args(compile_args, key_id, self._enable_auto_dynamic, self.enable_jit_dynamic)
 
         # Add mutable for compile_args for two scene:
         # 1) Origin args is mutable.
@@ -825,9 +826,10 @@ class _JitExecutor:
         if enable_compile_cache is True or enable_compile_cache == "1":
             self._graph_executor.set_compile_cache_dep_files(_get_compile_cache_dep_files())
 
-    def _generate_compile_args_by_dynamic_tensor_shapes(self, args_list):
-        """Generate compile args by dynamic_tensor_shapes."""
-        compile_args = generate_dynamic_tensor_args(args_list, self.dynamic_tensor_shapes)
+    def _generate_compile_args_by_enable_dynamic(self, args_list):
+        """Generate compile args by enable_dynamic."""
+        compile_args = generate_dynamic_tensor_args(args_list, self.enable_dynamic)
+        compile_args = _add_mutable_attr(args_list, compile_args, _pynative_executor.requires_grad())
         if self.obj is not None:
             _pynative_executor.set_dynamic_input(self.obj, *compile_args)
         else:
@@ -870,15 +872,21 @@ class _JitExecutor:
     
     def _generate_compile_args(self, args_list):
         """Chose dynamic shape tensors or actual input tensors as compile args."""
-        # Case: The `dynamic_tensor_shapes` is provided.
-        if self.dynamic_tensor_shapes is not None:
-            return _generate_compile_args_by_dynamic_tensor_shapes(args_list)
+        # Case: The `enable_dynamic` is provided and `set_inputs()` of Cell object has been set.
+        if self.enable_dynamic is not None and \
+            self.fn.__name__ == 'construct' and \
+            isinstance(self.obj, ms.nn.Cell) and \
+            self.obj.get_inputs():
+            raise ValueError("When `enable_dynamic` is provided, the `set_inputs()` cannot be set!")    
+        # Case: The `enable_dynamic` is provided.
+        if self.enable_dynamic is not None:
+            return self._generate_compile_args_by_enable_dynamic(args_list)
         # Case: The `set_inputs()` of Cell object has been set, using these dynamic shape args as compile args.
         if self.fn.__name__ == 'construct' and isinstance(self.obj, ms.nn.Cell) and self.obj.get_inputs():
-            return _generate_compile_args_by_set_inputs(args_list)
+            return self._generate_compile_args_by_set_inputs(args_list)
         # Case: If dynamic shape tensors have been assigned to `input_signature`, they are preferred as compile args.
         if self.input_signature is not None:
-            return _generate_compile_args_by_input_signature(args_list)
+            return self._generate_compile_args_by_input_signature(args_list)
         # Case: If the shape of input args is dynamic, get dynamic shape tensor from context and use it to compile.
         return _pynative_executor.get_dynamic_input(args_list)
 
