@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1391,17 +1391,28 @@ AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &res, const Abstract
     MS_LOG(EXCEPTION) << "The abstract of view operation is exception:" << res->ToString();
   }
 
-  constexpr auto kViewOp = abstract::AbstractRefTensor::RefTensorType::kViewOp;
+  constexpr auto kViewInputOp = abstract::AbstractRefTensor::RefTensorType::kViewInputOp;
+  constexpr auto kViewOutputOp = abstract::AbstractRefTensor::RefTensorType::kViewOutputOp;
   // Update the abstract of first input of view operation.
   auto arg0_tensor = dyn_cast<abstract::AbstractTensor>(args[0]);
-  auto new_input_arg = ConvertTensorToRef(arg0_tensor, kViewOp);
-  args[0]->set_inplace_abstract(new_input_arg);
+  AbstractBasePtr new_input_arg = nullptr;
+  if (arg0_tensor != nullptr && arg0_tensor->isa<abstract::AbstractRefTensor>()) {
+    const auto &ref_type = arg0_tensor->cast_ptr<abstract::AbstractRefTensor>()->ref_type();
+    if (ref_type == kViewOutputOp) {
+      new_input_arg = ConvertTensorToRef(arg0_tensor, kViewOutputOp);
+    }
+  } else {
+    new_input_arg = ConvertTensorToRef(arg0_tensor, kViewInputOp);
+  }
+  if (new_input_arg != nullptr) {
+    args[0]->set_inplace_abstract(new_input_arg);
+  }
 
   // Update the abstract of view operation.
   AbstractBasePtr new_res = res;
   if (res->isa<abstract::AbstractTensor>()) {
     // The output of the view operator shares the same address with the first input of the operator.
-    new_res = ConvertTensorToRef(res, kViewOp);
+    new_res = ConvertTensorToRef(res, kViewOutputOp);
   } else if (res->isa<abstract::AbstractTuple>()) {
     // Update the elements of output.
     AbstractBasePtrList output_list;
@@ -1417,7 +1428,7 @@ AbstractBasePtr UpdateViewOpsAbstract(const AbstractBasePtr &res, const Abstract
         MS_LOG(EXCEPTION) << "The abstract of view operation is exception:" << res->ToString();
       }
       auto ele_abs = dyn_cast<abstract::AbstractTensor>(ele);
-      auto new_ele_abs = ConvertTensorToRef(ele_abs, kViewOp);
+      auto new_ele_abs = ConvertTensorToRef(ele_abs, kViewOutputOp);
       (void)output_list.emplace_back(new_ele_abs);
       ele->set_inplace_abstract(new_ele_abs);
     }

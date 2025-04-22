@@ -2233,9 +2233,12 @@ void UpdateRefForCNode(const CNodePtr &cnode) {
   }
   MS_LOG(INFO) << "Set ref to origin node:" << real_node_with_index.first->DebugString()
                << " by new cnode:" << cnode->fullname_with_scope();
-  auto ref_key = cnode->abstract()->cast<std::shared_ptr<abstract::AbstractRefTensor>>()->ref_key_value();
+  auto ref_tensor = cnode->abstract()->cast<std::shared_ptr<abstract::AbstractRefTensor>>();
+  MS_EXCEPTION_IF_NULL(ref_tensor);
+  auto ref_key = ref_tensor->ref_key_value();
+  auto ref_type = ref_tensor->ref_type();
   auto ref_abstract = std::make_shared<abstract::AbstractRefTensor>(
-    real_node_with_index.first->abstract()->cast<abstract::AbstractTensorPtr>(), ref_key);
+    real_node_with_index.first->abstract()->cast<abstract::AbstractTensorPtr>(), ref_key, ref_type);
   real_node_with_index.first->set_abstract(ref_abstract);
 }
 }  // namespace
