@@ -19,7 +19,6 @@ import time
 import stat
 import json
 import atexit
-import struct
 import random
 import multiprocessing
 
@@ -30,14 +29,10 @@ from mindspore.communication import get_rank
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.ascend_analysis.path_manager import PathManager
 from mindspore.profiler.profiler_interface import ProfilerInterface
-from mindspore.profiler.common.constant import (
-    ProfilerActivity,
-    ProfilerLevel,
-    AicoreMetrics,
-    ExportType,
-)
+from mindspore.profiler.dynamic_profiler_config_context import DynamicProfilerConfigContext
 from mindspore.profiler.common.util import no_exception_func
 
+CFG_BUFFER_SIZE = 1024 * 1024
 
 def get_real_rank():
     """get rank id"""
@@ -51,201 +46,6 @@ def print_msg(msg):
     """print msg"""
     print("[Dynamic Profiler] " + msg, flush=True)
 
-
-class DynamicProfilerArgs:
-    """
-    Data class for dynamic profile config.
-    """
-    FMT = "i" * 7 + "?" * 6
-    SIZE = struct.calcsize(FMT)
-
-    def __init__(self,
-                 start_step: int = -1,
-                 stop_step: int = -1,
-                 aic_metrics: int = -1,
-                 profiler_level: int = 0,
-                 analyse_mode: int = -1,
-                 activities: int = 0,
-                 export_type: int = 0,
-                 profile_memory: bool = False,
-                 mstx: bool = False,
-                 parallel_strategy: bool = False,
-                 with_stack: bool = False,
-                 data_simplification: bool = True,
-                 is_valid: bool = False,
-                 **kwargs):
-        self._start_step = start_step
-        self._stop_step = stop_step
-        self._aic_metrics = aic_metrics
-        self._profiler_level = profiler_level
-        self._analyse_mode = analyse_mode
-        self._activities = activities
-        self._export_type = export_type
-        self._profile_memory = profile_memory
-        self._mstx = mstx
-        self._parallel_strategy = parallel_strategy
-        self._with_stack = with_stack
-        self._data_simplification = data_simplification
-        self._is_valid = is_valid
-        self._check_params_type()
-
-    def _check_params_type(self):
-        """Check and enforce parameter types with lower complexity."""
-        # Define a parameter check rule. {Parameter name: (expected type, default value)}
-        param_rules = {
-            '_start_step': (int, -1),
-            '_stop_step': (int, -1),
-            '_aic_metrics': (int, -1),
-            '_profiler_level': (int, 0),
-            '_analyse_mode': (int, -1),
-            '_activities': (int, 0),
-            '_export_type': (int, 0),
-            '_profile_memory': (bool, False),
-            '_mstx': (bool, False),
-            '_parallel_strategy': (bool, False),
-            '_with_stack': (bool, False),
-            '_data_simplification': (bool, True),
-            '_is_valid': (bool, False)
-        }
-
-        def _is_valid_type(value, expected_type):
-            """Helper method for type checking."""
-            if expected_type is int and isinstance(value, bool):
-                return False
-            return isinstance(value, expected_type)
-
-        for param, (expected_type, default) in param_rules.items():
-            value = getattr(self, param)
-            if not _is_valid_type(value, expected_type):
-                logger.warning(
-                    f"{param[1:]} should be {expected_type.__name__} type, "
-                    f"will be reset to {default}."
-                )
-                setattr(self, param, default)
-
-    @property
-    def start_step(self):
-        """ get start step value."""
-        return self._start_step
-
-    @property
-    def stop_step(self):
-        """ get stop step value."""
-        return self._stop_step
-
-    @property
-    def is_valid(self):
-        """ get json valid value."""
-        return self._is_valid
-
-    @is_valid.setter
-    def is_valid(self, value):
-        """ set json valid value."""
-        self._is_valid = value
-
-    @property
-    def analyse_mode(self):
-        """ get analyse mode value."""
-        return self._convert_analyse_mode(self._analyse_mode)
-
-    @property
-    def vars(self):
-        """ get all values in DynamicProfilerArgs."""
-        not_supported_args = ['_is_valid']
-        res = {}
-        for key, value in self.__dict__.items():
-            if key not in not_supported_args:
-                res[key.replace('_', '', 1)] = value
-        return res
-
-    @property
-    def args(self):
-        """ get all args in DynamicProfilerArgs."""
-        self._profiler_level = self._convert_profiler_level(self._profiler_level)
-        self._activities = self._convert_activities(self._activities)
-        self._aic_metrics = self._convert_aic_metrics(self._aic_metrics)
-        self._export_type = self._convert_export_type(self._export_type)
-        not_supported_args = ['_start_step', '_stop_step', '_analyse_mode', '_is_valid']
-        res = {}
-        for key, value in self.__dict__.items():
-            if key not in not_supported_args:
-                res[key.replace('_', '', 1)] = value
-        return res
-
-    @classmethod
-    def from_bytes(cls, byte_data):
-        """ unpack bytes to DynamicProfilerArgs."""
-        unpacked = struct.unpack(cls.FMT, byte_data)
-        return cls(*unpacked)
-
-    def to_bytes(self):
-        """ pack DynamicProfilerArgs to bytes."""
-        instance_vars = tuple(self.__dict__.values())
-        if len(instance_vars) != len(self.FMT):
-            raise ValueError("Number of variables does not match format string.")
-        return struct.pack(DynamicProfilerArgs.FMT, *instance_vars)
-
-    def _convert_analyse_mode(self, analyse_mode: int) -> str:
-        """ convert analyse_mode to real args in Profiler."""
-        if analyse_mode == 0:
-            return 'sync'
-        if analyse_mode == 1:
-            return 'async'
-        return None
-
-    def _convert_profiler_level(self, profiler_level: int) -> ProfilerLevel:
-        """ convert profiler_level to real args in Profiler."""
-        if profiler_level == -1:
-            return ProfilerLevel.LevelNone
-        if profiler_level == 0:
-            return ProfilerLevel.Level0
-        if profiler_level == 1:
-            return ProfilerLevel.Level1
-        if profiler_level == 2:
-            return ProfilerLevel.Level2
-        return ProfilerLevel.Level0
-
-    def _convert_activities(self, activities: int) -> ProfilerLevel:
-        """ convert activities to real args in Profiler."""
-        if activities == 0:
-            return [ProfilerActivity.CPU, ProfilerActivity.NPU]
-        if activities == 1:
-            return [ProfilerActivity.CPU]
-        if activities == 2:
-            return [ProfilerActivity.NPU]
-        return [ProfilerActivity.CPU, ProfilerActivity.NPU]
-
-    def _convert_aic_metrics(self, aic_metrics: int) -> AicoreMetrics:
-        """ convert aic_metrics to real args in Profiler."""
-        if aic_metrics == -1:
-            return AicoreMetrics.AiCoreNone
-        if aic_metrics == 0:
-            return AicoreMetrics.PipeUtilization
-        if aic_metrics == 1:
-            return AicoreMetrics.ArithmeticUtilization
-        if aic_metrics == 2:
-            return AicoreMetrics.Memory
-        if aic_metrics == 3:
-            return AicoreMetrics.MemoryL0
-        if aic_metrics == 4:
-            return AicoreMetrics.MemoryUB
-        if aic_metrics == 5:
-            return AicoreMetrics.ResourceConflictRatio
-        if aic_metrics == 6:
-            return AicoreMetrics.L2Cache
-        if aic_metrics == 7:
-            return AicoreMetrics.MemoryAccess
-        return AicoreMetrics.AiCoreNone
-
-    def _convert_export_type(self, export_type: int) -> ExportType:
-        """ convert export_type to real args in Profiler."""
-        if export_type == 0:
-            return [ExportType.Text]
-        if export_type == 1:
-            return [ExportType.Db]
-        if export_type == 2:
-            return [ExportType.Text, ExportType.Db]
-        return [ExportType.Text]
 
 class DynamicProfilerMonitorBase(Callback):
     """
@@ -502,7 +302,7 @@ class DynamicProfilerMonitorBase(Callback):
     def _get_prof_args(self):
         """ Get prof_args """
         logger.error("Dynamic profiler _get_prof_args is not implemented")
-        return DynamicProfilerArgs()
+        return DynamicProfilerConfigContext({})
 
     def _clean_resource(self):
         """Clean resource"""
@@ -536,7 +336,7 @@ class DynamicProfilerMonitorBase(Callback):
         if self._rank_id == 0:
             if not os.path.exists(self._cfg_json_path):
                 logger.warning("cfg_path is not exist, create default cfg json")
-                FileManager.create_json_file(self._cfg_path, DynamicProfilerArgs().vars,
+                FileManager.create_json_file(self._cfg_path, DynamicProfilerConfigContext.vars,
                                              "profiler_config.json", indent=4)
         else:
             logger.info("rank_id is not 0, skip init cfg json")
@@ -601,7 +401,7 @@ if sys.version_info >= (3, 8):
     @no_exception_func()
     def write_bytes(shm, byte_data):
         """Write bytes to shared memory"""
-        shm.buf[:DynamicProfilerArgs.SIZE] = byte_data
+        shm.buf[:len(byte_data)] = byte_data
 else:
     @no_exception_func()
     def write_bytes(shm, byte_data):
@@ -624,15 +424,14 @@ def worker_func(loop_flag, poll_interval, shm, cfg_path):
                     with open(cfg_path, 'r') as f:
                         data = json.load(f)
 
-                    # convert json to DynamicProfilerArgs
-                    prof_args = DynamicProfilerArgs(**data)
-                    prof_args.is_valid = True
+                    data['is_valid'] = True
                     logger.info("Dynamic profiler process load json success")
                 except json.JSONDecodeError as e:
-                    prof_args = DynamicProfilerArgs()
-                    prof_args.is_valid = False
+                    data = {'is_valid': False}
                     logger.error("Dynamic profiler process load json failed: %s", e)
-                byte_data = prof_args.to_bytes()
+                # convert json to DynamicProfilerConfigContext
+                dynamic_profiler_config_context = DynamicProfilerConfigContext(data)
+                byte_data = dynamic_profiler_config_context.to_bytes()
                 write_bytes(shm, byte_data)
         else:
             logger.error("Dynamic profiler cfg json not exists")
@@ -740,7 +539,15 @@ if sys.version_info >= (3, 8):
 
         def _get_prof_args(self):
             """ Get prof_args py38"""
-            return DynamicProfilerArgs.from_bytes(self._shm.buf[:DynamicProfilerArgs.SIZE])
+            byte_length = 0
+            for i, byte in enumerate(self._shm.buf):
+                if byte == 0:
+                    byte_length = i
+                    break
+            if byte_length == 0:
+                return DynamicProfilerConfigContext({})
+            valid_bytes = self._shm.buf[:byte_length]
+            return DynamicProfilerConfigContext(DynamicProfilerConfigContext.from_bytes(bytes(valid_bytes)))
 
         @no_exception_func()
         def _clean_resource(self):
@@ -789,7 +596,7 @@ if sys.version_info >= (3, 8):
                     try:
                         # Step 2: only one process can create shm successfully.
                         self._shm = shared_memory.SharedMemory(name=self._shm_name,
-                                                               create=True, size=DynamicProfilerArgs.SIZE)
+                                                               create=True, size=CFG_BUFFER_SIZE)
                         self._is_create_process = True
                         logger.info("Rank %d shared memory is created.", self._rank_id)
                         break
@@ -878,7 +685,8 @@ else:
         def _get_prof_args(self):
             """ Get prof_args py37"""
             self._shm.seek(0)
-            return DynamicProfilerArgs.from_bytes(self._shm.read(DynamicProfilerArgs.SIZE))
+            return DynamicProfilerConfigContext(DynamicProfilerConfigContext.
+                                                from_bytes(bytes(self._shm.read(CFG_BUFFER_SIZE))))
 
         @no_exception_func()
         def _clean_resource(self):
@@ -923,7 +731,7 @@ else:
                     self.fd = os.open(self._shm_path, os.O_EXCL | os.O_RDWR,
                                       stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
                     self._memory_mapped_file = os.fdopen(self.fd, 'rb')
-                    self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=DynamicProfilerArgs.SIZE)
+                    self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=CFG_BUFFER_SIZE)
                     self._is_create_process = False
                     logger.info("Rank %d shared memory is connected.", self._rank_id)
                     break
@@ -937,7 +745,7 @@ else:
 
                         # Init mmap file need to write data
                         with os.fdopen(fd, 'wb') as f:
-                            data_instance = DynamicProfilerArgs()
+                            data_instance = DynamicProfilerConfigContext({})
                             byte_data = data_instance.to_bytes()
                             f.write(byte_data)
 
@@ -945,7 +753,7 @@ else:
                         self.fd = os.open(self._shm_path, os.O_EXCL | os.O_RDWR,
                                           stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP)
                         self._memory_mapped_file = os.fdopen(self.fd, 'rb')
-                        self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=DynamicProfilerArgs.SIZE)
+                        self._shm = mmap.mmap(self._memory_mapped_file.fileno(), length=CFG_BUFFER_SIZE)
                         self._is_create_process = True
                         logger.info("Rank %d shared memory is created.", self._rank_id)
                         break
