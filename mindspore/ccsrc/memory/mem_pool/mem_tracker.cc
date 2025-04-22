@@ -303,9 +303,11 @@ std::tuple<std::string, std::string, std::string> MemoryTrackerEnabled::GetPath(
   return std::tuple(block_csv_path, task_csv_path, graph_path);
 }
 
-void MemoryTrackerEnabled::AddTask(const std::string &task_name, const std::string &node_name,
-                                   const std::string &graph_name, const bool to_graph, const std::string &file_name,
-                                   size_t line_num) {
+void MemoryTrackerEnabled::(const std::string &task_name, const std::string &node_name, const std::string &graph_name,
+                            const bool to_graph, const std::string &file_name, size_t line_num) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "AddTask - task_name " << task_name << ", node_name: " << node_name
+                                       << ", graph_name: " << graph_name << ", to_graph: " << to_graph
+                                       << ", file_name: " << file_name << ", line_num: " << line_num;
   std::string python_stack;
   if (IsPyNative()) {
     python_stack = GetPythonStackStr();
@@ -398,6 +400,10 @@ void MemoryTrackerEnabled::MarkTensorAsInput(const std::string &task_name, const
                                              DeviceMemPtr device_ptr, TypeId dtype, const ShapeVector &shape,
                                              TensorStorageInfoPtr tensor_info, const std::string &file_name,
                                              size_t line_num) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "MarkTensorAsInput - task_name: " << task_name
+                                       << ", device_name: " << device_name << ", device_ptr: " << device_ptr
+                                       << ", dtype: " << dtype << ", file_name: " << file_name
+                                       << ", line_num: " << line_num;
   if (device_name == "CPU" || device_ptr == nullptr) {
     return;
   }
@@ -431,6 +437,10 @@ void MemoryTrackerEnabled::MarkTensorAsOutput(const std::string &task_name, cons
                                               DeviceMemPtr device_ptr, TypeId dtype, const ShapeVector &shape,
                                               TensorStorageInfoPtr tensor_info, const std::string &file_name,
                                               size_t line_num) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "MarkTensorAsOutput - task_name: " << task_name
+                                       << ", device_name: " << device_name << ", device_ptr: " << device_ptr
+                                       << ", dtype: " << dtype << ", file_name: " << file_name
+                                       << ", line_num: " << line_num;
   std::lock_guard lock(mutex_);
   if (device_name == "CPU" || device_ptr == nullptr) {
     return;
@@ -494,6 +504,9 @@ void MemoryTrackerEnabled::AddMemInfoForKernelTensor(const std::string &task_nam
 
 void MemoryTrackerEnabled::AddMemInfo(const std::string &task_name, MemType type, size_t size,
                                       DeviceAddress *device_address, const std::string &file_name, size_t line_num) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "AddMemInfo - task_name: " << task_name << ", type: " << type
+                                       << ", size: " << size << ", device_address: " << device_address
+                                       << ", file_name: " << file_name << ", line_num: " << line_num;
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDeviceType() == DeviceType::kCPU) {
     return;
@@ -547,6 +560,9 @@ void MemoryTrackerEnabled::AddCompileTimeMemInfo(const std::string &task_name, s
 
 void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMemPtr device_ptr,
                                          const std::string &file_name, size_t line_num) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "BindDevicePtr - device_address: " << device_address
+                                       << ", device_ptr: " << device_ptr << ", file_name: " << file_name
+                                       << ", line_num: " << line_num;
   if (device_address == nullptr) {
     return;
   }
@@ -591,6 +607,10 @@ void MemoryTrackerEnabled::BindDevicePtr(DeviceAddress *device_address, DeviceMe
 void MemoryTrackerEnabled::AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name,
                                          size_t actual_peak_memory, size_t in_used_size, size_t total_size,
                                          uint32_t stream_id) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "AllocMemBlock - device_addr: " << device_addr << ", size: " << size
+                                       << ", pool_name: " << pool_name << ", actual_peak_memory: " << actual_peak_memory
+                                       << ", in_used_size: " << in_used_size << ", total_size: " << total_size
+                                       << ", stream_id: " << stream_id;
   std::lock_guard lock(mutex_);
   time_stamp_++;
   auto mem_block = std::make_shared<MemBlockInfo>();
@@ -628,6 +648,8 @@ std::map<DeviceMemPtr, MemBlockInfoPtr>::iterator MemoryTrackerEnabled::FindMemB
 }
 
 void MemoryTrackerEnabled::FreeMemBlock(DeviceMemPtr device_addr, size_t in_used_size, size_t total_size) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "FreeMemBlock - device_addr: " << device_addr
+                                       << ", in_used_size: " << in_used_size << ", total_size: " << total_size;
   std::lock_guard lock(mutex_);
   time_stamp_++;
   auto iter = device_mem_block_map.find(device_addr);
@@ -644,6 +666,8 @@ void MemoryTrackerEnabled::FreeMemBlock(DeviceMemPtr device_addr, size_t in_used
 
 void MemoryTrackerEnabled::UseMemBlock(const std::string &task_name, DeviceMemPtr device_addr,
                                        const std::string &file_name, size_t line_num) {
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "UseMemBlock - task_name: " << task_name << ", device_addr: " << device_addr
+                                       << ", file_name: " << file_name << ", line_num: " << line_num;
   std::lock_guard lock(mutex_);
   auto iter = FindMemBlock(device_addr, file_name, line_num);
   if (iter == device_mem_block_map.end()) {
