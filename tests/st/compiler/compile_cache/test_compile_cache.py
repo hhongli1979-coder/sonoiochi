@@ -355,17 +355,17 @@ def run_lenet_ps_twice(file_name, cache_path, log_file_name_first, log_file_name
     os.environ['MS_SCHED_PORT'] = '8183'
     second_str_to_check = "Use the compilation cache and execute the backend actions only. Be aware of correctness" \
                           " risks."
-    # print(f'start run second time', flush=True)
-    # start_ps_subprocess(file_name, cache_path, second_str_to_check, log_file_name_second)
-    # print(f'end run second time', flush=True)
-    enable_runtime_debug_log()
-    try:
-        for i in range(2, 15):
-            print(f'start run {i}th time', flush=True)
-            start_ps_subprocess(file_name, cache_path, second_str_to_check, log_file_name_second)
-            print(f'end run {i}th time', flush=True)
-    finally:
-        disable_runtime_debug_log()
+    print(f'start run second time', flush=True)
+    start_ps_subprocess(file_name, cache_path, second_str_to_check, log_file_name_second)
+    print(f'end run second time', flush=True)
+    # enable_runtime_debug_log()
+    # try:
+    #     for i in range(2, 15):
+    #         print(f'start run {i}th time', flush=True)
+    #         start_ps_subprocess(file_name, cache_path, second_str_to_check, log_file_name_second)
+    #         print(f'end run {i}th time', flush=True)
+    # finally:
+    #     disable_runtime_debug_log()
 
     # Clear
     del os.environ['MS_SCHED_HOST']
