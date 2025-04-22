@@ -158,8 +158,8 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<opt::AdaptiveMaxPool2DGeFusion>());
   pm->AddFusionPass(std::make_shared<opt::MatmulReduceScatterFusion>());
   pm->AddFusionPass(std::make_shared<opt::AllGatherMatmulFusion>());
-  pm->AddFusionPass(std::make_shared<opt::FlashAttentionFusionV1>());
-  pm->AddFusionPass(std::make_shared<opt::FlashAttentionFusionV2>());
+  pm->AddFusionPass(std::make_shared<backend_common::FlashAttentionFusionV1>());
+  pm->AddFusionPass(std::make_shared<backend_common::FlashAttentionFusionV2>());
   pm->AddFusionPass(std::make_shared<opt::QuantBatchMatmulAllReduceFusion>());
   pm->AddFusionPass(std::make_shared<opt::MatMulAllReduceFusion>());
 #ifdef ENABLE_ATB

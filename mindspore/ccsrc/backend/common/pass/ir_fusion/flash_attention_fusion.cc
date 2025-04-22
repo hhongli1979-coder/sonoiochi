@@ -32,7 +32,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
-namespace mindspore::opt {
+namespace mindspore::backend_common {
 namespace {
 constexpr size_t kNumIndex0 = 0;
 constexpr size_t kNumIndex1 = 1;
@@ -449,4 +449,4 @@ const VectorRef FlashAttentionFusionV2::DefineFlashAttentionPattern() const {
   return matmul_2;
 }
 
-}  // namespace mindspore::opt
+}  // namespace mindspore::backend_common

@@ -23,7 +23,7 @@
 #include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {
-namespace opt {
+namespace backend_common {
 class BACKEND_COMMON_EXPORT FlashAttentionFusion : public PatternProcessPass {
  public:
   explicit FlashAttentionFusion(const std::string &name = "", bool multigraph = true)
@@ -68,6 +68,6 @@ class BACKEND_COMMON_EXPORT FlashAttentionFusionV2 : public FlashAttentionFusion
                                     const EquivPtr &equiv) const override;
   const VectorRef DefineFlashAttentionPattern() const override;
 };
-}  // namespace opt
+}  // namespace backend_common
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_FUSION_FLASH_ATTENTION_FUSION_H_

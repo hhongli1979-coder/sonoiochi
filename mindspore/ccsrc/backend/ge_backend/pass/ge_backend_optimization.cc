@@ -233,8 +233,8 @@ mindspore::opt::PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<mindspore::opt::AdaptiveMaxPool2DGeFusion>());
   pm->AddFusionPass(std::make_shared<mindspore::opt::MatmulReduceScatterFusion>());
   pm->AddFusionPass(std::make_shared<mindspore::opt::AllGatherMatmulFusion>());
-  pm->AddFusionPass(std::make_shared<mindspore::opt::FlashAttentionFusionV1>());
-  pm->AddFusionPass(std::make_shared<mindspore::opt::FlashAttentionFusionV2>());
+  pm->AddFusionPass(std::make_shared<mindspore::backend_common::FlashAttentionFusionV1>());
+  pm->AddFusionPass(std::make_shared<mindspore::backend_common::FlashAttentionFusionV2>());
   pm->AddFusionPass(std::make_shared<mindspore::opt::QuantBatchMatmulAllReduceFusion>());
   pm->AddFusionPass(std::make_shared<mindspore::opt::MatMulAllReduceFusion>());
   return pm;
