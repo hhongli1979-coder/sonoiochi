@@ -139,8 +139,7 @@ class DataPrepareActor : public DebugAwareActor {
 
   // Record updated tensors for reprepare.
   void RecordTensorsNeedReprepare(tensor::Tensor *tensor);
-  void PrepareWeightForInputOptimize(const KernelWithIndex &node_with_index, OpContext<DeviceTensor> *const context,
-                                     const DeviceContext *device_context);
+  void PrepareWeightForInputOptimize(const KernelWithIndex &node_with_index, OpContext<DeviceTensor> *const context);
 
   // Remove after refact.
   bool enable_prepare_case() {
