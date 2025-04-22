@@ -106,7 +106,7 @@ BeginFunction(GmmV2Backward, grad, x, weight, group_list, group_list_type) {
           auto true_branch = [&]() { Return(GetItem(sequence_left, idx)); };
           auto false_branch = [&]() { Return(GetItem(sequence_right, ScalarSub(idx, sequence_left_len))); };
           auto condition = Less(idx, sequence_left_len);
-          return If(condition, true_branch, false_branch, (sequence_left, sequence_right, sequence_left_len, idx));
+          return If(condition, true_branch, false_branch);
         };
         auto input_i = get_item();
 
@@ -123,8 +123,7 @@ BeginFunction(GmmV2Backward, grad, x, weight, group_list, group_list_type) {
       Return(out);
     };
 
-    return If(Equal(sequence0_len, Value(1)), one_element_branch, multi_elements_branch,
-              (sequence0, sequence1, sequence0_len));
+    return If(Equal(sequence0_len, Value(1)), one_element_branch, multi_elements_branch);
   };
 
   Return(SequenceAddFunc(dx, dw_reshape));
