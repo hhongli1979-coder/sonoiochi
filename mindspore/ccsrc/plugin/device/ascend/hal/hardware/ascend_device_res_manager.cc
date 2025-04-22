@@ -90,10 +90,6 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint3
   return ascend_res_manager_->AllocateMemory(address, stream_id);
 }
 
-bool AscendDeviceResManager::AllocateMemory(KernelTensor *const &KernelTensor, uint32_t stream_id) const {
-  return ascend_res_manager_->AllocateMemory(KernelTensor, stream_id);
-}
-
 bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,
                                              mindspore::HeterogeneousInfoPtr hete_info) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);

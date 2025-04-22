@@ -84,11 +84,6 @@ class RES_EXPORT HalResBase {
     return false;
   }
 
-  virtual bool AllocateMemory(KernelTensor *const &kernel_tensor, uint32_t stream_id = UINT32_MAX) const {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-    return false;
-  }
-
   virtual void FreeMemory(DeviceAddress *const &address) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
     return;

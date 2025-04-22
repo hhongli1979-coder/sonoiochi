@@ -44,8 +44,9 @@ bool KernelInfo::SetOutputKernelTensor(const KernelTensorPtr &kernel_tensor, siz
   }
 
   if (index >= output_kernel_tensor_list_.size()) {
-    MS_LOG(ERROR) << "Index [" << index << "] out of range";
-    return false;
+    for (size_t i = output_kernel_tensor_list_.size(); i <= index; i++) {
+      (void)output_kernel_tensor_list_.emplace_back(nullptr);
+    }
   }
 
   output_kernel_tensor_list_[index] = kernel_tensor;
@@ -66,7 +67,7 @@ bool KernelInfo::SetWorkspaceKernelTensor(const KernelTensorPtr &kernel_tensor, 
   }
 
   if (index >= workspace_kernel_tensor_list_.size()) {
-    for (size_t i = 0; i < index - workspace_kernel_tensor_list_.size(); ++i) {
+    for (size_t i = workspace_kernel_tensor_list_.size(); i <= index; ++i) {
       (void)workspace_kernel_tensor_list_.emplace_back(nullptr);
     }
   }

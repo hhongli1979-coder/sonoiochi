@@ -1564,7 +1564,7 @@ std::vector<std::vector<tensor::TensorPtr>> MSBackendBase::GetRunGraphInputs(
 BaseRef MSBackendBase::ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
                                                  const std::vector<tensor::TensorPtr> &output_tensors,
                                                  size_t *output_position, std::vector<tensor::TensorPtr> *tuple_tensors,
-                                                 const std::vector<kernel::KernelTensorPtr> &output_kernel_tensors) {
+                                                 const std::vector<TypePtr> &output_types) {
   MS_EXCEPTION_IF_NULL(abstract);
   MS_EXCEPTION_IF_NULL(output_position);
   MS_EXCEPTION_IF_NULL(tuple_tensors);
@@ -1582,7 +1582,7 @@ BaseRef MSBackendBase::ConstructOutputByAbstract(const abstract::AbstractBasePtr
       ConstructOutputByTupleTensor(
         output_tensors[*output_position],
         output_tensors[*output_position]->base_shape_ptr()->cast<abstract::SequenceShapePtr>(), &outputs, tuple_tensors,
-        output_kernel_tensors[*output_position]);
+        output_types[*output_position]);
       (*output_position)++;
       std::vector<ValuePtr> values;
 
@@ -1602,13 +1602,11 @@ BaseRef MSBackendBase::ConstructOutputByAbstract(const abstract::AbstractBasePtr
   if (tuple_abstract->dynamic_len()) {
     auto &output_tensor = output_tensors[*output_position];
     MS_EXCEPTION_IF_NULL(output_tensor);
-    auto &output_kernel_tensor = output_kernel_tensors[*output_position];
-    MS_EXCEPTION_IF_NULL(output_kernel_tensor);
     auto &tensor_shape = output_tensor->base_shape_ptr();
     // Restore the tuple output by the tensor of tuple.
     if ((tensor_shape != nullptr) && tensor_shape->isa<abstract::SequenceShape>()) {
       ConstructOutputByTupleTensor(output_tensor, tensor_shape->cast<abstract::SequenceShapePtr>(), &outputs,
-                                   tuple_tensors, output_kernel_tensor);
+                                   tuple_tensors, output_types[*output_position]);
       (*output_position)++;
       return outputs;
     }
@@ -1618,7 +1616,7 @@ BaseRef MSBackendBase::ConstructOutputByAbstract(const abstract::AbstractBasePtr
   for (const auto &sub_abstract : sub_abstracts) {
     MS_EXCEPTION_IF_NULL(sub_abstract);
     outputs.emplace_back(
-      ConstructOutputByAbstract(sub_abstract, output_tensors, output_position, tuple_tensors, output_kernel_tensors));
+      ConstructOutputByAbstract(sub_abstract, output_tensors, output_position, tuple_tensors, output_types));
   }
   return outputs;
 }
@@ -1626,7 +1624,7 @@ BaseRef MSBackendBase::ConstructOutputByAbstract(const abstract::AbstractBasePtr
 void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
                                                  const abstract::SequenceShapePtr &tensor_shape, VectorRef *outputs,
                                                  std::vector<tensor::TensorPtr> *tuple_tensors,
-                                                 kernel::KernelTensorPtr output_kernel_tensor) const {
+                                                 const TypePtr &output_type) const {
   MS_EXCEPTION_IF_NULL(output_tensor);
   MS_EXCEPTION_IF_NULL(tensor_shape);
   MS_EXCEPTION_IF_NULL(outputs);
@@ -1658,7 +1656,6 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
-  TypePtr output_type = output_kernel_tensor->GetType();
   MS_EXCEPTION_IF_NULL(output_type);
   TuplePtr output_tuple_type = output_type->cast<TuplePtr>();
   MS_EXCEPTION_IF_NULL(output_tuple_type);
@@ -1721,7 +1718,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
 void MSBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
                                      const std::vector<tensor::TensorPtr> &output_tensors, size_t *output_position,
                                      VectorRef *outputs, std::vector<tensor::TensorPtr> *tuple_tensors,
-                                     const std::vector<kernel::KernelTensorPtr> &output_kernel_tensors) {
+                                     const std::vector<TypePtr> &output_types) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(output_position);
@@ -1751,7 +1748,7 @@ void MSBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
     VectorRef make_tuple_output;
     for (size_t i = 1; i < make_tuple->size(); i++) {
       ConstructOutputs(make_tuple->input(i), output_tensors, output_position, &make_tuple_output, tuple_tensors,
-                       output_kernel_tensors);
+                       output_types);
     }
     outputs->emplace_back(std::move(make_tuple_output));
     return;
@@ -1762,7 +1759,7 @@ void MSBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
     auto depend_node = output_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(depend_node);
     ConstructOutputs(depend_node->input(kRealInputIndexInDepend), output_tensors, output_position, outputs,
-                     tuple_tensors, output_kernel_tensors);
+                     tuple_tensors, output_types);
     return;
   }
 
@@ -1787,7 +1784,7 @@ void MSBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
     auto abstract = output_node->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
     outputs->emplace_back(
-      ConstructOutputByAbstract(abstract, output_tensors, output_position, tuple_tensors, output_kernel_tensors));
+      ConstructOutputByAbstract(abstract, output_tensors, output_position, tuple_tensors, output_types));
     return;
   }
 
@@ -1805,13 +1802,11 @@ void MSBackendBase::ConstructOutputs(const AnfNodePtr &output_node,
       }
       auto &output_tensor = output_tensors[*output_position];
       MS_EXCEPTION_IF_NULL(output_tensor);
-      auto &output_kernel_tensor = output_kernel_tensors[*output_position];
-      MS_EXCEPTION_IF_NULL(output_kernel_tensor);
       auto &tensor_shape = output_tensor->base_shape_ptr();
       // Restore the tuple output by the tensor of tuple.
       if ((tensor_shape != nullptr) && tensor_shape->isa<abstract::SequenceShape>()) {
         ConstructOutputByTupleTensor(output_tensor, tensor_shape->cast<abstract::SequenceShapePtr>(), &output_tuple,
-                                     tuple_tensors, output_kernel_tensor);
+                                     tuple_tensors, output_types[*output_position]);
       } else {
         output_tuple.emplace_back(output_tensor);
       }
@@ -1859,12 +1854,11 @@ void MSBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *ou
 
     // Fetch outputs.
     auto &output_tensors = actor_set->output_actor_->outputs();
-    auto &output_kernel_tensors = actor_set->output_actor_->output_kernel_tensors();
+    auto &output_types = actor_set->output_actor_->output_types();
     if (!output_tensors.empty()) {
       size_t output_position = 0;
       std::vector<tensor::TensorPtr> tuple_tensors;
-      ConstructOutputs(root_graph->output(), output_tensors, &output_position, outputs, &tuple_tensors,
-                       output_kernel_tensors);
+      ConstructOutputs(root_graph->output(), output_tensors, &output_position, outputs, &tuple_tensors, output_types);
 
       // The tensor may be repeated, so it needs to be set null last.
       for (auto &tuple_tensor : tuple_tensors) {

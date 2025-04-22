@@ -45,30 +45,6 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   return true;
 }
 
-bool DeviceResManager::AllocateMemory(KernelTensor *const &kernel_tensor, uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  auto address = kernel_tensor->device_address().get();
-  MS_EXCEPTION_IF_NULL(address);
-  if (address->GetPtr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
-  }
-
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
-  auto device_ptr = AllocateMemory(address->GetSize(), stream_id);
-  if (!device_ptr) {
-    MS_LOG(WARNING) << "Allocate memory failed for size: " << address->GetSize();
-    return false;
-  }
-  address->set_ptr(device_ptr);
-  address->set_from_mem_pool(true);
-  static std::string name = "Allocate memory";
-  address->IncreaseNewRefCount(name);
-  return true;
-}
-
 void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() == nullptr) {
