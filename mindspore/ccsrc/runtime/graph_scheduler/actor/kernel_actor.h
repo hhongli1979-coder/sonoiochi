@@ -50,9 +50,9 @@ using mindspore::tensor::TensorPtr;
 class SuperKernelActor;
 
 struct InputDataInfo {
-  InputDataInfo(const std::string &format, const ShapeVector &shape, size_t size, TypeId type_id)
+  InputDataInfo(const Format &format, const ShapeVector &shape, size_t size, TypeId type_id)
       : format_(format), shape_(shape), size_(size), type_id_(type_id) {}
-  std::string format_;
+  Format format_;
   ShapeVector shape_;
   size_t size_;
   TypeId type_id_;
@@ -129,6 +129,8 @@ class KernelActor : public DebugAwareActor {
     return copy_output_device_tensors_;
   }
   std::vector<DeviceTensor *> GetOutputDeviceTensors() { return output_device_tensors_; }
+
+  void set_insert_input_event(bool insert_input_event) { insert_input_event_ = insert_input_event; }
 
   // Reset state for UCE.
   void ResetState() override;
@@ -251,8 +253,12 @@ class KernelActor : public DebugAwareActor {
   bool is_stream_recv_actor_{false};
   // Flag for indicating if current actor is multi-thread safe, which was generate at compile time.
   bool is_multi_stream_safe_{false};
-  // Record kernel actor weight input for input optimize.
+  // Flag for record weight.
   std::vector<bool> is_weight_;
+  // Flag for aclop or reshape that does not support non-contiguous input.
+  bool need_check_tensor_contiguous_{false};
+  // Flag for kernel actor should insert event for parameter.
+  bool insert_input_event_{false};
 
  protected:
   friend class GraphScheduler;
@@ -277,6 +283,8 @@ class KernelActor : public DebugAwareActor {
   void FetchWorkspaceDeviceTensor();
   // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
   void CopyInputDeviceTensor(DeviceTensor *device_tensor, size_t input_index, OpContext<DeviceTensor> *const context);
+  // Use for graph parameter.
+  void CopyParameterDeviceTensor(DeviceTensor *device_tensor, size_t input_index, OpContext<DeviceTensor> *const context);
   void UpdateDeviceTensorCopyStore(DeviceTensor *const new_device_tensor, DeviceTensor *const input_device_tensor,
                                    size_t input_index);
   // The processing before kernel launch: update the info of kernel launch.
