@@ -31,7 +31,7 @@ def set_mode(mode):
 
 @test_utils.run_with_cell
 def gmm_v2_forward_func(x, weight, group_list):
-    out = ops.function.math_func.gmm_v2([x,], [weight,], bias=None,
+    out = ops.function.math_func.gmm([x,], [weight,], bias=None,
                                         group_list=group_list, group_type=0, group_list_type=1)
     return out[0]
 
@@ -43,14 +43,14 @@ def gmm_v2_backward_func(x, weight, group_list):
 
 @test_utils.run_with_cell
 def gmm_v2_backward_frontend_func(grad, x, weight, group_list):
-    dx, dw, _ = ops.function.math_func.gmm_v2_backward([grad,], [x,], [weight],
+    dx, dw, _ = ops.function.math_func.gmm_backward([grad,], [x,], [weight],
                                                        group_list=group_list, group_list_type=1)
     return dx[0], dw[0]
 
 
 @test_utils.run_with_cell
 def gmm_v2_backward_fusion_frontend_func(grad, weight, group_list):
-    dx, _, _ = ops.function.math_func.gmm_v2_backward_fusion([grad,], [weight],
+    dx, _, _ = ops.function.math_func.gmm_backward_fusion([grad,], [weight],
                                                              group_list=group_list, group_list_type=1)
     return dx[0]
 

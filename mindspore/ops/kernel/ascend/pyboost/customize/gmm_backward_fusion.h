@@ -29,7 +29,8 @@ namespace kernel {
 namespace pyboost {
 void GmmBackwardFusionAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &grad_tenor_list,
                                       const ValueTuplePtr &weight_tensor_list,
-                                      const std::optional<ValueTuplePtr> &group_list);
+                                      const std::optional<ValueTuplePtr> &group_list,
+                                      const Int64ImmPtr &group_list_type);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

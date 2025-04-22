@@ -35,7 +35,7 @@ void CheckGmmBackwardInputs(const PrimitivePtr &primitive, const AbstractBasePtr
   CheckNumOfSequenceTensor(input_args.at(kIndex2), kIndex1, op_name, "weight");
 }
 
-BeginFunction(GmmBackward, grad, x, weight, group_list) {
+BeginFunction(GmmBackward, grad, x, weight, group_list, group_list_type) {
   auto MakeRangeFunc = [&](const NodePtr &tensors) {
     auto tensors_num = SequenceLen(tensors);
     auto num_list = Call(Prim(MakeRange), tensors_num);

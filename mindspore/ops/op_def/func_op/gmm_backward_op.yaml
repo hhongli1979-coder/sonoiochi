@@ -14,6 +14,9 @@ gmm_backward:
             dtype: tuple[int]
             type_cast: list[int]
             default: None
+        group_list_type:
+            dtype: int
+            default: 0
     returns:
         output:
             dtype: tuple[tensor]
