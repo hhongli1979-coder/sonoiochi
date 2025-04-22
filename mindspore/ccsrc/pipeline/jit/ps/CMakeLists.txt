@@ -1,6 +1,6 @@
 file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "pipeline.cc"
-    "pipeline_jit.cc"
+    "executor/*.cc"
     "resource.cc"
     "pass_config.cc"
     "pass.cc"
@@ -20,6 +20,9 @@ file(GLOB_RECURSE _PIPELINE_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 
 file(GLOB PIPELINE_SRC_FILES "*.cc")
 set_property(SOURCE ${PIPELINE_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PIPELINE)
+
+file(GLOB EXECUTOR_SRC_FILES "executor/*.cc")
+set_property(SOURCE ${PIPELINE_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_EXECUTOR)
 
 file(GLOB_RECURSE PARSER_SRC_FILES "parse/*.cc")
 set_property(SOURCE ${PARSER_SRC_FILES} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_PARSER)
