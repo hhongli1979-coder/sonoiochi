@@ -168,6 +168,9 @@ class BACKEND_COMMON_EXPORT CollectiveManager {
   // Set device id by DeviceManagerConf::set_device.
   void SetDeviceIDEnvByRuntimeConf();
 
+  // Check whether specified group is within single machine.
+  bool isGroupWithinLocalMachine(const std::vector<uint32_t> &group_ranks);
+
  private:
   CollectiveManager();
 

@@ -187,8 +187,7 @@ CNodePtr MatMulAllReduceAddRmsNormFusion::CreateMatMulAllReduceAddRmsNormNode(co
   auto collective_mgr = distributed::collective::CollectiveManager::instance();
   auto rank_size = collective_mgr->GetGroupSize(group_name);
   auto rank_list = collective_mgr->GetGroupRanks(group_name);
-  auto is_single_node =
-    device::ascend::MultiAscendCollectiveCommLib::GetInstance().isGroupWithinLocalMachine(rank_list);
+  auto is_single_node = distributed::collective::CollectiveManager::instance()->isGroupWithinLocalMachine(rank_list);
   auto it = std::find(supported_rank_size.begin(), supported_rank_size.end(), rank_size);
   if (it == supported_rank_size.end() || !is_single_node) {
     MS_LOG(INFO) << "only support rank size 1, 2, 4, 8 in single node.";

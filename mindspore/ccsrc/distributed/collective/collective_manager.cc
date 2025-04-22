@@ -1136,6 +1136,16 @@ void CollectiveManager::RunInitCommTasks() {
   }
 }
 
+bool CollectiveManager::isGroupWithinLocalMachine(const std::vector<uint32_t> &group_ranks) {
+  if (all_host_hashs_.empty()) {
+    MS_LOG(WARNING) << "The all_host_hashs_ is empty. Please check whether the local rank ids are successfully "
+                       "assigned when initializing collective communication";
+    return false;
+  }
+  return std::all_of(group_ranks.begin() + 1, group_ranks.end(),
+                     [&](uint32_t rank) { return all_host_hashs_[rank] == all_host_hashs_[group_ranks[0]]; });
+}
+
 void CollectiveManager::SetDeviceIDEnvByRuntimeConf() {
   if (!DeviceManagerConf::GetInstance()->is_default_device_id()) {
     uint32_t device_id = DeviceManagerConf::GetInstance()->device_id();
