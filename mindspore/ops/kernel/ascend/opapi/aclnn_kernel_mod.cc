@@ -35,10 +35,8 @@ bool AclnnKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::
 int AclnnKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   auto ret = KernelMod::Resize(inputs, outputs);
   if (UseSimulationApi()) {
-    MS_LOG(WARNING) << "liuzihan debug use simulation api"; 
     return ret;
   }
-  MS_LOG(WARNING) << "liuzihan debug before get workspace"; 
   GetWorkSpaceInfo(inputs, outputs);
   return ret;
 }

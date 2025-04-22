@@ -23,28 +23,28 @@ namespace mindspore {
 namespace kernel {
 
 void ViewDtypeAscend::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
-                                           const std::vector<KernelTensor *> &outputs) {
-  MS_LOG(WARNING) << "liuzihan debug view aclnn";
+                                             const std::vector<KernelTensor *> &outputs) {
   auto input_tensor = inputs[kIndex0];
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(input_tensor);
   auto ori_dtype = input_tensor->dtype_id();
   auto target_dtype = static_cast<TypeId>(inputs[kIndex1]->GetValueWithCheck<int64_t>());
   info_ = ops::ViewDtypeStridesCalc(old_info, ori_dtype, target_dtype);
-  auto old_tensor_info = TensorStorageInfo(old_info->old_shape, old_info->old_strides, old_info->ori_shape, old_info->ori_strides, true);
-  MS_LOG(WARNING) << "liuzihan debug old tensor info " << old_tensor_info.ToString();
+  // auto old_tensor_info =
+  //   TensorStorageInfo(old_info->old_shape, old_info->old_strides, old_info->ori_shape, old_info->ori_strides, true);
+  // MS_LOG(WARNING) << "liuzihan debug old tensor info " << old_tensor_info.ToString();
 
-  MS_LOG(WARNING) << "liuzihan debug new tensor info " << info_[0]->ToString();
+  // MS_LOG(WARNING) << "liuzihan debug new tensor info " << info_[0]->ToString();
   outputs[kIndex0]->set_tensor_storage_info(info_[0]);
   GEN_EXECUTOR_FOR_VIEW(op_type_, inputs, outputs);
 }
 
 void ViewDtypeAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs) {
+                                       const std::vector<KernelTensor *> &outputs) {
   UpdateOutputTensorInfo(inputs, outputs);
 }
 
 bool ViewDtypeAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
-                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+                             const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   return true;
 }
 

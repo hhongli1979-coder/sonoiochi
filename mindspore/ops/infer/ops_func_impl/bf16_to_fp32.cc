@@ -38,10 +38,10 @@ ShapeArray Bf16ToFp32FuncImpl::InferShape(const PrimitivePtr &primitive, const I
 
 std::vector<TypeId> Bf16ToFp32FuncImpl::InferType(const PrimitivePtr &primitive,
                                                   const InferInfoPtrList &input_infos) const {
-  MS_LOG(WARNING) << "liuzihan debug bf16 to fp32 infer type";
   auto input_type = input_infos[kIndex0]->GetType();
   if (input_type != kNumberTypeBFloat16) {
-    MS_LOG(EXCEPTION) << "For primitive '" << primitive->name() << "', the input type must be bfloat16, but got " << TypeIdToString(input_type);
+    MS_LOG(EXCEPTION) << "For primitive '" << primitive->name() << "', the input type must be bfloat16, but got "
+                      << TypeIdToString(input_type);
   }
   return {kNumberTypeFloat32};
 }

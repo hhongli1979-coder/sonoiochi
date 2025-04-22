@@ -31,7 +31,6 @@ void SplitView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs
 
   info_ = ops::SplitProcess(old_info, axis, output_num);
   for (size_t i = 0; i < outputs.size(); i++) {
-    MS_LOG(WARNING) << "liuzihan debug split new tensor info " << info_[i]->ToString();
     outputs[i]->set_tensor_storage_info(info_[i]);
   }
 }

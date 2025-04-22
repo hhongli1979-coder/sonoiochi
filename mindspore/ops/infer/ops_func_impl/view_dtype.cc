@@ -35,34 +35,21 @@ ShapeArray ViewDtypeFuncImpl::InferShape(const PrimitivePtr &primitive, const In
   auto target_dtype = static_cast<TypeId>(input_infos[kInputIndex1]->GetScalarValueWithCheck<int64_t>());
   auto last_dim = output_shape.size() - 1;
   static const std::unordered_map<TypeId, int> type_to_size_map = {
-    {kNumberTypeInt, 32},
-    {kNumberTypeInt8, 8},
-    {kNumberTypeInt16, 16},
-    {kNumberTypeInt32, 32},
-    {kNumberTypeInt64, 64},
-    {kNumberTypeUInt, 32},
-    {kNumberTypeUInt8, 8},
-    {kNumberTypeUInt16, 16},
-    {kNumberTypeUInt32, 32},
-    {kNumberTypeUInt64, 64},
-    {kNumberTypeFloat, 32},
-    {kNumberTypeFloat16, 16},
-    {kNumberTypeFloat32, 32},
-    {kNumberTypeFloat64, 64},
-    {kNumberTypeBFloat16, 16},
-    {kNumberTypeDouble, 64},
-    {kNumberTypeComplex, 64},
-    {kNumberTypeComplex64, 64},
-    {kNumberTypeComplex128, 128}
-  };
+    {kNumberTypeInt, 32},     {kNumberTypeInt8, 8},       {kNumberTypeInt16, 16},      {kNumberTypeInt32, 32},
+    {kNumberTypeInt64, 64},   {kNumberTypeUInt, 32},      {kNumberTypeUInt8, 8},       {kNumberTypeUInt16, 16},
+    {kNumberTypeUInt32, 32},  {kNumberTypeUInt64, 64},    {kNumberTypeFloat, 32},      {kNumberTypeFloat16, 16},
+    {kNumberTypeFloat32, 32}, {kNumberTypeFloat64, 64},   {kNumberTypeBFloat16, 16},   {kNumberTypeDouble, 64},
+    {kNumberTypeComplex, 64}, {kNumberTypeComplex64, 64}, {kNumberTypeComplex128, 128}};
   auto ori_size = type_to_size_map.at(ori_type);
   auto target_size = type_to_size_map.at(target_dtype);
   if (ori_size % target_size == 0) {
-    output_shape[last_dim] *=  (ori_size / target_size);
+    output_shape[last_dim] *= (ori_size / target_size);
   } else if (target_size % ori_size == 0 && (output_shape[last_dim] % (target_size / ori_size)) == 0) {
     output_shape[last_dim] /= (target_size / ori_size);
   } else {
-    MS_LOG(EXCEPTION) << "For Primitive View, self.size(-1) "<< output_shape[last_dim] << "must be divisible by the ratio between the element sizes of the dtypes. Got input dtype size " << ori_size << " and target dtype size " << target_size;
+    MS_LOG(EXCEPTION) << "For Primitive View, self.size(-1) " << output_shape[last_dim]
+                      << "must be divisible by the ratio between the element sizes of the dtypes. Got input dtype size "
+                      << ori_size << " and target dtype size " << target_size;
   }
   MS_LOG(WARNING) << "liuzihan debug view dtype infer shape " << output_shape;
   return {output_shape};
@@ -70,23 +57,9 @@ ShapeArray ViewDtypeFuncImpl::InferShape(const PrimitivePtr &primitive, const In
 
 std::vector<TypeId> ViewDtypeFuncImpl::InferType(const PrimitivePtr &primitive,
                                                  const InferInfoPtrList &input_infos) const {
-
-
   auto target_dtype = static_cast<TypeId>(input_infos[kInputIndex1]->GetScalarValueWithCheck<int64_t>());
-  // if (target_dtype != kNumberTypeFloat32 && target_dtype != kNumberTypeBFloat16) {
-  //   MS_LOG(EXCEPTION) << "For Primitive View, only conversion between float32 and bfloat16 is supported currently";
-  // }
   MS_LOG(WARNING) << "liuzihan debug infer view output dtype " << TypeIdToString(target_dtype);
   return {target_dtype};
-
-  // if (type == kNumberTypeFloat32) {
-  //   return {kNumberTypeBFloat16};
-  // }
-  // if (type == kNumberTypeBFloat16) {
-  //   return {kNumberTypeFloat32};
-  // }
-  // MS_LOG(ERROR) << "only support float32 and bfloat16";
-  // return {kNumberTypeFloat32};
 }
 }  // namespace ops
 }  // namespace mindspore

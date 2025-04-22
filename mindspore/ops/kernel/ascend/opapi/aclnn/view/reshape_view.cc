@@ -35,13 +35,10 @@ void ReshapeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inpu
     return;
   }
   ops::OldTensorInfoPtr old_info = GetOldTensorInfo(inputs[kIndex0]);
-  auto old_tensor_info = TensorStorageInfo(old_info->old_shape, old_info->old_strides, old_info->ori_shape, old_info->ori_strides, true);
-  MS_LOG(WARNING) << "liuzihan debug old tensor info " << old_tensor_info.ToString();
   auto shape = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
   if (std::any_of(shape.begin(), shape.end(), [](const int &shape_i) { return shape_i < -1; })) {
     MS_EXCEPTION(ValueError) << "ReshapeView the component of shape can't be less than -1, but got " << shape;
   }
-  MS_LOG(WARNING) << "liuzihan debug reshape view";
   auto ori_info = inputs[kIndex0]->tensor_storage_info();
   if (ori_info != nullptr && !ori_info->is_contiguous) {
     info_ = ops::ReshapeUncontiguousCalcImpl(old_info, shape);
@@ -51,7 +48,6 @@ void ReshapeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inpu
   } else {
     info_ = ops::ReshapeCalcImpl(old_info, shape);
   }
-  MS_LOG(WARNING) << "liuzihan debug reshape new info_ " << info_[0]->ToString();
   outputs[kIndex0]->set_tensor_storage_info(info_[0]);
 }
 

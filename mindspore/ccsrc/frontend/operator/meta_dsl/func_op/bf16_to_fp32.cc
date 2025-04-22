@@ -30,7 +30,6 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_o.h"
 
-
 namespace mindspore::prim {
 void CheckBf16ToFp32Inputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args) {
   MS_LOG(WARNING) << "liuzihan debug check inputs";
@@ -52,7 +51,7 @@ BeginFunction(Bf16ToFp32, input, residual) {
   auto transpose_shape = Shape(transpose_tensor);
   auto reshape_tensor = Call(Prim(Reshape), transpose_tensor, concat_shape);
   auto output_tensor = Call(Prim(InplaceCopy), concat_tensor, reshape_tensor);
-  
+
   auto new_transpose_tensor = Call(Prim(Reshape), output_tensor, transpose_shape);
   auto dtype_view_tensor = Call(Prim(ViewDtype), new_transpose_tensor, Value(static_cast<int64_t>(kNumberTypeFloat32)));
   auto output = Call(Prim(Reshape), dtype_view_tensor, input_shape);

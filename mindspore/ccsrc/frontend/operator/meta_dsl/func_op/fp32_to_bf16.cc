@@ -30,7 +30,6 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_o.h"
 
-
 namespace mindspore::prim {
 void CheckFp32ToBf16Inputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args) {
   MS_LOG(WARNING) << "liuzihan debug check inputs";
@@ -42,7 +41,6 @@ void CheckFp32ToBf16Inputs(const PrimitivePtr &primitive, const AbstractBasePtrL
 }
 
 BeginFunction(Fp32ToBf16, input) {
-
   auto ori_input_shape = Shape(input);
   auto dtype_view_tensor = Call(Prim(ViewDtype), input, Value(static_cast<int64_t>(kNumberTypeBFloat16)));
   auto extended_input_shape = Shape(dtype_view_tensor);
@@ -51,15 +49,13 @@ BeginFunction(Fp32ToBf16, input) {
   reshape_tensor = Call(Prim(Reshape), transpose_tensor, extended_input_shape);
   auto output_tensor = Call(Prim(InplaceCopy), dtype_view_tensor, reshape_tensor);
 
-  // auto view_tensor_split = Call(Prim(Split), transpose_tensor, Value(0), Value(2));
-  auto view_tensor_split = Call(Prim(Split), Call(Prim(Reshape), output_tensor, Tuple(Value(2), Value(-1))), Value(0), Value(2));
+  auto view_tensor_split =
+    Call(Prim(Split), Call(Prim(Reshape), output_tensor, Tuple(Value(2), Value(-1))), Value(0), Value(2));
   auto output_bf16_tensor = GetItem(view_tensor_split, Value(1));
   auto output_res_tensor = GetItem(view_tensor_split, Value(0));
   output_bf16_tensor = Call(Prim(Reshape), output_bf16_tensor, ori_input_shape);
   output_res_tensor = Call(Prim(Reshape), output_res_tensor, ori_input_shape);
-  // Return(output_bf16_tensor);
   Return(List(output_bf16_tensor, output_res_tensor));
-
 }
 EndFunction(Fp32ToBf16)
 }  // namespace mindspore::prim

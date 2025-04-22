@@ -183,7 +183,6 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels,
         kernel_mod_ptr = kernel::HcclOpBuild(kernel);
       }
     } else if (kernel_type == KernelType::OPAPI_KERNEL) {
-      MS_LOG(WARNING) << "liuzihan debug alcnn opapi kernel.";
       kernel_mod_ptr = kernel::AclnnOpBuild(kernel);
     } else if (kernel_type == KernelType::AKG_KERNEL) {
       kernel_mod_ptr = GenerateAkgKernelMod(kernel);

@@ -1467,7 +1467,6 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
           return infer_result;
         }
       }
-      MS_LOG(WARNING) << "liuzihan debug prim before infer"; 
       auto type = op_def_->func_impl_.InferType(prim_func_, args);
       auto shape = op_def_->func_impl_.InferShape(prim_func_, args);
       auto res = MakeAbstract(shape, type);

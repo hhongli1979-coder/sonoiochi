@@ -28,7 +28,6 @@ void TransposeExtView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> 
   const auto &dim0 = inputs[kIndex1]->GetValueWithCheck<int64_t>();
   const auto &dim1 = inputs[kIndex2]->GetValueWithCheck<int64_t>();
   info_ = ops::TransposeExtViewStridesCalc(old_info, dim0, dim1);
-  MS_LOG(WARNING) << "liuzihan debug transpose view new tensor info " << info_[0]->ToString();
   outputs[kIndex0]->set_tensor_storage_info(info_[0]);
 }
 

@@ -28,7 +28,6 @@ tensor::BaseTensorPtr ReshapeCustomize(const std::shared_ptr<OpRunner> &op, cons
                                        const ValueTuplePtr &shape, const std::string &device_target) {
   MS_LOG(DEBUG) << "Call start";
   MS_EXCEPTION_IF_NULL(input_tensor);
-  MS_LOG(WARNING) << "liuzihan debug reshape pyboost";
   auto view_op = CREATE_PYBOOST_OP(View, device_target);
   auto old_storage_info = input_tensor->storage_info();
   if (old_storage_info == nullptr || old_storage_info->is_contiguous) {
