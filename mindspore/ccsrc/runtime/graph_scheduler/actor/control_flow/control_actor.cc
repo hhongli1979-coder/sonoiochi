@@ -266,8 +266,7 @@ void ControlActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
                                " current:" + std::to_string(device_contexts_.size()) + " for actor:" + GetAID().Name();
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
-    auto device_tensor =
-      FetchParameter(parameter_index.second, context, device_contexts_[parameter_index.first], GetAID());
+    auto device_tensor = FetchParameter(parameter_index.second, context, GetAID());
     MS_EXCEPTION_IF_NULL(device_tensor);
     if (parameter_index.first >= input_device_tensors_.size()) {
       std::string error_info = "The input index is out of range, need:" + std::to_string(parameter_index.first) +
