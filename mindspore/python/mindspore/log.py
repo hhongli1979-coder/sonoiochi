@@ -263,7 +263,7 @@ VLOG_VALID, VLOG_INDEX = parse_vlog_level(os.environ.get("VLOG_v"))
 
 
 def vlog_print(level, module, file, line, message):
-    '''Read environment variable VLOG_v and print to log'''
+    """Read environment variable VLOG_v and print to log"""
     global VLOG_VALID, VLOG_INDEX
     target_level = int(level)
     if VLOG_VALID and VLOG_INDEX[0] <= target_level <= VLOG_INDEX[1]:

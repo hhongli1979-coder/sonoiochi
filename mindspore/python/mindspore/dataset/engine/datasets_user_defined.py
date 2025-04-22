@@ -459,9 +459,9 @@ class SamplerFn(cde.PythonMultiprocessingRuntime):
     def _stop_subprocess(self):
         """Only the main process can call join. All the sub-process / sub-thread will be stopped."""
         if self.need_join is True and self.ppid == os.getpid():
+            self.need_join = False
             # abort the monitor first
             self._abort_monitor()
-            self.need_join = False
 
             # waiting for the sub-process stop
             for w in self.workers:
@@ -758,7 +758,7 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into. Default: ``None`` .
             Random accessible input is required. When this argument is specified, `num_samples` reflects the maximum
             sample number of per shard. Used in `data parallel training <https://www.mindspore.cn/tutorials/en/master/
-            parallel/data_parallel.html#data-parallel-mode-loads-datasets>`_ .
+            parallel/data_parallel.html#loading-datasets>`_ .
         shard_id (int, optional): The shard ID within `num_shards` . Default: ``None`` .
             This argument must be specified only when `num_shards` is also specified.
             Random accessible input is required.
@@ -1172,7 +1172,7 @@ class NumpySlicesDataset(GeneratorDataset):
         num_shards (int, optional): Number of shards that the dataset will be divided into. Default: ``None`` .
             When this argument is specified, `num_samples` reflects the max sample number of per shard.
             Used in `data parallel training <https://www.mindspore.cn/tutorials/en/master/
-            parallel/data_parallel.html#data-parallel-mode-loads-datasets>`_ .
+            parallel/data_parallel.html#loading-datasets>`_ .
         shard_id (int, optional): The shard ID within `num_shards` . Default: ``None`` . This argument must be
             specified only when `num_shards` is also specified.
 

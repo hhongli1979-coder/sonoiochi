@@ -162,6 +162,7 @@ std::vector<DeviceTensorPtr> GraphParameterStore::FetchMutableAddr(size_t outer_
   if (device_tensor != nullptr) {
     input_list.push_back(device_tensor);
   }
+  MS_LOG(DEBUG) << "test";
 
   const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
   const auto &heter_device_tensor = heter_device_tensor_with_info.first;
@@ -169,6 +170,14 @@ std::vector<DeviceTensorPtr> GraphParameterStore::FetchMutableAddr(size_t outer_
     input_list.push_back(heter_device_tensor);
   }
   return input_list;
+}
+
+bool GraphParameterStore::HasHeter(size_t outer_index, size_t inner_index) {
+  CheckIndexValid(outer_index, inner_index);
+  std::shared_lock<std::shared_mutex> lock(param_mutex_);
+  const auto &device_tensor_with_info = parameter_device_tensors_[outer_index][inner_index];
+  const auto &heter_device_tensor_with_info = heter_device_tensors_[outer_index][inner_index];
+  return device_tensor_with_info.first != nullptr && heter_device_tensor_with_info.first != nullptr;
 }
 
 std::vector<DeviceTensor *> GraphParameterStore::Fetch(size_t outer_index, size_t inner_index) {
