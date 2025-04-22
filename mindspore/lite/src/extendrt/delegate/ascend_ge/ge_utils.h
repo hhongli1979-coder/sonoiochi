@@ -21,9 +21,7 @@
 #include <string>
 #include <memory>
 #include <map>
-
 #include "extendrt/infer_session.h"
-#include "runtime/hardware/device_context.h"
 #include "extendrt/session/lite_graph_executor.h"
 #include "extendrt/delegate/ascend_ge/ge_device_context.h"
 namespace mindspore {
@@ -34,5 +32,11 @@ class GeUtils {
 };
 
 std::string GetSocVersion();
+
+bool GetConfigOption(const std::string &section_name, const std::string &option_name, std::string *option_val,
+                     const ConfigInfos &config_infos);
+
+uint32_t GetDeviceID(const std::shared_ptr<mindspore::Context> &context);
+uint32_t GetRankID(const std::shared_ptr<mindspore::Context> &context);
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_GE_GE_UTILS_H_
