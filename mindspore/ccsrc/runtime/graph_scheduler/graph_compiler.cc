@@ -247,10 +247,6 @@ void OptimizeNopNode(KernelGraph *graph) {
 }
 
 bool IsEnableZeroCopy(bool run_in_pynative) {
-  if (run_in_pynative) {
-    return false;
-  }
-
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   bool task_sink = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
