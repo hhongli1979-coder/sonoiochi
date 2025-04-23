@@ -216,6 +216,10 @@ deprecated_tensor_method_map = {
     "sort": "deprecated_tensor_sort",
     # 98 split
     "split": "deprecated_tensor_split",
+    "tensor_split": "deprecated_tensor_tensor_split",
+    "vsplit": "deprecated_tensor_vsplit",
+    "hsplit": "deprecated_tensor_hsplit",
+    "dsplit": "deprecated_tensor_dsplit",
     # 99 sqrt
 
     # 100 square

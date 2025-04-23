@@ -1,0 +1,19 @@
+hsplit:
+  - op_yaml: hsplit_int_op.yaml
+    py_method: tensor_hsplit
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor, function
+  - op_yaml: hsplit_array_op.yaml
+    py_method: tensor_hsplit
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor, function
+  - op_yaml: deprecated/hsplit_method.yaml
+    py_method: deprecated_tensor_hsplit
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: tensor

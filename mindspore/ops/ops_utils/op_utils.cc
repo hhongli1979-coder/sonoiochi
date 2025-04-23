@@ -1082,6 +1082,16 @@ double GetDoubleValueFromScalar(const FP32ImmPtr &scalar) {
   return static_cast<double>(float_value);
 }
 
+int64_t WrapDim(int64_t dim, int64_t size) {
+  if (size <= 0) {
+    MS_LOG(EXCEPTION) << "For [WrapDim] function, size can't be less 0, but got " << size;
+  }
+  while (dim < 0) {
+    dim += size;
+  }
+  return dim;
+}
+
 ScalarPtr FetchRealScalar(const ScalarPtr &scalar) {
   MS_EXCEPTION_IF_NULL(scalar);
   auto real_scalar = scalar;

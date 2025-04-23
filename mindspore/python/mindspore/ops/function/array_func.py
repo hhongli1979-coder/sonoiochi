@@ -36,6 +36,9 @@ from mindspore.ops.operations._sequence_ops import TensorToList
 from mindspore.ops.auto_generate import OnesLikeExt, ZerosLikeExt, FillScalar, FillTensor, Arange, Chunk, UniqueDim, \
     Unique2, SortExt, NonZero, NonZeroExt, Scatter, ScatterValue, NewOnes, NewZeros
 # 2
+from mindspore.ops.auto_generate import tensor_split_sections
+from mindspore.ops.auto_generate import tensor_split_indices
+from mindspore.ops.auto_generate import tensor_split_tensor
 
 # 3
 
@@ -6772,6 +6775,9 @@ __all__ = [
     'unique_with_pad',
     'unique_consecutive',
     'eye',
+    'tensor_split_sections',
+    'tensor_split_indices',
+    'tensor_split_tensor',
     'matrix_band_part',
     'padding',
     'fill',

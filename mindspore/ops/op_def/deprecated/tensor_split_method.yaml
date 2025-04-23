@@ -1,0 +1,13 @@
+#deprecated tensor_split
+tensor_split:
+  args:
+    input:
+      dtype: tensor
+    indices_or_sections:
+      dtype: int
+    dim:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tuple[tensor]

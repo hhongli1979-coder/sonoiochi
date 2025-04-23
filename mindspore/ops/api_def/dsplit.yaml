@@ -1,0 +1,19 @@
+dsplit:
+  - op_yaml: dsplit_int_op.yaml
+    py_method: tensor_dsplit
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor, function
+  - op_yaml: dsplit_array_op.yaml
+    py_method: tensor_dsplit
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor, function
+  - op_yaml: deprecated/dsplit_method.yaml
+    py_method: deprecated_tensor_dsplit
+    Ascend: py_method
+    CPU: py_method
+    GPU: py_method
+    interface: tensor

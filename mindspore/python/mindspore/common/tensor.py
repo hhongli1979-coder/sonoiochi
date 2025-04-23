@@ -2852,31 +2852,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("xdivy")(self, y)
 
-    def tensor_split(self, indices_or_sections, axis=0):
-        """
-        For details, please refer to :func:`mindspore.ops.tensor_split`.
-        """
-        return tensor_operator_registry.get('tensor_split')(self, indices_or_sections, axis)
-
-    def vsplit(self, indices_or_sections):
-        """
-        For details, please refer to :func:`mindspore.ops.vsplit`.
-        """
-
-        return tensor_operator_registry.get('vsplit')(self, indices_or_sections)
-
-    def hsplit(self, indices_or_sections):
-        """
-        For details, please refer to :func:`mindspore.ops.hsplit`.
-        """
-        return tensor_operator_registry.get('hsplit')(self, indices_or_sections)
-
-    def dsplit(self, indices_or_sections):
-        """
-        For details, please refer to :func:`mindspore.ops.dsplit`.
-        """
-        return tensor_operator_registry.get('dsplit')(self, indices_or_sections)
-
     def eigvals(self):
         r"""
         For details, please refer to :func:`mindspore.ops.eigvals`.
