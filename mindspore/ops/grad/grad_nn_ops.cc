@@ -3274,6 +3274,27 @@ REG_BPROP_BUILDER("MoeTokenPermute").FreeUselessValues_IO({i0, i1, i2}, {i0}).Se
   return {res_grad, ib->OutZeros(indices), ib->OutZeros(num_out_tokens), ib->OutZeros(padded_mode)};
 });
 
+REG_BPROP_BUILDER("CrossEntropyLoss").FreeUselessValues_IO({i0}, {i0, i2, i3}).SetBody(BODYFUNC(ib) {
+  // input, target, weight, reduction, ignore_index, label_smoothing, out, dout
+  auto target = ib->GetInput(kIndex1);
+  auto weight = ib->GetInput(kIndex2);
+  auto reduction = ib->GetInput(kIndex3);
+  auto ignore_index = ib->GetInput(kIndex4);
+  auto label_smoothing = ib->GetInput(kIndex5);
+  auto out = ib->GetInput(kIndex6);
+  auto dout = ib->GetInput(kIndex7);
+  auto grad_loss = ib->TupleGetItem(dout, 0);
+  auto log_prob = ib->TupleGetItem(out, 1);
+  auto input_grad = ib->Emit("CrossEntropyLossGrad", {grad_loss, log_prob, target, weight,
+                                                 reduction, ignore_index, label_smoothing});
+  return {input_grad,
+          ib->OutZeros(target),
+          ib->OutZeros(weight),
+          ib->OutZeros(reduction),
+          ib->OutZeros(ignore_index),
+          ib->OutZeros(label_smoothing)};
+});
+
 REG_BPROP_BUILDER("BatchNormGradExt").SetUnusedInputs({i3, i4, i9}).SetBody(BODYFUNC(ib) {
   auto dy = ib->GetInput(kIndex0);
   auto x = ib->GetInput(kIndex1);

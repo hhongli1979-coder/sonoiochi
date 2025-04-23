@@ -694,6 +694,7 @@ def get_scatter_op_vmap_rule(prim, axis_size):
 
             indices_shape = F.shape(indices)
             prefix = _get_prefix(indices_shape, axis_size, F.dtype(indices))
+            
             indices = concat((prefix, indices))
             out = scatter_func(ref, indices, updates, u_monad)
         else:
