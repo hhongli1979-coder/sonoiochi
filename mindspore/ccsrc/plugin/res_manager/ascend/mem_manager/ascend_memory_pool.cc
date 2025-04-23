@@ -24,6 +24,7 @@
 #include <set>
 
 #include "debug/profiler/profiling_data_dumper.h"
+#include "debug/profiler/profiler.h"
 #include "debug/profiler/profiling.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/comm_manager.h"
@@ -72,24 +73,37 @@ DefaultAscendMemoryPool::DefaultAscendMemoryPool() {
 }
 
 size_t DefaultAscendMemoryPool::EmptyCache() {
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
   LockGuard lock(AbstractDynamicMemPool::lock());
   AbstractEnhancedDynamicMemPool::WaitPipelineHelper();
   AbstractAscendMemoryPoolSupport::SyncAllStreams();
+  size_t free_size = 0L;
   if (IsEnableVmm()) {
     AbstractEnhancedDynamicMemPool::FreeIdleMemsByEagerFree();
-    return AbstractAscendMemoryPoolSupport::EmptyCache();
+    free_size = AbstractAscendMemoryPoolSupport::EmptyCache();
   } else if (IsEnableEagerFree()) {
     auto ret = AbstractEnhancedDynamicMemPool::FreeIdleMemsByEagerFree();
-    MS_LOG(INFO) << "Eager free memory size is " << ret.second << ".";
-    return ret.second;
+    free_size = ret.second;
+    MS_LOG(INFO) << "Eager free memory size is " << free_size << ".";
+  } else if (IsDisableGeKernel()) {
+    // disable ge kernel use two pointer mem adapter, not support free.
+    MS_LOG(INFO) << "Ge kernel is not enabled, skip empty cache.";
+  } else {
+    MS_LOG(INFO) << "Vmm is not enabled, try to release free blocks.";
+    free_size = ReleaseFreeBlocks();
   }
+  PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kEmptyCache, "EmptyCache", false);
+  return free_size;
+}
 
-  MS_LOG(INFO) << "Vmm is not enabled, try to release free blocks.";
-  // disable ge kernel use two pointer mem adapter, not support free.
-  if (IsDisableGeKernel()) {
-    return 0L;
-  }
-  return ReleaseFreeBlocks();
+const std::pair<size_t, size_t> DefaultAscendMemoryPool::FreeIdleMemsByEagerFree() override {
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+  const auto &ret = AbstractDynamicMemPool::FreeIdleMemsByEagerFree();
+  PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kDefragMemory,
+               "FreeIdleMemsByEagerFree", false);
+  return ret;
 }
 
 AscendMemoryTimeEvent::AscendMemoryTimeEvent(int32_t device_id, const MemoryTimeEventPtr &memory_time_event)

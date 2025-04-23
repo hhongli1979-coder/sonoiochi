@@ -27,6 +27,7 @@
 #include "include/backend/mem_reuse/mem_pool_util.h"
 #include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
+#include "debug/profiler/profiler.h"
 
 namespace mindspore {
 namespace device {

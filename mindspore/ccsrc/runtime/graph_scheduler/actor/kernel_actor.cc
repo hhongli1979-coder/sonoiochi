@@ -1650,7 +1650,7 @@ bool KernelActor::LaunchKernel(OpContext<KernelTensor> *const context, bool is_s
 }
 
 void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> *const context) {
-  ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kProcessMultiStream, GetAID().Name());
+  ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kMultiStreamPreProcess, GetAID().Name());
   auto device_context = device_contexts_[0];
   auto stream_id = kernel_info_->stream_id();
   // Update output_kernel_tensors_ with task id on stream.
@@ -1763,6 +1763,7 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> *
 }
 
 void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *const context) {
+  ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kMultiStreamPostProcess, GetAID().Name());
   auto stream_id = kernel_info_->stream_id();
   if (stream_id != kDefaultStreamIndex) {
     for (const auto &workspace_kernel_tensor : workspace_kernel_tensors_) {

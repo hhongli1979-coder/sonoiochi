@@ -163,7 +163,8 @@ def empty_cache():
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet.")
         return
-    _empty_cache(device_target)
+    release_size = _empty_cache(device_target)
+    logger.info(f"The empty_cache operation is executed successfully, release size: {release_size}.")
 
 
 @_check_inputs_validation
