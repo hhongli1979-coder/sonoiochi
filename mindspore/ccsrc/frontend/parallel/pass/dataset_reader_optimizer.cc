@@ -316,10 +316,12 @@ void DatasetReaderOptimizer::InsertBroadcast(const RankList &rank_list) {
   }
   std::vector<AnfNodePtr> broadcast_input = {NewValueNode(prim::kPrimBroadcast->Clone())};
   (void)broadcast_input.emplace_back(get_next_);
+  const auto &node_user_map = manager_->node_users();
+  const auto &users = node_user_map.at(get_next_);
   auto broadcast = root_->NewCNode(broadcast_input);
-  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), get_next_, broadcast};
-  auto depend = root_->NewCNode(depend_input);
-  (void)manager_->Replace(get_next_, depend);
+  for (const auto &item : users) {
+    manager_->SetEdge(item.first, item.second, broadcast);
+  }
   Group data_repeat_group;
   if (g_device_manager->CreateGroup(rank_list, &data_repeat_group) != SUCCESS) {
     MS_LOG(WARNING) << "Create dataset repeat group failed, rank list is: " << rank_list;
@@ -334,7 +336,6 @@ void DatasetReaderOptimizer::InsertBroadcast(const RankList &rank_list) {
   prim->set_attr(DATASET_BROADCAST, MakeValue(True));
 
   broadcast->AddAttr(kDatasetBroadcast, MakeValue<bool>(true));
-  depend->AddAttr(kDatasetBroadcast, MakeValue<bool>(true));
 
   auto rank_list_ptr = std::make_shared<RankList>(rank_list);
   broadcast->set_user_data<RankList>(kRankList, rank_list_ptr);
@@ -464,12 +465,6 @@ void ReplaceGetnextWithBroadcast(const FuncGraphPtr &graph) {
   if (!IsPrimitiveCNode(get_next, prim::kPrimGetNext)) {
     MS_LOG(EXCEPTION) << "For ReplaceGetnextWithBroadcast: found Broadcast, but not GetNext. ";
   }
-  const auto &manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  const auto &node_users_map = manager->node_users();
-  auto users = node_users_map.at(broadcast);
-  CNodePtr depend = users.front().first->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(depend);
 
   auto prim = GetCNodePrimitive(get_next);
   MS_EXCEPTION_IF_NULL(prim);
@@ -511,10 +506,11 @@ void ReplaceGetnextWithBroadcast(const FuncGraphPtr &graph) {
   if (!CreateBroadcastInput(shapes, types, graph, &real_input)) {
     return;
   }
+  const auto &manager = graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
   manager->SetEdge(broadcast, 1, real_input);
   broadcast->set_abstract(get_next->abstract()->Clone());
   manager->Replace(get_next, broadcast);
-  manager->Replace(depend, depend->input(1));
 }
 
 void ControlOptShardCommAndDataBroadcastOrder(const FuncGraphPtr &graph) {
