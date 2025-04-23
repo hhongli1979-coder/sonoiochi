@@ -240,51 +240,6 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   return true;
 }
 
-bool AscendResManager::AllocateMemory(KernelTensor *const &kernel_tensor, uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  auto address = kernel_tensor->device_address().get();
-  MS_EXCEPTION_IF_NULL(address);
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-
-  if (address->pointer_ref_count()->ptr() != nullptr) {
-    MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
-  }
-
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  AscendHalManager::GetInstance().SetContext(device_id);
-
-  void *device_ptr = nullptr;
-
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
-
-  const auto &hete_info = address->heterogeneous_info();
-
-  if (hete_info != nullptr) {
-    address->set_new_ref_count(SIZE_MAX);
-    return AllocateForHete(address, hete_info);
-  }
-  device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
-                                                  address->need_recycle(), stream_id);
-  if (!device_ptr) {
-    return false;
-  }
-
-  address->set_ptr(device_ptr);
-  address->set_from_mem_pool(true);
-  static std::string name = "Allocate memory";
-  address->IncreaseNewRefCount(name);
-  static bool enable_memory_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
-  if (enable_memory_tracker) {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, kernel_tensor, device_ptr);
-  }
-  return true;
-}
-
 bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,
                                        HeterogeneousInfoPtr hete_info) const {
   MS_EXCEPTION_IF_NULL(address);

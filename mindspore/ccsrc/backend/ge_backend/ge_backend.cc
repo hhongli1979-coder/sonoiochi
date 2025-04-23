@@ -1161,9 +1161,8 @@ RunningStatus GEBackend::Run(BackendGraphId graph_id, const VectorRef &inputs, V
 void GEBackend::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
                                              const abstract::SequenceShapePtr &tensor_shape, VectorRef *outputs,
                                              std::vector<tensor::TensorPtr> *tuple_tensors,
-                                             kernel::KernelTensorPtr output_kernel_tensor) const {
+                                             const TypePtr &output_type) const {
   MS_EXCEPTION_IF_NULL(output_tensor);
-  MS_EXCEPTION_IF_NULL(output_kernel_tensor);
   MS_EXCEPTION_IF_NULL(tensor_shape);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(tuple_tensors);
@@ -1194,7 +1193,6 @@ void GEBackend::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
   auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
   MS_EXCEPTION_IF_NULL(res_manager);
 
-  TypePtr output_type = output_kernel_tensor->GetType();
   MS_EXCEPTION_IF_NULL(output_type);
   TuplePtr output_tuple_type = output_type->cast<TuplePtr>();
   MS_EXCEPTION_IF_NULL(output_tuple_type);
@@ -1256,7 +1254,7 @@ void GEBackend::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor,
 BaseRef GEBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr &abstract,
                                              const std::vector<tensor::TensorPtr> &output_tensors,
                                              size_t *output_position, std::vector<tensor::TensorPtr> *tuple_tensors,
-                                             const std::vector<kernel::KernelTensorPtr> &output_kernel_tensors) {
+                                             const std::vector<TypePtr> &output_types) {
   MS_EXCEPTION_IF_NULL(abstract);
   MS_EXCEPTION_IF_NULL(output_position);
   MS_EXCEPTION_IF_NULL(tuple_tensors);
@@ -1274,7 +1272,7 @@ BaseRef GEBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr &ab
       ConstructOutputByTupleTensor(
         output_tensors[*output_position],
         output_tensors[*output_position]->base_shape_ptr()->cast<abstract::SequenceShapePtr>(), &outputs, tuple_tensors,
-        output_kernel_tensors[*output_position]);
+        output_types[*output_position]);
       (*output_position)++;
       std::vector<ValuePtr> values;
 
@@ -1298,7 +1296,7 @@ BaseRef GEBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr &ab
     // Restore the tuple output by the tensor of tuple.
     if ((tensor_shape != nullptr) && tensor_shape->isa<abstract::SequenceShape>()) {
       ConstructOutputByTupleTensor(output_tensor, tensor_shape->cast<abstract::SequenceShapePtr>(), &outputs,
-                                   tuple_tensors, output_kernel_tensors[*output_position]);
+                                   tuple_tensors, output_types[*output_position]);
       (*output_position)++;
       return outputs;
     }
@@ -1308,7 +1306,7 @@ BaseRef GEBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr &ab
   for (const auto &sub_abstract : sub_abstracts) {
     MS_EXCEPTION_IF_NULL(sub_abstract);
     outputs.emplace_back(
-      ConstructOutputByAbstract(sub_abstract, output_tensors, output_position, tuple_tensors, output_kernel_tensors));
+      ConstructOutputByAbstract(sub_abstract, output_tensors, output_position, tuple_tensors, output_types));
   }
   return outputs;
 }
@@ -1316,7 +1314,7 @@ BaseRef GEBackend::ConstructOutputByAbstract(const abstract::AbstractBasePtr &ab
 void GEBackend::ConstructOutputs(const AnfNodePtr &output_node, const std::vector<tensor::TensorPtr> &output_tensors,
                                  size_t *output_position, VectorRef *outputs,
                                  std::vector<tensor::TensorPtr> *tuple_tensors,
-                                 const std::vector<kernel::KernelTensorPtr> &output_kernel_tensors) {
+                                 const std::vector<TypePtr> &output_types) {
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(output_position);
@@ -1346,7 +1344,7 @@ void GEBackend::ConstructOutputs(const AnfNodePtr &output_node, const std::vecto
     VectorRef make_tuple_output;
     for (size_t i = 1; i < make_tuple->size(); i++) {
       ConstructOutputs(make_tuple->input(i), output_tensors, output_position, &make_tuple_output, tuple_tensors,
-                       output_kernel_tensors);
+                       output_types);
     }
     outputs->emplace_back(std::move(make_tuple_output));
     return;
@@ -1357,7 +1355,7 @@ void GEBackend::ConstructOutputs(const AnfNodePtr &output_node, const std::vecto
     auto depend_node = output_node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(depend_node);
     ConstructOutputs(depend_node->input(kRealInputIndexInDepend), output_tensors, output_position, outputs,
-                     tuple_tensors, output_kernel_tensors);
+                     tuple_tensors, output_types);
     return;
   }
 
@@ -1382,7 +1380,7 @@ void GEBackend::ConstructOutputs(const AnfNodePtr &output_node, const std::vecto
     auto abstract = output_node->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
     outputs->emplace_back(
-      ConstructOutputByAbstract(abstract, output_tensors, output_position, tuple_tensors, output_kernel_tensors));
+      ConstructOutputByAbstract(abstract, output_tensors, output_position, tuple_tensors, output_types));
     return;
   }
 
@@ -1400,13 +1398,11 @@ void GEBackend::ConstructOutputs(const AnfNodePtr &output_node, const std::vecto
       }
       auto &output_tensor = output_tensors[*output_position];
       MS_EXCEPTION_IF_NULL(output_tensor);
-      auto &output_kernel_tensor = output_kernel_tensors[*output_position];
-      MS_EXCEPTION_IF_NULL(output_kernel_tensor);
       auto &tensor_shape = output_tensor->base_shape_ptr();
       // Restore the tuple output by the tensor of tuple.
       if ((tensor_shape != nullptr) && tensor_shape->isa<abstract::SequenceShape>()) {
         ConstructOutputByTupleTensor(output_tensor, tensor_shape->cast<abstract::SequenceShapePtr>(), &output_tuple,
-                                     tuple_tensors, output_kernel_tensor);
+                                     tuple_tensors, output_types[*output_position]);
       } else {
         output_tuple.emplace_back(output_tensor);
       }
@@ -1678,10 +1674,10 @@ void GEBackend::SyncTensorData(const tensor::TensorPtr &host_tensor,
 }
 
 void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
-                                 std::vector<kernel::KernelTensorPtr> *output_kernel_tensors) {
+                                 std::vector<TypePtr> *output_types) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(outputs);
-  MS_EXCEPTION_IF_NULL(output_kernel_tensors);
+  MS_EXCEPTION_IF_NULL(output_types);
   auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(func_graph->output());
   // map of output_node ptr and corresponding tensor, for same output condition
   // 1. same device_address; 2. io_index, same pointer_ref_count
@@ -1738,7 +1734,7 @@ void GEBackend::ConstructOutputs(const KernelGraphPtr &func_graph, std::vector<t
     out_tensor->set_device_address(tensor_device_address);
     out_tensor->set_need_release_device_mem(true);
     outputs->emplace_back(out_tensor);
-    output_kernel_tensors->emplace_back(kernel_tensor);
+    output_types->emplace_back(kernel_tensor->GetType());
   }
 }
 
@@ -1804,14 +1800,14 @@ void GEBackend::RunWholeGraph(BackendGraphId graph_id, const VectorRef &inputs, 
 
   // output ->std::vector<tensor::TensorPtr> *outputs
   std::vector<tensor::TensorPtr> output_tensors;
-  std::vector<kernel::KernelTensorPtr> output_kernel_tensors;
-  ConstructOutputs(func_graph, &output_tensors, &output_kernel_tensors);
+  std::vector<TypePtr> output_types;
+  ConstructOutputs(func_graph, &output_tensors, &output_types);
   if (!output_tensors.empty()) {
     size_t output_position = 0;
     std::vector<tensor::TensorPtr> tuple_tensors;
     // std::vector<tensor::TensorPtr> ->VectorRef *outputs
     ConstructOutputs(root_graph_map_[graph_id]->output(), output_tensors, &output_position, outputs, &tuple_tensors,
-                     output_kernel_tensors);
+                     output_types);
   }
 
 // for data_dump
@@ -2192,12 +2188,11 @@ void GEBackend::ConstructOutputs(mindspore::ge_backend::runtime::ActorSet *actor
 
   // Fetch outputs.
   auto &output_tensors = actor_set->output_actor_->outputs();
-  auto &output_kernel_tensors = actor_set->output_actor_->output_kernel_tensors();
+  auto &output_types = actor_set->output_actor_->output_types();
   if (!output_tensors.empty()) {
     size_t output_position = 0;
     std::vector<tensor::TensorPtr> tuple_tensors;
-    ConstructOutputs(root_graph->output(), output_tensors, &output_position, outputs, &tuple_tensors,
-                     output_kernel_tensors);
+    ConstructOutputs(root_graph->output(), output_tensors, &output_position, outputs, &tuple_tensors, output_types);
 
     // The tensor may be repeated, so it needs to be set null last.
     for (auto &tuple_tensor : tuple_tensors) {

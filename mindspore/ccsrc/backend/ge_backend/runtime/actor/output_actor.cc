@@ -82,6 +82,16 @@ void UpdateDynamicSequenceType(const AnfNodePtr &output_node, const kernel::Kern
   output_kernel_tensor->SetType(std::make_shared<List>(types));
 }
 
+void RecordOutputTypes(std::vector<TypePtr> *output_types, const std::vector<KernelTensorPtr> &output_kernel_tensors,
+                       size_t size) {
+  MS_EXCEPTION_IF_NULL(output_types);
+  output_types->clear();
+  std::transform(output_kernel_tensors.begin(), output_kernel_tensors.begin() + size, std::back_inserter(*output_types),
+                 [](const KernelTensorPtr &kernel_tensor) {
+                   return (kernel_tensor != nullptr) ? kernel_tensor->GetType() : nullptr;
+                 });
+}
+
 void OutputActor::Init() {
   // Check outputs number.
   if (output_nodes_.size() != outputs_.size()) {
@@ -489,6 +499,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
       device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
   }
 
+  // output types used for construct outputs.
+  RecordOutputTypes(&output_types_, output_kernel_tensors_, output_nodes_.size());
   output_node_to_tensor_device_address_.clear();
   output_nodes_.clear();
   output_nodes_.resize(outputs_num_);

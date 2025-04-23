@@ -101,8 +101,6 @@ class GPUResManager : public HalResBase {
 
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
 
-  bool AllocateMemory(KernelTensor *const &kernel_tensor, uint32_t stream_id = UINT32_MAX) const;
-
   // Relevant function to manage memory statistics
   size_t GetTotalMemStatistics() const override;
   size_t GetTotalUsedMemStatistics() const override;
