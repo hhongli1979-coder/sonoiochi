@@ -143,9 +143,10 @@ class TCPStore:
     A TCP-based distributed key-value store implementation.
 
     Note:
-        Currently, all parameters provided by the TCPStore class constructor are not supported.
-        The master node and port number are uniformly specified by the MindSpore framework.
-        The following parameters are provided, currently not supported and settings are invalid.
+        - The function is implemented by CPU and does not involve any hardware operations related to Ascend.
+        - Currently, all parameters provided by the TCPStore class constructor are not supported.
+          The master node and port number are uniformly specified by the MindSpore framework.
+          The following parameters are provided, currently not supported and settings are invalid.
 
     Args:
         host_name (str, invalid, optional): The hostname or IP Address the server store should run on.
@@ -172,7 +173,7 @@ class TCPStore:
         TCPStore Object.
 
     Supported Platforms:
-        ``CPU``
+        ``Ascend``
 
     Examples:
         .. note::
@@ -208,7 +209,7 @@ class TCPStore:
             TypeError: If `value` is not string or bytes.
 
         Supported Platforms:
-            ``CPU``
+            ``Ascend``
 
         Examples:
             .. note::
@@ -252,7 +253,7 @@ class TCPStore:
             TypeError: If `key` is not string.
 
         Supported Platforms:
-            ``CPU``
+            ``Ascend``
 
         Examples:
             .. note::

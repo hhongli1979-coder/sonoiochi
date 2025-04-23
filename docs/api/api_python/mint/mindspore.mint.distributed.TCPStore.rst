@@ -6,7 +6,8 @@ mindspore.mint.distributed.TCPStore
     一种基于传输控制协议（TCP）的分布式键值存储实现方法。
 
     .. note::
-        目前TCPStore类构造函数提供的所有参数均不支持。主节点和端口号等都由MindSpore框架统一指定。以下为预留参数，目前不支持，设置无效。
+        - 该功能通过CPU实现，不涉及任何与Ascend相关的硬件操作。
+        - 目前TCPStore类构造函数提供的所有参数均不支持。主节点和端口号等都由MindSpore框架统一指定。以下为预留参数，目前不支持，设置无效。
 
     参数：
         - **host_name** (str，无效参数，可选) - 服务器存储应运行的主机名或 IP 地址。默认值为 ``None`` 。
