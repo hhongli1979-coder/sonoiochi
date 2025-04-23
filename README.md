@@ -47,7 +47,7 @@ For more details please check out our [Architecture Guide](https://www.mindspore
 
 ### Automatic Differentiation
 
-Currently, there are two automatic differentiation techniques in mainstream deep learning frameworks:
+TEST Currently, there are two automatic differentiation techniques in mainstream deep learning frameworks:
 
 - **Operator Overloading (OO)**: Overloading the basic operators of the programming language to encapsulate their gradient rules. Record the operation trajectory of the network during forward execution in an operator overloaded manner, then apply the chain rule to the dynamically generated data flow graph to implement automatic differentiation.
 - **Source Transformation (ST)**: This technology is evolving from the functional programming framework and performs automatic differential transformation on the intermediate expression (the expression form of the program during the compilation process) in the form of just-in-time compilation (JIT), supporting complex control flow scenarios, higher-order functions and closures.
