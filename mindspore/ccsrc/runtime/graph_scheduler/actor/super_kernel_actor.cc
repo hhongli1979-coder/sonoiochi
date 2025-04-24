@@ -26,6 +26,7 @@
 #include "runtime/graph_scheduler/actor/control_flow/condition_switch_runner.h"
 #include "runtime/graph_scheduler/actor/control_flow/condition_gather_runner.h"
 #include "runtime/pipeline/task/batch_launch_kernel_task.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include "async/async.h"
@@ -933,7 +934,14 @@ bool SuperKernelActor::LaunchKernel(OpContext<KernelTensor> *const context, cons
     // Push run task to pipeline.
     // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel
     // execution order.
-    Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, kernel_actor.get());
+    if (EnableRuntimeNewPipeline()) {
+      auto infer_task = [context, kernel_actor_ptr = kernel_actor.get()]() {
+        KernelAsyncInferActor::GetInstance()->InferShapeV2(context, kernel_actor_ptr);
+      };
+      RuntimePipeline::GetInstance().infer_queue()->Push(std::move(infer_task));
+    } else {
+      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, kernel_actor.get());
+    }
 
     // The computed depend kernel should wait output shape update after kernel launch.
     if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
@@ -957,7 +965,14 @@ bool SuperKernelActor::LaunchKernel(OpContext<KernelTensor> *const context, cons
     }
 
     if (!sync_run) {
-      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, kernel_actor.get());
+      if (EnableRuntimeNewPipeline()) {
+        auto launch_task = [context, kernel_actor_ptr = kernel_actor.get()]() {
+          KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2(context, kernel_actor_ptr);
+        };
+        RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+      } else {
+        Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, kernel_actor.get());
+      }
     } else {
       kernel_actor->ExecuteLaunchKernelTask(context);
     }
