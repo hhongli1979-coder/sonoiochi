@@ -34,6 +34,7 @@ class RES_EXPORT HalResManager {
  public:
   ~HalResManager() = default;
   static HalResManager &GetInstance();
+  void Clear();
   void Register(const DeviceType device, HalResManagerCreator &&hal_res_manager_creator);
   HalResBase *GetOrCreateResManager(const ResKey &res_key);
   HalResPtr GetResManager(const ResKey &res_key);
