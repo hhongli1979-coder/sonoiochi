@@ -178,6 +178,8 @@ class FRONTEND_EXPORT TensorPybind {
 
   static void Load(const Tensor &tensor);
 
+  static void Pin(const TensorPy &tensor);
+
   // move tensor from device to host, or host to device asynchronously
   static TensorPtr MoveTo(const Tensor &self, const std::string &to, bool blocking = True);
 
@@ -185,6 +187,8 @@ class FRONTEND_EXPORT TensorPybind {
                                const TypePtr type_ptr);
 
   static uintptr_t DataPtr(const TensorPtr &tensor);
+
+  static TensorPtr MakePinMemoryTensor(const TensorPy &tensor);
 
   struct TensorPyUserData {
     py::object obj;
