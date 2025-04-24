@@ -230,6 +230,16 @@ void RegModuleHelper(py::module *m) {
   static std::once_flag onlyCalledOnce;
   std::call_once(onlyCalledOnce, RegModule, m);
 }
+
+void EnableRuntimeDebugLog() {
+  g_ms_submodule_log_levels[SM_RUNTIME_FRAMEWORK] = 0;
+  g_ms_submodule_log_levels[SM_DEVICE] = 0;
+}
+
+void DisableRuntimeDebugLog() {
+  g_ms_submodule_log_levels[SM_RUNTIME_FRAMEWORK] = 2;
+  g_ms_submodule_log_levels[SM_DEVICE] = 2;
+}
 }  // namespace mindspore
 
 // Interface with python
@@ -245,6 +255,9 @@ PYBIND11_MODULE(_c_expression, m) {
 
   mindspore::RegModuleHelper(&m);
   mindspore::ScopedLongRunning::SetHook(std::make_unique<mindspore::GilScopedLongRunningHook>());
+
+  (void)m.def("enable_runtime_debug_log", &mindspore::EnableRuntimeDebugLog, "Enable runtime debug log.");
+  (void)m.def("disable_runtime_debug_log", &mindspore::DisableRuntimeDebugLog, "Disable runtime debug log.");
 
   // Class Pipeline interface
   MS_LOG(INFO) << "Start GraphExecutorPy...";
