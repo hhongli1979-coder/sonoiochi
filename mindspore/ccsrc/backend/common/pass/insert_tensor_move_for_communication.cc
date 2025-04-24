@@ -50,6 +50,7 @@ bool NoNeedInsertOp(const AnfNodePtr &kernel) {
   bool flag = kernel == nullptr || !common::AnfAlgo::IsCommunicationOp(kernel) ||
               common::AnfAlgo::GetCNodeName(kernel) == kMatMulAllReduceOpName ||
               common::AnfAlgo::GetCNodeName(kernel) == kAlltoAllVOpName ||
+              common::AnfAlgo::GetCNodeName(kernel) == kAlltoAllVCOpName ||
               common::AnfAlgo::GetCNodeName(kernel) == kAllGatherVOpName ||
               common::AnfAlgo::GetCNodeName(kernel) == kReduceScatterVOpName;
   return flag;

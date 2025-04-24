@@ -28,7 +28,7 @@ from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.multitype_ops.zeros_like_impl import zeros_like
 from mindspore.ops.operations.comm_ops import (AllGather, _MiniStepAllGather, _HostAllGather, AllReduce,
                                                NeighborExchange, AlltoAll, AlltoAllV, NeighborExchangeV2,
-                                               Broadcast, AllGatherV, ReduceScatterV,
+                                               Broadcast, AlltoAllVC, AllGatherV, ReduceScatterV,
                                                _GetTensorSlice, _MirrorOperator, _MirrorMiniStepOperator, ReduceOp,
                                                ReduceScatter, _HostReduceScatter, _VirtualDiv, _VirtualAdd, _AllSwap,
                                                _VirtualAssignAdd, _VirtualAccuGrad, _MirrorMicroStepOperator,
@@ -647,6 +647,37 @@ def get_bprop_all_to_all_v(self):
     def bprop(x, send_numel_list, recv_numel_list, out, dout):
         dx = all_to_all_v_grad(dout, recv_numel_list, send_numel_list)
         return (dx, zeros_like(send_numel_list), zeros_like(recv_numel_list))
+
+    return bprop
+
+
+@bprop_getters.register(AlltoAllVC)
+def get_bprop_all_to_all_v_c(self):
+    """Generate bprop for AlltoAllVC."""
+    all_to_all_v_c_grad = AlltoAllVC(self.group, self.block_size)
+    if hasattr(self, "instance_name") and self.instance_name:
+        instance_name = "grad" + self.instance_name
+        all_to_all_v_c_grad.set_prim_instance_name(instance_name)
+    transpose = P.Transpose()
+    reshape = P.Reshape()
+    rank_size = get_group_size(self.group)
+
+    def bprop(x, send_count_matrix, out, dout):
+        send_count_matrix_ = []
+        if isinstance(send_count_matrix, Tensor):
+            send_count_matrix_ = reshape(send_count_matrix, (rank_size, rank_size))
+            send_count_matrix_ = transpose(send_count_matrix_, (1, 0))
+        elif isinstance(send_count_matrix, list):
+            truncated = send_count_matrix[: rank_size * rank_size]
+            matrix = [truncated[i * rank_size : (i+1) * rank_size] for i in range(rank_size)]
+            transposed = list(map(list, zip(*matrix)))
+            for row in transposed:
+                for item in row:
+                    send_count_matrix_.append(item)
+        else:
+            raise RuntimeError("Input type of send_count_matrix is not support.")
+        dx = all_to_all_v_c_grad(dout, send_count_matrix_)
+        return (dx, zeros_like(send_count_matrix))
 
     return bprop
 
