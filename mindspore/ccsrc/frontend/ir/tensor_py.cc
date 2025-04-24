@@ -35,6 +35,7 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "runtime/device/move_to.h"
+#include "ir/base_tensor.h"
 
 namespace mindspore {
 namespace tensor {
@@ -357,6 +358,15 @@ TensorPtr TensorPybind::MakeTensorOfNumpy(const py::array &input) {
   ShapeVector shape(buf.shape.begin(), buf.shape.end());
   // Make a tensor with shared data with numpy array.
   auto tensor_data = std::make_shared<TensorDataNumpy>(std::move(buf));
+  return std::make_shared<Tensor>(dtype, shape, tensor_data);
+}
+
+TensorPtr TensorPybind::MakePinMemoryTensor(const TensorPy &tensor) {
+  const auto &base_tensor = tensor.GetBaseTensor();
+  const auto &shape = base_tensor->shape();
+  const auto &dtype = base_tensor->data_type();
+  auto tensor_data = std::make_shared<tensor::PinMemoryTensorData>(shape, dtype);
+  tensor_data->copy(base_tensor->data_c());
   return std::make_shared<Tensor>(dtype, shape, tensor_data);
 }
 
@@ -790,6 +800,16 @@ void TensorPybind::Load(const Tensor &tensor) {
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
                << ", the tensor's size is : " << device_address->GetSize();
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
+}
+
+void TensorPybind::Pin(const TensorPy &tensor) {
+  const auto &base_tensor = tensor.GetBaseTensor();
+  const auto &shape = base_tensor->shape();
+  const auto &dtype = base_tensor->data_type();
+  auto pin_tensor_data = std::make_shared<tensor::PinMemoryTensorData>(shape, dtype);
+  MS_EXCEPTION_IF_NULL(pin_tensor_data);
+  pin_tensor_data->copy(base_tensor->data_c());
+  base_tensor->set_data(pin_tensor_data);
 }
 
 void TensorPybind::SetDeviceAddress(const BaseTensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
