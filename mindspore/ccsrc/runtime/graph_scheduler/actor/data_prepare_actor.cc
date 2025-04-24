@@ -244,6 +244,7 @@ void ValueTupleToValue(const ValuePtr &value, std::vector<ValuePtr> *const value
 // The device address of input ref node may be modified by input tensor, so need update the device address of ref node.
 void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs,
                                        const std::set<AnfNode *> &modified_input_nodes) {
+  MS_LOG(WARNING) << "Execute UpdateDeviceAddressByRefInputNode";
   for (const auto &graph : graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     // The DeviceAddress of the graph parameter has been updated for GE mode, but need update for kbk sub graph execute
@@ -639,7 +640,7 @@ size_t DataPrepareActor::FetchInputTensorIndex(const KernelWithIndex &front_node
 
 void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                        const VectorRef &args, OpContext<DeviceTensor> *const context) {
-  MS_LOG(INFO) << "Prepare store data, input tensor size: " << input_tensors.size() << ", arg size: " << args.size();
+  MS_LOG(WARNING) << "Prepare store data, input tensor size: " << input_tensors.size() << ", arg size: " << args.size();
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "PrepareStoreData", true);
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   const auto &parser = graph_compiler_info_->control_node_parser_;

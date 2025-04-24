@@ -1520,6 +1520,50 @@ void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_
   }
 }
 
+void DumpInputArgs(const GraphCompilerInfo *graph_compiler_info, const VectorRef &args, const std::string &debug_info) {
+  MS_EXCEPTION_IF_NULL(graph_compiler_info);
+  MS_LOG(WARNING) << "Begin dump input args, phase: " << debug_info;
+
+  size_t size = args.size();
+  size_t param_size = graph_compiler_info->origin_parameters_order_.size();
+
+  for (size_t i = 0; i < size; i++) {
+    const auto &arg = args[i];
+    if (arg.is_null()) {
+      continue;
+    }
+
+    tensor::TensorPtr tensor = nullptr;
+    if (utils::isa<tensor::Tensor>(arg)) {
+      tensor = utils::cast<tensor::TensorPtr>(arg);
+    } else if (utils::isa<tensor::BaseTensor>(arg)) {
+      tensor = std::make_shared<tensor::Tensor>(*utils::cast<tensor::BaseTensorPtr>(arg));
+    }
+    if (tensor == nullptr) {
+      continue;
+    }
+
+    std::string node_info = "";
+    if (i < param_size) {
+      auto &node = graph_compiler_info->origin_parameters_order_[i];
+      if (node != nullptr) {
+        node_info = std::string("full name: ") + node->fullname_with_scope() + ", debug string: " + node->DebugString();
+      }
+    }
+    if (tensor->need_release_device_mem()) {
+      MS_LOG(WARNING) << "The input[" << i << "] tensor, id: " << tensor->id() << ", this: " << tensor.get()
+                      << ", device address: " << tensor->device_address().get()
+                      << ", need release: " << tensor->need_release_device_mem() << ", node info: " << node_info;
+    } else {
+      MS_LOG(INFO) << "The input[" << i << "] tensor, id: " << tensor->id() << ", this: " << tensor.get()
+                   << ", device address: " << tensor->device_address().get()
+                   << ", need release: " << tensor->need_release_device_mem() << ", node info: " << node_info;
+    }
+  }
+
+  MS_LOG(WARNING) << "End dump input args, phase: " << debug_info;
+}
+
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
@@ -1545,6 +1589,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   }
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
+  DumpInputArgs(&graph_compiler_info, args, std::string("Before RunGraph in backend"));
   // For pynative and graph mix execution.
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
@@ -1604,6 +1649,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, start_time_,
                                   profiler::GetClockSyscnt(), 1);
   MS_LOG(INFO) << "Status record: end run actor: " << actor_info;
+  DumpInputArgs(&graph_compiler_info, args, std::string("After RunGraph in backend"));
 }
 
 std::string MindRTBackendBase::GetRandomStatus(const ActorInfo &actor_info) {
