@@ -192,13 +192,18 @@ class FRONTEND_EXPORT TensorPybind {
 
   static void Load(const Tensor &tensor);
 
+  static void Pin(const TensorPy &tensor);
+
   // move tensor from device to host, or host to device asynchronously
   static TensorPtr MoveTo(const Tensor &self, const std::string &to, bool blocking = True);
 
   static void SetDeviceAddress(const BaseTensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
                                const TypePtr type_ptr);
 
-  static uintptr_t DataPtr(const BaseTensorPtr &tensor);
+  static uintptr_t DataPtr(const TensorPtr &tensor);
+
+  static std::shared_ptr<StorageBase> GetStorage(const TensorPtr &tensor);
+  static TensorPtr MakePinMemoryTensor(const TensorPy &tensor);
 
   struct TensorPyUserData {
     py::object obj;
