@@ -572,6 +572,10 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
     runtime::Pipeline::Get().WaitAll();
   }
   Tensor tensor_for_copy(tensor);
+  MS_LOG(ERROR) << ">>>>>>>> tensor: " << &tensor << ", tensor.id(): " << tensor.id()
+                << ", tensor.device_address():" << tensor.device_address()
+                << ", tensor_for_copy.device_address():" << tensor_for_copy.device_address()
+                << ", tensor.need_release_device_mem():" << tensor.need_release_device_mem();
   {
     py::gil_scoped_release gil_release;
 
@@ -586,13 +590,20 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
 
     // To be deleted
     if (!tensor.get_copy_done_flag()) {
+      MS_LOG(ERROR) << ">>>>>>>> DO data_sync, tensor.shape(): " << tensor.shape()
+                    << ", tensor.data_type(): " << tensor.data_type();
       tensor_for_copy.data_sync();
+    } else {
+      MS_LOG(ERROR) << "!!!!!!!! NO data_sync, tensor.shape(): " << tensor.shape()
+                    << ", tensor.data_type(): " << tensor.data_type();
     }
     const_cast<Tensor &>(tensor).set_copy_done_flag(false);
 
     // To be deleted
     // Release device address of graph output tensor.
     if (tensor.need_release_device_mem()) {
+      MS_LOG(ERROR) << ">>>>>>>> tensor.need_release_device_mem():" << tensor.need_release_device_mem()
+                    << ", set_device_address to nullptr!!!";
       const_cast<Tensor &>(tensor).set_device_address(nullptr);
     }
   }
@@ -604,6 +615,17 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   // We can NOT use Tensor as the owner since its TensorData may change
   // by other operations such as AssignValue().
   py::gil_scoped_acquire acquire;
+
+  // Debug log for data sync.
+  std::ostringstream oss;
+  oss << "---> after sync, tensor.data_c(): ";
+  char *char_data = static_cast<char *>(tensor.data_c());
+  size_t byte_size = static_cast<size_t>(std::min(static_cast<int>(tensor.Size()), 64));
+  for (size_t i = 0; i < byte_size; ++i) {
+    oss << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(static_cast<unsigned char>(char_data[i]));
+  }
+  MS_LOG(ERROR) << oss.str();
+
   py::object owner = py::cast(tensor.data_ptr());
   auto data_numpy = dynamic_cast<const TensorDataNumpy *>(&tensor.data());
   if (data_numpy != nullptr) {
@@ -1057,6 +1079,7 @@ void RegMetaTensor(const py::module *m) {
     .def("__repr__", &Tensor::ToStringRepr)
     .def("_offload", &TensorPy::Offload)
     .def("set_device_address", &TensorPy::SetDeviceAddress, py::arg("addr"), py::arg("shape"), py::arg("dtype"))
+    .def("set_need_release_device_mem", &Tensor::set_need_release_device_mem, py::arg("release_device_mem"))
     .def(
       py::pickle(
         [](const Tensor &t) {  // __getstate__
