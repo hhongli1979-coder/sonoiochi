@@ -788,6 +788,16 @@ void TensorPybind::Load(const Tensor &tensor) {
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
 }
 
+void TensorPybind::Pin(const TensorPy &tensor) {
+  const auto &base_tensor = tensor.GetBaseTensor();
+  const auto &shape = base_tensor->shape();
+  const auto &dtype = base_tensor->data_type();
+  auto pin_tensor_data = std::make_shared<tensor::PinMemoryTensorData>(shape, dtype);
+  MS_EXCEPTION_IF_NULL(pin_tensor_data);
+  pin_tensor_data->copy(base_tensor->data_c());
+  base_tensor->set_data(pin_tensor_data);
+}
+
 void TensorPybind::SetDeviceAddress(const BaseTensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
                                     const TypePtr type_ptr) {
   if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
