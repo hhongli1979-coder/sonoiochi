@@ -4693,6 +4693,7 @@ def cross_entropy_ext(input, target, weight=None, ignore_index=-100, reduction='
     target_dtype = target.dtype
     if isinstance(target_dtype, type(mstype.tensor_type)):
         target_dtype = target_dtype.element_type()
+
     if (target_dtype == mstype.int64 and input.ndim == 2):
         return cross_entropy_loss_op(input, target, weight, reduction, ignore_index, label_smoothing)
     if target_dtype in mstype.float_type:

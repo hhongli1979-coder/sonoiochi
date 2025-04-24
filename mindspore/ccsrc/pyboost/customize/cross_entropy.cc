@@ -38,6 +38,12 @@ ValueTuplePtr MakeValueTuple(const std::vector<T> &values) {
   return std::make_shared<ValueTuple>(elements);
 }
 
+int64_t GetElementSize(const BaseTensorPtr &tensor) {
+  ShapeVector shape = tensor->shape();
+  return std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
+}
+
+
 auto False = std::make_shared<BoolImm>(false);
 auto True = std::make_shared<BoolImm>(true);
 auto None = std::nullopt;
@@ -47,23 +53,11 @@ auto NegOne = std::make_shared<Int64Imm>(-1);
 
 void CheckCrossEntropyShapes(const BaseTensorPtr &input, const BaseTensorPtr &target,
                              const std::optional<BaseTensorPtr> &weight, const FP32ImmPtr &label_smoothing) {
-  // // Check input and target are tensors
-  // if (!input->isa<tensor::Tensor>() || !target->isa<tensor::Tensor>()) {
-  //   MS_LOG(EXCEPTION) << "For cross_entropy, input and target must be Tensor.";
-  // }
 
-  // // Check weight if provided
-  // if (weight.has_value() && !weight->isa<tensor::Tensor>()) {
-  //   MS_LOG(EXCEPTION) << "For cross_entropy, weight must be Tensor or None.";
-  // }
-
-  // Check label_smoothing
   const auto label_smoothing_value = GetValue<float>(label_smoothing);
   if (label_smoothing_value < 0.0f || label_smoothing_value > 1.0f) {
     MS_LOG(EXCEPTION) << "For cross_entropy, label_smoothing must be in [0, 1].";
   }
-
-  // Check input shape
   const auto &input_shape = input->shape();
   if (input_shape.empty() || input_shape[0] == 0) {
     MS_LOG(EXCEPTION) << "For cross_entropy, input cannot be 0-dimensional or have shape[0] == 0.";
@@ -73,58 +67,43 @@ void CheckCrossEntropyShapes(const BaseTensorPtr &input, const BaseTensorPtr &ta
 BaseTensorPtr CrossEntropyWithProbabilities(const BaseTensorPtr &input, const BaseTensorPtr &target,
                                             const std::optional<BaseTensorPtr> &weight, const Int64ImmPtr &reduction,
                                             const FP32ImmPtr &label_smoothing, int64_t class_dim, int64_t n_classes) {
-  // 1. Check shape
   if (input->shape() != target->shape()) {
     MS_LOG(EXCEPTION) << "For cross_entropy with probabilities, input and target must have the same shape.";
   }
 
-  // 2. Apply label smoothing if needed
   BaseTensorPtr smoothed_target = target;
   const auto label_smoothing_value = GetValue<float>(label_smoothing);
   if (label_smoothing_value > 0.0f) {
     float one_minus_epsilon = 1.0f - label_smoothing_value;
     float epsilon_div_nc = label_smoothing_value / static_cast<float>(n_classes);
-    // smoothed_target = target * (1 - ε) + ε / n_classes
-    // auto aaaa =  MakeValue<float>(epsilon_div_nc)->cast<BaseTensorPtr>()
     smoothed_target =
       add(muls(target, std::make_shared<FP32Imm>(one_minus_epsilon)), MakeValue<float>(epsilon_div_nc)->cast<BaseTensorPtr>());
   }
 
-  // 3. Calculate element-wise loss = input * smoothed_target
   auto loss = mul(input, smoothed_target);
 
-  // 4. Apply weight if provided
   if (weight.has_value()) {
     auto weight_tensor = weight.value();
     auto loss_shape = loss->shape();
     size_t input_dim = input->shape().size();
 
-    // Reshape loss and weight for broadcasting
     if (input_dim > 2) {
       std::vector<int64_t> new_loss_shape(loss_shape.begin(), loss_shape.begin() + 2);
       new_loss_shape.push_back(-1);  // flatten rest
       loss = view(loss, MakeValueTuple(new_loss_shape));
 
-      // reshape weight to (1, -1, 1)
-      std::vector<int64_t> weight_shape = {1, static_cast<int64_t>(weight_tensor->shape()[0]), 1};
+      std::vector<int64_t> weight_shape = {1, -1, 1};
       weight_tensor = view(weight_tensor, MakeValueTuple(weight_shape));
     }
 
     loss = mul(loss, weight_tensor);
     loss = view(loss, MakeValueTuple(loss_shape));
   }
-  // auto op_sum_ext = [](const BaseTensorPtr &input, const std::vector<int64_t> &dims,
-  //                      bool keepdim) -> BaseTensorPtr {
-  //   auto dims_v = std::optinal<ValueTuplePtr>(MakeValue<std::vector<int64_t>>(dims)->cast<ValueTuplePtr>());
-  //   auto keepdim_v = std::make_shared<BoolImm>(keepdim);
-  //   auto dtype_v = std::nullopt;
-  //   return sum_ext(input, dims_v, keepdim_v, dtype_v);
-  // }
-
 
   auto reduction_imm = static_cast<Reduction>(GetValue<int64_t>(reduction));
   if (reduction_imm == Reduction::MEAN) {
-    return neg(divs(sum_ext(loss, None, False, None), std::make_shared<FP32Imm>(static_cast<float>(input->shape().size() / n_classes))));
+    auto input_element_size = GetElementSize(input);
+    return neg(divs(sum_ext(loss, None, False, None), std::make_shared<FP32Imm>(static_cast<float>(input_element_size / n_classes))));
   }
 
   if (reduction_imm == Reduction::REDUCTION_SUM) {
@@ -133,10 +112,9 @@ BaseTensorPtr CrossEntropyWithProbabilities(const BaseTensorPtr &input, const Ba
 
   if (reduction_imm == Reduction::NONE) {
     std::vector<int64_t> class_dim_vec = {class_dim};
-    return neg(sum_ext(loss, MakeValueTuple(class_dim_vec), True, None));
+    return neg(sum_ext(loss, MakeValueTuple(class_dim_vec), False, None));
   }
 
-  // 6. Fallback
   MS_LOG(EXCEPTION) << "For cross_entropy, invalid reduction value: " << reduction_imm;
 }
 
@@ -171,14 +149,13 @@ BaseTensorPtr NLLLossND(const BaseTensorPtr &input, const BaseTensorPtr &target,
     return std::get<0>(nllloss_2d(input, target, weight_, reduction, ignore_index));
   }
 
-  // input_dim == 3 or >4
   int64_t n = input->shape()[0];
   int64_t c = input->shape()[1];
   std::vector<int64_t> out_shape = input->shape();
   out_shape.erase(out_shape.begin() + 1);  // Remove class dim for reshaped output
 
   BaseTensorPtr reshaped_input;
-  if (input->shape().size() > 0) {
+  if (GetElementSize(input) > 0) {
     std::vector<int64_t> shape_vec = {n, c, 1, -1};
     reshaped_input = view(input, MakeValueTuple(shape_vec));
   } else {
@@ -187,7 +164,7 @@ BaseTensorPtr NLLLossND(const BaseTensorPtr &input, const BaseTensorPtr &target,
   }
 
   BaseTensorPtr reshaped_target;
-  if (target->shape().size() > 0) {
+  if (GetElementSize(target) > 0) {
     std::vector<int64_t> shape_vec = {n, 1, -1};
     reshaped_target = view(target,  MakeValueTuple(shape_vec));
   } else {
@@ -205,15 +182,12 @@ BaseTensorPtr NLLLossND(const BaseTensorPtr &input, const BaseTensorPtr &target,
 BaseTensorPtr CrossEntropyWithClassIndices(const BaseTensorPtr &input, const BaseTensorPtr &target,
                                            const std::optional<BaseTensorPtr> &weight,  const Int64ImmPtr &ignore_index, const Int64ImmPtr &reduction,
                                            const FP32ImmPtr &label_smoothing, int64_t class_dim, int64_t n_classes) {
-  // 1. Compute standard NLL loss
   auto nllloss = NLLLossND(input, target, weight, ignore_index, reduction);
 
-  // 2. Handle label smoothing if specified
   const auto label_smoothing_value = GetValue<float>(label_smoothing);
   if (label_smoothing_value > 0.0f) {
     BaseTensorPtr smooth_loss = nullptr;
 
-    // 2a. If weight is used, apply it with reshaping for broadcasting
     if (weight.has_value()) {
       auto weight_ = weight.value();
       auto input_ = input;
@@ -225,7 +199,7 @@ BaseTensorPtr CrossEntropyWithClassIndices(const BaseTensorPtr &input, const Bas
         reshaped_input_shape.push_back(-1);  // Flatten the remaining dims
         input_ = view(input_, MakeValueTuple(reshaped_input_shape));
 
-        std::vector<int64_t> reshaped_weight_shape = {1, static_cast<int64_t>(weight_->shape()[0]), 1};
+        std::vector<int64_t> reshaped_weight_shape = {1, -1, 1};
         weight_ = view(weight_, MakeValueTuple(reshaped_weight_shape));
       }
 
@@ -237,7 +211,6 @@ BaseTensorPtr CrossEntropyWithClassIndices(const BaseTensorPtr &input, const Bas
       smooth_loss = neg(sum_ext(input, MakeValueTuple(ShapeVector{class_dim}), False, None));
     }
 
-    // 2b. Mask ignore index
     auto ignore_mask = equal(target, ignore_index->cast<BaseTensorPtr>());
     smooth_loss = masked_fill(smooth_loss, ignore_mask, MakeValue<int64_t>(0)->cast<BaseTensorPtr>());
 
@@ -273,12 +246,10 @@ BaseTensorPtr CrossEntropyWithClassIndices(const BaseTensorPtr &input, const Bas
       MS_LOG(EXCEPTION) << "Invalid reduction mode: " << reduction_imm;
     }
 
-    // 3. Final loss with smoothing adjustment
     float smooth_factor = label_smoothing_value / static_cast<float>(n_classes);
     return add(muls(nllloss, std::make_shared<FP32Imm>((1.0f - label_smoothing_value))), muls(ret, std::make_shared<FP32Imm>(smooth_factor)));
   }
 
-  // 4. No label smoothing, return pure NLL loss
   return nllloss;
 }
 
@@ -297,8 +268,9 @@ tensor::BaseTensorPtr CrossEntropyCustomize(const std::shared_ptr<OpRunner> &op,
 
   // Apply log_softmax to the input
   const auto input_log_softmax = log_softmax_ext(input, class_dim_imm, input_dtype_imm);
-  tensor::BaseTensorPtr final_out;
+  
   auto target_dtype_id = target->data_type();
+  tensor::BaseTensorPtr final_out;
   if ((target_dtype_id == kNumberTypeInt64) && (input_rank == 2)) {
     final_out = std::get<0>(cross_entropy_loss(input, target, weight, reduction, ignore_index, label_smoothing));
   } else if (target_dtype_id == kNumberTypeFloat16 || target_dtype_id == kNumberTypeFloat32 ||
