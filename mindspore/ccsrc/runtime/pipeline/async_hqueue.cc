@@ -73,13 +73,14 @@ void AsyncHqueue::WorkerLoop() {
       if (LIKELY(task != nullptr)) {
         // cppcheck-suppress unreadVariable
         if (LIKELY(!stop_)) {
-          try {
-            task->Run();
-          } catch (const std::exception &e) {
-            MS_LOG(INFO) << "Grad queue catch excption: " << e.what();
-            e_ptr_ = std::current_exception();
-            stop_ = true;
-          }
+          // try {
+          // task->Run();
+          (*task)();
+          // } catch (const std::exception &e) {
+          //   MS_LOG(INFO) << "Grad queue catch excption: " << e.what();
+          //   e_ptr_ = std::current_exception();
+          //   stop_ = true;
+          // }
         }
         delete task;
         spin_count_ = 0;
@@ -91,18 +92,24 @@ void AsyncHqueue::WorkerLoop() {
       }
       ++spin_count_;
     }
+
     if (spin_count_ == kMaxSpinCount) {
-      std::unique_lock<std::mutex> lock(task_mutex_);
-      status_.store(kThreadIdle);
-      task_cond_var_->wait(lock, [this]() { return !tasks_hqueque_.Empty() || !alive_; });
+      //   std::unique_lock<std::mutex> lock(task_mutex_);
+      //   status_.store(kThreadIdle);
+      //   task_cond_var_->wait(lock, [this]() { return !tasks_hqueque_.Empty() || !alive_; });
       spin_count_ = 0;
-    } else {
-      std::this_thread::yield();
     }
+    // else {
+    //   std::this_thread::yield();
+    // }
   }
 }
 
 void AsyncHqueue::Init() {
+  if (init_) {
+    return;
+  }
+
   if (task_cond_var_ == nullptr) {
     task_cond_var_ = std::make_unique<std::condition_variable>();
   }
@@ -110,9 +117,10 @@ void AsyncHqueue::Init() {
     MS_LOG(EXCEPTION) << "Init task queue failed.";
   }
   worker_ = std::make_unique<std::thread>(&AsyncHqueue::WorkerLoop, this);
+  init_ = true;
 }
 
-bool AsyncHqueue::Push(AsyncTask *task) {
+bool AsyncHqueue::Push(std::function<void()> *task) {
   // For process fork will cause thread confusion
   if (!init_) {
     Init();
@@ -127,11 +135,11 @@ bool AsyncHqueue::Push(AsyncTask *task) {
   if (status_.load() == kThreadIdle) {
     status_.store(kThreadBusy);
   }
-  if (spin_count_ == kMaxSpinCount) {
-    // cppcheck-suppress unreadVariable
-    std::unique_lock<std::mutex> lock(task_mutex_);
-    task_cond_var_->notify_one();
-  }
+  // if (spin_count_ == kMaxSpinCount) {
+  //   // cppcheck-suppress unreadVariable
+  //   std::unique_lock<std::mutex> lock(task_mutex_);
+  //   task_cond_var_->notify_one();
+  // }
   return true;
 }
 
@@ -142,6 +150,7 @@ void AsyncHqueue::Wait() {
   if (worker_->get_id() == std::this_thread::get_id()) {
     return;
   }
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kWaitTaskFinish, name_);
   while (status_.load() == kThreadBusy) {
   }
 }
@@ -156,6 +165,11 @@ void AsyncHqueue::Clear() {
 }
 
 bool AsyncHqueue::Empty() { return tasks_hqueque_.Empty(); }
+
+std::thread::id AsyncHqueue::thread_id() const {
+  MS_EXCEPTION_IF_NULL(worker_);
+  return worker_->get_id();
+}
 
 void AsyncHqueue::WorkerJoin() {
   if (worker_ == nullptr) {
@@ -187,6 +201,18 @@ void AsyncHqueue::ChildAfterFork() {
     worker_ = std::make_unique<std::thread>(&AsyncHqueue::WorkerLoop, this);
   }
   MS_LOG(DEBUG) << "AsyncHqueue reinitialize after fork done.";
+}
+
+void AsyncHqueue::ParentBeforeFork() {
+  if (task_cond_var_ != nullptr) {
+    (void)task_cond_var_.release();
+    task_cond_var_ = std::make_unique<std::condition_variable>();
+  }
+  if (worker_ != nullptr) {
+    MS_LOG(DEBUG) << "Release and recreate worker_.";
+    (void)worker_.release();
+    worker_ = std::make_unique<std::thread>(&AsyncHqueue::WorkerLoop, this);
+  }
 }
 
 void AsyncHqueue::CheckException() {

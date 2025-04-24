@@ -24,6 +24,7 @@
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/pipeline/task/batch_launch_kernel_task.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "async/async.h"
 #include "utils/phase.h"
@@ -909,7 +910,23 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
       // Push run task to pipeline.
       // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel
       // execution order.
-      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, kernel_actor.get());
+      if (EnableRuntimeNewPipeline()) {
+        auto infer_task = [context, kernel_actor_ptr = kernel_actor.get()]() {
+          try {
+            kernel_actor_ptr->ExecuteInferShapeTask(context);
+          } catch (const std::exception &e) {
+            if (context->error_info_.empty()) {
+              MsException::Instance().SetException();
+              MS_LOG(INFO) << "Failed to infer shape for kernel: " << kernel_actor_ptr->kernel()->fullname_with_scope()
+                           << " and catch exception: " << e.what();
+              SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+            }
+          }
+        };
+        RuntimePipeline::GetInstance().infer_queue().Push(new std::function<void()>(infer_task));
+      } else {
+        Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, kernel_actor.get());
+      }
 
       // The computed depend kernel should wait output shape update after kernel launch.
       if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
@@ -931,7 +948,23 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
         kernel_actor->InferAndUpdateDeviceTensorSize(context);
       }
 
-      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
+      if (EnableRuntimeNewPipeline()) {
+        auto launch_task = [context, kernel_actor_ptr = kernel_actor.get()]() {
+          try {
+            kernel_actor_ptr->ExecuteLaunchKernelTask(context);
+          } catch (const std::exception &e) {
+            if (context->error_info_.empty()) {
+              MsException::Instance().SetException();
+              MS_LOG(INFO) << "Failed to launch kernel: " << kernel_actor_ptr->kernel()->fullname_with_scope()
+                           << " and catch exception: " << e.what();
+              SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+            }
+          }
+        };
+        RuntimePipeline::GetInstance().launch_queue().Push(new std::function<void()>(launch_task));
+      } else {
+        Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
+      }
 
       // The computed depend kernel should wait output shape update after kernel launch.
       if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {

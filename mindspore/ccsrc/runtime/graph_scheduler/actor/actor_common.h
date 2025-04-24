@@ -502,6 +502,8 @@ bool EnableRuntimePipeline();
 
 bool EnableParallelDispatchKernel();
 
+bool EnableRuntimeNewPipeline();
+
 // If enable async launch kernel, wait all kernels launch task finish.
 // If enable infer->resize->launch pipeline, also wait all infer, resize and launch task finish.
 bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, const std::string &name,

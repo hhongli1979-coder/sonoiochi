@@ -987,7 +987,8 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
   if (ActorDispatcher::enable_async_launch_kernel()) {
     thread_pool->DisableOccupiedActorThread();
   }
-  if (ActorDispatcher::enable_async_launch_kernel() && !already_spawn_kernel_async_launch_actor_) {
+  if (!EnableRuntimeNewPipeline() && ActorDispatcher::enable_async_launch_kernel() &&
+      !already_spawn_kernel_async_launch_actor_) {
     size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
     MS_LOG(INFO) << "Enable runtime asynchronously launch kernel, default actor thread num "
                  << default_actor_thread_num_ << ", current actor thread num: " << current_actor_thread_num;
@@ -1009,7 +1010,8 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
     enable_runtime_pipeline && actor_set->has_dynamic_shape_ &&
     (EnableKbkSubGraphExecute() || !actor_set->kernel_actors_.empty()) &&
     default_actor_thread_num_ > kMultiPipelineThreadNum);
-  if (ActorDispatcher::enable_runtime_multi_pipeline() && !already_spawn_kernel_async_infer_resize_actor_) {
+  if (!EnableRuntimeNewPipeline() && ActorDispatcher::enable_runtime_multi_pipeline() &&
+      !already_spawn_kernel_async_infer_resize_actor_) {
     size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
     MS_LOG(INFO) << "Enable runtime multi pipeline, default actor thread num: " << default_actor_thread_num_
                  << ", current actor thread num: " << current_actor_thread_num;
@@ -1287,6 +1289,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     std::condition_variable thread_blocker;
     const int64_t kTimeToWait = 3;
     (void)thread_blocker.wait_for(locker, std::chrono::seconds(kTimeToWait));
+    WaitRuntimePipelineFinish(&op_context, "GraphSchedulerRun");
     ResetPipelineAndTraceMemoryStatus();
 
     // Reset actor state and throw uce exception.

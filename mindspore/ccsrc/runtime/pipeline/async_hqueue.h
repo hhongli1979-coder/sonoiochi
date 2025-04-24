@@ -24,6 +24,7 @@
 #include <string>
 #include <utility>
 #include <unordered_map>
+#include <functional>
 #include <condition_variable>
 
 #include "runtime/pipeline/visible.h"
@@ -48,7 +49,7 @@ class RUNTIME_PIPELINE_EXPORT AsyncHqueue {
   void Init();
 
   // Add task to the end of the queue.
-  bool Push(AsyncTask *task);
+  bool Push(std::function<void()> *task);
 
   // Wait for all async task finish executing.
   void Wait();
@@ -67,9 +68,12 @@ class RUNTIME_PIPELINE_EXPORT AsyncHqueue {
 
   // Reinit resources after fork occurs.
   void ChildAfterFork();
+  void ParentBeforeFork();
 
   // Check grad queue exception.
   void CheckException();
+
+  std::thread::id thread_id() const;
 
  protected:
   void WorkerLoop();
@@ -81,7 +85,7 @@ class RUNTIME_PIPELINE_EXPORT AsyncHqueue {
 
  private:
   void ClearTaskWithException();
-  HQueue<AsyncTask> tasks_hqueque_;
+  HQueue<std::function<void()>> tasks_hqueque_;
   bool init_{false};
   bool alive_{true};
   bool stop_{false};
