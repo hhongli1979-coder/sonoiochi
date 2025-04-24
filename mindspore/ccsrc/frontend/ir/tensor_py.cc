@@ -35,6 +35,7 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "runtime/device/move_to.h"
+#include "ir/base_tensor.h"
 
 namespace mindspore {
 namespace tensor {
@@ -357,6 +358,15 @@ TensorPtr TensorPybind::MakeTensorOfNumpy(const py::array &input) {
   ShapeVector shape(buf.shape.begin(), buf.shape.end());
   // Make a tensor with shared data with numpy array.
   auto tensor_data = std::make_shared<TensorDataNumpy>(std::move(buf));
+  return std::make_shared<Tensor>(dtype, shape, tensor_data);
+}
+
+TensorPtr TensorPybind::MakePinMemoryTensor(const TensorPy &tensor) {
+  const auto &base_tensor = tensor.GetBaseTensor();
+  const auto &shape = base_tensor->shape();
+  const auto &dtype = base_tensor->data_type();
+  auto tensor_data = std::make_shared<tensor::PinMemoryTensorData>(shape, dtype);
+  tensor_data->copy(base_tensor->data_c());
   return std::make_shared<Tensor>(dtype, shape, tensor_data);
 }
 
