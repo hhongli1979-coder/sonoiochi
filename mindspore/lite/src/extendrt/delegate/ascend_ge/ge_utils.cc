@@ -143,4 +143,40 @@ std::string GetSocVersion() {
   return version;
 }
 
+bool GetConfigOption(const std::string &section_name, const std::string &option_name, std::string *option_val,
+                     const ConfigInfos &config_infos) {
+  if (option_val == nullptr) {
+    MS_LOG(ERROR) << "Input argument option_val is nullptr";
+    return false;
+  }
+  auto config_it = config_infos.find(section_name);
+  if (config_it == config_infos.end()) {
+    return false;
+  }
+  auto &options = config_it->second;
+  auto option_it = options.find(option_name);
+  if (option_it == options.end()) {
+    return false;
+  }
+  *option_val = option_it->second;
+  return true;
+}
+
+uint32_t GetDeviceID(const std::shared_ptr<mindspore::Context> &context) {
+  auto ascend_info = GeUtils::GetAscendDeviceInfo(context);
+  if (ascend_info == nullptr) {
+    MS_LOG(ERROR) << "Can not find ascend device context.";
+    return 0;
+  }
+  return ascend_info->GetDeviceID();
+}
+
+uint32_t GetRankID(const std::shared_ptr<mindspore::Context> &context) {
+  auto ascend_info = GeUtils::GetAscendDeviceInfo(context);
+  if (ascend_info == nullptr) {
+    MS_LOG(ERROR) << "Can not find ascend device context.";
+    return 0;
+  }
+  return ascend_info->GetRankID();
+}
 }  // namespace mindspore
