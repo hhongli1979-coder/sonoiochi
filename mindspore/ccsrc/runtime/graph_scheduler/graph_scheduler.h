@@ -109,7 +109,10 @@ class BACKEND_EXPORT GraphScheduler {
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
 
-  void BindCoreForRuntimeThread(ActorThreadPool *thread_pool, size_t thread_num) const;
+#if defined(__linux__) && defined(WITH_BACKEND)
+  void BindCoreForRuntimeThread(ActorThreadPool *thread_pool) const;
+  void GetRuntimeThreadIds(ActorThreadPool *thread_pool, std::vector<pthread_t> *threads) const;
+#endif
 
   // Transform the nodes of graph to actors.
   ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info);
