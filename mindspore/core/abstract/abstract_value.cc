@@ -35,6 +35,23 @@
 namespace mindspore {
 namespace abstract {
 using mindspore::common::IsEqual;
+bool IsEqualWithCheckInplaceAbstract(const AbstractBasePtr &abs_left, const AbstractBasePtr &abs_right) {
+  if (abs_left == abs_right) {
+    return true;
+  }
+  if (abs_left == nullptr || abs_right == nullptr) {
+    return false;
+  }
+  if (abs_left->inplace_abstract() == nullptr && abs_right->inplace_abstract() == nullptr) {
+    return IsEqual(abs_left, abs_right);
+  }
+  if (!IsEqual(abs_left, abs_right) &&
+      (abs_right->inplace_abstract() != nullptr && !IsEqual(abs_left, abs_right->inplace_abstract())) &&
+      (abs_left->inplace_abstract() != nullptr && !IsEqual(abs_left->inplace_abstract(), abs_right))) {
+    return false;
+  }
+  return true;
+}
 
 AbstractBase::AbstractBase(const ValuePtr &value, const TypePtr &type, const BaseShapePtr &shape)
     : value_(value), type_(type), shape_(shape) {}
@@ -1286,14 +1303,14 @@ bool AbstractSequence::operator==(const AbstractBase &other) const {
 
   if (dynamic_len_) {
     // If the abstract of element for two variable sequence is the same, these two sequence is the same.
-    return IsEqual(dynamic_len_element_abs_, other_sequence.dynamic_len_element_abs());
+    return IsEqualWithCheckInplaceAbstract(dynamic_len_element_abs_, other_sequence.dynamic_len_element_abs());
   }
 
   if (elements_.size() != other_sequence.elements_.size()) {
     return false;
   }
   for (size_t i = 0; i < elements_.size(); ++i) {
-    if (!IsEqual(elements_[i], other_sequence.elements_[i])) {
+    if (!IsEqualWithCheckInplaceAbstract(elements_[i], other_sequence.elements_[i])) {
       return false;
     }
   }
@@ -1632,7 +1649,10 @@ bool AbstractSlice::operator==(const AbstractBase &other) const {
     return false;
   }
   const auto &other_slice = dynamic_cast<const AbstractSlice &>(other);
-  return IsEqual(start_, other_slice.start_) && IsEqual(stop_, other_slice.stop_) && IsEqual(step_, other_slice.step_);
+  bool check_equal = IsEqualWithCheckInplaceAbstract(start_, other_slice.start_) &&
+                     IsEqualWithCheckInplaceAbstract(stop_, other_slice.stop_) &&
+                     IsEqualWithCheckInplaceAbstract(step_, other_slice.step_);
+  return check_equal;
 }
 
 AbstractBasePtr AbstractSlice::Clone() const {
@@ -2415,7 +2435,7 @@ bool AbstractBasePtrListDeepEqual(const AbstractBasePtrList &lhs, const Abstract
     return false;
   }
   for (std::size_t i = 0; i < size; ++i) {
-    if (!IsEqual(lhs[i], rhs[i])) {
+    if (!IsEqualWithCheckInplaceAbstract(lhs[i], rhs[i])) {
       return false;
     }
   }
