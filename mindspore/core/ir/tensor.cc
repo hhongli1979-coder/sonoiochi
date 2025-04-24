@@ -218,6 +218,12 @@ Tensor::Tensor(double input, const TypePtr &data_type) : BaseTensor(input, data_
 Tensor::Tensor(float input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 
 Tensor::Tensor(float16 input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
+
+Tensor::Tensor(float8_e5m2 input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
+
+Tensor::Tensor(float8_e4m3 input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
+
+Tensor::Tensor(hifloat8 input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 #ifndef KERNEL_EXECUTOR_ANDROID
 Tensor::Tensor(bfloat16 input, const TypePtr &data_type) : BaseTensor(input, data_type) {}
 #endif
