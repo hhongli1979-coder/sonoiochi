@@ -599,6 +599,15 @@ static PyObject *TensorPython_repr(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION_END
 }
 
+static PyObject *TensorPython_pin(PyObject *self, PyObject *args) {
+  HANDLE_MS_EXCEPTION
+  PyType<TensorPy> *py_tensor = (PyType<TensorPy> *)self;
+  TensorPy &value = py_tensor->value;
+  TensorPybind::Pin(value);
+  Py_RETURN_NONE;
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyObject *TensorPython_from_numpy(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyObject *numpy_array;
@@ -1376,6 +1385,7 @@ static PyMethodDef Tensor_methods[] = {
                                     >>> t = mindspore.Tensor.from_numpy(a)
                                 )mydelimiter"},
   {"pin_memory", TensorPython_pin_memory, METH_NOARGS, ""},
+  {"pin", TensorPython_pin, METH_NOARGS, "Pin memory for tensor"},
   {"setitem_index_info", TensorIndex_setitem_index_info, METH_STATIC | METH_VARARGS, "Set item index information."},
   {"getitem_index_info", TensorIndex_getitem_index_info, METH_STATIC | METH_VARARGS, "Get item index information."},
   {"_is_flattened", TensorIndex_is_flattened, METH_STATIC | METH_VARARGS, "Index is flattened."},
