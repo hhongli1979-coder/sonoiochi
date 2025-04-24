@@ -34,6 +34,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "debug/profiler/profiler.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -201,6 +202,8 @@ void AscendDeviceAddress::DeviceSynchronizerInit() {
 
 void AscendDeviceAddress::SyncHostMemoryToDeviceWithCopySrc(void *dst, const void *src, uint64_t size,
                                                             aclrtMemcpyKind kind) const {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
+                                     "H2H_Copy", false, false);
   MS_LOG(DEBUG) << "Begin, size:" << size;
   std::shared_ptr<uint8_t[]> buffer(new (std::nothrow) uint8_t[size]);
   MS_EXCEPTION_IF_NULL(buffer);
