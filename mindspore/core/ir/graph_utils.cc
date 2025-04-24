@@ -47,6 +47,19 @@ static size_t DumpSortingCircleList(const std::deque<AnfNodePtr> &todo, const An
   return pos;
 }
 
+static AnfNodePtrList CollectSortingCircleList(const std::deque<AnfNodePtr> &todo, const AnfNodePtr &next,
+                                               SeenNum seen) {
+  AnfNodePtrList ret;
+  auto circle_node_it = std::find(todo.begin(), todo.end(), next);
+  for (; circle_node_it != todo.end(); ++circle_node_it) {
+    auto circle_node = *circle_node_it;
+    if (circle_node->seen_ == seen) {
+      (void)ret.emplace_back(circle_node);
+    }
+  }
+  return ret;
+}
+
 static DumpIRPrividerFunction dump_ir_privider{nullptr};
 DumpIRPrividerFunction DumpIRPrivider() { return dump_ir_privider; }
 
@@ -167,6 +180,48 @@ AnfNodePtrList TopoSort(const AnfNodePtr &root, const DeprecatedSuccFunc &deprec
     return weak_nodes;
   };
   return TopoSort(root, compatible_adapter_succ, include, exclude_circle_node);
+}
+
+AnfNodePtrList FindGraphCircle(const FuncGraphPtr &fg) {
+  auto root = fg->output();
+  MS_EXCEPTION_IF_NULL(root);
+  auto seen = NewSeenGeneration();
+  std::deque<AnfNodePtr> todo;
+  (void)todo.emplace_back(root);
+  while (!todo.empty()) {
+    AnfNodePtr &node = todo.back();
+    if (node->extra_seen_ == seen) {  // We use extra_seen_ as finish flag
+      todo.pop_back();
+      continue;
+    }
+    auto incl = AlwaysInclude(node);
+    if (node->seen_ == seen) {  // We use seen_ as checking flag
+      node->extra_seen_ = seen;
+      todo.pop_back();
+      continue;
+    }
+    node->seen_ = seen;
+    if (incl == FOLLOW) {
+      for (auto &weak_next : SuccIncoming(node)) {
+        auto next = weak_next.lock();
+        if (next == nullptr || next->extra_seen_ == seen) {
+          continue;
+        }
+        if (next->seen_ != seen) {
+          (void)todo.emplace_back(std::move(next));
+          continue;
+        }
+        auto next_fg = next->func_graph();
+        if (next_fg != nullptr && next_fg->return_node() == next) {
+          continue;
+        }
+        return CollectSortingCircleList(todo, next, seen);
+      }
+    } else if (incl > EXCLUDE) {  // Not NOFOLLOW or EXCLUDE
+      MS_LOG(INTERNAL_EXCEPTION) << "The result of include(node) must be one of: \"follow\", \"nofollow\", \"exclude\"";
+    }
+  }
+  return AnfNodePtrList{};
 }
 
 // Search all CNode in root's graph only.
