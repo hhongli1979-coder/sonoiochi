@@ -1,5 +1,5 @@
-/*
- * Copyright (c) Huawei Technologies Co., Ltd. 2023. All rights reserved.
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,18 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef ATB_SPEED_LOG_LOGSINKSTDOUT_H
-#define ATB_SPEED_LOG_LOGSINKSTDOUT_H
-#include "atb_speed/log/log_sink.h"
+#ifndef ATB_SPEED_TASK_QUEUE_H
+#define ATB_SPEED_TASK_QUEUE_H
+
+#include <functional>
+#include <mutex>
+#include <condition_variable>
+#include <queue>
 
 namespace atb_speed {
-class LogSinkStdout : public LogSink {
+
+using Task = std::function<void()>;
+
+class TaskQueue {
 public:
-    explicit LogSinkStdout(LogLevel level);
-    ~LogSinkStdout() override = default;
+    void Enqueue(const Task &task);
+    Task Dequeue();
 
 private:
-    void LogImpl(const LogEntity &logEntity) override;
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    std::queue<Task> queue_;
 };
-} // namespace atb_speed
-#endif
+}  // namespace atb_speed
+
+#endif  // ATB_SPEED_TASK_QUEUE_H

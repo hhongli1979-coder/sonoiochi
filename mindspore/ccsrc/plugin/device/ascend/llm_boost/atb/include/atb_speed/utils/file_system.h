@@ -13,27 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef ATB_SPEED_LOG_SINKFILE_H
-#define ATB_SPEED_LOG_SINKFILE_H
-
-#include <fstream>
-#include "atb_speed/log/log_sink.h"
+#ifndef ATB_SPEED_UTILS_FILESYSTEM_H
+#define ATB_SPEED_UTILS_FILESYSTEM_H
+#include <string>
+#include <vector>
 
 namespace atb_speed {
-class LogSinkFile : public LogSink {
+class FileSystem {
 public:
-	explicit LogSinkFile(LogLevel level);
-    ~LogSinkFile() override;
-
-private:
-	void LogImpl(const LogEntity &logEntity) override;
-
-private:
-	std::ofstream fileHandle_;
-    int32_t fileCount_ = 0;
-    bool isFlush_ = false;
-    std::string curTime_;
-    std::string fileDir_ = "atb_temp/log/";
+    static bool Exists(const std::string &path);
+    static bool IsDir(const std::string &path);
+    static std::string Join(const std::vector<std::string> &paths);
+    static int64_t FileSize(const std::string &filePath);
+    static std::string BaseName(const std::string &filePath);
+    static std::string DirName(const std::string &path);
+    static bool DeleteFile(const std::string &filePath);
+    static bool MakeDir(const std::string &dirPath, int mode);
+    static bool Makedirs(const std::string &dirPath, const mode_t mode);
 };
 } // namespace atb_speed
 #endif

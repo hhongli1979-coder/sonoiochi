@@ -22,6 +22,9 @@ include(${CMAKE_SOURCE_DIR}/cmake/dependency_securec.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/protobuf.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/pocketfft.cmake)
 
+# build spdlog for atb
+include(${CMAKE_SOURCE_DIR}/cmake/external_libs/spdlog.cmake)
+
 if(MS_BUILD_GRPC)
     # build dependencies of gRPC
     include(${CMAKE_SOURCE_DIR}/cmake/external_libs/openssl.cmake)
