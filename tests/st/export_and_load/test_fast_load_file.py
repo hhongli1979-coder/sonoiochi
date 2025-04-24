@@ -44,4 +44,4 @@ def test_safetensors_loading():
     loaded_data_fast = _fast_load_file(file_path)
     assert set(loaded_data.keys()) == set(loaded_data_fast.keys())
     for key in loaded_data.keys():
-        assert np.allclose(loaded_data[key], loaded_data_fast[key].asnumpy())
+        assert np.allclose(loaded_data[key], loaded_data_fast[key])
