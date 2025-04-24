@@ -54,7 +54,7 @@ ShapeArray All2allAllgatherGmmFuncImpl::InferShape(const PrimitivePtr &primitive
   }
 
   ShapeVector ret_shape;
-  auto make_shape = [](ShapeVector & output, const ShapeVector xshp, const ShapeVector yshp)->void {
+  auto make_shape = [](ShapeVector &output, const ShapeVector xshp, const ShapeVector yshp) -> void {
     if (!xshp.empty() && !yshp.empty()) {
       output.push_back(xshp[kIndex0]);
       output.push_back(yshp[kIndex0]);
@@ -62,9 +62,38 @@ ShapeArray All2allAllgatherGmmFuncImpl::InferShape(const PrimitivePtr &primitive
     return;
   };
   make_shape(ret_shape, x_shp, outputsize);
+  MS_LOG(WARNING) << "ret_shape is :" << ret_shape;
   return {ret_shape};
 }
 
+std::vector<TypeId> All2allAllgatherGmmFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                           const InferInfoPtrList &input_infos) const {
+  const std::set<TypeId> valid_types1{kNumberTypeBFloat16, kNumberTypeFloat16, kNumberTypeInt8};
+  const std::set<TypeId> valid_types2{kNumberTypeInt32};
+  const std::set<TypeId> valid_types3{kNumberTypeInt64, kNumberTypeFloat32};
+  const std::set<TypeId> valid_types4{kNumberTypeBFloat16, kNumberTypeFloat16};
+  const std::set<TypeId> valid_types5{kNumberTypeFloat32};
+
+  const auto &prim_name = primitive->name();
+  const auto &x_type = input_infos[kIndex0]->GetType();
+  const auto &weight_type = input_infos[kIndex1]->GetType();
+  const auto &global_tokens_per_expert_matrix_type = input_infos[kIndex2]->GetType();
+  const auto &max_output_size_type = input_infos[kIndex3]->GetType();
+  (void)CheckAndConvertUtils::CheckTypeIdValid("x", x_type, valid_types1, prim_name);
+  (void)CheckAndConvertUtils::CheckTypeIdValid("weight", weight_type, valid_types1, prim_name);
+  (void)CheckAndConvertUtils::CheckTypeIdValid("global_tokens_per_expert_matrix", global_tokens_per_expert_matrix_type,
+                                               valid_types2, prim_name);
+  (void)CheckAndConvertUtils::CheckTypeIdValid("max_output_size", max_output_size_type, valid_types2, prim_name);
+
+  if (x_type != weight_type) {
+    MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the dtype of `x` should be the same as `weight`, but got "
+                            << TypeIdToString(x_type) << " and " << TypeIdToString(weight_type);
+  }
+
+  return {x_type};
+}
+
+/*
 std::vector<TypeId> All2allAllgatherGmmFuncImpl::InferType(const PrimitivePtr &primitive,
                                                            const InferInfoPtrList &input_infos) const {
   const std::set<TypeId> valid_types1{kNumberTypeBFloat16, kNumberTypeFloat16, kNumberTypeInt8};
@@ -99,6 +128,6 @@ std::vector<TypeId> All2allAllgatherGmmFuncImpl::InferType(const PrimitivePtr &p
   }
 
   return {x_type};
-}
+}*/
 }  // namespace ops
 }  // namespace mindspore

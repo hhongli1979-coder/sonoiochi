@@ -5,14 +5,14 @@ all2all_allgather_gmm:
             dtype: tensor
         weight:
             dtype: tensor
-        bias:
-            dtype: tensor
-        deqscale:
-            dtype: tensor
-        residual:
-            dtype: tensor
-        dequant_per_token_scale:
-            dtype: tensor
+        #bias:
+        #    dtype: tensor
+        #deqscale:
+        #    dtype: tensor
+        #residual:
+        #    dtype: tensor
+        #dequant_per_token_scale:
+        #    dtype: tensor
         global_tokens_per_expert_matrix:
             dtype: tensor
         max_output_size:

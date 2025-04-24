@@ -16,6 +16,7 @@
 
 #include "plugin/device/ascend/kernel/atb/all2all_allgather_gmm_atb_kernel.h"
 #include <vector>
+#include "atb/infer_op_params.h"
 
 namespace mindspore::kernel {
 void All2allAllgatherGmmATBKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
@@ -31,15 +32,16 @@ void All2allAllgatherGmmATBKernelMod::GetWorkSpaceInfo(const std::vector<KernelT
     hash_id_ = hash_id;
   }
 
-  param_setter_.SetIndex({0, 1, 2, 3, 4, 5, 6, 7}, {0})
+  //param_setter_.SetIndex({0, 1, 2, 3, 4, 5, 6, 7}, {0})
+  param_setter_.SetIndex({0, 1, 2, 3}, {0})
     .Input(inputs[0])
     .Input(inputs[1])
     .Input(inputs[2])
     .Input(inputs[3])
-    .Input(inputs[4])
-    .Input(inputs[5])
-    .Input(inputs[6])
-    .Input(inputs[7])
+    //.Input(inputs[4])
+    //.Input(inputs[5])
+    //.Input(inputs[6])
+    //.Input(inputs[7])
     .Output(outputs[0]);
   UpdateWorkspace(device::ascend::GetWorkSpaceSize(op_, param_setter_.variant_pack, param_setter_.stream));
 }

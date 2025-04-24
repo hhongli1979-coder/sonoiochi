@@ -26,10 +26,18 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+/*
 tensor::BaseTensorPtr All2allAllgatherGmmAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
                                                          const BaseTensorPtr &weight, const BaseTensorPtr &bias,
                                                          const BaseTensorPtr &deqscale, const BaseTensorPtr &residual,
                                                          const BaseTensorPtr &dequant_per_token_scale,
+                                                         const BaseTensorPtr &global_tokens_per_expert_matrix,
+                                                         const BaseTensorPtr &max_output_size) {
+  MS_EXCEPTION(RuntimeError) << "For now, the api of 'All2AllAllGatherGMM' has not been supported on pynative mode.";
+  return op->output(0);
+}*/
+tensor::BaseTensorPtr All2allAllgatherGmmAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x,
+                                                         const BaseTensorPtr &weight,
                                                          const BaseTensorPtr &global_tokens_per_expert_matrix,
                                                          const BaseTensorPtr &max_output_size) {
   MS_EXCEPTION(RuntimeError) << "For now, the api of 'All2AllAllGatherGMM' has not been supported on pynative mode.";

@@ -30,8 +30,10 @@ def set_mode(mode):
 
 
 @test_utils.run_with_cell
-def matmul_add_forward_func(x, weight, bias, deqscale, residual, dequant, global_tokens, max_output_size):
-    return ops.auto_generate.all2all_allgather_gmm_(x, weight, bias, deqscale, residual, dequant, global_tokens, max_output_size)
+#def matmul_add_forward_func(x, weight, bias, deqscale, residual, dequant, global_tokens, max_output_size):
+#    return ops.auto_generate.all2all_allgather_gmm_(x, weight, bias, deqscale, residual, dequant, global_tokens, max_output_size)
+def matmul_add_forward_func(x, weight, global_tokens, max_output_size):
+    return ops.auto_generate.all2all_allgather_gmm_(x, weight, global_tokens, max_output_size)
 
 
 @test_utils.run_with_cell
@@ -50,12 +52,12 @@ def generate_inputs(m, k, n, ep, local_ep, dtype=ms.float16):
 
     x = Tensor(np.random.randn(*x_shape), dtype=dtype)
     w = Tensor(np.random.randn(*w_shape), dtype=dtype)
-    bias = Tensor(np.random.randn(*bias_shape), dtype=dtype)
-    deqscale = Tensor(np.random.randn(*bias_shape))
-    residual = Tensor(np.random.randn(*bias_shape))
-    dequant = Tensor(np.random.randn(*quant_shape))
+    #bias = Tensor(np.random.randn(*bias_shape), dtype=dtype)
+    #deqscale = Tensor(np.random.randn(*bias_shape))
+    #residual = Tensor(np.random.randn(*bias_shape))
+    #dequant = Tensor(np.random.randn(*quant_shape))
     global_tokens = Tensor(np.random.randn(*bias_shape), dtype=ms.int32)
-    max_output_size = m
+    max_output_size = Tensor(np.random.randn(*quant_shape), dtype=ms.int32)
     return x, w, bias, deqscale, residual, dequant, global_tokens, max_output_size
 
 
