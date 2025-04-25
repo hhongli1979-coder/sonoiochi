@@ -19,7 +19,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 神经网络
 ^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -73,7 +73,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 损失函数
 ^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -101,7 +101,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 激活函数
 ^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -138,7 +138,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 距离函数
 ^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -150,7 +150,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 采样函数
 ^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -163,7 +163,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 图像函数
 ^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -191,7 +191,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 逐元素运算
 ^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -334,7 +334,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
 Reduction函数
 ^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -368,7 +368,7 @@ Reduction函数
 比较函数
 ^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -407,7 +407,7 @@ Reduction函数
 线性代数函数
 ^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -456,7 +456,7 @@ Reduction函数
 谱函数
 ^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -473,7 +473,7 @@ Tensor操作函数
 Tensor创建
 ^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -498,7 +498,7 @@ Tensor创建
 随机生成函数
 ^^^^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -524,7 +524,7 @@ Tensor创建
 Array操作
 ^^^^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -642,7 +642,7 @@ Array操作
 类型转换
 ^^^^^^^^^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -655,7 +655,7 @@ Array操作
 梯度剪裁
 ^^^^^^^^
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -667,7 +667,7 @@ Array操作
 Parameter操作函数
 --------------------
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -691,7 +691,7 @@ Parameter操作函数
 微分函数
 ----------------
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -703,7 +703,7 @@ Parameter操作函数
 调试函数
 ----------------
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -717,7 +717,7 @@ Parameter操作函数
 .. warning::
     这些是实验性API，后续可能修改或删除。
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -732,7 +732,7 @@ COO函数
 .. warning::
     这些是实验性API，后续可能修改或删除。
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -777,7 +777,7 @@ CSR函数
 .. warning::
     这些是实验性API，后续可能修改或删除。
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -823,7 +823,7 @@ MC2 函数
 .. warning::
     这些是实验性API，后续可能修改或删除。
 
-.. mscnplatwarnautosummary::
+.. mscnplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
