@@ -664,7 +664,8 @@ class InternalOpCppCodeGenerator():
             return create_input_address, create_output_address
         if op_name == 'PagedAttention':
             args = 'query_tensor, key_cache_tensor, value_cache_tensor, block_tables_tensor, context_lens_tensor, '
-            args += 'antiquant_scale_tensor, antiquant_offset_tensor, attn_mask_tensor, alibi_mask_tensor'
+            args += 'antiquant_scale_tensor, antiquant_offset_tensor, attn_mask_tensor, '
+            args += 'q_seq_lens_tensor, alibi_mask_tensor'
             create_input_address = f'PyBoostUtils::PrepareOpInputs(device_context_, op->stream_id(), {args});\n'
             create_output_address = 'PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);\n'
             return create_input_address, create_output_address

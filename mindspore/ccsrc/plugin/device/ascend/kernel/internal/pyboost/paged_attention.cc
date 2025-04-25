@@ -47,19 +47,21 @@ uint64_t InternalKernelInfoPagedAttention::GenerateTilingKey(const std::string &
 
 void InternalKernelInfoPagedAttention::Call(
   const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key_cache,
-  const BaseTensorPtr &value_cache, const BaseTensorPtr &block_tabels, const BaseTensorPtr &context_lens,
-  const std::optional<BaseTensorPtr> &antiquant_scale, const std::optional<BaseTensorPtr> &antiquant_offset,
-  const std::optional<BaseTensorPtr> &attn_mask, const std::optional<BaseTensorPtr> &q_seq_lens,
-  const std::optional<BaseTensorPtr> &alibi_mask, const int64_t &head_num, const float &scale_value,
-  const int64_t &kv_head_num, const int64_t &kv_cache_quant_mode, const int64_t &mask_mode, const int64_t &mla_v_dim) {
+  const std::optional<BaseTensorPtr> &value_cache, const std::optional<BaseTensorPtr> &block_tabels,
+  const std::optional<BaseTensorPtr> &context_lens, const std::optional<BaseTensorPtr> &antiquant_scale,
+  const std::optional<BaseTensorPtr> &antiquant_offset, const std::optional<BaseTensorPtr> &attn_mask,
+  const std::optional<BaseTensorPtr> &q_seq_lens, const std::optional<BaseTensorPtr> &alibi_mask,
+  const int64_t &head_num, const float &scale_value, const int64_t &kv_head_num, const int64_t &kv_cache_quant_mode,
+  const int64_t &mask_mode, const int64_t &mla_v_dim) {
   std::vector<BaseTensorPtr> inputs = {query,
                                        key_cache,
-                                       value_cache,
-                                       block_tabels,
-                                       context_lens,
+                                       value_cache.has_value() ? value_cache.value() : nullptr,
+                                       block_tabels.has_value() ? block_tabels.value() : nullptr,
+                                       context_lens.has_value() ? context_lens.value() : nullptr,
                                        antiquant_scale.has_value() ? antiquant_scale.value() : nullptr,
                                        antiquant_offset.has_value() ? antiquant_offset.value() : nullptr,
                                        attn_mask.has_value() ? attn_mask.value() : nullptr,
+                                       q_seq_lens.has_value() ? q_seq_lens.value() : nullptr,
                                        alibi_mask.has_value() ? alibi_mask.value() : nullptr};
   std::vector<BaseTensorPtr> outputs = op->outputs();
   internal_inputs_shape_.resize(inputs.size());
@@ -74,10 +76,8 @@ void InternalKernelInfoPagedAttention::Call(
   mask_mode_ = static_cast<internal::PagedAttentionParam::MaskMode>(mask_mode);
   mla_v_dim_ = static_cast<int32_t>(mla_v_dim);
 
-  (void)GetSeqLenFromInputTensor(context_lens, &kv_seq_len_);
-  if (q_seq_lens.has_value()) {
-    (void)GetSeqLenFromInputTensor(q_seq_lens.value(), &q_seq_len_);
-  }
+  (void)GetSeqLenFromInputTensor(inputs[kIndex4], &kv_seq_len_);
+  (void)GetSeqLenFromInputTensor(inputs[kIndex8], &q_seq_len_);
 
   has_attn_mask_ = attn_mask.has_value();
   has_alibi_mask_ = alibi_mask.has_value();
