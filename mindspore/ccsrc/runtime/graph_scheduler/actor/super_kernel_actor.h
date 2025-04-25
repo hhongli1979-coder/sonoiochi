@@ -196,7 +196,8 @@ class SuperKernelActor : public DebugAwareActor {
 
   void TrackInputMemory();
 
-  void FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context);
+  void FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context,
+                           size_t stream_id = SIZE_MAX);
   void FreeInputParamWithoutUser(OpContext<DeviceTensor> *const context);
   void RecordKernelActorWeight();
 
@@ -245,7 +246,8 @@ class SuperKernelActor : public DebugAwareActor {
   // Record whether the input is used by kernel actor.
   std::vector<bool> is_input_used_;
   // Record every param first used kernel actor to correct the ref count.
-  mindspore::HashMap<KernelActorPtr, std::vector<std::pair<size_t, size_t>>> kernel_actor_to_graph_parameters_map_;
+  mindspore::HashMap<KernelActorPtr, std::vector<std::pair<size_t, size_t>>>
+    first_used_kernel_actor_to_graph_parameters_map_;
   // Record which kernel actor should insert event when fetch parameter on non-default stream.
   mindspore::HashSet<KernelActor *> kernel_actors_insert_event_;
 

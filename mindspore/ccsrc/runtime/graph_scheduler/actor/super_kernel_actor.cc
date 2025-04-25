@@ -42,6 +42,8 @@ std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_;
 std::vector<DeviceEventPtr> SuperKernelActor::events_;
 std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
 
+static SpinLock spin_lock;
+
 namespace {
 inline void UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
                         DeviceTensor *input_device_tensor, const KernelTransformType &type) {
@@ -736,20 +738,30 @@ void SuperKernelActor::UpdateOutputAddress(
   }
 }
 
-void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context) {
+void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context,
+                                           size_t stream_id) {
   if (!enable_input_optimize_) {
     return;
   }
   static bool is_disable_new_ref_count = common::IsDisableRuntimeConfig(common::kRuntimeNewRefCount);
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FetchParameterInput");
   bool need_event = false;
+  const auto &iter = first_used_kernel_actor_to_graph_parameters_map_.find(kernel_actor);
+  bool is_first_use_param_kernel_actor = iter != first_used_kernel_actor_to_graph_parameters_map_.end();
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
     if (!first_step_for_inference_ && kernel_actor->is_weight_[parameter_index.first]) {
       continue;
     }
     need_event = true;
     auto device_context = (is_disable_new_ref_count ? kernel_actor->device_contexts()[0] : device_contexts_[0]);
-    auto device_tensor = FetchParameter(parameter_index.second, context, device_context, kernel_actor->GetAID());
+    size_t kernel_input_index = parameter_index.first;
+    bool is_first_user =
+      is_first_use_param_kernel_actor && (std::find_if(iter->second.begin(), iter->second.end(),
+                                                       [kernel_input_index](const std::pair<size_t, size_t> &item) {
+                                                         return item.first == kernel_input_index;
+                                                       }) != iter->second.end());
+    auto device_tensor =
+      FetchParameter(parameter_index.second, context, device_context, kernel_actor->GetAID(), is_first_user, stream_id);
     MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
                   << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
                   << ", ref cnt: " << device_tensor->ref_count() << " new ref count:" << device_tensor->new_ref_count()
@@ -759,8 +771,7 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
     kernel_actor->SetInputDeviceTensor(device_tensor, parameter_index.first);
   }
 
-  const auto &iter = kernel_actor_to_graph_parameters_map_.find(kernel_actor);
-  if (iter != kernel_actor_to_graph_parameters_map_.end()) {
+  if (is_first_use_param_kernel_actor) {
     for (const auto &input_pair : iter->second) {
       auto actor_input_idx = input_pair.first;
       if (!first_step_for_inference_ && kernel_actor->is_weight_[actor_input_idx]) {
@@ -771,6 +782,7 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
       }
       if (ActorDispatcher::enable_use_trace_memory()) {
         if (kernel_actor->input_device_tensors_[actor_input_idx]->new_ref_count() != SIZE_MAX) {
+          std::lock_guard<SpinLock> locker(spin_lock);
           memory_free_lists_.back().emplace_back(kernel_actor->input_device_tensors_[actor_input_idx]);
           MS_LOG(DEBUG) << "Add memory free list for trace:"
                         << kernel_actor->input_device_tensors_[actor_input_idx]->PrintInfo()
@@ -1015,6 +1027,7 @@ void SuperKernelActor::DispatchParallelLaunchKernels(size_t index, OpContext<Dev
       }
 
       const auto &kernel = kernel_actor->kernel_;
+      FetchParameterInput(kernel_actor, context, real_stream_id);
       if (!FetchMsgInputAndConstValueForKernel(kernel_actor.get(), context)) {
         MS_LOG(EXCEPTION) << "Failed to fetch input and const value for kernel: " << kernel->fullname_with_scope();
       }
@@ -1053,6 +1066,7 @@ void SuperKernelActor::DispatchSerialLaunchKernels(OpContext<DeviceTensor> *cons
     }
 
     const auto &kernel = kernel_actor->kernel_;
+    FetchParameterInput(kernel_actor, context, 0);
     if (!FetchMsgInputAndConstValueForKernel(kernel_actor.get(), context)) {
       MS_LOG(EXCEPTION) << "Failed to fetch input and const value for kernel: " << kernel->fullname_with_scope();
     }
@@ -1790,6 +1804,7 @@ SuperKernelActor::SuperKernelActor(const std::string &name, const KernelGraphPtr
   kernel_async_launch_aid_ = KernelAsyncLaunchActor::GetInstance()->GetAID();
   somas_info_ = graph_->MutableSomasInfo();
   enable_parallel_dispatch_ = EnableParallelDispatchKernel() && (graph_phase_.find("increment") != std::string::npos);
+  MS_LOG(INFO) << "The graph phase: " << graph_phase_;
 }
 
 void SuperKernelActor::GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &output_data_nodes,
@@ -2287,7 +2302,7 @@ void SuperKernelActor::AnalyseNodesDependence(
   }
 
   CollectStreamFirstUsedParamKernelActors(&param_first_used_actors_on_stream, &kernel_actors_insert_event_);
-  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors, &kernel_actor_to_graph_parameters_map_);
+  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors, &first_used_kernel_actor_to_graph_parameters_map_);
   RecordInputParamsWithoutUser(graph_, parameter_indexs_map, input_params_use_cnt_, &input_params_no_user_);
 }
 
