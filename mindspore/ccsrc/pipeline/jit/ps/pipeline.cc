@@ -610,6 +610,25 @@ void ExecutorPy::CheckArgumentsConsistency(const py::tuple &compile_args, const 
   CheckAbstractConsistency(compile_abstracts, args_abstracts, target_str, false);
 }
 
+abstract::AbstractBasePtr GetAbstractTensorClone(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractTensor>()) {
+    return abs->Clone();
+  } else if (abs->isa<abstract::AbstractSequence>()) {
+    auto elements = abs->cast<abstract::AbstractSequencePtr>()->elements();
+    abstract::AbstractBasePtrList new_elements;
+    for (auto ele : elements) {
+      auto ele_clone = GetAbstractTensorClone(ele);
+      (void)new_elements.emplace_back(ele_clone);
+    }
+    if (abs->isa<abstract::AbstractList>()) {
+      return std::make_shared<abstract::AbstractList>(new_elements);
+    }
+    return std::make_shared<abstract::AbstractTuple>(new_elements);
+  }
+  return abs;
+}
+
 py::object ExecutorPy::GenerateArgumentsKey(const py::object &obj, const py::tuple &args, const py::dict &kwargs,
                                             bool enable_tuple_broaden) {
   MS_LOG(DEBUG) << "GenerateArgumentsKey, args size: " << args.size()
@@ -651,8 +670,26 @@ py::object ExecutorPy::GenerateArgumentsKey(const py::object &obj, const py::tup
     return py::int_(iter->second);
   }
 
+  // If the input Tensor is modified by inplace or view operators,
+  // the abstract will be converted from Tensor to RefTensor,
+  // causing the abstract in the cache to also be converted from Tensor to RefTensor.
+  // will cause cache misses and result in repeated compilation.
+  // So, clone an abstract copy in the cache first to avoid conversion to RefTensor causing lookup failures.
+  abstract::AbstractBasePtrList new_args_abs;
+  for (std::size_t i = 0; i < args_abs.size(); i++) {
+    if (args_abs[i]->isa<abstract::AbstractKeywordArg>()) {
+      std::string arg_name = args_abs[i]->cast<abstract::AbstractKeywordArgPtr>()->get_key();
+      AbstractBasePtr value_abs_ori = args_abs[i]->cast<abstract::AbstractKeywordArgPtr>()->get_arg();
+      auto value_abs_clone = GetAbstractTensorClone(value_abs_ori);
+      auto keyword_arg_abs_clone = std::make_shared<abstract::AbstractKeywordArg>(arg_name, value_abs_clone);
+      (void)new_args_abs.emplace_back(keyword_arg_abs_clone);
+    } else {
+      const auto abs_clone = GetAbstractTensorClone(args_abs[i]);
+      (void)new_args_abs.emplace_back(abs_clone);
+    }
+  }
   static uint64_t key_counter = 0;
-  kArgsCache[args_abs] = key_counter;
+  kArgsCache[new_args_abs] = key_counter;
   if (!py::isinstance<py::none>(obj)) {
     kCellArgsMap[obj.ptr()] = args_abs;
   }
