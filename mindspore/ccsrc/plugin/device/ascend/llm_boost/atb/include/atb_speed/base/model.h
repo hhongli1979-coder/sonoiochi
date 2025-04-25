@@ -37,7 +37,7 @@ namespace atb_speed {
 class Model {
 public:
     using ReshapeFunc = std::function<void(const atb::Dims &oldDims, atb::Dims &newDims)>;
-    using GetWorkspaceFunc = std::function<void*(uint64_t bufferSize)>;
+    using GetWorkspaceFunc = std::function<void*(uint64_t bufferSize, uint32_t bufferKey)>;
     using CreateTensorFromTensorDescFunc = std::function<atb::Tensor(const atb::TensorDesc &tensorDesc)>;
     using Task = std::function<int()>;
     using RunTaskFunc = std::function<void(const std::string &taskName, Task task)>;
