@@ -24,14 +24,14 @@
 
 #include "include/backend/distributed/rpc/rpc_client_base.h"
 #include "utils/ms_utils.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace distributed {
 namespace rpc {
 class TCPComm;
 
-class BACKEND_COMMON_EXPORT TCPClient : public RPCClientBase {
+class DISTRIBUTED_EXPORT TCPClient : public RPCClientBase {
  public:
   explicit TCPClient(bool enable_ssl = false);
   ~TCPClient() override;

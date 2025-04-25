@@ -40,7 +40,7 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-class SSLClient {
+class DISTRIBUTED_EXPORT SSLClient {
  public:
   static SSLClient &GetInstance() {
     static SSLClient instance;

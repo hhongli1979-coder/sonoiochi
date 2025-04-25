@@ -26,14 +26,14 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "common/common_utils.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace ps {
 constexpr size_t kNodeInputWeightNameOffset = 1;
 constexpr size_t kNodeInputWeightIndexOffset = 2;
 
-class BACKEND_COMMON_EXPORT Util {
+class DISTRIBUTED_EXPORT Util {
  public:
   static bool IsRoleOfPServer();
   static bool IsRoleOfScheduler();

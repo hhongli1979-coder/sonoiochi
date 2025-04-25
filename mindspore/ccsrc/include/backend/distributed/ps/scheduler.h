@@ -20,14 +20,14 @@
 #include <memory>
 #include "include/backend/distributed/ps/util.h"
 #include "include/backend/distributed/ps/ps_context.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace ps {
 namespace core {
 class SchedulerNode;
 }  // namespace core
-class BACKEND_COMMON_EXPORT Scheduler {
+class DISTRIBUTED_EXPORT Scheduler {
  public:
   static Scheduler &GetInstance();
 

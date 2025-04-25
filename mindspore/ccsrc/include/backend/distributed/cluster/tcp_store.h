@@ -32,7 +32,7 @@ namespace py = pybind11;
 namespace mindspore {
 namespace distributed {
 namespace cluster {
-class BACKEND_EXPORT TCPStoreClient {
+class DISTRIBUTED_EXPORT TCPStoreClient {
  public:
   TCPStoreClient();
   ~TCPStoreClient();

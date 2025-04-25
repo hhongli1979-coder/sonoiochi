@@ -23,14 +23,14 @@
 #include "include/backend/distributed/rpc/rpc_server_base.h"
 #include "distributed/rpc/tcp/tcp_comm.h"
 #include "utils/ms_utils.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace distributed {
 namespace rpc {
 class TCPComm;
 
-class BACKEND_COMMON_EXPORT TCPServer : public RPCServerBase {
+class DISTRIBUTED_EXPORT TCPServer : public RPCServerBase {
  public:
   explicit TCPServer(bool enable_ssl = false, const ServerPortRange &port_range = {})
       : RPCServerBase(enable_ssl, port_range), tcp_comm_(nullptr) {}
