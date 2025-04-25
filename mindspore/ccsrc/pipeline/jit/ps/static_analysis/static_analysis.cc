@@ -123,7 +123,7 @@ void ExecEvaluator(EvaluatorPtr eval, AnalysisEnginePtr engine, ConfigPtrList ar
     // Check the branch value to be compatible with the other branch value.
     AnalysisResultCacheMgr::GetInstance().CheckSwitchValueJoinable(out_conf, result->abstract());
     // Not broaden here, to broaden the result of switch(c,t,f)() when use.
-    auto result_abstract = result->abstract();
+    auto result_abstract = result->abstract()->Broaden();
     MS_EXCEPTION_IF_NULL(async_result_branch);
     MS_EXCEPTION_IF_NULL(async_result_main);
     // Notify the thread of waiting for branch value and the main thread to continue.
