@@ -2835,7 +2835,6 @@ class Cell(Cell_):
         self.modify_hook += 1
         return handle
 
-    @jit_forbidden_register
     def _jit_forward_hook(self, inputs, output):
         """
         Compile forward hook function registered on Cell object.
@@ -2865,6 +2864,7 @@ class Cell(Cell_):
                         len(forward_hook_output), len(output)))
         return forward_hook_output
 
+    @jit_forbidden_register
     def _run_forward_hook(self, inputs, output):
         """
         Running forward hook function registered on Cell object.

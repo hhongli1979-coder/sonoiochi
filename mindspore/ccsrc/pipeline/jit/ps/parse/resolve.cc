@@ -591,13 +591,74 @@ py::object GetSymbolObject(const NameSpacePtr &name_space, const SymbolPtr &symb
   return res;
 }
 
-void MarkNoInlineForHookedCell(const AnfNodePtr &resolved_node, const py::object &obj) {
-  if (!IsValueNode<FuncGraph>(resolved_node)) {
+FuncGraphPtr ResolveCellHook(const py::object &obj, const std::string &hook_dict_name,
+                             const std::string &hook_func_name) {
+  const auto &hook_obj = py::getattr(obj, hook_dict_name.c_str(), py::none());
+  if (py::isinstance<py::none>(hook_obj)) {
+    return nullptr;
+  }
+
+  const auto &dict = py::cast<py::dict>(hook_obj);
+  if (dict.size() == 0) {
+    return nullptr;
+  }
+
+  const auto &value = py::getattr(obj, hook_func_name.c_str());
+  auto hook_func = parse::ParsePythonCode(value);
+  MS_EXCEPTION_IF_NULL(hook_func);
+
+  return hook_func;
+}
+
+namespace {
+AnfNodePtr ApplyForwardPreHook(const FuncGraphPtr &func_graph, const py::object &obj,
+                               const FuncGraphManagerPtr &manager, const AnfNodePtr &tupled_input) {
+  if (func_graph == nullptr) {
+    return tupled_input;
+  }
+
+  auto hook_func = ResolveCellHook(obj, CELL_FORWARD_PRE_HOOK, CELL_JIT_FORWARD_PRE_HOOK);
+  if (hook_func == nullptr) {
+    return tupled_input;
+  }
+  hook_func->set_manager(manager);
+
+  auto pre_hooked_input = func_graph->NewCNodeInOrder({NewValueNode(hook_func), tupled_input});
+  func_graph->AddNode(pre_hooked_input);
+
+  for (size_t i = 0; i < func_graph->parameters().size(); ++i) {
+    auto users_sub = manager->node_users()[func_graph->parameters()[i]];
+    auto getitem_cnode = func_graph->NewCNodeInOrder(
+      {NewValueNode(prim::kPrimTupleGetItem), pre_hooked_input, NewValueNode(SizeToLong(i))});
+    func_graph->AddNode(getitem_cnode);
+    for (const auto &user_sub : users_sub) {
+      auto user_subc = user_sub.first->cast<CNodePtr>();
+      user_subc->set_input(user_sub.second, getitem_cnode);
+    }
+  }
+
+  return pre_hooked_input;
+}
+
+void ApplyForwardHook(const FuncGraphPtr &func_graph, const py::object &obj, const FuncGraphManagerPtr &manager,
+                      const AnfNodePtr &hook_input_node) {
+  if (func_graph == nullptr) {
     return;
   }
-  auto resolved_graph = GetValueNode<FuncGraphPtr>(resolved_node);
 
-  auto mark_when_hook_is = [&resolved_graph, &obj](const char *hook_type) -> void {
+  auto hook_func = ResolveCellHook(obj, CELL_FORWARD_HOOK, CELL_JIT_FORWARD_HOOK);
+  if (hook_func == nullptr) {
+    return;
+  }
+  hook_func->set_manager(manager);
+
+  const auto &output = func_graph->output();
+  auto hook_cnode = func_graph->NewCNodeInOrder({NewValueNode(hook_func), hook_input_node, output});
+  func_graph->set_output(hook_cnode);
+}
+
+void MarkDeferInlineForHookedCell(const FuncGraphPtr &func_graph, const py::object &obj) {
+  auto mark_when_hook_is = [&func_graph, &obj](const char *hook_type) -> void {
     MS_EXCEPTION_IF_NULL(hook_type);
 
     if (!py::hasattr(obj, hook_type)) {
@@ -609,95 +670,32 @@ void MarkNoInlineForHookedCell(const AnfNodePtr &resolved_node, const py::object
       return;
     }
 
-    resolved_graph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
+    func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
   };
 
   mark_when_hook_is(CELL_BACKWARD_PRE_HOOK);
   mark_when_hook_is(CELL_BACKWARD_HOOK);
 }
-AnfNodePtr GenerateHookInputNode(const FuncGraphPtr &resolved_graph) {
-  std::vector<AnfNodePtr> tuple_input{NewValueNode(prim::kPrimMakeTuple)};
-  for (size_t i = 0; i < resolved_graph->parameters().size(); ++i) {
-    (void)tuple_input.emplace_back(resolved_graph->parameters()[i]);
-  }
-  return resolved_graph->NewCNodeInOrder(tuple_input);
-}
 
-ValuePtr GenerateHookFuncGraph(const py::object &obj, const std::string &hook_attr_name,
-                               const std::string &hook_func_name) {
-  const auto &hook_obj = py::getattr(obj, hook_attr_name.c_str(), py::none());
-  if (py::isinstance<py::none>(hook_obj)) {
-    return nullptr;
-  }
-  const auto &dict = py::cast<py::dict>(hook_obj);
-  if (dict.size() == 0) {
-    return nullptr;
-  }
-  const auto &value = py::getattr(obj, hook_func_name.c_str());
-  ValuePtr res = nullptr;
-  ConvertData(value, &res);
-  return res;
-}
-
-AnfNodePtr InsertForwardPreHookFunction(const AnfNodePtr &resolved_node, const py::object &obj,
-                                        const FuncGraphManagerPtr &manager) {
-  auto resolved_graph = GetValueNode<FuncGraphPtr>(resolved_node);
-  if (resolved_graph == nullptr) {
-    return nullptr;
-  }
-  ValuePtr res = GenerateHookFuncGraph(obj, "_forward_pre_hook", "_jit_forward_pre_hook");
-  if (res == nullptr) {
-    return nullptr;
-  }
-  auto res_func = res->cast<FuncGraphPtr>();
-  res_func->set_manager(manager);
-  std::vector<AnfNodePtr> hook_input;
-  (void)hook_input.emplace_back(NewValueNode(res));
-  auto tuple_input_node = GenerateHookInputNode(resolved_graph);
-  (void)hook_input.emplace_back(tuple_input_node);
-  auto hook_cnode = resolved_graph->NewCNodeInOrder(hook_input);
-  resolved_graph->AddNode(hook_cnode);
-  resolved_graph->AddNode(tuple_input_node);
-  for (size_t i = 0; i < resolved_graph->parameters().size(); ++i) {
-    auto users_sub = manager->node_users()[resolved_graph->parameters()[i]];
-    auto getitem_cnode =
-      resolved_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), hook_cnode, NewValueNode(SizeToLong(i))});
-    resolved_graph->AddNode(getitem_cnode);
-    for (const auto &user_sub : users_sub) {
-      auto user_subc = user_sub.first->cast<CNodePtr>();
-      user_subc->set_input(user_sub.second, getitem_cnode);
-    }
-  }
-  return hook_cnode;
-}
-
-void InsertForwardHookFunction(const AnfNodePtr &resolved_node, const py::object &obj,
-                               const FuncGraphManagerPtr &manager, const AnfNodePtr &pre_hook_node) {
+void ApplyCellHooks(const AnfNodePtr &resolved_node, const py::object &obj, const FuncGraphManagerPtr &manager) {
   auto resolved_graph = GetValueNode<FuncGraphPtr>(resolved_node);
   if (resolved_graph == nullptr) {
     return;
   }
-  ValuePtr res = GenerateHookFuncGraph(obj, "_forward_hook", "_jit_forward_hook");
-  if (res == nullptr) {
-    return;
+
+  std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t i = 0; i < resolved_graph->parameters().size(); ++i) {
+    (void)inputs.emplace_back(resolved_graph->parameters()[i]);
   }
-  auto res_func = res->cast<FuncGraphPtr>();
-  res_func->set_manager(manager);
-  AnfNodePtr hook_input_node = nullptr;
-  std::vector<AnfNodePtr> hook_input;
-  if (pre_hook_node != nullptr) {
-    hook_input_node = pre_hook_node;
-  } else {
-    hook_input_node = GenerateHookInputNode(resolved_graph);
-    resolved_graph->AddNode(hook_input_node);
-  }
-  const auto &output = resolved_graph->output();
-  (void)hook_input.emplace_back(NewValueNode(res));
-  (void)hook_input.emplace_back(hook_input_node);
-  (void)hook_input.emplace_back(output);
-  auto hook_cnode = resolved_graph->NewCNodeInOrder(hook_input);
-  resolved_graph->set_output(hook_cnode);
+  auto tupled_input = resolved_graph->NewCNodeInOrder(inputs);
+  resolved_graph->AddNode(tupled_input);
+
+  auto pre_hooked_input = ApplyForwardPreHook(resolved_graph, obj, manager, tupled_input);
+  ApplyForwardHook(resolved_graph, obj, manager, pre_hooked_input);
+
+  MarkDeferInlineForHookedCell(resolved_graph, obj);
 }
+}  // namespace
 
 AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr &name_space,
                                    const SymbolPtr &symbol, const AnfNodePtr &node) {
@@ -756,11 +754,11 @@ AnfNodePtr Resolver::ResolveSymbol(const FuncGraphManagerPtr &manager, const Nam
       MS_LOG(DEBUG) << "Update top graph's parameters debug info with user top graph's parameters";
     }
   }
+
   if (name_space->module() != RESOLVE_NAMESPACE_NAME_ENTRY) {
-    auto pre_hook_node = InsertForwardPreHookFunction(resolved_node, obj, manager);
-    InsertForwardHookFunction(resolved_node, obj, manager, pre_hook_node);
-    MarkNoInlineForHookedCell(resolved_node, obj);
+    ApplyCellHooks(resolved_node, obj, manager);
   }
+
   return resolved_node;
 }
 

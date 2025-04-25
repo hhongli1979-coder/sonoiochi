@@ -181,7 +181,7 @@ DFunctor::DFunctor(const FuncGraphPtr &primal_graph, const pipeline::ResourceBas
   tape_->set_segment(primal_graph->segment());
 
   dout_ = tape_->add_parameter();
-  dout_ = ApplyBackwardPreHooks(dout_);
+  dout_ = ApplyBackwardPreHook(dout_);
 }
 
 void DFunctor::Init(bool is_top) {
@@ -655,7 +655,7 @@ void DFunctor::SetTapeOutput(AnfNodePtr &grad_fv) {
 
   auto dins = tape_->NewCNodeInOrder(din_inputs);
 
-  auto hooked_dins = ApplyBackwardHooks(dins);
+  auto hooked_dins = ApplyBackwardHook(dins);
   // TODO: Check return cnode size
   constexpr size_t dins_offset = 2;
   for (auto iter = origin_dins.begin(); iter != origin_dins.end(); ++iter) {
@@ -774,10 +774,8 @@ FuncGraphPtr DFunctor::KUserDefined(const FuncGraphPtr &primal) {
 }
 
 namespace {
-FuncGraphPtr GetCellHookFuncGraph(const ValuePtr &python_obj, const char *hook_dict, const char *hook_construct) {
-  MS_EXCEPTION_IF_NULL(hook_dict);
-  MS_EXCEPTION_IF_NULL(hook_construct);
-
+FuncGraphPtr ResolveCellBackwardHook(const ValuePtr &python_obj, const std::string &hook_dict_name,
+                                              const std::string &hook_func_name) {
   if (python_obj == nullptr) {
     return nullptr;
   }
@@ -786,25 +784,13 @@ FuncGraphPtr GetCellHookFuncGraph(const ValuePtr &python_obj, const char *hook_d
   MS_EXCEPTION_IF_NULL(py_obj_wrapper);
   auto obj = py_obj_wrapper->obj();
 
-  if (!py::hasattr(obj, hook_dict)) {
-    return nullptr;
-  }
-
-  const auto &dict = py::cast<py::dict>(py::getattr(obj, hook_dict));
-  if (dict.size() == 0) {
-    return nullptr;
-  }
-
-  const auto &value = py::getattr(obj, hook_construct);
-  auto hook_func = parse::ParsePythonCode(value);
-  MS_EXCEPTION_IF_NULL(hook_func);
-  return hook_func;
+  return parse::ResolveCellHook(obj, hook_dict_name, hook_func_name);
 }
 }  // namespace
 
-AnfNodePtr DFunctor::ApplyBackwardPreHooks(const AnfNodePtr &dout) {
-  auto hook_func =
-    GetCellHookFuncGraph(primal_graph_->python_obj(), parse::CELL_BACKWARD_PRE_HOOK, parse::CELL_JIT_BACKWARD_PRE_HOOK);
+AnfNodePtr DFunctor::ApplyBackwardPreHook(const AnfNodePtr &dout) {
+  auto hook_func = ResolveCellBackwardHook(primal_graph_->python_obj(), parse::CELL_BACKWARD_PRE_HOOK,
+                                                    parse::CELL_JIT_BACKWARD_PRE_HOOK);
   if (hook_func == nullptr) {
     return dout;
   }
@@ -819,9 +805,9 @@ AnfNodePtr DFunctor::ApplyBackwardPreHooks(const AnfNodePtr &dout) {
   return hooked_dout;
 }
 
-AnfNodePtr DFunctor::ApplyBackwardHooks(const AnfNodePtr &dins) {
-  auto hook_func =
-    GetCellHookFuncGraph(primal_graph_->python_obj(), parse::CELL_BACKWARD_HOOK, parse::CELL_JIT_BACKWARD_HOOK);
+AnfNodePtr DFunctor::ApplyBackwardHook(const AnfNodePtr &dins) {
+  auto hook_func = ResolveCellBackwardHook(primal_graph_->python_obj(), parse::CELL_BACKWARD_HOOK,
+                                                    parse::CELL_JIT_BACKWARD_HOOK);
   if (hook_func == nullptr) {
     return dins;
   }
