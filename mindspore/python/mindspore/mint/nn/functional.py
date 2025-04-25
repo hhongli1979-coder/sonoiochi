@@ -408,7 +408,7 @@ def hardtanh(input, min_val=-1.0, max_val=1.0, inplace=False):
         :align: center
 
     .. warning::
-        This is an experimental optimizer API that is subject to change.
+        This is an experimental optimizer API that is subject to change or delete.
 
     Args:
         input (Tensor): Input Tensor.
@@ -419,11 +419,10 @@ def hardtanh(input, min_val=-1.0, max_val=1.0, inplace=False):
     Returns:
         Tensor, with the same dtype and shape as `input`.
 
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not one of: int8, int16, int32, int64, uint8, float16, float32, bfloat16.
-        TypeError: If dtype of `min_val` is neither float nor int.
-        TypeError: If dtype of `max_val` is neither float nor int.
+     Raises:
+         TypeError: If `input` is not a Tensor.
+         TypeError: If dtype of `min_val` is neither float nor int.
+         TypeError: If dtype of `max_val` is neither float nor int.
 
     Supported Platforms:
         ``Ascend``
