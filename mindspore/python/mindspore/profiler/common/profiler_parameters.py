@@ -51,6 +51,8 @@ class ProfilerParameters:
         "data_simplification": (bool, True),
         "export_type": (list, [ExportType.Text]),
         "mstx": (bool, False),
+        "mstx_domain_include": (list, []),
+        "mstx_domain_exclude": (list, []),
         "schedule": (Schedule, None),
         "on_trace_ready": (Optional[Callable[..., Any]], None)
     }
@@ -110,6 +112,8 @@ class ProfilerParameters:
             "profiler_level": self.profiler_level.value,
             "with_stack": self.with_stack,
             "mstx": self.mstx,
+            "mstx_domain_include": self.mstx_domain_include,
+            "mstx_domain_exclude": self.mstx_domain_exclude,
             "cpu_trace": ProfilerActivity.CPU in self.activities,
             "npu_trace": ProfilerActivity.NPU in self.activities,
         }
@@ -147,6 +151,8 @@ class ProfilerParameters:
                         )
                 elif key == "export_type":
                     setattr(self, key, self._check_and_get_export_type(value))
+                elif key == "mstx_domain_include" or key == "mstx_domain_exclude":
+                    setattr(self, key, self._check_and_get_mstx_domain(key, value))
                 # 检查可迭代类型
                 elif isinstance(expected_type, type) and issubclass(expected_type, (list, tuple, set)):
                     if not (isinstance(value, expected_type) and
@@ -230,6 +236,13 @@ class ProfilerParameters:
                           f"'aic_metrics' cannot be set to 'AicoreMetrics.AiCoreNone', "
                           f"reset to 'AicoreMetrics.PipeUtilization'.")
 
+        if self.__dict__.get('mstx_domain_include') and self.__dict__.get('mstx_domain_exclude'):
+            self.mstx_domain_exclude = []
+            warnings.warn(
+                f"mstx_domain_include and mstx_domain_exclude can not be set together, "
+                f"mstx_domain_exclude has been reset to {self.mstx_domain_exclude}."
+            )
+
     def _check_and_get_export_type(self, export_type) -> list:
         """
         Check export type.
@@ -250,6 +263,21 @@ class ProfilerParameters:
 
         logger.warning("Invalid parameter export_type, reset it to text.")
         return [ExportType.Text]
+
+    def _check_and_get_mstx_domain(self, list_name, domain_list) -> list:
+        """
+        Check mstx domain.
+        """
+        if not domain_list:
+            return []
+        if not isinstance(domain_list, list):
+            logger.warning(f"For Profiler, {list_name} value is Invalid, reset to [].")
+            return []
+        for domain_name in domain_list:
+            if not isinstance(domain_name, str) or domain_name == "":
+                logger.warning(f"{list_name} has value {domain_name} is not str or is empty, reset to [].")
+                return []
+        return list(set(domain_list))
 
     def __getattr__(self, name):
         """
