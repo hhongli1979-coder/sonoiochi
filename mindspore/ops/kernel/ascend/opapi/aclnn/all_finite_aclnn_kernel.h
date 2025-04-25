@@ -34,6 +34,7 @@ class AllFiniteAscend : public AclnnKernelMod {
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
  private:
+  std::vector<bool> mark_ws_;
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 };
 }  // namespace all_finite
