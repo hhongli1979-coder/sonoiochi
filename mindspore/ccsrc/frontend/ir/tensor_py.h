@@ -200,6 +200,8 @@ class FRONTEND_EXPORT TensorPybind {
 
   static uintptr_t DataPtr(const BaseTensorPtr &tensor);
 
+  static TensorPtr MakePinMemoryTensor(const TensorPy &tensor);
+
   struct TensorPyUserData {
     py::object obj;
     ~TensorPyUserData() {
