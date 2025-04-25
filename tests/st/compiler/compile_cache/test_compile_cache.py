@@ -21,6 +21,7 @@ import numpy as np
 from tests.st.networks import utils
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
+from mindspore._c_expression import enable_runtime_debug_log, disable_runtime_debug_log
 
 match_output = re.compile(r'AAA(.*?)BBB', re.S)
 match_num = re.compile(r'\d+\.?\d*', re.S)
@@ -275,25 +276,25 @@ def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
     cache_realpath = os.path.realpath(cache_path)
     # start sched first time.
     os.environ['MS_ROLE'] = 'MS_SCHED'
-    cmd_first = f"cd " + cwd + "/sched && GLOG_v=2 MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
+    cmd_first = f"cd " + cwd + "/sched && GLOG_v=2 MS_SUBMODULE_LOG_v={RUNTIME_FRAMEWORK=0,DEVICE=0} MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
                 cache_realpath + " python ../" + script_path + " > " + log_name + " 2>&1"
     print(f'[INFO] start sched process: {cmd_first}')
     sched_process = subprocess.Popen(cmd_first, shell=True)
     # start server first time.
     os.environ['MS_ROLE'] = 'MS_PSERVER'
-    cmd_first = f"cd " + cwd + "/server && GLOG_v=2 MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
+    cmd_first = f"cd " + cwd + "/server && GLOG_v=2 MS_SUBMODULE_LOG_v={RUNTIME_FRAMEWORK=0,DEVICE=0} MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
                 cache_realpath + " python ../" + script_path + " > " + log_name + " 2>&1"
     print(f'[INFO] start server process: {cmd_first}')
     server_process = subprocess.Popen(cmd_first, shell=True)
     # start worker first time.
     os.environ['MS_ROLE'] = 'MS_WORKER'
-    cmd_first = f"cd " + cwd + "/worker && GLOG_v=2 MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
+    cmd_first = f"cd " + cwd + "/worker && GLOG_v=2 MS_SUBMODULE_LOG_v={RUNTIME_FRAMEWORK=0,DEVICE=0} MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
                 cache_realpath + " python ../" + script_path + " > " + log_name + " 2>&1"
     print(f'[INFO] start worker process: {cmd_first}')
     try:
         subprocess.run(cmd_first, shell=True, check=True)
     except Exception:
-        print("[ERROR] Worker process Exception!!!")
+        print("\n[ERROR] Worker process Exception!!!\n")
 
         def print_log(dirname: str):
             fpath = os.path.join(dirname, log_name)
@@ -357,6 +358,14 @@ def run_lenet_ps_twice(file_name, cache_path, log_file_name_first, log_file_name
     print(f'start run second time', flush=True)
     start_ps_subprocess(file_name, cache_path, second_str_to_check, log_file_name_second)
     print(f'end run second time', flush=True)
+    # enable_runtime_debug_log()
+    # try:
+    #     for i in range(2, 15):
+    #         print(f'start run {i}th time', flush=True)
+    #         start_ps_subprocess(file_name, cache_path, second_str_to_check, log_file_name_second)
+    #         print(f'end run {i}th time', flush=True)
+    # finally:
+    #     disable_runtime_debug_log()
 
     # Clear
     del os.environ['MS_SCHED_HOST']
