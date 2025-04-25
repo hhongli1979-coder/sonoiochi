@@ -186,6 +186,8 @@ class TimelineLayerName(Enum):
     ACC_PMU = "Acc PMU"
     SIO = "SIO"
     QOS = "QoS"
+    NIC = "NIC"
+    ROCE = "RoCE"
     OVERLAP_ANALYSIS = "Overlap Analysis"
 
 
@@ -210,3 +212,8 @@ class ExportType(Enum):
 class CannLibName:
     """CANN lib name"""
     CANN_MSPTI = "libmspti.so"
+
+
+class DynoMode:
+    """dyno mode"""
+    DYNO_DAEMON = "KINETO_USE_DAEMON"

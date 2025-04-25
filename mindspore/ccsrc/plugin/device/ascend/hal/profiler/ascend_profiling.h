@@ -17,6 +17,7 @@
 #include <string>
 #include <memory>
 #include <map>
+#include <vector>
 #include "acl/acl_prof.h"
 #include "include/backend/kernel_graph.h"
 #include "common/kernel.h"
@@ -39,6 +40,8 @@ struct AscendProfilerConfig {
   bool l2Cache{false};
   bool hbmDdr{false};
   bool pcie{false};
+  bool sysIo{false};
+  bool sysInterconnection{false};
   bool withStack{false};
   bool mstx{false};
   bool parallelStrategy{false};
@@ -48,25 +51,32 @@ struct AscendProfilerConfig {
   std::string aicoreMetrics;
   std::string outputPath;
   std::string frameworkDataPath;
+  std::vector<std::string> mstxDomainInclude;
+  std::vector<std::string> mstxDomainExclude;
 
   AscendProfilerConfig() = default;
-  AscendProfilerConfig(uint32_t deviceId, uint32_t rankId, bool profileMemory, bool l2Cache, bool hbmDdr, bool pcie,
-                       bool withStack, bool mstx, bool parallelStrategy, const std::string &profilerLevel,
-                       const std::string &aicoreMetrics, const std::string &outputPath,
-                       const std::string &frameworkDataPath)
+  AscendProfilerConfig(uint32_t deviceId, uint32_t rankId, bool profileMemory, bool l2Cache, bool hbmDdr, bool sysIo,
+                       bool sysInterconnection, bool withStack, bool mstx, bool parallelStrategy, bool pcie,
+                       const std::string &profilerLevel, const std::string &aicoreMetrics,
+                       const std::string &outputPath, const std::string &frameworkDataPath,
+                       const std::vector<std::string> &mstxDomainInclude, const std::vector<std::string> &mstxDomainExclude)
       : deviceId(deviceId),
         rankId(rankId),
         profileMemory(profileMemory),
         l2Cache(l2Cache),
         hbmDdr(hbmDdr),
         pcie(pcie),
+        sysIo(sysIo),
+        sysInterconnection(sysInterconnection),
         withStack(withStack),
         mstx(mstx),
         parallelStrategy(parallelStrategy),
         profilerLevel(profilerLevel),
         aicoreMetrics(aicoreMetrics),
         outputPath(outputPath),
-        frameworkDataPath(frameworkDataPath) {}
+        frameworkDataPath(frameworkDataPath),
+        mstxDomainInclude(mstxDomainInclude),
+        mstxDomainExclude(mstxDomainExclude) {}
 
   void Clear() {
     deviceId = 0;
@@ -75,7 +85,10 @@ struct AscendProfilerConfig {
     l2Cache = false;
     hbmDdr = false;
     pcie = false;
+    sysIo = false;
+    sysInterconnection = false;
     withStack = false;
+    mstx = false;
     parallelStrategy = false;
     cpuTrace = false;
     npuTrace = false;
@@ -83,6 +96,8 @@ struct AscendProfilerConfig {
     aicoreMetrics.clear();
     outputPath.clear();
     frameworkDataPath.clear();
+    mstxDomainInclude.clear();
+    mstxDomainExclude.clear();
   }
 };
 
@@ -102,9 +117,13 @@ class AscendProfiler : public Profiler {
   void StepStop() override;
   void StepProfilingEnable(const bool enable_flag) override;
   void OpDataProducerEnd() override { return; }
-  void MstxMark(const std::string &message, void *stream = nullptr) override;
-  int MstxRangeStart(const std::string &message, void *stream = nullptr) override;
-  void MstxRangeEnd(int range_id) override;
+  void MstxMark(const std::string &message, void *stream = nullptr,
+                const std::string &domain_name = "default") override;
+  int MstxRangeStart(const std::string &message, void *stream = nullptr,
+                     const std::string &domain_name = "default") override;
+  void MstxRangeEnd(int range_id, const std::string &domain_name = "default") override;
+  void CreateDomain(const std::string &domain_name) override;
+  void DestroyDomain(const std::string &domain_name) override;
 
  protected:
   void SaveProfileData() override { return; }

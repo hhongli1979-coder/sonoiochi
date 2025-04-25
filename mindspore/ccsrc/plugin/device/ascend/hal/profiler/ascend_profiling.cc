@@ -95,6 +95,8 @@ void AscendProfiler::InitAscendProfilerConfig(const std::string &profiling_path,
   config_.l2Cache = options["l2_cache"];
   config_.hbmDdr = options["hbm_ddr"];
   config_.pcie = options["pcie"];
+  config_.sysIo = options["sys_io"];
+  config_.sysInterconnection = options["sys_interconnection"];
   config_.withStack = options["with_stack"];
   config_.parallelStrategy = options["parallel_strategy"];
   config_.profilerLevel = options["profiler_level"];
@@ -102,6 +104,8 @@ void AscendProfiler::InitAscendProfilerConfig(const std::string &profiling_path,
   config_.cpuTrace = options["cpu_trace"];
   config_.npuTrace = options["npu_trace"];
   config_.mstx = options["mstx"];
+  config_.mstxDomainInclude = options["mstx_domain_include"].get<std::vector<std::string>>();
+  config_.mstxDomainExclude = options["mstx_domain_exclude"].get<std::vector<std::string>>();
   config_.outputPath = profiling_path;
 
   is_parallel_strategy = config_.parallelStrategy;
@@ -128,12 +132,22 @@ void AscendProfiler::InitAclConfig() {
     }
   }
 
-  if (config_.pcie) {
-    const char *pcieFreq = "50";
-    aclError pcieRet = aclprofSetConfig(ACL_PROF_SYS_INTERCONNECTION_FREQ, pcieFreq, strlen(pcieFreq));
-    if (pcieRet != ACL_SUCCESS) {
+  if (config_.sysIo) {
+    const char *sysIoFreq = "100";
+    aclError sysIoRet = aclprofSetConfig(ACL_PROF_SYS_IO_FREQ, sysIoFreq, strlen(sysIoFreq));
+    if (sysIoRet != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Failed call aclprofSetConfig to ACL_PROF_SYS_IO_FREQ. error_code : "
+                        << static_cast<int>(sysIoRet);
+    }
+  }
+
+  if (config_.sysInterconnection || config_.pcie) {
+    const char *sysInterconnectionFreq = "50";
+    aclError sysInterconnectionRet =
+      aclprofSetConfig(ACL_PROF_SYS_INTERCONNECTION_FREQ, sysInterconnectionFreq, strlen(sysInterconnectionFreq));
+    if (sysInterconnectionRet != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Failed call aclprofSetConfig to ACL_PROF_SYS_INTERCONNECTION_FREQ. error_code : "
-                        << static_cast<int>(pcieRet);
+                        << static_cast<int>(sysInterconnectionRet);
     }
   }
 
@@ -248,6 +262,7 @@ void AscendProfiler::Start() {
     }
     if (config_.mstx) {
       MstxDispatcher::GetInstance().Enable();
+      MstxDispatcher::GetInstance().SetDomain(config_.mstxDomainInclude, config_.mstxDomainExclude);
     }
     MS_LOG(INFO) << "Start AscendProfiler npu trace";
   }
@@ -348,19 +363,32 @@ void AscendProfiler::StepStop() {
   aclStream_ = nullptr;
 }
 
-void AscendProfiler::MstxMark(const std::string &message, void *stream) {
+void AscendProfiler::MstxMark(const std::string &message, void *stream, const std::string &domain_name) {
   MS_LOG(INFO) << "Ascend mstx mark, message: " << message;
-  MstxDispatcher::GetInstance().Mark(message.c_str(), stream);
+  MstxDispatcher::GetInstance().Mark(message.c_str(), stream, domain_name);
 }
 
-int AscendProfiler::MstxRangeStart(const std::string &message, void *stream) {
+int AscendProfiler::MstxRangeStart(const std::string &message, void *stream, const std::string &domain_name) {
   MS_LOG(INFO) << "Ascend mstx range start, message: " << message;
-  return MstxDispatcher::GetInstance().RangeStart(message.c_str(), stream);
+  return MstxDispatcher::GetInstance().RangeStart(message.c_str(), stream, domain_name);
 }
 
-void AscendProfiler::MstxRangeEnd(int range_id) {
+void AscendProfiler::MstxRangeEnd(int range_id, const std::string &domain_name) {
   MS_LOG(INFO) << "Ascend mstx range end, range_id: " << range_id;
-  MstxDispatcher::GetInstance().RangeEnd(range_id);
+  MstxDispatcher::GetInstance().RangeEnd(range_id, domain_name);
+}
+
+void AscendProfiler::CreateDomain(const std::string &domain_name) {
+  MS_LOG(INFO) << "Create domain, domain_name: " << domain_name;
+  auto domain_handle = MstxDispatcher::GetInstance().DomainCreate(domain_name.c_str());
+  if (!domain_handle) {
+    MS_LOG(WARNING) << "Domain create failed, domain name: " << domain_name;
+  }
+}
+
+void AscendProfiler::DestroyDomain(const std::string &domain_name) {
+  MS_LOG(INFO) << "Destroy domain, domain_name: " << domain_name;
+  MstxDispatcher::GetInstance().DomainDestroy(domain_name);
 }
 
 }  // namespace ascend
