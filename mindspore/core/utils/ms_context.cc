@@ -791,6 +791,8 @@ bool MsContext::IsEnableInferBoost() {
     MS_LOG(INFO) << "MSContext enable ms infer boost from JitConfig";
     SetMsInternalEnableCustomKernelList();
     return enable_infer_boost_.value();
+  } else {
+    enable_infer_boost_ = false;
   }
 
   auto global_infer_boost = get_param<std::string>(MS_CTX_INFER_BOOST);
@@ -799,6 +801,8 @@ bool MsContext::IsEnableInferBoost() {
     MS_LOG(INFO) << "MSContext enable ms infer boost from Global Context JitConfig";
     SetMsInternalEnableCustomKernelList();
     return enable_infer_boost_.value();
+  } else {
+    enable_infer_boost_ = false;
   }
 
   if (common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "on") {
