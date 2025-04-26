@@ -1,0 +1,56 @@
+#operator MlaKernel
+mla_kernel:
+  args:
+    query:
+      dtype: tensor
+    q_rope:
+      dtype: tensor
+    kv_cache:
+      dtype: tensor
+    k_rope:
+      dtype: tensor
+    block_tables:
+      dtype: tensor
+    attn_mask:
+      dtype: tensor
+      default: None
+    deq_scale_qk:
+      dtype: tensor
+      default: None
+    deq_scale_pv:
+      dtype: tensor
+      default: None
+    q_seq_lens:
+      dtype: tensor
+      default: None
+    context_lens:
+      dtype: tensor
+      default: None
+    head_num:
+      dtype: int
+      prim_init: True
+    scale_value:
+      dtype: float
+      prim_init: True
+    kv_head_num:
+      dtype: int
+      prim_init: True
+    mask_mode:
+      dtype: int
+      default: "'MASK_NONE'"
+      prim_init: True
+      arg_handler: str_to_enum
+    is_ring:
+      dtype: int
+      default: 0
+      prim_init: True
+  returns:
+    attention_out:
+      dtype: tensor
+    lse:
+      dtype: tensor
+      default: None
+  function:
+    name: mla_kernel
+  class:
+    name: MlaKernel
