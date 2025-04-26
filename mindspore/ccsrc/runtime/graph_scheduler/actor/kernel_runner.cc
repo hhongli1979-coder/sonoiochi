@@ -212,7 +212,9 @@ KernelRunner::KernelRunner(const std::string &name, const CNodePtr &kernel, cons
                            const AID &memory_manager_aid, const AID *debug_aid, const AID *recorder_aid,
                            GraphExecutionStrategy strategy, const std::set<size_t> &modifiable_ref_input_indexes,
                            const std::set<size_t> &modifiable_ref_output_indexes, const KernelTransformType &type)
-    : kernel_(kernel),
+    : type_(type),
+      id(name, ActorMgr::GetActorMgrRef()->GetUrl()),
+      kernel_(kernel),
       is_dynamic_value_(false),
       is_dynamic_type_(false),
       has_dynamic_(false),
@@ -226,6 +228,8 @@ KernelRunner::KernelRunner(const std::string &name, const CNodePtr &kernel, cons
       modifiable_ref_output_indexes_(modifiable_ref_output_indexes),
       is_launch_skipped_(false),
       inputs_continuous_memory_(false) {
+  debug_aid_ = debug_aid;
+  recorder_aid_ = recorder_aid;
   (void)device_contexts_.emplace_back(device_context);
   is_dynamic_shape_ = common::AnfAlgo::IsDynamicShape(kernel_) || common::AnfAlgo::IsDynamicSequence(kernel_);
 
@@ -997,6 +1001,7 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
   }
+
   // 1. Allocate memory.
   if (!ActorDispatcher::enable_use_trace_memory()) {
     if (!memory_alloc_list_.empty()) {
@@ -1012,6 +1017,7 @@ void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const contex
     MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
   }
+
   // For performance, Only kernel need user data (such as PyExecute op) need call 'PreLaunchKernel', the
   // 'PreLaunchKernel' will be removed in the future.
   if (ActorDispatcher::has_kernel_need_user_data()) {
@@ -1557,18 +1563,16 @@ void KernelRunner::FetchInputByTensorStore(std::vector<KernelTensor *> *const in
                                            std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
                                            std::vector<KernelTensorPtr> *const memory_free_tensors,
                                            OpContext<KernelTensor> *const context) const {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-  auto device_type = device::GetDeviceTypeByName(context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   for (auto &device_tensor_store_key : device_tensor_store_keys_) {
-    const auto &kernel_tensor =
-      DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(), device_type);
+    const auto &kernel_tensor = DeviceTensorStore::GetInstance().Fetch(device_tensor_store_key.second.get(),
+                                                                       device_contexts_[0]->GetDeviceType());
     if (kernel_tensor == nullptr || kernel_tensor->device_address() == nullptr) {
-      std::string error_info = GetAID().Name() +
-                               " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
-                               ", device type:" + std::to_string(static_cast<int>(device_type));
+      std::string error_info =
+        GetAID().Name() + " get device tensor store failed: " + device_tensor_store_key.second->DebugString() +
+        ", device type:" + std::to_string(static_cast<int>(device_contexts_[0]->GetDeviceType()));
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
+
     // Collect the input kernel tensor.
     if (input_launch_tensors && input_kernel_tensors && input_kernel_tensors_for_infer &&
         ((*input_kernel_tensors)[device_tensor_store_key.first] != kernel_tensor)) {
