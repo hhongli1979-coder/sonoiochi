@@ -69,16 +69,13 @@ void HalResManager::LoadResManager(const DeviceType &device_name) {
   if (loaded_res_manager_handles_.count(device_name) != 0) {
     return;
   }
-  if (device_name != DeviceType::kAscend && device_name != DeviceType::kGPU) {
-    MS_LOG(EXCEPTION) << "Only the Ascend and GPU res manager support dynamic load.";
-  }
 
   auto device_lib_name = GetHalResManagerLibName(device_name);
   MS_LOG(INFO) << "HalResManager dlopen ascend lib name: " << device_lib_name;
   void *handle;
   std::string err_msg = "";
 #ifndef _WIN32
-  std::string cur_lib_name = GetCurrentDir() + "/plugin/" + device_lib_name;
+  std::string cur_lib_name = GetCurrentDir() + "/" + device_lib_name;
   MS_LOG(INFO) << "HalResManager dlopen current device lib name: " << cur_lib_name;
   handle = dlopen(cur_lib_name.c_str(), RTLD_LAZY);
   err_msg = GetDlErrorMsg();
