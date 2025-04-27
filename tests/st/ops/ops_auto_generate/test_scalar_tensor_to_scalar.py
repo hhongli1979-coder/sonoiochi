@@ -18,6 +18,29 @@ import pytest
 import mindspore as ms
 
 
+class Argsort(ms.nn.Cell):
+    def construct(self, x, dim):
+        return ms.ops.auto_generate.argsort_ext(x, dim)
+
+
+class TensorArgsort(ms.nn.Cell):
+    def construct(self, x, dim):
+        return x.argsort(dim)
+
+
+class DropoutExt(ms.nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.op = ms.ops.auto_generate.DropoutExt()
+
+    def construct(self, x, p):
+        return self.op(x, p)
+
+
+class TensorAdd(ms.nn.Cell):
+    def construct(self, x, y, alpha):
+        return x.add(y, alpha=alpha)
+
 class Add(ms.nn.Cell):
     def construct(self, x, y, alpha):
         return ms.ops.auto_generate.add_ext(x, y, alpha)
@@ -43,14 +66,70 @@ class Norm(ms.nn.Cell):
         return ms.mint.norm(x, p)
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_scalar_tensor_to_int(mode):
+    """
+    Feature: default cast of scalar tensor to int
+    Description: int input support 0-dim scalar tensor input by default
+    Expectation: success
+    """
+    ms.set_context(mode=mode, jit_level="O0")
+
+    net = Argsort()
+    tensor_net = TensorArgsort()
+
+    x = ms.Tensor([1, 2, 3])
+    expected_output = np.array([0, 1, 2])
+    for dtype in [ms.int8, ms.int16, ms.int32, ms.int64, ms.uint8]:
+        dim = ms.Tensor(0, dtype=dtype)
+        output = net(x, dim)
+        assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
+        output = tensor_net(x, dim)
+        assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
+
+    # non-0-dim tensor is not supported by default
+    dim = ms.Tensor([0])
+    with pytest.raises(ValueError):
+        net(x, dim)
+    with pytest.raises(ValueError):
+        tensor_net(x, dim)
+
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_scalar_tensor_to_scalar(mode):
+def test_scalar_tensor_to_float(mode):
+    """
+    Feature: default cast of scalar tensor to float
+    Description: float input support 0-dim scalar tensor input by default
+    Expectation: success
+    """
+    ms.set_context(mode=mode, jit_level="O0")
+
+    net = DropoutExt()
+
+    x = ms.Tensor([1., 1., 1.], dtype=ms.float32)
+    expected_output = ms.Tensor([1., 1., 1.], dtype=ms.float32)
+    for dtype in [ms.float16, ms.float32, ms.float64, ms.bfloat16]:
+        p = ms.Tensor(0.5, dtype=dtype)
+        output = net(x, p)
+        assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
+
+    # non-0-dim tensor is not supported by default
+    p = ms.Tensor([0.5], dtype=ms.float32)
+    with pytest.raises(ValueError):
+        net(x, p)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
+          card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_scalar_tensor_to_number(mode):
     """
     Feature: default cast of scalar tensor
-    Description: scalar input support 0-dim scalar tensor input by default
+    Description: number input support 0-dim scalar tensor input by default
     Expectation: success
     """
     ms.set_context(mode=mode, jit_level="O0")

@@ -19,6 +19,7 @@
 import mindspore as ms
 from mindspore import ops
 from mindspore.common.tensor import Tensor
+from mindspore.common import dtype as mstype
 from mindspore.ops.operations._sequence_ops import TensorToScalar, TensorToTuple
 from mindspore._c_expression import OpDtype
 from mindspore._c_expression import typing
@@ -249,6 +250,16 @@ def is_list(type_id):
                        DT_LIST_STR_VAL, DT_LIST_ANY_VAL)
 
 
+def is_integral_mstype(type):
+    integral_mstype = (mstype.int8, mstype.int16, mstype.int32, mstype.int64,
+                       mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64)
+    return type in integral_mstype
+
+
+def is_floating_point_mstype(type):
+    fp_mstype = (mstype.float16, mstype.float32, mstype.float64, mstype)
+    return type in fp_mstype
+
 def is_number(type_id):
     """
     Check type id is number.
@@ -305,8 +316,6 @@ def get_support_dtype_list(src_type, dst_type):
 
 def tensor_to_number(data, dst_type, op_name):
     """Convert tensor to python number"""
-    if data.shape != ():
-        raise ValueError("Only support conversion to scalar from 0-dim tensor: {}".format(op_name))
     if dst_type == DT_INT_VAL:
         data = ops.cast(data, ms.int64)
     elif dst_type == DT_FLOAT_VAL:

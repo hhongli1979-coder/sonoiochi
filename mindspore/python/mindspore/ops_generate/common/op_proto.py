@@ -359,6 +359,8 @@ def get_op_args(op_name: str, op_data: dict) -> List[OpArg]:
                 arg_handler = 'scalar_tensor_to_int'
             elif arg_dtype == 'float':
                 arg_handler = 'scalar_tensor_to_float'
+            elif arg_dtype == 'number':
+                arg_handler = 'scalar_tensor_to_scalar'
 
         op_arg = OpArg(arg_name, arg_dtype, type_cast, is_type_id, as_init_arg, default,
                        is_prim_init=prim_init, arg_handler=arg_handler)
