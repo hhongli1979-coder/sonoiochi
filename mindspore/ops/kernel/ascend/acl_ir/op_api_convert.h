@@ -69,8 +69,11 @@ using _aclSetDynamicTensorAddr = int (*)(aclOpExecutor *executor, const size_t i
                                          aclTensorList *tensors, void *addr);
 
 extern void LoadOpApiLib();
+extern void LoadAscendMLLib();
 
 // Get op api func.
+inline std::string GetLibAscendMLName() { return "/lib64/libascend_ml.so"; }
+
 inline std::string GetOpApiLibName() { return "/lib64/libopapi.so"; }
 
 inline std::string GetCustOpApiLibName() { return "/op_api/lib/libcust_opapi.so"; }
