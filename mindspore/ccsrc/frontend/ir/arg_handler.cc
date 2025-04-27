@@ -182,5 +182,41 @@ std::vector<int> NormalizeIntSequence(const std::string &op_name, const std::str
   return int_list;
 }
 
+int ScalarTensorToInt(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+  if (py::isinstance<py::int_>(arg)) {
+    return arg.cast<int>();
+  }
+  if (py::isinstance<tensor::BaseTensor>(arg)) {
+    auto convert_type = parse::CombineTypesForTypeCast(ops::DT_TENSOR, ops::DT_INT);
+    auto convert_func = parse::GetConverterByType(convert_type);
+    ValuePtr value = convert_func(arg);
+    if (!value) {
+      MS_LOG(EXCEPTION) << "For '" << op_name << "', '" << arg_name << "' is not an integral type: '"
+                        << py::str(arg).cast<std::string>() << "'.";
+    }
+    return GetValue<int64_t>(value);
+  }
+  MS_LOG(EXCEPTION) << "For '" << op_name << "', '" << arg_name << "' is not an integral type: '"
+                    << py::str(arg).cast<std::string>() << "'.";
+}
+
+double ScalarTensorToFloat(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+  if (py::isinstance<py::float_>(arg)) {
+    return arg.cast<double>();
+  }
+  if (py::isinstance<tensor::BaseTensor>(arg)) {
+    auto convert_type = parse::CombineTypesForTypeCast(ops::DT_TENSOR, ops::DT_FLOAT);
+    auto convert_func = parse::GetConverterByType(convert_type);
+    ValuePtr value = convert_func(arg);
+    if (!value) {
+      MS_LOG(EXCEPTION) << "For '" << op_name << "', '" << arg_name << "' is not an float type: '"
+                        << py::str(arg).cast<std::string>() << "'.";
+    }
+    return GetValue<double>(value);
+  }
+  MS_LOG(EXCEPTION) << "For '" << op_name << "', '" << arg_name << "' is not an integral type: '"
+                    << py::str(arg).cast<std::string>() << "'.";
+}
+
 }  // namespace pynative
 }  // namespace mindspore

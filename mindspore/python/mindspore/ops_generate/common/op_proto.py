@@ -348,13 +348,18 @@ def get_op_args(op_name: str, op_data: dict) -> List[OpArg]:
         arg_handler = args_dict[arg_name].get(arg_handler_key, '')
         if arg_handler_key in args_dict[arg_name] and args_dict[arg_name][arg_handler_key] == 'dtype_to_type_id':
             is_type_id = True
-        # support normalization of int sequence by default
-        # prim_init inputs should only take scalar inputs
+
+        # add default support of tensor to scalar
         if arg_dtype in ("tuple[int]", "list[int]") and not arg_handler and not prim_init:
             arg_handler = 'normalize_int_sequence'
-        # support cast from 0-dim tensor to scalar by default
-        if arg_dtype in ['int', 'float', 'number'] and not arg_handler and not prim_init:
-            arg_handler = 'scalar_tensor_to_scalar'
+        elif 'tensor' not in type_cast and not arg_handler and not prim_init:
+            # when type_cast: tensor is specified, single-element tensor cast to scalar is supported
+            # by default, only 0-dim tensor is supported to cast to scalar
+            if arg_dtype == 'int':
+                arg_handler = 'scalar_tensor_to_int'
+            elif arg_dtype == 'float':
+                arg_handler = 'scalar_tensor_to_float'
+
         op_arg = OpArg(arg_name, arg_dtype, type_cast, is_type_id, as_init_arg, default,
                        is_prim_init=prim_init, arg_handler=arg_handler)
         op_args.append(op_arg)

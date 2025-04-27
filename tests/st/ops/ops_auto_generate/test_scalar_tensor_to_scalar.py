@@ -18,13 +18,30 @@ import pytest
 import mindspore as ms
 
 
-class Net(ms.nn.Cell):
+class Add(ms.nn.Cell):
     def construct(self, x, y, alpha):
         return ms.ops.auto_generate.add_ext(x, y, alpha)
 
-class TensorNet(ms.nn.Cell):
+
+class TensorAdd(ms.nn.Cell):
     def construct(self, x, y, alpha):
         return x.add(y, alpha=alpha)
+
+
+class Bincount(ms.nn.Cell):
+    def construct(self, x, minlength):
+        return ms.mint.bincount(x, minlength=minlength)
+
+
+class TensorBincount(ms.nn.Cell):
+    def construct(self, x, minlength):
+        return x.bincount(minlength=minlength)
+
+
+class Norm(ms.nn.Cell):
+    def construct(self, x, p):
+        return ms.mint.norm(x, p)
+
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
@@ -33,17 +50,18 @@ class TensorNet(ms.nn.Cell):
 def test_scalar_tensor_to_scalar(mode):
     """
     Feature: default cast of scalar tensor
-    Description: scalar input support scalar tensor input by default
+    Description: scalar input support 0-dim scalar tensor input by default
     Expectation: success
     """
     ms.set_context(mode=mode, jit_level="O0")
+
+    net = Add()
+    tensor_net = TensorAdd()
 
     # test int scalar
     x = ms.Tensor(2)
     y = ms.Tensor(3)
     expected_output = 17
-    net = Net()
-    tensor_net = TensorNet()
     for dtype in [ms.int8, ms.int16, ms.int32, ms.int64, ms.uint8]:
         alpha = ms.Tensor(5, dtype=dtype)
         output = net(x, y, alpha)
@@ -55,8 +73,6 @@ def test_scalar_tensor_to_scalar(mode):
     x = ms.Tensor(2.0)
     y = ms.Tensor(3.0)
     expected_output = 17.0
-    net = Net()
-    tensor_net = TensorNet()
     for dtype in [ms.float16, ms.float32, ms.float64]:
         alpha = ms.Tensor(5, dtype=dtype)
         output = net(x, y, alpha)
@@ -64,38 +80,55 @@ def test_scalar_tensor_to_scalar(mode):
         output = tensor_net(x, y, alpha)
         assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
 
+    # non-0-dim tensor is not supported by default
+    alpha = ms.Tensor([5], dtype=dtype)
+    with pytest.raises(ValueError):
+        net(x, y, alpha)
+    with pytest.raises(ValueError):
+        tensor_net(x, y, alpha)
+
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_non_zero_dim_tensor_to_scalar(mode):
     """
-    Feature: default cast of scalar tensor
-    Description: non-zero dim tensor to scalar is not supported
-    Expectation: raise ValueError
+    Feature: tensor type_cast to scalar
+    Description: scalar input with type_cast tensor support single-element tensor
+    Expectation: success
     """
     ms.set_context(mode=mode, jit_level="O0")
 
+    net = Bincount()
+    tensor_net = TensorBincount()
+
     # test int scalar
-    x = ms.Tensor(2)
-    y = ms.Tensor(3)
-    net = Net()
-    tensor_net = TensorNet()
-    for dtype in [ms.int8, ms.int16, ms.int32, ms.int64, ms.uint8]:
-        alpha = ms.Tensor([5], dtype=dtype)
-        with pytest.raises(ValueError):
-            net(x, y, alpha)
-        with pytest.raises(ValueError):
-            tensor_net(x, y, alpha)
+    x = ms.Tensor([1, 2, 3])
+    expected_output = np.array([0., 1., 1., 1., 0.])
+    for minlength in (5, ms.Tensor(5), ms.Tensor([5])):
+        output = net(x, minlength)
+        assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
+        output = tensor_net(x, minlength)
+        assert np.allclose(output.asnumpy(), expected_output, rtol=0, atol=0)
+
+    # element number > 1 not supported
+    minlength = ms.Tensor([5, 5])
+    with pytest.raises((ValueError, TypeError)):
+        output = net(x, minlength)
+    with pytest.raises((ValueError, TypeError)):
+        output = tensor_net(x, minlength)
+
 
     # test float scalar
-    x = ms.Tensor(2.0)
-    y = ms.Tensor(3.0)
-    net = Net()
-    tensor_net = TensorNet()
-    for dtype in [ms.float16, ms.float32, ms.float64]:
-        alpha = ms.Tensor([5], dtype=dtype)
-        with pytest.raises(ValueError):
-            net(x, y, alpha)
-        with pytest.raises(ValueError):
-            tensor_net(x, y, alpha)
+    data_range = ms.ops.arange(-13, 13, dtype=ms.float32)
+    x = data_range[data_range != 0]
+    expected_output = 38.327538
+    net = Norm()
+    for p in [2.0, ms.Tensor(2.0), ms.Tensor([2.0])]:
+        output = net(x, p)
+        np.allclose(output, expected_output, rtol=1e-4, atol=1e-4)
+
+    # element number > 1 not supported
+    with pytest.raises((ValueError, TypeError)):
+        p = ms.Tensor([2.0, 1.0])
+        net(x, p)

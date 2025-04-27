@@ -57,6 +57,12 @@ FRONTEND_EXPORT std::vector<int> ToRates(const std::string &op_name, const std::
 FRONTEND_EXPORT std::vector<int> NormalizeIntSequence(const std::string &op_name, const std::string &arg_name,
                                                       const py::object &arg_val);
 
+FRONTEND_EXPORT int ScalarTensorToInt(const std::string &op_name, const std::string &arg_name,
+                                                      const py::object &arg_val);
+
+FRONTEND_EXPORT double ScalarTensorToFloat(const std::string &op_name, const std::string &arg_name,
+                                                      const py::object &arg_val);
+
 }  // namespace pynative
 }  // namespace mindspore
 

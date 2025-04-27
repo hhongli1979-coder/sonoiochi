@@ -132,10 +132,19 @@ def generator_handler(op_name, arg_name, inputs):
 _tensor_to_scalar = TensorToScalar()
 
 
-def scalar_tensor_to_scalar(op_name, arg_name, x):
+def scalar_tensor_to_int(op_name, arg_name, x):
     if not isinstance(x, Tensor):
         return x
-    if x.shape.size() != 0:
+    if len(x.shape) != 0:
+        raise ValueError(arg_invalid_info(op_name, arg_name, x),
+                         "Only support 0-dim tenor to scalar.")
+    return _tensor_to_scalar(x)
+
+
+def scalar_tensor_to_float(op_name, arg_name, x):
+    if not isinstance(x, Tensor):
+        return x
+    if len(x.shape) != 0:
         raise ValueError(arg_invalid_info(op_name, arg_name, x),
                          "Only support 0-dim tenor to scalar.")
     return _tensor_to_scalar(x)
