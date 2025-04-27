@@ -1236,7 +1236,7 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   }
 
   // use GE, delete when delete disable_ge_kernel
-  if (kernel_graph->is_graph_run_mode()) {
+  if (kernel_graph->is_graph_run_mode() && !UseNewBackend()) {
     if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
       return;
     }
@@ -1376,7 +1376,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
       }
     }
     if (!acl_option_initialized_ && dynamic_cast<kernel::AclKernelMod *>(kernel_mod) != nullptr) {
-      dynamic_cast<GeDeviceContext *>(device_context_)->GeInitialize();
+      dynamic_cast<GeDeviceContext *>(device_context_)->InitializeForAclop();
       // not check graph executor, may use in ascend device context
       SetAclOpPrecisionMode();
       res_manager_->SetAclDeterministic();

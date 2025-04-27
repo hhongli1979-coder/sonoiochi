@@ -213,17 +213,17 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   }
 }
 
-void GeDeviceContext::GeInitialize() const {
-  if (ge_initialized_) {
+void GeDeviceContext::InitializeForAclop() const {
+  if (initialized_aclop_) {
     return;
   }
   if (!UseSimulationApi()) {
-    dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->InitializeGe();
+    dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->InitializeForGe();
   }
   // should be called after ge initialize.
   SetAclOpDebugOption();
   TensorDumpStepManager::GetInstance().SetAclDumpCallbackReg(reinterpret_cast<void *>(acldumpRegCallback));
-  ge_initialized_ = true;
+  initialized_aclop_ = true;
 }
 
 void GeDeviceContext::Initialize() {
@@ -259,12 +259,12 @@ void GeDeviceContext::Initialize() {
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
-  if (!UseSimulationApi()) {
+  if (!UseSimulationApi() && !UseNewBackend()) {
     graph_executor_->Initialize();
   }
 
   if (ms_context->GetJitLevel() == "O2" || ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    GeInitialize();
+    InitializeForAclop();
   }
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
@@ -312,6 +312,7 @@ void GeDeviceContext::Destroy() {
     return;
   }
   dynamic_cast<backend::ge_backend::GeGraphExecutor *>(graph_executor_.get())->Finalize();
+
   if (device_res_manager_ == nullptr) {
     return;
   }
