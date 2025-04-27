@@ -116,7 +116,7 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
 }
 
 inline MemBuf *MemBufAllocator::SearchAvaliableMemBuf(size_t size) {
-  if (!enable_eager_free_ || has_do_eager_free_) {
+  if (!enable_eager_free_) {
     return nullptr;
   }
   // Search from back to front, because the free mem buf is sorted by size.
@@ -124,9 +124,15 @@ inline MemBuf *MemBufAllocator::SearchAvaliableMemBuf(size_t size) {
   for (auto backward_it = free_mem_bufs_.rbegin(); backward_it != free_mem_bufs_.rend(); backward_it++) {
     auto mem_buf = *backward_it;
     auto next_buf = mem_buf->next_;
+    MS_LOG(INFO) << "enter SearchAvaliableMemBuf";
     if (next_buf != nullptr && next_buf->status_ == MemBufStatus::kMemBufEagerFree &&
         mem_buf->size_ + next_buf->size_ >= size) {
       // Located candidates, try map and split.
+      auto cur_buf = mem_buf;
+      while (cur_buf && (cur_buf->status_ == MemBufStatus::kMemBufEagerFree || cur_buf->status_ == MemBufStatus::kMemBufIdle)) {
+        MS_LOG(INFO) << "status " << cur_buf->status_ << " size " << cur_buf->size_;
+        cur_buf = cur_buf->next_;
+      }
       auto need_map_size = size - mem_buf->size_;
       auto mapped_size = mem_mapper_(need_map_size, next_buf->addr_);
       if (mapped_size != need_map_size) {
