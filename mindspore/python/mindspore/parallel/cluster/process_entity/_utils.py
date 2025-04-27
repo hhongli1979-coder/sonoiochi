@@ -14,6 +14,7 @@
 # ============================================================================
 """Utils for ms_run"""
 import os
+import re
 import json
 import socket
 import ipaddress
@@ -134,3 +135,62 @@ def _send_scale_num(url, scale_num):
 
     """
     return ""
+
+
+def _parse_cpu_range(range_str):
+    """解析CPU范围字符串，如 '0-23' 或 '1,3,5-7'"""
+    cpus = []
+    for part in range_str.split(','):
+        part = part.strip()
+        if '-' in part:
+            start, end = map(int, part.split('-'))
+            cpus.extend(range(start, end + 1))
+        elif part:
+            cpus.append(int(part))
+    return cpus
+
+
+def _parse_mapping(mapping_str):
+    """解析映射字符串，如 'device0:[0-23],device1:[24-47]'"""
+    mapping = {}
+    # 使用正则表达式匹配 key:[values] 模式
+    pattern = r'([^:]+):\[([^\]]+)\]'
+    for match in re.finditer(pattern, mapping_str):
+        key = match.group(1).strip()
+        values = match.group(2).strip()
+        mapping[key] = _parse_cpu_range(values)
+    return mapping
+
+
+def _parse_cpu_affinity(env_var):
+    """解析SET_CPU_AFFINITY环境变量"""
+    parts = [p.strip() for p in env_var.split(',', 2)]
+    mode = int(parts[0])
+    
+    device_map = {}
+    module_map = {}
+    
+    # 解析设备映射（第二个部分）
+    if len(parts) > 1 and parts[1].startswith('{') and parts[1].endswith('}'):
+        device_str = parts[1][1:-1]
+        device_map = _parse_mapping(device_str)
+    
+    # 解析模块映射（第三个部分）
+    if len(parts) > 2 and parts[2].startswith('{') and parts[2].endswith('}'):
+        module_str = parts[2][1:-1]
+        module_map = _parse_mapping(module_str)
+    
+    return mode, device_map, module_map
+
+
+def _print_config(mode, device_map, module_map):
+    """打印解析结果"""
+    print(f"Mode: {mode}")
+    
+    print("\nDevice to CPU mapping:")
+    for device, cpus in device_map.items():
+        print(f"  {device}: {cpus}")
+    
+    print("\nModule to CPU index mapping:")
+    for module, cpus in module_map.items():
+        print(f"  {module}: {cpus}")

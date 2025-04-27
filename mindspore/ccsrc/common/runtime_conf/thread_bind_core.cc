@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <sstream>
 #include <nlohmann/json.hpp>
+#include <cctype>
 
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
@@ -69,6 +70,92 @@ uint32_t get_device_id() {
   }
   MS_LOG(INFO) << "The physical device id for this process to bind thread core is " << physical_device_id;
   return physical_device_id;
+}
+
+std::vector<int> parse_cpu_range(const std::string &range_str) {
+  std::vector<int> cpus;
+  std::istringstream iss(range_str);
+  std::string token;
+  while (std::getline(iss, token, ',')) {
+    // Trim whitespace
+    token.erase(token.begin(), std::find_if(token.begin(), token.end(), [](int ch) { return !std::isspace(ch); }));
+    token.erase(std::find_if(token.rbegin(), token.rend(), [](int ch) { return !std::isspace(ch); }).base(),
+                token.end());
+    if (token.empty()) continue;
+    size_t dash_pos = token.find('-');
+    if (dash_pos != std::string::npos) {
+      int start = std::stoi(token.substr(0, dash_pos));
+      int end = std::stoi(token.substr(dash_pos + 1));
+      for (int i = start; i <= end; ++i) {
+        cpus.push_back(i);
+      }
+    } else {
+      cpus.push_back(std::stoi(token));
+    }
+  }
+  return cpus;
+}
+
+std::map<std::string, std::vector<int>> parse_mapping(const std::string &mapping_str) {
+  std::map<std::string, std::vector<int>> mapping;
+  size_t pos = 0;
+  while (pos < mapping_str.size()) {
+    // Find key
+    size_t colon_pos = mapping_str.find(':', pos);
+    if (colon_pos == std::string::npos) break;
+    std::string key = mapping_str.substr(pos, colon_pos - pos);
+    // Trim key
+    key.erase(key.begin(), std::find_if(key.begin(), key.end(), [](int ch) { return !std::isspace(ch); }));
+    key.erase(std::find_if(key.rbegin(), key.rend(), [](int ch) { return !std::isspace(ch); }).base(), key.end());
+    // Find value
+    size_t bracket_open = mapping_str.find('[', colon_pos);
+    if (bracket_open == std::string::npos) break;
+    size_t bracket_close = mapping_str.find(']', bracket_open);
+    if (bracket_close == std::string::npos) break;
+    std::string value = mapping_str.substr(bracket_open + 1, bracket_close - bracket_open - 1);
+    mapping[key] = parse_cpu_range(value);
+    pos = bracket_close + 1;
+    // Skip comma if present
+    if (pos < mapping_str.size() && mapping_str[pos] == ',') {
+      pos++;
+      // Skip whitespace after comma
+      while (pos < mapping_str.size() && std::isspace(mapping_str[pos])) pos++;
+    }
+  }
+  return mapping;
+}
+
+CpuAffinityConfig parse_cpu_affinity(const std::string &env_var) {
+  CpuAffinityConfig config;
+  size_t pos = 0;
+  // Parse mode
+  size_t comma_pos = env_var.find(',');
+  if (comma_pos == std::string::npos) {
+    config.mode = std::stoi(env_var);
+    return config;
+  }
+  config.mode = std::stoi(env_var.substr(0, comma_pos));
+  pos = comma_pos + 1;
+  // Parse device mapping
+  size_t brace_open = env_var.find('{', pos);
+  if (brace_open != std::string::npos) {
+    size_t brace_close = env_var.find('}', brace_open);
+    if (brace_close != std::string::npos) {
+      std::string device_str = env_var.substr(brace_open + 1, brace_close - brace_open - 1);
+      config.device_to_cpu = parse_mapping(device_str);
+      pos = brace_close + 1;
+    }
+  }
+  // Parse module mapping
+  brace_open = env_var.find('{', pos);
+  if (brace_open != std::string::npos) {
+    size_t brace_close = env_var.find('}', brace_open);
+    if (brace_close != std::string::npos) {
+      std::string module_str = env_var.substr(brace_open + 1, brace_close - brace_open - 1);
+      config.module_to_cpu_idx = parse_mapping(module_str);
+    }
+  }
+  return config;
 }
 
 void ThreadBindCore::enable_thread_bind_core(const std::vector<int> &available_cpu_list) {
@@ -245,5 +332,47 @@ void ThreadBindCore::bind_thread_core(const std::vector<int> &cpu_list, int64_t 
 }
 
 bool ThreadBindCore::unbind_thread_core(const std::string &thread_name) { return true; }
+
+void print_config(const CpuAffinityConfig &config) {
+  std::cout << "Mode: " << config.mode << std::endl;
+
+  std::cout << "\nDevice to CPU mapping:" << std::endl;
+  for (const auto &pair : config.device_to_cpu) {
+    std::cout << "  " << pair.first << ": [";
+    for (size_t i = 0; i < pair.second.size(); ++i) {
+      if (i != 0) std::cout << ", ";
+      std::cout << pair.second[i];
+    }
+    std::cout << "]" << std::endl;
+  }
+
+  std::cout << "\nModule to CPU index mapping:" << std::endl;
+  for (const auto &pair : config.module_to_cpu_idx) {
+    std::cout << "  " << pair.first << ": [";
+    for (size_t i = 0; i < pair.second.size(); ++i) {
+      if (i != 0) std::cout << ", ";
+      std::cout << pair.second[i];
+    }
+    std::cout << "]" << std::endl;
+  }
+}
+
+int main() {
+  const char *env_var = std::getenv("SET_CPU_AFFINITY");
+  if (!env_var) {
+    std::cerr << "Environment variable SET_CPU_AFFINITY not set" << std::endl;
+    return 1;
+  }
+
+  try {
+    CpuAffinityConfig config = parse_cpu_affinity(env_var);
+    print_config(config);
+  } catch (const std::exception &e) {
+    std::cerr << "Error parsing SET_CPU_AFFINITY: " << e.what() << std::endl;
+    return 1;
+  }
+
+  return 0;
+}
 }  // namespace runtime
 }  // namespace mindspore
