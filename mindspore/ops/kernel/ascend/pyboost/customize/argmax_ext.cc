@@ -21,7 +21,7 @@
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
-
+// test
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
