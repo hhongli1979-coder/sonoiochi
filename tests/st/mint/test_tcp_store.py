@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import pytest
 from mindspore import context
 from mindspore.mint.distributed.distributed import (
     init_process_group,
@@ -37,6 +38,27 @@ def test_TCPStore():
     """
     TCPStore()
     TCPStore("11")
+
+
+def test_TCPStore_TypeError():
+    """
+    Feature: test distributed op
+    Description: test tcp store in python native
+    Expectation: success
+    """
+    store = TCPStore("")
+    with pytest.raises(TypeError):
+        store.set("key1", 1)
+    with pytest.raises(TypeError):
+        store.set(2, "{'a':1}")
+    with pytest.raises(TypeError):
+        store.set("key3", [1, 2, 3])
+    with pytest.raises(TypeError):
+        store.set("key5")
+    with pytest.raises(TypeError):
+        store.delete_key(4)
+    with pytest.raises(TypeError):
+        store.get(2)
 
 
 def test_set():
