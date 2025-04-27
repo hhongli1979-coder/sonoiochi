@@ -50,7 +50,7 @@ if(ENABLE_D)
     )
     install(
         TARGETS mindspore_ascend_res_manager LIBRARY
-        DESTINATION ${INSTALL_PLUGIN_DIR}/ascend
+        DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
         NAMELINK_SKIP
     )
@@ -130,7 +130,7 @@ if(ENABLE_GPU)
     )
     install(
         TARGETS mindspore_gpu_res_manager LIBRARY
-        DESTINATION ${INSTALL_PLUGIN_DIR}
+        DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
         NAMELINK_SKIP
     )
