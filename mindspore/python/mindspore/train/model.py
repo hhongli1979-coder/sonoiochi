@@ -1147,8 +1147,8 @@ class Model:
                 self.epoch_iter = 0
                 cb_params.cur_step_num = 0
 
-        # dataset_helper.stop_send()
-        # dataset_helper.release()
+        dataset_helper.stop_send()
+        dataset_helper.release()
 
         list_callback.on_train_end(run_context)
 
