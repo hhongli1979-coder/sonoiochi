@@ -50,8 +50,6 @@ tensor::BaseTensorPtr InplaceExponentialAscendCustomize(const std::shared_ptr<Op
   MS_LOG(DEBUG) << "InplaceExponentialAscendCustomize Call start";
   kernel::pyboost::RequireGradGuard no_grad(false);
   auto out = inplace_uniform(input, std::make_shared<FP64Imm>(0.0), std::make_shared<FP64Imm>(1.0), seed, offset);
-  out = inplace_sub_scalar(out, std::make_shared<FP64Imm>(1.0), std::make_shared<FP64Imm>(1.0));
-  out = inplace_muls(out, std::make_shared<FP64Imm>(-1.0));
   out = inplace_log(out);
   double lambda_val = GetScalarValue(lambda);
   if (lambda_val <= 0) {
