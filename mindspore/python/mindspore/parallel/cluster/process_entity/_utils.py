@@ -18,6 +18,9 @@ import json
 import socket
 import ipaddress
 import mindspore.log as logger
+from mindspore import context
+from mindspore.runtime.thread_bind_core import _get_physical_device_id, _get_cpu_available, \
+    _customize_generate_policy, _auto_generate_policy, _equal_distribution_strategy
 
 CURRENT_IP = None
 
@@ -57,7 +60,7 @@ def _generate_cmd_args_list_with_core(cmd, cmd_args, cpu_start, cpu_end):
         final_cmd = taskset_args + ['python'] + [cmd] + cmd_args
     else:
         final_cmd = taskset_args + [cmd] + cmd_args
-    logger.info(f"Launch process with command: {' '.join(final_cmd)}")
+    logger.warning(f"Launch process with command: {' '.join(final_cmd)}")
     return final_cmd
 
 
@@ -134,3 +137,51 @@ def _send_scale_num(url, scale_num):
 
     """
     return ""
+
+
+def _parse_global_device_to_cpu_map(local_rank_id, available_cpus, device_to_cpu_map):
+    """
+    Parse the global device_to_cpu_map and return a cpu list for assigned local_rank_id.
+
+    """
+    physical_device_id = _get_physical_device_id(local_rank_id)
+    input_device_id = int(list(device_to_cpu_map.keys())[local_rank_id].replace("device", ""))
+    if physical_device_id != input_device_id:
+        return []
+    cpu_range_list = list(device_to_cpu_map.values())[local_rank_id]
+    cpu_list_for_device = _customize_generate_policy(cpu_range_list, available_cpus)
+    return cpu_list_for_device, physical_device_id
+
+
+def _generate_bind_core_policy(local_rank_id, local_worker_num, arg_bind_core):
+    """
+    Get core range assigned for the process.
+
+    """
+    cpu_start, cpu_end = None, None
+    cpu_list_for_device = []
+    try:
+        available_cpus = _get_cpu_available()
+    except RuntimeError as e:
+        logger.warning(f"Failed to acquire available cpu info, error: {e} Will not launch process with taskset.")
+        return None, None, []
+    if isinstance(arg_bind_core, dict):
+        cpu_list_for_device, physical_device_id = _parse_global_device_to_cpu_map(local_rank_id,
+                                                                                  available_cpus, arg_bind_core)
+        if not cpu_list_for_device:
+            logger.warning(f"Failed to find physical_device_id[{physical_device_id}] for "
+                           f"process[{local_rank_id}]. Will not launch process with taskset.")
+            return None, None
+        cpu_start = cpu_list_for_device[0]
+        cpu_end = cpu_list_for_device[-1]
+    elif arg_bind_core is True:
+        if context.get_context("device_target") == "Ascend":
+            cpu_list_for_device = _auto_generate_policy(local_rank_id, local_worker_num, available_cpus)
+            if not cpu_list_for_device:
+                return None, None
+        else:
+            cpu_list_for_device = _equal_distribution_strategy(local_rank_id, local_worker_num, available_cpus)
+        cpu_end = cpu_list_for_device[-13]
+        cpu_start = cpu_end - 7
+        os.environ["MSRUN_CPU_LIST"] = str(cpu_list_for_device)
+    return cpu_start, cpu_end

@@ -29,7 +29,7 @@ class Net(nn.Cell):
 
 
 context.set_context(mode=context.PYNATIVE_MODE)
-affinity_cpu_list = {"device0": ["0-10"]}
-ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
+cpu_range_list = ["0-20", "21-30"]
+ms.runtime.set_cpu_affinity(True, cpu_range_list)
 net = Net()
 net(Tensor(2.0))
