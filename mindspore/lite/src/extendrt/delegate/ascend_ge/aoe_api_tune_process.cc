@@ -15,7 +15,6 @@
  */
 
 #include "extendrt/delegate/ascend_ge/aoe_api_tune_process.h"
-#include <cstdio>
 #include <iostream>
 #include <tuple>
 #include <vector>
@@ -23,7 +22,6 @@
 #include <map>
 #include "mindspore/lite/src/common/common.h"
 #include "mindspore/lite/src/extendrt/cxx_api/dlutils.h"
-#include "mindspore/ccsrc/utils/dlopen_macro.h"
 #include "cxx_api/acl_utils.h"
 
 namespace mindspore {

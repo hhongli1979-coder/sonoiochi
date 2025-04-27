@@ -9,8 +9,6 @@ if(MSLITE_ENABLE_CONVERTER AND MSLITE_ENABLE_GRAPH_KERNEL)
     add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
 endif()
 
-#link_directories(${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
-
 file(GLOB GE_EXECUTOR_SRC
     ${CCSRC_DIR}/utils/ms_device_shape_transfer.cc
     ${CCSRC_DIR}/utils/config_manager.cc
