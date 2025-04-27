@@ -18,6 +18,8 @@ import subprocess
 from dataclasses import dataclass
 from typing import Union
 import re
+import os
+import ast
 from mindspore import log as logger
 from mindspore import context
 
@@ -32,12 +34,12 @@ def execute_command(cmd_list):
         raise RuntimeError(f"Failed to execute command, because {e}.")
 
 
-def _validate_affinity_cpu_list(affinity_cpu_list):
+def _validate_device_to_cpu_dict(device_to_cpu_dict):
     """
-    Validate the user-configured affinity_cpu_list.
+    Validate the user-configured device_to_cpu_dict.
 
     Args:
-        affinity_cpu_list (dict): Customized bind-core policy to be validated.
+        device_to_cpu_dict (dict): Customized bind-core policy to be validated.
 
     Returns:
         None.
@@ -45,18 +47,52 @@ def _validate_affinity_cpu_list(affinity_cpu_list):
     device_pattern = re.compile(r'^device\d+$')
     range_pattern = re.compile(r'^\d+-\d+$')
 
-    for key, value in affinity_cpu_list.items():
-        if not isinstance(key, str):
-            raise ValueError(f"The key of affinity_cpu_list: {key} should be a string.")
-        if not device_pattern.match(key):
-            raise ValueError(f"The key of affinity_cpu_list: {key} should be in format 'deviceX'.")
-        if not isinstance(value, list):
-            raise ValueError(f"The value of affinity_cpu_list: {value} should be a list.")
-        for item in value:
-            if not isinstance(item, str):
-                raise ValueError(f"The value of affinity_cpu_list: {item} should be a string.")
-            if not range_pattern.match(item):
-                raise ValueError(f"The value of affinity_cpu_list: {item} should be in format 'cpuidX-cpuidY'.")
+    for device_id, cpu_range in device_to_cpu_dict.items():
+        if not isinstance(device_id, str):
+            raise ValueError(f"The key of device_to_cpu_dict: {device_id} should be a string.")
+        if not device_pattern.match(device_id):
+            raise ValueError(f"The key of device_to_cpu_dict: {device_id} should be in format 'deviceX'.")
+        if not isinstance(cpu_range, list):
+            raise ValueError(f"The value of device_to_cpu_dict: {cpu_range} should be a list.")
+
+        for cpu_str in cpu_range:
+            if not isinstance(cpu_str, str):
+                raise ValueError(f"CPU range '{cpu_str}' for device '{device_id}' in '{cpu_range}' "
+                                 "should be a string.")
+            if not range_pattern.match(cpu_str):
+                raise ValueError(f"CPU range '{cpu_str}' for device '{device_id}' in '{cpu_range}' "
+                                 "should be in format 'cpuidX-cpuidY'.")
+
+
+def _validate_module_cpu_index(device_to_cpu_map, module_to_cpu_dict):
+    """
+    Validate the user-configured module_to_cpu_dict.
+
+    Args:
+        module_to_cpu_dict (dict): Customized module-to-CPU mapping to be validated.
+
+    Returns:
+        None.
+    """
+    valid_module_names = {"main", "runtime", "pynative", "minddata"}
+
+    invalid_modules = set(module_to_cpu_dict.keys()) - valid_module_names
+    if invalid_modules:
+        raise ValueError(f"Invalid module name(s): {invalid_modules}. Valid modules are: {valid_module_names}")
+    
+    # min_cpu_num = min(len(cpu_list) for cpu_list in device_to_cpu_map.values())
+
+    for module_name, cpu_indices in module_to_cpu_dict.items():
+        if not isinstance(cpu_indices, list):
+            raise ValueError(f"The value of module_to_cpu_dict: {cpu_indices} should be a list.")
+        
+        for cpu_id in cpu_indices:
+            if not isinstance(cpu_id, int) or cpu_id < 0:
+                raise ValueError(f"CPU index '{cpu_id}' for module '{module_name}' in '{cpu_indices}' "
+                                 "should be a non-negative integer.")
+            # if cpu_id >= min_cpu_num:
+            #     raise ValueError(f"CPU index {cpu_id} for module '{module_name}' exceeds the minimum "
+            #                      f"CPU count ({min_cpu_num}) across all devices.")       
 
 
 def _get_cpu_available():
@@ -221,9 +257,9 @@ def _get_cpu_info(numa_ids, available_cpus, keyword1="NUMAnode", keyword2="CPU(s
     return numa_to_cpu_map
 
 
-def _auto_generate_policy(available_devices, available_cpus, affinity_flag, numa_to_cpu_map, device_to_numa_map):
+def _assemble_env_info(available_devices, available_cpus, affinity_flag, numa_to_cpu_map, device_to_numa_map):
     """
-    Automatically generate bind-core policy based on CPU affinity.
+    Assemble all results of commands based on the hardware on the environment.
 
     Args:
         available_devices (list): All available NPU logical ids on the environment.
@@ -281,26 +317,72 @@ def _auto_generate_policy(available_devices, available_cpus, affinity_flag, numa
     return device_to_cpu_map
 
 
-def _customize_generate_policy(affinity_cpu_list, available_cpus):
+def _auto_generate_policy(available_cpus):
     """
-    Generate customized bind-core policy based on user-configured inputs.
+    Automatically generate bind-core policy based on CPU affinity.
 
     Args:
-        affinity_cpu_list (dict): User-configured inputs to generate customized bind-core policy.
         available_cpus (list): A list of available CPUs on the environment.
 
     Returns:
         dict: Mapping of device to its affinity CPUs.
     """
+    device_pcie_map = {}
+    device_to_numa_map = {}
+    numa_to_device_map = {}
+    numa_to_cpu_map = {}
+    affinity_flag = False
+    # Get the hardware resources in the environment. If this fails, will bind core not based on device.
+    try:
+        device_map_info, available_devices = _get_device_map_info()
+    except RuntimeError as e:
+        logger.warning(f"Failed to acquire device to numa affinity info, error: {e} "
+                        "Will not bind core based on affinity. Module bind core policy "
+                        f"generated: {available_cpus}.")
+        return available_cpus, False
+    # Get the affinity resources in the environment. If this fails, will bind core not based on affinity.
+    try:
+        device_pcie_map = _get_pcie_info(device_map_info, available_devices)
+        device_to_numa_map, numa_to_device_map = _get_numa_info(device_pcie_map)
+        numa_to_cpu_map = _get_cpu_info(list(numa_to_device_map.keys()), available_cpus)
+    except RuntimeError as e:
+        logger.warning(f"Failed to acquire device to numa affinity info, error: {e} "
+                        "Will not bind core based on affinity.")
+        affinity_flag = False
+    if device_pcie_map and device_to_numa_map and numa_to_device_map and numa_to_cpu_map:
+        affinity_flag = True
+    # Auto-generation of bind core policy for Ascned.
+    try:
+        device_to_cpu_map = _assemble_env_info(available_devices, available_cpus, affinity_flag,
+                                                    numa_to_cpu_map, device_to_numa_map)
+        return device_to_cpu_map, True
+    except (RuntimeError, ZeroDivisionError) as e:
+        logger.warning(f"Failed to auto generate bind core policy, error: {e}. "
+                        "Will not enable bind core feature.")
+        return {}, False
+
+
+def _customize_generate_policy(device_to_cpu_dict, available_cpus):
+    """
+    Generate customized bind-core policy based on user-configured inputs.
+
+    Args:
+        device_to_cpu_dict (dict): User-configured inputs to generate customized bind-core policy.
+        available_cpus (list): A list of available CPUs on the environment.
+
+    Returns:
+        dict: Mapping of device to its affinity CPUs.
+    """
+    _validate_device_to_cpu_dict(device_to_cpu_dict)
+
     device_to_cpu_map = {}
-    _validate_affinity_cpu_list(affinity_cpu_list)
-    for device, cpu_id_ranges in affinity_cpu_list.items():
+    for device, cpu_id_ranges in device_to_cpu_dict.items():
         ranges = list()
         for range_str in cpu_id_ranges:
             endpoints = range_str.split("-")
             for cid in range(int(endpoints[0]), int(endpoints[1]) + 1):
                 if cid not in available_cpus:
-                    raise RuntimeError(f"CPU id: {cid} set in affinity_cpu_list is not available.")
+                    raise RuntimeError(f"CPU id: {cid} set in device_to_cpu_dict is not available.")
                 ranges.append(cid)
         if len(ranges) < 7:
             raise RuntimeError(f"cpu num available for {device} is less than 7, which is the minimum cpu num need.")
@@ -309,7 +391,7 @@ def _customize_generate_policy(affinity_cpu_list, available_cpus):
     return device_to_cpu_map
 
 
-def _assign_cpu_to_module(device_to_cpu_map):
+def _assign_cpu_to_module(device_to_cpu_map, module_to_cpu_dict):
     """
     Assign specific CPUs to modules.
 
@@ -319,23 +401,34 @@ def _assign_cpu_to_module(device_to_cpu_map):
     Returns:
         dict: Mapping of device to its affinity CPUs based on module segmentation.
     """
+    _validate_module_cpu_index(device_to_cpu_map, module_to_cpu_dict)
+
     module_bind_core_policy = {}
-    for device, cpu_list in device_to_cpu_map.items():
-        thread_to_cpu_map = {}
-        thread_to_cpu_map["main"] = [cpu_list[0]]
-        thread_to_cpu_map["runtime"] = cpu_list[1:6]
-        thread_to_cpu_map["pynative"] = cpu_list[1:5]
-        thread_to_cpu_map["minddata"] = cpu_list[6:]
-        module_bind_core_policy[device] = thread_to_cpu_map
+    if not module_to_cpu_dict:
+        for device, cpu_list in device_to_cpu_map.items():
+            thread_to_cpu_map = {}
+            # thread_to_cpu_map["main"] = [cpu_list[0]]
+            thread_to_cpu_map["runtime"] = cpu_list[-12:-8]
+            thread_to_cpu_map["pynative"] = cpu_list[-12:-8]
+            thread_to_cpu_map["minddata"] = cpu_list[-8:]
+            module_bind_core_policy[device] = thread_to_cpu_map
+    else:
+        module_bind_core_policy = {
+        key: {
+            module: [device_to_cpu_map[key][i] for i in indices if i < len(device_to_cpu_map[key])]
+            for module, indices in module_to_cpu_dict.items()
+        }
+        for key in device_to_cpu_map
+        }
     return module_bind_core_policy
 
 
-def _get_cpu_affinity_policy(affinity_cpu_list=None):
+def _get_cpu_affinity_policy(device_to_cpu_dict={}, module_to_cpu_dict={}):
     """
     The entry to get bind-core policy.
 
     Args:
-        affinity_cpu_list (dict, optional): User-configured inputs to generate customized bind-core policy.
+        device_to_cpu_dict (dict, optional): User-configured inputs to generate customized bind-core policy.
           Default: ``None``.
 
     Returns:
@@ -343,11 +436,6 @@ def _get_cpu_affinity_policy(affinity_cpu_list=None):
         bool: Whether the generated bind-core policy is based on cpu affinity.
     """
     device_target = context.get_context("device_target")
-    device_pcie_map = {}
-    device_to_numa_map = {}
-    numa_to_device_map = {}
-    numa_to_cpu_map = {}
-    affinity_flag = False
     bind_policy_flag = False
 
     # Get the CPU resources in the environment. If this fails, the binding core feature will not be enabled.
@@ -357,45 +445,32 @@ def _get_cpu_affinity_policy(affinity_cpu_list=None):
         logger.warning(f"Failed to acquire available cpu info, error: {e} Will not enable bind core feature.")
         return {}, False
     # Automatic generation of binding core policy based on resources on the environment.
-    if (affinity_cpu_list is None) or (not affinity_cpu_list):
+    if not device_to_cpu_dict:
+        # msrun --bind_core=True已经解析过环境变量了
+        # TODO scheduler 也有可能会走到这里且env_msrun_cpu_map是None
+        env_msrun_cpu_map = os.getenv("MSRUN_CPU_LIST")
+        if env_msrun_cpu_map:
+            module_bind_core_policy = _assign_cpu_to_module(ast.literal_eval(env_msrun_cpu_map), module_to_cpu_dict)
+            bind_policy_flag = True
+            logger.warning(f"Module bind core policy from msrun: {module_bind_core_policy}.")
+            return module_bind_core_policy, bind_policy_flag
         # If the device target is Ascend, the affinity between the device and NUMA node is taken into account
         # to generate the binding core policy.
         if device_target == "Ascend":
-            # Get the hardware resources in the environment. If this fails, will bind core not based on device.
-            try:
-                device_map_info, available_devices = _get_device_map_info()
-            except RuntimeError as e:
-                logger.warning(f"Failed to acquire device to numa affinity info, error: {e} "
-                               "Will not bind core based on affinity. Module bind core policy "
-                               f"generated: {available_cpus}.")
-                return available_cpus, bind_policy_flag
-            # Get the affinity resources in the environment. If this fails, will bind core not based on affinity.
-            try:
-                device_pcie_map = _get_pcie_info(device_map_info, available_devices)
-                device_to_numa_map, numa_to_device_map = _get_numa_info(device_pcie_map)
-                numa_to_cpu_map = _get_cpu_info(list(numa_to_device_map.keys()), available_cpus)
-            except RuntimeError as e:
-                logger.warning(f"Failed to acquire device to numa affinity info, error: {e} "
-                               "Will not bind core based on affinity.")
-                affinity_flag = False
-            if device_pcie_map and device_to_numa_map and numa_to_device_map and numa_to_cpu_map:
-                affinity_flag = True
-            # Auto-generation of bind core policy for Ascned.
-            try:
-                device_to_cpu_map = _auto_generate_policy(available_devices, available_cpus, affinity_flag,
-                                                          numa_to_cpu_map, device_to_numa_map)
-            except (RuntimeError, ZeroDivisionError) as e:
-                logger.warning(f"Failed to auto generate bind core policy, error: {e}. "
-                               "Will not enable bind core feature.")
-                return {}, False
-            module_bind_core_policy = _assign_cpu_to_module(device_to_cpu_map)
-            bind_policy_flag = True
+            device_to_cpu_map, bind_policy_flag = _auto_generate_policy(available_cpus)
+            if device_to_cpu_map:
+                if bind_policy_flag:
+                    module_bind_core_policy = _assign_cpu_to_module(device_to_cpu_map, module_to_cpu_dict)
+                else:
+                    module_bind_core_policy = device_to_cpu_map
+            else:
+                module_bind_core_policy = {}
         else:
             module_bind_core_policy = available_cpus
     # User configured binding core policy.
     else:
-        device_to_cpu_map = _customize_generate_policy(affinity_cpu_list, available_cpus)
-        module_bind_core_policy = _assign_cpu_to_module(device_to_cpu_map)
+        device_to_cpu_map = _customize_generate_policy(device_to_cpu_dict, available_cpus)
+        module_bind_core_policy = _assign_cpu_to_module(device_to_cpu_map, module_to_cpu_dict)
         bind_policy_flag = True
     logger.warning(f"Module bind core policy generated: {module_bind_core_policy}.")
     return module_bind_core_policy, bind_policy_flag

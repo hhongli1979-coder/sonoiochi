@@ -22,7 +22,7 @@ import socket
 import psutil
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url, \
-    _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
+    _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip, _generate_bind_core_policy
 
 
 class _Node:
@@ -294,13 +294,12 @@ class _ProcessManager:
                 logger.warning(f"In dryrun case, RANK_ID is assigned to {self.sim_rank_id}.")
 
             if self.bind_core:
-                cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
-                if not cpu_num.isdigit():
-                    raise RuntimeError(f"Got cpu number from '/proc/cpuinfo' is {cpu_num}, failed to bind core.")
-                avg = int(cpu_num) // self.local_worker_num
-                cpu_start = avg * i
-                cpu_end = cpu_start + avg - 1
+                cpu_start, cpu_end, cpu_list_rank= _generate_bind_core_policy(self.bind_core, i, self.local_worker_num)
+                logger.warning(f"+++shc+++ cpu_start:{cpu_start}, cpu_end:{cpu_end}, cpu_list_rank:{cpu_list_rank}")
+                if cpu_start == None:
+                    cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
                 cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
+                # os.environ["MSRUN_CPU_LIST"] = str(cpu_list_rank)
             else:
                 cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
             cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,

@@ -119,9 +119,10 @@ class COMMON_EXPORT RuntimeConf {
 
   void SetThreadBindCoreConfigured() { conf_status_[kThreadBindCore] = true; }
 
-  void BindCore(const std::vector<int> &module_bind_core_policy) {
+  void BindCore(const std::vector<int> &available_cpu_list,
+                const std::map<std::string, std::vector<int>> &module_to_cpu_dict) {
     conf_status_[kThreadBindCore] = true;
-    ThreadBindCore::GetInstance().enable_thread_bind_core(module_bind_core_policy);
+    ThreadBindCore::GetInstance().enable_thread_bind_core(available_cpu_list, module_to_cpu_dict);
   }
 
   void BindCoreWithPolicy(const BindCorePolicy &module_bind_core_policy) {

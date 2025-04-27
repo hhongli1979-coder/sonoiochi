@@ -41,7 +41,8 @@ class COMMON_EXPORT ThreadBindCore {
     static ThreadBindCore instance;
     return instance;
   }
-  void enable_thread_bind_core(const std::vector<int> &available_cpu_list);
+  void enable_thread_bind_core(const std::vector<int> &available_cpu_list,
+                               const std::map<std::string, std::vector<int>> &module_to_cpu_dict);
   void enable_thread_bind_core_with_policy(const BindCorePolicy &bind_core_policy);
   bool parse_thread_bind_core_policy(const kBindCoreModule &module_name, uint32_t device_id);
   std::vector<int> get_thread_bind_core_list(const kBindCoreModule &module_name);
@@ -58,7 +59,8 @@ class COMMON_EXPORT ThreadBindCore {
 
  private:
   BindCorePolicy process_bind_core_policy_;
-  std::vector<int> cpu_bind_core_policy_;
+  std::vector<int> available_cpu_list_;
+  std::map<std::string, std::vector<int>> module_to_cpu_map_;
   std::map<kBindCoreModule, std::vector<int>> thread_bind_core_policy_;
   std::map<kBindCoreModule, bool> thread_bind_core_status_;
   bool is_enable_with_policy{false};

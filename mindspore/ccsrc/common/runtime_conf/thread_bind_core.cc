@@ -23,6 +23,7 @@
 #include <pthread.h>
 #include <unistd.h>
 #endif
+#include <utility>
 #include <algorithm>
 #include <sstream>
 #include <nlohmann/json.hpp>
@@ -43,10 +44,10 @@ constexpr char kPynativeThread[] = "pynative";
 constexpr char kRunTimeThread[] = "runtime";
 constexpr char kDataThread[] = "minddata";
 constexpr int kMainCoreIdx = 0;
-constexpr int kRuntimeCoreIdxStart = 1;
-constexpr int kRuntimeCoreIdxEnd = 6;
-constexpr int kPynativeCoreIdxStart = 1;
-constexpr int kPynativeCoreIdxEnd = 5;
+constexpr int kRuntimeCoreIdxStart = 12;
+constexpr int kRuntimeCoreIdxEnd = 8;
+constexpr int kPynativeCoreIdxStart = 12;
+constexpr int kPynativeCoreIdxEnd = 8;
 constexpr int kDataCoreIdxStart = 6;
 constexpr int kMinimumCorePerProcess = 7;
 }  // namespace
@@ -71,13 +72,15 @@ uint32_t get_device_id() {
   return physical_device_id;
 }
 
-void ThreadBindCore::enable_thread_bind_core(const std::vector<int> &available_cpu_list) {
+void ThreadBindCore::enable_thread_bind_core(const std::vector<int> &available_cpu_list,
+                                             const std::map<std::string, std::vector<int>> &module_to_cpu_dict) {
   if (is_enable_thread_bind_core_) {
     MS_LOG(WARNING)
       << "Thead bind core has already been enabled and will be implemented based on the first binding policy.";
     return;
   }
-  cpu_bind_core_policy_ = available_cpu_list;
+  available_cpu_list_ = available_cpu_list;
+  module_to_cpu_map_ = module_to_cpu_dict;
   is_enable_with_policy = false;
   is_enable_thread_bind_core_ = true;
 }
@@ -91,6 +94,16 @@ void ThreadBindCore::enable_thread_bind_core_with_policy(const BindCorePolicy &b
   process_bind_core_policy_ = bind_core_policy;
   is_enable_with_policy = true;
   is_enable_thread_bind_core_ = true;
+}
+
+kBindCoreModule MouduleToEnum(const std::string &str) {
+  if (str == "main") return kBindCoreModule::kMAIN;
+  if (str == "runtime") return kBindCoreModule::kRUNTIME;
+  if (str == "pynative") return kBindCoreModule::kPYNATIVE;
+  if (str == "minddata") return kBindCoreModule::kMINDDATA;
+  if (str == "batchlaunch") return kBindCoreModule::kBATCHLAUNCH;
+  MS_LOG(EXCEPTION) << "Invalid module name(s): " << str
+                    << ". Valid modules are: {'main', 'runtime', 'pynative', 'minddata'}.";
 }
 
 bool ThreadBindCore::parse_thread_bind_core_policy(const kBindCoreModule &module_name, uint32_t device_id) {
@@ -113,7 +126,7 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const kBindCoreModule &module
   if (!is_enable_with_policy) {
     uint32_t local_rank_size = DistributedMeta::GetInstance()->local_rank_size();
     uint32_t local_rank_id = DistributedMeta::GetInstance()->local_rank_id();
-    uint32_t core_per_process = cpu_bind_core_policy_.size() / local_rank_size;
+    uint32_t core_per_process = available_cpu_list_.size() / local_rank_size;
     if (core_per_process < IntToUint(kMinimumCorePerProcess) + group_launch_thread_num) {
       MS_LOG(WARNING)
         << "CPU can be assigned to each process is less than 7, thread bind core function is not enabled.";
@@ -121,16 +134,29 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const kBindCoreModule &module
     }
     uint32_t group_start_core_id = local_rank_id * core_per_process;
     std::vector<int> available_core =
-      std::vector<int>(cpu_bind_core_policy_.begin() + group_start_core_id,
-                       cpu_bind_core_policy_.begin() + group_start_core_id + core_per_process);
+      std::vector<int>(available_cpu_list_.begin() + group_start_core_id,
+                       available_cpu_list_.begin() + group_start_core_id + core_per_process);
+    if (!module_to_cpu_map_.empty()) {
+      for (const auto &[module, indices] : module_to_cpu_map_) {
+        std::vector<int> moduleValues;
 
-    thread_bind_core_policy_[kBindCoreModule::kMAIN] = {available_core[kMainCoreIdx]};
-    thread_bind_core_policy_[kBindCoreModule::kRUNTIME] =
-      std::vector<int>(available_core.begin() + kRuntimeCoreIdxStart, available_core.begin() + kRuntimeCoreIdxEnd);
-    thread_bind_core_policy_[kBindCoreModule::kPYNATIVE] =
-      std::vector<int>(available_core.begin() + kPynativeCoreIdxStart, available_core.begin() + kPynativeCoreIdxEnd);
+        for (size_t index : indices) {
+          if (index < available_cpu_list_.size()) {
+            moduleValues.push_back(available_cpu_list_[index]);
+          }
+        }
+        kBindCoreModule moudule_enum = MouduleToEnum(module);
+        thread_bind_core_policy_[moudule_enum] = std::move(moduleValues);
+      }
+    } else {
+      // thread_bind_core_policy_[kBindCoreModule::kMAIN] = {available_core[kMainCoreIdx]};
+      thread_bind_core_policy_[kBindCoreModule::kRUNTIME] =
+        std::vector<int>(available_core.end() - kRuntimeCoreIdxStart, available_core.end() - kRuntimeCoreIdxEnd);
+      thread_bind_core_policy_[kBindCoreModule::kPYNATIVE] =
+        std::vector<int>(available_core.end() - kPynativeCoreIdxStart, available_core.end() - kPynativeCoreIdxEnd);
 
-    remaining_core_list = std::vector<int>(available_core.begin() + kDataCoreIdxStart, available_core.end());
+      remaining_core_list = std::vector<int>(available_core.end() - kDataCoreIdxStart, available_core.end());
+    }
   } else {
     if (process_bind_core_policy_.find(device_id) == process_bind_core_policy_.end()) {
       MS_LOG(WARNING) << "Bind core policy does not include the physical device_id of this process, thread bind core "

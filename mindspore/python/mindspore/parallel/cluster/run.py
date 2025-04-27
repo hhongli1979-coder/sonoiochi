@@ -14,8 +14,19 @@
 # ============================================================================
 """Entrypoint of ms_run"""
 import ast
-from argparse import REMAINDER, ArgumentParser
+from argparse import REMAINDER, ArgumentParser, ArgumentTypeError
 from .process_entity import _ProcessManager
+
+def parse_bind_core(value):
+    try:
+        parsed_value = ast.literal_eval(value)
+    except (ValueError, SyntaxError):
+        raise ArgumentTypeError(f"Invalid value: {value}. Must be a Python literal (True, False, or a dict)")
+    
+    if not isinstance(parsed_value, (bool, dict)):
+        raise ArgumentTypeError(f"Expected bool or dict, got {type(parsed_value)}")
+    
+    return parsed_value
 
 def get_args():
     """
@@ -77,9 +88,10 @@ def get_args():
     parser.add_argument(
         "--bind_core",
         default=False,
-        type=ast.literal_eval,
-        choices=[True, False],
-        help="specifies whether msrun should bind cpu cores to spawned processes."
+        type=parse_bind_core,
+        help="specifies whether msrun should bind CPU cores to spawned processes. "
+             "If set to True, msrun will bind core based on the environment automatically, "
+             "and if passed a dict, msrun will bind core based on this dict information."
     )
     parser.add_argument(
         "--sim_level",
