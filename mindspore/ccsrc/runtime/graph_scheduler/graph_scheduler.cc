@@ -710,22 +710,6 @@ void GraphScheduler::Initialize() {
   MS_EXCEPTION_IF_NULL(actor_manager);
   size_t actor_queue_size = 81920;
 
-  // Thread bind core for Runtime module
-  if (common::GetEnv("ORIGIN_BIND_CORE_RUNTIME") == "on") {
-    auto &bind_core_manager = ThreadBindCore::GetInstance();
-    if (bind_core_manager.is_enable_thread_bind_core_) {
-      if (actor_thread_num > kMaxBindCoreThreadNum) {
-        MS_LOG(WARNING)
-          << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
-             "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
-      } else {
-        numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
-        is_bind_core_ = true;
-      }
-    }
-    MS_LOG(DEBUG) << "Bind core list size: " << numa_cpus_.size();
-  }
-
   auto ret =
     actor_manager->Initialize(true, actor_thread_num, actor_and_kernel_thread_num, actor_queue_size, numa_cpus_);
   if (ret != MINDRT_OK) {

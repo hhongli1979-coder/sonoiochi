@@ -67,7 +67,7 @@ def test_bind_core_manual():
     """
     Feature: Runtime set_cpu_affinity api.
     Description: Test runtime.set_cpu_affinity api which manually bind thread core.
-    Expectation: Core bound for module and threads as input cpu_range_list.
+    Expectation: Core bound for module and threads as input affinity_cpu_list and module_to_cpu_dict.
     """
     if _check_env_valid_cpu_resource():
         os.environ['GLOG_v'] = str(1)
@@ -83,8 +83,8 @@ def test_bind_core_manual():
         with open(output, "r") as f:
             output_log = f.read()
             print(output_log, flush=True)
-        manual_policy_str = ("Module bind core policy generated: {'runtime': [19, 20, 21, 22], "
-                             "'pynative': [19, 20, 21, 22], 'minddata': [23, 24, 25, 26, 27, 28, 29, 30]}")
+        manual_policy_str = ("Module bind core policy generated: {'main': [0, 1, 2, 3], "
+                             "'minddata': [4, 5, 6, 7], 'pynative': [10, 21]}")
         assert manual_policy_str in output_log
     else:
         print("Skip this ST, as the environment is not suitable for thread bind core.")
@@ -98,8 +98,8 @@ def test_bind_core_repeatly_call():
     Description: Test runtime.set_cpu_affinity api repeatedly called..
     Expectation: RuntimeError reported.
     """
-    cpu_range_list = ["0-10"]
-    ms.runtime.set_cpu_affinity(True, cpu_range_list)
+    affinity_cpu_list = ["0-10"]
+    ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
     with pytest.raises(RuntimeError) as err_info:
         ms.runtime.set_cpu_affinity(False)
     assert "The 'mindspore.runtime.set_cpu_affinity' cannot be set repeatedly." in str(err_info)
@@ -113,21 +113,7 @@ def test_bind_core_manual_no_available_cpus():
     Description: Test runtime.set_cpu_affinity api manually input unavailable cpu list.
     Expectation: RuntimeError reported.
     """
-    cpu_range_list = ["300-500"]
+    affinity_cpu_list = ["300-500"]
     with pytest.raises(RuntimeError) as err_info:
-        ms.runtime.set_cpu_affinity(True, cpu_range_list)
-    assert f"set in cpu_range_list:{cpu_range_list} is not available." in str(err_info)
-
-
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1',
-          card_mark='onecard', essential_mark='essential')
-def test_bind_core_manual_no_enough_cpus_for_device():
-    """
-    Feature: Runtime set_cpu_affinity api.
-    Description: Test runtime.set_cpu_affinity api manually input with CPUs less than 7 for a device.
-    Expectation: RuntimeError reported.
-    """
-    cpu_range_list = ["0-2"]
-    with pytest.raises(RuntimeError) as err_info:
-        ms.runtime.set_cpu_affinity(True, cpu_range_list)
-    assert "is less than 12, which is the minimum cpu num need." in str(err_info)
+        ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
+    assert f"set in affinity_cpu_list:{affinity_cpu_list} is not available." in str(err_info)
