@@ -95,6 +95,7 @@ constexpr auto kPrimalAttrUniqueId = "unique_id";
 constexpr auto kPrimalAttrForwardUniqueId = "forward_unique_id";
 constexpr auto kPrimalAttrForwardCommNodeUniqueId = "forward_comm_node_unique_id";
 constexpr auto kPrimalAttrMirrorUserId = "mirror_user_id";
+constexpr auto kPrimalAttr1b1fCallCall = "1b1f_call_call";
 constexpr auto kCNodeAttr1f1bIndexBp = "1f1b_index_bp";
 constexpr auto kCNodeAttr1f1bIndexFp = "1f1b_index_fp";
 constexpr auto kCNodeAttr1f1bIndexRecv = "1f1b_index_recv";
@@ -340,7 +341,7 @@ constexpr auto kRealElementsSize = "real_elements_size";
 // };
 
 // MoveTo dst string
-constexpr auto kToNpu = "NPU";
+constexpr auto kToNpu = "Ascend";
 constexpr auto kToCpu = "CPU";
 constexpr auto kToDisk = "Disk";
 

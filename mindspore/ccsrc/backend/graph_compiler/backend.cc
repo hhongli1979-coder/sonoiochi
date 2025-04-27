@@ -280,7 +280,7 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
                                                                  const VectorRef &args, bool no_multi_graph) {
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
-  ContiguousArgs(args, graph_compiler_info);
+  CreateTensorArgs(args, graph_compiler_info);
   WaitTaskFinish();
   auto graphs = graph_compiler_info.graphs_;
   auto device_contexts = graph_compiler_info.device_contexts_;
@@ -412,7 +412,7 @@ void MindRTBackend::RunActorSet(const ActorInfo &actor_info, runtime::ActorSet *
   if (!first_step_) {
     WaitTaskFinish();
     WaitMultiStream(graph_compiler_info);
-    ContiguousArgs(args, graph_compiler_info);
+    CreateTensorArgs(args, graph_compiler_info);
     WaitTaskFinish();
   } else {
     first_step_ = false;
@@ -432,7 +432,7 @@ void MindRTBackend::RunActorSet(const ActorInfo &actor_info, runtime::ActorSet *
   MS_LOG(INFO) << "Start to run graph, args size: " << args.size() << ", graph: " << actor_set->name_;
   runtime::ActorDispatcher::set_enable_sub_graph_execute_for_cur_actor_set(actor_set->enable_kbk_sub_graph_execute_);
   runtime::ActorDispatcher::set_enable_input_optimize_for_cur_actor_set(actor_set->enable_input_optimize_);
-  if (!runtime::EnableInputOptimize()) {
+  if (!runtime::EnableInputOptimize() && !runtime::EnableParallelDispatchKernel()) {
     input_tensors = GetRunGraphInputs(graph_compiler_info, args);
     if (graphs.size() > input_tensors.size()) {
       MS_LOG(EXCEPTION) << "The actor_set " << actor_set->name_ << " graphs size " << graphs.size()
@@ -477,7 +477,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
                                        VectorRef *outputs) {
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
-  ContiguousArgs(args, graph_compiler_info);
+  CreateTensorArgs(args, graph_compiler_info);
   WaitTaskFinish();
 
   MS_LOG(INFO) << "Status record: begin run graph by single op";

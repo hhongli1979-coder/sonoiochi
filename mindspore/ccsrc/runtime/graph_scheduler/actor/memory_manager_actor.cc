@@ -385,6 +385,7 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "SomasOutput", "", false);
   for (auto &output_address : somas_info->graph_output_device_addresses_) {
     output_address->set_from_mem_pool(true);
+    MS_LOG(DEBUG) << "Set from mem pool for device address:" << output_address;
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, from_aid.Name(), memory::mem_pool::MemType::kSomasOutput,
                                                    output_address->GetSize(), output_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, output_address, output_address->GetPtr());
@@ -406,8 +407,14 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
   }
   if (device_tensor->new_ref_count() != SIZE_MAX) {
     if (device_tensor->new_ref_count() == 0) {
-      MS_LOG(EXCEPTION) << "Invalid new ref count:0 for decrease for device address:" << device_tensor
-                        << " actor:" << op_name;
+      const auto &node_with_index = device_tensor->GetNodeIndex();
+      MS_LOG(EXCEPTION) << "Invalid new ref count:0 for decrease for device address:" << device_tensor->PrintInfo()
+                        << " node:"
+                        << (node_with_index.first == nullptr
+                              ? "null"
+                              : node_with_index.first->fullname_with_scope() +
+                                  " debug string:" + node_with_index.first->DebugString())
+                        << " index:" << node_with_index.second << " actor:" << op_name;
     }
 
     MS_LOG(DEBUG) << "Op:" << op_name << " decrease new ref count for:" << device_tensor->PrintInfo();

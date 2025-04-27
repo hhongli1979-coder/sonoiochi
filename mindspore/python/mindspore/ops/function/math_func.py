@@ -56,12 +56,11 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, muls, sin, sinc,
                                          sum_ext_op, prod_ext_op, all, matrix_inverse_ext, atan2_ext, sign, acos_ext,
                                          acosh_ext, asin_ext, asinh_ext, atan_ext, tan, median_ext_op, median_dim_op,
                                          xlogy_op, xlogy_scalar_other_op, xlogy_scalar_self_op, trunc, histc_ext, roll,
-                                         bincount_ext, rotated_iou_op, cat, narrow, var_op, pow, pow_scalar_tensor_op,
+                                         bincount_ext, rotated_iou_op, cat, narrow_view, var_op, pow, inplace_erfinv_op,
                                          frac_ext, pow_tensor_scalar_op, not_equal_op, isinf, addmv_op, cdist,
-                                         addbmm_op, addmm_op, grouped_matmul_v2, transpose_ext, grouped_matmul_v4,
-                                         inplace_erfinv_op)
+                                         addbmm_op, addmm_op, pow_scalar_tensor_op)
 # 2
-
+from mindspore.ops.functional_overload import gmm
 # 3
 
 # 4
@@ -389,7 +388,8 @@ def addcmul(input, tensor1, tensor2, value=1):
         >>> x = mindspore.tensor(([1, 1, 1]), mindspore.float32)
         >>> x1 = mindspore.tensor([[1], [2], [3]], mindspore.float32)
         >>> x2 = mindspore.tensor([[1, 2, 3]], mindspore.float32)
-        >>> y = mindspore.ops.addcmul(x, x1, x2, 1)
+        >>> value = mindspore.tensor([1], mindspore.float32)
+        >>> y = mindspore.ops.addcmul(x, x1, x2, value)
         >>> print(y)
         [[ 2.  3.  4.]
          [ 3.  5.  7.]
@@ -490,7 +490,7 @@ def bincount(input, weights=None, minlength=0):
         return Tensor_([])
     if minlength < 0:
         raise ValueError(f"For 'bincount', 'minlength' should be >= 0 but got {minlength}.")
-    if input.astype(mstype.float32).max().item() > minlength - 1:
+    if input.astype(mstype.float32).max() > minlength - 1:
         length = (input.astype(mstype.float32).max() + 1).astype(mstype.int32)
     else:
         length = cast_(minlength, mstype.int32)
@@ -536,8 +536,8 @@ def bucketize(input, boundaries, *, right=False):
         >>> output = mindspore.ops.bucketize(input, boundaries, right=True)
         >>> output
         Tensor(shape=[2, 3], dtype=Int32, value=
-        [[2 3 5],
-         [2 3 5]])
+        [[2, 3, 5],
+         [2, 3, 5]])
     """
 
     bucketize_op = _get_cache_prim(P.Bucketize)
@@ -1009,7 +1009,7 @@ def fmod(input, other):
         >>> other = mindspore.tensor([-1., 1, 2, 2.5, 1.5, 1.7])
         >>> output = mindspore.ops.fmod(input, other)
         >>> print(output)
-        [ 0.   0.  -1.   1.   0.5  1.3]
+        [ 0.         0.        -1.         0.5        1.         1.5999999]
     """
     if not (isinstance(input, (Tensor, Tensor_)) or isinstance(other, (Tensor, Tensor_))):
         raise TypeError("At least one of the types of inputs must be tensor, " + \
@@ -1077,10 +1077,9 @@ def inplace_update(x, v, indices):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> indices = (0, 1)
-        >>> x = mindspore.tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
-        >>> v = mindspore.tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> x = mindspore.tensor([[1, 2], [3, 4], [5, 6]], mindspore.float32)
+        >>> v = mindspore.tensor([[0.5, 1.0], [1.0, 1.5]], mindspore.float32)
         >>> output = mindspore.ops.inplace_update(x, v, indices)
         >>> print(output)
         [[0.5 1. ]
@@ -1113,10 +1112,9 @@ def inplace_add(x, v, indices):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> indices = (0, 1)
-        >>> x = mindspore.tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
-        >>> input_v = mindspore.tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> x = mindspore.tensor([[1, 2], [3, 4], [5, 6]], mindspore.float32)
+        >>> input_v = mindspore.tensor([[0.5, 1.0], [1.0, 1.5]], mindspore.float32)
         >>> output = mindspore.ops.inplace_add(x, input_v, indices)
         >>> print(output)
         [[1.5 3. ]
@@ -1152,10 +1150,9 @@ def inplace_index_add(var, indices, updates, axis):  # pylint: disable=redefined
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> var = mindspore.Parameter(mindspore.tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32))
-        >>> indices = mindspore.tensor(np.array([0, 1]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> var = mindspore.Parameter(mindspore.tensor([[1, 2], [3, 4], [5, 6]], mindspore.float32))
+        >>> indices = mindspore.tensor([0, 1], mindspore.int32)
+        >>> updates = mindspore.tensor([[0.5, 1.0], [1.0, 1.5]], mindspore.float32)
         >>> mindspore.ops.inplace_index_add(var, indices, updates, axis=0)
         >>> print(var.asnumpy())
         [[1.5 3. ]
@@ -1189,10 +1186,9 @@ def inplace_sub(x, v, indices):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> indices = (0, 1)
-        >>> x = mindspore.tensor(np.array([[1, 2], [3, 4], [5, 6]]), mindspore.float32)
-        >>> input_v = mindspore.tensor(np.array([[0.5, 1.0], [1.0, 1.5]]), mindspore.float32)
+        >>> x = mindspore.tensor([[1, 2], [3, 4], [5, 6]], mindspore.float32)
+        >>> input_v = mindspore.tensor([[0.5, 1.0], [1.0, 1.5]], mindspore.float32)
         >>> output = mindspore.ops.inplace_sub(x, input_v, indices)
         >>> print(output)
         [[0.5 1. ]
@@ -1900,11 +1896,6 @@ def bitwise_and(input, other):
         >>> # Same as calling via the | operator:
         >>> input & other
         Tensor(shape=[3], dtype=Int64, value= [1, 0, 3])
-        >>> # When inputs are boolean:
-        >>> input = mindspore.tensor([True, True, False])
-        >>> other = mindspore.tensor([False, True, False])
-        >>> mindspore.ops.bitwise_and(input, other)
-        Tensor(shape=[3], dtype=Bool, value= [False,  True, False])
     """
     return bitwise_and_(input, other)
 
@@ -1974,11 +1965,6 @@ def bitwise_or(input, other):
         >>> # Same as calling via the | operator:
         >>> input | other
         Tensor(shape=[3], dtype=Int64, value= [-1, -2,  3])
-        >>> # When inputs are boolean:
-        >>> input = mindspore.tensor([True, True, False])
-        >>> other = mindspore.tensor([False, True, False])
-        >>> mindspore.ops.bitwise_or(input, other)
-        Tensor(shape=[3], dtype=Bool, value= [ True,  True, False])
     """
     return bitwise_or_(input, other)
 
@@ -2048,11 +2034,6 @@ def bitwise_xor(input, other):
         >>> # Same as calling via the ^ operator:
         >>> input ^ other
         Tensor(shape=[3], dtype=Int64, value= [-2, -2,  0])
-        >>> # When inputs are boolean:
-        >>> input = mindspore.tensor([True, True, False])
-        >>> other = mindspore.tensor([False, True, False])
-        >>> mindspore.ops.bitwise_xor(input, other)
-        Tensor(shape=[3], dtype=Bool, value= [ True, False, False])
     """
     return bitwise_xor_(input, other)
 
@@ -2283,8 +2264,8 @@ def invert(x):
 
     Examples:
         >>> import mindspore
-        >>> mindspore.ops.invert(mindspore.tensor([25, 4, 13, 9]))
-        Tensor(shape=[4], dtype=Int64, value= [-26,  -5, -14, -10])
+        >>> mindspore.ops.invert(mindspore.tensor([25, 4, 13, 9], mindspore.int16))
+        Tensor(shape=[4], dtype=Int16, value= [-26,  -5, -14, -10])
     """
     return invert_(x)
 
@@ -2306,7 +2287,7 @@ def bessel_j0(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -2335,7 +2316,7 @@ def bessel_j1(x):
         Tensor
 
     Supported Platforms:
-         ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -2364,7 +2345,7 @@ def bessel_i0(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -2394,7 +2375,7 @@ def bessel_i0e(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -2423,7 +2404,7 @@ def bessel_k0(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -2453,7 +2434,7 @@ def bessel_k0e(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -2481,7 +2462,7 @@ def bessel_y0(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -2509,7 +2490,7 @@ def bessel_y1(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -3301,7 +3282,7 @@ def isclose(input, other, rtol=1e-05, atol=1e-08, equal_nan=False):
         >>> import mindspore
         >>> mindspore.ops.isclose(mindspore.tensor([2e6, float("inf"), float("-inf"), float("inf"), float("nan")]),
         ...                       mindspore.tensor([2e7, float("inf"), float("-inf"), float("-inf"), float("nan")]))
-        Tensor(shape=[6], dtype=Bool, value= [ True, False,  True,  True, False, False])
+        Tensor(shape=[5], dtype=Bool, value= [False,  True,  True, False, False])
         >>>
         >>> mindspore.ops.isclose(mindspore.tensor([1e6, 2e6, 3e6]),
         ...                       mindspore.tensor([1.00008e6, 2.00008e7, 3.00008e8]), rtol=1e3)
@@ -4983,7 +4964,7 @@ def addr(x, vec1, vec2, *, beta=1, alpha=1):
         >>> import mindspore
         >>> x = mindspore.tensor([[2., 2.], [3., 2.], [3., 4.]])
         >>> vec1 = mindspore.tensor([2., 3., 2.])
-        >>> vec2 = mindspore.tensor([3, 4])
+        >>> vec2 = mindspore.tensor([3., 4.])
         >>> output = mindspore.ops.addr(x, vec1, vec2)
         >>> print(output)
         [[ 8. 10.]
@@ -5185,7 +5166,7 @@ def bessel_i1(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -5215,7 +5196,7 @@ def bessel_i1e(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -5244,7 +5225,7 @@ def bessel_k1(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -5274,7 +5255,7 @@ def bessel_k1e(x):
         Tensor
 
     Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
+        ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore
@@ -5650,9 +5631,8 @@ def dstack(tensors):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> x1 = mindspore.tensor(np.arange(1, 7).reshape(2, 3))
-        >>> x2 = mindspore.tensor(np.arange(7, 13).reshape(2, 3))
+        >>> x1 = mindspore.tensor(mindspore.ops.arange(1, 7).reshape(2, 3))
+        >>> x2 = mindspore.tensor(mindspore.ops.arange(7, 13).reshape(2, 3))
         >>> out = mindspore.ops.dstack([x1, x2])
         >>> print(out.asnumpy())
         [[[ 1.  7.]
@@ -5804,9 +5784,9 @@ def _diff_helper(input, n, dim):
 
     for i in range(n):  # pylint: disable=unused-variable
         if is_bool:
-            result = logical_xor(narrow(result, dim, 1, out_len), narrow(result, dim, 0, out_len))
+            result = logical_xor(narrow_view(result, dim, 1, out_len), narrow_view(result, dim, 0, out_len))
         else:
-            result = sub_ext(narrow(result, dim, 1, out_len), narrow(result, dim, 0, out_len))
+            result = sub_ext(narrow_view(result, dim, 1, out_len), narrow_view(result, dim, 0, out_len))
 
         if out_len == 0:
             break
@@ -5964,13 +5944,7 @@ def triu_indices(row, col, offset=0, *, dtype=mstype.int64):
         [[0, 0, 1],
          [0, 1, 1]])
         >>>
-        >>> # case 2: If offset=1, the indices on and above the first sub-diagonal above the main diagonal are returned.
-        >>> mindspore.ops.triu_indices(3, 2, 1)
-        Tensor(shape=[2, 1], dtype=Int64, value=
-        [[0],
-         [1]])
-        >>>
-        >>> # case 3: If offset=-1, the indices on and above the first sub-diagonal below the main diagonal are returned.
+        >>> # case 2: If offset=-1, the indices on and above the first sub-diagonal below the main diagonal are returned.
         >>> mindspore.ops.triu_indices(3, 2, -1)
         Tensor(shape=[2, 5], dtype=Int64, value=
         [[0, 0, 1, 1, 2],
@@ -6243,7 +6217,7 @@ def combinations(input, r=2, with_replacement=False):
 
     Examples:
         >>> import mindspore
-        >>> input = mindspore.tensor(input)
+        >>> input = mindspore.tensor([1, 2, 3])
         >>> mindspore.ops.combinations(input)
         Tensor(shape=[3, 2], dtype=Int64, value=
         [[1, 2],
@@ -6476,7 +6450,7 @@ def hann_window(window_length, periodic=True, *, dtype=None):
         [0.        0.3454915 0.9045085 0.9045085 0.3454915]
         >>> output = mindspore.ops.hann_window(5, periodic=False)
         >>> print(output)
-        [0.08000001 0.54       1.         0.54       0.08000001]
+        [0.  0.5 1.  0.5 0. ]
     """
     if not isinstance(window_length, int):
         raise TypeError(
@@ -8463,16 +8437,16 @@ def matmul(input, other):
     Examples:
         >>> import mindspore
         >>> # case 1 : Reasonable application of broadcast mechanism.
-        >>> input = mindspore.ops.arange(24).reshape(2, 3, 4)
-        >>> other = mindspore.ops.arange(20).reshape(4, 5)
-        >>> mindspore.ops.matmul(input, other)
-        Tensor(shape=[2, 3, 5], dtype=Int64, value=
+        >>> input = mindspore.ops.arange(24, dtype=mindspore.float32).reshape(2, 3, 4)
+        >>> other = mindspore.ops.arange(20, dtype=mindspore.float32).reshape(4, 5)
+        >>> output = mindspore.ops.matmul(input, other)
+        >>> print(>>> output)
         [[[  70,   76,   82,   88,   94],
           [ 190,  212,  234,  256,  278],
           [ 310,  348,  386,  424,  462]],
          [[ 430,  484,  538,  592,  646],
           [ 550,  620,  690,  760,  830],
-          [ 670,  756,  842,  928, 1014]]])
+          [ 670,  756,  842,  928, 1014]]]
         >>>
         >>> # case 2 : The rank of `input` is 1.
         >>> input = mindspore.ops.ones(([1, 2]))
@@ -8566,10 +8540,10 @@ def bmm(input_x, mat2):
 
     Examples:
         >>> import mindspore
-        >>> input_x = mindspore.ops.arange(24).reshape(2, 4, 1, 3)
-        >>> mat2 = mindspore.ops.arange(72).reshape(2, 4, 3, 3)
-        >>> mindspore.ops.bmm(input_x, mat2)
-        Tensor(shape=[2, 4, 1, 3], dtype=Int64, value=
+        >>> input_x = mindspore.ops.arange(24, dtype=mindspore.float32).reshape(2, 4, 1, 3)
+        >>> mat2 = mindspore.ops.arange(72, dtype=mindspore.float32).reshape(2, 4, 3, 3)
+        >>> out = mindspore.ops.bmm(input_x, mat2)
+        >>> print(out)
         [[[[  15,   18,   21]],
          [[ 150,  162,  174]],
          [[ 447,  468,  489]],
@@ -8577,7 +8551,7 @@ def bmm(input_x, mat2):
          [[[1527, 1566, 1605]],
          [[2310, 2358, 2406]],
          [[3255, 3312, 3369]],
-         [[4362, 4428, 4494]]]])
+         [[4362, 4428, 4494]]]]
     """
     return batch_matmul_(input_x, mat2)
 
@@ -9240,8 +9214,8 @@ def accumulate_n(x):
 
     Examples:
         >>> import mindspore
-        >>> x = mindspore.tensor([1, 2, 3]), mindspore.float32)
-        >>> y = mindspore.tensor([4, 5, 6]), mindspore.float32)
+        >>> x = mindspore.tensor([1, 2, 3], mindspore.float32)
+        >>> y = mindspore.tensor([4, 5, 6], mindspore.float32)
         >>> output = mindspore.ops.accumulate_n([x, y, x, y])
         >>> print(output)
         [10. 14. 18.]
@@ -9690,44 +9664,43 @@ def einsum(equation, *operands):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> x = mindspore.tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
+        >>> x = mindspore.tensor([1.0, 2.0, 4.0], mindspore.float32)
         >>> equation = "i->"
         >>> output = mindspore.ops.einsum(equation, x)
         >>> print(output)
         [7.]
-        >>> x = mindspore.tensor(np.array([1.0, 2.0, 4.0]), mindspore.float32)
-        >>> y = mindspore.tensor(np.array([2.0, 4.0, 3.0]), mindspore.float32)
+        >>> x = mindspore.tensor([1.0, 2.0, 4.0], mindspore.float32)
+        >>> y = mindspore.tensor([2.0, 4.0, 3.0], mindspore.float32)
         >>> equation = "i,i->i"
         >>> output = mindspore.ops.einsum(equation, x, y)
         >>> print(output)
         [ 2. 8. 12.]
-        >>> x = mindspore.tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
-        >>> y = mindspore.tensor(np.array([[2.0, 3.0], [1.0, 2.0], [4.0, 5.0]]), mindspore.float32)
+        >>> x = mindspore.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], mindspore.float32)
+        >>> y = mindspore.tensor([[2.0, 3.0], [1.0, 2.0], [4.0, 5.0]], mindspore.float32)
         >>> equation = "ij,jk->ik"
         >>> output = mindspore.ops.einsum(equation, x, y)
         >>> print(output)
         [[16. 22.]
          [37. 52.]]
-        >>> x = mindspore.tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> x = mindspore.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], mindspore.float32)
         >>> equation = "ij->ji"
         >>> output = mindspore.ops.einsum(equation, x)
         >>> print(output)
         [[1. 4.]
          [2. 5.]
          [3. 6.]]
-        >>> x = mindspore.tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> x = mindspore.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], mindspore.float32)
         >>> equation = "ij->j"
         >>> output = mindspore.ops.einsum(equation, x)
         >>> print(output)
         [5. 7. 9.]
-        >>> x = mindspore.tensor(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), mindspore.float32)
+        >>> x = mindspore.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], mindspore.float32)
         >>> equation = "...->"
         >>> output = mindspore.ops.einsum(equation, x)
         >>> print(output)
         [21.]
-        >>> x = mindspore.tensor(np.array([1.0, 2.0, 3.0]), mindspore.float32)
-        >>> y = mindspore.tensor(np.array([2.0, 4.0, 1.0]), mindspore.float32)
+        >>> x = mindspore.tensor([1.0, 2.0, 3.0], mindspore.float32)
+        >>> y = mindspore.tensor([2.0, 4.0, 1.0], mindspore.float32)
         >>> equation = "j,i->ji"
         >>> output = mindspore.ops.einsum(equation, x, y)
         >>> print(output)
@@ -10490,7 +10463,7 @@ def isposinf(input):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> from mindspore
+        >>> import mindspore
         >>> input = mindspore.tensor([-1, 3, float("inf"), float("-inf"), float("nan")])
         >>> mindspore.ops.isposinf(input)
         Tensor(shape=[5], dtype=Bool, value= [False, False,  True, False, False])
@@ -12159,10 +12132,10 @@ def batch_dot(x1, x2, axes=None):
           [3. 3.]]]
         >>> print(output.shape)
         (2, 2, 2)
-        >>> x1 = mindspore.ops.ones([2, 2]), mindspore.float32)
-        >>> x2 = mindspore.ops.ones([2, 3, 2]), mindspore.float32)
+        >>> x1 = mindspore.ops.ones([2, 2], mindspore.float32)
+        >>> x2 = mindspore.ops.ones([2, 3, 2], mindspore.float32)
         >>> axes = (1, 2)
-        >>> output = ops.batch_dot(x1, x2, axes)
+        >>> output = mindspore.ops.batch_dot(x1, x2, axes)
         >>> print(output)
         [[2. 2. 2.]
          [2. 2. 2.]]
@@ -12170,8 +12143,8 @@ def batch_dot(x1, x2, axes=None):
         (2, 3)
         >>>
         >>> # case 2: axes is None
-        >>> x1 = mindspore.ops.ones([6., 2., 3., 4.])
-        >>> x2 = mindspore.ops.ones([6., 5., 4., 8.])
+        >>> x1 = mindspore.ops.ones([6, 2, 3, 4], mindspore.float32)
+        >>> x2 = mindspore.ops.ones([6, 5, 4, 8], mindspore.float32)
         >>> output = mindspore.ops.batch_dot(x1, x2)
         >>> print(output.shape)
         (6, 2, 3, 5, 8)
@@ -12492,184 +12465,24 @@ def mul_ext(input, other):
     return mul(input, other)
 
 
-def _for_each_transpose(inputs):
-    inputs_t = []
-    for input_i in inputs:
-        input_i_t = transpose_ext(input_i, -1, -2)
-        inputs_t.append(input_i_t)
-    return inputs_t
-
-
-def _is_transposed(input_tensor):
-    dim = input_tensor.dim()
-    if dim < 2 or dim > 3:
-        raise ValueError("input tensor of _is_transposed should be either 2- or 3-dimensional.")
-    input_shape = input_tensor.shape
-    input_strides = input_tensor.stride()
-    if input_strides[-2] == 1 and input_strides[-1] == input_shape[-2]:
-        return True
-    return False
-
-
-def gmm(x, weight, *, bias=None, group_list=None, group_type=0):
+def gmm_backward(grad, x, weight, group_list=None, group_list_type=0):
     r"""
-    Grouping matrix multiplication.
-
-    .. warning::
-        - This is an experimental API that is subject to change or deletion.
-        - `group_type` must be constant.
-
-    .. note::
-        - When `group_type` is 2, `weight` must be a non-continuous tensor after transpose.
-        - Only when `group_type` is 0 and `bias` is None, the reverse derivative is supported，
-          which is implemented by the function gmm_backward.
-
-    Args:
-        x (tuple[Tensor]): The first tensors to be multiplied.
-        weight (tuple[Tensor]): The second tensors to be multiplied.
-
-    Keyword Args:
-        bias (tuple[Tensor], optional): Biases added to outputs. In the training scenario,
-            the bias only supoorts None. Default: ``None`` .
-
-        group_list (Union[list[int], tuple(int)], optional): Represents the index of
-            the different groups on the grouping axis.  It must be a non-negative ascending
-            sequence . Default: ``None`` .
-
-            If `group_type` is 0, the last element in `group_list` should be equal to the
-            first dimension of the tensor in `x` .
-
-            If `group_type` is 2, the last element in `group_list` should be equal to the
-            second dimension of the tensor in `x` .
-
-        group_type (int, optional): Represents the dim that need to be grouped. Default: ``0`` .
-            For example, :math: `C[m,n] = A[m,k] \times B[k,n]`.
-
-            If `group_type` is 0, it means that the m-axis is grouped, where tensors in `x`
-            should be 2-D, tensors in `weight` should be 3-D, and the tensors of result would
-            be 2-D.
-
-            If `group_type` is 2, it means that the k-axis is grouped, where each tensor in `x`
-            and `weight` should be 2-D, and the tensors of result would be 3-D.
-
-    Returns:
-        tuple[Tensor], the results of grouping matrix multiplication.
-
-    Raises:
-        TypeError: If `group_type` is not a int.
-        ValueError: If `group_type` is invalid.
-        ValueError: If the length of `x` or `weight` is not 1.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.uniform(0,1, (10, 20)).astype(np.float32))
-        >>> weight = Tensor(np.random.uniform(0,1, (4, 20, 8)).astype(np.float32))
-        >>> group_list = [2, 6, 8, 10]
-        >>> y = ops.function.math_func.gmm([x,], [weight,], group_list=group_list)
-        >>> print(y[0].shape)
-        >>> [10, 8]
+    the grad of ops.function.math_func.gmm
     """
-    return grouped_matmul_v2(x, weight, bias=bias, group_list=group_list,
-                             split_item=3, group_type=group_type)
-
-
-def gmm_backward(grad, x, weight, *, group_list=None):
-    r"""
-    the grad of gmm
-    """
-    gradients = ops.auto_generate.gmm_backward(grad, x, weight, group_list)
+    gradients = ops.functional_overload.gmm_backward(grad, x, weight, group_list, group_list_type)
     dx = gradients[:len(x)]
     dw = gradients[-len(weight):]
     db = []
     return dx, dw, db
 
 
-def gmm_v2(x, weight, *, bias=None, group_list=None, group_type=0, group_list_type=0):
+def gmm_backward_fusion(grad, weight, group_list=None, group_list_type=0):
     r"""
-    Grouping matrix multiplication.
-
-    .. warning::
-        - This is an experimental API that is subject to change or deletion.
-        - `group_type` must be constant.
-
-    .. note::
-        - When `group_type` is 2, the tensors in `weight` must be non-continuous tensors after
-          transpose.
-        - Only when `group_type` is 0 and `bias` is None, the reverse derivative is supported,
-          which is implemented by the function gmm_v2_backward.
-
-    Args:
-        x (tuple[Tensor]): The first tensors to be multiplied.
-        weight (tuple[Tensor]): The second tensors to be multiplied.
-
-    Keyword Args:
-        bias (tuple[Tensor], optional): Biases added to outputs. In the training scenario,
-            the bias only supoorts None. Default: ``None`` .
-
-        group_list (Tensor, optional): Represents the index of the different groups on
-            the grouping axis. Supported dtypes: int64. Default: ``None`` .
-
-            If `group_list_type` is 0, it must be a non-negative ascending sequence.
-            And when `group_type` is 0, the last element in `group_list` should be equal to
-            the first dimension of the tensor in `x` . When `group_type` is 2, the last element
-            in `group_list` should be equal to the second dimension of the tensor in `x` .
-
-            If `group_list_type` is 1, the value in `group_list` are the size of each group.
-
-        group_type (int, optional): Represents the axes that need to be grouped. For example,
-            :math: `C[m,n] = A[m,k] \times B[k,n]`. Default: ``0`` .
-
-            If `group_type` is 0, it means that the m-axis is grouped, where tensors in `x`
-            should be 2-D, tensors in `weight` should be 3-D, and the tensors of result would be
-            2-D.
-
-            If `group_type` is 2, it means that the k-axis is grouped, where each tensor in `x`
-            and `weight` should be 2-D, and the tensors of result would be 3-D.
-
-        group_list_type (int, optional): If it's 0, the value in `group_list` are the cumsum
-            result of the size of each group. If it's 1, the value in `group_list` are the size
-            of each group.
-
-    Returns:
-        tuple[Tensor], the results of grouping matrix multiplication.
-
-    Raises:
-        TypeError: If `group_type` is not a int.
-        ValueError: If `group_type` is invalid.
-        ValueError: If the length of `x` or `weight` is not 1.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.random.uniform(0,1, (10, 20)).astype(np.float32))
-        >>> weight = Tensor(np.random.uniform(0,1, (4, 20, 8)).astype(np.float32))
-        >>> group_list = Tensor([2, 4, 2, 2])
-        >>> y = ops.function.math_func.gmm_v2([x,], [weight,], group_list=group_list, group_list_type=1)
-        >>> print(y[0].shape)
-        >>> [10, 8]
+    the grad of ops.function.math_func.gmm, only dx
     """
-    return grouped_matmul_v4(x, weight, bias=bias, group_list=group_list, split_item=3,
-                             group_type=group_type, group_list_type=group_list_type, act_type=0)
-
-
-def gmm_v2_backward(grad, x, weight, *, group_list=None, group_list_type=0):
-    r"""
-    the grad of gmm_v2
-    """
-    gradients = ops.auto_generate.gmm_v2_backward(grad, x, weight, group_list, group_list_type)
-    dx = gradients[:len(x)]
-    dw = gradients[-len(weight):]
+    dx = ops.functional_overload.gmm_backward_fusion(grad, weight, group_list, group_list_type)
+    dw = []
     db = []
-
     return dx, dw, db
 
 

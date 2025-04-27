@@ -53,6 +53,7 @@ from mindspore.log import vlog_print
 from mindspore._checkparam import check_input_data, check_input_dataset
 from mindspore import _checkparam as Validator
 from mindspore.common import dtype as mstype
+from mindspore.common import np_dtype
 from mindspore.common.api import _cell_graph_executor as _executor
 from mindspore.common.api import _JitExecutor
 from mindspore.common.api import _get_parameter_layout
@@ -80,7 +81,6 @@ from mindspore._c_expression import load_mindir, _encrypt, _decrypt, _is_cipher_
     split_mindir, split_dynamic_mindir
 from mindspore.common.generator import Generator
 
-
 tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype.int16, "UInt16": mstype.uint16,
                      "Int32": mstype.int32, "UInt32": mstype.uint32, "Int64": mstype.int64, "UInt64": mstype.uint64,
                      "Float16": mstype.float16, "Float32": mstype.float32, "Float64": mstype.float64,
@@ -89,6 +89,9 @@ tensor_to_ms_type = {"Int8": mstype.int8, "UInt8": mstype.uint8, "Int16": mstype
 tensor_to_np_type = {"Int8": np.int8, "UInt8": np.uint8, "Int16": np.int16, "UInt16": np.uint16,
                      "Int32": np.int32, "UInt32": np.uint32, "Int64": np.int64, "UInt64": np.uint64,
                      "Float16": np.float16, "Float32": np.float32, "Float64": np.float64, "Bool": np.bool_, "str": "U"}
+
+if hasattr(np_dtype, "bfloat16"):
+    tensor_to_np_type["BFloat16"] = np_dtype.bfloat16
 
 np_type_convert = {"int32": np.int32, "float32": np.float32, "float16": np.float16, "float64": np.float64}
 
@@ -430,7 +433,11 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                     if isinstance(value[2], np.ndarray):
                         save_dict[name] = value[2]
                     else:
-                        save_dict[name] = value[2].asnumpy()
+                        bytes_data = value[2].get_bytes()
+                        np_type = tensor_to_np_type.get(value[1])
+                        np_array = np.frombuffer(bytes_data, np_type)
+                        new_np_array = np_array.reshape(value[0])
+                        save_dict[name] = new_np_array
 
                     if crc_check:
                         crc_num = binascii.crc32(bytes(name, encoding='utf-8'), crc_num)
@@ -811,7 +818,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     data_list[key].append(dims)
                     tensor_type = str(param["data"].dtype)
                     data_list[key].append(tensor_type)
-                    data = param["data"] if async_save != "process" else param["data"].asnumpy()
+                    data = param["data"] if async_save is False else param["data"].asnumpy()
                     data_list[key].append(data)
 
     from mindspore.profiler import mstx
@@ -1727,6 +1734,8 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
     param_not_load = []
     ckpt_not_load = list(parameter_dict.keys())
     for _, param in net.parameters_and_names():
+        if param.param_info.is_pipeline_shared_param:
+            continue
         if param.name in parameter_dict:
             if isinstance(param, MapParameter):
                 param.import_data(parameter_dict[param.name])
@@ -2432,8 +2441,10 @@ def _save_together(net_dict, model):
         if name in net_dict.keys():
             data_total += sys.getsizeof(net_dict[name].data.get_bytes()) / 1024
         else:
-            raise ValueError("The parameter '{}' is not belongs to any cell,"
-                             "the data of parameter cannot be exported.".format(param_proto.name))
+            raise ValueError("There's a mindspore.Parameter that wasn't created in nn.Cell, and mindspore.export() "
+                             f"does not support exporting such Parameters. The parameter name is: {name}.\n"
+                             "You can find the supported syntax range for mindspore.export() at the following link:\n"
+                             "https://www.mindspore.cn/tutorials/zh-CN/master/beginner/save_load.html")
         if data_total > TOTAL_SAVE:
             return False
     return True

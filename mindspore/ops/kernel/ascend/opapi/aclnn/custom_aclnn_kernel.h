@@ -36,12 +36,16 @@ class CustomAclnnKernelMod : public AclnnKernelMod {
   ~CustomAclnnKernelMod() = default;
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                         const std::vector<KernelTensor *> &outputs) override {
+    MS_LOG(DEBUG) << "Start get custom workspace info, op_type: " << op_type_;
     const auto &res_tuple = GetKernelTuple<N>(inputs, outputs);
     std::apply([this](const auto &... args) { GetWorkspaceForResize(args...); }, res_tuple);
+    MS_LOG(DEBUG) << "End get custom workspace info, op_type: " << op_type_;
   }
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
+    MS_LOG(DEBUG) << "Start launch custom, op_type: " << op_type_;
     CallRun(stream_ptr, workspace, inputs, outputs);
+    MS_LOG(DEBUG) << "End launch custom, op_type: " << op_type_;
     return true;
   }
 
@@ -109,7 +113,7 @@ class CustomAclnnKernelMod : public AclnnKernelMod {
     if (hash_id_ == 0 || !hash_map_.count(hash_id_)) {
       aclOpExecutor *executor;
       std::function<void()> release_func;
-      std::tie(std::ignore, executor, release_func) = GEN_CUSTOM_EXECUTOR(op_type_, args...);
+      std::tie(std::ignore, executor, std::ignore, release_func) = GEN_CUSTOM_EXECUTOR(op_type_, args...);
       return std::make_pair(executor, release_func);
     }
     const auto &cur_run = *hash_map_[hash_id_];

@@ -34,6 +34,7 @@ from typing import (
     Mapping
 )
 
+import mindspore as ms
 from mindspore._checkparam import args_type_check, check_hook_fn
 from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
 from mindspore import log as logger
@@ -48,7 +49,7 @@ from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_
     _no_grad
 from mindspore.common.api import _convert_python_data, _get_args_for_run_predict
 from mindspore.common.api import _process_dyn_args, _generate_dyn_compile_args
-from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.parameter import _Buffer, Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
 from mindspore.ops.operations import Cast
 from mindspore.ops.primitive import Primitive
@@ -58,8 +59,7 @@ from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_p
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._decorator import deprecated
 from mindspore.common._register_for_recompute import recompute_registry
-from mindspore.nn.utils.hooks import RemovableHandle
-from mindspore.nn.buffer import Buffer
+
 
 __all__ = [
     "register_cell_buffer_registration_hook",
@@ -78,7 +78,7 @@ class _IncompatibleKeys(namedtuple("IncompatibleKeys", ["missing_keys", "unexpec
     __str__ = __repr__
 
 
-def register_cell_buffer_registration_hook(hook: Callable[..., None],) -> RemovableHandle:
+def register_cell_buffer_registration_hook(hook: Callable[..., None],):
     r"""Register a buffer registration hook common to all cells.
 
     .. warning ::
@@ -93,11 +93,11 @@ def register_cell_buffer_registration_hook(hook: Callable[..., None],) -> Remova
     The hook can modify the input or return a single modified value in the hook.
 
     Returns:
-        :class:`mindspore.utils.hooks.RemovableHandle`:
-            a handle that can be used to remove the added hook by calling
-            ``handle.remove()``
+        A handle that can be used to remove the added hook by calling
+        `handle.remove()`.
     """
-    handle = RemovableHandle(_global_buffer_registration_hooks)
+    from mindspore.utils.hooks import _RemovableHandle
+    handle = _RemovableHandle(_global_buffer_registration_hooks)
     _global_buffer_registration_hooks[handle.id] = hook
     return handle
 
@@ -432,8 +432,6 @@ class Cell(Cell_):
             raise ValueError("For 'Cell', the property 'pipeline_stage' "
                              "can not be less than 0, but got {}".format(value))
         self._pipeline_stage = value
-        for item in self.trainable_params():
-            item.add_pipeline_stage(value)
 
     @property
     def pipeline_segment(self):
@@ -504,9 +502,9 @@ class Cell(Cell_):
             ...        return x + self.net_buffer
             ...
             >>> net = Net()
-            >>> net.register_buffer(mindspore.tensor("buffer0", [4, 5, 6]))
+            >>> net.register_buffer("buffer0", mindspore.tensor([4, 5, 6]))
             >>> print(net.buffer0)
-            [1 2 3]
+            [4 5 6]
         """
 
         if "_buffers" not in self.__dict__:
@@ -561,7 +559,7 @@ class Cell(Cell_):
             >>> class NetC(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_c = mindspore.nn.Buffer(mindspore.tensor([0, 0, 0]))
+            ...         self.register_buffer("buffer_c", mindspore.tensor([0, 0, 0]))
             ...
             ...     def construct(self, x):
             ...         return x + self.buffer_c
@@ -571,7 +569,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_c):
             ...         super().__init__()
             ...         self.net_c = net_c
-            ...         self.buffer_b = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.register_buffer("buffer_b", mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
             ...         return self.net_c(x) + self.buffer_b
@@ -581,7 +579,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_b):
             ...         super().__init__()
             ...         self.net_b = net_b
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.register_buffer("buffer_a", mindspore.tensor([4, 5, 6]))
             ...
             ...     def construct(self, x):
             ...         return self.net_b(x) + self.buffer_a
@@ -592,7 +590,7 @@ class Cell(Cell_):
             >>> net_a = NetA(net_b)
             >>> buffer_c = net_a.get_buffer("net_b.net_c.buffer_c")
             >>> print(f'buffer_c is {buffer_c}')
-            buffer_c is [0, 0, 0]
+            buffer_c is [0 0 0]
 
         """
         cell_path, _, buffer_name = target.rpartition(".")
@@ -634,7 +632,7 @@ class Cell(Cell_):
             >>> class NetB(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_b = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.register_buffer("buffer_b", mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
             ...         return x + self.buffer_b
@@ -644,7 +642,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_b):
             ...         super().__init__()
             ...         self.net_b = net_b
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.register_buffer("buffer_a", mindspore.tensor([4, 5, 6]))
             ...
             ...     def construct(self, x):
             ...         return self.net_b(x) + self.buffer_a
@@ -654,9 +652,9 @@ class Cell(Cell_):
             >>> net_a = NetA(net_b)
             >>>
             >>> for name, buffer in net_a.named_buffers():
-            >>>     print(f'buffer name is {name}, buffer is {buffer}')
-            buffer name is buffer_a, buffer is [4, 5, 6]
-            buffer name is net_b.buffer_b, buffer is [1, 2, 3]
+            ...     print(f'buffer name is {name}, buffer is {buffer}')
+            buffer name is buffer_a, buffer is [4 5 6]
+            buffer name is net_b.buffer_b, buffer is [1 2 3]
 
         """
         gen = self._named_members(
@@ -686,7 +684,7 @@ class Cell(Cell_):
             >>> class NetB(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_b = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.register_buffer("buffer_b", mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
             ...         return x + self.buffer_b
@@ -696,7 +694,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_b):
             ...         super().__init__()
             ...         self.net_b = net_b
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.register_buffer("buffer_a", mindspore.tensor([4, 5, 6]))
             ...
             ...     def construct(self, x):
             ...         return self.net_b(x) + self.buffer_a
@@ -706,9 +704,9 @@ class Cell(Cell_):
             >>> net_a = NetA(net_b)
             >>>
             >>> for buffer in net_a.buffers():
-            >>>     print(f'buffer is {buffer}')
-            buffer is [4, 5, 6]
-            buffer is [1, 2, 3]
+            ...     print(f'buffer is {buffer}')
+            buffer is [4 5 6]
+            buffer is [1 2 3]
 
         """
         for _, buf in self.named_buffers(recurse=recurse):
@@ -781,7 +779,7 @@ class Cell(Cell_):
             >>> class NetC(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_c = mindspore.nn.Buffer(mindspore.tensor([0, 0, 0]))
+            ...         self.register_buffer("buffer_c", mindspore.tensor([0, 0, 0]))
             ...         self.dense_c = mindspore.nn.Dense(5, 3)
             ...
             ...     def construct(self, x):
@@ -792,7 +790,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_c):
             ...         super().__init__()
             ...         self.net_c = net_c
-            ...         self.buffer_b = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.register_buffer("buffer_b", mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
             ...         return self.net_c(x) + self.buffer_b
@@ -802,7 +800,7 @@ class Cell(Cell_):
             ...     def __init__(self, net_b):
             ...         super().__init__()
             ...         self.net_b = net_b
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.register_buffer("buffer_a", mindspore.tensor([4, 5, 6]))
             ...
             ...     def construct(self, x):
             ...         return self.net_b(x) + self.buffer_a
@@ -1069,6 +1067,7 @@ class Cell(Cell_):
             >>> import mindspore.nn as nn
             >>> from mindspore import ops
             >>> from mindspore.common import Tensor, Parameter
+            >>> from mindspore.common.lazy_inline import lazy_inline
             >>>
             >>> class Block(nn.Cell):
             ...     def __init__(self):
@@ -1190,10 +1189,8 @@ class Cell(Cell_):
             ...     x = self.block2_shard(x)
             ...     return x
         """
-        if context.get_auto_parallel_context("parallel_mode") not in ["auto_parallel", "semi_auto_parallel"]:
-            raise AssertionError(f"Cell shard only supports auto parallel or semi_auto_parallel "
-                                 f"Please check the parallel mode in parallel context.")
-
+        if ms.communication.management.get_group_size() == 1:
+            return self
         shard_fn = Shard()
         fn = shard_fn(self, in_strategy, out_strategy, parameter_plan, device, level)
         self._shard_fn = fn
@@ -1467,7 +1464,7 @@ class Cell(Cell_):
             self._set_attr_for_parameter_in_list_or_tuple(name, value)
         elif isinstance(value, Cell):
             self._set_attr_for_cell(name, value)
-        elif isinstance(value, Buffer):
+        elif isinstance(value, _Buffer):
             if name in self.__dict__:
                 del self.__dict__[name]
             self.register_buffer(name, value)
@@ -2981,11 +2978,11 @@ class Cell(Cell_):
             hook (Callable): The hook function after `state_dict` is called.
 
         Returns:
-            :class:`~mindspore.nn.utils.hooks.RemovableHandle`,
-            a handle that can be used to remove the added hook by calling
+            A handle that can be used to remove the added hook by calling
             `handle.remove()`.
         """
-        handle = RemovableHandle(self._state_dict_hooks)
+        from mindspore.utils.hooks import _RemovableHandle
+        handle = _RemovableHandle(self._state_dict_hooks)
         self._state_dict_hooks[handle.id] = hook
         return handle
 
@@ -3004,10 +3001,8 @@ class Cell(Cell_):
             hook (Callable): The hook function before `state_dict` is called.
 
         Returns:
-            :class:`~mindspore.nn.utils.hooks.RemovableHandle`,
-            a handle that can be used to remove the added hook by calling
+            A handle that can be used to remove the added hook by calling
             `handle.remove()`.
-        Examples:
 
         Examples:
             >>> import mindspore
@@ -3016,7 +3011,7 @@ class Cell(Cell_):
             >>> class NetA(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([1, 2, 3]))
+            ...         self.register_buffer("buffer_a", mindspore.tensor([1, 2, 3]))
             ...         self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
@@ -3034,7 +3029,8 @@ class Cell(Cell_):
             >>> print("extra_param" in net_state_dict)
             True
         """
-        handle = RemovableHandle(self._state_dict_pre_hooks)
+        from mindspore.utils.hooks import _RemovableHandle
+        handle = _RemovableHandle(self._state_dict_pre_hooks)
         self._state_dict_pre_hooks[handle.id] = hook
         return handle
 
@@ -3108,7 +3104,7 @@ class Cell(Cell_):
             >>> class Model(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.register_buffer("buffer_a", mindspore.tensor([4, 5, 6]))
             ...         self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):
@@ -3179,11 +3175,11 @@ class Cell(Cell_):
             hook (Callable): The hook function before `load_state_dict` is called.
 
         Returns:
-            :class:`~mindspore.nn.utils.hooks.RemovableHandle`,
-            a handle that can be used to remove the added hook by calling
+            A handle that can be used to remove the added hook by calling
             `handle.remove()`.
         """
-        handle = RemovableHandle(self._load_state_dict_pre_hooks)
+        from mindspore.utils.hooks import _RemovableHandle
+        handle = _RemovableHandle(self._load_state_dict_pre_hooks)
         self._load_state_dict_pre_hooks[handle.id] = hook
         return handle
 
@@ -3213,11 +3209,11 @@ class Cell(Cell_):
             hook (Callable): The hook function after `load_state_dict` is called.
 
         Returns:
-            :class:`~mindspore.nn.utils.hooks.RemovableHandle`,
-            a handle that can be used to remove the added hook by calling
+            A handle that can be used to remove the added hook by calling
             `handle.remove()`.
         """
-        handle = RemovableHandle(self._load_state_dict_post_hooks)
+        from mindspore.utils.hooks import _RemovableHandle
+        handle = _RemovableHandle(self._load_state_dict_post_hooks)
         self._load_state_dict_post_hooks[handle.id] = hook
         return handle
 
@@ -3361,9 +3357,8 @@ class Cell(Cell_):
               expected by this cell but present in the provided ``state_dict``.
 
         Note:
-            If a parameter or buffer is registered as ``None`` and its corresponding key
-            exists in :attr:`state_dict`, :func:`mindspore.nn.Cell.load_state_dict` will raise a
-            ``RuntimeError``.
+            If `strict` is ``True`` and a parameter or buffer is registered as ``None``, but its corresponding key
+            exists in :attr:`state_dict`, and :func:`mindspore.nn.Cell.load_state_dict` will raise a ``RuntimeError``.
 
         Examples:
             >>> import mindspore
@@ -3371,7 +3366,7 @@ class Cell(Cell_):
             >>> class Model(mindspore.nn.Cell):
             ...     def __init__(self):
             ...         super().__init__()
-            ...         self.buffer_a = mindspore.nn.Buffer(mindspore.tensor([4, 5, 6]))
+            ...         self.register_buffer("buffer_a", mindspore.tensor([4, 5, 6]))
             ...         self.param_a = mindspore.Parameter(mindspore.tensor([1, 2, 3]))
             ...
             ...     def construct(self, x):

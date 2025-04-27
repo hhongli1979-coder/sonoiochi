@@ -50,7 +50,7 @@ class COMMON_EXPORT RuntimeConf {
     launch_blocking_ = true;
   }
   bool launch_blocking() {
-    if (common::GetEnv(kSimulationLevelKey) == "3") {
+    if (is_sim_level_three_) {
       MS_LOG(INFO) << "Run in simulation level 3, always run in blocking";
       return true;
     }
@@ -85,6 +85,7 @@ class COMMON_EXPORT RuntimeConf {
 
   void set_memory(float mem_init_size, float mem_block_increase_size, float mem_max_size, int mem_optimize_level,
                   float mem_huge_page_reserve_size) {
+    mem_init_size_ = mem_init_size;
     mem_block_increase_size_ = mem_block_increase_size;
     mem_max_size_ = mem_max_size;
     mem_optimize_level_ = mem_optimize_level;
@@ -133,6 +134,7 @@ class COMMON_EXPORT RuntimeConf {
   static std::shared_ptr<RuntimeConf> inst_context_;
 
   bool launch_blocking_;
+  bool is_sim_level_three_ = (common::GetEnv(kSimulationLevelKey) == "3");
   uint32_t dispatch_threads_num_;
   uint32_t op_threads_num_;
   uint32_t group_launch_thread_num_;

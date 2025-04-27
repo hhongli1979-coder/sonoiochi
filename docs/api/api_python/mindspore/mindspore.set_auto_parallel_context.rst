@@ -4,10 +4,10 @@ mindspore.set_auto_parallel_context
 
 .. py:function:: mindspore.set_auto_parallel_context(**kwargs)
 
-    配置自动并行，当前CPU仅支持数据并行。
+    配置自动并行，此接口将在后续版本中废弃，请使用接口 :class:`mindspore.parallel.auto_parallel.AutoParallel` 代替。
 
     .. note::
-        配置时，必须输入配置的名称。如果某个程序具有不同并行模式下的任务，需要提前调用 :func:`mindspore.reset_auto_parallel_context` 为下一个任务设置新的并行模式。若要设置或更改并行模式，必须在创建任何Initializer之前调用接口，否则，在编译网络时，可能会出现RuntimeError。
+        当前CPU仅支持数据并行。
 
     某些配置适用于特定的并行模式，有关详细信息，请参见下表：
 
@@ -47,10 +47,10 @@ mindspore.set_auto_parallel_context
           - semi_auto_parallel：半自动并行模式。
           - auto_parallel：自动并行模式。
 
-        - **search_mode** (str) - 表示有三种策略搜索模式，分别是 ``recursive_programming`` ， ``sharding_propagation`` 和 ``dynamic_programming`` (不推荐使用)。默认值： ``recursive_programming`` 。
+        - **search_mode** (str) - 表示有三种策略搜索模式，分别是 ``recursive_programming`` ， ``sharding_propagation`` 和 ``dynamic_programming`` (不推荐使用)。只有在 ``auto_parallel`` 模式下生效。默认值： ``recursive_programming`` 。
 
           - recursive_programming：表示双递归搜索模式。为了获取最优性能，建议用户设置batch size大于等于设备数与多副本并行数的乘积。
-          - sharding_propagation：表示从已配置算子的切分策略传播到所有算子。
+          - sharding_propagation：表示从已配置算子的切分策略传播到所有算子。目前不支持动态shape。
           - dynamic_programming：表示动态规划搜索模式。
 
         - **auto_parallel_search_mode** (str) - search_mode参数的兼容接口。将在后续的版本中删除。

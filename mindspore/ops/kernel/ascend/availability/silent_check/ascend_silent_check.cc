@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cmath>
 #include <ios>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -173,8 +174,12 @@ bool HasApiSilentCheckV3() {
     if (!has_v3_api) {
       MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Do not has " << kNameSilentCheckV3 << " api, use " << kNameSilentCheckV2
                                       << " instead.";
+      return false;
+    } else {
+      MS_VLOG(VL_ASCEND_SILENT_CHECK) << kNameSilentCheckV3 << " is an experimental api, use " << kNameSilentCheckV2
+                                      << " instead.";
+      return false;
     }
-    return has_v3_api;
   }();
   return has_silent_check_v3;
 }
@@ -205,13 +210,12 @@ bool IsCheckTypeSupported(const BaseTensorPtr &input_tensor) {
 bool DynamicSilentChecker::IsNpuAsdEnable() { return IsAsdEnable(); }
 
 CheckObject::CheckObject() {
+  norm_op_ = CREATE_PYBOOST_OP(Norm, kAscendDevice);
   if (HasApiSilentCheckV3()) {
     square_op_ = CREATE_PYBOOST_OP(Square, kAscendDevice);
-    max_op_ = CREATE_PYBOOST_OP(Max, kAscendDevice);
     inplace_copy_op_ = CREATE_PYBOOST_OP(InplaceCopy, kAscendDevice);
     silent_check_v3_op_ = CREATE_PYBOOST_OP(SilentCheckV3, kAscendDevice);
   } else {
-    norm_op_ = CREATE_PYBOOST_OP(Norm, kAscendDevice);
     silent_check_op_ = CREATE_PYBOOST_OP(SilentCheckV2, kAscendDevice);
   }
 }
@@ -230,8 +234,8 @@ void CheckObject::DoSilentCheckV2(const BaseTensorPtr &input_grad, const Dynamic
 }
 
 void CheckObject::DoSilentCheckV3(const BaseTensorPtr &input_grad, const DynamicCheckStatePtr &state) {
-  LaunchSquare(input_grad);
-  LaunchMax();
+  LaunchNorm(input_grad, false);
+  LaunchSquare();
   if (state->is_first_call) {
     state->is_first_call = false;
     LaunchInplaceCopy(state);
@@ -239,11 +243,11 @@ void CheckObject::DoSilentCheckV3(const BaseTensorPtr &input_grad, const Dynamic
   LaunchSilentCheckV3(input_grad, state);
 }
 
-void CheckObject::LaunchNorm(const BaseTensorPtr &input_grad) {
+void CheckObject::LaunchNorm(const BaseTensorPtr &input_grad, bool is_l2_norm) {
   auto &op = norm_op_;
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " start";
 
-  auto p = std::make_shared<FP32Imm>(2.0);
+  auto p = std::make_shared<FP32Imm>(is_l2_norm ? 2.0 : std::numeric_limits<float>::infinity());
   auto dim = std::make_shared<ValueTuple>(std::vector<ValuePtr>{});
   auto keepdim = std::make_shared<BoolImm>(false);
   auto dtype = std::make_shared<Int64Imm>(input_grad->Dtype()->type_id());
@@ -314,10 +318,10 @@ void CheckObject::LaunchSilentCheckV3(const BaseTensorPtr &input_grad, const Dyn
   auto &op = silent_check_v3_op_;
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " start";
 
-  max_op_->outputs()[0]->set_shape(ShapeVector{1});
+  square_op_->outputs()[0]->set_shape(ShapeVector{1});
 
-  auto val = max_op_->outputs()[0];
-  auto max = max_op_->outputs()[0];
+  auto val = square_op_->outputs()[0];
+  auto max = square_op_->outputs()[0];
   auto avg = state->avg;
   auto step = state->step;
   auto upper_thresh = parse_thresh(kVarNpuAsdUpperThresh, kSigmaThreshDefaultVal, kThreshMinimalVal);
@@ -350,9 +354,11 @@ void CheckObject::LaunchSilentCheckV3(const BaseTensorPtr &input_grad, const Dyn
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " end";
 }
 
-void CheckObject::LaunchSquare(const BaseTensorPtr &x_tensor) {
+void CheckObject::LaunchSquare() {
   auto &op = square_op_;
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " start";
+
+  auto &x_tensor = norm_op_->outputs()[kIndex0];
 
   OpRunner::InferOpOutput(op, x_tensor);
   // No need to convert input
@@ -371,34 +377,11 @@ void CheckObject::LaunchSquare(const BaseTensorPtr &x_tensor) {
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " end";
 }
 
-void CheckObject::LaunchMax() {
-  auto &op = max_op_;
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " start";
-
-  auto &input_tensor = square_op_->outputs()[kIndex0];
-
-  OpRunner::InferOpOutput(op, input_tensor);
-
-  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor);
-  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
-
-  auto device_context = op->device_context();
-  const auto &outputs = op->outputs();
-  // Malloc for input tensors
-  PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-  // Malloc for output tensors
-  PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
-  LAUNCH_ACLNN(aclnnMax, device_context, op->stream_id(), input_tensor, outputs[0]);
-
-  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " end";
-}
-
 void CheckObject::LaunchInplaceCopy(const DynamicCheckStatePtr &state) {
   auto &op = inplace_copy_op_;
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Call " << op->primitive()->name() << " start";
 
-  auto &src_tensor = max_op_->outputs()[kIndex0];
+  auto &src_tensor = square_op_->outputs()[kIndex0];
 
   OpRunner::InferOpOutput(op, state->avg, src_tensor);
 
@@ -466,7 +449,8 @@ SilentChecker::SilentChecker(const DeviceContext *device_context) : device_conte
   MS_EXCEPTION_IF_NULL(device_context_->device_res_manager_);
 
   // create constants used by aclnnNorm
-  p_scalar_ = std::make_shared<KernelTensor>(nullptr, kTypeNone, kNone);
+  float p_value = HasApiSilentCheckV3() ? std::numeric_limits<float>::infinity() : 2.0;
+  p_scalar_ = std::make_shared<KernelTensor>(nullptr, kFloat32, MakeValue<float>(p_value));
   dim_ = std::make_shared<KernelTensor>(std::make_shared<abstract::TensorShape>(std::vector<int64_t>{}), kInt64,
                                         MakeValue(std::vector<int64_t>{}));
 
@@ -506,7 +490,7 @@ void SilentChecker::RegisterCheck(const kernel::KernelModPtr &kernel_mod, const 
   if (HasApiSilentCheckV3()) {
     state->avg = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1}, nullptr, true);
     state->val = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1});
-    state->square = GenerateKernelTensor(dout->dtype_id(), dout->GetShapeVector());
+    state->square = GenerateKernelTensor(dout->dtype_id(), ShapeVector{1});
     out_square_.max_size = std::max(out_square_.max_size, state->square->size());
     // NOTE: Consider there are multiple graph instances, it is necessary to reset `out_square_.dev_addr` to nullptr.
     out_square_.dev_addr = nullptr;
@@ -520,21 +504,25 @@ void SilentChecker::RegisterCheck(const kernel::KernelModPtr &kernel_mod, const 
 
   // create kernel modules
   if (HasApiSilentCheckV3()) {
+    // InfinityNorm
+    state->val->SetShapeVector(ShapeVector{});
+    InitOpExecState(&state->kernel_norm, ops::kNameNorm,
+                    {const_cast<KernelTensor *>(dout), p_scalar_.get(), dim_.get(), keep_dim_.get()},
+                    {state->val.get()}, &out_val_);
     // square
-    InitOpExecState(&state->kernel_square, ops::kNameSquare, {const_cast<KernelTensor *>(dout)}, {state->square.get()},
-                    &out_square_);
-    // max
-    InitOpExecState(&state->kernel_max, ops::kNameMax, {state->square.get()}, {state->val.get()}, &out_val_);
+    state->val->SetShapeVector(ShapeVector{1});
+    InitOpExecState(&state->kernel_square, ops::kNameSquare, {const_cast<KernelTensor *>(state->val.get())},
+                    {state->square.get()}, &out_square_);
     // inplace copy
-    InitOpExecState(&state->kernel_copy, ops::kNameInplaceCopy, {state->avg.get(), state->val.get()}, {}, &out_val_);
+    InitOpExecState(&state->kernel_copy, ops::kNameInplaceCopy, {state->avg.get(), state->square.get()}, {}, nullptr);
     // silent check v3
     InitOpExecState(&state->kernel_silent_check, ops::kNameSilentCheckV3,
-                    {state->val.get(), state->val.get(), state->avg.get(), const_cast<KernelTensor *>(dout),
+                    {state->square.get(), state->square.get(), state->avg.get(), const_cast<KernelTensor *>(dout),
                      state->step.get(), c_thresh_l1_.get(), c_thresh_l2_.get(), beta1_.get(), npu_asd_detect_.get()},
-                    {state->val.get(), const_cast<KernelTensor *>(dout), state->step.get(), state->result.get()},
+                    {state->square.get(), const_cast<KernelTensor *>(dout), state->step.get(), state->result.get()},
                     &out_result_);
   } else {
-    // norm
+    // L2Norm
     InitOpExecState(&state->kernel_norm, ops::kNameNorm,
                     {const_cast<KernelTensor *>(dout), p_scalar_.get(), dim_.get(), keep_dim_.get()},
                     {state->val.get()}, &out_val_);
@@ -591,14 +579,16 @@ void SilentChecker::ExecuteCheck(const kernel::KernelMod *kernel_mod, const kern
   auto &state = iter->second;
 
   if (HasApiSilentCheckV3()) {
-    LaunchSquareAsync(dout, state, stream_ptr);
-    LaunchMaxAsync(dout, state, stream_ptr);
+    // InfinityNorm
+    LaunchNormAsync(dout, state, stream_ptr);
+    LaunchSquareAsync(state, stream_ptr);
     if (state->is_first_call) {
       state->is_first_call = false;
-      LaunchInplaceCopyAsync(dout, state, stream_ptr);
+      LaunchInplaceCopyAsync(state, stream_ptr);
     }
     LaunchSilentCheckV3Async(dout, state, stream_ptr);
   } else {
+    // L2Norm
     LaunchNormAsync(dout, state, stream_ptr);
     LaunchSilentCheckV2Async(dout, state, stream_ptr);
   }
@@ -611,11 +601,12 @@ void SilentChecker::LaunchOperator(const OpExecState *op_exec_state, const std::
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch op " << op_exec_state->op_name << " start.";
   std::vector<KernelTensor *> workspace;
 
-  if (op_exec_state->output->dev_addr == nullptr) {
-    op_exec_state->output->dev_addr = runtime::DeviceAddressUtils::CreateWorkspaceAddress(
-      device_context_, kDefaultStreamIndex, op_exec_state->output->max_size);
-  }
   if (output_tensor != nullptr) {
+    MS_EXCEPTION_IF_NULL(op_exec_state->output);
+    if (op_exec_state->output->dev_addr == nullptr) {
+      op_exec_state->output->dev_addr = runtime::DeviceAddressUtils::CreateWorkspaceAddress(
+        device_context_, kDefaultStreamIndex, op_exec_state->output->max_size);
+    }
     output_tensor->set_device_ptr(op_exec_state->output->dev_addr->GetMutablePtr());
   }
 
@@ -637,24 +628,20 @@ void SilentChecker::LaunchOperator(const OpExecState *op_exec_state, const std::
 
 void SilentChecker::LaunchNormAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
   std::vector<KernelTensor *> inputs{const_cast<KernelTensor *>(dout), p_scalar_.get(), dim_.get(), keep_dim_.get()};
+  state->val->SetShapeVector(ShapeVector{});
   std::vector<KernelTensor *> outputs{state->val.get()};
   LaunchOperator(&state->kernel_norm, inputs, outputs, state->val.get(), stream_ptr);
 }
 
-void SilentChecker::LaunchSquareAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
-  std::vector<KernelTensor *> inputs{const_cast<KernelTensor *>(dout)};
+void SilentChecker::LaunchSquareAsync(const CheckStatePtr &state, void *stream_ptr) {
+  state->val->SetShapeVector(ShapeVector{1});
+  std::vector<KernelTensor *> inputs{state->val.get()};
   std::vector<KernelTensor *> outputs{state->square.get()};
   LaunchOperator(&state->kernel_square, inputs, outputs, state->square.get(), stream_ptr);
 }
 
-void SilentChecker::LaunchMaxAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
-  std::vector<KernelTensor *> inputs{state->square.get()};
-  std::vector<KernelTensor *> outputs{state->val.get()};
-  LaunchOperator(&state->kernel_max, inputs, outputs, state->val.get(), stream_ptr);
-}
-
-void SilentChecker::LaunchInplaceCopyAsync(const KernelTensor *dout, const CheckStatePtr &state, void *stream_ptr) {
-  std::vector<KernelTensor *> inputs{state->avg.get(), state->val.get()};
+void SilentChecker::LaunchInplaceCopyAsync(const CheckStatePtr &state, void *stream_ptr) {
+  std::vector<KernelTensor *> inputs{state->avg.get(), state->square.get()};
   std::vector<KernelTensor *> outputs{};
   LaunchOperator(&state->kernel_copy, inputs, outputs, nullptr, stream_ptr);
 }
@@ -676,10 +663,10 @@ void SilentChecker::LaunchSilentCheckV3Async(const KernelTensor *dout, const Che
   // args_name : | val | max | avg | input_grad | step | c_thresh_l1 | c_thresh_l2 | beta1 | npu_asd_detect |
   // --------------------------------------------------------------------------------------------------------
   std::vector<KernelTensor *> inputs{
-    state->val.get(),     state->val.get(),   state->avg.get(),   const_cast<KernelTensor *>(dout),
-    state->step.get(),    c_thresh_l1_.get(), c_thresh_l2_.get(), beta1_.get(),
+    state->square.get(),  state->square.get(), state->avg.get(),   const_cast<KernelTensor *>(dout),
+    state->step.get(),    c_thresh_l1_.get(),  c_thresh_l2_.get(), beta1_.get(),
     npu_asd_detect_.get()};
-  std::vector<KernelTensor *> outputs{state->val.get(), const_cast<KernelTensor *>(dout), state->step.get(),
+  std::vector<KernelTensor *> outputs{state->square.get(), const_cast<KernelTensor *>(dout), state->step.get(),
                                       state->result.get()};
   LaunchOperator(&state->kernel_silent_check, inputs, outputs, state->result.get(), stream_ptr);
 }

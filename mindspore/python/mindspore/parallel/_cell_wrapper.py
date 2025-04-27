@@ -137,7 +137,7 @@ def _restore_parallel_context(origin_parallel_mode, origin_dataset_strategy):
 
 def _get_group_name(group_map, group):
     """get group name"""
-    group_name = str(group)
+    group_name = "remove_redundancy" + str(group)
     is_manual_communication_group = True
     if group_map:
         for name, rank_list in group_map.items():
@@ -145,8 +145,6 @@ def _get_group_name(group_map, group):
                 group_name = name
                 is_manual_communication_group = False
                 break
-    if is_manual_communication_group:
-        create_group(str(group), list(group))
     return group_name, is_manual_communication_group
 
 
@@ -191,6 +189,8 @@ def _single_parameter_broadcast(net, layout, param_not_load=None):
     net_param_dict = net.parameters_dict()
     _chang_parallel_context(origin_dataset_strategy)
     group_map = _get_group_map()
+    if group_map:
+        group_map = {key: group_map[key] for key in sorted(group_map.keys())}
     for group, params in param_redundancy_reversed.items():
         group_name, is_manual_communication_group = _get_group_name(group_map, group)
         allreduce_input = []
@@ -206,6 +206,8 @@ def _single_parameter_broadcast(net, layout, param_not_load=None):
             allreduce_input.append(real_param)
         if not allreduce_input:
             continue
+        if is_manual_communication_group:
+            create_group(group_name, list(group))
         allreduce_input.sort(key=lambda param: (str(param.shape), str(param.dtype)))
         communicator = SingleCommunicator(group_name)
         for real_param in allreduce_input:
@@ -257,12 +259,13 @@ class CommTensorDataForPP(Cell):
         self._current_rank_has_data = self._current_rank_id in src_dtensor_info.layout.to_dict()["rank_list"]
         self._diff_rank_id = [
             rank_id for rank_id in dst_dtensor_info.layout.to_dict()["rank_list"] if rank_id not in self._from_rank_id]
-        self.all_reduce = P.AllReduce(group=self._create_all_reduce_group())
+        self._group, self._root_idx = self._create_all_reduce_group()
 
     def comm_data(self, comm_data):
         """communicate data"""
-        out_tensor = self.all_reduce(comm_data)
-        return out_tensor
+        from mindspore import mint
+        comm_handle = mint.distributed.broadcast(comm_data, self._root_idx, self._group, async_op=False)
+        return comm_handle
 
     def _create_all_reduce_group(self):
         """create all reduce group"""
@@ -271,6 +274,7 @@ class CommTensorDataForPP(Cell):
         end_stage = self._from_dev_num_in_stage * (current_rank_stage_id + 1)
         rank_pos_in_stage = [rank_id for rank_id in range(self._from_dev_num_in_stage * current_rank_stage_id,
                                                           end_stage)].index(self._current_rank_id)
+        root_idx = self._from_rank_id[rank_pos_in_stage]
         all_reduce_rank_list = [self._from_rank_id[rank_pos_in_stage]]
         while rank_pos_in_stage < len(self._diff_rank_id):
             all_reduce_rank_list.append(self._diff_rank_id[rank_pos_in_stage])
@@ -279,11 +283,11 @@ class CommTensorDataForPP(Cell):
         str_rank_list = '-'.join([str(rank) for rank in all_reduce_rank_list])
         all_reduce_group = f"pp_allreduce_group-{str_rank_list}"
         if all_reduce_group in ALLREDUCE_GROUP_LIST:
-            return all_reduce_group
+            return all_reduce_group, root_idx
         ALLREDUCE_GROUP_LIST.append(all_reduce_group)
         create_group(all_reduce_group, all_reduce_rank_list)
         logger.debug(f"Create group {all_reduce_group} for tensor data communication.")
-        return all_reduce_group
+        return all_reduce_group, root_idx
 
 
 class RedistributionCell(Cell):

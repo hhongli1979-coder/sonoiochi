@@ -1,4 +1,4 @@
-# Copyright 2020-2024 Huawei Technologies Co., Ltd
+# Copyright 2020-2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,13 +13,16 @@
 # limitations under the License.
 # ============================================================================
 """ Mstx class for NPU profiling """
+import os
+from os.path import basename
 import mindspore
 import mindspore._c_expression as c_expression
 
 from mindspore import context
 from mindspore import log as logging
 from mindspore.runtime import Stream
-from mindspore.profiler.common.constant import DeviceTarget
+from mindspore.profiler.common.constant import DeviceTarget, CannLibName
+from mindspore.profiler.common.path_manager import PathManager
 
 
 class Mstx:
@@ -29,6 +32,11 @@ class Mstx:
     """
 
     NPU_PROFILER = c_expression.Profiler.get_instance(DeviceTarget.NPU.value)
+    enable = any(
+        basename(path) == CannLibName.CANN_MSPTI and PathManager.check_cann_lib_valid(path)
+        for path in os.environ.get("LD_PRELOAD", "").split(":")
+        if path.strip()
+    )
 
     @staticmethod
     def mark(message: str, stream: mindspore.runtime.Stream = None) -> None:
@@ -43,6 +51,7 @@ class Mstx:
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
+            >>> import mindspore
             >>> from mindspore import nn
             >>> import mindspore.dataset as ds
             >>> from mindspore import Profiler
@@ -78,16 +87,23 @@ class Mstx:
             ...     ms.set_context(mode=ms.PYNATIVE_MODE)
             ...     ms.set_device(device_target="Ascend", device_id=0)
             ...     # Init Profiler
-            ...     with Profiler(profiler_level=ProfilerLevel.LevelNone,
-            ...                   on_trace_ready=tensorboard_trace_handler,
-            ...                   activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-            ...                   schedule=schedule(wait=0, warmup=0, active=3, repeat=1, skip_first=0),
-            ...                   mstx=True) as profiler:
+            ...     experimental_config = mindspore.profiler._ExperimentalConfig(
+            ...                                 profiler_level=ProfilerLevel.LevelNone,
+            ...                                 mstx=True)
+            ...     # Note that the Profiler should be initialized before model.train
+            ...     with mindspore.profiler.profile(
+            ...         activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
+            ...         schedule=schedule(wait=0, warmup=0, active=3, repeat=1, skip_first=0),
+            ...         on_trace_ready=mindspore.profiler.tensorboard_trace_handler("./data"),
+            ...         experimental_config=experimental_config
+            ...     ) as profiler:
             ...         net = Net()
             ...         for i in range(5):
             ...             train(net)
             ...             profiler.step()
         """
+        if not Mstx.enable:
+            return
         if context.get_context('device_target') != DeviceTarget.NPU.value:
             return
         if not Mstx.NPU_PROFILER:
@@ -123,6 +139,7 @@ class Mstx:
         Examples:
             >>> import numpy as np
             >>> import mindspore as ms
+            >>> import mindspore
             >>> from mindspore import nn
             >>> import mindspore.dataset as ds
             >>> from mindspore import Profiler
@@ -157,16 +174,24 @@ class Mstx:
             ...     # when in mindspore.GRAPH_MODE
             ...     ms.set_context(mode=ms.PYNATIVE_MODE)
             ...     ms.set_device(device_target="Ascend", device_id=0)
-            ...     with Profiler(profiler_level=ProfilerLevel.LevelNone,
-            ...                   on_trace_ready=tensorboard_trace_handler,
-            ...                   activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-            ...                   schedule=schedule(wait=0, warmup=0, active=3, repeat=1, skip_first=0),
-            ...                   mstx=True) as profiler:
+            ...     # Init Profiler
+            ...     experimental_config = mindspore.profiler._ExperimentalConfig(
+            ...                                 profiler_level=ProfilerLevel.LevelNone,
+            ...                                 mstx=True)
+            ...     # Note that the Profiler should be initialized before model.train
+            ...     with mindspore.profiler.profile(
+            ...         activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
+            ...         schedule=schedule(wait=0, warmup=0, active=3, repeat=1, skip_first=0),
+            ...         on_trace_ready=mindspore.profiler.tensorboard_trace_handler("./data"),
+            ...         experimental_config=experimental_config
+            ...     ) as profiler:
             ...         net = Net()
             ...         for i in range(5):
             ...             train(net)
             ...             profiler.step()
         """
+        if not Mstx.enable:
+            return 0
         if context.get_context('device_target') != DeviceTarget.NPU.value:
             return 0
         if not Mstx.NPU_PROFILER:
@@ -202,6 +227,8 @@ class Mstx:
             >>> # model.train(1, data)
             >>> # mstx.range_end(range_id)
         """
+        if not Mstx.enable or range_id == 0:
+            return
         if context.get_context('device_target') != DeviceTarget.NPU.value:
             return
         if not Mstx.NPU_PROFILER:

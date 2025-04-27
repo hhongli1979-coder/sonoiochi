@@ -19,6 +19,7 @@
 #include <vector>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/core/mindrt/include/thread/threadpool.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
@@ -57,7 +58,6 @@
 #include "utils/phase.h"
 #include "common/common_utils.h"
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-#include "include/common/utils/signal_util.h"
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #endif
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -116,6 +116,7 @@ static constexpr size_t kAsyncLaunchThreadNum = 1;
 static constexpr size_t kMultiPipelineThreadNum = 3;
 
 static constexpr size_t kMaxBindCoreThreadNum = 5;
+static const size_t kBindCoreThreadStep = 20;
 
 bool GetNeedSyncStream(const GraphCompilerInfo &graph_compiler_info) {
   auto ms_context = MsContext::GetInstance();
@@ -859,11 +860,6 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
 }
 
 ActorSet *GraphScheduler::Transform(const GraphCompilerInfo &graph_compiler_info) {
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
-  if (!RegisterGlobalSignalHandler(DefaultIntHandler)) {
-    MS_EXCEPTION(RuntimeError) << "Failed to register the callback signal handling.";
-  }
-#endif
   struct ScopeCleaner {
     GraphScheduler *const scheduler_;
     explicit ScopeCleaner(GraphScheduler *scheduler) : scheduler_(scheduler) {}
@@ -1182,6 +1178,9 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
     actor_set->output_actor_->ResetState();
     actor_set->is_execution_failed_ = false;
     ClearActorData(actor_set);
+    if (actor_set != nullptr && actor_set->control_actors_ != nullptr) {
+      control_node_scheduler_.ClearExitActorDeviceTensors(actor_set->control_actors_->exit_actors_);
+    }
     MsException::Instance().ResetException();
     MS_LOG(WARNING) << "Clear state end.";
   }
@@ -1371,15 +1370,22 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
                << ", execution time: " << execution_time
                << " ms in multi thread or not: " << actor_set->is_multi_thread_execution_ << ".";
 
+  MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
+  auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
+  MS_EXCEPTION_IF_NULL(thread_pool);
+  static bool bind_core_flag = false;
+  static bool env_runtime_reserved_empty = common::GetEnv("CONFIG_BIND_RUNTIME_LIST").empty();
+  if (!env_runtime_reserved_empty && bind_core_flag == false && actor_set->execution_count_ == kBindCoreThreadStep) {
+    thread_pool->ThreadPoolSetAffinity();
+    bind_core_flag = true;
+  }
+
   if (!CheckSingleThreadRunningCondition(actor_set, strategy)) {
     return;
   }
 
   // When the constraint condition of single thread execution is met,
   // if the actor threads num are less than or equal to 1, it will be run in sync mode.
-  MS_EXCEPTION_IF_NULL(ActorMgr::GetActorMgrRef());
-  auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
-  MS_EXCEPTION_IF_NULL(thread_pool);
   if (thread_pool->GetActorThreadNum() <= 1) {
     actor_set->is_multi_thread_execution_ = false;
     return;
@@ -1624,7 +1630,11 @@ void GraphScheduler::UpdateDeviceAddressByRefInternalParameter(const GraphCompil
       MS_LOG(DEBUG) << "After increase ref count for device address:" << origin_node_output_addr
                     << " ref count:" << origin_node_output_addr->original_ref_count();
       origin_node_output_addr->ResetRefCount();
-      cur_node_output_addr->set_pointer_ref_count(origin_node_output_addr->pointer_ref_count());
+      const auto &parser = graph_compiler_info.control_node_parser_;
+      if (parser == nullptr || !parser->IsInited() ||
+          parser->IsSameKernelGraphGroup(front_output_with_index.first, graph)) {
+        cur_node_output_addr->set_pointer_ref_count(origin_node_output_addr->pointer_ref_count());
+      }
     }
   }
 }

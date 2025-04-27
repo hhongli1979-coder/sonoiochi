@@ -104,7 +104,7 @@ from mindspore.ops._utils.utils import ms_arrange
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     flip, transpose, triu, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, masked_select, \
     broadcast_to, strided_slice, ones, zeros, max_, min_, select, zero_, view_as, \
-    expand_as, unstack_ext_op, full_like_op, \
+    expand_as, unstack_ext_view_op, full_like_op, \
     index_fill_scalar, index_fill_tensor
 from mindspore.ops.auto_generate import take, tensor_scatter_elements as tensor_scatter_elements_ext
 from mindspore.ops.auto_generate.gen_ops_prim import scatter_add_ext_op, gather_d_op, slice_op, tril_ext_op
@@ -1126,11 +1126,6 @@ def ones_like(input, *, dtype=None):
         >>> input = mindspore.ops.arange(4)
         >>> mindspore.ops.ones_like(input)
         Tensor(shape=[4], dtype=Int64, value= [1, 1, 1, 1])
-        >>> mindspore.ops.ones_like(x, dtype=mindspore.float32)
-        Tensor(shape=[3, 2], dtype=Float32, value=
-        [[ 1.00000000e+00,  1.00000000e+00],
-         [ 1.00000000e+00,  1.00000000e+00],
-         [ 1.00000000e+00,  1.00000000e+00]])
     """
     output = ones_like_(input)
     _dtype = input.dtype if dtype is None else dtype
@@ -1160,11 +1155,6 @@ def zeros_like(input, *, dtype=None):
         >>> input = mindspore.ops.arange(4)
         >>> mindspore.ops.zeros_like(input)
         Tensor(shape=[4], dtype=Int64, value= [0, 0, 0, 0])
-        >>> mindspore.ops.zeros_like(x, dtype=mindspore.float32)
-        Tensor(shape=[3, 2], dtype=Float32, value=
-        [[ 0.00000000e+00,  0.00000000e+00],
-         [ 0.00000000e+00,  0.00000000e+00],
-         [ 0.00000000e+00,  0.00000000e+00]])
     """
     _dtype = input.dtype if dtype is None else dtype
     output = zeros_like_(input)
@@ -1346,9 +1336,9 @@ def unique(input):
         >>> x = mindspore.tensor([1, 2, 5, 2], mindspore.int32)
         >>> output, indices = mindspore.ops.unique(x)
         >>> print(output)
-        [1, 2, 5]
+        [1 2 5]
         >>> print(indices)
-        [0, 1, 2, 1]
+        [0 1 2 1]
     """
     shape_x = input.shape
     length_x = get_x_shape(shape_x)
@@ -1991,7 +1981,7 @@ def unbind_ext(input, dim=0):
         (Tensor(shape=[3], dtype=Int64, value=[1, 2, 3]), Tensor(shape=[3], dtype=Int64, value=[4, 5, 6]),
         Tensor(shape=[3], dtype=Int64, value=[7, 8, 9]))
     """
-    return unstack_ext_op(input, dim)
+    return unstack_ext_view_op(input, dim)
 
 
 def unsqueeze(input, dim):
@@ -2090,7 +2080,6 @@ def scatter_mul(input_x, indices, updates):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
         >>> import mindspore
         >>> input_x = mindspore.Parameter(mindspore.tensor([[1.0, 1.0, 1.0],
         ...                               [2.0, 2.0, 2.0]], mindspore.float32), name="x")
@@ -2101,8 +2090,8 @@ def scatter_mul(input_x, indices, updates):
         [[2. 2. 2.]
          [4. 4. 4.]]
         >>> # for input_x will be updated after the operation is completed. input_x need to be re-initialized.
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.array([[1.0, 1.0, 1.0],
-        ...                                                [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
+        >>> input_x = mindspore.Parameter(mindspore.tensor([[1.0, 1.0, 1.0],
+        ...                                                [2.0, 2.0, 2.0]], mindspore.float32), name="x")
         >>> # for indices = [[0, 1], [1, 1]]
         >>> # step 1: [0, 1]
         >>> # input_x[0] = [1.0, 1.0, 1.0] * [1.0, 1.0, 1.0] = [1.0, 1.0, 1.0]
@@ -2110,16 +2099,16 @@ def scatter_mul(input_x, indices, updates):
         >>> # step 2: [1, 1]
         >>> # input_x[1] = [6.0, 6.0, 6.0] * [7.0, 7.0, 7.0] = [42.0, 42.0, 42.0]
         >>> # input_x[1] = [42.0, 42.0, 42.0] * [9.0, 9.0, 9.0] = [378.0, 378.0, 378.0]
-        >>> indices = mindspore.tensor(np.array([[0, 1], [1, 1]]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
-        ...                            [[7.0, 7.0, 7.0], [9.0, 9.0, 9.0]]]), mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 1], [1, 1]], mindspore.int32)
+        >>> updates = mindspore.tensor([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
+        ...                            [[7.0, 7.0, 7.0], [9.0, 9.0, 9.0]]], mindspore.float32)
         >>> output = mindspore.ops.scatter_mul(input_x, indices, updates)
         >>> print(output)
         [[  1.   1.   1.]
          [378. 378. 378.]]
         >>> # for input_x will be updated after the operation is completed. input_x need to be re-initialized.
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.array([[1.0, 1.0, 1.0],
-        ...                                                [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
+        >>> input_x = mindspore.Parameter(mindspore.tensor([[1.0, 1.0, 1.0],
+        ...                                                [2.0, 2.0, 2.0]], mindspore.float32), name="x")
         >>> # for indices = [[1, 0], [1, 1]]
         >>> # step 1: [1, 0]
         >>> # input_x[0] = [1.0, 1.0, 1.0] * [3.0, 3.0, 3.0] = [3.0, 3.0, 3.0]
@@ -2127,16 +2116,16 @@ def scatter_mul(input_x, indices, updates):
         >>> # step 2: [1, 1]
         >>> # input_x[1] = [2.0, 2.0, 2.0] * [7.0, 7.0, 7.0] = [14.0, 14.0, 14.0]
         >>> # input_x[1] = [14.0, 14.0, 14.0] * [9.0, 9.0, 9.0] = [126.0, 126.0, 126.0]
-        >>> indices = mindspore.tensor(np.array([[1, 0], [1, 1]]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
-        ...                            [[7.0, 7.0, 7.0], [9.0, 9.0, 9.0]]]), mindspore.float32)
+        >>> indices = mindspore.tensor([[1, 0], [1, 1]], mindspore.int32)
+        >>> updates = mindspore.tensor([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
+        ...                            [[7.0, 7.0, 7.0], [9.0, 9.0, 9.0]]], mindspore.float32)
         >>> output = mindspore.ops.scatter_mul(input_x, indices, updates)
         >>> print(output)
         [[  3.   3.   3.]
          [126. 126. 126.]]
         >>> # for input_x will be updated after the operation is completed. input_x need to be re-initialized.
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.array([[1.0, 1.0, 1.0],
-        ...                                                [2.0, 2.0, 2.0]]), mindspore.float32), name="x")
+        >>> input_x = mindspore.Parameter(mindspore.tensor([[1.0, 1.0, 1.0],
+        ...                                                [2.0, 2.0, 2.0]], mindspore.float32), name="x")
         >>> # for indices = [[0, 1], [0, 1]]
         >>> # step 1: [0, 1]
         >>> # input_x[0] = [1.0, 1.0, 1.0] * [1.0, 1.0, 1.0] = [1.0, 1.0, 1.0]
@@ -2144,9 +2133,9 @@ def scatter_mul(input_x, indices, updates):
         >>> # step 2: [0, 1]
         >>> # input_x[0] = [1.0, 1.0, 1.0] * [7.0, 7.0, 7.0] = [7.0, 7.0, 7.0]
         >>> # input_x[1] = [6.0, 6.0, 6.0] * [9.0, 9.0, 9.0] = [54.0, 54.0, 54.0]
-        >>> indices = mindspore.tensor(np.array([[0, 1], [0, 1]]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
-        ...                            [[7.0, 7.0, 7.0], [9.0, 9.0, 9.0]]]), mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 1], [0, 1]], mindspore.int32)
+        >>> updates = mindspore.tensor([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
+        ...                            [[7.0, 7.0, 7.0], [9.0, 9.0, 9.0]]], mindspore.float32)
         >>> output = mindspore.ops.scatter_mul(input_x, indices, updates)
         >>> print(output)
         [[ 7.  7.  7.]
@@ -2183,11 +2172,10 @@ def scatter_max(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> input_x = mindspore.Parameter(mindspore.tensor([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
         ...                               mindspore.float32), name="input_x")
         >>> indices = mindspore.tensor([[0, 0], [1, 1]], mindspore.int32)
-        >>> updates = mindspore.tensor(np.ones([2, 2, 3]) * 88, mindspore.float32)
+        >>> updates = mindspore.tensor(mindspore.ops.ones([2, 2, 3]) * 88, mindspore.float32)
         >>> output = mindspore.ops.scatter_max(input_x, indices, updates)
         >>> print(output)
         [[88. 88. 88.]
@@ -2263,10 +2251,10 @@ def scatter_min(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.zeros((2, 3)), mindspore.float32), name="input_x")
+        >>> input_x = mindspore.Parameter(mindspore.tensor(mindspore.ops.zeros((2, 3)),
+        ...                               mindspore.float32), name="input_x")
         >>> indices = mindspore.tensor([1, 0], mindspore.int32)
-        >>> update = mindspore.tensor(np.arange(6).reshape((2, 3)), mindspore.float32)
+        >>> update = mindspore.tensor(mindspore.ops.arange(0, 6).reshape((2, 3)), mindspore.float32)
         >>> output = mindspore.ops.scatter_min(input_x, indices, update)
         >>> print(output)
         [[0. 0. 0.]
@@ -2301,7 +2289,6 @@ def scatter_div(input_x, indices, updates):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
         >>> import mindspore
         >>> input_x = mindspore.Parameter(mindspore.tensor([[6.0, 6.0, 6.0], [2.0, 2.0, 2.0]],
         ...                               mindspore.float32), name="x")
@@ -2312,8 +2299,8 @@ def scatter_div(input_x, indices, updates):
         [[3. 3. 3.]
          [1. 1. 1.]]
         >>> # for input_x will be updated after the operation is completed. input_x need to be re-initialized.
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.array([[105.0, 105.0, 105.0],
-        ...                                                [315.0, 315.0, 315.0]]), mindspore.float32), name="x")
+        >>> input_x = mindspore.Parameter(mindspore.tensor([[105.0, 105.0, 105.0],
+        ...                                                [315.0, 315.0, 315.0]], mindspore.float32), name="x")
         >>> # for indices = [[0, 1], [1, 1]]
         >>> # step 1: [0, 1]
         >>> # input_x[0] = [105.0, 105.0, 105.0] / [1.0, 1.0, 1.0] = [105.0, 105.0, 105.0]
@@ -2321,16 +2308,16 @@ def scatter_div(input_x, indices, updates):
         >>> # step 2: [1, 1]
         >>> # input_x[1] = [105.0, 105.0, 105.0] / [5.0, 5.0, 5.0] = [21.0, 21.0, 21.0]
         >>> # input_x[1] = [21.0, 21.0, 21.0] / [7.0, 7.0, 7.0] = [3.0, 3.0, 3.0]
-        >>> indices = mindspore.tensor(np.array([[0, 1], [1, 1]]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
-        ...                            [[5.0, 5.0, 5.0], [7.0, 7.0, 7.0]]]), mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 1], [1, 1]], mindspore.int32)
+        >>> updates = mindspore.tensor([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
+        ...                            [[5.0, 5.0, 5.0], [7.0, 7.0, 7.0]]], mindspore.float32)
         >>> output = mindspore.ops.scatter_div(input_x, indices, updates)
         >>> print(output)
         [[105. 105. 105.]
          [  3.   3.   3.]]
         >>> # for input_x will be updated after the operation is completed. input_x need to be re-initialized.
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.array([[105.0, 105.0, 105.0],
-        ...                                                [315.0, 315.0, 315.0]]), mindspore.float32), name="x")
+        >>> input_x = mindspore.Parameter(mindspore.tensor([[105.0, 105.0, 105.0],
+        ...                                                [315.0, 315.0, 315.0]], mindspore.float32), name="x")
         >>> # for indices = [[1, 0], [1, 1]]
         >>> # step 1: [1, 0]
         >>> # input_x[0] = [105.0, 105.0, 105.0] / [3.0, 3.0, 3.0] = [35.0, 35.0, 35.0]
@@ -2338,9 +2325,9 @@ def scatter_div(input_x, indices, updates):
         >>> # step 2: [1, 1]
         >>> # input_x[1] = [315.0, 315.0, 315.0] / [5.0, 5.0, 5.0] = [63.0 63.0 63.0]
         >>> # input_x[1] = [63.0 63.0 63.0] / [7.0, 7.0, 7.0] = [9.0, 9.0, 9.0]
-        >>> indices = mindspore.tensor(np.array([[1, 0], [1, 1]]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
-        ...                            [[5.0, 5.0, 5.0], [7.0, 7.0, 7.0]]]), mindspore.float32)
+        >>> indices = mindspore.tensor([[1, 0], [1, 1]], mindspore.int32)
+        >>> updates = mindspore.tensor([[[1.0, 1.0, 1.0], [3.0, 3.0, 3.0]],
+        ...                            [[5.0, 5.0, 5.0], [7.0, 7.0, 7.0]]], mindspore.float32)
         >>> output = mindspore.ops.scatter_div(input_x, indices, updates)
         >>> print(output)
         [[35. 35. 35.]
@@ -2418,7 +2405,6 @@ def scatter_nd_add(input_x, indices, updates, use_locking=False):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> input_x = mindspore.Parameter(mindspore.tensor([1, 2, 3, 4, 5, 6, 7, 8],
         ...                               mindspore.float32), name="x")
         >>> indices = mindspore.tensor([[2], [4], [1], [7]], mindspore.int32)
@@ -2426,7 +2412,7 @@ def scatter_nd_add(input_x, indices, updates, use_locking=False):
         >>> output = mindspore.ops.scatter_nd_add(input_x, indices, updates, False)
         >>> print(output)
         [ 1. 10.  9.  4. 12.  6.  7. 17.]
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.zeros((4, 4, 4)), mindspore.int32))
+        >>> input_x = mindspore.Parameter(mindspore.tensor(mindspore.ops.zeros((4, 4, 4)), mindspore.int32))
         >>> indices = mindspore.tensor([[0], [2]], mindspore.int32)
         >>> updates = mindspore.tensor([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]], mindspore.int32)
@@ -2479,7 +2465,6 @@ def scatter_nd_sub(input_x, indices, updates, use_locking=False):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> input_x = mindspore.Parameter(mindspore.tensor([1, 2, 3, 4, 5, 6, 7, 8],
         ...                               mindspore.float32), name="x")
         >>> indices = mindspore.tensor([[2], [4], [1], [7]], mindspore.int32)
@@ -2487,7 +2472,7 @@ def scatter_nd_sub(input_x, indices, updates, use_locking=False):
         >>> output = mindspore.ops.scatter_nd_sub(input_x, indices, updates, False)
         >>> print(output)
         [ 1. -6. -3.  4. -2.  6.  7. -1.]
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.zeros((4, 4, 4)), mindspore.int32))
+        >>> input_x = mindspore.Parameter(mindspore.tensor(mindspore.ops.zeros((4, 4, 4)), mindspore.int32))
         >>> indices = mindspore.tensor([[0], [2]], mindspore.int32)
         >>> updates = mindspore.tensor([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]], mindspore.int32)
@@ -2540,7 +2525,6 @@ def scatter_nd_mul(input_x, indices, updates, use_locking=False):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> input_x = mindspore.Parameter(mindspore.tensor([1, 2, 3, 4, 5, 6, 7, 8],
         ...                               mindspore.float32), name="x")
         >>> indices = mindspore.tensor([[2], [4], [1], [7]], mindspore.int32)
@@ -2548,7 +2532,7 @@ def scatter_nd_mul(input_x, indices, updates, use_locking=False):
         >>> output = mindspore.ops.scatter_nd_mul(input_x, indices, updates)
         >>> print(output)
         [ 1. 16. 18.  4. 35.  6.  7. 72.]
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.ones((4, 4, 4)), mindspore.int32))
+        >>> input_x = mindspore.Parameter(mindspore.tensor(mindspore.ops.ones((4, 4, 4)), mindspore.int32))
         >>> indices = mindspore.tensor([[0], [2]], mindspore.int32)
         >>> updates = mindspore.tensor([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]], mindspore.int32)
@@ -2600,7 +2584,6 @@ def scatter_nd_div(input_x, indices, updates, use_locking=False):
         ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
         >>> import mindspore
         >>> input_x = mindspore.Parameter(mindspore.tensor([1, 2, 3, 4, 5, 6, 7, 8],
         ...                               mindspore.float32), name="x")
@@ -2610,10 +2593,10 @@ def scatter_nd_div(input_x, indices, updates, use_locking=False):
         >>> print(output)
         [1.         0.25       0.5        4.         0.71428573 6.
          7.         0.8888889 ]
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.ones((4, 4, 4)), mindspore.float32))
-        >>> indices = mindspore.tensor(np.array([[0], [2]]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
-        ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]]), mindspore.float32)
+        >>> input_x = mindspore.Parameter(mindspore.tensor(mindspore.ops.ones((4, 4, 4)), mindspore.float32))
+        >>> indices = mindspore.tensor([[0], [2]], mindspore.int32)
+        >>> updates = mindspore.tensor([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
+        ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]], mindspore.float32)
         >>> output = mindspore.ops.scatter_nd_div(input_x, indices, updates, False)
         >>> print(output)
         [[[1.         1.         1.         1.        ]
@@ -2664,7 +2647,6 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> input_x = mindspore.Parameter(mindspore.tensor([1, 2, 3, 4, 5, 6, 7, 8],
         ...                               mindspore.float32), name="x")
         >>> indices = mindspore.tensor([[2], [4], [1], [7]], mindspore.int32)
@@ -2672,7 +2654,7 @@ def scatter_nd_max(input_x, indices, updates, use_locking=False):
         >>> output = mindspore.ops.scatter_nd_max(input_x, indices, updates, False)
         >>> print(output)
         [1. 8. 6. 4. 7. 6. 7. 9.]
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.ones((4, 4, 4)), mindspore.int32))
+        >>> input_x = mindspore.Parameter(mindspore.tensor(mindspore.ops.ones((4, 4, 4)), mindspore.int32))
         >>> indices = mindspore.tensor([[0], [2]], mindspore.int32)
         >>> updates = mindspore.tensor([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]], mindspore.int32)
@@ -2726,14 +2708,13 @@ def scatter_nd_min(input_x, indices, updates, use_locking=False):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.ones(8) * 10, mindspore.float32), name="x")
+        >>> input_x = mindspore.Parameter(mindspore.tensor(mindspore.ops.ones(8) * 10, mindspore.float32), name="x")
         >>> indices = mindspore.tensor([[2], [4], [1], [7]], mindspore.int32)
         >>> updates = mindspore.tensor([6, 7, 8, 9], mindspore.float32)
         >>> output = mindspore.ops.scatter_nd_min(input_x, indices, updates, False)
         >>> print(output)
         [10.  8.  6. 10.  7. 10. 10.  9.]
-        >>> input_x = mindspore.Parameter(mindspore.tensor(np.ones((4, 4, 4)) * 10, mindspore.int32))
+        >>> input_x = mindspore.Parameter(mindspore.tensor(mindspore.ops.ones((4, 4, 4)) * 10, mindspore.int32))
         >>> indices = mindspore.tensor([[0], [2]], mindspore.int32)
         >>> updates = mindspore.tensor([[[1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3], [4, 4, 4, 4]],
         ...                            [[5, 5, 5, 5], [6, 6, 6, 6], [7, 7, 7, 7], [8, 8, 8, 8]]], mindspore.int32)
@@ -2923,9 +2904,8 @@ def gather_elements(input, dim, index):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> x = mindspore.tensor(np.array([[1, 2], [3, 4]]), mindspore.int32)
-        >>> index = mindspore.tensor(np.array([[0, 0], [1, 0]]), mindspore.int32)
+        >>> x = mindspore.tensor([[1, 2], [3, 4]], mindspore.int32)
+        >>> index = mindspore.tensor([[0, 0], [1, 0]], mindspore.int32)
         >>> dim = 1
         >>> output = mindspore.ops.gather_elements(x, dim, index)
         >>> print(output)
@@ -2963,10 +2943,9 @@ def tensor_scatter_add(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> input_x = mindspore.tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> indices = mindspore.tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([1.0, 2.2]), mindspore.float32)
+        >>> input_x = mindspore.tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 0], [0, 0]], mindspore.int32)
+        >>> updates = mindspore.tensor([1.0, 2.2], mindspore.float32)
         >>> output = mindspore.ops.tensor_scatter_add(input_x, indices, updates)
         >>> print(output)
         [[ 3.1  0.3  3.6]
@@ -3003,13 +2982,13 @@ def tensor_scatter_sub(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> input = mindspore.tensor([[1, 2, 3], [4, 5, 6]])
+        >>> input = mindspore.tensor([[1, 2, 3], [4, 5, 6]], mindspore.float32)
         >>> indices = mindspore.tensor([[0, 0], [1, 1]])
-        >>> updates = mindspore.tensor([5, 5])
+        >>> updates = mindspore.tensor([5, 5], mindspore.float32)
         >>> mindspore.ops.tensor_scatter_sub(input, indices, updates)
-        Tensor(shape=[2, 3], dtype=Int64, value=
-        [[-4,  2,  3],
-         [ 4,  0,  6]])
+        Tensor(shape=[2, 3], dtype=Float32, value=
+        [[-4.00000000e+00,  2.00000000e+00,  3.00000000e+00],
+         [ 4.00000000e+00,  0.00000000e+00,  6.00000000e+00]])
     """
 
     return tensor_scatter_sub_(input_x, indices, updates)
@@ -3082,13 +3061,13 @@ def tensor_scatter_min(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> input_x = mindspore.tensor([[1, 2, 3], [4, 5, 6]])
+        >>> input_x = mindspore.tensor([[1, 2, 3], [4, 5, 6]], mindspore.float32)
         >>> indices = mindspore.tensor([[0, 0], [1, 1]])
-        >>> updates = mindspore.tensor([5, 1])
+        >>> updates = mindspore.tensor([5, 1], mindspore.float32)
         >>> mindspore.ops.tensor_scatter_min(input_x, indices, updates)
-        Tensor(shape=[2, 3], dtype=Int64, value=
-        [[1, 2, 3],
-         [4, 1, 6]])
+        Tensor(shape=[2, 3], dtype=Float32, value=
+        [[ 1.00000000e+00,  2.00000000e+00,  3.00000000e+00],
+         [ 4.00000000e+00,  1.00000000e+00,  6.00000000e+00]])
     """
     return tensor_scatter_min_(input_x, indices, updates)
 
@@ -3421,10 +3400,9 @@ def space_to_batch_nd(input_x, block_size, paddings):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
         >>> block_size = [2, 2]
         >>> paddings = [[0, 0], [0, 0]]
-        >>> input_x = mindspore.tensor(np.array([[[[1, 2], [3, 4]]]]), mindspore.float32)
+        >>> input_x = mindspore.tensor([[[[1, 2], [3, 4]]]], mindspore.float32)
         >>> output = mindspore.ops.space_to_batch_nd(input_x, block_size, paddings)
         >>> print(output)
         [[[[1.]]]
@@ -3529,14 +3507,15 @@ def matrix_diag(x, k=0, num_rows=-1, num_cols=-1, padding_value=0, align="RIGHT_
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import numpy as np
         >>> import mindspore
         >>> x = mindspore.tensor([[8., 9., 0.],
         ...                      [1., 2., 3.],
         ...                      [0., 4., 5.]])
-        >>> k = mindspore.tensor(np.array([-1, 1])
-        >>> padding_value = mindspore.tensor(11)
-        >>> output = ops.matrix_diag(x, k, mindspore.tensor(3), mindspore.tensor(3), padding_value, align='LEFT_RIGHT')
+        >>> k = mindspore.tensor([-1, 1], mindspore.int32)
+        >>> padding_value = mindspore.tensor(11.)
+        >>> num_rows = mindspore.tensor(3, mindspore.int32)
+        >>> num_cols = mindspore.tensor(3, mindspore.int32)
+        >>> output = mindspore.ops.matrix_diag(x, k, num_rows, num_cols, padding_value, align='LEFT_RIGHT')
         >>> print(output)
         [[ 1.  8. 11.]
          [ 4.  2.  9.]
@@ -3566,7 +3545,7 @@ def matrix_diag_part(x, k, padding_value, align="RIGHT_LEFT"):
         x (Tensor): The input tensor with rank r, where r >= 2.
         k (Union[int, Tensor], optional): Diagonal offsets. Positive value means superdiagonal, and negative value
             means subdiagonals. When `k` is a pair of integers specifying the low and high ends of a matrix band.
-        padding_value (Union[int, float, Tensor], optional): The number to fill the area outside the specified
+        padding_value (Tensor): The number to fill the area outside the specified
             diagonal band.
         align (str, optional): specifies how superdiagonals and subdiagonals should be aligned.
             Supported values ``"RIGHT_LEFT"`` , ``"LEFT_RIGHT"`` , ``"LEFT_LEFT"`` , ``"RIGHT_RIGHT"`` .
@@ -3779,10 +3758,9 @@ def meshgrid(*inputs, indexing='xy'):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> x = mindspore.tensor(np.array([1, 2, 3, 4]).astype(np.int32))
-        >>> y = mindspore.tensor(np.array([5, 6, 7]).astype(np.int32))
-        >>> z = mindspore.tensor(np.array([8, 9, 0, 1, 2]).astype(np.int32))
+        >>> x = mindspore.tensor([1, 2, 3, 4], mindspore.int32)
+        >>> y = mindspore.tensor([5, 6, 7], mindspore.int32)
+        >>> z = mindspore.tensor([8, 9, 0, 1, 2], mindspore.int32)
         >>> output = mindspore.ops.meshgrid(x, y, z, indexing='xy')
         >>> print(output)
         (Tensor(shape=[3, 4, 5], dtype=Int32, value=
@@ -4117,8 +4095,7 @@ def index_select(input, axis, index):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> input = mindspore.tensor(np.arange(16).astype(np.float32).reshape(2, 2, 4))
+        >>> input = mindspore.tensor(mindspore.ops.arange(0, 16).reshape(2, 2, 4), mindspore.float32)
         >>> print(input)
         [[[ 0.  1.  2.  3.]
           [ 4.  5.  6.  7.]]
@@ -4289,10 +4266,9 @@ def tensor_scatter_div(input_x, indices, updates):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> input_x = mindspore.tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> indices = mindspore.tensor(np.array([[0, 0], [0, 0]]), mindspore.int32)
-        >>> updates = mindspore.tensor(np.array([1.0, 2.0]), mindspore.float32)
+        >>> input_x = mindspore.tensor([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]], mindspore.float32)
+        >>> indices = mindspore.tensor([[0, 0], [0, 0]], mindspore.int32)
+        >>> updates = mindspore.tensor([1.0, 2.0], mindspore.float32)
         >>> output = mindspore.ops.tensor_scatter_div(input_x, indices, updates)
         >>> print(output)
         [[-0.05  0.3  3.6  ]
@@ -4699,60 +4675,56 @@ def tril(input, diagonal=0):  # pylint: disable=redefined-outer-name
 
 def tril_ext(input, diagonal=0):
     """
-    Returns the lower triangle part of `input` (elements that contain the diagonal and below),
-    and set the other elements to zeros.
+    Zero the input tensor above the diagonal specified.
 
     Args:
-        input (Tensor): A Tensor with shape :math:`(x_1, x_2, ..., x_R)`. The rank must be at least 2.
-            Supporting all number types including bool.
-        diagonal (int, optional): An optional attribute indicates the diagonal to consider, default: ``0``,
-            indicating the main diagonal.
+        input (Tensor): The input tensor. The rank must be at least 2.
+        diagonal (int, optional): The diagonal specified of 2-D tensor. Default ``0`` represents the main diagonal.
 
     Returns:
-        Tensor, the same shape and data type as the `input`.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
-        TypeError: If `diagonal` is not an int.
-        TypeError: If the type of `input` is neither number nor bool.
-        ValueError: If the rank of `input` is less than 2.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> result = ops.function.array_func.tril_ext(x)
-        >>> print(result)
-        [[ 1  0  0  0]
-         [ 5  6  0  0]
-         [10 11 12  0]
-         [14 15 16 17]]
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> result = ops.function.array_func.tril_ext(x, diagonal=1)
-        >>> print(result)
-        [[ 1  2  0  0]
-         [ 5  6  7  0]
-         [10 11 12 13]
-         [14 15 16 17]]
-        >>> x = Tensor(np.array([[ 1,  2,  3,  4],
-        ...                      [ 5,  6,  7,  8],
-        ...                      [10, 11, 12, 13],
-        ...                      [14, 15, 16, 17]]))
-        >>> result = ops.function.array_func.tril_ext(x, diagonal=-1)
-        >>> print(result)
-        [[ 0  0  0  0]
-         [ 5  0  0  0]
-         [10 11  0  0]
-         [14 15 16  0]]
+        >>> import mindspore
+        >>> input = mindspore.tensor([[ 1,  2,  3,  4],
+        ...                           [ 5,  6,  7,  8],
+        ...                           [10, 11, 12, 13],
+        ...                           [14, 15, 16, 17]])
+        >>> mindspore.ops.function.array_func.tril_ext(input)
+        Tensor(shape=[4, 4], dtype=Int64, value=
+        [[ 1,  0,  0,  0],
+         [ 5,  6,  0,  0],
+         [10, 11, 12,  0],
+         [14, 15, 16, 17]])
+        >>> mindspore.ops.function.array_func.tril_ext(input, 1)
+        Tensor(shape=[4, 4], dtype=Int64, value=
+        [[ 1,  2,  0,  0],
+         [ 5,  6,  7,  0],
+         [10, 11, 12, 13],
+         [14, 15, 16, 17]])
+        >>> mindspore.ops.function.array_func.tril_ext(input, -1)
+        Tensor(shape=[4, 4], dtype=Int64, value=
+        [[ 0,  0,  0,  0],
+         [ 5,  0,  0,  0],
+         [10, 11,  0,  0],
+         [14, 15, 16,  0]])
+        >>> input = mindspore.tensor([[[ 1,  2,  3],
+        ...                            [ 5,  6,  7],
+        ...                            [10, 11, 12]],
+        ...                           [[ 1,  2,  3],
+        ...                            [ 5,  6,  7],
+        ...                            [10, 11, 12]]])
+        >>> mindspore.ops.function.array_func.tril_ext(input)
+        Tensor(shape=[2, 3, 3], dtype=Int64, value=
+        [[[ 1,  0,  0],
+          [ 5,  6,  0],
+          [10, 11, 12]],
+         [[ 1,  0,  0],
+          [ 5,  6,  0],
+          [10, 11, 12]]])
     """
     return tril_ext_op(input, diagonal)
 
@@ -5041,9 +5013,8 @@ def hsplit(input, indices_or_sections):
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> input_x = np.arange(6).reshape((2, 3)).astype('float32')
-        >>> output = mindspore.ops.hsplit(mindspore.tensor(input_x), 3)
+        >>> input_x = mindspore.ops.arange(0, 6).reshape((2, 3))
+        >>> output = mindspore.ops.hsplit(mindspore.tensor(input_x, mindspore.float32), 3)
         >>> print(output)
         (Tensor(shape=[2, 1], dtype=Float32, value=[[ 0.00000000e+00], [ 3.00000000e+00]]),
          Tensor(shape=[2, 1], dtype=Float32, value=[[ 1.00000000e+00], [ 4.00000000e+00]]),
@@ -5381,8 +5352,8 @@ def aminmax(input, *, axis=0, keepdims=False):
     Examples:
         >>> import mindspore
         >>> input = mindspore.tensor([[9, 3, 4, 5],
-        >>>                           [5, 2, 7, 4],
-        >>>                           [8, 1, 3, 6]])
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, 6]])
         >>>
         >>> # case 1: By default, compute along axis 0.
         >>> mindspore.ops.aminmax(input)
@@ -5391,8 +5362,8 @@ def aminmax(input, *, axis=0, keepdims=False):
         >>>
         >>> # case 2: Disregard NaN (Not a Number) values present in the input during computation.
         >>> input = mindspore.tensor([[9, 3, 4, 5],
-        >>>                           [5, 2, 7, 4],
-        >>>                           [8, 1, 3, float('nan')]])
+        ...                           [5, 2, 7, 4],
+        ...                           [8, 1, 3, float('nan')]])
         >>> mindspore.ops.aminmax(input, axis=None)
         (Tensor(shape=[], dtype=Float32, value= 1),
          Tensor(shape=[], dtype=Float32, value= 9))
@@ -5988,9 +5959,8 @@ def argwhere(input):
         >>> x = mindspore.tensor([[[1,  0], [-5, 0]]], mindspore.int32)
         >>> output = mindspore.ops.argwhere(x)
         >>> print(output)
-        Tensor(shape=[2, 3], dtype=Int64, value=
-        [[0, 0, 0],
-        [0, 1, 0]])
+        [[0 0 0]
+         [0 1 0]]
     """
     return nonzero(input)
 
@@ -6109,8 +6079,7 @@ def _get_moved_perm(ndim, source, destination):
     Helper function for movedim, returns permutation after moving axis
     from source to destination.
     """
-    dest_sorted_idx = [i for i, _ in sorted(
-        enumerate(destination), key=operator.itemgetter(1))]
+    dest_sorted_idx = [i for i, _ in sorted(enumerate(destination), key=operator.itemgetter(1))]
     axis_orig = [i for i in builtins.range(0, ndim) if i not in source]
 
     k = 0

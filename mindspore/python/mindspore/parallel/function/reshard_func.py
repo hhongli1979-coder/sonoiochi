@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """Defines parameter operators with functional form."""
-import mindspore as ms
 from mindspore import context, ops
 from mindspore import log as logger
 from mindspore.ops import operations as P
@@ -22,30 +21,32 @@ from mindspore.common.tensor import Tensor
 from mindspore.communication.management import get_group_size, get_rank
 from mindspore.parallel.shard import Layout, _DistributedTensorInfo
 from mindspore.parallel._auto_parallel_context import _get_all_auto_parallel_context, _recover_auto_parallel_context
+from mindspore.ops.primitive import constexpr
+
 
 REDIST_CELL_CACHE = {}
 COMM_TENSOR_CELL_CACHE = {}
 
 
+@constexpr
+def group_size():
+    """ Return the device number in the Cell's construct method. """
+    return get_group_size()
+
+
 # pylint: disable=W0212
 def reshard(tensor, layout):
     r"""
-    Specify the tensor by the given layout. The given layout must be type mindspore.parallel.Layout,
+    Converting a tensor from one distributed arrangement to another distributed arrangement.
+    The given layout must be type mindspore.parallel.Layout,
     can check :class:`mindspore.parallel.Layout` for reference.
 
-    - In the Graph mode, this function can set the sharding propagation strategy of a tensor.
-      For those tensor do not manually be set, their strategies are decided by the sharding
-      strategy propagation algorithm automatically.
-    - In the PyNative mode, this function can set a tensor sharding strategy in a Cell that
-      runs in the Graph mode (i.e. inside the Cell processed by Cell.shard/F.shard).
-
     Note:
-        - In the auto parallel mode, an exception will throw if the search mode is not
-          "sharding_propagation".
-        - In the semi-auto parallel mode, the parallel mode will automatically switch to auto
-          parallel mode with the search mode be set to "sharding_propagation".
-        - Currently, configuring multi-dimension and multi-copy reshard strategy in
-          mindspore.parallel.Layout is not supported.
+        - In the Graph mode, this function can set the sharding propagation strategy of a tensor.
+          For those tensor do not manually be set, their strategies are decided by the sharding
+          strategy propagation algorithm automatically.
+        - In PyNative mode, you can use this method to arrange tensors in a cell (that is, cells
+          that use Cell.shard/F.shard in PyNative mode) that is executed in parallel in graph mode.
 
     Args:
         tensor (Tensor): The tensor to be set the sharding strategy.
@@ -64,13 +65,26 @@ def reshard(tensor, layout):
         ``Ascend``
 
     Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start-up
+            <https://www.mindspore.cn/tutorials/en/master/parallel/msrun_launcher.html>`_
+            for more details.
+
+            This example should be run with 8 devices.
+
         >>> import numpy as np
         >>> import mindspore as ms
         >>> from mindspore import ops, nn, Tensor, context, Layout
         >>> from mindspore.parallel.function import reshard
         >>> from mindspore.nn.utils import no_init_parameters
         >>> from mindspore.parallel.auto_parallel import AutoParallel
+        >>> from mindspore.communication import init
         >>> context.set_context(mode=ms.GRAPH_MODE)
+        >>> init()
         >>> class Network(nn.Cell):
         ...     def __init__(self):
         ...         super().__init__()
@@ -85,11 +99,13 @@ def reshard(tensor, layout):
         >>> layout = Layout((4, 2), ("dp", "mp"))
         >>> input_layout = layout("dp", "mp")
         >>> with no_init_parameters():
-        >>>     net = Network()
+        ...     net = Network()
         >>> parallel_net = AutoParallel(net, parallel_mode='sharding_propagation')
         >>> tensor = Tensor(np.ones(shape=(128, 128)), dtype=ms.float32)
         >>> out = parallel_net(tensor, input_layout)
     """
+    if group_size() == 1:
+        return tensor
     if not isinstance(tensor, Tensor):
         raise TypeError(f"Reshard takes in Tensor type as the first input param, but got: {type(tensor)}.")
     if not isinstance(layout, Layout):
@@ -203,11 +219,11 @@ def _redistribute(tensor, dst_dtensor_info):
             if not comm_tensor_data_func._current_rank_has_data:
                 new_tensor_shape = tuple([tensor_data.shape[i] // tensor._dtensor_info.sharding_strategy[i]
                                           for i in range(len(tensor.shape))])
-                tensor_data = comm_tensor_data_func.comm_data(ops.zeros(new_tensor_shape, tensor.dtype))
+                tensor_data = ops.zeros(new_tensor_shape, tensor.dtype)
+                _ = comm_tensor_data_func.comm_data(tensor_data)
             else:
-                tensor_data = comm_tensor_data_func.comm_data(tensor)
+                _ = comm_tensor_data_func.comm_data(tensor_data)
             all_reduce_data = True
-    ms.communication.comm_func.barrier()
     if src_layout_info['device_matrix'] == dst_layout_info['device_matrix'] and src_layout_info['tensor_map'] == \
             dst_layout_info['tensor_map']:
         return tensor_data

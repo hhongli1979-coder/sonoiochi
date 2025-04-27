@@ -21,6 +21,7 @@ import re
 import ast
 import hashlib
 import stat
+import copy
 import inspect
 import importlib
 import platform
@@ -109,12 +110,19 @@ def _compile_aot(file):
     func_path = cache_path + file_name + ".so"
     include_file = "{} -I{}".format(include_file, file[:file.rindex('/')])
 
+    if context.get_context("device_target") == "Ascend":
+        ascend_cann_path = os.getenv("ASCEND_OPP_PATH").split('opp')[0]
+        ascend_include = os.path.join(ascend_cann_path, "include")
+        include_file = "{} -I{}".format(include_file, ascend_include)
+
+    include_file = include_file.split(" ")
     if func_path not in Custom.compiled_bin:
         Custom.compiled_bin.append(func_path)
 
         if file.endswith("cpp") or file.endswith("cc"):
             cmd = ["g++", "-std=c++17", "--shared", "-fPIC", "-D_GLIBCXX_USE_CXX11_ABI=0"]
-            cmd += [include_file, "-o", func_path, file]
+            cmd += include_file
+            cmd += ["-o", func_path, file]
         elif file.endswith("cu"):
             cmd = ["nvcc"]
             cmd += ["--shared", "-Xcompiler", "-fPIC", "-O3", "-gencode", "arch=compute_70, code=sm_70"]
@@ -141,12 +149,13 @@ def _compile_aot(file):
                 logger.warning("The current version of nvcc, V{}.{}.{},  might have unfixed issues with std string, "
                                "which will lead to errors in aot custom op with attrs."
                                "The version higher than V10.1.168 is recommended".format(v_major, v_mid, v_minor))
-            cmd += [include_file, "-o", func_path, file]
+            cmd += include_file
+            cmd += ["-o", func_path, file]
         else:
             raise ValueError("The source file must be a cc/cpp/cu file, but get: {}".format(file))
 
         proc = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False)
 
         (out, _) = proc.communicate(timeout=30)
 
@@ -303,7 +312,8 @@ class Custom(ops.PrimitiveWithInfer):
                  b) Ascend platform.
                  Before using Custom operators on the Ascend platform, users must first develop custom operators
                  based on Ascend C and compile them. The complete development and usage process can refer to the
-                 tutorial `AOT-Type Custom Operators(Ascend) <https://www.mindspore.cn/tutorials/en/master/custom_program/operation/op_custom_ascendc.html>`_.
+                 tutorial `AOT-Type Custom Operators(Ascend)
+                 <https://www.mindspore.cn/tutorials/en/master/custom_program/operation/op_custom_ascendc.html>`_.
                  By passing the name of the operator through the input parameter `func`, there are two usage methods
                  based on the implementation of the infer function:
 
@@ -434,6 +444,7 @@ class Custom(ops.PrimitiveWithInfer):
         self._is_ms_kernel = False
         self.out_shape = out_shape
         self.out_dtype = out_dtype
+        self.is_ascend_c = context.get_context("device_target") == "Ascend" and self.func_type == "aot"
 
         self._check_platform()
         self._check_func()
@@ -449,10 +460,8 @@ class Custom(ops.PrimitiveWithInfer):
             add_pyfunc(func_id, self.func)
             self.add_prim_attr("fn_id", func_id)
 
-        if self.out_shape is None and self.func_type == "aot":
-            self.add_prim_attr("cpp_infer_shape", True)
-        if self.out_dtype is None and self.func_type == "aot":
-            self.add_prim_attr("cpp_infer_type", True)
+        self.set_infer_flag()
+
         self.multi_output = (reg_info is not None and (len(reg_info.get("outputs", [])) > 1))
         self.add_prim_attr("multi_output", self.multi_output)
 
@@ -478,11 +487,24 @@ class Custom(ops.PrimitiveWithInfer):
         self.add_prim_attr("func_type", self.func_type)
         self._update_attr()
 
-        self.enable_pyboost = (context.get_context("device_target") == "Ascend" and self.func_type == "aot")
-        if self.enable_pyboost:
+        if self.is_ascend_c:
+            self.set_inputs_type(reg_info)
             self.custom_pyboost = _CustomExt(self.func, self.out_shape, self.out_dtype, self.bprop)
             for key, value in super().get_attr_dict().items():
                 self.custom_pyboost.add_prim_attr(key, value)
+
+    def set_infer_flag(self):
+        if self.out_shape is None and self.func_type == "aot":
+            self.add_prim_attr("cpp_infer_shape", True)
+        if self.out_dtype is None and self.func_type == "aot":
+            self.add_prim_attr("cpp_infer_type", True)
+
+    def set_inputs_type(self, reg_info):
+        if not self.is_ascend_c or not reg_info.get('attr'):
+            return
+        inputs_type = ["tensor"] * len(reg_info.get("inputs", [])) + [attr.get("type") for attr in
+                                                                      reg_info.get("attr", [])]
+        self.add_prim_attr("custom_inputs_type", inputs_type)
 
     def __infer__(self, *args):
         if callable(self.out_shape):
@@ -775,6 +797,26 @@ class Custom(ops.PrimitiveWithInfer):
                     if isinstance(item, dict) and item.get("value") is not None:
                         self.add_prim_attr(item[KEY_NAME], item["value"])
 
+    def _convert_attr_to_input(self, ori_reg_info):
+        """convert attr to input"""
+        if not self.is_ascend_c or not ori_reg_info.get("attr"):
+            return ori_reg_info
+
+        reg_info = copy.deepcopy(ori_reg_info)
+        start_index = len(reg_info.get("inputs", []))
+        for i, attr_item in enumerate(reg_info.get("attr", [])):
+            new_input = {
+                'index': start_index + i,
+                'name': attr_item['name'],
+                'paramType': attr_item['paramType']}
+            reg_info['inputs'].append(new_input)
+            for dtype_format_item in reg_info.get("dtype_format", []):
+                new_dtype_format_item = list(dtype_format_item)
+                new_dtype_format_item.insert(start_index + i, DataType.None_None)
+                reg_info['dtype_format'][reg_info['dtype_format'].index(dtype_format_item)] = new_dtype_format_item
+        reg_info['attr'] = []
+        return reg_info
+
     def _register_info(self, info):
         """Register reg_info."""
         reg_info = info
@@ -805,14 +847,15 @@ class Custom(ops.PrimitiveWithInfer):
                 continue
             # Register
             reg_info = self._reformat_reg_info(reg_info, target)
-            reg_info_str = json.dumps(reg_info)
+            new_reg_info = self._convert_attr_to_input(reg_info)
+            reg_info_str = json.dumps(new_reg_info)
             op_lib = Oplib()
             if not op_lib.reg_op(reg_info_str, self.imply_path):
                 raise ValueError("{}, the registration information is registered failed. Use 'CustomRegOp' to "
                                  "generate the registration information, then pass it to 'reg_info' or use "
                                  "'custom_info_register' to bind it to 'func' if 'func' is a function."
                                  .format(self.log_prefix))
-            self._save_attr(reg_info)
+            self._save_attr(new_reg_info)
             self._save_register_status(target)
 
     def _get_expanded_list(self, data):
@@ -1096,7 +1139,7 @@ class Custom(ops.PrimitiveWithInfer):
         return infer_shape, infer_dtype, infer_value
 
     def __call__(self, *args):
-        if self.enable_pyboost:
+        if self.is_ascend_c:
             res = pyboost_custom_ext(self.custom_pyboost, [args])
             return res if self.multi_output else res[0]
         should_elim, output = self.check_elim(*args)
@@ -1109,28 +1152,39 @@ class Custom(ops.PrimitiveWithInfer):
 class CustomOpBuilder:
     r"""
     CustomOpBuilder is used to initialize and configure custom operators for MindSpore.
+    Users can define and load custom operator modules through this class and apply them to the network.
+
+    In most cases, users only need to provide the source files and additional compilation options in the constructor
+    and call the `load` method to complete the compilation and loading of the operator.
+    If users have specific customization requirements, they can inherit this class and override certain methods.
+    It is important to note that if methods are overridden, some parameters passed to the constructor may be ignored.
+
+    .. warning::
+        This is an experimental API that is subject to change.
 
     Args:
         name (str): The unique name of the custom operator module, used to identify the operator.
-        sources (str or list[str]): The source file(s) of the custom operator. It can be a single file path or
+        sources (Union[str, list[str]]): The source file(s) of the custom operator. It can be a single file path or
                                     a list of file paths.
         backend (str, optional): The target backend for the operator, such as "CPU" or "Ascend". Default: ``None``.
-        include_paths (list[str], optional): Additional include paths needed during compilation. Default: ``None``.
+        include_paths (list[str], optional): Additionally included paths needed during compilation. Default: ``None``.
         cflags (str, optional): Extra C++ compiler flags to be used during compilation. Default: ``None``.
         ldflags (str, optional): Extra linker flags to be used during linking. Default: ``None``.
+        kwargs (dict, optional): Additional keyword arguments for future extensions or specific custom requirements.
 
     .. note::
-        If the `backend` argument is provided, additional default flags will be automatically added to
-        the compilation and linking steps to support the operator's target backend.
-        The `sources` argument must point to valid source files for the custom operator.
-        If `include_paths`, `cflags`, or `ldflags` are not provided, default values will be used.
-        The `load()` method will use the provided arguments to compile and load the custom operator.
+        - If the `backend` argument is provided, additional default flags will be automatically added to
+          the compilation and linking steps to support the operator's target backend. The default options
+          can be referenced in the implementation of the `get_cflags` and `get_ldflags` methods in the `CustomOpBuilder
+          <https://gitee.com/mindspore/mindspore/blob/master/mindspore/python/mindspore/ops/operations/custom_ops.py>`_.
+        - The `sources` argument must point to valid source files for the custom operator.
 
     Supported Platforms:
         ``Ascend`` ``CPU``
 
     Examples:
-        >>> builder = CustomOpBuilder(
+        >>> from mindspore import ops
+        >>> builder = ops.CustomOpBuilder(
         ...     name="custom_op_cpu",
         ...     sources="custom_ops_impl/pybind_op_cpu.cpp",
         ...     backend="CPU"
@@ -1141,13 +1195,14 @@ class CustomOpBuilder:
     _loaded_ops = {}
     _ms_code_base = None
 
-    def __init__(self, name, sources, backend=None, include_paths=None, cflags=None, ldflags=None):
+    def __init__(self, name, sources, backend=None, include_paths=None, cflags=None, ldflags=None, **kwargs):
         self.name = name
         self.source = sources
         self.backend = backend
         self.include_paths = include_paths
         self.cflags = cflags
         self.ldflags = ldflags
+        self.build_dir = kwargs.get("build_dir")
         if CustomOpBuilder._mindspore_path is None:
             CustomOpBuilder._mindspore_path = os.path.dirname(os.path.abspath(ms.__file__))
             CustomOpBuilder._ms_code_base = os.path.join(CustomOpBuilder._mindspore_path, "include")
@@ -1159,7 +1214,7 @@ class CustomOpBuilder:
         Get the source files for the custom operator.
 
         Returns:
-            str or list[str]: The source file(s) for the operator.
+            str or list[str], The source file(s) for the operator.
         """
         return self.source
 
@@ -1168,7 +1223,7 @@ class CustomOpBuilder:
         Get the include paths required for compiling the custom operator.
 
         Returns:
-            list[str]: A list of include paths.
+            list[str], A list of include paths.
         """
         include_list = self.include_paths if self.include_paths is not None else []
         include_list.append(CustomOpBuilder._mindspore_path)
@@ -1201,7 +1256,7 @@ class CustomOpBuilder:
         Get the C++ compiler flags for building the custom operator.
 
         Returns:
-            list[str]: A list of C++ compiler flags.
+            list[str], A list of C++ compiler flags.
         """
         flags = ['-fstack-protector-all', '-fPIC', '-pie']
         flags += ['-DENABLE_FAST_HASH_TABLE=1']
@@ -1216,7 +1271,7 @@ class CustomOpBuilder:
         Get the linker flags for building the custom operator.
 
         Returns:
-            list[str]: A list of linker flags.
+            list[str], A list of linker flags.
         """
         flags = ['-Wl,-z,relro,-z,now,-z,noexecstack', '-Wl,--disable-new-dtags,--rpath', '-s']
         flags += [
@@ -1238,10 +1293,13 @@ class CustomOpBuilder:
         """
         Build the custom operator module.
 
+        This method generates a dynamic library file for the custom operator based on the provided source files,
+        include paths, compilation flags, and link flags.
+
         Returns:
-            str: The path to the compiled module.
+            str, The path to the compiled module.
         """
-        return ExtensionBuilder().build(
+        return ExtensionBuilder(self._get_build_directory()).build(
             module_name=self.name,
             sources=self.get_sources(),
             extra_include_paths=self.get_include_paths(),
@@ -1253,7 +1311,7 @@ class CustomOpBuilder:
         Build and load the custom operator module.
 
         Returns:
-            Module: The loaded custom operator module.
+            Module, The loaded custom operator module.
         """
         if self.name in CustomOpBuilder._loaded_ops:
             return CustomOpBuilder._loaded_ops[self.name]
@@ -1268,3 +1326,15 @@ class CustomOpBuilder:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
+
+    def _get_build_directory(self):
+        """Get build directory."""
+        if self.build_dir is None:
+            build_root = os.path.realpath(os.getenv('MS_COMPILER_CACHE_PATH', "./kernel_meta"))
+            self.build_dir = os.path.join(build_root, self.name)
+        else:
+            self.build_dir = os.path.realpath(self.build_dir)
+        logger.info(f'Build {self.name} in directory {self.build_dir}')
+        if not os.path.exists(self.build_dir):
+            os.makedirs(self.build_dir, exist_ok=True)
+        return self.build_dir

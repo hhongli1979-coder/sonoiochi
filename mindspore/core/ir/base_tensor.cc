@@ -408,13 +408,13 @@ std::string BaseTensor::ToStringRepr() const {
   return buf.str();
 }
 
-void BaseTensor::data_sync(bool need_wait) const {
+void BaseTensor::data_sync(bool need_wait, bool inpalce) const {
   if (need_wait) {
     device_sync_ = device_address();
     ExecuteLazyTask();
   }
 
-  if (device_sync_ == nullptr) {
+  if (device_sync_ == nullptr || device_sync_->GetMutablePtr() == nullptr) {
     return;
   }
   MS_EXCEPTION_IF_NULL(data_);
@@ -429,7 +429,11 @@ void BaseTensor::data_sync(bool need_wait) const {
   auto address = device_sync_;
   if (contiguous_address != nullptr) {
     address = contiguous_address;
+    if (inpalce) {
+      device_sync_ = contiguous_address;
+    }
   }
+
   if (size != 0 && address->GetMutablePtr() != nullptr &&
       !address->SyncDeviceToHost(shape(), size, data_type(), data_c())) {
     MS_LOG(INTERNAL_EXCEPTION) << "SyncDeviceToHost failed.";

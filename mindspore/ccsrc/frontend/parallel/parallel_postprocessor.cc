@@ -184,7 +184,6 @@ static void InsertAllReduceForNormValue(const AnfNodePtr &res_node) {
   MS_EXCEPTION_IF_NULL(graphs);
   auto manager = graphs->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  auto &node_user_map = manager->node_users();
   if (!IsSomePrimitive(cnode, EXPAND_DIMS)) {
     MS_LOG(ERROR) << "Expected the operator expand_dims, but found the " << GetPrimName(cnode)
                   << "This may cause the calculation of the global norm incorrect";
@@ -193,13 +192,28 @@ static void InsertAllReduceForNormValue(const AnfNodePtr &res_node) {
   auto pipeline_stages = ParallelContext::GetInstance()->pipeline_stage_split_num();
   auto find_node = res_node;
   uint32_t limits = 0;
-  const uint32_t MAX_BFS_DEPTH = 7;
-  while (!IsSomePrimitive(find_node->cast<CNodePtr>(), SQRT) && limits < MAX_BFS_DEPTH) {
-    auto users = node_user_map.at(find_node);
-    if (users.empty()) {
-      return;
+  const uint32_t MAX_BFS_DEPTH = 15;
+  bool find_sqrt = false;
+  std::queue<AnfNodePtr> anf_queue;
+  anf_queue.push(res_node);
+  while (!anf_queue.empty() && limits < MAX_BFS_DEPTH) {
+    auto queue_end = anf_queue.front();
+    anf_queue.pop();
+    const auto &user_set = manager->node_users()[queue_end];
+    if (user_set.empty()) {
+      continue;
     }
-    find_node = users.front().first;
+    for (const auto &pair : user_set) {
+      anf_queue.push(pair.first);
+      if (IsSomePrimitive(pair.first->cast<CNodePtr>(), SQRT)) {
+        find_node = pair.first;
+        find_sqrt = true;
+        break;
+      }
+    }
+    if (find_sqrt) {
+      break;
+    }
     ++limits;
   }
   if (!find_node || !IsSomePrimitive(find_node->cast<CNodePtr>(), SQRT)) {
@@ -257,8 +271,8 @@ static AnfNodePtr FindExpandDimsWIthGradScale(const AnfNodePtr &node_ptr, const 
       }
       return queue_node;
     }
-    if (!IsSomePrimitiveList(
-          cnode, {ENVIRONGET, MUL, SQUARE, REDUCE_SUM, EXPAND_DIMS, DEPEND, CAST, REF_TO_EMBED, EMBED, LOAD})) {
+    if (!IsSomePrimitiveList(cnode, {ENVIRONGET, MUL, SQUARE, REDUCE_SUM, EXPAND_DIMS, DEPEND, CAST, REF_TO_EMBED,
+                                     EMBED, LOAD, SUM_EXT})) {
       continue;
     }
     auto node_set = node_users_map.at(queue_node);
@@ -602,6 +616,13 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
     auto cloned_parameter = cloned_parameter_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(cloned_parameter);
 
+    auto cloned_param_info = cloned_parameter->param_info();
+    if (cloned_param_info != nullptr) {
+      if (cloned_param_info->is_pipeline_shared_param()) {
+        continue;
+      }
+    }
+
     if (!ParameterIsCloned(cloned_parameter_node) && !IsStrategySaved(cloned_parameter_node)) {
       continue;
     }
@@ -631,6 +652,45 @@ static void MicroBatchPostProcess(const FuncGraphPtr &root, const std::vector<An
   }
 }
 }  // namespace
+
+static void SetSharedAttrForOptimizerParameter(const FuncGraphPtr &root) {
+  MS_EXCEPTION_IF_NULL(root);
+  auto root_params = root->parameters();
+  AnfNodePtrList sub_root_params;
+  GetSubRootParams(root_params, &sub_root_params);
+  for (auto &cloned_parameter_node : root_params) {
+    if (ParallelContext::GetInstance()->get_redundancy_node().count(cloned_parameter_node)) {
+      continue;
+    }
+    MS_EXCEPTION_IF_NULL(cloned_parameter_node);
+    auto cloned_parameter = cloned_parameter_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(cloned_parameter);
+
+    if (!ParameterIsCloned(cloned_parameter_node)) {
+      continue;
+    }
+    auto param_value = cloned_parameter->param_info();
+    if (param_value == nullptr) {
+      continue;
+    }
+    // get the cloned index
+    int64_t cloned_index = param_value->cloned_index();
+
+    // find the be cloned parameter
+    for (auto &be_cloned_parameter_node : sub_root_params) {
+      auto be_cloned_parameter = be_cloned_parameter_node->cast<ParameterPtr>();
+      auto param_value_in = be_cloned_parameter->param_info();
+      // get the be cloned index
+      auto &be_cloned_index = param_value_in->be_cloned_index();
+      if (std::find(be_cloned_index.begin(), be_cloned_index.end(), cloned_index) != be_cloned_index.end()) {
+        // add shared attr for cloned parameters
+        if (param_value_in->is_pipeline_shared_param()) {
+          param_value->set_is_pipeline_shared_param(true);
+        }
+      }
+    }
+  }
+}
 
 void ParallelPostprocessor::PipelinePostProcessStep1() {
   auto pipeline_processor = processor_context_->pipeline_processor;
@@ -673,6 +733,7 @@ void ParallelPostprocessor::Process() {
   }
 
   PipelinePostProcessStep1();
+  SetSharedAttrForOptimizerParameter(root);
 
   // save strategy as checkpoint for multi-train
   auto all_nodes_after_pp = TopoSort(root->get_return(), SuccDeeperSimple);

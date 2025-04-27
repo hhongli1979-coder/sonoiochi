@@ -21,8 +21,7 @@ from mindspore.communication.management import get_rank, get_group_size
 
 class AutoParallel(Cell):
     """
-    AutoParallel enable auto parallel configuration for neural network cells. This class provides multiple
-    parallel strategies to optimize distributed training across Ascend devices.
+    Encapsulation of top-level Cells or functions to realize static graph parallelism for a single network.
 
     Note:
         - When using the `Model` API, the network passed to the `Model` must be wrapped with `AutoParallel`.
@@ -40,7 +39,7 @@ class AutoParallel(Cell):
 
             - sharding_propagation:
               Automatic strategy propagation mode. Infers sharding strategies for non-annotated operators
-              based on configured operator strategies.
+              based on configured operator strategies. Dynamic shapes are not supported currently.
 
             - recursive_programming:
               Full automatic parallelization mode. Dynamically generates parallel strategies through
@@ -347,9 +346,29 @@ class AutoParallel(Cell):
             KeyError: When 'file_path' does not end in ``".json"`` .
 
         Examples:
-            >>> # Define the network structure of ParallelNetwork. Refer to
-            >>> the example of 'AutoParallel.save_operator_strategy_file(file_path)'
+            >>> import math
+            >>> import mindspore as ms
+            >>> import numpy as np
+            >>> from mindspore import nn, ops
+            >>> from mindspore.communication.management import init
             >>> from mindspore.parallel.auto_parallel import AutoParallel
+            >>> from mindspore.common.initializer import initializer, HeUniform
+            >>>
+            >>> class ParallelNetwork(nn.Cell):
+            ...     def __init__(self, strategy=None):
+            ...         super().__init__()
+            ...         self.flatten = ops.Flatten()
+            ...         self.fc1_weight = ms.Parameter(initializer(HeUniform(math.sqrt(5)), shape=[
+            ...             16, 10], dtype=ms.float32), name="fc1")
+            ...         self.matmul1 = ops.MatMul().shard(strategy)
+            ...         self.relu1 = ops.ReLU()
+            ...
+            ...     def construct(self, x):
+            ...         x = self.flatten(x)
+            ...         x = self.matmul1(x, self.fc1_weight)
+            ...         x = self.relu1(x)
+            ...         return x
+            >>>
             >>> init(backend_name='hccl')
             >>> strategy = ((1, 1), (1, 2))
             >>> net = ParallelNetwork(strategy)
@@ -444,10 +463,6 @@ class AutoParallel(Cell):
             ValueError: If the `shard_size` is not a positive integer or -1.
             ValueError: If `threshold` is not a positive integer or 0.
             ValueError: If `optimizer_level` is not one of the [ ``level1``, ``level2``, ``level3`` ].
-
-        Examples:
-            >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
-            >>> parallel_net.hsdp(shard_size=-1, threshold=64, optimizer_level="level1")
         """
         self._enable_parallel_optimizer = True
         if not isinstance(shard_size, int) or (shard_size <= 0 and shard_size != -1):
@@ -607,34 +622,26 @@ class AutoParallel(Cell):
     def enable_gradients_mean(self):
         """
         Perform mean operator after allreduce of gradients in parallel mode.
-
-        Examples:
-            >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
-            >>> parallel_net.enable_gradients_mean()
         """
         self._gradients_mean = True
 
     def disable_gradient_fp32_sync(self):
         """
         Disable convert tensor type from fp16 to fp32 before parameter gradients allreduce.
-
-        Examples:
-            >>> net = Network()
-            >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
-            >>> parallel_net.disable_gradient_fp32_sync()
         """
         self._gradient_fp32_sync = False
 
     def disable_loss_repeated_mean(self):
         """
         The mean operator is not executed backwards when the calculation is repeated.
-
-        Examples:
-            >>> net = Network()
-            >>> parallel_net = AutoParallel(net, parallel_mode="semi_auto")
-            >>> parallel_net.disable_loss_repeated_mean()
         """
         self._loss_repeated_mean = False
+
+    def get_pipeline_stages(self):
+        """
+        Get the stages of net.
+        """
+        return self._pipeline_stages
 
     def transformer_opt(self, file_path):
         r"""
@@ -669,8 +676,7 @@ class AutoParallel(Cell):
                   Default: False.
                 - computation_communication_fusion_level (int): Enable the fusion between compute and communicate.
                   Default: ``0``. Note: This function must be used with Ascend Training Solution 24.0.RC2 or later.
-                  This is an experimental configuration, it might cause accuracy degradation in specific use cases,
-                  may be changed or canceled in the future.
+                  This is an experimental configuration, may be changed or canceled in the future.
 
                   - 0: Disable fusion.
 
@@ -722,5 +728,5 @@ class AutoParallel(Cell):
         self._transformer_opt_config = file_path
         ctx.ascend_config['parallel_speed_up_json_path'] = file_path
 
-    def construct(self, *inputs):
-        return self.network(*inputs)
+    def construct(self, *args, **kwargs):
+        return self.network(*args, **kwargs)

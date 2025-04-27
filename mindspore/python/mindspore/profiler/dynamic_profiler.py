@@ -90,58 +90,38 @@ class DynamicProfilerArgs:
         self._check_params_type()
 
     def _check_params_type(self):
-        """ check params type."""
-        if not isinstance(self._start_step, int):
-            logger.warning("start_step should be int type, start_step will be reset to -1.")
-            self._start_step = -1
+        """Check and enforce parameter types with lower complexity."""
+        # Define a parameter check rule. {Parameter name: (expected type, default value)}
+        param_rules = {
+            '_start_step': (int, -1),
+            '_stop_step': (int, -1),
+            '_aic_metrics': (int, -1),
+            '_profiler_level': (int, 0),
+            '_analyse_mode': (int, -1),
+            '_activities': (int, 0),
+            '_export_type': (int, 0),
+            '_profile_memory': (bool, False),
+            '_mstx': (bool, False),
+            '_parallel_strategy': (bool, False),
+            '_with_stack': (bool, False),
+            '_data_simplification': (bool, True),
+            '_is_valid': (bool, False)
+        }
 
-        if not isinstance(self._stop_step, int):
-            logger.warning("stop_step should be int type, stop_step will be reset to -1.")
-            self._stop_step = -1
+        def _is_valid_type(value, expected_type):
+            """Helper method for type checking."""
+            if expected_type is int and isinstance(value, bool):
+                return False
+            return isinstance(value, expected_type)
 
-        if type(self._aic_metrics) != int: # pylint: disable=C0123
-            logger.warning("aic_metrics should be int type, aic_metrics will be reset to -1.")
-            self._aic_metrics = -1
-
-        if not isinstance(self._profiler_level, int):
-            logger.warning("profiler_level should be int type, profiler_level will be reset to 0.")
-            self._profiler_level = 0
-
-        if not isinstance(self._analyse_mode, int):
-            logger.warning("analyse_mode should be int type, analyse_mode will be reset to -1.")
-            self._analyse_mode = -1
-
-        if not isinstance(self._activities, int):
-            logger.warning("activities should be int type, activities will be reset to 0.")
-            self._activities = 0
-
-        if type(self._export_type) != int: # pylint: disable=C0123
-            logger.warning("export_type should be int type, export_type will be reset to 0.")
-            self._export_type = 0
-
-        if not isinstance(self._profile_memory, bool):
-            logger.warning("profile_memory should be bool type, profile_memory will be reset to False.")
-            self._profile_memory = False
-
-        if not isinstance(self._mstx, bool):
-            logger.warning("mstx should be bool type, mstx will be reset to False.")
-            self._mstx = False
-
-        if not isinstance(self._parallel_strategy, bool):
-            logger.warning("parallel_strategy should be bool type, parallel_strategy will be reset to False.")
-            self._parallel_strategy = False
-
-        if not isinstance(self._with_stack, bool):
-            logger.warning("with_stack should be bool type, with_stack will be reset to False.")
-            self._with_stack = False
-
-        if not isinstance(self._data_simplification, bool):
-            logger.warning("data_simplification should be bool type, data_simplification will be reset to True.")
-            self._data_simplification = True
-
-        if not isinstance(self._is_valid, bool):
-            logger.warning("is_valid should be bool type, is_valid will be reset to False.")
-            self._is_valid = False
+        for param, (expected_type, default) in param_rules.items():
+            value = getattr(self, param)
+            if not _is_valid_type(value, expected_type):
+                logger.warning(
+                    f"{param[1:]} should be {expected_type.__name__} type, "
+                    f"will be reset to {default}."
+                )
+                setattr(self, param, default)
 
     @property
     def start_step(self):
@@ -432,27 +412,30 @@ class DynamicProfilerMonitorBase(Callback):
             >>>
             >>> if __name__ == '__main__':
             ...      # set json configuration file
-            ...      cfg_json = {
+            ...      context.set_context(mode=mindspore.PYNATIVE_MODE)
+            ...      mindspore.set_device("Ascend")
+            ...      data_cfg = {
             ...          "start_step": 2,
             ...          "stop_step": 5,
             ...          "aic_metrics": -1,
             ...          "profiler_level": 0,
             ...          "activities": 0,
-            ...          "analyse_mode": -1,
+            ...          "export_type": 0,
+            ...          "profile_memory": False,
+            ...          "mstx": False,
+            ...          "analyse_mode": 0,
             ...          "parallel_strategy": False,
             ...          "with_stack": False,
             ...          "data_simplification": True,
             ...          }
-            ...      context.set_context(mode=mindspore.PYNATIVE_MODE)
-            ...      mindspore.set_device("Ascend")
-            ...      cfg_path = os.path.join("./cfg_path", "profiler_config.json")
+            ...      output_path = "./cfg_path"
+            ...      cfg_path = os.path.join(output_path, "profiler_config.json")
+            ...      os.makedirs(output_path, exist_ok=True)
             ...      # set cfg file
             ...      with open(cfg_path, 'w') as f:
-            ...           json.dump(cfg_json, f, indent=4)
-            ...      # Assume the user has correctly configured the environment variable (RANK_ID is not a non-numeric type)
-            ...      rank_id = int(os.getenv('RANK_ID')) if os.getenv('RANK_ID') else 0
+            ...           json.dump(data_cfg, f, indent=4)
             ...      # cfg_path contains the json configuration file path, and output_path is the output path
-            ...      dp = DynamicProfilerMonitor(cfg_path=cfg_path, output_path=cfg_path)
+            ...      dp = DynamicProfilerMonitor(cfg_path=output_path, output_path=output_path)
             ...      STEP_NUM = 15
             ...      # Define a network of training models
             ...      net = Net()
@@ -460,11 +443,11 @@ class DynamicProfilerMonitorBase(Callback):
             ...          print(f"step {i}")
             ...          train(net)
             ...          # Modify the configuration file after step 7. For example, change start_step to 8 and stop_step to 10
-            ...          if i == 7:
+            ...          if i == 5:
             ...             # Modify parameters in the JSON file
-            ...             change_cfg_json(os.path.join(cfg_path, "profiler_config.json"))
-            ...             # Call step collection
-            ...             dp.step()
+            ...             change_cfg_json(os.path.join(output_path, "profiler_config.json"))
+            ...          # Call step collection
+            ...          dp.step()
         """
 
         self._step_num += 1
@@ -778,7 +761,7 @@ if sys.version_info >= (3, 8):
                 logger.info("Rank %s process stop", self._rank_id)
 
             # clear shared memory
-            if self._shm:
+            if self._shm and self._is_create_process:
                 try:
                     self._shm.close()
                     self._shm.unlink()

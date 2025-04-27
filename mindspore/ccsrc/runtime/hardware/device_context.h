@@ -238,6 +238,8 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
   virtual void ResetMaxMemoryReserved() {}
   virtual void ResetMaxMemoryAllocated() {}
 
+  virtual size_t EmptyCache() { return -1L; }
+
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
     return std::shared_ptr<void>(::malloc(size), ::free);
@@ -508,6 +510,13 @@ class BACKEND_COMMON_EXPORT KernelExecutor {
   virtual bool ExecuteKernelTask(const runtime::KernelTaskType &task_type,
                                  const device::DeviceAddressPtrList &input_addr_list,
                                  const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const {
+    return false;
+  };
+
+  virtual bool ExecuteKernelTask(const runtime::KernelTaskType &task_type,
+                                 const std::vector<device::DeviceAddress *> &input_addr_list,
+                                 const std::vector<device::DeviceAddress *> &output_addr_list,
+                                 const size_t &stream_id) const {
     return false;
   };
 

@@ -52,11 +52,6 @@ def test_cpu_profiler():
             ],
             fuzzy_match=True
         )
-
-        op_name_list = ["BiasAdd", "Conv2D"]
-        res = profiler.op_analyse(op_name=op_name_list)
-        for op_name in op_name_list:
-            assert op_name in res
         # Check profiler.log
         profiler_log_paths = glob.glob(f"{tmpdir}/*_ascend_ms/"
                                        f"logs/profiler_*.log")

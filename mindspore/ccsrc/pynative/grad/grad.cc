@@ -498,6 +498,9 @@ void RegBackpropStageHook(bool is_in_bprop) {
     return;
   }
   MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Register gradient execution hook " << (is_in_bprop ? "begin" : "end");
+  if (is_in_bprop) {
+    checker->ClearCheckObjects();
+  }
   auto task = std::make_shared<runtime::PyBoostDeviceTask>([checker, is_in_bprop]() {
     auto launch_task = std::make_shared<runtime::DeviceLaunchTask>([checker, is_in_bprop]() {
       MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Execute backprop calculation " << (is_in_bprop ? "start" : "finish");
@@ -946,7 +949,11 @@ void GradExecutor::EndGraphInner(const py::object &obj, const py::object &out, c
   }
   // Get top cell endgraph
   if (input_args_info->cell_id == top_cell()->cell_id()) {
-    runtime::Pipeline::Get().WaitAll();
+    {
+      GilReleaseWithCheck no_gil;
+      runtime::Pipeline::Get().frontend_stage()->Wait();
+      runtime::Pipeline::Get().bprop_stage()->Wait();
+    }
     if (input_args_info->out_value == nullptr) {
       input_args_info->out_value = parse::data_converter::PyObjToValue(out, false);
     }

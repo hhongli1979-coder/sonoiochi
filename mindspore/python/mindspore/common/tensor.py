@@ -466,6 +466,11 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             return out[0]
         raise TypeError("Not support len of a 0-D tensor")
 
+    def __str__(self):
+        if self.dtype == mstype.type_none:
+            return "Unknown Tensor type!"
+        return str(self.asnumpy())
+
     def __getstate__(self):
         state = self.__dict__.copy()
         state["value"] = TensorPy_.__getstate__(self)
@@ -1158,6 +1163,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
               which may be modified by returning a new output gradient.
             - The `hook` should have the following signature:
               hook(grad) -> New output gradient, but can not return None or not set return value.
+            - Higher-order differentiation does not support tensor `register_hook`.
             - The following constraints must be met under graph mode:
 
               - The `hook` must satisfy the syntax constraints of the graph mode.
@@ -1586,7 +1592,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         r"""
         For details, please refer to :func:`mindspore.ops.numel`.
         """
-        return self.size
+        return self._size
 
     def permute(self, *axis):
         """
@@ -1728,7 +1734,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
               [0]]))
             >>>
             >>> # case 4: If axis=None, compute the maximum of all elements.
-            >>> x.argmax_with_value(axis=1, keep_dims=True)
+            >>> x.argmax_with_value(axis=None, keep_dims=True)
             (Tensor(shape=[], dtype=Int64, value= 9),
              Tensor(shape=[], dtype=Int64, value= 0))
         """
@@ -1778,7 +1784,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
               [1]]))
             >>>
             >>> # case 4: If axis=None, compute the minimum of all elements.
-            >>> x.argmin_with_value(axis=1, keep_dims=True)
+            >>> x.argmin_with_value(axis=None, keep_dims=True)
             (Tensor(shape=[], dtype=Int64, value= -7),
              Tensor(shape=[], dtype=Int64, value= 0))
         """
@@ -2069,7 +2075,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             opt_shard_group(str): Optimizer shard group which is used in auto or semi auto parallel mode
                 to get one shard of a parameter's slice. For more information about optimizer parallel, please refer to:
                 `Optimizer Parallel
-                <https://www.mindspore.cn/docs/en/master/model_train/parallel/optimizer_parallel.html>`_.
+                <https://www.mindspore.cn/tutorials/en/master/parallel/optimizer_parallel.html>`_.
                 Default: ``None``.
 
         Returns:
@@ -3793,7 +3799,7 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         mode = context.get_context("mode")
         if mode != context.PYNATIVE_MODE:
             raise ValueError(f"The method of 'move_to' only supported in pynative mode, but got: {mode}.")
-        return Tensor(TensorPy_.move_to(self, to, blocking), device="CPU" if to == "CPU" else None)
+        return TensorPy_.move_to(self, to, blocking)
 
     def _offload(self):
         r"""
