@@ -226,8 +226,8 @@ class Cell(Cell_):
         super().__setattr__("_lazy_forward_hook", None)
         super().__setattr__("_lazy_backward_pre_hook", None)
         super().__setattr__("_lazy_backward_hook", None)
-        self._forward_pre_hook_with_kwargs = OrderedDict()
-        self._forward_hook_with_kwargs = OrderedDict()
+        super().__setattr__("_lazy_forward_pre_hook_with_kwargs", None)
+        super().__setattr__("_lazy_forward_hook_with_kwargs", None)
         super().__setattr__("_cell_backward_pre_hook", None)
         super().__setattr__("_cell_backward_hook", None)
         super().__setattr__("_is_recursion_hook", False)
@@ -393,6 +393,20 @@ class Cell(Cell_):
         if self._lazy_backward_hook is None:
             super().__setattr__("_lazy_backward_hook", OrderedDict())
         return self._lazy_backward_hook
+
+    @property
+    def _forward_pre_hook_with_kwargs(self):
+        """_backward_hook"""
+        if self._lazy_forward_pre_hook_with_kwargs is None:
+            super().__setattr__("_lazy_forward_pre_hook_with_kwargs", OrderedDict())
+        return self._lazy_forward_pre_hook_with_kwargs
+
+    @property
+    def _forward_hook_with_kwargs(self):
+        """_backward_hook"""
+        if self._lazy_forward_hook_with_kwargs is None:
+            super().__setattr__("_lazy_forward_hook_with_kwargs", OrderedDict())
+        return self._lazy_forward_hook_with_kwargs
 
     @property
     def param_prefix(self):
