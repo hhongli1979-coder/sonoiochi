@@ -18,7 +18,6 @@ import numpy as np
 import mindspore as ms
 from mindspore import mint, jit
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
-from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 
 
@@ -30,10 +29,26 @@ def generate_expect_forward_output(x, min_val, max_val):
     return np.minimum(np.maximum(min_val, x), max_val)
 
 
-@test_utils.run_with_cell
+def generate_expect_backward_output(x, min_val, max_val):
+    return np.where(((min_val < x) & (x < max_val)), 1., 0.)
+
+
+class Hardtanh_(ms.nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.op = mint.nn.functional.hardtanh_
+
+    def construct(self, x, min_val=-1.0, max_val=1.0):
+        z = x + 0
+        return self.op(z, min_val=min_val, max_val=max_val)
+
+
 def hardtanh_forward_func(x, min_val, max_val):
-    mint.nn.functional.hardtanh_(x, min_val, max_val)
-    return x
+    return Hardtanh_()(x, min_val, max_val)
+
+
+def hardtanh_backward_func(x, min_val, max_val):
+    return ms.ops.grad(Hardtanh_(), (0))(x, min_val, max_val)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -45,21 +60,26 @@ def test_hardtanh_std(mode):
     Expectation: expect correct result.
     """
     x_np = generate_random_input((2, 3))
-    x = ms.Tensor(x_np, dtype=ms.float32)
     min_val = -1.0
     max_val = 4.0
     expect = generate_expect_forward_output(x_np, min_val, max_val)
+    expect_grad = generate_expect_backward_output(x_np, min_val, max_val)
 
     if mode == 'pynative':
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
-        output = hardtanh_forward_func(x, min_val, max_val)
+        output = hardtanh_forward_func(ms.Tensor(x_np, dtype=ms.float32), min_val, max_val)
         inplace_x = hardtanh_forward_func(ms.Tensor(x_np, dtype=ms.float32), min_val, max_val)
+        inplace_grad = hardtanh_backward_func(ms.Tensor(x_np, dtype=ms.float32), min_val, max_val)
     else:
-        output = (jit(hardtanh_forward_func, backend="ms_backend", jit_level="O0"))(x, min_val, max_val)
-        inplace_x = (jit(hardtanh_forward_func, backend="ms_backend", jit_level="O0"))(
+        output = (jit(hardtanh_forward_func, jit_config={"jit_level": "O0"}))(
+            ms.Tensor(x_np, dtype=ms.float32), min_val, max_val)
+        inplace_x = (jit(hardtanh_forward_func, jit_config={"jit_level": "O0"}))(
+            ms.Tensor(x_np, dtype=ms.float32), min_val, max_val)
+        inplace_grad = (jit(hardtanh_backward_func, jit_config={"jit_level": "O0"}))(
             ms.Tensor(x_np, dtype=ms.float32), min_val, max_val)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-5, atol=1e-5)
     np.testing.assert_allclose(inplace_x.asnumpy(), expect, rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(inplace_grad.asnumpy(), expect_grad, rtol=1e-5, atol=1e-5)
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -77,7 +97,7 @@ def test_hardtanh_dynamic_shape():
     max_val_2 = 3
     TEST_OP(hardtanh_forward_func,
             [[ms.Tensor(x1_np), min_val_1, max_val_1], [ms.Tensor(x2_np), min_val_2, max_val_2]], 'inplace_hardtanh',
-            disable_mode=['GRAPH_MODE'], disable_grad=True)
+            disable_mode=['GRAPH_MODE'])
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -88,19 +108,24 @@ def test_hardtanh_bfloat16(mode):
     Description: testcase for hardtanh_ functional API.
     Expectation: the result match with expected result.
     """
-    x_np = generate_random_input((2, 3, 4))
-    x = ms.Tensor(x_np, dtype=ms.bfloat16)
+    x_np = ms.Tensor(generate_random_input((2, 3, 4)), dtype=ms.bfloat16).float().asnumpy()
     min_val = -2
     max_val = 4
     expect = generate_expect_forward_output(x_np, min_val, max_val)
+    expect_grad = generate_expect_backward_output(x_np, min_val, max_val)
 
     if mode == 'pynative':
         ms.context.set_context(mode=ms.PYNATIVE_MODE)
-        output = hardtanh_forward_func(x, min_val, max_val)
+        output = hardtanh_forward_func(ms.Tensor(x_np, dtype=ms.bfloat16), min_val, max_val)
         inplace_x = hardtanh_forward_func(ms.Tensor(x_np, dtype=ms.bfloat16), min_val, max_val)
+        inplace_grad = hardtanh_backward_func(ms.Tensor(x_np, dtype=ms.bfloat16), min_val, max_val)
     else:
-        output = (jit(hardtanh_forward_func, jit_level="O0"))(x, min_val, max_val)
-        inplace_x = (jit(hardtanh_forward_func, jit_level="O0"))(
+        output = (jit(hardtanh_forward_func, jit_config={"jit_level": "O0"}))(
+            ms.Tensor(x_np, dtype=ms.bfloat16), min_val, max_val)
+        inplace_x = (jit(hardtanh_forward_func, jit_config={"jit_level": "O0"}))(
+            ms.Tensor(x_np, dtype=ms.bfloat16), min_val, max_val)
+        inplace_grad = (jit(hardtanh_backward_func, jit_config={"jit_level": "O0"}))(
             ms.Tensor(x_np, dtype=ms.bfloat16), min_val, max_val)
     np.allclose(output.float().asnumpy(), expect, 4e-3, 4e-3, equal_nan=True)
-    np.testing.assert_allclose(inplace_x.asnumpy(), expect, rtol=4e-3, atol=4e-3)
+    np.testing.assert_allclose(inplace_x.float().asnumpy(), expect, rtol=4e-3, atol=4e-3)
+    np.testing.assert_allclose(inplace_grad.float().asnumpy(), expect_grad, rtol=4e-3, atol=4e-3)

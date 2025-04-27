@@ -331,6 +331,7 @@ Non-linear Activations (weighted sum, nonlinearity)
     mindspore.mint.nn.Hardshrink
     mindspore.mint.nn.Hardsigmoid
     mindspore.mint.nn.Hardswish
+    mindspore.mint.nn.Hardtanh
     mindspore.mint.nn.LogSigmoid
     mindspore.mint.nn.LogSoftmax
     mindspore.mint.nn.Mish
@@ -503,6 +504,8 @@ Non-linear activation functions
     mindspore.mint.nn.functional.hardshrink
     mindspore.mint.nn.functional.hardsigmoid
     mindspore.mint.nn.functional.hardswish
+    mindspore.mint.nn.functional.hardtanh
+    mindspore.mint.nn.functional.hardtanh_
     mindspore.mint.nn.functional.layer_norm
     mindspore.mint.nn.functional.leaky_relu
     mindspore.mint.nn.functional.log_softmax
