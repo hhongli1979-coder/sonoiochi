@@ -433,6 +433,11 @@ from mindspore.ops.function.math_func import addmv
 from mindspore.ops.primitive import constexpr
 from mindspore._checkparam import check_is_number
 
+# 981 signbit
+from mindspore.ops.function.math_func import signbit
+
+# 1020 neg_
+
 # 1028
 from mindspore.ops.function.math_func import var_ext
 
@@ -1732,6 +1737,11 @@ def tensor_hardshrink(input, lambd=0.5):
 # 931
 def deprecated_tensor_nansum(input, axis=(), keepdims=False, *, dtype=None):
     return nansum(input, axis, keepdims, dtype=dtype)
+
+
+# 981 signbit
+def tensor_signbit(input):
+    return signbit(input)
 
 
 # 244 log1p

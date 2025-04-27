@@ -170,6 +170,7 @@ Tensor
     mindspore.mint.rsqrt
     mindspore.mint.sigmoid
     mindspore.mint.sign
+    mindspore.mint.signbit
     mindspore.mint.sin
     mindspore.mint.sinc
     mindspore.mint.sinh

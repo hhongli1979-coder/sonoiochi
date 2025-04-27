@@ -429,6 +429,9 @@ from mindspore.ops.auto_generate import logaddexp2
 # 557
 from mindspore.ops.auto_generate import logsumexp_ext as logsumexp
 
+# 578
+from mindspore.ops.functional_overload import signbit
+
 # 582
 from mindspore.ops.function.math_func import std_mean_ext as std_mean
 
@@ -2022,6 +2025,9 @@ __all__ = [
 
     # 557
     'logsumexp',
+
+    # 578
+    'signbit',
 
     # 582
     'std_mean',

@@ -1,0 +1,7 @@
+signbit:
+  - op_yaml: signbit_op.yaml
+    py_method: tensor_signbit
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
+    interface: tensor, function
