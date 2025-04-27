@@ -19,7 +19,7 @@ Neural Network Layer Functions
 Neural Network
 ^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -73,7 +73,7 @@ Neural Network
 Loss Functions
 ^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -101,7 +101,7 @@ Loss Functions
 Activation Functions
 ^^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -138,7 +138,7 @@ Activation Functions
 Distance Functions
 ^^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -150,7 +150,7 @@ Distance Functions
 Sampling Functions
 ^^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -163,7 +163,7 @@ Sampling Functions
 Image Functions
 ^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -191,7 +191,7 @@ Mathematical Functions
 Element-wise Operations
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -334,7 +334,7 @@ Element-wise Operations
 Reduction Functions
 ^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -368,7 +368,7 @@ Reduction Functions
 Comparison Functions
 ^^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -407,7 +407,7 @@ Comparison Functions
 Linear Algebraic Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -456,7 +456,7 @@ Linear Algebraic Functions
 Spectral Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -473,7 +473,7 @@ Tensor Operation Functions
 Tensor Creation
 ^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -498,7 +498,7 @@ Tensor Creation
 Randomly Generating Functions
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -524,7 +524,7 @@ Randomly Generating Functions
 Array Operation
 ^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -642,7 +642,7 @@ Array Operation
 Type Cast
 ^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -655,7 +655,7 @@ Type Cast
 Gradient Clipping
 ^^^^^^^^^^^^^^^^^^
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -667,7 +667,7 @@ Gradient Clipping
 Parameter Operation Functions
 -----------------------------
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -691,7 +691,7 @@ Parameter Operation Functions
 Differential Functions
 ----------------------
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -703,7 +703,7 @@ Differential Functions
 Debugging Functions
 -------------------
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -717,7 +717,7 @@ Sparse Functions
 .. warning::
     These are experimental APIs that are subject to change or deletion.
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -732,7 +732,7 @@ COO Functions
 .. warning::
     These are experimental APIs that are subject to change or deletion.
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -777,7 +777,7 @@ CSR Functions
 .. warning::
     These are experimental APIs that are subject to change or deletion.
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
@@ -823,7 +823,7 @@ MC2 Functions
 .. warning::
     These are experimental APIs that are subject to change or deletion.
 
-.. msplatwarnautosummary::
+.. msplatformautosummary::
     :toctree: ops
     :nosignatures:
     :template: classtemplate.rst
