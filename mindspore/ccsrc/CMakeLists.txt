@@ -365,3 +365,7 @@ endif()
 if(ENABLE_D)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ascend_compile_config.cmake)
 endif()
+
+if(ENABLE_DART)
+    add_subdirectory(backend/ms_infer_backend)
+endif()
