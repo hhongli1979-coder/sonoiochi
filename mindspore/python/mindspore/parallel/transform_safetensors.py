@@ -1080,6 +1080,11 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
     for _, file_name in all_safetensor_files_map.items():
         with _fast_safe_open(file_name, framework="np") as f:
             actual_params.update(f.keys())
+            if f.metadata() is not None and "remove_redundancy" in f.metadata().keys():
+                if f.metadata()["remove_redundancy"] == "True" and merge_with_redundancy:
+                    logger.warning("For 'unified_safetensors', the safetensors file is deduplicated, "
+                                   "but remove_redundancy is set to False.")
+                    merge_with_redundancy = False
 
     params_to_store = actual_params & set(layout_map.keys())
 
