@@ -17,17 +17,15 @@
 #include "pynative/grad/hook_py.h"
 #include <memory>
 #include <string>
-#include "include/common/utils/hook.h"
 #include "include/common/pynative/adapter.h"
-#include "pipeline/jit/ps/pipeline.h"
+#include "include/common/utils/tensor_py.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pynative/grad/grad_utils.h"
 #include "pynative/grad/function/func_grad.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
-BackwardNodePtr BuildAutoGradMeta(const tensor::BaseTensorPtr &tensor) {
-  runtime::Pipeline::Get().WaitBpropStage();
+AutoGradMetaDataPtr BuildAutoGradMeta(const tensor::BaseTensorPtr &tensor) {
   auto auto_grad_meta_data = impl::get_autograd_meta_impl(tensor);
   if (auto_grad_meta_data == nullptr) {
     if (tensor->param_info() != nullptr && !tensor->param_info()->requires_grad()) {
@@ -40,119 +38,79 @@ BackwardNodePtr BuildAutoGradMeta(const tensor::BaseTensorPtr &tensor) {
       tensor->Dtype());
     auto_grad_meta_data->set_grad_node(fn);
     tensor->set_auto_grad_meta_data(auto_grad_meta_data);
-    return fn;
   }
+  return auto_grad_meta_data;
+}
+}  // namespace
+
+PyTensorBackwardNodePreHook::PyTensorBackwardNodePreHook(const py::function &hook_fn, size_t output_idx)
+    : hook_fn_(hook_fn), output_idx_(output_idx) {}
+
+PyTensorBackwardNodePreHook::~PyTensorBackwardNodePreHook() {
+  py::gil_scoped_acquire gil;
+  hook_fn_ = py::object();
+}
+
+void PyTensorBackwardNodePreHook::operator()(ValuePtrList *grad) {
+  if (output_idx_ >= grad->size()) {
+    MS_LOG(EXCEPTION) << "PyTensor hook output_idx out of range";
+  }
+
+  py::gil_scoped_acquire gil;
+  const auto py_grad = CValueToPybindObj((*grad)[output_idx_]);
+  const auto ret = hook_fn_(py_grad);
+  if (!ret.is_none()) {
+    if (tensor::IsTensorPy(ret)) {
+      (*grad)[output_idx_] = tensor::ConvertToBaseTensor(ret);
+    } else {
+      MS_LOG(EXCEPTION) << "Tensor hook should be return Tensor, but get type: "
+                        << py::str(ret.get_type().attr("__name__")).cast<std::string>() << ".";
+    }
+  }
+}
+
+uint64_t RegisterHook::RegisterTensorBackwardHook(const tensor::BaseTensorPtr &tensor, const py::function &hook) {
+  runtime::Pipeline::Get().WaitBpropStage();
+
+  ++unique_id_;
+  const auto auto_grad_meta_data = BuildAutoGradMeta(tensor);
   auto grad_node = auto_grad_meta_data->UnsafeGetGradNodeImpl();
   if (grad_node == nullptr) {
     MS_LOG(EXCEPTION) << "The tensor requires grad is false, which can not register tensor hook";
   }
-  return grad_node;
-}
 
-inline uint64_t GetTensorNumId(const std::string &id) { return std::stoull(id.substr(1)); }
-}  // namespace
-
-std::map<uint64_t, std::vector<uint64_t>> RegisterHook::tensor_id_with_unique_id_ = {};
-std::map<uint64_t, std::weak_ptr<std::map<uint64_t, py::function>>> RegisterHook::tensor_id_with_hook_map_ = {};
-std::map<uint64_t, std::pair<std::weak_ptr<BackwardNode>, TensorBackwardHookPtr>> RegisterHook::hook_meta_fn_map_ = {};
-
-uint64_t RegisterHook::RegisterTensorBackwardHook(const tensor::BaseTensorPtr &tensor, const py::function &hook) {
-  // Delete char 'T'
-  const auto &tensor_id = GetTensorNumId(tensor->id());
-  ++unique_id_;
-  MS_LOG(DEBUG) << "Register hook " << py::str(py::cast<py::object>(hook)).cast<std::string>() << " for tensor "
-                << tensor->id() << " with handle " << unique_id_;
-  // Add hook for tensor
-  auto grad_node = BuildAutoGradMeta(tensor);
-  auto tensor_backward_hook = std::make_shared<TensorBackwardHook>(tensor_id, hook);
-  grad_node->AddBackwardHook(unique_id_, tensor_backward_hook);
-  hook_meta_fn_map_.emplace(unique_id_, std::make_pair(grad_node, tensor_backward_hook));
-  tensor_id_with_unique_id_[tensor_id].emplace_back(unique_id_);
-  if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-    std::shared_ptr<std::map<uint64_t, py::function>> hook_map;
-    if (tensor->has_user_data("backward_hook")) {
-      hook_map = tensor->user_data<std::map<uint64_t, py::function>>("backward_hook");
-    } else {
-      hook_map = std::make_shared<std::map<uint64_t, py::function>>();
-      const_cast<tensor::BaseTensorPtr &>(tensor)->set_user_data("backward_hook", hook_map);
-    }
-    (*hook_map)[unique_id_] = hook;
-
-    if (tensor_id_with_hook_map_.find(tensor_id) == tensor_id_with_hook_map_.end()) {
-      tensor_id_with_hook_map_[tensor_id] = hook_map;
-    }
-  }
+  grad_node->AddBackwardHook(unique_id_,
+                             std::make_unique<PyTensorBackwardNodePreHook>(hook, auto_grad_meta_data->output_index()));
+  hook_id_node_map_.emplace(unique_id_, grad_node);
   return unique_id_;
 }
 
-void RegisterHook::RemoveTensorBackwardHookOfGraph(uint64_t tensor_id, uint64_t handle_id) {
-  auto found = tensor_id_with_hook_map_.find(tensor_id);
-  if (found != tensor_id_with_hook_map_.end()) {
-    auto hook_map = found->second.lock();
-    if (hook_map != nullptr) {
-      auto iter = hook_map->find(handle_id);
-      if (iter != hook_map->end()) {
-        MS_LOG(DEBUG) << "Remove hook, handle id: " << handle_id
-                      << ", hook: " << py::cast<std::string>(py::str(iter->second));
-        hook_map->erase(iter);
-      } else {
-        MS_LOG(WARNING) << "No hook was found for handle id: " << handle_id;
-      }
-    }
-  }
-}
-
 void RegisterHook::RemoveTensorBackwardHook(uint64_t handle_id) {
-  MS_LOG(DEBUG) << "Remove hook by id " << handle_id;
-  const auto it = hook_meta_fn_map_.find(handle_id);
-  if (it == hook_meta_fn_map_.end()) {
-    MS_LOG(DEBUG) << "Can not find in hook meta fn map";
-    return;
-  }
-  for (auto tensor_it = tensor_id_with_unique_id_.begin(); tensor_it != tensor_id_with_unique_id_.end();) {
-    auto tensor_id = tensor_it->first;
-    auto &unique_id_list = tensor_it->second;
-    auto new_end = std::remove(unique_id_list.begin(), unique_id_list.end(), handle_id);
-    if (new_end != unique_id_list.end()) {
-      unique_id_list.erase(new_end, unique_id_list.end());
-      if (unique_id_list.empty()) {
-        tensor_it = tensor_id_with_unique_id_.erase(tensor_it);
-      }
+  // runtime::Pipeline::Get().WaitBpropStage();
 
-      if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode) {
-        RemoveTensorBackwardHookOfGraph(tensor_id, handle_id);
-      }
-      break;
-    } else {
-      ++tensor_it;
+  if (hook_id_node_map_.find(handle_id) != hook_id_node_map_.end()) {
+    if (auto grad_node = hook_id_node_map_[handle_id].lock()) {
+      grad_node->RemoveBackwardHook(handle_id);
     }
   }
-
-  auto grad_node = it->second.first.lock();
-  (void)hook_meta_fn_map_.erase(it);
-  if (grad_node == nullptr) {
-    MS_LOG(DEBUG) << "Get null grad node";
-    return;
-  }
-  grad_node->RemoveBackwardHook(handle_id);
 }
 
 py::list RegisterHook::GetHooks(const tensor::BaseTensorPtr &tensor) {
-  const auto &tensor_id = GetTensorNumId(tensor->id());
-  py::list hooks;
+  // runtime::Pipeline::Get().WaitBpropStage();
 
-  auto found = tensor_id_with_hook_map_.find(tensor_id);
-  if (found != tensor_id_with_hook_map_.end()) {
-    auto hook_map = found->second.lock();
-    if (hook_map != nullptr) {
-      for (const auto &item : *hook_map) {
-        hooks.append(item.second);
+  py::list res;
+  if (const auto auto_grad_meta_data = impl::get_autograd_meta_impl(tensor)) {
+    if (const auto grad_node = auto_grad_meta_data->UnsafeGetGradNodeImpl()) {
+      const auto &backward_hooks = grad_node->backward_hooks();
+      for (const auto &it : backward_hooks) {
+        res.append(it.second->hook_fn_);
       }
     }
   }
-
-  return hooks;
+  return res;
 }
+
+std::unordered_map<uint64_t, std::weak_ptr<BackwardNode>> RegisterHook::hook_id_node_map_ = {};
 
 struct HookAdapterRegister {
   HookAdapterRegister() {
