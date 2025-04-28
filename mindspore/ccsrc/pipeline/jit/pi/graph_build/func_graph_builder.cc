@@ -422,11 +422,6 @@ AbstractWrapperPtr FuncGraphBuilder::AddTopGraphArgInput(const py::object &objec
     MS_LOG(INFO) << "Get top graph arg input failed.";
     return nullptr;
   }
-  if (py::isinstance<Cell>(object) || PyFunction_Check(object.ptr()) || PyMethod_Check(object.ptr()) ||
-      object.ptr() == Py_None || PyCFunction_Check(object.ptr())) {
-    MS_LOG(DEBUG) << "Arg is Cell or function, cannot add to top graph input. Arg: " << py::str(object);
-    return nullptr;
-  }
   auto abs = BuildAbstractForInputObject(object);
   if (abs == nullptr) {
     MS_LOG(INFO) << "Failed to add input for python object: " << std::string(py::str(object)) << "  " << object.ptr();
@@ -1104,7 +1099,10 @@ py::object FuncGraphBuilder::ConvertMethod(const py::object &obj) {
   if (is_tensor_method) {
     class_name = "Tensor";
   }
+  return ConvertMethod(class_name, method_name);
+}
 
+py::object FuncGraphBuilder::ConvertMethod(const std::string &class_name, const std::string &method_name) {
   auto type_id = GetTypeIdFromClassName(class_name);
   MS_LOG(DEBUG) << "type_id: " << type_id << ", method_name: " << method_name;
   Any require = pipeline::Resource::GetMethodPtr(type_id, method_name);
