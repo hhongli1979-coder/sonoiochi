@@ -1826,7 +1826,7 @@ bool AnfAlgo::IsNodeOutputDynamicShape(const AnfNodePtr &node) {
 
 std::string AnfAlgo::GetMoveToDstStr(const AnfNodePtr &node, size_t input_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>() || !IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+  if (!node->isa<CNode>() || (!IsPrimitiveCNode(node, prim::kPrimMoveTo) && !IsPrimitiveCNode(node, prim::kPrimMoveAssign))) {
     return "";
   }
   const auto cnode = node->cast<CNodePtr>();
