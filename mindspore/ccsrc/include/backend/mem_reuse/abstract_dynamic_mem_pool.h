@@ -233,15 +233,16 @@ class BACKEND_EXPORT MemoryPool {
   };
 
   class Buffer {
-    static const std::size_t blockSize = sizeof(T) > sizeof(Block) ? sizeof(T) : sizeof(Block);
-    uint8_t data[blockSize * kPoolGrowSize];
+    static constexpr std::size_t kBlockSize = std::max(static_cast<std::size_t>(sizeof(T)), sizeof(Block));
+    static constexpr std::size_t kDataSize = kBlockSize * kPoolGrowSize;
+    uint8_t data[kDataSize];
 
    public:
     Buffer *const next;
 
     Buffer(Buffer *next) : next(next) {}
 
-    T *getBlock(std::size_t index) { return reinterpret_cast<T *>(&data[blockSize * index]); }
+    T *getBlock(std::size_t index) { return reinterpret_cast<T *>(&data[kBlockSize * index]); }
   };
 
   Block *firstFreeBlock = nullptr;
