@@ -49,7 +49,7 @@ constexpr char kSameServerGroupParallel[] = "same_server_group_parallel";
 constexpr char kNoGroupParallel[] = "no_group_parallel";
 
 constexpr char kHasShard[] = "has_shard";
-constexpr char kSharded[] = "sharded";
+constexpr char kSharded[] = "sharded"; 
 constexpr char kSkipAutoParallelCompile[] = "skip_auto_parallel_compile";
 constexpr char kKeepInputUnchanged[] = "keep_input_unchanged";
 
@@ -59,6 +59,7 @@ constexpr char kPipelineSeqpipe[] = "seqpipe";
 constexpr char kPipelineSeqvpp[] = "seqvpp";
 constexpr char kPipelineSeqsmartvpp[] = "seqsmartvpp";
 constexpr char kPipelineSendSharedParam[] = "send_shared_param";
+constexpr char kPipelineZeroBubbleV[] = "zero_bubble_v";
 
 constexpr char kFusionAuto[] = "auto";
 constexpr char kFusionSize[] = "size";
