@@ -55,16 +55,6 @@ void ThreadBindCore::enable_thread_bind_core_with_policy(const ModuleBindCorePol
   is_enable_thread_bind_core_ = true;
 }
 
-// kBindCoreModule MouduleToEnum(const std::string &str) {
-//   if (str == "main") return kBindCoreModule::kMAIN;
-//   if (str == "runtime") return kBindCoreModule::kRUNTIME;
-//   if (str == "pynative") return kBindCoreModule::kPYNATIVE;
-//   if (str == "minddata") return kBindCoreModule::kMINDDATA;
-//   if (str == "batchlaunch") return kBindCoreModule::kBATCHLAUNCH;
-//   MS_LOG(EXCEPTION) << "Invalid module name(s): " << str
-//                     << ". Valid modules are: {'main', 'runtime', 'pynative', 'minddata'}.";
-// }
-
 bool ThreadBindCore::parse_thread_bind_core_policy(const kBindCoreModule &module_name) {
   auto it = thread_bind_core_policy_.find(module_name);
   if (it != thread_bind_core_policy_.end()) {

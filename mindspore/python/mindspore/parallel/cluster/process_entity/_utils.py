@@ -147,9 +147,9 @@ def _parse_global_device_to_cpu_map(local_rank_id, available_cpus, device_to_cpu
     physical_device_id = _get_physical_device_id(local_rank_id)
     input_device_id = int(list(device_to_cpu_map.keys())[local_rank_id].replace("device", ""))
     if physical_device_id != input_device_id:
-        return []
-    cpu_range_list = list(device_to_cpu_map.values())[local_rank_id]
-    cpu_list_for_device = _customize_generate_policy(cpu_range_list, available_cpus)
+        return [], physical_device_id
+    affinity_cpu_list = list(device_to_cpu_map.values())[local_rank_id]
+    cpu_list_for_device = _customize_generate_policy(affinity_cpu_list, available_cpus)
     return cpu_list_for_device, physical_device_id
 
 
@@ -164,7 +164,7 @@ def _generate_bind_core_policy(local_rank_id, local_worker_num, arg_bind_core):
         available_cpus = _get_cpu_available()
     except RuntimeError as e:
         logger.warning(f"Failed to acquire available cpu info, error: {e} Will not launch process with taskset.")
-        return None, None, []
+        return None, None
     if isinstance(arg_bind_core, dict):
         cpu_list_for_device, physical_device_id = _parse_global_device_to_cpu_map(local_rank_id,
                                                                                   available_cpus, arg_bind_core)
@@ -181,7 +181,7 @@ def _generate_bind_core_policy(local_rank_id, local_worker_num, arg_bind_core):
                 return None, None
         else:
             cpu_list_for_device = _equal_distribution_strategy(local_rank_id, local_worker_num, available_cpus)
-        cpu_end = cpu_list_for_device[-13]
-        cpu_start = cpu_end - 7
+        cpu_start = cpu_list_for_device[0]
+        cpu_end = cpu_list_for_device[-1]
         os.environ["MSRUN_CPU_LIST"] = str(cpu_list_for_device)
     return cpu_start, cpu_end
