@@ -2955,7 +2955,14 @@ void AnfAlgo::InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_
 }
 
 bool AnfAlgo::IsNeededOverlapComm(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
-  bool is_target = IsNeededOverlapCommA2a(cnode, pp_1f1b_value);
+  bool is_target = false;
+  if (pp_1f1b_value.find("AlltoAll") != std::string::npos) {
+    is_target =
+      is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
+  }
+  if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
+    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
+  }
   if (pp_1f1b_value.find("MorphAllGather") != std::string::npos) {
     is_target =
       is_target || (IsPrimitiveCNode(cnode, prim::kPrimAllGather) &&
