@@ -14,19 +14,32 @@
 # ============================================================================
 """Entrypoint of ms_run"""
 import ast
+import re
 from argparse import REMAINDER, ArgumentParser, ArgumentTypeError
 from .process_entity import _ProcessManager
 
 def parse_bind_core(value):
+    """
+    Check input argument of --bind_core.
+
+    """
     try:
         parsed_value = ast.literal_eval(value)
     except (ValueError, SyntaxError):
-        raise ArgumentTypeError(f"Invalid value: {value}. Must be a Python literal (True, False, or a dict)")
+        raise ArgumentTypeError(f"The input {value} must be a Python literal (True, False, or a dict)")
 
-    if not isinstance(parsed_value, (bool, dict)):
-        raise ArgumentTypeError(f"Expected bool or dict, got {type(parsed_value)}")
+    if isinstance(parsed_value, bool):
+        return parsed_value
 
-    return parsed_value
+    if isinstance(parsed_value, dict):
+        for device_id, affinity_cpu_list in parsed_value.items():
+            if not re.fullmatch(r"device\d+", str(device_id)):
+                raise ArgumentTypeError(f"Key '{device_id}' must be in format 'deviceX' (X ≥ 0).")
+            if not isinstance(affinity_cpu_list, list):
+                raise ArgumentTypeError(f"Value for '{device_id}':{affinity_cpu_list} should be a list, "
+                                        f"but got {type(affinity_cpu_list)}.")
+        return parsed_value
+    raise ArgumentTypeError(f"Type of {parsed_value} should be bool or dict, but got {type(parsed_value)}.")
 
 def get_args():
     """

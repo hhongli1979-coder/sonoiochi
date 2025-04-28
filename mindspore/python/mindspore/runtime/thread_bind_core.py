@@ -35,33 +35,33 @@ def execute_command(cmd_list):
         raise RuntimeError(f"Failed to execute command, because {e}.")
 
 
-def _validate_cpu_range_list(cpu_range_list):
+def _validate_affinity_cpu_list(affinity_cpu_list):
     """
-    Validate the user-configured cpu_range_list.
+    Validate the user-configured affinity_cpu_list.
 
     Args:
-        cpu_range_list (list): Customized bind-core policy to be validated.
+        affinity_cpu_list (list): Customized bind-core policy to be validated.
 
     Returns:
         None.
     """
-    if isinstance(cpu_range_list, dict):
+    if isinstance(affinity_cpu_list, dict):
         return False
 
-    if cpu_range_list is None:
+    if affinity_cpu_list is None:
         return True
 
     # TODO Remove this check until Mindformers is adapted.
-    if not isinstance(cpu_range_list, list):
-        raise TypeError(f"The parameter '{cpu_range_list}' must be list, but got {type(cpu_range_list)}")
+    if not isinstance(affinity_cpu_list, list):
+        raise TypeError(f"The parameter '{affinity_cpu_list}' must be list, but got {type(affinity_cpu_list)}")
 
     range_pattern = re.compile(r'^\d+-\d+$')
 
-    for cpu_range in cpu_range_list:
+    for cpu_range in affinity_cpu_list:
         if not isinstance(cpu_range, str):
-            raise ValueError(f"CPU range '{cpu_range}' in '{cpu_range_list}' should be a string.")
+            raise ValueError(f"CPU range '{cpu_range}' in '{affinity_cpu_list}' should be a string.")
         if not range_pattern.match(cpu_range):
-            raise ValueError(f"CPU range '{cpu_range}' in '{cpu_range_list}' should be in format 'cpuidX-cpuidY'.")
+            raise ValueError(f"CPU range '{cpu_range}' in '{affinity_cpu_list}' should be in format 'cpuidX-cpuidY'.")
     return True
 
 
@@ -289,6 +289,10 @@ def _equal_distribution_strategy(logical_device_id, device_count, available_cpus
     """
     physical_device_id = _get_physical_device_id(logical_device_id)
     cpu_num = len(available_cpus)
+    if cpu_num < 12:
+        logger.warning(f"Cpu num available for each device is {cpu_num}, "
+                       "which is less than the minimum cpu num need (12). Will not enable bind core feature.")
+        return []
     avg = int(cpu_num) // device_count
     cpu_start = avg * physical_device_id
     cpu_end = cpu_start + avg
@@ -322,7 +326,7 @@ def _assemble_env_info(available_devices, available_cpus, affinity_flag, numa_to
     cpu_num_per_device = available_cpu_num // available_device_num
     if cpu_num_per_device < 12:
         raise RuntimeError(f"Cpu num available for each device is {cpu_num_per_device}, "
-                           "which is less than the minimum cpu num need. Will not enable bind core feature.")
+                           "which is less than the minimum cpu num need (12). Will not enable bind core feature.")
 
     if affinity_flag:
         device_to_cpu_idx = {}
@@ -405,12 +409,12 @@ def _auto_generate_policy(logical_device_id, device_count, available_cpus):
         return []
 
 
-def _customize_generate_policy(cpu_range_list, available_cpus):
+def _customize_generate_policy(affinity_cpu_list, available_cpus):
     """
     Generate customized bind-core policy based on user-configured inputs.
 
     Args:
-        cpu_range_list (list): User-configured inputs to generate customized bind-core policy.
+        affinity_cpu_list (list): User-configured inputs to generate customized bind-core policy.
         available_cpus (list): A list of available CPUs on the environment.
 
     Returns:
@@ -418,14 +422,16 @@ def _customize_generate_policy(cpu_range_list, available_cpus):
     """
     cpu_list_for_device = list()
 
-    for cpu_range_str in cpu_range_list:
+    for cpu_range_str in affinity_cpu_list:
         endpoints = cpu_range_str.split("-")
         for cid in range(int(endpoints[0]), int(endpoints[1]) + 1):
             if cid not in available_cpus:
-                raise RuntimeError(f"CPU id:{cid} set in cpu_range_list:{cpu_range_list} is not available.")
+                raise RuntimeError(f"CPU id:{cid} set in affinity_cpu_list:{affinity_cpu_list} is not available.")
             cpu_list_for_device.append(cid)
     if len(cpu_list_for_device) < 12:
-        raise RuntimeError(f"cpu num available is less than 12, which is the minimum cpu num need.")
+        logger.warning(f"Cpu num available for this device is {len(cpu_list_for_device)}, "
+                       "which is less than the minimum cpu num need (12). Will not enable bind core feature.")
+        return []
     return cpu_list_for_device
 
 
@@ -449,19 +455,19 @@ def _assign_cpu_to_module(cpu_list_for_device, module_to_cpu_dict):
             for module, indices in module_to_cpu_dict.items() if module in valid_module_names
         }
     else:
-        # module_bind_core_policy["main"] = [cpu_list[0]]
-        module_bind_core_policy["runtime"] = cpu_list_for_device[-12:-8]
-        module_bind_core_policy["pynative"] = cpu_list_for_device[-12:-8]
-        module_bind_core_policy["minddata"] = cpu_list_for_device[-8:]
+        n = len(cpu_list_for_device)
+        part_size = n // 3
+        module_bind_core_policy["main"] = cpu_list_for_device[:n - 2*part_size]
+        module_bind_core_policy["minddata"] = cpu_list_for_device[-part_size:]
     return module_bind_core_policy
 
 
-def _get_cpu_affinity_policy(cpu_range_list=None, module_to_cpu_dict=None):
+def _get_cpu_affinity_policy(affinity_cpu_list=None, module_to_cpu_dict=None):
     """
     The entry to get bind-core policy.
 
     Args:
-        cpu_range_list (list, optional): User-configured inputs to generate customized bind-core policy.
+        affinity_cpu_list (list, optional): User-configured inputs to generate customized bind-core policy.
           Default: ``None``.
 
     Returns:
@@ -476,9 +482,9 @@ def _get_cpu_affinity_policy(cpu_range_list=None, module_to_cpu_dict=None):
     except RuntimeError as e:
         logger.warning(f"Failed to acquire available cpu info, error: {e} Will not enable bind core feature.")
         return {}
-    if (cpu_range_list is not None) and (cpu_range_list):
+    if (affinity_cpu_list is not None) and (affinity_cpu_list):
         # User configured binding core policy.
-        cpu_list_for_device = _customize_generate_policy(cpu_range_list, available_cpus)
+        cpu_list_for_device = _customize_generate_policy(affinity_cpu_list, available_cpus)
     else:
         # Automatic generation of binding core policy based on resources on the environment.
         env_msrun_cpu_list = os.getenv("MSRUN_CPU_LIST")
@@ -492,15 +498,15 @@ def _get_cpu_affinity_policy(cpu_range_list=None, module_to_cpu_dict=None):
         except RuntimeError as e:
             logger.warning(f"Fail to get device_id or device_count, error: {e} Will not enable bind core feature.")
             return {}
-
         # If the device target is Ascend, the affinity between the device and NUMA node is taken into account
         # to generate the binding core policy.
         if device_target == "Ascend":
             cpu_list_for_device = _auto_generate_policy(logical_device_id, device_count, available_cpus)
-            if not cpu_list_for_device:
-                return {}
         else:
             cpu_list_for_device = _equal_distribution_strategy(logical_device_id, device_count, available_cpus)
+    # cpu_list_for_device is empty, indicating that the basic conditions have not been met to enable the thread bind core feature.
+    if not cpu_list_for_device:
+        return {}
     module_bind_core_policy = _assign_cpu_to_module(cpu_list_for_device, module_to_cpu_dict)
     logger.warning(f"Module bind core policy generated: {module_bind_core_policy}.")
     return module_bind_core_policy
