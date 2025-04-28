@@ -144,6 +144,7 @@ auto call(Function f, Tuple t) {
 }
 
 OPS_ASCEND_API void LoadOpApiLib();
+OPS_ASCEND_API void LoadAscendMLLib();
 OPS_ASCEND_API void AclnnInit();
 OPS_ASCEND_API void AclnnFinalize();
 
