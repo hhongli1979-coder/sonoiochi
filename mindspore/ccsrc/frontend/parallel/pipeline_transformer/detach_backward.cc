@@ -34,10 +34,10 @@ std::vector<PPInfo> InferNeedDetachInfo(int64_t stage, int64_t micro_size) {
   auto stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
   std::vector<PPInfo> need_detach_info;
   auto offset = common::GetEnv("ZBV_offset");
-  int64_t offset_int = 0;
   if (offset.empty()) {
     offset = "0";
   }
+  int64_t offset_int = 0;
   (void)StringToInt(&offset, &offset_int);
   // nB1W1
   for (int64_t i = 0; i < stage_num - stage - 1; ++i) {

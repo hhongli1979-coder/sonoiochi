@@ -428,7 +428,7 @@ void PipelineInterleave::Coloring() {
             stage_info->set_chunk(graph->segment());
           }
           MS_EXCEPTION_IF_NULL(user_node);
-          user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(graph->stage()));
+          user_node->set_user_data<NodeStageInfo>(stage_info);
           auto user_node_graph = user_node->func_graph();
           if (graph->stage() == stage_ && user_node_graph->stage() == -1) {
             user_node_graph->set_stage(graph->stage());
