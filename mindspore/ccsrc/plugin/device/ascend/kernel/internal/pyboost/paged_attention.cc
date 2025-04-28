@@ -61,7 +61,6 @@ void InternalKernelInfoPagedAttention::Call(
                                        antiquant_scale.has_value() ? antiquant_scale.value() : nullptr,
                                        antiquant_offset.has_value() ? antiquant_offset.value() : nullptr,
                                        attn_mask.has_value() ? attn_mask.value() : nullptr,
-                                       q_seq_lens.has_value() ? q_seq_lens.value() : nullptr,
                                        alibi_mask.has_value() ? alibi_mask.value() : nullptr};
   std::vector<BaseTensorPtr> outputs = op->outputs();
   internal_inputs_shape_.resize(inputs.size());
@@ -77,7 +76,9 @@ void InternalKernelInfoPagedAttention::Call(
   mla_v_dim_ = static_cast<int32_t>(mla_v_dim);
 
   (void)GetSeqLenFromInputTensor(inputs[kIndex4], &kv_seq_len_);
-  (void)GetSeqLenFromInputTensor(inputs[kIndex8], &q_seq_len_);
+  if (q_seq_lens.has_value()) {
+    (void)GetSeqLenFromInputTensor(q_seq_lens.value(), &q_seq_len_);
+  }
 
   has_attn_mask_ = attn_mask.has_value();
   has_alibi_mask_ = alibi_mask.has_value();

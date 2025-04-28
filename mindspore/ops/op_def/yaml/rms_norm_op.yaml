@@ -17,5 +17,6 @@ rms_norm:
   dispatch:
     enable: True
     Ascend: RmsNormAscend
+    ascend_kernel: internal
     CPU: None
     GPU: None

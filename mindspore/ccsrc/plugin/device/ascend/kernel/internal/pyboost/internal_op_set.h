@@ -23,7 +23,6 @@
 
 namespace mindspore {
 namespace kernel {
-static inline bool IsEnableInternalKernel() { return common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "on"; }
 const static HashSet<std::string> internal_op_set = {"Add",
                                                      "MatMul",
                                                      "Mul",

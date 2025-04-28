@@ -1,4 +1,4 @@
-if (IsEnableInternalKernel() && internal_op_set.count(op_name()) != 0) {
+${return_type} Internal${op_name}Ascend::Call(${call_args_with_type}) {
     auto op = get_op();
     InferOutput(${internal_call_args});
     ${value_tuple_convert}
@@ -9,3 +9,5 @@ if (IsEnableInternalKernel() && internal_op_set.count(op_name()) != 0) {
     Mark("ExitFunc");
     return ${return_values};
 }
+MS_REG_PYBOOST_INTERNAL_OP(Ascend, ${op_name});
+

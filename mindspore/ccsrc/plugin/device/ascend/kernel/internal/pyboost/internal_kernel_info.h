@@ -123,7 +123,7 @@ using InternalKernelInfoPtr = std::shared_ptr<InternalKernelInfo>;
   do {                                                                                                             \
     runtime::OpExecutor::DispatchLaunchTask(                                                                       \
       [op, internal_op, device_context, tiling_ptr, inputs_addr, outputs_addr, internal_wss_addr, kernel_name]() { \
-        MS_LOG(INFO) << "Launch InternalKernel " << kernel_name << " start";                                       \
+        MS_LOG(DEBUG) << "Launch InternalKernel " << kernel_name << " start";                                      \
         auto device_ctx = op->device_context();                                                                    \
         device_ctx->device_res_manager_->BindDeviceToCurrentThread(false);                                         \
         internal_op->SetTilingInfo(tiling_ptr->tiling_info_);                                                      \
@@ -136,7 +136,7 @@ using InternalKernelInfoPtr = std::shared_ptr<InternalKernelInfo>;
         if (status != internal::InternalStatus::kInternalOk) {                                                     \
           MS_LOG(EXCEPTION) << "Launch InternalKernel failed, kernel_name: " << kernel_name;                       \
         }                                                                                                          \
-        MS_LOG(INFO) << "Launch InternalKernel " << kernel_name << " end";                                         \
+        MS_LOG(DEBUG) << "Launch InternalKernel " << kernel_name << " end";                                        \
       });                                                                                                          \
   } while (false)
 

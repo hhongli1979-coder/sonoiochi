@@ -17,8 +17,6 @@
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 ${ops_inc}
-#include "plugin/device/ascend/kernel/internal/pyboost/internal_op_set.h"
-#include "kernel/ascend/pyboost/auto_gen_func/functions.h"
 #include "debug/profiler/profiler.h"
 #include "include/common/destruct_profiler.h"
 ${merge_op_header}

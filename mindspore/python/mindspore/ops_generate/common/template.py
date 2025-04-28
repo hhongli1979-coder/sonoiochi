@@ -120,33 +120,41 @@ REGISTER_PYBOOST_GRAD_TEMPLATE = Template("${register_func}")
 PYBOOST_FUNCTION_HEADER_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR, './mindspore/ccsrc/pynative/op_function/template/pyboost_functions_h.tpl'))
 
-PYBOOST_INTERNAL_CALL_TEMPLATE = Template.load_from_file(
+PYBOOST_INTERNAL_OP_HEADER_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,
-                 f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/template/pyboost_internal_call_template.tpl'))
+        f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/template/pyboost_internal_header_template.tpl'))
 
-PYBOOST_INTERNAL_CUSTOMIZE_CALL_TEMPLATE = Template.load_from_file(
+PYBOOST_INTERNAL_SINGLE_OP_HEADER_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,
-            f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/template/pyboost_internal_customize_call_template.tpl'))
+        f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/template/pyboost_internal_single_op_header_template.tpl'))
+
+PYBOOST_INTERNAL_SINGLE_OP_SOURCE_TEMPLATE = Template.load_from_file(
+    os.path.join(K.WORK_DIR,
+        f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/template/pyboost_internal_single_op_source_template.tpl'))
+
+PYBOOST_INTERNAL_OP_SOURCE_TEMPLATE = Template.load_from_file(
+    os.path.join(K.WORK_DIR,
+        f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/template/pyboost_internal_source_template.tpl'))
 
 PYBOOST_INTERNAL_FUNCTION_HEADER_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,
-                 './mindspore/ccsrc/plugin/device/ascend/kernel/internal/pyboost/template/internal_functions_h.tpl'))
+            f'{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/template/pyboost_internal_functions_header_template.tpl'))
 
-PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE = Template.load_from_file(
+PYBOOST_INTERNAL_FUNCTION_SOURCE_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,
-                 './mindspore/ccsrc/plugin/device/ascend/kernel/internal/pyboost/template/internal_functions_cpp.tpl'))
+            f'{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/template/pyboost_internal_functions_source_template.tpl'))
 
 PYBOOST_INTERNAL_FUNCTION_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,
-                 './mindspore/ccsrc/plugin/device/ascend/kernel/internal/pyboost/template/internal_function.tpl'))
-
-PYBOOST_KERNEL_INFO_ADAPTER_H_TEMPLATE = Template.load_from_file(
-    os.path.join(K.WORK_DIR,
-                 './mindspore/ccsrc/plugin/device/ascend/kernel/internal/pyboost/template/kernel_info_adapter_h.tpl'))
+            f'{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/template/pyboost_internal_function_template.tpl'))
 
 PYBOOST_KERNEL_INFO_ADAPTER_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,
-                 './mindspore/ccsrc/plugin/device/ascend/kernel/internal/pyboost/template/kernel_info_adapter.tpl'))
+        './mindspore/ccsrc/plugin/device/ascend/kernel/internal/pyboost/template/kernel_info_adapter.tpl'))
+
+PYBOOST_KERNEL_INFO_ADAPTER_H_TEMPLATE = Template.load_from_file(
+    os.path.join(K.WORK_DIR,
+        './mindspore/ccsrc/plugin/device/ascend/kernel/internal/pyboost/template/kernel_info_adapter_h.tpl'))
 
 PYBOOST_INTERNAL_KERNEL_INFO_ADAPTER_H_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,
@@ -257,6 +265,10 @@ PYBOOST_OP_REGISTER_TEMPLATE = Template.load_from_file(
 PYBOOST_ASCEND_OP_HEADER_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,
                  f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/template/pyboost_aclnn_header_template.tpl'))
+PYBOOST_ASCEND_INTERNAL_OP_HEADER_TEMPLATE = Template.load_from_file(
+    os.path.join(K.WORK_DIR,
+                 f'./{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/template/pyboost_internal_header_template.tpl')
+)
 
 PYBOOST_ASCEND_OP_SOURCE_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR,

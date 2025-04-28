@@ -72,12 +72,12 @@ class PyboostKernelInfoAdapterGenerator(BaseGenerator):
         kernel_info_adapter_register = []
         merged_op_headers_list = []
         for op_proto in op_protos:
-            operator_name = op_proto.op_name
-            op_name = op_proto.op_class.name
             if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
                 continue
-            if op_name not in InternalOpCppCodeGenerator.MS_INTERNAL_KERNEL_LIST:
+            if getattr(op_proto.op_dispatch, 'ascend_kernel') != 'internal':
                 continue
+            operator_name = op_proto.op_name
+            op_name = op_proto.op_class.name
             op_parser = OpTemplateParser(op_proto)
             call_args_after_convert, _, _ = op_parser.op_args_converter()
             call_args_with_type = self.header_generator.get_call_args_with_type(op_proto)

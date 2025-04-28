@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "kernel/ascend/pyboost/auto_gen_func/functions.h"
+#include "kernel/ascend/pyboost/internal/functions/functions.h"
 
 #include <string>
 #include <utility>
@@ -29,10 +29,6 @@ namespace mindspore {
 namespace kernel {
 static bool is_plugin_loaded = false;
 void LoadPlugin() {
-  if (is_plugin_loaded) {
-    return;
-  }
-
   // tryp load so file
   std::string cur_so_path;
   auto ret = plugin_loader::PluginLoader::GetPluginPath(&cur_so_path);

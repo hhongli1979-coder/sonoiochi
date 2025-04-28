@@ -38,6 +38,7 @@ from .pyboost_op_cpp_code_generator import (
     PyboostCommonOpHeaderGenerator,
     PyboostOpFunctionGenerator,
     PyboostOpHeaderGenerator,
+    PyboostInternalOpHeaderGenerator,
     delete_residual_files,
     PyboostOpRegisterCppCodeGenerator,
 )
@@ -178,6 +179,8 @@ def call_PyboostCommonOpCppCodeGenerator(work_path, op_protos):
 
 def call_PyboostOpHeaderGenerator(work_path, op_protos):
     generator = PyboostOpHeaderGenerator('ascend')
+    generator.generate(work_path, op_protos)
+    generator = PyboostInternalOpHeaderGenerator('ascend')
     generator.generate(work_path, op_protos)
 
     generator = PyboostOpHeaderGenerator('gpu')

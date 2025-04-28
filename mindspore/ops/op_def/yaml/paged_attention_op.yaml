@@ -60,3 +60,4 @@ paged_attention:
     disable: True
   dispatch:
     enable: True
+    ascend_kernel: internal

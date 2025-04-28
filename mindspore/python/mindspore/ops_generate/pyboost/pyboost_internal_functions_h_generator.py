@@ -58,12 +58,11 @@ class PyboostInternalFunctionsHeaderGenerator(BaseGenerator):
         """
         func_list = []
         for op_proto in op_protos:
-            operator_name = op_proto.op_name
-            op_name = op_proto.op_class.name
             if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
                 continue
-            if op_name not in InternalOpCppCodeGenerator.MS_INTERNAL_KERNEL_LIST:
+            if getattr(op_proto.op_dispatch, 'ascend_kernel') != 'internal':
                 continue
+            operator_name = op_proto.op_name
             call_args_with_types = self.get_call_args_with_type(op_proto)
             func_list.append(self.pyboost_internal_func_template.replace(operator_name=operator_name,
                                                                          call_args_with_type=call_args_with_types))

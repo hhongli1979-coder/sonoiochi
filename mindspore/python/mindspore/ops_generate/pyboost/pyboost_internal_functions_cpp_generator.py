@@ -39,7 +39,7 @@ class PyboostInternalFunctionsCppGenerator(BaseGenerator):
 
     def __init__(self):
         """Initializes the PyboostInternalFunctionsCppGenerator with the necessary templates."""
-        self.PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE = template.PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE
+        self.PYBOOST_INTERNAL_FUNCTION_SOURCE_TEMPLATE = template.PYBOOST_INTERNAL_FUNCTION_SOURCE_TEMPLATE
         self.PYBOOST_INTERNAL_FUNCTION_TEMPLATE = template.PYBOOST_INTERNAL_FUNCTION_TEMPLATE
         self.header_generator = PyboostInternalFunctionsHeaderGenerator()
 
@@ -56,12 +56,12 @@ class PyboostInternalFunctionsCppGenerator(BaseGenerator):
         """
         func_list = []
         for op_proto in op_protos:
-            operator_name = op_proto.op_name
-            op_name = op_proto.op_class.name
             if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
                 continue
-            if op_name not in InternalOpCppCodeGenerator.MS_INTERNAL_KERNEL_LIST:
+            if getattr(op_proto.op_dispatch, 'ascend_kernel') != 'internal':
                 continue
+            operator_name = op_proto.op_name
+            op_name = op_proto.op_class.name
             op_parser = OpTemplateParser(op_proto)
             call_args_after_convert, _, _ = op_parser.op_args_converter()
             call_args_with_type = self.header_generator.get_call_args_with_type(op_proto)
@@ -71,7 +71,7 @@ class PyboostInternalFunctionsCppGenerator(BaseGenerator):
                                                             call_args_with_type=call_args_with_type,
                                                             call_args_after_convert=call_args_after_convert))
 
-        pyboost_internal_op_functions_str = self.PYBOOST_INTERNAL_FUNCTION_CPP_TEMPLATE.replace(func_list=func_list)
+        pyboost_internal_op_functions_str = self.PYBOOST_INTERNAL_FUNCTION_SOURCE_TEMPLATE.replace(func_list=func_list)
         save_path = os.path.join(work_path, K.MS_PYBOOST_INTERNAL_FUNCTIONS_AUTO_GEN_PATH)
         file_name = "functions.cc"
         save_file(save_path, file_name, pyboost_internal_op_functions_str)

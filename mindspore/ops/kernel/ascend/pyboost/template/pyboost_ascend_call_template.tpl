@@ -1,6 +1,5 @@
 runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
                                     op_name(), false);
-${internal_call}
 MS_LOG(DEBUG) << op_name() << " call start";
 InferOutput(${call_args});
 // ValueTuple to std::vector

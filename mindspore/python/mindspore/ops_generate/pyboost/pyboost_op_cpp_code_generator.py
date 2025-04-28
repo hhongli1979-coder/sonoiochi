@@ -137,6 +137,64 @@ class PyboostOpHeaderGenerator(BaseGenerator):
             save_file(save_path, file_name, pyboost_op_str)
 
 
+class PyboostInternalOpHeaderGenerator(BaseGenerator):
+    """
+    Generates C++ headers for PyBoost internal operations.
+
+    This class generates header files for Ascend and defines the operation functions accordingly.
+    """
+
+    def __init__(self, device):
+        """
+        Initializes the PyboostOpHeaderGenerator with the appropriate templates for the specified device.
+
+        Args:
+            device (str): The target device (ascend, gpu, or cpu), currently only support ascend.
+
+        Raises:
+            ValueError: If the device is not supported.
+        """
+        if device != 'ascend':
+            raise ValueError(
+                f"Currently, only support 'ascend' for internal operations, {device} is not supported.")
+        self.PYBOOST_INTERNAL_OP_HEADER_TEMPLATE = template.PYBOOST_ASCEND_INTERNAL_OP_HEADER_TEMPLATE
+        self.code_generate_path = f"{K.MS_OPS_KERNEL_PATH}/{device}/pyboost/internal/auto_generate/"
+        self.device = device
+
+    def generate(self, work_path, op_protos):
+        """
+        Generates header files for the provided operator prototypes based on the device.
+
+        Args:
+            work_path (str): The directory path where the header files will be saved.
+            op_protos (list): A list of operator prototypes containing information about the operators.
+
+        Returns:
+            None
+        """
+        for op_proto in op_protos:
+            if op_proto.op_dispatch is None:
+                continue
+            if getattr(op_proto.op_dispatch, self.device) == 'None':
+                continue
+            if getattr(op_proto.op_dispatch, 'ascend_kernel') != 'internal':
+                continue
+            op_parser = OpTemplateParser(op_proto)
+            op_name_str = op_proto.op_class.name
+            call_args_with_type = op_parser.parse_call_args_with_types()
+            cpp_func_return = _generate_cpp_func_return(op_proto)
+
+            pyboost_op_str = self.PYBOOST_INTERNAL_OP_HEADER_TEMPLATE.replace(op_name=op_name_str,
+                                                                     op_name_upper=op_name_str.upper(),
+                                                                     operator_name=op_proto.op_name,
+                                                                     call_args_with_type=call_args_with_type,
+                                                                     return_type=cpp_func_return)
+
+            save_path = os.path.join(work_path, self.code_generate_path)
+            file_name = f"{op_proto.op_name}.h"
+            save_file(save_path, file_name, pyboost_op_str)
+
+
 class PyboostOpCppGenerator:
     """
     Generates C++ source files for PyBoost operations.
@@ -177,7 +235,6 @@ class PyboostOpCppGenerator:
         self.PYBOOST_SINGLE_OP_HEADER_TEMPLATE = PYBOOST_SINGLE_OP_HEADER_TEMPLATE
         self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE = PYBOOST_SINGLE_OP_SOURCE_TEMPLATE
         self.PYBOOST_SINGLE_HCLL_OP_HEADER_TEMPLATE = template.PYBOOST_ASCEND_SINGLE_HCLL_OP_HEADER_TEMPLATE
-        self.internal_op_generator = InternalOpCppCodeGenerator()
         self.gen_path = gen_path
         self.device = device
 
@@ -214,14 +271,12 @@ class PyboostOpCppGenerator:
                 if arg.inplace != '':
                     check_inplace_func = f'ThrowExpectionWhenInternalOverlap({arg.inplace}_tensor);'
                     break
-            internal_call_impl = self.internal_op_generator.generate_customize_call(op_proto, self.device)
             call_impl = self.PYBOOST_CUSTOMIZE_CALL_TEMPLATE.replace(
                 call_args=call_args,
                 return_values=call_func_outputs,
                 customize_func=getattr(
                     op_proto.op_dispatch, self.device) + "Customize",
-                check_expression=check_inplace_func,
-                internal_call=internal_call_impl
+                check_expression=check_inplace_func
             )
             if is_ascend_comm_op and ((merge_op_hccl_header is None) or (merge_op_hccl_function is None)):
                 raise ValueError(f"merge_op_hccl_header and merge_op_hccl_function must be provided for comm op {operator_name}")
@@ -411,7 +466,6 @@ class AclnnOpCppCodeGenerator:
         )
 
         self.PYBOOST_SINGLE_OP_SOURCE_TEMPLATE = PYBOOST_SINGLE_OP_SOURCE_TEMPLATE
-        self.internal_op_generator = InternalOpCppCodeGenerator()
         self.gen_path = gen_path
         self.device = device
 
@@ -468,7 +522,6 @@ class AclnnOpCppCodeGenerator:
             call_args = op_parser.parse_original_call_args(op_proto.op_args)
             call_args_with_type = op_parser.parse_call_args_with_types()
             inplace_process = _generate_inplace_process_cpp_code(op_proto)
-            internal_call_impl = self.internal_op_generator.generate_default_call(op_proto, self.device)
             call_impl = self.PYBOOST_CALL_TEMPLATE.replace(aclnn_name=aclnn_name,
                                                            call_args=call_args,
                                                            call_tensors=call_args_tensor,
@@ -488,8 +541,7 @@ class AclnnOpCppCodeGenerator:
                                                            cast_input_code=cast_input_code,
                                                            real_call_args_tensor=real_call_args_tensor,
                                                            class_name=op_proto.op_class.name,
-                                                           op_name_str=op_proto.op_class.name,
-                                                           internal_call=internal_call_impl)
+                                                           op_name_str=op_proto.op_class.name)
 
             merge_op_header.append(self.PYBOOST_SINGLE_OP_HEADER_TEMPLATE.replace(operator_name=op_proto.op_name,
                                                                                   device=self.device))
@@ -585,7 +637,7 @@ class AclnnOpCppCodeGenerator:
         return inputs_kernel_tensors
 
 
-class InternalOpCppCodeGenerator():
+class InternalOpCppCodeGenerator:
     """
     Generates C++ code files for internal operations in PyBoost.
 
@@ -597,60 +649,76 @@ class InternalOpCppCodeGenerator():
     MS_INTERNAL_KERNEL_LIST = ["MatMul", "Add", "Cast", "ApplyRotaryPosEmb", "FlashAttentionScore", "Gather", "GeLu",
                                "Mul", "PagedAttention", "ReshapeAndCache", "RmsNorm", "Sub", "Swiglu", "Transpose"]
 
-    def __init__(self):
+    def __init__(self, device):
         """
         Initializes the InternalOpCppCodeGenerator with the appropriate templates.
         """
-        PYBOOST_INTERNAL_CALL_TEMPLATE = template.PYBOOST_INTERNAL_CALL_TEMPLATE
-        PYBOOST_INTERNAL_CUSTOMIZE_CALL_TEMPLATE = template.PYBOOST_INTERNAL_CUSTOMIZE_CALL_TEMPLATE
-        self.PYBOOST_INTERNAL_CALL_TEMPLATE = PYBOOST_INTERNAL_CALL_TEMPLATE
-        self.PYBOOST_INTERNAL_CUSTOMIZE_CALL_TEMPLATE = PYBOOST_INTERNAL_CUSTOMIZE_CALL_TEMPLATE
+        self.device = device
+        self.INTERNAL_OP_HEADER_TEMPLATE = template.PYBOOST_INTERNAL_OP_HEADER_TEMPLATE
+        self.INTERNAL_SINGLE_OP_HEADER_TEMPLATE = template.PYBOOST_INTERNAL_SINGLE_OP_HEADER_TEMPLATE
+        self.INTERNAL_OP_SOURCE_TEMPLATE = template.PYBOOST_INTERNAL_OP_SOURCE_TEMPLATE
+        self.INTERNAL_SINGLE_OP_SOURCE_TEMPLATE = template.PYBOOST_INTERNAL_SINGLE_OP_SOURCE_TEMPLATE
+        self.gen_path = f"{K.MS_OPS_KERNEL_PATH}/ascend/pyboost/internal/auto_generate/"
 
-    def generate_default_call(self, op_proto, device):
-        call_internal_impl = ''
+    def generate_internal_op_cpp_code(self, work_path, op_protos):
+        merge_op_header = []
+        merge_op_function = []
+        ascend_merge_op_inc = []
+        for op_proto in op_protos:
+            if op_proto.op_dispatch is None or not op_proto.op_dispatch.enable:
+                continue
+            if getattr(op_proto.op_dispatch, 'ascend_kernel') != 'internal':
+                continue
+            self.generate_default_call(work_path, op_proto, merge_op_header,
+                                       merge_op_function, ascend_merge_op_inc)
+        ops_inc_head_set = set()
+        for op_name_inc in ascend_merge_op_inc:
+            ops_inc_head_set.add(template.OP_DEF_INC_HEAD_TEMPLATE.replace(prefix_char=op_name_inc[0].lower()))
+
+        internal_op_source_str = self.INTERNAL_OP_SOURCE_TEMPLATE.replace(ops_prim_inc=list(sorted(ops_inc_head_set)),
+                                                                          merge_op_header=merge_op_header,
+                                                                          merge_op_function=merge_op_function)
+        save_path = os.path.join(work_path, self.gen_path)
+        file_name = "pyboost_ascend_internal_ops.cc"
+        save_file(save_path, file_name, internal_op_source_str)
+
+    def generate_default_call(self, work_path, op_proto, merge_op_header,
+                              merge_op_function, ascend_merge_op_inc):
+        operator_name = op_proto.op_name
         op_name = op_proto.op_class.name
-        if op_name not in InternalOpCppCodeGenerator.MS_INTERNAL_KERNEL_LIST:
-            return call_internal_impl
-        if device != 'ascend':
-            return call_internal_impl
         op_parser = OpTemplateParser(op_proto)
+        call_args_with_type = op_parser.parse_call_args_with_types()
+        cpp_func_return = _generate_cpp_func_return(op_proto)
+
+        # generate op header
+        internal_op_header_str = self.INTERNAL_OP_HEADER_TEMPLATE.replace(operator_name=operator_name,
+                                                 op_name=op_name,
+                                                 op_name_upper=op_name.upper(),
+                                                 call_args_with_type=call_args_with_type,
+                                                 return_type=cpp_func_return)
+        save_path = os.path.join(work_path, self.gen_path)
+        file_name = f"{operator_name}.h"
+        save_file(save_path, file_name, internal_op_header_str)
+        merge_op_header.append(self.INTERNAL_SINGLE_OP_HEADER_TEMPLATE.replace(operator_name=operator_name))
+
+        # generate op function
         _, call_func_outputs = op_parser.generate_pyboost_outputs()
         call_args = op_parser.parse_original_call_args(op_proto.op_args)
         call_args_after_convert, value_tuple_convert, const_number_convert = op_parser.op_args_converter()
         create_input_address, create_output_address = self._create_input_and_output_address(op_parser, op_proto)
-        operator_name = op_proto.op_name
-        call_internal_impl = self.PYBOOST_INTERNAL_CALL_TEMPLATE.replace(internal_call_args=call_args,
-                                                                         operator_name=operator_name,
+        internal_op_source_str = self.INTERNAL_SINGLE_OP_SOURCE_TEMPLATE.replace(op_name=op_name,
+                                                                    operator_name=operator_name,
+                                                                    call_args_with_type=call_args_with_type,
+                                                                    internal_call_args=call_args,
                                                                     internal_real_call_args=call_args_after_convert,
-                                                                    return_values=call_func_outputs,
                                                                     create_input_address=create_input_address,
                                                                     create_output_address=create_output_address,
                                                                     value_tuple_convert=value_tuple_convert,
-                                                                    const_number_convert=const_number_convert)
-        return call_internal_impl
-
-    def generate_customize_call(self, op_proto, device):
-        call_internal_impl = ''
-        op_name = op_proto.op_class.name
-        if op_name not in InternalOpCppCodeGenerator.MS_INTERNAL_KERNEL_LIST:
-            return call_internal_impl
-        if device != 'ascend':
-            return call_internal_impl
-        op_parser = OpTemplateParser(op_proto)
-        call_args = op_parser.parse_original_call_args(op_proto.op_args)
-        call_args_after_convert, value_tuple_convert, const_number_convert = op_parser.op_args_converter()
-        create_input_address, create_output_address = self._create_input_and_output_address(op_parser, op_proto)
-        _, call_func_outputs = op_parser.generate_pyboost_outputs()
-        operator_name = op_proto.op_name
-        call_internal_impl = self.PYBOOST_INTERNAL_CUSTOMIZE_CALL_TEMPLATE.replace(internal_call_args=call_args,
-                                                                                   operator_name=operator_name,
-                                                                        internal_real_call_args=call_args_after_convert,
-                                                                        create_input_address=create_input_address,
-                                                                        create_output_address=create_output_address,
-                                                                        return_values=call_func_outputs,
-                                                                        value_tuple_convert=value_tuple_convert,
-                                                                        const_number_convert=const_number_convert)
-        return call_internal_impl
+                                                                    const_number_convert=const_number_convert,
+                                                                    return_type=cpp_func_return,
+                                                                    return_values=call_func_outputs)
+        merge_op_function.append(internal_op_source_str)
+        ascend_merge_op_inc.append(op_name)
 
     def _create_input_and_output_address(self, op_parser: OpTemplateParser, op_proto):
         need_malloc_tensors, _, _ = op_parser.parse_need_malloc_tensors()
@@ -664,8 +732,7 @@ class InternalOpCppCodeGenerator():
             return create_input_address, create_output_address
         if op_name == 'PagedAttention':
             args = 'query_tensor, key_cache_tensor, value_cache_tensor, block_tables_tensor, context_lens_tensor, '
-            args += 'antiquant_scale_tensor, antiquant_offset_tensor, attn_mask_tensor, '
-            args += 'q_seq_lens_tensor, alibi_mask_tensor'
+            args += 'antiquant_scale_tensor, antiquant_offset_tensor, attn_mask_tensor, alibi_mask_tensor'
             create_input_address = f'PyBoostUtils::PrepareOpInputs(device_context_, op->stream_id(), {args});\n'
             create_output_address = 'PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);\n'
             return create_input_address, create_output_address
@@ -713,6 +780,7 @@ class PyboostOpFunctionGenerator(BaseGenerator):
         self.ascend_op_cpp_generator = PyboostOpCppGenerator('ascend')
         self.ascend_view_op_cpp_generator = PyboostViewOpCppGenerator('ascend')
         self.ascend_aclnn_cpp_generator = AclnnOpCppCodeGenerator('ascend')
+        self.ascend_internal_op_cpp_generator = InternalOpCppCodeGenerator('ascend')
 
         self.cpu_op_cpp_generator = PyboostOpCppGenerator('cpu')
         self.cpu_view_op_cpp_generator = PyboostViewOpCppGenerator('cpu')
@@ -777,6 +845,7 @@ class PyboostOpFunctionGenerator(BaseGenerator):
         self.ascend_aclnn_cpp_generator.generate_aclnn_op_cpp_code(op_protos, ascend_merge_op_header,
                                                                    ascend_merge_op_function,
                                                                    ascend_merge_op_inc)
+        self.ascend_internal_op_cpp_generator.generate_internal_op_cpp_code(work_path, op_protos)
 
         ascend_op_header_merge_by_chunk_size = merge_strings_by_chunk_size(
             ascend_merge_op_header, chunk_size=120)
@@ -1034,12 +1103,15 @@ class PyboostOpRegisterCppCodeGenerator:
             None
         """
         all_op_names = []
+        internal_op_names = []
         all_functional_names = []
         for op_proto in op_protos:
             if op_proto.op_dispatch is None:
                 continue
             functional_name = op_proto.op_name
             op_name_str = op_proto.op_class.name
+            if getattr(op_proto.op_dispatch, 'ascend_kernel') == 'internal':
+                internal_op_names.append(op_name_str)
             all_op_names.append(op_name_str)
             all_functional_names.append(functional_name)
 
@@ -1047,6 +1119,8 @@ class PyboostOpRegisterCppCodeGenerator:
         factory_str = ''
         for op_name in all_op_names:
             factory_str += "template class OpFactory<{0}>;\n".format(op_name)
+        for op_name in internal_op_names:
+            factory_str += "template class InternalOpFactory<{0}>;\n".format(op_name)
         for operator_name in all_functional_names:
             include_str += f'#include "{K.MS_PYBOOST_BASE_PATH}/auto_generate/{operator_name}.h"\n'
         op_register_file_str = self.PYBOOST_OP_REGISTER_TEMPLATE.replace(op_includes=include_str,
