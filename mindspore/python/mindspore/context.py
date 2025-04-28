@@ -898,6 +898,8 @@ class _Context:
             with open(speedup_config_real_path, 'r') as f:
                 speedup_config = json.load(f)
                 for key, value in speedup_config.items():
+                    print("key is : ", key, flush=True)
+                    print("value is : ", value, flush=True)
                     if not isinstance(key, str):
                         raise TypeError("key {} is not a str".format(key))
                     if key not in valid_option:
