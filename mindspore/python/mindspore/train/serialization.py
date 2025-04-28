@@ -39,6 +39,7 @@ import time
 import google
 import numpy as np
 
+from safetensors import safe_open
 from safetensors.numpy import save_file, load_file
 
 from mindspore.train.checkpoint_pb2 import Checkpoint
@@ -427,7 +428,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
             elif format == "safetensors":
                 save_dict = {}
                 crc_num = 0
-                meta_data = {}
+                meta_data = {"format": "ms"}
                 for name in sorted(data_list.keys()):
                     value = data_list[name]
                     if isinstance(value[2], np.ndarray):
@@ -446,12 +447,8 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                 safetensors_save_time_start = time.time()
                 if crc_check:
                     meta_data.update({"crc_num": str(crc_num)})
-                    save_file(save_dict, tmp_name, metadata=meta_data)
-                else:
-                    if meta_data:
-                        save_file(save_dict, tmp_name, metadata=meta_data)
-                    else:
-                        save_file(save_dict, tmp_name)
+                save_file(save_dict, tmp_name, metadata=meta_data)
+
                 safetensors_save_time_end = time.time()
                 cost_time = safetensors_save_time_end - safetensors_save_time_start
                 vlog_print("1", "ME", __file__, sys._getframe().f_lineno, f"Save safetensors io cost time:{cost_time}.")
@@ -1227,39 +1224,79 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
     """load parameter into parameter_dict"""
     ckpt_file_name = _check_ckpt_file_name(ckpt_file_name, format)
     if format == "safetensors":
-        with _fast_safe_open(ckpt_file_name, framework='np') as f:
-            cal_crc_num = 0
-            total_io_cost_time = 0
-            for k in sorted(f.keys()):
-                if crc_check:
-                    cal_crc_num = binascii.crc32(bytes(k, encoding='utf-8'), cal_crc_num)
-                    cal_crc_num = binascii.crc32(bytes(f.get_tensor(k).asnumpy()), cal_crc_num)
-                if choice_func is not None and not choice_func(k):
-                    continue
-                io_start_time = time.time()
-                value = f.get_tensor(k)
-                io_end_time = time.time()
-                io_cost_time = io_end_time - io_start_time
-                total_io_cost_time += io_cost_time
-                if f.metadata() is not None and k in f.metadata().keys():
-                    sf_dtype = f.metadata()[k]
-                    ms_dtype = safetensors_to_mstype[sf_dtype]
-                    parameter_dict[k] = Parameter(Tensor(value.asnumpy(), dtype=ms_dtype))
-                else:
-                    parameter_dict[k] = value
+        is_ms_sf = False
+        with safe_open(ckpt_file_name, framework='np') as sf_file:
+            if sf_file.metadata() is not None and "format" in sf_file.metadata().keys():
+                if sf_file.metadata()["format"] == "ms":
+                    is_ms_sf = True
+        if is_ms_sf:
+            with _fast_safe_open(ckpt_file_name, framework='np') as f:
+                cal_crc_num = 0
+                total_io_cost_time = 0
+                for k in sorted(f.keys()):
+                    if crc_check:
+                        cal_crc_num = binascii.crc32(bytes(k, encoding='utf-8'), cal_crc_num)
+                        cal_crc_num = binascii.crc32(bytes(f.get_tensor(k).asnumpy()), cal_crc_num)
+                    if choice_func is not None and not choice_func(k):
+                        continue
+                    io_start_time = time.time()
+                    value = f.get_tensor(k)
+                    io_end_time = time.time()
+                    io_cost_time = io_end_time - io_start_time
+                    total_io_cost_time += io_cost_time
+                    if f.metadata() is not None and k in f.metadata().keys():
+                        sf_dtype = f.metadata()[k]
+                        ms_dtype = safetensors_to_mstype[sf_dtype]
+                        parameter_dict[k] = Parameter(Tensor(value.asnumpy(), dtype=ms_dtype))
+                    else:
+                        parameter_dict[k] = value
 
-            vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
-                       f"Load safetensors io cost time:{total_io_cost_time}.")
-            if crc_check:
-                if f.metadata() is None or f.metadata().get("crc_num") is None:
-                    logger.warning(
-                        "For 'load_checkpoint', the safetensors file do not contain the crc code, "
-                        "please check the file.")
-                else:
-                    crc_num = int(f.metadata()["crc_num"])
-                    if cal_crc_num != crc_num:
-                        raise ValueError("For 'load_checkpoint', the crc check has failed. "
-                                         "Please check whether the ckpt file is damaged.")
+                vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
+                           f"Load safetensors io cost time:{total_io_cost_time}.")
+                if crc_check:
+                    if f.metadata() is None or f.metadata().get("crc_num") is None:
+                        logger.warning(
+                            "For 'load_checkpoint', the safetensors file do not contain the crc code, "
+                            "please check the file.")
+                    else:
+                        crc_num = int(f.metadata()["crc_num"])
+                        if cal_crc_num != crc_num:
+                            raise ValueError("For 'load_checkpoint', the crc check has failed. "
+                                             "Please check whether the ckpt file is damaged.")
+        else:
+            with safe_open(ckpt_file_name, framework='np') as f:
+                cal_crc_num = 0
+                total_io_cost_time = 0
+                for k in sorted(f.keys()):
+                    if crc_check:
+                        cal_crc_num = binascii.crc32(bytes(k, encoding='utf-8'), cal_crc_num)
+                        cal_crc_num = binascii.crc32(bytes(f.get_tensor(k)), cal_crc_num)
+                    if choice_func is not None and not choice_func(k):
+                        continue
+                    io_start_time = time.time()
+                    value = f.get_tensor(k)
+                    io_end_time = time.time()
+                    io_cost_time = io_end_time - io_start_time
+                    total_io_cost_time += io_cost_time
+                    if f.metadata() is not None and k in f.metadata().keys():
+                        sf_dtype = f.metadata()[k]
+                        ms_dtype = safetensors_to_mstype[sf_dtype]
+                        parameter_dict[k] = Parameter(Tensor(value, dtype=ms_dtype))
+                    else:
+                        parameter_dict[k] = Parameter(Tensor.from_numpy(value))
+
+                vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
+                           f"Load safetensors io cost time:{total_io_cost_time}.")
+                if crc_check:
+                    if f.metadata() is None or f.metadata().get("crc_num") is None:
+                        logger.warning(
+                            "For 'load_checkpoint', the safetensors file do not contain the crc code, "
+                            "please check the file.")
+                    else:
+                        crc_num = int(f.metadata()["crc_num"])
+                        if cal_crc_num != crc_num:
+                            raise ValueError("For 'load_checkpoint', the crc check has failed. "
+                                             "Please check whether the ckpt file is damaged.")
         return
     checkpoint_list = _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode, crc_check)
     try:
