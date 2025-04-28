@@ -32,6 +32,7 @@ from multiprocessing import active_children
 import multiprocessing as mp
 from collections import OrderedDict
 from io import BytesIO
+from functools import partial
 
 import math
 import sys
@@ -39,7 +40,7 @@ import time
 import google
 import numpy as np
 
-from safetensors.numpy import save_file, load_file
+from safetensors.numpy import save_file
 
 from mindspore.train.checkpoint_pb2 import Checkpoint
 from mindspore.train.mind_ir_pb2 import ModelProto as mindir_model
@@ -427,7 +428,7 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
             elif format == "safetensors":
                 save_dict = {}
                 crc_num = 0
-                meta_data = {}
+                meta_data = {"format": "ms"}
                 for name in sorted(data_list.keys()):
                     value = data_list[name]
                     if isinstance(value[2], np.ndarray):
@@ -446,12 +447,11 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                 safetensors_save_time_start = time.time()
                 if crc_check:
                     meta_data.update({"crc_num": str(crc_num)})
+                if save_dict:
                     save_file(save_dict, tmp_name, metadata=meta_data)
                 else:
-                    if meta_data:
-                        save_file(save_dict, tmp_name, metadata=meta_data)
-                    else:
-                        save_file(save_dict, tmp_name)
+                    save_file(save_dict, tmp_name)
+
                 safetensors_save_time_end = time.time()
                 cost_time = safetensors_save_time_end - safetensors_save_time_start
                 vlog_print("1", "ME", __file__, sys._getframe().f_lineno, f"Save safetensors io cost time:{cost_time}.")
@@ -1210,7 +1210,6 @@ def export_split_mindir(file_name, device_num=8, rank_id=0, dynamic=True, sapp=T
     return graph
 
 
-
 def _check_param_type(param_config, key, target_type, requested):
     """check type of parameters"""
     if key in param_config:
@@ -1233,7 +1232,7 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
             for k in sorted(f.keys()):
                 if crc_check:
                     cal_crc_num = binascii.crc32(bytes(k, encoding='utf-8'), cal_crc_num)
-                    cal_crc_num = binascii.crc32(bytes(f.get_tensor(k).asnumpy()), cal_crc_num)
+                    cal_crc_num = binascii.crc32(bytes(f.get_tensor(k)), cal_crc_num)
                 if choice_func is not None and not choice_func(k):
                     continue
                 io_start_time = time.time()
@@ -1244,9 +1243,9 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
                 if f.metadata() is not None and k in f.metadata().keys():
                     sf_dtype = f.metadata()[k]
                     ms_dtype = safetensors_to_mstype[sf_dtype]
-                    parameter_dict[k] = Parameter(Tensor(value.asnumpy(), dtype=ms_dtype))
+                    parameter_dict[k] = Parameter(Tensor(value, dtype=ms_dtype))
                 else:
-                    parameter_dict[k] = value
+                    parameter_dict[k] = Parameter(Tensor.from_numpy(value))
 
             vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
                        f"Load safetensors io cost time:{total_io_cost_time}.")
@@ -2740,28 +2739,35 @@ def convert_model(mindir_file, convert_file, file_format):
         export(net, *net_input, file_name=convert_file, file_format=file_format)
 
 
-def _transform_tensor_to_numpy(path, name_map=None):
-    return _load_and_transform(path, name_map, mindspore.load_checkpoint, lambda v, new_name: v.asnumpy())
+def _load_ckpt_to_new_name_map(path, name_map=None):
+    return _load_and_transform(path, name_map, mindspore.load_checkpoint, None)
 
 
-def _transform_numpy_to_tensor(path, name_map=None):
-    return _load_and_transform(path, name_map, load_file, lambda v, new_name: mindspore.Parameter(v, name=new_name))
+def _load_sf_to_new_name_map(path, name_map=None):
+    load_func = partial(mindspore.load_checkpoint, format="safetensors")
+    return _load_and_transform(path, name_map, load_func, None)
 
 
 def _process_file(file_info):
     cur_ckpt_path, name_map, save_path, file = file_info
-    param_dict_numpy = _transform_tensor_to_numpy(cur_ckpt_path, name_map)
+    if name_map is not None:
+        param_dict = _load_ckpt_to_new_name_map(cur_ckpt_path, name_map)
+    else:
+        param_dict = mindspore.load_checkpoint(cur_ckpt_path)
     safetensors_filename = file.replace(".ckpt", ".safetensors")
     dst_file = os.path.join(save_path, safetensors_filename)
-    save_file(param_dict_numpy, dst_file)
+    mindspore.save_checkpoint(param_dict, dst_file, format='safetensors')
 
 
 def _process_file_safetensors(file_info):
     cur_safe_path, name_map, save_path, file = file_info
-    param_dict_tensor = _transform_numpy_to_tensor(cur_safe_path, name_map)
+    if name_map is not None:
+        param_dict = _load_sf_to_new_name_map(cur_safe_path, name_map)
+    else:
+        param_dict = mindspore.load_checkpoint(cur_safe_path, format="safetensors")
     ckpt_filename = file.replace(".safetensors", ".ckpt")
     dst_file = os.path.join(save_path, ckpt_filename)
-    mindspore.save_checkpoint(param_dict_tensor, dst_file)
+    mindspore.save_checkpoint(param_dict, dst_file)
 
 
 def _gather_safetensors_tasks(file_path, save_path, file_name_regex, name_map):
@@ -2872,10 +2878,14 @@ def ckpt_to_safetensors(file_path, save_path=None, name_map=None, file_name_rege
         if save_path and not os.path.exists(save_path):
             os.makedirs(save_path, exist_ok=True)
 
-        param_dict_numpy = _transform_tensor_to_numpy(file_path, name_map)
+        if name_map is not None:
+            param_dict = _load_ckpt_to_new_name_map(file_path, name_map)
+        else:
+            param_dict = mindspore.load_checkpoint(file_path)
+
         safetensors_filename = os.path.basename(file_path).replace(".ckpt", ".safetensors")
         dst_file = os.path.join(save_path if save_path else os.path.dirname(file_path), safetensors_filename)
-        save_file(param_dict_numpy, dst_file)
+        mindspore.save_checkpoint(param_dict, dst_file, format='safetensors')
 
 
 def safetensors_to_ckpt(file_path, save_path=None, name_map=None, file_name_regex=None, processes_num=1):
@@ -2934,10 +2944,14 @@ def safetensors_to_ckpt(file_path, save_path=None, name_map=None, file_name_rege
         if save_path and not os.path.exists(save_path):
             os.makedirs(save_path, exist_ok=True)
 
-        param_dict_tensor = _transform_numpy_to_tensor(file_path, name_map)
+        if name_map is not None:
+            param_dict = _load_sf_to_new_name_map(file_path, name_map)
+        else:
+            param_dict = mindspore.load_checkpoint(file_path, format="safetensors")
+
         ckpt_filename = os.path.basename(file_path).replace(".safetensors", ".ckpt")
         dst_file = os.path.join(save_path if save_path else os.path.dirname(file_path), ckpt_filename)
-        mindspore.save_checkpoint(param_dict_tensor, dst_file)
+        mindspore.save_checkpoint(param_dict, dst_file)
 
 
 def restore_group_info_list(group_info_file_name):

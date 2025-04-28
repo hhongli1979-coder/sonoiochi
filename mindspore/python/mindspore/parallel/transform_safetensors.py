@@ -35,7 +35,8 @@ from safetensors import safe_open
 import mindspore as ms
 from mindspore import log as logger
 from mindspore.log import vlog_print
-from mindspore.common.parameter import Parameter, Tensor
+from mindspore.common.parameter import Parameter
+from mindspore.common.tensor import Tensor
 from mindspore.common import np_dtype
 from mindspore.parallel._parallel_serialization import _get_device_num_from_strategy, _make_dir, \
     _extract_layout_map, _extract_src_dst_layout_map, _parameter_not_in_local_stage, _extract_pipeline_stage_num, \
@@ -150,12 +151,15 @@ class PySafeSlice:
         return len(self.shape)
 
     def get(self, *args, **kwargs):
+        """Get tensor from buffer by data_offset"""
         nbytes = int(np.prod(self.shape)) * np.dtype(self.dtype).itemsize
         offset = self.start_offset
         tensor = np.frombuffer(self.buffermmap, dtype=self.dtype, offset=offset,
                                count=nbytes // np.dtype(self.dtype).itemsize)
         tensor = tensor.reshape(self.shape)
-        tensor = Parameter(Tensor.from_numpy(tensor))
+        if not tensor.flags["ALIGNED"]:
+            logger.info("This safetensors file is not aligned.")
+            tensor = tensor.copy()
         return tensor
 
     @property
@@ -477,7 +481,7 @@ def _count_redundancy_list(rank_num, param_name, redundancy_dict, device_num):
 
 
 def _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dict, saftensor_dict, redundancy_dict,
-                                    needed_rank, device_num, choice_func, meta_data=None):
+                                    needed_rank, device_num, choice_func):
     """Find the rank_id under redundant groups."""
     io_time = 0
     for param_name in pipe_param_list:
@@ -494,11 +498,6 @@ def _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dic
         if open_file_id is not None:
             start_time = time.time()
             output = file_dict[open_file_id].get_tensor(param_name)
-            if meta_data:
-                if param_name in meta_data.keys():
-                    sf_dtype = meta_data[param_name]
-                    ms_dtype = safetensors_to_mstype[sf_dtype]
-                    output = Parameter(Tensor(output.data.asnumpy(), dtype=ms_dtype))
             end_time = time.time()
             cost_time = end_time - start_time
             io_time += cost_time
@@ -527,7 +526,7 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
     Transforms safetensors files to a specified format without using parallel processing.
     """
     io_cost_time = 0
-    meta_data = {}
+    meta_data = {"format": "ms"}
     if src_strategy_file is not None:
         from mindspore.train._utils import get_parameter_redundancy
         redundancy_dict_tmp = get_parameter_redundancy(src_strategy_file, initial_rank=0)
@@ -568,7 +567,7 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                 if src_strategy_file is not None:
                     io_time = _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dict,
                                                               saftensor_dict, redundancy_dict, needed_rank,
-                                                              device_num, choice_func, meta_data)
+                                                              device_num, choice_func)
                     io_cost_time += io_time
                 else:
                     with _fast_safe_open(all_safetensor_files_map.get(int(needed_rank)), framework="np") as f:
@@ -587,11 +586,6 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                                 continue
                             start_time = time.time()
                             output = f.get_tensor(param_name)
-                            if meta_data:
-                                if param_name in meta_data.keys():
-                                    sf_dtype = meta_data[param_name]
-                                    ms_dtype = safetensors_to_mstype[sf_dtype]
-                                    output = Parameter(Tensor(output.data.asnumpy(), dtype=ms_dtype))
                             end_time = time.time()
                             cost_time = end_time - start_time
                             io_time += cost_time
@@ -645,11 +639,11 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
             else:
                 if transform_param_dict:
                     if output_format == "safetensors":
-                        ms.save_checkpoint(transform_param_dict, save_file_name, format="safetensors")
+                        save_file(transform_param_dict, save_file_name, metadata=meta_data)
                     else:
                         transform_param_dict = _load_and_transform(transform_param_dict,
                                                                    None, None, transform_func=
-                                                                   lambda v, name: ms.Parameter(v, name=name))
+                                                                   lambda v, name: Parameter(v, name=name))
                         ms.save_checkpoint(transform_param_dict, save_file_name)
             del param_total_dict_keys
         del param_total_dict
@@ -667,10 +661,10 @@ def _save_final_safetensors(_transform_param_list, output_format):
                 new_transform_dict[save_file_name].update(transform_param_dict)
     for save_file_name, transform_param_dict in new_transform_dict.items():
         if output_format == "safetensors":
-            save_file(transform_param_dict, save_file_name)
+            save_file(transform_param_dict, save_file_name, metadata={"format": "ms"})
         else:
             transform_param_dict = _load_and_transform(transform_param_dict, None, None,
-                                                       transform_func=lambda v, name: ms.Parameter(v, name=name))
+                                                       transform_func=lambda v, name: Parameter(v, name=name))
             ms.save_checkpoint(transform_param_dict, save_file_name)
 
 
@@ -723,7 +717,7 @@ def transform_safetensors_by_stage(src_safetensors_dir, dst_safetensors_dir, ckp
         if not os.path.exists(save_safetensor_file_dir):
             _make_dir(save_safetensor_file_dir, "path")
         save_safetensor_file_name = os.path.join(save_safetensor_file_dir, save_safetensor_file)
-        save_file(transform_param_dict, save_safetensor_file_name)
+        save_file(transform_param_dict, save_safetensor_file_name, metadata={"format": "ms"})
 
 
 def transform_safetensors_by_rank(rank_id, safetensor_files_map, save_safetensor_file_name,
@@ -775,7 +769,7 @@ def transform_safetensors_by_rank(rank_id, safetensor_files_map, save_safetensor
     transform_param_dict = _transform_parallel_safetensor(local_rank_id, param_total_dict,
                                                           param_attr_dict, src_strategy_list, dst_strategy_list,
                                                           param_type_dict)
-    save_file(transform_param_dict, save_safetensor_file_name)
+    save_file(transform_param_dict, save_safetensor_file_name, metadata={"format": "ms"})
 
 
 def _extrace_number(file_name):
@@ -961,8 +955,8 @@ def _save_hyper_param(split_dst_file, all_safetensor_files_map, name_list, dst_d
             if hyper_parameter:
                 hyper_dict = {}
                 for key in hyper_parameter:
-                    hyper_dict[key] = f.get_tensor(key).asnumpy()
-                save_file(hyper_dict, os.path.join(dst_dir, "hyper_param.safetensors"))
+                    hyper_dict[key] = f.get_tensor(key)
+                save_file(hyper_dict, os.path.join(dst_dir, "hyper_param.safetensors"), metadata={"format": "ms"})
 
 
 def _save_parameter_map_json(split_list, choice_func, split_dst_file, dst_dir, param_total_size):
@@ -1225,7 +1219,7 @@ def _process_hyper_params(file_list, total_safetensors_dir, total_param):
         hyper_parameter_file_name = os.path.join(total_safetensors_dir, "hyper_param.safetensors")
         with _fast_safe_open(hyper_parameter_file_name, framework="np") as f:
             for key in f.keys():
-                total_param[key] = f.get_tensor(key)
+                total_param[key] = Parameter(Tensor.from_numpy(f.get_tensor(key)))
     return total_param
 
 
@@ -1359,9 +1353,9 @@ def _load_parallel_checkpoint(file_info):
             cost_time = end_time - start_time
             total_io_cost_time += cost_time
         if dtype_need_changed:
-            total_param[param_name] = ms.Parameter(ms.Tensor(slice_param.asnumpy(), dtype=changed_dtype))
+            total_param[param_name] = Parameter(Tensor(slice_param, dtype=changed_dtype))
         else:
-            total_param[param_name] = ms.Parameter(slice_param)
+            total_param[param_name] = Parameter(Tensor.from_numpy(slice_param))
     vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
                f"load distributed safetensors io cost time:{total_io_cost_time}.")
     total_param = _process_hyper_params(file_list, total_safetensors_dir, total_param)
