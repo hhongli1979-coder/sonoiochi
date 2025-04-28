@@ -1,0 +1,19 @@
+#operator bf16_to_fp32
+bf16_to_fp32:
+  args:
+    input:
+      dtype: tensor
+    residual:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  function:
+    name: bf16_to_fp32
+  class:
+    name: Bf16ToFp32
+  dispatch:
+    enable: True
+    Ascend: Bf16ToFp32Ascend
+    CPU: None
+    GPU: None

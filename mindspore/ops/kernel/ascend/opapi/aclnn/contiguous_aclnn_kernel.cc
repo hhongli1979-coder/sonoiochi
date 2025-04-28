@@ -14,18 +14,35 @@
  * limitations under the License.
  */
 #include "kernel/ascend/opapi/aclnn/contiguous_aclnn_kernel.h"
+#include "view/view_dtype_strides_calc.h"
+#include "kernel/ascend/opapi/aclnn/view/view_utils.h"
 
 namespace mindspore {
 namespace kernel {
 
+void UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inputs,
+                                              const std::vector<KernelTensor *> &outputs) {
+  ops::OldTensorInfoPtr old_info = GetOldTensorInfo(outputs[kIndex0]);
+  auto storage_offset = old_info->old_offset;
+  auto shape = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
+  auto new_strides = ops::GetOriStrides(shape);
+  auto newStorageInfo = std::make_shared<TensorStorageInfo>(
+    shape, new_strides, storage_offset, old_info->ori_shape, old_info->ori_strides, ops::IsContiguous(shape, new_strides));
+  outputs[kIndex0]->set_tensor_storage_info(newStorageInfo);
+}
+
 void ContiguousAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
+  ops::OldTensorInfoPtr old_info = GetOldTensorInfo(outputs[kIndex0]);
+  ops::OldTensorInfoPtr input_info = GetOldTensorInfo(inputs[kIndex0]);
   GetWorkspaceForResize(outputs[kIndex0], inputs[kIndex0]);
 }
 
 bool ContiguousAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  ops::OldTensorInfoPtr old_info = GetOldTensorInfo(outputs[kIndex0]);
+  ops::OldTensorInfoPtr input_info = GetOldTensorInfo(inputs[kIndex0]);
   RunOp(stream_ptr, workspace, outputs[kIndex0], inputs[kIndex0]);
   return true;
 }

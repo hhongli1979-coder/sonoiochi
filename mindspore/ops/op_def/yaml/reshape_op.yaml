@@ -10,6 +10,7 @@ reshape:
     output:
       dtype: tensor
   view: True
+  graph_view: True
   dispatch:
     enable: True
     Ascend: ReshapeAscend

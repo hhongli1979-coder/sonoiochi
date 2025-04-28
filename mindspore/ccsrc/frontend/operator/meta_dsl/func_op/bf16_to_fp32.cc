@@ -1,0 +1,61 @@
+/**
+ * Copyright 2025 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "mindspore/ccsrc/frontend/operator/meta_dsl/func_op/bf16_to_fp32.h"
+#include "ir/dtype/type.h"
+#include "utils/shape_utils.h"
+#include "utils/core_op_utils.h"
+#include "utils/check_convert_utils.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/ops_utils/op_constants.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_o.h"
+
+namespace mindspore::prim {
+void CheckBf16ToFp32Inputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args) {
+  MS_LOG(WARNING) << "liuzihan debug check inputs";
+  const auto &input_dtype = input_args[kIndex0]->GetType()->cast<TensorTypePtr>()->element()->type_id();
+  if (input_dtype != kNumberTypeBFloat16) {
+    MS_EXCEPTION(TypeError) << "For primitive '" << primitive->name() << "', the input type must be bfloat16, but got "
+                            << TypeIdToString(input_dtype);
+  }
+}
+
+BeginFunction(Bf16ToFp32, input, residual) {
+  auto input_shape = Shape(input);
+  auto flat_input = Call(Prim(Reshape), input, Tuple(Value(1), Value(-1)));
+  auto flat_residual = Call(Prim(Reshape), residual, Tuple(Value(1), Value(-1)));
+  auto concat_tensor = Call(Prim(Concat), List(flat_residual, flat_input), Value(0));
+  auto concat_shape = Shape(concat_tensor);
+
+  auto transpose_tensor = Call(Prim(Transpose), concat_tensor, Tuple(Value(1), Value(0)));
+  auto transpose_shape = Shape(transpose_tensor);
+  auto reshape_tensor = Call(Prim(Reshape), transpose_tensor, concat_shape);
+  auto output_tensor = Call(Prim(InplaceCopy), concat_tensor, reshape_tensor);
+
+  auto new_transpose_tensor = Call(Prim(Reshape), output_tensor, transpose_shape);
+  auto dtype_view_tensor = Call(Prim(ViewDtype), new_transpose_tensor, Value(static_cast<int64_t>(kNumberTypeFloat32)));
+  auto output = Call(Prim(Reshape), dtype_view_tensor, input_shape);
+  Return(output);
+}
+EndFunction(Bf16ToFp32)
+}  // namespace mindspore::prim

@@ -83,6 +83,7 @@ constexpr auto kBroadcastToOpName = "BroadcastTo";
 constexpr auto kBincountOpName = "Bincount";
 constexpr auto kReshapeOpName = "Reshape";
 constexpr auto kReshapeExtOpName = "ReshapeExt";
+constexpr auto kViewDtypeOpName = "ViewDtype";
 constexpr auto kNonZeroOpName = "NonZero";
 constexpr auto kScatterNdMaxOpName = "ScatterNdMax";
 constexpr auto kScatterNdMinOpName = "ScatterNdMin";

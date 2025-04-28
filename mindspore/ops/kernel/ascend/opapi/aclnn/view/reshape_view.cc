@@ -18,6 +18,7 @@
 #include "kernel/ascend/opapi/aclnn/view/view_utils.h"
 #include "mindspore/ops/view/reshape_strides_calc.h"
 #include "runtime/device/kernel_runtime.h"
+#include "mindspore/ops/view/view_dtype_strides_calc.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,7 +39,6 @@ void ReshapeView::UpdateOutputTensorInfo(const std::vector<KernelTensor *> &inpu
   if (std::any_of(shape.begin(), shape.end(), [](const int &shape_i) { return shape_i < -1; })) {
     MS_EXCEPTION(ValueError) << "ReshapeView the component of shape can't be less than -1, but got " << shape;
   }
-
   auto ori_info = inputs[kIndex0]->tensor_storage_info();
   if (ori_info != nullptr && !ori_info->is_contiguous) {
     info_ = ops::ReshapeUncontiguousCalcImpl(old_info, shape);
@@ -67,5 +67,7 @@ bool ReshapeView::Launch(const std::vector<KernelTensor *> &inputs, const std::v
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(ReshapeView, ReshapeView);
+MS_ACLNN_KERNEL_FACTORY_REG(Reshape, ReshapeView);
+
 }  // namespace kernel
 }  // namespace mindspore

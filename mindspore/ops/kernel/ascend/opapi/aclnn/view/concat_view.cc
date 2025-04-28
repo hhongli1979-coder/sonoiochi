@@ -16,6 +16,8 @@
 #include "kernel/ascend/opapi/aclnn/view/concat_view.h"
 #include <memory>
 #include <functional>
+#include <iomanip>
+#include <cstdio>
 #include "kernel/ascend/opapi/aclnn/view/view_utils.h"
 #include "runtime/device/kernel_runtime.h"
 
@@ -51,5 +53,7 @@ bool ConcatView::Launch(const std::vector<KernelTensor *> &inputs, const std::ve
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(ConcatView, ConcatView);
+MS_ACLNN_KERNEL_FACTORY_REG(Concat, ConcatView);
+
 }  // namespace kernel
 }  // namespace mindspore
