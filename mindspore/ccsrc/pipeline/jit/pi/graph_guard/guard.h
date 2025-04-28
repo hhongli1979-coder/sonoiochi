@@ -57,7 +57,7 @@ class OptGuard : public std::enable_shared_from_this<OptGuard> {
   /// \param[in] fail to record the items which fail to guard
   /// \param[in] perf to record the performance of guard
   /// \param[out] the variables have been modified
-  bool Check(PyFrameWrapper frame, bool print, bool perf = false);
+  bool Check(PyFrameWrapper frame);
 
   /// \brief guard the variable which has trace to retrieve
   /// \param[in] frame python frame
@@ -71,8 +71,6 @@ class OptGuard : public std::enable_shared_from_this<OptGuard> {
 
   /// \brief return the description for the guard
   virtual std::string GetDescript();
-  virtual void UpdateConfig(const std::map<std::string, bool> &bool_config,
-                            const std::map<std::string, int> &int_config);
   virtual void Backup();
   virtual void Rollback();
   virtual void Pop();
@@ -100,8 +98,6 @@ class OptGuard : public std::enable_shared_from_this<OptGuard> {
   std::weak_ptr<OptCodeHub> code_hub_;
   std::vector<GuardItemPtr> guardList_;
   std::stack<GuardCheckPoint> guardStack_;
-  std::map<std::string, bool> bool_config_;
-  std::map<std::string, int> int_config_;
   InfoPackPtr info_;
 };
 using OptGuardPtr = std::shared_ptr<OptGuard>;
@@ -122,11 +118,6 @@ class OptGuardPerf {
   OptGuardPerf() = default;
   virtual ~OptGuardPerf() = default;
 };
-
-extern const char kSpecializeScalar[];
-extern const char kSpecializeTensor[];
-extern const char kSpecializeContainer[];
-extern const char kGuardRelaxCnt[];
 
 }  // namespace pijit
 }  // namespace mindspore

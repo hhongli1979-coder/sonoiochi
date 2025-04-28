@@ -1134,10 +1134,6 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
   child->set_conf(parent->conf());
   child->set_tbs(parent->tbs());
 
-  auto jcr = GetJitCompileResults(co_);
-  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {
-    return code;
-  }
   auto name = PyUnicode_AsUTF8(reinterpret_cast<PyCodeObject *>(code.ptr())->co_name);
   Compile(name, argc, 0, code_flag, code);
   return code;
@@ -2164,7 +2160,6 @@ static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_ef
 #endif
 
 py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyzerPtr &analyzer, PyObject *globals) {
-  TimeRecorder time_recorder(__FUNCTION__, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
   if (analyzer->GetCaptureInfo().captured_.operations.empty() && builder->GetGraph()->GetStopTraceBci() == -1) {
     MS_LOG(INFO) << "skip graph capture because of no graph in the function";
     return PyCodeWrapper(builder->GetGraph()->GetCodeObj()).DeepCopy();
@@ -2203,9 +2198,6 @@ std::string PrintNodeSet(const NodeSet &nodes) {
 
 py::object CodeBreakGenerator::MakeCapturedCode() const {
   auto jcr = GetJitCompileResults(co_);
-  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {
-    return MakeInterpretCapturedCode();
-  }
   auto name = std::to_string(jcr->IncCodeCount()) + "R." + MakeCompiledName(PyUnicode_AsUTF8(co_->co_name));
   Compile(name, co_->co_argcount, co_->co_kwonlyargcount, co_->co_flags, py::object());
   return py::object();
@@ -2213,8 +2205,6 @@ py::object CodeBreakGenerator::MakeCapturedCode() const {
 
 void CodeBreakGenerator::Compile(const std::string &co_name, int co_argcount, int co_kwonlyargcount, int co_flags,
                                  const py::object &stub) const {
-  TimeRecorder compile_time("MindCodeCompile", kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
-
   // Compile graph.
   FGBuilder()->ClearNodeAbstract();
   FGBuilder()->SetGraphName(co_name);
@@ -2337,7 +2327,7 @@ py::object LoopBodyReCaptureCodeGenerator::MakeLoopBodyCode(int loopBodyStartBci
   (void)returnInstrs.emplace_back(std::make_unique<Instr>(RETURN_VALUE));
   std::move(returnInstrs.begin(), returnInstrs.end(), std::back_inserter(resultInstrs));
   auto jcr = GetJitCompileResults(co_);
-  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+  if (jcr->conf()->print_after_all()) {
     std::stringstream ss;
     for (auto &instr : resultInstrs) {
       ss << instr->ToString() << std::endl;
@@ -2396,7 +2386,7 @@ bool LoopBodyReCaptureCodeGenerator::Prepare() {
   }
   std::sort(loopBodySortedBBs.begin(), loopBodySortedBBs.end(),
             [](Block *left, Block *right) { return left->id() < right->id(); });
-  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+  if (jcr->conf()->print_after_all()) {
     std::stringstream ss;
     ss << "====>DUMP LOOP BB START<====" << std::endl;
     for (auto b : loopBodySortedBBs) {
@@ -2439,7 +2429,7 @@ bool LoopBodyReCaptureCodeGenerator::Prepare() {
 
 py::object LoopBodyReCaptureCodeGenerator::Build() {
   auto jcr = GetJitCompileResults(co_);
-  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+  if (jcr->conf()->print_after_all()) {
     std::stringstream ss;
     ss << "Instrs Before ReCapture:" << std::endl;
     for (auto &instr : graph_->GetCFG()->instr_pool()) {
@@ -2483,7 +2473,7 @@ py::object LoopBodyReCaptureCodeGenerator::Build() {
   }
   std::vector<std::unique_ptr<Instr>> resultInstrs = CodeGenerator::CopyAndReplaceInstr(
     graph_->GetCFG()->instr_pool(), loopBodyStartBci_, loopBodyEndBci_, newLoopBodyInstrs);
-  if (jcr->conf()->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+  if (jcr->conf()->print_after_all()) {
     std::stringstream ss;
     ss << "Instrs After ReCapture:" << std::endl;
     for (auto &instr : resultInstrs) {

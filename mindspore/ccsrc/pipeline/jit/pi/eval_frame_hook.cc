@@ -22,26 +22,8 @@
 namespace mindspore {
 namespace pijit {
 
-bool ApplyAutoJit(PyThreadState *ts, PyFrameWrapper f, PyObject **result) {
-  if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kAutoJit)) {
-    return false;
-  }
-
-  PyObject *code = reinterpret_cast<PyObject *>(f.GetCode().ptr());
-  auto c = GetJitCompileResults(code);
-  if (c == nullptr) {
-    if (!kPIJitConfigDefault.ShouldAutoJit(f)) {
-      return false;
-    }
-    (void)pi_jit_should_compile(py::cast<py::object>(code), py::dict(), py::none());
-    c = GetJitCompileResults(code);
-  }
-  *result = CallCodeHook(ts, f, c);
-  return true;
-}
-
 bool ApplyAutoGrad(PyThreadState *ts, PyFrameWrapper f, PyObject **result) {
-  if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kInferOnly)) {
+  if (pijit::JitConfig::infer_only()) {
     return false;
   }
   *result = _PyEval_EvalFrameDefault(ts, f.frame(), 0);
@@ -79,7 +61,6 @@ bool ApplyCaptureContext(PyThreadState *tstate, PyFrameWrapper ef, PyObject **re
 
 PyFrameEvalHookManager::PyFrameEvalHookManager() : func_() {
   this->Register(ApplyAutoGrad);
-  this->Register(ApplyAutoJit);
   this->Register(ApplyCaptureContext);
 }
 

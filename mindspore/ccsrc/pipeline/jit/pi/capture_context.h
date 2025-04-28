@@ -53,7 +53,7 @@ class CaptureContext {
   const auto &known_modules() const { return known_modules_; }
 
   // setter
-  void set_config(const std::shared_ptr<GraphJitConfig> &c) { config_ = c; }
+  void set_config(const std::shared_ptr<pijit::JitConfig> &c) { config_ = c; }
   void set_use_white_list(bool config) { use_white_list_ = config; }
 
   // helper
@@ -76,11 +76,17 @@ class CaptureContext {
 
   // register the rule of skip code
   void RegisterSkipFile(const std::string &name) { skip_files_.insert(name); }
+  void RegisterSkipModule(const std::string &name) { skip_modules_.insert(name); }
   void RegisterSkipCode(PyCodeObject *co);
 
   // check the code need skip
   bool IsSkip(const PyFrameWrapper &f) const;
   bool IsSkip(PyCodeObject *co, PyObject *globals) const;
+
+  // white list check
+  bool IsSkipModule(const std::string &module_name) const;
+  bool IsSkipFile(const char *file) const;
+  bool IsSkipCode(PyCodeObject *co, const std::string &module_name) const;
 
   // set context attribute
   void SetContext(const py::args &va, const py::kwargs &kw);
@@ -89,23 +95,20 @@ class CaptureContext {
   CaptureContext() = default;
 
   // parse and set arguments helper, check arguments is valid
+  void SetSkipModules(PyObject *);
   void SetSkipCodes(PyObject *);
   void SetSkipFiles(PyObject *);
   void SetWrapper(PyObject *);
   void SetConfig(PyObject *);
   void SetFunction(PyObject *);
 
-  // white list check
-  bool IsSkipModule(PyCodeObject *co, const std::string &module_name) const;
-  bool IsSkipFile(const char *file) const;
-  bool IsSkipCode(PyCodeObject *co, const std::string &module_name) const;
-
   // shared config at context
-  std::shared_ptr<GraphJitConfig> config_;
+  std::shared_ptr<pijit::JitConfig> config_;
 
   // skip rules
   std::set<std::string> skip_files_;
-  std::set<std::string> known_modules_;
+  std::set<std::string> skip_modules_;   // black list
+  std::set<std::string> known_modules_;  // white list
 
   // wrapper info
   void *wrapper_code_;

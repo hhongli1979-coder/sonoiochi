@@ -22,11 +22,7 @@ from .share.utils import match_array, assert_executed_by_graph_mode, pi_jit_with
 from tests.mark_utils import arg_mark
 
 
-config = {
-    "replace_nncell_by_construct": True,
-    "interpret_captured_code": True,
-    "loop_unrolling": False,
-}
+config = {}
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')

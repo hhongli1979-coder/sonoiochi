@@ -25,7 +25,6 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "abstract/abstract_function.h"
 #include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/pi/external.h"
 #include "include/common/utils/tensor_py.h"
 #include "frontend/ir/primitive_py.h"

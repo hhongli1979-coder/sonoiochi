@@ -55,15 +55,14 @@ void CollectAllSubGraphs(const Graph *root, int break_bci, std::unordered_set<co
   }
 }
 
+}  // namespace
 bool IsEnableSubGraphBreakOptimize(const Graph *graph) {
 #if IS_PYTHON_3_11_PLUS
   return false;
 #else
-  return graph->Config().GetBoolConfig(GraphJitConfig::kSubgraphBreakOpt) &&
-         common::GetCompileConfig("PIJIT_SUBGRAPH_BREAK_OPTIMIZE") != "0";
+  return graph->Config().subgraph_break_opt() && common::GetCompileConfig("PIJIT_SUBGRAPH_BREAK_OPTIMIZE") != "0";
 #endif
 }
-}  // namespace
 
 void GraphAnalyzer::CapturedInfo::Info::clear() {
   values.clear();
@@ -505,7 +504,7 @@ bool IsNeedExpand(const ValueNode *node) {
 }  // namespace
 
 void GraphAnalyzer::ExpandGraphOutput() {
-  if (!graph_->Config().GetBoolConfig(GraphJitConfig::kExpandGraphOutput)) {
+  if (!graph_->Config().expand_graph_output()) {
     return;
   }
   std::function<int(const abstract::AbstractBasePtr &)> depth_marker =
@@ -601,8 +600,8 @@ bool GraphAnalyzer::AnalyzeTopGraphAliveNodes(const std::vector<ValueNode *> &al
     if (!IsValidOutput(node) || is_not_in_top_graph) {
       auto msg = (is_not_in_top_graph ? "Not in top graph node : " : "Invalid output : ");
       MS_LOG(INFO) << msg << node->ToString();
-      if (graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak) && Opcode(node->GetOpcode()).IsCall()) {
-        GRAPH_JIT_LOG_F("This call node will executed in pynative : [%s]", node->ToString().c_str());
+      if (Opcode(node->GetOpcode()).IsCall()) {
+        MS_LOG(DEBUG) << "This call node will executed in pynative : [" << node->ToString().c_str() << "]";
       }
       // The side effect node will be handled by side_effect_handler, avoid exec twice.
       if (!node->IsSideEffectNode()) {
@@ -674,22 +673,16 @@ namespace {
 // Get the alive nodes and side-effect alive nodes in this graph before the break bci.
 std::vector<ValueNode *> GetAliveNodes(const Graph *graph) {
   int bci = graph->GetStopTraceBci();
-  if (graph->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
-    GRAPH_JIT_LOG_F("UD analyze: enter GetAliveNodes bci %d", bci);
-  }
+  MS_LOG(DEBUG) << "UD analyze: enter GetAliveNodes bci " << bci;
   std::vector<ValueNode *> alive_nodes = graph->CollectAliveNode(bci);
   mindspore::CompactSet<ValueNode *> uniques;
   for (auto node : alive_nodes) {
     uniques.insert(node);
   }
 
-  if (graph->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
-    GRAPH_JIT_LOG_F("UD analyze: alive node size : %ld", alive_nodes.size());
-    for (auto node : alive_nodes) {
-      if (node) {
-        GRAPH_JIT_LOG_F("UD analyze: alive node: %s", node->ToString().c_str());
-      }
-    }
+  MS_LOG(DEBUG) << "UD analyze: alive node size : " << alive_nodes.size();
+  for (auto node : alive_nodes) {
+    MS_LOG(DEBUG) << "UD analyze: alive node: " << (node ? node->ToString() : "<nullptr>");
   }
   return alive_nodes;
 }

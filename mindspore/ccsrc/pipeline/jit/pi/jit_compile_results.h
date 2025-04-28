@@ -101,7 +101,7 @@ class JitCompileResults {
   void set_origin_frame(PyFrameWrapper f) { compile_frame_ = f; }
   void set_code(const OptCodePtr &p) { cache_.set_code(p); }
   void set_tbs(const std::shared_ptr<Traceback> &t) { tbs_ = t; }
-  void set_conf(const std::shared_ptr<GraphJitConfig> &c) { conf_ = c; }
+  void set_conf(const std::shared_ptr<pijit::JitConfig> &c) { conf_ = c; }
   void set_is_for_loop_body_wrapper(bool is_for_loop_body_wrapper) {
     is_for_loop_body_wrapper_ = is_for_loop_body_wrapper;
   }
@@ -123,7 +123,7 @@ class JitCompileResults {
   CodeCache cache_;
 
   std::shared_ptr<Traceback> tbs_;
-  std::shared_ptr<GraphJitConfig> conf_;
+  std::shared_ptr<pijit::JitConfig> conf_;
   int compile_count_;
   int break_count_;
   bool is_for_loop_body_wrapper_ = false;

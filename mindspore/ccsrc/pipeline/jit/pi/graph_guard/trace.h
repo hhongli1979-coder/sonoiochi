@@ -215,7 +215,7 @@ class OpTrace : public Trace {
 };
 using OpTracePtr = std::shared_ptr<OpTrace>;
 TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, const std::string &module_name = "",
-                       const std::string &name = "", bool strict = false, bool print = false);
+                       const std::string &name = "");
 
 /// \brief retrieve the PyObject with ref count plus 1 which will be minus outside
 typedef std::function<PyObject *(PTraceContext context)> RetrieveFunc;

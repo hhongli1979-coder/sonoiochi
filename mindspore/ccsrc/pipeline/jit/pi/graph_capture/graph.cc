@@ -39,7 +39,7 @@ class DefineMap : public GuardStatus {
 class GuardBuilder {
  public:
   using DefineMapPtr = std::shared_ptr<DefineMap>;
-  GuardBuilder(bool strict, int max_depth, bool print) : max_depth_(max_depth), strict_(strict), print_(print) {}
+  GuardBuilder() : max_depth_(16) {}
 
   const auto &guard() const { return guard_; }
   void SetGuard(const std::shared_ptr<OptCode> &g);
@@ -53,12 +53,10 @@ class GuardBuilder {
   std::shared_ptr<OptCode> guard_;
   DefineMapPtr definitions_;
   int max_depth_;
-  bool strict_;
-  bool print_;
 };
 
 Graph::~Graph() {}
-Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
+Graph::Graph(PyCodeObject *co, PyObject *globals, const pijit::JitConfig &conf)
     : ret_val_(nullptr),
       generator_result_(nullptr),
       co_(py::cast<py::object>(reinterpret_cast<PyObject *>(co))),
@@ -66,10 +64,7 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
       conf_(conf),
       side_effect_handler_(std::make_shared<SideEffectHandler>(this)),
       func_graph_builder_(nullptr) {
-  guard_builder_ = std::make_unique<GuardBuilder>(
-    // save config
-    Config().GetBoolConfig(GraphJitConfig::kStrictTrace), Config().getIntConfig(GraphJitConfig::kMaxTraceDepth),
-    Config().GetBoolConfig(GraphJitConfig::kPrintGuard));
+  guard_builder_ = std::make_unique<GuardBuilder>();
 
   break_info_.bci_ = -1;
   break_info_.reason_ = StopTraceReason::kNonStopTrace;
@@ -81,7 +76,7 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
   cfg_ = std::make_unique<CFG>(co);
   cfg_->GenerateCFG();
 
-  if (conf_.GetBoolConfig(GraphJitConfig::kPrintBB)) {
+  if (conf_.print_cfg()) {
     GRAPH_JIT_LOG_F("%s\n\n", cfg_->ToString().c_str());
   }
 
@@ -134,8 +129,8 @@ bool Graph::NeedSymbolic(ValueNode *node) {
   if (item.count_ == 0) {
     return false;
   }
-  const int symbolic_scalar = Config().getIntConfig(GraphJitConfig::kSymbolic) + 1;
-  const int symbolic_tensor = Config().getIntConfig(GraphJitConfig::kSymbolic);
+  const int symbolic_scalar = Config()._symbolic() + 1;
+  const int symbolic_tensor = Config()._symbolic();
   const int guard_strategy_symbol = 1;
   int guard_strategy = item.count_ > (real_type == AObject::kTypeTensor ? symbolic_tensor : symbolic_scalar);
   MS_LOG(DEBUG) << "find failed item: !! " << except->GetTrace()->ToString() << " fail count: " << item.count_
@@ -344,13 +339,6 @@ bool GuardBuilder::CheckDepthForTrace(TracePtr *ret, ValueNode *node, int depth)
 }
 
 TracePtr GuardBuilder::CacheTrace(ValueNode *node, TracePtr ret, const TraceVector &tv) {
-  auto vobj = node->GetVobj() ? node->GetVobj()->GetBaseVersion() : nullptr;
-  PyObject *obj = vobj ? vobj->GetPyObject().ptr() : nullptr;
-  int opcode = node->GetOpcode();
-  int oparg = node->GetOparg();
-  if (ret == nullptr && !strict_) {
-    return std::make_shared<UnsupportedTrace>(obj, tv, opcode, oparg);
-  }
   if (ret == nullptr) {
     return nullptr;
   }
@@ -358,9 +346,9 @@ TracePtr GuardBuilder::CacheTrace(ValueNode *node, TracePtr ret, const TraceVect
   return ret;
 }
 
-TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth) {
+TracePtr GetTrace(ValueNode *node) {
   Graph *g = node->GetGraph();
-  return g == nullptr ? GuardBuilder(strict, max_depth, print).GetTrace(node) : g->TraceValueNode(node);
+  return g == nullptr ? GuardBuilder().GetTrace(node) : g->TraceValueNode(node);
 }
 
 static void HandleCallArgs(TraceVector *tv, const py::object &kw) {
@@ -372,8 +360,6 @@ static void HandleCallArgs(TraceVector *tv, const py::object &kw) {
 }
 
 TracePtr GuardBuilder::GetTrace(ValueNode *node, int depth) {
-  bool strict = strict_;
-  bool print = print_;
   TracePtr ret = nullptr;
   if (!CheckDepthForTrace(&ret, node, depth)) {
     return ret;
@@ -395,21 +381,21 @@ TracePtr GuardBuilder::GetTrace(ValueNode *node, int depth) {
   TraceVector tv;
   bool has_unsupported = false;
   if (!PrepareTraceParam(node, &tv, depth, &has_unsupported)) {
-    return strict ? nullptr : std::make_shared<UnsupportedTrace>(nullptr, tv, opcode, oparg);
+    return nullptr;
   }
   switch (node->GetType()) {
     case AbstractNode::Type::CellVar: /* fall-through */
     case AbstractNode::Type::FreeVar: /* fall-through */
     case AbstractNode::Type::Value:
       if (!has_unsupported) {
-        ret = CreateOpTrace(obj, opcode, oparg, tv, module_name, name, strict, print);
+        ret = CreateOpTrace(obj, opcode, oparg, tv, module_name, name);
       }
       break;
     case AbstractNode::Type::Call:
       if (!has_unsupported) {
         const std::string &func_name = node->input(0)->GetName();
         HandleCallArgs(&tv, static_cast<CallNode *>(node)->kw_names());
-        ret = CreateOpTrace(obj, opcode, oparg, tv, module_name, func_name, strict, print);
+        ret = CreateOpTrace(obj, opcode, oparg, tv, module_name, func_name);
       }
       break;
     case AbstractNode::Type::Param:
@@ -648,13 +634,12 @@ bool Graph::GuardSequenceNodeLength(ValueNode *sequence_node, Py_ssize_t sequenc
     return false;
   }
   const auto &guard = this->GetGuardManager()->GetGuard();
-  bool strict = this->Config().GetBoolConfig(GraphJitConfig::kStrictTrace);
 
   PyObject *builtin_len = PyDict_GetItemString(PyEval_GetBuiltins(), "len");
   MS_EXCEPTION_IF_NULL(builtin_len);
-  TracePtr len_func = CreateOpTrace(builtin_len, LOAD_CONST, -1, {}, "", "", strict);
+  TracePtr len_func = CreateOpTrace(builtin_len, LOAD_CONST, -1, {});
   TracePtr len_trace = CreateOpTrace(py::int_(sequence_size).ptr(), IS_PYTHON_3_11_PLUS ? CALL : CALL_FUNCTION, 1,
-                                     {len_func, tr}, "", "len", strict);
+                                     {len_func, tr}, "", "len");
   guard->GuardOn(len_trace, GuardLevel::GEqual, true);
 
   sequence_node->MakeConstantInfo()->set_len(sequence_size);
@@ -714,14 +699,13 @@ bool Graph::GuardInlinedFunc(CallNode *call_node) {
     return false;
   }
   const auto &guard = this->GetGuardManager()->GetGuard();
-  bool strict = this->Config().GetBoolConfig(GraphJitConfig::kStrictTrace);
 
   AObject *callable_info = call_node->input(0)->GetVobj();
   AObject::Type func_type = callable_info->GetType();
   PyObject *callable = callable_info->GetPyObject().ptr();
   if (func_type == AObject::kTypeBoundMethod) {
     PyObject *func = PyMethod_GET_FUNCTION(callable);
-    tr = CreateOpTrace(func, LOAD_ATTR, 0, {tr}, "", "__func__", strict);
+    tr = CreateOpTrace(func, LOAD_ATTR, 0, {tr}, "", "__func__");
     guard->GuardOn(tr, GuardLevel::GId);
   } else if (func_type == AObject::kTypeCell) {
     MS_LOG(DEBUG) << "guard inlined cell " << py::str(callable_info->GetPyObject().ptr());

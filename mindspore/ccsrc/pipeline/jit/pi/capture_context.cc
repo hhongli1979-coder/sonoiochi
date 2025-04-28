@@ -44,7 +44,7 @@ bool CaptureContext::IsSkip(PyCodeObject *co, PyObject *globals) const {
     return true;
   }
   PyObject *module_name = PyDict_GetItemString(globals, kName);
-  if (PyErr_Occurred() || module_name == nullptr || !PyUnicode_Check(module_name)) {
+  if (module_name == nullptr || !PyUnicode_Check(module_name)) {
     MS_LOG(DEBUG) << "skip because of unknown module name";
     return true;
   }
@@ -58,7 +58,10 @@ bool CaptureContext::IsSkip(PyCodeObject *co, PyObject *globals) const {
   if (IsSkipCode(co, name)) {
     return true;
   }
-  if (IsSkipModule(co, name)) {
+  if (IsSkipFile(PyUnicode_AsUTF8(co->co_filename))) {
+    return true;
+  }
+  if (IsSkipModule(name)) {
     return true;
   }
   return false;
@@ -78,15 +81,13 @@ bool CaptureContext::IsSkipFile(const char *file) const {
   return false;
 }
 
-bool CaptureContext::IsSkipModule(PyCodeObject *co, const std::string &module_name) const {
-  if (IsSkipFile(PyUnicode_AsUTF8(co->co_filename))) {
+bool CaptureContext::IsSkipModule(const std::string &module_name) const {
+  if (skip_modules_.find(module_name) != skip_modules_.end()) {
+    MS_LOG(DEBUG) << "skip because of module '" << module_name << "' not in white list";
     return true;
   }
   if (!use_white_list_) {
     return false;
-  }
-  if (module_name == kModuleName) {
-    return true;  // use white list to specify captured
   }
   // only capture known modules
   if (known_modules_.find(module_name) == known_modules_.end()) {
@@ -197,12 +198,16 @@ void CaptureContext::SetContext(const py::args &va, const py::kwargs &kw) {
     PyObject *wrapper_;
     PyObject *skip_codes_;
     PyObject *skip_files_;
+    PyObject *skip_modules_;
   };
-  static const char *kws[] = {"fn", "config", "input_signature", "wrapper", "skip_codes", "skip_files", nullptr};
-  constexpr const char fmt[] = "|OOO$OOO:pi_jit_set_context";
+  static const char *kws[] = {
+    "fn", "config", "input_signature", "wrapper", "skip_codes", "skip_files", "skip_modules", nullptr,
+  };
+  constexpr const char fmt[] = "|OOO$OOOO:pi_jit_set_context";
   ContextArgument args = {nullptr, nullptr, Py_None, nullptr, nullptr, nullptr};
   if (!PyArg_ParseTupleAndKeywords(va.ptr(), kw.ptr(), fmt, const_cast<char **>(kws), &args.fn_, &args.config_,
-                                   &args.input_signature_, &args.wrapper_, &args.skip_codes_, &args.skip_files_)) {
+                                   &args.input_signature_, &args.wrapper_, &args.skip_codes_, &args.skip_files_,
+                                   &args.skip_modules_)) {
     throw py::error_already_set();  // arguments is invalid
   }
 
@@ -211,6 +216,7 @@ void CaptureContext::SetContext(const py::args &va, const py::kwargs &kw) {
   this->SetWrapper(args.wrapper_);
   this->SetSkipCodes(args.skip_codes_);
   this->SetSkipFiles(args.skip_files_);
+  this->SetSkipModules(args.skip_modules_);
   this->SetFunction(args.fn_);
 
   if (args.fn_ == nullptr || wrapped_func_ == nullptr) {
@@ -254,7 +260,7 @@ void CaptureContext::SetConfig(PyObject *config) {
     return;
   }
   if (PyDict_Check(config)) {
-    this->set_config(std::make_shared<GraphJitConfig>(py::cast<py::object>(config)));
+    this->set_config(std::make_shared<pijit::JitConfig>(py::cast<py::object>(config)));
     return;
   }
   throw py::type_error("the arguments 'config' must be dict");
@@ -306,6 +312,26 @@ void CaptureContext::SetSkipFiles(PyObject *skip_files) {
     }
   }
   throw py::type_error("the arguments 'skip_files' must be tuple of str");
+}
+
+void CaptureContext::SetSkipModules(PyObject *skip_modules) {
+  if (skip_modules == nullptr) {
+    return;
+  }
+  if (PyTuple_Check(skip_modules)) {
+    Py_ssize_t i = 0;
+    Py_ssize_t size = PyTuple_GET_SIZE(skip_modules);
+    MS_LOG(DEBUG) << "skip modules:";
+    for (; i < size && PyUnicode_Check(PyTuple_GET_ITEM(skip_modules, i)); ++i) {
+      auto file_pattern = PyUnicode_AsUTF8(PyTuple_GET_ITEM(skip_modules, i));
+      MS_LOG(DEBUG) << file_pattern;
+      this->RegisterSkipModule(file_pattern);
+    }
+    if (i == size) {
+      return;
+    }
+  }
+  throw py::type_error("the arguments 'skip_modules' must be tuple of str");
 }
 
 }  // namespace pijit

@@ -20,7 +20,6 @@
 #include <utility>
 #include <vector>
 #include "pipeline/jit/pi/graph_capture/node.h"
-#include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,107 +15,86 @@
  */
 #ifndef MINDSPORE_PI_JIT_CONFIG_H
 #define MINDSPORE_PI_JIT_CONFIG_H
-
-#include <set>
 #include <string>
 #include "pybind11/pybind11.h"
-#include "pipeline/jit/pi/python_adapter/py_frame.h"
 
 namespace mindspore {
-namespace pijit {
+
 namespace py = pybind11;
 
-class GraphJitConfig {
+namespace pijit {
+
+#define FOREACH_CONFIG_ENUM(config_element)                                                                  \
+  /* config of debug */                                                                                      \
+  config_element(LOCAL, bool, print_after_all, false, "enable debug log of pijit analysis");                 \
+  config_element(LOCAL, bool, print_cfg, false, "enable debug log of pijit analysis");                       \
+  config_element(LOCAL, bool, compile_with_try, true, "enable fallback to python if compiler has error");    \
+  /* config of feature */                                                                                    \
+  config_element(LOCAL, bool, loop_unrolling, true, "enable loop unrolling");                                \
+  config_element(LOCAL, bool, skip_exception, false, "disable exception trace");                             \
+  config_element(LOCAL, bool, expand_graph_input, true, "flatten the container of inputs");                  \
+  config_element(LOCAL, bool, expand_graph_output, true, "flatten the container of outputs");                \
+  config_element(LOCAL, bool, recapture_loop_body, false, "enable loop body capture");                       \
+  config_element(LOCAL, bool, subgraph_break_opt, true, "enable subgraph break optimize");                   \
+  config_element(LOCAL, int, _symbolic, 0, "detect dynamic attribute and transform to graph input");         \
+  config_element(GLOBAL, int, relax_guard_level, 0, "skip guard check if multiple success, in development"); \
+  config_element(GLOBAL, bool, infer_only, true, "disable auto grad in pijit");
+
+#define GLOBAL static
+#define LOCAL
+
+class JitConfig {
+ private:
+  struct Internal {};
+  explicit JitConfig(Internal);
+
+  template <typename T>
+  static void Cast(const py::handle &h, T *p, const char *name) {
+    *p = h.cast<T>();
+  }
+  static void Cast(const py::handle &h, bool *p, const char *name) { *p = (h.ptr() == Py_True); }
+  static void Cast(const py::handle &h, std::string *p, const char *name);
+
  public:
-  enum Options {
-    kBoolConf = 0,
-    kAutoJitCell,
-    kAutoJit,
-    kPrintAfterAll,
-    kPrintBB,
-    kPrintBytecode,
-    kInterpretCapturedCode,
-    kCompileWithTry,
-    kGuardSpecializeScalar,
-    kGuardSpecializeContainer,
-    kGuardSpecializeTensor,
-    kPrintGuard,
-    kLoopUnrolling,
-    kInferOnly,
-    kStrictTrace,
-    kPerfStatistics,
-    kLogGraphBreak,
-    kLogPerf,
-    kLogGuardPerf,
-    kEnableDynamicShape,
-    kSkipException,
-    kExpandGraphInput,
-    kExpandGraphOutput,
-    kReCaptureLoopBody,
-    kSubgraphBreakOpt,
-    /* ------------------------------ */
-    kIntConf,
-    kSymbolic,
-    kMaxTraceDepth,
-    kStaticGraphBytecodeMin,
-    kPerfStatisticsCount,
-    kPerfStatisticsScale10000x,
-    kLimitGraphSize,
-    kLimitGraphCount,
-    kGuardRelaxCount,
-    /* ------------------------------ */
-    kOptionsCount
-  };
-  GraphJitConfig();
-  explicit GraphJitConfig(const py::object &c);
-  bool GetBoolConfig(Options o) const { return o > kBoolConf && o < kIntConf ? bool_conf[o - kBoolConf] : false; }
-  int getIntConfig(Options o) const { return o > kIntConf && o < kOptionsCount ? int_conf[o - kIntConf] : 0; }
-  const std::set<std::string> &allowed_inline_modules() const;
+  static JitConfig *Default();
 
-  bool ShouldAutoJit(PyFrameWrapper f);
+  JitConfig() = default;
+  explicit JitConfig(const py::handle &map) : JitConfig(*Default()) { this->UpdateLocal(map); }
+  // only update local config
+  void UpdateLocal(const py::handle &map);
+  // update local and static config
+  void UpdateAll(const py::handle &map);
 
-  void AddAllowedInlineModules(const std::string &module_name);
+#define CONFIG_ELEMENT(scope, T, name, ...)                  \
+  CONFIG_ELEMENT_GETTER_##scope(T, name);                    \
+  scope void set_##name(const T &value) { name##_ = value; } \
+  scope void set_##name(const py::handle &v) { Cast(v, &name##_, #name); }
 
-  bool SetAutoJitFilter(PyObject *callable);
-  bool AddJitRelaxGuard(PyObject *list);
-  bool AddJitConstexpr(PyObject *callable_list);
-  bool AddJitForbidden(PyObject *callable_list);
+#define CONFIG_ELEMENT_GETTER_LOCAL(T, name) \
+  const T &name() const { return name##_; }  \
+  T &name() { return name##_; }
 
-  bool AddAllowedInlineModules(PyObject *str_list);
-  std::string getJitLevel() const;
-  bool AddJitLevel(PyObject *str);
+#define CONFIG_ELEMENT_GETTER_GLOBAL(T, name) \
+  static const T &name() { return name##_; }
 
-  template <Options o>
-  bool SetBool(PyObject *value) {
-    static_assert(o > kBoolConf && o < kIntConf);
-    bool_conf[o - kBoolConf] = value == Py_True;
-    return true;
-  }
-
-  template <Options o>
-  bool SetInt(PyObject *value) {
-    static_assert(o > kIntConf && o < kOptionsCount);
-    int res = PyLong_AsLong(value);
-    if (PyErr_Occurred()) {
-      PyErr_Clear();
-      return false;
-    }
-    int_conf[o - kIntConf] = res;
-    return true;
-  }
-
-  static void ApplyAutoJitCell();
-  void Update(const py::object &c);
+  FOREACH_CONFIG_ENUM(CONFIG_ELEMENT)
+#undef CONFIG_ELEMENT_GETTER_GLOBAL
+#undef CONFIG_ELEMENT_GETTER_LOCAL
+#undef CONFIG_ELEMENT
 
  private:
-  int int_conf[kOptionsCount - kIntConf];
-  bool bool_conf[kIntConf - kBoolConf];
-  std::string jit_level;
+#define CONFIG_ELEMENT(scope, T, name, ...) scope T name##_
+  FOREACH_CONFIG_ENUM(CONFIG_ELEMENT)
+#undef CONFIG_ELEMENT
 };
 
-extern GraphJitConfig kPIJitConfigDefault;
+#undef GLOBAL
+#undef LOCAL
+#ifndef PIJIT_CONFIG_IMPL
+#undef FOREACH_CONFIG_ENUM
+#endif
 
 }  // namespace pijit
 }  // namespace mindspore
 
-#endif  // MINDSPORE_PI_JIT_CONFIG_H
+#endif

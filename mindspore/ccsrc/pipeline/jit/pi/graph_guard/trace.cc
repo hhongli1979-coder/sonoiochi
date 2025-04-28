@@ -32,12 +32,12 @@
 #include "pipeline/jit/pi/utils/utils.h"
 #include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/pi/graph_capture/abstract_object.h"
-#include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/pi/external.h"
 #include "pipeline/jit/pi/utils/opcode_declare.h"
 #include "pipeline/jit/pi/python_adapter/pydef.h"
 #include "include/common/utils/tensor_py.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "pipeline/jit/pi/capture_context.h"
 
 namespace mindspore {
 namespace pijit {
@@ -254,7 +254,10 @@ RootTrace::RootTrace(PyObject *pObj, TraceType tt, int index, std::string name, 
   depth_ = 1;
   originType_ = tt;
   curType_ = tt;
-  for (auto n : kPIJitConfigDefault.allowed_inline_modules()) {
+  /**
+   * BUG: will skip cell free guard, fix later
+   */
+  for (auto n : CaptureContext::GetInstance()->known_modules()) {
     if (module_name.find(n) == 0) {
       is_const_ = true;
       break;
@@ -1411,9 +1414,6 @@ OpTrace::OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std:
     is_const_ = true;
   } else if (name.find(kIsSeqValUnknown) != std::string::npos || name.find(kIsSeqShapeUnknown) != std::string::npos) {
     is_const_ = true;
-  } else if (kPIJitConfigDefault.getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0 && opcode == LOAD_ATTR &&
-             name_ == kFuncName) {
-    is_const_ = true;
   }
   depth_ = std::accumulate(params.begin(), params.end(), 1, [](int depth, const TracePtr &i) {
     int d = i->GetDepth() + 1;
@@ -2022,7 +2022,7 @@ static std::map<int, TraceType> kMapBytecodeToTraceType = {
 };
 
 TracePtr CreateOpTraceByBytecode(PyObject *obj, int opcode, int opargs, TraceVector params, std::string module_name,
-                                 std::string name, bool strict) {
+                                 std::string name) {
   static const std::set<int> root_op = {
     LOAD_CLOSURE, LOAD_DEREF, LOAD_GLOBAL, LOAD_NAME, LOAD_CLASSDEREF,
   };
@@ -2037,18 +2037,14 @@ TracePtr CreateOpTraceByBytecode(PyObject *obj, int opcode, int opargs, TraceVec
   }
   if (Opcode(opcode).IsCall()) {
     if (params.size() < 1 || !SupportCall(params[0]->GetObject(), name)) {
-      if (strict) {
-        return nullptr;
-      } else {
-        return std::make_shared<UnsupportedTrace>(obj, params, opcode, opargs);
-      }
+      return nullptr;
     }
   }
   return std::make_shared<OpTrace>(obj, opcode, opargs, params, name)->Fold();
 }
 
 TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, const std::string &module_name,
-                       const std::string &name, bool strict, bool print) {
+                       const std::string &name) {
   std::vector<PyObject *> vparams;
   for (auto trace : params) {
     if (trace == nullptr) {
@@ -2060,18 +2056,10 @@ TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params
     }
   }
   if (kBytecodeExecuter.find(opcode) == kBytecodeExecuter.end() || !kBytecodeExecuter[opcode].first(opargs, vparams)) {
-    if (print) {
-      GRAPH_JIT_LOG_F("Unsupported bytecode %d args %d!\n", opcode, opargs);
-    } else {
-      MS_LOG(DEBUG) << "Unsupported bytecode " << opcode << " args " << opargs << "!";
-    }
-    if (strict) {
-      return nullptr;
-    } else {
-      return std::make_shared<UnsupportedTrace>(obj, params, opcode, opargs);
-    }
+    MS_LOG(DEBUG) << "Unsupported bytecode " << opcode << " args " << opargs << "!";
+    return nullptr;
   }
-  return CreateOpTraceByBytecode(obj, opcode, opargs, params, module_name, name, strict);
+  return CreateOpTraceByBytecode(obj, opcode, opargs, params, module_name, name);
 }
 
 CustomizedTrace::CustomizedTrace(PyObject *obj, RetrieveFunc rfunc, ToStringFunc sfunc)
