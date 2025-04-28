@@ -670,6 +670,20 @@ py::object ExecutorPy::GenerateArgumentsKey(const py::object &obj, const py::tup
     return py::int_(iter->second);
   }
 
+
+  MS_LOG(ERROR) << "kArgsCache.size(): " << kArgsCache.size();
+  for (auto it = kArgsCache.begin(); it != kArgsCache.end(); ++it) {
+    if (it->first.size() != args_abs.size()) {
+      MS_LOG(ERROR) << "size not equal";
+      continue;
+    }
+    for (std::size_t i = 0; i < it->first.size(); ++i) {
+      if (!common::IsEqual(it->first[i], args_abs[i])) {
+        MS_LOG(ERROR) << "not equal, i:" << i;
+      }
+    }
+  }
+
   // If the input Tensor is modified by inplace or view operators,
   // the abstract will be converted from Tensor to RefTensor,
   // causing the abstract in the cache to also be converted from Tensor to RefTensor.
