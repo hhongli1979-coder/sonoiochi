@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,9 +18,9 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_CAST_ELIMINATE_H_
 
 #include <map>
+
+#include "base/base.h"
 #include "frontend/optimizer/anf_visitor.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
 
 namespace mindspore {
@@ -31,10 +31,7 @@ class CastSameTypeEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
   void Visit(const AnfNodePtr &node) override;
-  void Reset() {
-    src_ = nullptr;
-    tgt_ = nullptr;
-  }
+  void Reset();
 
  private:
   AnfNodePtr src_{nullptr}, tgt_{nullptr};
@@ -45,11 +42,7 @@ class TwoCastEliminater : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
   void Visit(const AnfNodePtr &node) override;
-  void Reset() {
-    x_ = nullptr;
-    t_ = nullptr;
-    y_ = nullptr;
-  }
+  void Reset();
 
  private:
   bool CheckTypesIsIncreasingOrDecreasing();
@@ -72,22 +65,10 @@ class TwoCastEliminater : public AnfVisitor {
 
 class CastEliminater : public OptimizerCaller {
  public:
-  CastEliminater() : cast_same_type_eliminater_(), two_cast_eliminater_() {}
+  CastEliminater();
   ~CastEliminater() = default;
 
-  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override {
-    auto new_node = cast_same_type_eliminater_(optimizer, node);
-    if (new_node != nullptr) {
-      return new_node;
-    }
-
-    new_node = two_cast_eliminater_(optimizer, node);
-    if (new_node != nullptr) {
-      return new_node;
-    }
-
-    return nullptr;
-  }
+  AnfNodePtr operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) override;
 
  private:
   CastSameTypeEliminater cast_same_type_eliminater_;

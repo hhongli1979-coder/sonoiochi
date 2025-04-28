@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
+#include "frontend/optimizer/irpass/gradient_eliminate.h"
+
 #include <algorithm>
 
-#include "frontend/optimizer/irpass/gradient_eliminate.h"
+#include "ir/core_ops_primitive.h"
 #include "ir/func_graph_cloner.h"
 #include "include/common/pynative/adapter.h"
 
@@ -50,6 +52,8 @@ AnfNodePtrList ExpandMultiJ(const FuncGraphVector &func_graphs, const OptimizerP
   return expanded_nodes;
 }
 }  // namespace internal
+
+ExpandJPrim::ExpandJPrim() { prim_ = prim::kPrimJ; }
 
 void ExpandJPrim::CloneUsedPrimalGraph(const FuncGraphManagerPtr &manager, FuncGraphVector *func_graphs) const {
   MS_EXCEPTION_IF_NULL(func_graphs);

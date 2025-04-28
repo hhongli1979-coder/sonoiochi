@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,8 +17,8 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_PRIM_ELIMINATE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_PRIM_ELIMINATE_H_
 
+#include "base/base.h"
 #include "frontend/optimizer/optimizer.h"
-#include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/anf_visitor.h"
 
 namespace mindspore {
@@ -27,16 +27,11 @@ namespace irpass {
 // {prim, X}
 class PrimEliminater : public AnfVisitor {
  public:
-  explicit PrimEliminater(const PrimitivePtr &prim) : prim_(prim) {}
+  explicit PrimEliminater(const PrimitivePtr &prim);
   ~PrimEliminater() override = default;
 
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    x_ = nullptr;
-    AnfVisitor::Match(prim_, {IsNode})(node);
-    return x_;
-  }
-
-  void Visit(const AnfNodePtr &node) override { x_ = node; }
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+  void Visit(const AnfNodePtr &node) override;
 
  private:
   AnfNodePtr x_{nullptr};

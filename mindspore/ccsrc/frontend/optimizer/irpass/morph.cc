@@ -16,13 +16,12 @@
 
 #include "frontend/optimizer/irpass/morph.h"
 
-#include <algorithm>
 #include <map>
 #include <string>
 
-#include "frontend/optimizer/optimizer_caller.h"
+#include "base/base.h"
 #include "frontend/optimizer/irpass.h"
-#include "frontend/optimizer/anf_visitor.h"
+#include "ir/value.h"
 
 namespace mindspore {
 namespace opt {
