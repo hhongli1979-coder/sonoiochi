@@ -717,8 +717,6 @@ class Profile:
             include ``ProfilerActivity.CPU``. Default value: ``False`` .
         hbm_ddr (bool, optional): (Ascend only) Whether to collect On-Chip Memory/DDR read and write rate data,
             collect when True. Default: ``False`` .
-        pcie (bool, optional): (Ascend only) Whether to collect PCIe bandwidth data, collect when True.
-            Default: ``False`` .
         data_process (bool, optional): (Ascend/GPU) Whether to collect data to prepare performance data.
             Default value: ``False`` .
         parallel_strategy (bool, optional): (Ascend only) Whether to collect parallel policy performance data.
@@ -804,7 +802,6 @@ class Profile:
             parallel_strategy: bool = False,
             start_profile: bool = True,
             hbm_ddr: bool = False,
-            pcie: bool = False,
             sync_enable: bool = True,
             schedule: Schedule = None,
             on_trace_ready: Optional[Callable[..., Any]] = None,
@@ -817,7 +814,6 @@ class Profile:
         self._parallel_strategy = parallel_strategy
         self._start_profile = start_profile
         self._hbm_ddr = hbm_ddr
-        self._pcie = pcie
         self._sync_enable = sync_enable
         self._schedule = schedule
         self._on_trace_ready = on_trace_ready
@@ -833,11 +829,12 @@ class Profile:
             start_profile=self._start_profile,
             l2_cache=self._experimental_config.l2_cache,
             hbm_ddr=self._hbm_ddr,
-            pcie=self._pcie,
             sync_enable=self._sync_enable,
             data_simplification=self._experimental_config.data_simplification,
             mstx=self._experimental_config.mstx,
             export_type=self._experimental_config.export_type,
+            sys_io=self._experimental_config.sys_io,
+            sys_interconnection=self._experimental_config.sys_interconnection,
             schedule=self._schedule,
             on_trace_ready=self._on_trace_ready,
         )
