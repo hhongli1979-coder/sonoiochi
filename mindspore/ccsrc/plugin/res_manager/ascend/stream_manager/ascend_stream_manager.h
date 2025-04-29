@@ -68,6 +68,8 @@ class BACKEND_EXPORT AscendStreamMng {
 
   uint32_t cur_event_num() const { return cur_event_num_; }
 
+  void CmoAsync(void *src, size_t size, aclrtStream stream);
+
   void CreateStream(aclrtStream *stream, int32_t priority = 0);
   void CreateStream(size_t *stream_id, int32_t priority = 0);
   void RegCallback(aclrtStream stream);

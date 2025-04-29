@@ -25,6 +25,7 @@ aclrtCreateEventFunObj aclrtCreateEvent_ = nullptr;
 aclrtCreateEventWithFlagFunObj aclrtCreateEventWithFlag_ = nullptr;
 aclrtCreateEventExWithFlagFunObj aclrtCreateEventExWithFlag_ = nullptr;
 aclrtCreateStreamWithConfigFunObj aclrtCreateStreamWithConfig_ = nullptr;
+aclrtCmoAsyncFunObj aclrtCmoAsync_ = nullptr;
 aclrtDestroyContextFunObj aclrtDestroyContext_ = nullptr;
 aclrtDestroyEventFunObj aclrtDestroyEvent_ = nullptr;
 aclrtDestroyStreamFunObj aclrtDestroyStream_ = nullptr;
@@ -91,6 +92,7 @@ void LoadAclRtApiSymbol(const std::string &ascend_path) {
   aclrtCreateEventWithFlag_ = DlsymAscendFuncObj(aclrtCreateEventWithFlag, handler);
   aclrtCreateEventExWithFlag_ = DlsymAscendFuncObj(aclrtCreateEventExWithFlag, handler);
   aclrtCreateStreamWithConfig_ = DlsymAscendFuncObj(aclrtCreateStreamWithConfig, handler);
+  aclrtCmoAsync_ = DlsymAscendFuncObj(aclrtCmoAsync, handler);
   aclrtDestroyContext_ = DlsymAscendFuncObj(aclrtDestroyContext, handler);
   aclrtDestroyEvent_ = DlsymAscendFuncObj(aclrtDestroyEvent, handler);
   aclrtDestroyStream_ = DlsymAscendFuncObj(aclrtDestroyStream, handler);
@@ -155,6 +157,7 @@ void LoadSimulationRtApi() {
   ASSIGN_SIMU(aclrtCreateEventWithFlag);
   ASSIGN_SIMU(aclrtCreateEventExWithFlag);
   ASSIGN_SIMU(aclrtCreateStreamWithConfig);
+  ASSIGN_SIMU(aclrtCmoAsync);
   ASSIGN_SIMU(aclrtDestroyContext);
   ASSIGN_SIMU(aclrtDestroyEvent);
   ASSIGN_SIMU(aclrtDestroyStream);
