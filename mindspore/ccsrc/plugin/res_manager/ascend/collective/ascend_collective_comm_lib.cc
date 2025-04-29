@@ -230,7 +230,8 @@ bool AscendCollectiveCommLib::CreateDeviceCommunicationGroup(const std::string &
 
 bool AscendCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
                                                        const std::vector<uint32_t> &group_ranks,
-                                                       uint32_t local_group_rank, uint32_t local_group_size) {
+                                                       uint32_t local_group_rank, uint32_t local_group_size,
+                                                       uint32_t buffersize) {
   HCCL_GROUP_CHECK_EMPTY(group_name);
   if (groups_.count(group_name) != 0) {
     // If this group name has already existed, return true instead of throwing exception.
@@ -239,7 +240,7 @@ bool AscendCollectiveCommLib::CreateCommunicationGroup(const std::string &group_
   }
 
   AscendCommunicationGroupPtr group = std::make_shared<AscendCommunicationGroup>(
-    group_name, group_ranks, global_rank_id_, local_group_rank, local_group_size);
+    group_name, group_ranks, global_rank_id_, local_group_rank, local_group_size, buffersize);
   CHECK_IF_NULL(group);
   groups_[group_name] = group;
 

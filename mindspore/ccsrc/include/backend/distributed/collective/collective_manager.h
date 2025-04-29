@@ -67,9 +67,10 @@ const uint32_t kInitCommInterval = 300;
 
 // This the config passed to 'CreateCommunicationGroup' method. It controls initialization mode for communication group.
 struct CreateGroupConfig {
-  bool async = false;      // Whether creating communication group asynchonizely.
-  bool submit_now = true;  // For sync manner, this key means whether submit init task immediately for this group. If
-                           // set to false, caller has to call 'SubmitCreateDeviceCommTask' itself.
+  uint32_t buffersize = 0;  // Set buffersize for communicator, default value is 200 MB.
+  bool async = false;       // Whether creating communication group asynchonizely.
+  bool submit_now = true;   // For sync manner, this key means whether submit init task immediately for this group. If
+                            // set to false, caller has to call 'SubmitCreateDeviceCommTask' itself.
 };
 
 // The collective communication API.

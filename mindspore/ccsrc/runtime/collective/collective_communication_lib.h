@@ -63,7 +63,7 @@ class BACKEND_COMMON_EXPORT CollectiveCommunicationLib {
 
   // Create communication group. This is the precondition for all collective operations on both host and device side.
   virtual bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
-                                        uint32_t local_group_rank, uint32_t local_group_size) {
+                                        uint32_t local_group_rank, uint32_t local_group_size, uint32_t buffersize = 0) {
     return true;
   }
 
