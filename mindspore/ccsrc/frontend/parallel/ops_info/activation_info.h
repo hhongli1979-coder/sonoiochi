@@ -71,17 +71,6 @@ class Activation : public ActivationBase {
   Status CheckStrategy(const StrategyPtr &strategy) override;
 };
 
-class MulsInfo : public Activation {
- public:
-  MulsInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-           const PrimitiveAttrs &attrs)
-      : Activation(name, inputs_shape, outputs_shape, attrs, std::make_shared<ActivationInfoCost>()) {}
-  ~MulsInfo() override = default;
-
- protected:
-  Status GetAttrs() override;
-};
-
 class ActivationInfo : public Activation {
  public:
   ActivationInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
@@ -626,6 +615,14 @@ class RemainderScalarTensorInfo : public ActivationOther {
  protected:
   Status InferTensorInfo() override;
   Status InferMirrorOpsByLayout() override;
+};
+
+class CopyInfo : public ActivationOther {
+ public:
+  CopyInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+           const PrimitiveAttrs &attrs)
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<RemainderCost>()) {}
+  ~CopyInfo() override = default;
 };
 
 class SwigluInfo : public Softmax {

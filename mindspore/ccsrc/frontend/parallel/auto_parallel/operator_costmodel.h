@@ -258,6 +258,8 @@ using SoftShrinkCost = SqrtCost;
 using NanToNumCost = SqrtCost;
 using ZerosCost = SqrtCost;
 using RemainderCost = SqrtCost;
+using FmodTensorCost = SqrtCost;
+using CopyCost = SqrtCost;
 
 class ReLU6Cost : public CastCost {
  public:
@@ -289,6 +291,8 @@ using ActivationInfoCost = ReLU6Cost;
 using SelectCost = ReLU6Cost;
 using XlogyCost = ReLU6Cost;
 using ErfinvCost = ReLU6Cost;
+using FmodScalarCost = ActivationInfoCost;
+using MulsCost = ActivationInfoCost;
 
 class TransposeCost : public CastCost {
  public:
