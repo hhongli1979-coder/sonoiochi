@@ -175,6 +175,52 @@ def test_save_and_load_sft_qint4x2_with_crc(mode):
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+def test_safetensors_to_ckpt_with_qint4x2(mode):
+    """
+    Feature: safetensors_to_ckpt
+    Description: test ms.safetensors_to_ckpt with qint4x2
+    Expectation: success
+    """
+    context.set_context(mode=mode)
+    net1 = WeightQuantBatchMatmulNet()
+    ckpt_path = "./checkpoint_111.safetensors"
+    remove_ckpt(ckpt_path)
+    # save parameter(int4)
+    ms.save_checkpoint(net1, ckpt_path, format="safetensors")
+
+    ms.safetensors_to_ckpt(ckpt_path)
+
+    output_param_dict = ms.load_checkpoint("./checkpoint_111.ckpt", format="ckpt")
+    assert output_param_dict["weight"].dtype == mstype.qint4x2
+    remove_ckpt(ckpt_path)
+    remove_ckpt("./checkpoint_111.ckpt")
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
+def test_ckpt_to_safetensors_with_qint4x2(mode):
+    """
+    Feature: ckpt_to_safetensors
+    Description: test ms.ckpt_to_safetensors with qint4x2
+    Expectation: success
+    """
+    context.set_context(mode=mode)
+    net1 = WeightQuantBatchMatmulNet()
+    ckpt_path = "./checkpoint_111.ckpt"
+    remove_ckpt(ckpt_path)
+    # save parameter(int4)
+    ms.save_checkpoint(net1, ckpt_path, format="ckpt")
+
+    ms.ckpt_to_safetensors(ckpt_path)
+
+    output_param_dict = ms.load_checkpoint("./checkpoint_111.safetensors", format="safetensors")
+    assert output_param_dict["weight"].dtype == mstype.qint4x2
+    remove_ckpt(ckpt_path)
+    remove_ckpt("./checkpoint_111.safetensors")
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 def test_save_and_load_ckpt_qint4x2(mode):
     """
     Feature: save and load checkpoint in format="ckpt"
