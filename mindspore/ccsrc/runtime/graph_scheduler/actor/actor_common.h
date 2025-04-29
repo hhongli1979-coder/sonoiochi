@@ -508,6 +508,8 @@ bool EnableInputOptimize();
 // shape kernel.
 bool EnableRuntimePipeline();
 
+bool EnableSkipLaunchKernel();
+
 bool EnableParallelDispatchKernel();
 
 // If enable async launch kernel, wait all kernels launch task finish.
