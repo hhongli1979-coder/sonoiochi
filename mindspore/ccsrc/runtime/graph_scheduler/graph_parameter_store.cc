@@ -112,7 +112,6 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
 }
 
 KernelTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_index) {
-  CheckIndexValid(outer_index, inner_index);
   std::shared_lock<std::shared_mutex> lock(param_mutex_);
   const auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
   return kernel_tensor_with_info.first;
@@ -124,6 +123,14 @@ void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const Ker
   auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
   kernel_tensor_with_info.first = value;
   kernel_tensor_with_info.second.first = cnt;
+  if (value->device_address()) {
+    parameter_device_names_[outer_index][inner_index] = value->device_address()->device_name();
+  }
+}
+
+std::string GraphParameterStore::GetParameterDeviceName(size_t outer_index, size_t inner_index) const {
+  CheckIndexValid(outer_index, inner_index);
+  return parameter_device_names_[outer_index][inner_index];
 }
 
 Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {

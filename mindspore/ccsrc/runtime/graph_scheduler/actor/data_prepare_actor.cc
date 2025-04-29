@@ -793,7 +793,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
                     << " front is weight:" << parser->IsRootGraphPersistentDeviceTensor(front_node);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
         if (enable_input_optimize_) {
-          PrepareWeightForInputOptimize(std::make_pair(front_node, 0), context, real_device_context);
+          PrepareWeightForInputOptimize(std::make_pair(front_node, 0), context);
           continue;
         }
         std::vector<TensorPtr> graph_tensors = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors[i];
@@ -1486,8 +1486,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     if (enable_input_optimize_) {
       const auto &node_with_index_with_context =
         control_node_parser->FetchBackendParameterWithContextByFrontParameter(control_node_parameters[i]);
-      const auto &device_context = node_with_index_with_context.second;
-      PrepareWeightForInputOptimize(control_node_parameters[i], context, device_context);
+      PrepareWeightForInputOptimize(control_node_parameters[i], context);
       continue;
     }
 
@@ -1576,14 +1575,13 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
 }
 
 void DataPrepareActor::PrepareWeightForInputOptimize(const KernelWithIndex &node_with_index,
-                                                     OpContext<KernelTensor> *const context,
-                                                     const DeviceContext *device_context) {
+                                                     OpContext<KernelTensor> *const context) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
   const auto &front_node = node_with_index.first;
   MS_EXCEPTION_IF_NULL(front_node);
   auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_node.get());
-  (void)FetchParameter(std::make_pair(node_with_index, outer_idx), context, device_context, GetAID());
+  (void)FetchParameter(std::make_pair(node_with_index, outer_idx), context, GetAID());
   // Record the update tensors for reprepare.
   // This will be removed after input optimization performance improved.
   if (is_enable_infer_boost_) {
