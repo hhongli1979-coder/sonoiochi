@@ -991,10 +991,11 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
   }
 
   // If enable runtime multi pipeline, async launch kernel will be enabled.
-  ActorDispatcher::set_enable_runtime_multi_pipeline(
-    enable_runtime_pipeline && actor_set->has_dynamic_shape_ &&
-    (EnableKbkSubGraphExecute() || !actor_set->kernel_actors_.empty()) &&
-    default_actor_thread_num_ > kMultiPipelineThreadNum);
+  // ActorDispatcher::set_enable_runtime_multi_pipeline(
+  //   enable_runtime_pipeline && actor_set->has_dynamic_shape_ &&
+  //   (EnableKbkSubGraphExecute() || !actor_set->kernel_actors_.empty()) &&
+  //   default_actor_thread_num_ > kMultiPipelineThreadNum);
+  ActorDispatcher::set_enable_runtime_multi_pipeline(false);
   if (ActorDispatcher::enable_runtime_multi_pipeline() && !already_spawn_kernel_async_infer_resize_actor_) {
     size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
     MS_LOG(INFO) << "Enable runtime multi pipeline, default actor thread num: " << default_actor_thread_num_

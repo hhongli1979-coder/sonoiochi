@@ -100,6 +100,8 @@ class AscendDeviceResManager : public DeviceResManager {
   void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) override;
   void SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) override;
 
+  bool CmoAsync(void *src, size_t size, size_t *stream_id) const override;
+
   bool CreateStream(size_t *stream_id) const override;
   bool CreateStreamWithPriority(size_t *stream_id, int32_t priority) const override;
   size_t QueryStreamSize() const override;

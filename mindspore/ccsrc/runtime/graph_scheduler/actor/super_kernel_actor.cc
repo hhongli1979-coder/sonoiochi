@@ -37,6 +37,18 @@ namespace mindspore {
 namespace runtime {
 size_t SuperKernelActor::parallel_dispatch_num_ = 2;
 size_t SuperKernelActor::parallel_slice_num_ = 4;
+size_t comm_num = 0;
+// size_t idx = 0;
+// std::set<size_t> prefetch_pos;
+std::map<size_t, std::vector<size_t>> fetch_maps;
+size_t prefetch_idx = 0;
+size_t attention_pos = 0;
+// size_t last_prefetch_idx = 0;
+// size_t matmul_idx = 0;
+// size_t need_wait_idx = 0;
+// bool prefetch_flag = false;
+// bool is_attention_pos = false;
+
 
 std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_;
 std::vector<DeviceEventPtr> SuperKernelActor::events_;
@@ -211,6 +223,31 @@ void SuperKernelActor::ClearParallelDispatchResource() {
   }
 }
 
+void SuperKernelActor::InitPrefetchDispatchResource() {
+  size_t stream_num = 1;
+  if (streams_.empty()) {
+    streams_.resize(stream_num);
+    for (size_t i = 0; i < stream_num; i++) {
+      
+      if (!device_contexts_[0]->device_res_manager_->CreateStream(&(streams_[i].first))) {
+        MS_LOG(EXCEPTION) << "Create stream failed.";
+      }
+      streams_[i].second = device_contexts_[0]->device_res_manager_->GetStream(streams_[i].first);
+      MS_EXCEPTION_IF_NULL(streams_[i].second);
+    }
+  }
+  size_t num_tmp = kernel_actors_.size();//记录allreduce的算子个数  
+  if (events_.empty()) {
+    // New one more for sync between default stream and last launch stream;
+    for (size_t i = 0; i < num_tmp; i++) {
+      auto event = device_contexts_[0]->device_res_manager_->CreateEventWithFlag(false, false, false);
+      MS_EXCEPTION_IF_NULL(event);
+      events_.push_back(event);
+    }
+  }
+}
+
+
 void SuperKernelActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_);
   // Check device contexts number.
@@ -224,6 +261,8 @@ void SuperKernelActor::Init() {
   if (enable_parallel_dispatch_) {
     InitParallelDispatchResource();
   }
+
+  InitPrefetchDispatchResource();
 
   // Init the output data.
   InitOutputData();
@@ -902,44 +941,57 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
     }
 
     // 3. Async Run Infer or Launch
-    if (ActorDispatcher::enable_runtime_multi_pipeline() && !ActorDispatcher::enable_static_shape()) {
-      // If the kernel need user data and is dynamic, maybe need input kernel's output user data to infer shape, this
-      // value depend case can not handle in KernelTensor auto sync phase currently.
-      if (kernel_actor->kernel_mod_->need_user_data() && kernel_actor->has_dynamic_) {
-        MS_LOG(DEBUG) << "Begin wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        if (!WaitRuntimePipelineFinish(context)) {
-          return false;
+    // MS_LOG(INFO) << "ActorDispatcher::enable_runtime_multi_pipeline(): " << ActorDispatcher::enable_runtime_multi_pipeline();
+    // MS_LOG(INFO) << "!ActorDispatcher::enable_static_shape(): " << !ActorDispatcher::enable_static_shape();
+    // MS_LOG(INFO) << "Launch kernel actor:" << kernel_actor->GetAID() << " in actor:" << GetAID();
+    kernel_actor->device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
+      // Infer shape and resize for dynamic shape or dynamice value case when disable runtime multi pipeline.
+    kernel_actor->InferAndUpdateDeviceTensorSize(context);
+    // MS_LOG(INFO) << "ExecuteLaunchKernelTask BBBBBBB!!!!!!!!!";
+    // 同步launch
+    // kernel_actor->ExecuteLaunchKernelTask(context);
+    // 异步launch
+    // Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
+    // MS_LOG(INFO) << "ExecuteLaunchKernelTask VVVVV!!!!!!!!!";
+
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_actor->kernel_);
+    auto iter = fetch_maps.find(i);
+    if(iter != fetch_maps.end()) {
+      MS_LOG(INFO) << "prefetch_stream_id :" << streams_[0].first << ", kernel idx is : " << i << "kernel name:" << kernel_actor->kernel_->fullname_with_scope();
+      //判断是否是allreduce，是的话取对应event，下cmo算子
+      // events_[i]->RecordEvent(0); //在主流上record事件
+      // MS_LOG(INFO) << "kernel_actor before prefetch get_stream() " << kernel_actor->get_stream();
+      // MS_LOG(INFO) << "CmoAsync enter 00";
+      // MS_LOG(INFO) << "input_device_tensors_" << kernel_actor->input_device_tensors_;
+      //|| kernel_actor->input_device_tensors_.size()<2 || kernel_actor->input_device_tensors_[1]==nullptr || kernel_actor->input_device_tensors_[1]->GetPtr()==nullptr
+      std::vector<size_t> vec = iter->second;
+      // MS_LOG(INFO) << "calculate_idx :" << calculate_idx;
+      for (size_t calculate_idx : vec) {
+        const auto &kernel_actor = kernel_actors_[calculate_idx];
+        MS_LOG(INFO) << "Calculate idx is:" << calculate_idx;
+        if (!kernel_actor->input_device_tensors_.empty() && kernel_actor->input_device_tensors_.size() > 1) {
+          // MS_LOG(INFO) << "CmoAsync enter, kernel idx is:" << i;
+          if (kernel_actor->input_device_tensors_[1] !=nullptr && kernel_actor->input_device_tensors_[1]->GetPtr()!=nullptr && kernel_actor->input_device_tensors_[1]->GetSize()!=0) {
+            // MS_LOG(INFO) << "device_res_manager_ CmoAsync start 0";
+            // need_wait_idx = i + 3;
+            MS_LOG(INFO) << "kernel_actor->input_device_tensors_[1]->GetSize():" << kernel_actor->input_device_tensors_[1]->GetSize();
+            device_contexts_[0]->device_res_manager_->CmoAsync(const_cast<void*>(kernel_actor->input_device_tensors_[1]->GetPtr()), kernel_actor->input_device_tensors_[1]->GetSize(), static_cast<size_t *>(streams_[0].second));//下发预取算子
+            // MS_LOG(INFO) << "device_res_manager_ CmoAsync end 0";
+          }
         }
-        MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
       }
-
-      // Push run task to pipeline.
-      // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel
-      // execution order.
-      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, kernel_actor.get());
-
-      // The computed depend kernel should wait output shape update after kernel launch.
-      if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
-        MS_LOG(DEBUG) << "Begin wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        if (!WaitRuntimePipelineFinish(context)) {
-          return false;
-        }
-        MS_LOG(DEBUG) << "End wait runtime pipeline for kernel: " << kernel_actor->kernel_->fullname_with_scope();
-      }
-    } else {
-      auto &llm_manager = LLMManager::GetInstance();
-      if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name())) {
-        kernel_actor->ResizeKernelMod();
-        kernel_actor->FetchOutputDeviceTensor(context);
-        kernel_actor->FetchWorkspaceDeviceTensor();
-      } else if (!ActorDispatcher::enable_static_shape()) {
-        kernel_actor->device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-        // Infer shape and resize for dynamic shape or dynamice value case when disable runtime multi pipeline.
-        kernel_actor->InferAndUpdateDeviceTensorSize(context);
-      }
-
-      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
-    }
+      kernel_actor->ExecuteLaunchKernelTask(context);//通信算子
+      // events_[i]->WaitEventWithoutReset(streams_[0].first); //预取流上等待事件完成;WaitEvent是会在事件结束后自动reset的，见ascend_event.cc
+      // MS_LOG(INFO) << "CmoAsync end 2";
+      // events_[i]->ResetEvent();
+      // MS_LOG(INFO) << "ResetEvent end 2";
+    }    // else if (i == matmul_idx) {
+    //   events_[i]->WaitEventWithoutReset(streams_[0].first);
+    //   events_[i]->ResetEvent();
+    // }
+    else {
+      kernel_actor->ExecuteLaunchKernelTask(context);
+    }//allreduce
 
     // 4. Copy for heterogeneous output device address if need.
     if (kernel_actor->copy_output_device_tensors_.empty()) {
@@ -950,6 +1002,11 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
         << "Copy for heterogeneous output failed, kernel actor: " << kernel_actor->GetAID().Name();
     }
   }
+  fetch_maps.clear();
+  prefetch_idx = 0;
+  attention_pos = 0;
+  // prefetch_flag = false;
+  // comm_num = 0;
 
   return true;
 }
@@ -1097,6 +1154,99 @@ void SuperKernelActor::ParallelDispatchKernels(OpContext<DeviceTensor> *const co
   MS_LOG(INFO) << "End parallel dispatch kernels for graph: " << graph_->ToString();
 }
 
+void SuperKernelActor::prefetch(OpContext<DeviceTensor> *const context) {
+  MS_LOG(INFO) << "prefetch.";
+  size_t kernel_num = kernel_actors_.size();
+  for (size_t i = 0; i < kernel_num; i++) {
+    const auto &kernel_actor = kernel_actors_[i];
+    if (kernel_actor == nullptr) {
+      continue;
+    }
+    auto kernel_name = common::AnfAlgo::GetCNodeName(kernel_actor->kernel_);
+    MS_LOG(INFO) << "kernel_name: " << kernel_actor->kernel_->fullname_with_scope() << " ." << "idx :" << i;
+    //记录****点位 Transpose  
+    // if (kernel_name == "Transpose" && (i + 2 < kernel_num)) {
+    //   const auto &kernel_actor_next2 = kernel_actors_[i+1];
+    //   const auto &kernel_actor_next3 = kernel_actors_[i+2];
+    //   auto kernel_name_next2 = common::AnfAlgo::GetCNodeName(kernel_actor_next2->kernel_);
+    //   auto kernel_name_next3 = common::AnfAlgo::GetCNodeName(kernel_actor_next3->kernel_);
+    //   MS_LOG(INFO) << "kernel_name2: " << kernel_name_next2 << " ." << "kernel_name_next3 :" << kernel_name_next3;
+    //   if (kernel_name_next2 == "AllGather" && kernel_name_next3 == "Transpose") {
+    //     comm_num++;
+    //     MS_LOG(INFO) << "Transpose prefetch  kernel idx: " << i;
+    //     prefetch_flag = true;
+    //   }
+    // }
+    if (kernel_name == "AllReduce") {
+      prefetch_idx = i;
+      // prefetch_flag = true;
+      MS_LOG(INFO) << "AllReduce prefetch  kernel idx: " << i;
+    } else if (kernel_name == "PagedAttention") {
+        // MS_LOG(INFO) << "prefetch  erase kernel idx: " << last_prefetch_idx;
+        // if (fetch_maps.find(last_prefetch_idx) != fetch_maps.end()) {
+        //   fetch_maps.erase(last_prefetch_idx);
+        //   comm_num--;
+        // }
+        // is_attention_pos = true;
+        attention_pos =  i;
+        MS_LOG(INFO) << "PagedAttention kernel idx: " << i;
+    } else if (!(kernel_name == "QuantBatchMatmul") && !(kernel_name == "TransposeBatchMatmulTranspose")) { //!(kernel_name == "MatmulAllReduceAddRmsNorm")
+      continue;
+    }
+    if (i > 190 && attention_pos + 50 < i && i > prefetch_idx) {
+      // if (is_attention_pos) {
+      //   MS_LOG(INFO) << "QuantBatchMatmul erase kernel idx: " << i << " prefetch idx " << prefetch_idx + 3;
+      //   is_attention_pos = false;
+        // prefetch_flag = false;
+      //   continue;
+      // }
+
+      MS_LOG(INFO) << "QuantBatchMatmul kernel idx: " << i << " , prefetch_idx + 3:" << prefetch_idx + 3;
+      // prefetch_flag = false;
+      // matmul_idx = i;
+      fetch_maps[prefetch_idx + 3].push_back(i);
+      // last_prefetch_idx = prefetch_idx + 3;
+      comm_num++;
+      // prefetch_pos.insert(prefetch_idx);
+      KernelActor *kernel_actor_ptr = kernel_actor.get();
+      if (!kernel_actor_ptr->device_tensor_store_keys_.empty()) {
+        bool contains_idx1 = false;
+        for ( std::pair<size_t, AnfNodePtr> item : kernel_actor_ptr->device_tensor_store_keys_) {
+          if (item.first == 1) {
+            contains_idx1 = true;
+            break;
+          }
+        }
+        if (!contains_idx1) {
+          MS_LOG(INFO) << "device_tensor_store_keys_ does not contains idx 1, idx"<< i << ",name :" << kernel_actor->kernel_->fullname_with_scope();
+        } else {
+          // Collect the inputs from device tensor store.
+          kernel_actor_ptr->FetchInputByTensorStore(&kernel_actor_ptr->input_device_tensors_, &kernel_actor_ptr->input_kernel_tensors_,
+                                              &kernel_actor_ptr->input_kernel_tensors_for_infer_,
+                                              &kernel_actor_ptr->memory_free_list_, context);
+        // MS_LOG(INFO) << "FetchInputByTensorStore end.123";
+          if (IsRunningFailed(context)) {
+            // MS_LOG(INFO) << "IsRunningFailed end.123";
+            return ;
+          }
+        }
+        // MS_LOG(INFO) << "input_device_tensors_" << kernel_actor_ptr->input_device_tensors_;
+        // MS_LOG(INFO) << "input_device_tensors_ size" << kernel_actor->input_device_tensors_.size();
+        // for (size_t j=0; j<kernel_actor->input_device_tensors_.size(); j++) {
+          // MS_LOG(INFO) << "input_device_tensors_ idx is " <<j;
+          // if (input_device_tensors_[j] != nullptr) {
+            // MS_LOG(INFO) << "input_device_tensors_ GetPtr is " <<input_device_tensors_[j]->GetPtr();
+            // MS_LOG(INFO) << "input_device_tensors_ GetSize is " <<input_device_tensors_[j]->GetSize();
+          // }
+        // }
+        // MS_LOG(INFO) << "FetchInputByTensorStore end .";
+    }
+    // MS_LOG(INFO) << "prefetch: " << i << " end.";
+  }
+  }//i > pre_idx
+  MS_LOG(INFO) << "Allreduce kernel num is:" << comm_num;
+}
+
 void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const context) {
   // Mode check for dynamic shape, async launch and runtime multi pipeline.
   if (!ActorDispatcher::enable_async_launch_kernel()) {
@@ -1117,7 +1267,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   // 1. Fetch input data for this kernel graph and correct current ref count for input device address.
   FetchInputDeviceTensor(context);
   FreeInputParamWithoutUser(context);
-
+  prefetch(context);
   // 2. Allocate somas memory for graph
   if ((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) {
     MemoryManagerActor::GetInstance()->AllocateSomasMemory(somas_info_, device_contexts_[0], context, GetAID());
