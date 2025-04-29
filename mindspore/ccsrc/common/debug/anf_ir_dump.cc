@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -103,7 +103,9 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
          meta_func_graph->isa<prim::StarredUnpackMerge>() || meta_func_graph->isa<prim::IterConverter>() ||
          meta_func_graph->isa<prim::HasNext>() || meta_func_graph->isa<prim::Next>() ||
          meta_func_graph->isa<prim::ForHalfUnrollLess>() || meta_func_graph->isa<prim::DeprecatedTensorMethod>() ||
-         meta_func_graph->isa<prim::MetaImpl>();
+         meta_func_graph->isa<prim::MetaImpl>() || meta_func_graph->isa<prim::AccumulateDout>() ||
+         meta_func_graph->isa<prim::GenerateMask>() || meta_func_graph->isa<prim::GetRealBpropOut>() ||
+         meta_func_graph->isa<prim::GenerateBpropOutTuple>() || meta_func_graph->isa<prim::GetDependDoutTuple>();
 }
 
 void GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph, std::ostringstream &oss) {
@@ -336,6 +338,10 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
     if (ref_key != nullptr) {
       buffer << ", ref_key=" << ref_key->value();
     }
+    if (abstract->isa<abstract::AbstractRefTensor>()) {
+      const auto &ref_tensor = abstract->cast_ptr<abstract::AbstractRefTensor>();
+      buffer << "," << ref_tensor->RefTensorTypeToString();
+    }
     PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";
   } else if (type != nullptr) {
@@ -345,6 +351,10 @@ void PrintNodeOutputType(std::ostringstream &buffer, const AnfNodePtr &node) {
     }
     if (ref_key != nullptr) {
       buffer << ", ref_key=" << ref_key->value();
+    }
+    if (abstract->isa<abstract::AbstractRefTensor>()) {
+      const auto &ref_tensor = abstract->cast_ptr<abstract::AbstractRefTensor>();
+      buffer << "," << ref_tensor->RefTensorTypeToString();
     }
     PrintTupleNodeUsedFlags(buffer, sequence_abs);
     buffer << ">";
