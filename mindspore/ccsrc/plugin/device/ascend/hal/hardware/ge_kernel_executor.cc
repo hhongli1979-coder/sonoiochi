@@ -1098,8 +1098,8 @@ void GeKernelExecutor::DoStreamAssign(
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (ms_context->IsEnableInferBoost()) {
-    MS_LOG(INFO) << "InferBoost mode, skip assign stream.";
+  if (common::GetEnv("MS_ENABLE_fty_debug_1") == "1") {
+    MS_LOG(WARNING) << "InferBoost mode, skip assign stream.";
     return;
   }
   MS_LOG(INFO) << "Status record: start stream assign, " << kernel_graph->ToString();
