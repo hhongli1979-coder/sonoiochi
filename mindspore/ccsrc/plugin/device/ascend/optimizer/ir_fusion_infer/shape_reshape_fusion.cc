@@ -220,6 +220,9 @@ const AnfNodePtr ShapeReshapeFusion::Process(const FuncGraphPtr &func_graph, con
                                              const EquivPtr &equiv) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(equiv);
+  if (common::GetEnv("DISABLE_SHAPE_RESAHPE") == "on") {
+    return node;
+  }
 
   auto cnode = node->cast<CNodePtr>();  // reshape cnode
   MS_EXCEPTION_IF_NULL(cnode);
@@ -265,6 +268,9 @@ const AnfNodePtr ShapeReshapeDirectFusion::Process(const FuncGraphPtr &func_grap
                                                    const EquivPtr &equiv) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(equiv);
+  if (common::GetEnv("DISABLE_SHAPE_RESAHPE") == "on") {
+    return node;
+  }
 
   auto cnode = node->cast<CNodePtr>();  // reshape cnode
   MS_EXCEPTION_IF_NULL(cnode);

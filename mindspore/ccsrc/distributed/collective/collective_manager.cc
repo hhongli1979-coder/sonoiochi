@@ -957,7 +957,8 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
   std::function<bool()> init_device_comm_group_func = [&, this]() {
     MS_EXCEPTION_IF_NULL(device_ctx_);
     device_ctx_->Initialize();
-    return group->Initialize(root_info);
+    // return group->Initialize(root_info);
+    return true;
   };
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
   // Timeout limit in seconds to wait finish initializing device communication group.
