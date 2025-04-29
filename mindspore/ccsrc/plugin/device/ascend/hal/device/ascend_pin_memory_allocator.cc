@@ -41,6 +41,7 @@ void *AscendPinMemoryAllocator::allocate(size_t size) {
   }
 
   auto err = aclrtMallocHost((void **)&ptr, size);
+  MS_LOG(WARNING) << "alloc new block. aclrtMallocHost size: " << size;
   if (err != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrtMallocHost failed, size: " << size << "error: " << err;
     return nullptr;
@@ -65,7 +66,7 @@ void AscendPinMemoryAllocator::free(void *ptr) {
   Block &block = it->second;
   block.allocated = false;
   available_.insert(block);
-  // MS_LOG(WARNING) << "free block. available size: " << available_.size();
+  MS_LOG(WARNING) << "free block. available size: " << available_.size();
 }
 
 AscendPinMemoryAllocator::~AscendPinMemoryAllocator() {
