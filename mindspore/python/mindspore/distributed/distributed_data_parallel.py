@@ -285,3 +285,13 @@ class DistributedDataParallel(nn.Cell):
             return param.grad
 
         return param_hook
+
+    def dump_localinfo(self, file_path):
+        import os
+        import torch
+        bucket_ckpt = {}
+        for idx, target in enumerate(self.reducer.get_bucket_for_debug()):
+            bucket_ckpt[f"bucket.gradients.{idx}"] = target
+            print("cpp debug data:", f"bucket.gradients.{idx}", target.shape, target.sum(), flush=True)
+        torch.save(bucket_ckpt, file_path)
+        self.reducer.dump_classinfo_debug()

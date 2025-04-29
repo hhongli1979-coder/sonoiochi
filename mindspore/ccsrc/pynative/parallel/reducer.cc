@@ -32,7 +32,7 @@
 namespace mindspore {
 namespace pynative {
 namespace distributed {
-// 构造函数实现
+
 Reducer::Reducer(
     tensor::BaseTensorPtrList parameters,
     std::string process_group,
@@ -69,26 +69,25 @@ void Reducer::PrepareOpStatus() {
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
 }
 
-// Hook注册实现
 void Reducer::register_backward_hooks() {
     for (size_t variable_idx = 0; variable_idx < parameters_.size(); variable_idx++) {
         auto param = parameters_[variable_idx];
 
         auto hook = [this, variable_idx](const tensor::BaseTensorPtr& grad) {
-            MS_LOG(WARNING) << "grad received in the hook";
+            MS_LOG(ERROR) << "grad received in the hook";
             auto [bucket_idx, inner_idx] = variable_locator[variable_idx];
             auto& bucket = buckets_[bucket_idx];
             auto& param = parameters_[variable_idx];
 
 
-            MS_LOG(WARNING) << "In the autograd hook: received grad " << grad->ToString() << std::endl
+            MS_LOG(ERROR) << "In the autograd hook: received grad " << grad->ToString() << std::endl
                             << " for leaf node " << param->ToString() << std::endl
                             << " with its bucket_view shape" << bucket.bucket_views[inner_idx]->shape()
                             << " is contiguous: " << grad->is_contiguous();
-            if (common::GetEnv("GLOG_v") == "2") {
-                grad->data_sync();
-                MS_LOG(WARNING) << "grad val " << grad->ToStringRepr();
-            }
+            // if (common::GetEnv("GLOG_v") == "0") {
+                // grad->data_sync();
+                // MS_LOG(ERROR) << "grad val " << grad->ToStringRepr();
+            // }
 
             //auto res = kernel::pyboost::inplace_copy(bucket.bucket_views[inner_idx], grad);
             auto alpha = std::make_shared<Int64Imm>(1)->cast<ScalarPtr>();
@@ -96,7 +95,7 @@ void Reducer::register_backward_hooks() {
             auto res = kernel::pyboost::inplace_add_ext(bucket.bucket_views[inner_idx], grad, alpha);
             // if no sync is enabled, no need to update pending counter
             if (!expect_comm_reduce) {
-                MS_LOG(WARNING) << "Reduce comm is disabled in the hook.";
+                MS_LOG(ERROR) << "Reduce comm is disabled in the hook.";
                 return res;
             }
 
@@ -108,7 +107,7 @@ void Reducer::register_backward_hooks() {
                     auto bucket_idx = variable_locator[variable_idx].first;
                     auto& bucket = buckets_[bucket_idx];
                     bucket.ready_params.insert(param);
-                    MS_LOG(WARNING) << "marking unused_param in the hook:" << param->ToString() << " in bucket " << bucket_idx;
+                    MS_LOG(ERROR) << "marking unused_param in the hook:" << param->ToString() << " in bucket " << bucket_idx;
                     mark_bucket_ready(bucket_idx);
                 }
             }
@@ -135,24 +134,24 @@ void Reducer::mark_bucket_ready(size_t bucket_index) {
     auto& bucket = buckets_[bucket_index];
 
     // if bucket ready, trigger comm func
-    MS_LOG(WARNING) << "mark bucket idx {" << bucket_index 
+    MS_LOG(ERROR) << "mark bucket idx {" << bucket_index 
                     << "} with ready count {" << bucket.ready_params.size()
                     << "} and bucket size {" << bucket.parameters.size()
                     << "}";
     if (bucket.ready_params.size() == bucket.parameters.size()) {
-        MS_LOG(WARNING) << "Bucket is ready; issue bucket." << std::endl;
+        MS_LOG(ERROR) << "Bucket is ready; issue bucket." << std::endl;
         all_reduce_bucket(bucket);
-        MS_LOG(WARNING) << "Bucket issued!" << std::endl;
+        MS_LOG(ERROR) << "Bucket issued!" << std::endl;
 
         // if last bucket
         if (--buckets_pending == 0) {
-            MS_LOG(WARNING) << "all bucket are issued";
+            MS_LOG(ERROR) << "all bucket are issued";
             // finalize bucket
             const auto top_cell = PyNativeExecutor::grad_executor()->top_cell();
             top_cell->QueueFinalCallback([this]() {
                 runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
                                      "FinalizeBuckets", false);
-                MS_LOG(WARNING) << "Finalizing buckets";
+                MS_LOG(ERROR) << "Finalizing buckets";
                 for (auto& bucket:buckets_) {
                     auto& [target, handle] = bucket.comm_handle;
                     handle->Wait();
@@ -165,7 +164,7 @@ void Reducer::mark_bucket_ready(size_t bucket_index) {
                 }
                 this->buckets_pending = buckets_.size();
                 this->expect_comm_reduce = false;
-                MS_LOG(WARNING) << "Finalizing done";
+                MS_LOG(ERROR) << "Finalizing done";
             });
         }
     }
@@ -176,7 +175,7 @@ void Reducer::all_reduce_bucket(Bucket& bucket) {
                                      "BucketAllReducer", false);
     bucket.ready_params.clear();
     std::string op_type = "sum";
-    if (!average_in_collective_){
+    if (!average_in_collective_) {
         kernel::pyboost::inplace_mul(bucket.gradients, gradient_scaling_factor);
     }
     // inplace allreduce
@@ -208,10 +207,10 @@ void Reducer::initialize_bucket_views() {
                 auto strided_grad = kernel::pyboost::view(sliced_grad, std::make_shared<ValueTuple>(shape_vec));
 
                 bucket.bucket_views.push_back(strided_grad);
-                MS_LOG(WARNING) << "initialize param grad view:" << v->ToString()
+                MS_LOG(ERROR) << "initialize param grad view:" << v->ToString()
                     << " with start " << offset << " and size " << v->DataSize();
             } else {
-                MS_LOG(WARNING) << "initialize param grad view with storage_info";
+                MS_LOG(ERROR) << "initialize param grad view with storage_info";
                 auto ori_shape = storage_info->shape;
                 std::vector<ValuePtr> shape_tuple;
                 std::transform(ori_shape.begin(), ori_shape.end(), std::back_inserter(shape_tuple), [](int x) { return std::make_shared<Int64Imm>(x);});
@@ -237,6 +236,46 @@ tensor::BaseTensorPtrList Reducer::get_bucket_for_debug() {
     return ret;
 }
 
+void Reducer::dump_classinfo_debug() {
+    std::ostream& os = std::cout;
+    os << "********** Reducer Class Info Dump **********\n";
+
+    os << "buckets_ size: " << buckets_.size() << "\n";
+    for (size_t i = 0; i < buckets_.size(); ++i) {
+        os << "Bucket[" << i << "]:\n";
+        os << "    parameters size: " << buckets_[i].parameters.size() << "\n";
+        os << "    ready_params size: " << buckets_[i].ready_params.size() << "\n";
+        os << "    offsets size: " << buckets_[i].offsets.size() << "\n";
+        for (size_t j = 0; j < buckets_[i].offsets.size(); ++j) {
+            os << "    offsets[" << j << "]: " << buckets_[i].offsets[j] << "\n";
+        }
+        os << "    bucket_views size: " << buckets_[i].bucket_views.size() << "\n";
+        for (size_t j = 0; j < buckets_[i].bucket_views.size(); ++j) {
+            os << "    bucket_views[" << j << "]: " << buckets_[i].bucket_views[j]->shape() << "\n";
+        }
+        os << "    gradients shape: " << buckets_[i].gradients->shape() << "\n";
+        os << "    bucket_size: " << buckets_[i].bucket_size << "\n";
+        os << "    ready_for_reduce: " << std::boolalpha << buckets_[i].ready_for_reduce << "\n";
+    }
+    os << "bucket_indices size: " << bucket_indices.size() << "\n";
+    for (size_t i = 0; i < bucket_indices.size(); ++i) {
+        os << "bucket_indices[" << i << "]: ";
+        for (size_t j = 0; j < bucket_indices[i].size(); ++j) {
+            os << bucket_indices[i][j] << " ";
+        }
+        os << "\n";
+    }
+    os << "variable_locator size: " << variable_locator.size() << "\n";
+    for (size_t i = 0; i < variable_locator.size(); ++i) {
+        os << "variable_locator[" << i << "]: (" << variable_locator[i].first << ", " << variable_locator[i].second << ")\n";
+    }
+
+    os << "gradient_scaling_factor val " << gradient_scaling_factor->ToStringRepr() << "\n";
+    os << "world_size_ " << world_size_ << "\n";
+    os << "buckets_pending " << buckets_pending << "\n";
+    os << "bucket_cap_mb_ " << bucket_cap_mb_ << "\n";
+}
+
 // init buckets
 // 1. first bucket is 1M by default
 // 2. build buckets
@@ -260,6 +299,7 @@ void Reducer::initialize_buckets(tensor::BaseTensorPtrList& parameters) {
     }
 
     std::vector<size_t> bucket_indice;
+
     // traverse from backward to construct a small bucket at first by default
     for (size_t i = 0; i < parameters.size(); ++i) {
         auto& param = parameters[i];
@@ -281,13 +321,14 @@ void Reducer::initialize_buckets(tensor::BaseTensorPtrList& parameters) {
         bucket_indice.push_back(global_idx);
         current_bucket_size += param->DataSize(); // number of elements
 
-        // 根据 bucket_cap_mb_ 创建新bucket
+        // create new according to bucket_cap_mb_
         if (current_bucket_size * itemsize >= current_bucket_size_limit) {
             current_bucket.bucket_size = current_bucket_size;
+            // host to device? 怎么保证的
             current_bucket.gradients = std::make_shared<tensor::Tensor>(tensor::Tensor(bucket_dtype, current_bucket_size));
             buckets_.push_back(std::move(current_bucket));
             bucket_indices.push_back(std::move(bucket_indice)); // note
-            MS_LOG(WARNING) << "bucketing " << current_bucket.parameters.size()
+            MS_LOG(ERROR) << "bucketing " << current_bucket.parameters.size()
                             << " params with total number of elements "<< current_bucket_size
                             << " and bucket size limit " << current_bucket_size_limit
                             << " and total buckets size" << buckets_.size();
@@ -300,7 +341,7 @@ void Reducer::initialize_buckets(tensor::BaseTensorPtrList& parameters) {
     }
 
     if (!current_bucket.parameters.empty()) {
-        MS_LOG(WARNING) << "bucketing left " << current_bucket.parameters.size()
+        MS_LOG(ERROR) << "bucketing left " << current_bucket.parameters.size()
                         << " params with total bucket size "<< current_bucket_size;
         current_bucket.bucket_size = current_bucket_size;
         current_bucket.gradients = std::make_shared<tensor::Tensor>(tensor::Tensor(bucket_dtype, current_bucket_size));
@@ -316,7 +357,7 @@ void Reducer::initialize_buckets(tensor::BaseTensorPtrList& parameters) {
         for (size_t inner_idx = 0; inner_idx < bucket_indice.size(); inner_idx++) {
             int variable_idx = bucket_indice[inner_idx];
             variable_locator[variable_idx] = std::make_pair(bucket_idx, inner_idx);
-            MS_LOG(WARNING) << "initialized buckets: param " << parameters_[variable_idx]->ToString()
+            MS_LOG(ERROR) << "initialized buckets: param " << parameters_[variable_idx]->ToString()
                                                              << " ,variable_idx " << variable_idx
                                                              << " ,bucket_idx "   << bucket_idx
                                                              << " ,inner_idx "    << inner_idx
@@ -335,7 +376,7 @@ void Reducer::zero_grad() {
 void Reducer::prepare_for_backward(const tensor::BaseTensorPtrList &outputs) {
     expect_comm_reduce = true;
     if (find_unused_parameters_) {
-        MS_LOG(WARNING) << "searching unused parameters!";
+        MS_LOG(ERROR) << "searching unused parameters!";
         unused_params.clear();
         has_marked_unused_params_ = false;
         (void)find_unused_parameters(outputs);
@@ -350,39 +391,39 @@ void Reducer::prepare_for_forward() {
 //   and those params' hook will also be triggered.
 tensor::BaseTensorPtrList Reducer::find_unused_parameters(const tensor::BaseTensorPtrList &outputs) {
     unused_params = autograd::FuncGrad::SearchUnusedParameters(outputs, parameters_);
-    MS_LOG(WARNING) << "unused param count:" << unused_params.size() << std::endl;
+    MS_LOG(ERROR) << "unused param count:" << unused_params.size() << std::endl;
     return unused_params;
 }
 
 void Reducer::rebuild_buckets() {
-    // 保存旧bucket信息
+    // save old bucket info
     if (!should_rebuild_buckets() || rebuilt_params_.empty()) {
-        MS_LOG(WARNING) << "Reducer buckets should not be rebuilt in this iteration with should_rebuild_buckets " << should_rebuild_buckets();
+        MS_LOG(ERROR) << "Reducer buckets should not be rebuilt in this iteration with should_rebuild_buckets " << should_rebuild_buckets();
         return;
     }
     auto old_buckets = std::move(buckets_);
     auto old_bucket_indices = std::move(bucket_indices);
-    MS_LOG(WARNING) << "Reducer buckets have been rebuilt in this iteration.";
+    MS_LOG(ERROR) << "Reducer buckets have been rebuilt in this iteration.";
 
-    // 重新初始化buckets
-    MS_LOG(WARNING) << "rebuilding: rebuilt_params size " << rebuilt_params_.size() << " parameter size " << parameters_.size();
+    // reinit buckets
+    MS_LOG(ERROR) << "rebuilding: rebuilt_params size " << rebuilt_params_.size() << " parameter size " << parameters_.size();
     for (auto x:rebuilt_params_) {
-        MS_LOG(WARNING) << x->ToString() << " ";
+        MS_LOG(ERROR) << x->ToString() << " ";
     }
 
     initialize_buckets(rebuilt_params_);
     initialize_bucket_views();
-    // 将旧bucket中的梯度buffer迁移到新bucket
-    
+
+    // copy old buffers to rebuilt buffers
     for (size_t old_bucket_idx = 0; old_bucket_idx < old_buckets.size(); old_bucket_idx++) {
         auto& old_bucket = old_buckets[old_bucket_idx];
         auto& old_indice = old_bucket_indices[old_bucket_idx];
-        MS_LOG(WARNING) << "rebuilding: old_bucket_idx" << old_bucket_idx;
+        MS_LOG(ERROR) << "rebuilding: old_bucket_idx" << old_bucket_idx;
         for (size_t old_inner_idx = 0; old_inner_idx < old_bucket.parameters.size(); old_inner_idx++) {
             size_t variable_idx = old_indice[old_inner_idx];
-            MS_LOG(WARNING) << "rebuilding: variable idx: " << variable_idx;
+            MS_LOG(ERROR) << "rebuilding: variable idx: " << variable_idx;
             auto [new_bucket_idx, new_inner_idx] = variable_locator[variable_idx];
-            MS_LOG(WARNING) << "rebuilding: inplace copy old gradient data" << buckets_[new_bucket_idx].bucket_views[new_inner_idx]->shape()
+            MS_LOG(ERROR) << "rebuilding: inplace copy old gradient data" << buckets_[new_bucket_idx].bucket_views[new_inner_idx]->shape()
                            << " " << old_bucket.bucket_views[old_inner_idx]->shape();
             auto res = kernel::pyboost::inplace_copy(buckets_[new_bucket_idx].bucket_views[new_inner_idx], old_bucket.bucket_views[old_inner_idx]);
         }

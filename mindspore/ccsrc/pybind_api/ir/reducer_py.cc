@@ -32,6 +32,7 @@ void RegReducer(const py::module *m) {
         .def("prepare_for_backward", &Reducer::prepare_for_backward)
         .def("prepare_for_forward", &Reducer::prepare_for_forward)
         .def("get_bucket_for_debug", &Reducer::get_bucket_for_debug)
+        .def("dump_classinfo_debug", &Reducer::dump_classinfo_debug)
         .def("rebuild_buckets", &Reducer::rebuild_buckets)
         .def("find_unused_parameters", &Reducer::find_unused_parameters)
         .def("zero_grad", &Reducer::zero_grad);
