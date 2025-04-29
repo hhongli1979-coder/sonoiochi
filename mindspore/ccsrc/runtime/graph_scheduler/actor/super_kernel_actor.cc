@@ -770,14 +770,12 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor,
   static bool is_disable_new_ref_count = common::IsDisableRuntimeConfig(common::kRuntimeNewRefCount);
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FetchParameterInput");
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
-    auto device_context = (is_disable_new_ref_count ? kernel_actor->device_contexts()[0] : device_contexts_[0]);
-    auto kernel_tensor = FetchParameter(parameter_index.second, context, device_context, kernel_actor->GetAID());
+    auto kernel_tensor = FetchParameter(parameter_index.second, context, kernel_actor->GetAID());
     const auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
                   << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
                   << ", ref cnt: " << device_tensor->ref_count() << " new ref count:" << device_tensor->new_ref_count()
-                  << " is_disable_new_ref_count:" << is_disable_new_ref_count
                   << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
                   << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
     kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
@@ -812,7 +810,7 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<KernelTensor> *const 
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FreeInputParamWithoutUser");
   if (enable_input_optimize_) {
     for (const auto &iter : input_params_no_user_) {
-      auto kernel_tensor = FetchParameter(iter.second, context, device_contexts_[0], GetAID());
+      auto kernel_tensor = FetchParameter(iter.second, context, GetAID());
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto device_tensor = kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(device_tensor);
