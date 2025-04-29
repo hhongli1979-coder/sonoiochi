@@ -224,6 +224,16 @@ AnfNodePtrList FindGraphCircle(const FuncGraphPtr &fg) {
   return AnfNodePtrList{};
 }
 
+void SetCNodeAttr(const FuncGraphPtr &fg, const std::string &attr_name) {
+  const auto &all_nodes = TopoSort(fg->output());
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    node->cast<CNodePtr>()->AddAttr(attr_name, MakeValue(true));
+  }
+}
+
 // Search all CNode in root's graph only.
 std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const CNodePtr &root) {
   constexpr size_t kVecReserve = 64;

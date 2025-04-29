@@ -71,6 +71,8 @@ MS_CORE_API AnfNodePtrList TopoSort(const AnfNodePtr &root, const DeprecatedSucc
 
 MS_CORE_API AnfNodePtrList FindGraphCircle(const FuncGraphPtr &fg);
 
+MS_CORE_API void SetCNodeAttr(const FuncGraphPtr &fg, const std::string &attr_name);
+
 MS_CORE_API std::vector<CNodePtr> BroadFirstSearchGraphCNodes(const CNodePtr &root);
 std::vector<FuncGraphPtr> BroadFirstSearchGraphUsed(const FuncGraphPtr &root,
                                                     const GraphFilterFunc &filter = GraphFilterFunc());
