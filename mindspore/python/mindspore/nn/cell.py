@@ -190,6 +190,7 @@ class Cell(Cell_):
         self._param_prefix = ''
         self._auto_prefix = auto_prefix
         self._scope = None
+        self._init_top_scope = False
         self._phase = 'train'
         self._parameter_layout_dict = {}
         self._parallel_parameter_name_list = ()
@@ -314,11 +315,6 @@ class Cell(Cell_):
     def bprop_debug(self):
         """
         Get whether cell custom bprop debug is enabled.
-
-        Tutorial Examples:
-            - `Custom Neural Network Layers - Custom Cell Reverse
-              <https://mindspore.cn/docs/en/master/model_train/custom_program/network_custom.html
-              #custom-cell-reverse>`_
         """
         return self._bprop_debug
 
@@ -2090,6 +2086,7 @@ class Cell(Cell_):
 
     def generate_scope(self):
         """Generate the scope for each cell object in the network."""
+        self._init_top_scope = True
         for name, cell in self._children_scope_recursive():
             cell._set_scope(name)
 
