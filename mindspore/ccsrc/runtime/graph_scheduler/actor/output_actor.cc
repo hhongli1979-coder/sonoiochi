@@ -140,7 +140,9 @@ void OutputActor::FreeOutputNodeMem() {
   for (size_t i = 0; i < output_nodes_.size(); ++i) {
     auto &output_node = output_nodes_[i].first;
     auto &output_kernel_tensor = output_kernel_tensors_[i];
-    MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+    if (output_kernel_tensor == nullptr) {
+      continue;
+    }
     auto &output_device_tensor = output_kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(output_device_tensor);
     // The output_device_tensor may be repeated.
