@@ -46,9 +46,10 @@ class Conv1DExtAscend : public AclnnKernelMod {
   std::vector<int64_t> dilation_;
   int64_t groups_{0};
   bool transposed_{false};
+  bool _is_batchify{true};
   std::vector<int64_t> output_padding_ = {0};
   std::shared_ptr<KernelTensor> input_kernel_tensor_;
-  bool _is_batchify{true};
+  std::shared_ptr<KernelTensor> output_kernel_tensor_;
 };
 }  // namespace conv1d_ext
 }  // namespace kernel
