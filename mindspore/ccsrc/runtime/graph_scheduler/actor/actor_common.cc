@@ -1081,8 +1081,8 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
 }
 
 KernelTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
-                                           const DeviceContext *device_context, OpContext<KernelTensor> *const context,
-                                           const AID &from_aid, bool is_first_user, size_t stream_id) {
+                                           OpContext<KernelTensor> *const context, const AID &from_aid,
+                                           bool is_first_user, size_t stream_id) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
@@ -1099,12 +1099,14 @@ KernelTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size
     MS_EXCEPTION_IF_NULL(shape);
     auto old_addr_info_ret = graph_parameter_store->GetReleasePositionInfo({outer_index, inner_index});
     if (!old_addr_info_ret.first) {
-      MS_LOG(EXCEPTION) << "Can not find info, outer index: " << outer_index << ", inner index: " << inner_index
-                        << ", type: " << device_context->GetDeviceType();
+      MS_LOG(EXCEPTION) << "Can not find info, outer index: " << outer_index << ", inner index: " << inner_index;
     }
     auto old_addr_info = old_addr_info_ret.second;
     TypePtr type = old_addr_info.first;
     MS_EXCEPTION_IF_NULL(type);
+    auto device_name = graph_parameter_store->GetParameterDeviceName(outer_index, inner_index);
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device_name, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress();
     auto new_kernel_tensor =
       std::make_shared<kernel::KernelTensor>(new_device_tensor, shape, type, nullptr, ShapeVector{});
@@ -1158,8 +1160,8 @@ void SetNodeIndexForTensorAddress(const DeviceTensorPtr &device_tensor, const De
 }
 
 KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
-                                 const DeviceContext *device_context, OpContext<KernelTensor> *const context,
-                                 const AID &from_aid, bool is_first_user, size_t stream_id) {
+                                 OpContext<KernelTensor> *const context, const AID &from_aid, bool is_first_user,
+                                 size_t stream_id) {
   // Check parameter prepared for concurrent
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
@@ -1221,8 +1223,8 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
 
       // Set tensor address to kernel tensor.
       MS_LOG(DEBUG) << "Set tensor address to kernel tensor, tensor address: " << tensor_address->PrintInfo()
-                    << ", old device address: " << device_tensor->PrintInfo() << ", outer index: " << outer_index
-                    << ", inner index: " << inner_index
+                    << ", old device address: " << ((device_tensor == nullptr) ? nullptr : device_tensor->PrintInfo())
+                    << ", outer index: " << outer_index << ", inner index: " << inner_index
                     << ", device type: " << device::GetDeviceNameByType(device_context->GetDeviceType())
                     << ", kernel tensor: " << kernel_tensor.get();
       SetNodeIndexForTensorAddress(device_tensor, tensor_address, outer_index, inner_index);
@@ -1232,8 +1234,7 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
     }
 
     // Prepare data for kernel tensor not from tensor.
-    kernel_tensor =
-      PrepareForNonTensorAddress(parameter_index, tensor, device_context, context, from_aid, is_first_user, stream_id);
+    kernel_tensor = PrepareForNonTensorAddress(parameter_index, tensor, context, from_aid, is_first_user, stream_id);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info =
@@ -1248,16 +1249,15 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
 }
 
 KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
-                               OpContext<KernelTensor> *const context, const DeviceContext *device_context,
-                               const AID &from_aid, bool is_first_user, size_t stream_id) {
+                               OpContext<KernelTensor> *const context, const AID &from_aid, bool is_first_user,
+                               size_t stream_id) {
   auto front_node = parameter_index.first.first;
   MS_EXCEPTION_IF_NULL(front_node);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
   MS_LOG(DEBUG) << "Fetch parameter for actor: " << from_aid.Name() << ", front node: " << front_node->DebugString()
-                << ", with index: " << parameter_index.first.second << ", addr index: " << parameter_index.second
-                << ", device type: " << device_context->GetDeviceType();
+                << ", with index: " << parameter_index.first.second << ", addr index: " << parameter_index.second;
 
   // The parameter is not concurrently used, do not use lock.
   if (!graph_parameter_store->IsConcurrentlyUse(outer_index, inner_index)) {
@@ -1276,8 +1276,7 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
       return kernel_tensor;
     }
 
-    auto prepared_kernel_tensor =
-      PrepareParameter(parameter_index, device_context, context, from_aid, is_first_user, stream_id);
+    auto prepared_kernel_tensor = PrepareParameter(parameter_index, context, from_aid, is_first_user, stream_id);
     MS_EXCEPTION_IF_NULL(prepared_kernel_tensor);
     auto is_weight = graph_parameter_store->IsWeight(outer_index);
     if (!is_weight && prepared_kernel_tensor->device_address() != nullptr &&
@@ -1306,8 +1305,7 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
 
   read_lock.unlock();
   std::unique_lock<std::shared_mutex> write_lock(mtx);
-  auto prepared_kernel_tensor =
-    PrepareParameter(parameter_index, device_context, context, from_aid, is_first_user, stream_id);
+  auto prepared_kernel_tensor = PrepareParameter(parameter_index, context, from_aid, is_first_user, stream_id);
   MS_EXCEPTION_IF_NULL(prepared_kernel_tensor);
   auto is_weight = graph_parameter_store->IsWeight(outer_index);
   if (!is_weight && prepared_kernel_tensor->device_address() != nullptr &&

@@ -54,6 +54,7 @@ class BACKEND_EXPORT GraphParameterStore {
     is_dynamic_.resize(front_parameter_size);
     is_weights_.resize(front_parameter_size, false);
     parameter_used_times_.resize(front_parameter_size);
+    parameter_device_names_.resize(front_parameter_size);
   }
 
   void ResizePosition(size_t outer_index, size_t tuple_unfold_length) {
@@ -64,6 +65,7 @@ class BACKEND_EXPORT GraphParameterStore {
     async_copy_funcs_[outer_index].resize(tuple_unfold_length, nullptr);
     is_dynamic_[outer_index].resize(tuple_unfold_length, false);
     parameter_used_times_[outer_index].resize(tuple_unfold_length, 0);
+    parameter_device_names_[outer_index].resize(tuple_unfold_length);
     buffer_size_ += tuple_unfold_length;
   }
 
@@ -186,6 +188,8 @@ class BACKEND_EXPORT GraphParameterStore {
   const std::function<void(size_t)> &GetAsyncMemcpyFun(size_t outer_index, size_t inner_index) const;
   void SetAsyncMemcpyFun(size_t outer_index, size_t inner_index, std::function<void(size_t)> &&func);
 
+  std::string GetParameterDeviceName(size_t outer_index, size_t inner_index) const;
+
   // Fetch Tensor with index from input_args_.
   Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node) const;
 
@@ -236,6 +240,7 @@ class BACKEND_EXPORT GraphParameterStore {
   // Besides, record the user cnt and data prepared flag for each kernel tensor.
   std::vector<std::vector<std::pair<KernelTensorPtr, UserCntWithPrepared>>> parameter_kernel_tensors_;
   std::vector<bool> is_weights_;
+  std::vector<std::vector<std::string>> parameter_device_names_;
   // Record the parameter may be concurrently used, if equal to 1, fetch parameter can not use lock.
   std::vector<std::vector<size_t>> parameter_used_times_;
   std::vector<std::vector<std::function<void(size_t)>>> async_copy_funcs_;

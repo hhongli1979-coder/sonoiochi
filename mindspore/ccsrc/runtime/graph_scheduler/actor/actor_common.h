@@ -556,8 +556,8 @@ mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::ve
 bool IsInferPhase(const std::string &phase);
 TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
 KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
-                               OpContext<KernelTensor> *const context, const DeviceContext *device_context,
-                               const AID &from_aid, bool is_first_user = true, size_t stream_id = SIZE_MAX);
+                               OpContext<KernelTensor> *const context, const AID &from_aid, bool is_first_user = true,
+                               size_t stream_id = SIZE_MAX);
 bool IsEmptySequenceTensor(tensor::Tensor *tensor);
 
 inline bool NeedRunMemTracker() {

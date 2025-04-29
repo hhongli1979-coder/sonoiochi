@@ -769,12 +769,10 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
   if (!enable_input_optimize_) {
     return;
   }
-  static bool is_disable_new_ref_count = common::IsDisableRuntimeConfig(common::kRuntimeNewRefCount);
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FetchParameterInput");
   const auto &iter = first_used_kernel_actor_to_graph_parameters_map_.find(kernel_actor);
   bool is_first_use_param_kernel_actor = iter != first_used_kernel_actor_to_graph_parameters_map_.end();
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
-    auto device_context = (is_disable_new_ref_count ? kernel_actor->device_contexts()[0] : device_contexts_[0]);
     size_t kernel_input_index = parameter_index.first;
     bool is_first_user =
       is_first_use_param_kernel_actor && (std::find_if(iter->second.begin(), iter->second.end(),
@@ -782,13 +780,12 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
                                                          return item.first == kernel_input_index;
                                                        }) != iter->second.end());
     auto kernel_tensor =
-      FetchParameter(parameter_index.second, context, device_context, kernel_actor->GetAID(), is_first_user, stream_id);
+      FetchParameter(parameter_index.second, context, kernel_actor->GetAID(), is_first_user, stream_id);
     const auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
                   << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
                   << ", ref cnt: " << device_tensor->ref_count() << " new ref count:" << device_tensor->new_ref_count()
-                  << " is_disable_new_ref_count:" << is_disable_new_ref_count
                   << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
                   << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
     kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
@@ -823,7 +820,7 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<KernelTensor> *const 
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FreeInputParamWithoutUser");
   if (enable_input_optimize_) {
     for (const auto &iter : input_params_no_user_) {
-      auto kernel_tensor = FetchParameter(iter.second, context, device_contexts_[0], GetAID());
+      auto kernel_tensor = FetchParameter(iter.second, context, GetAID());
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto device_tensor = kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(device_tensor);
@@ -891,8 +888,10 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
       continue;
     }
     const auto &kernel = kernel_actor->kernel();
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      AddTask, kernel_actor->GetAID().Name(), kernel->fullname_with_scope(), kernel->func_graph()->ToString(), false);
+    if (NeedRunMemTracker()) {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+        AddTask, kernel_actor->GetAID().Name(), kernel->fullname_with_scope(), kernel->func_graph()->ToString(), false);
+    }
     // 1. Prepare input data for kernel
     // 1.1. Prepare top cell parameter input.
     FetchParameterInput(kernel_actor, context);

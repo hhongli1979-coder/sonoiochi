@@ -1862,7 +1862,6 @@ DeviceTensorPosition GetDeviceTensorPosition(const KernelWithIndex &front_node_w
                                              const KernelGraphPtr &graph) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
-  auto device_tensor = AnfAlgo::GetMutableOutputAddr(origin_node_with_index.first, 0, false);
   return std::make_pair(graph_parameter_store->GetFrontNodeToIndex(front_node_with_index.first.get()),
                         front_node_with_index.second);
 }

@@ -1577,14 +1577,13 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
 }
 
 void DataPrepareActor::PrepareWeightForInputOptimize(const KernelWithIndex &node_with_index,
-                                                     OpContext<KernelTensor> *const context,
-                                                     const DeviceContext *device_context) {
+                                                     OpContext<KernelTensor> *const context) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
   const auto &front_node = node_with_index.first;
   MS_EXCEPTION_IF_NULL(front_node);
   auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_node.get());
-  (void)FetchParameter(std::make_pair(node_with_index, outer_idx), context, device_context, GetAID());
+  (void)FetchParameter(std::make_pair(node_with_index, outer_idx), context, GetAID());
   // Record the update tensors for reprepare.
   // This will be removed after input optimization performance improved.
   if (is_enable_infer_boost_) {
