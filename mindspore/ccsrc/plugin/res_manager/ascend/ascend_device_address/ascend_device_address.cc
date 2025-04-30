@@ -1079,21 +1079,10 @@ bool AscendDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
   return true;
 }
 
-bool AscendDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) const {
-  MS_EXCEPTION_IF_NULL(host_ptr);
-  if (GetDevicePtr() == host_ptr) {
-    MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
-    return true;
-  }
+bool AscendDeviceAddress::AsyncHostToDevice(size_t size, const tensor::TensorDataPtr &tensor_data) const {
+  MS_EXCEPTION_IF_NULL(tensor_data);
   BindDevice();
-  auto stream_id = AscendStreamMng::GetInstance().current_stream();
-  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
-  if (stream == nullptr) {
-    stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
-    stream_id = kDefaultStreamIndex;
-  }
-  MS_ERROR_IF_NULL(stream);
-  SyncHostMemoryToDeviceWithCopySrc(GetDevicePtr(), host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE);
+  SyncHostMemoryToDeviceWithTensorData(GetDevicePtr(), tensor_data->data(), size, ACL_MEMCPY_HOST_TO_DEVICE, tensor_data);
   return true;
 }
 

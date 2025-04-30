@@ -62,14 +62,13 @@ void MoveToH2D(const tensor::TensorPtr &src_tensor, const DeviceAddressPtr &src_
     src_size = src_device_ptr->GetSize();
   }
   size_t size = std::min(src_size, dst_device_ptr->GetSize());
-  auto src_data = src_device_ptr == nullptr ? src_tensor->data_c() : src_device_ptr->GetPtr();
   auto ret = true;
   std::string status;
   if (blocking) {
-    ret = dst_device_ptr->SyncHostToDevice(shape, size, type_id, src_data);
+    ret = dst_device_ptr->SyncHostToDevice(shape, size, type_id, "DefaultFormat", src_tensor->data_ptr());
     status = "SyncHostToDevice";
   } else {
-    ret = dst_device_ptr->AsyncHostToDevice(size, src_data);
+    ret = dst_device_ptr->AsyncHostToDevice(size, src_tensor->data_ptr());
     status = "AsyncHostToDevice";
   }
   if (!ret) {
