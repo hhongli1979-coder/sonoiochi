@@ -1880,7 +1880,6 @@ bool IsRootGraphParameter(const AnfNodePtr &input_node, const KernelGraphPtr &gr
 }
 
 void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
-  std::map<KernelWithIndex, size_t> front_node_position_temp_map;
   ParameterStore &parameterStore = ParameterStore::GetInstance();
   auto cur_graph_parameter_store = parameterStore.GetGraphParameterStore();
 
@@ -1927,8 +1926,17 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
         cur_graph_parameter_store->SetIsPositionDynamic(real_outer_idx, real_inner_idx, true);
       }
 
-      if (front_node_position_temp_map.count(front_node_with_index) > 0) {
-        continue;
+      auto store_kernel_tensor = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx);
+      // Same device type as device address in store, do not store.
+      // if device type is different, there is heterogeneous, store non cpu device address.
+      if (store_kernel_tensor != nullptr && store_kernel_tensor->device_address() != nullptr &&
+          cur_kernel_tensor->device_address() != nullptr) {
+        auto store_device_tensor = store_kernel_tensor->device_address();
+        auto cur_device_tensor = cur_kernel_tensor->device_address();
+        if (store_device_tensor->GetDeviceType() == cur_device_tensor->GetDeviceType() ||
+            store_device_tensor->GetDeviceType() != kCPU) {
+          continue;
+        }
       }
 
       // The device tensor is not hold by runtime.
@@ -1945,7 +1953,6 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
                     << " for front node:" << front_node_with_index.first->DebugString()
                     << " index:" << front_node_with_index.second << " position:" << real_outer_idx
                     << " device tensor:" << cur_kernel_tensor->PrintInfo();
-      (void)front_node_position_temp_map.emplace(front_node_with_index, real_outer_idx);
     }
   }
   control_node_scheduler_.BuildGraphParameterStoreForControlNode(graph_compiler_info, memory_manager_aid_);

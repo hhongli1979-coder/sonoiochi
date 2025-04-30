@@ -235,9 +235,7 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const Ker
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   const auto &device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
-  // Intercept, parameter-weight is not placed into device tensor store
   if (EnableInputOptimize()) {
-    // std::shared_ptr<AnfNode> &cur_ptr(anf_node);
     auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({anf_node, 0}).first;
     MS_EXCEPTION_IF_NULL(real_node);
     if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
@@ -248,7 +246,20 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const Ker
       if (tensor_in_store != nullptr && tensor_in_store->device_address() != nullptr) {
         return;
       }
-      graph_parameter_store->Push(outer_idx, 0, kernel_tensor, SIZE_MAX);
+      auto kernel_tensor = graph_parameter_store->Fetch(outer_idx, 0);
+
+      // Push kernel tensor of weight into parameter store.
+      // Push the kernel tensor if store of the position has no one.
+      // If there are heterogeneous kernel tensors, push non cpu device address into store.
+      if (kernel_tensor == nullptr || kernel_tensor->device_address() == nullptr) {
+        graph_parameter_store->Push(outer_idx, 0, kernel_tensor, SIZE_MAX);
+      } else if (kernel_tensor->device_address()->GetDeviceType() != device_tensor->GetDeviceType() &&
+                 kernel_tensor->device_address()->GetDeviceType() != kCPU) {
+        graph_parameter_store->Push(outer_idx, 0, kernel_tensor, SIZE_MAX);
+      } else {
+        return;
+      }
+
       MS_LOG(DEBUG) << "Add graph parameter store:" << kernel_tensor << " for node:" << anf_node.get()->DebugString()
                     << " node addr:" << anf_node.get() << " device type:" << kernel_tensor->GetDeviceType()
                     << ", outer idx:" << outer_idx;

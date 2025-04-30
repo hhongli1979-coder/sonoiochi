@@ -198,7 +198,8 @@ void ControlNodeScheduler::BuildGraphParameterStoreForControlNode(const GraphCom
     size_t real_inner_idx = parameter_with_index.second;
     // Do not push device tensor into graph parameter store if already have.
     const auto old_kernel_tensor = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx);
-    if (old_kernel_tensor != nullptr && old_kernel_tensor->device_address() != nullptr) {
+    if (old_kernel_tensor != nullptr && old_kernel_tensor->device_address() != nullptr &&
+        old_kernel_tensor->device_address()->GetDeivceType() != kCPU) {
       continue;
     }
     auto input_param = node_with_index.first->cast<ParameterPtr>();
