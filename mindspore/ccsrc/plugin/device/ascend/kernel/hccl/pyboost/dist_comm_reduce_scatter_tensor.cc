@@ -21,6 +21,7 @@
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
+#include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/lowlatency_collective_comm_lib.h"
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
@@ -30,11 +31,13 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 namespace {
+using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;
 using MultiAscendCollectiveCommLib = mindspore::device::ascend::MultiAscendCollectiveCommLib;
 using CollectiveCommLibLoader = mindspore::device::CollectiveCommLibLoader;
 using LowlatencyCollectiveCommLib = mindspore::device::ascend::LowlatencyCollectiveCommLib;
 
-void *InitPlugin() {
+void *InitPlugin(const string &group_name) {
+  AscendCollectiveCommLib::GetInstance().DestroyCommunicationGroup(group_name);
   auto loader = std::make_shared<CollectiveCommLibLoader>("liblowlatency_collective.so");
   MS_EXCEPTION_IF_NULL(loader);
   if (!loader->Initialize()) {
@@ -49,7 +52,7 @@ std::function<void(const HcclComm &, void *)> LcclReduceScatter(void *input_data
                    size_t hccl_count, HcclDataType hccl_data_type, const HcclReduceOp op_type_enum, 
                    const string &group_name) {
   MS_LOG(WARNING) << "LcclReduceScatter start for group: " << group_name;
-  static auto lowlatency_comm_lib_handle_ = InitPlugin();
+  static auto lowlatency_comm_lib_handle_ = InitPlugin(group_name);
   static auto get_lccl_func = DlsymFuncObj(LcclCommunicator, lowlatency_comm_lib_handle_);
   auto reduce_scatter_func = DlsymFuncObj(ReduceScatter, lowlatency_comm_lib_handle_);
   const auto &lccl_ptr = get_lccl_func(group_name);
