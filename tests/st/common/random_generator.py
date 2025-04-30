@@ -61,3 +61,6 @@ def generate_numpy_ndarray_by_randint(shape, dtype, low, high=None, name='', see
 
 def generate_numpy_ndarray_by_uniform(shape, dtype, low=0.0, high=1.0, name='', seed=None):
     return _generate_numpy_random_input(shape, dtype, name, "uniform", low=low, high=high, seed=seed)
+
+def test():
+    print('this is a test case')

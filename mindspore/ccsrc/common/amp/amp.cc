@@ -147,6 +147,7 @@ void PopAmpStrategy() {
 AmpStrategyPtr GetCurrentAmpStrategy() {
   if (g_AmpStrategyStack.empty()) {
     MS_LOG(INFO) << "amp strategy stack is empty";
+    MS_LOG(DEBUG) << "this is a test log";
     return nullptr;
   }
   return g_AmpStrategyStack.top();
