@@ -92,21 +92,6 @@ def test_bind_core_manual():
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
-def test_bind_core_repeatly_call():
-    """
-    Feature: Runtime set_cpu_affinity api.
-    Description: Test runtime.set_cpu_affinity api repeatedly called..
-    Expectation: RuntimeError reported.
-    """
-    affinity_cpu_list = ["0-10"]
-    ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
-    with pytest.raises(RuntimeError) as err_info:
-        ms.runtime.set_cpu_affinity(False)
-    assert "The 'mindspore.runtime.set_cpu_affinity' cannot be set repeatedly." in str(err_info)
-
-
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1',
-          card_mark='onecard', essential_mark='essential')
 def test_bind_core_manual_no_available_cpus():
     """
     Feature: Runtime set_cpu_affinity api.
@@ -117,3 +102,18 @@ def test_bind_core_manual_no_available_cpus():
     with pytest.raises(RuntimeError) as err_info:
         ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
     assert f"set in affinity_cpu_list:{affinity_cpu_list} is not available." in str(err_info)
+
+
+@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1',
+          card_mark='onecard', essential_mark='essential')
+def test_bind_core_repeatly_call():
+    """
+Feature: Runtime set_cpu_affinity api.
+    Description: Test runtime.set_cpu_affinity api repeatedly called..
+    Expectation: RuntimeError reported.
+    """
+    affinity_cpu_list = ["0-10"]
+    ms.runtime.set_cpu_affinity(True, affinity_cpu_list)
+    with pytest.raises(RuntimeError) as err_info:
+        ms.runtime.set_cpu_affinity(False)
+    assert "The 'mindspore.runtime.set_cpu_affinity' cannot be set repeatedly." in str(err_info)
