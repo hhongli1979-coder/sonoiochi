@@ -400,6 +400,8 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, output_address, output_address->GetPtr());
   }
 
+  MS_LOG(DEBUG) << "test";
+
   PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryFree, from_aid.Name(), false);
 }
 
