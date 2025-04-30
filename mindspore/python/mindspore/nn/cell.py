@@ -1018,9 +1018,9 @@ class Cell(Cell_):
         Cast inputs to specified type.
 
         .. warning::
-            This API is deprecated from version 2.7 and will be removed in a future version.
+            This interface will be deprecated in future versions.
         """
-        logger.warning(f"'cast_inputs' is deprecated from version 2.7 and will be removed in a future version.")
+        logger.warning(f"'cast_inputs' will be deprecated in future versions.")
 
     def run_construct(self, cast_inputs, kwargs):
         """
@@ -1848,10 +1848,9 @@ class Cell(Cell_):
         Remove the redundant parameters.
 
         .. warning::
-            This API is deprecated from version 2.7 and will be removed in a future version.
+            This interface will be deprecated in future versions.
         """
-        logger.warning(f"'remove_redundant_parameters' is deprecated from version 2.7 and will be removed"
-                       f" in a future version.")
+        logger.warning(f"'remove_redundant_parameters' will be deprecated in future versions.")
 
     def _get_cell_parallel_mode(self):
         """Determine whether the current cell is in parallel mode."""
