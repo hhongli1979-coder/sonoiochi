@@ -191,6 +191,22 @@ BaseTensor::BaseTensor(float16 input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat16), {}),
       id_(MakeId()),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
+
+BaseTensor::BaseTensor(float8_e4m3fn input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat8E4M3FN), {}),
+      id_(MakeId()),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
+
+BaseTensor::BaseTensor(float8_e5m2 input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat8E5M2), {}),
+      id_(MakeId()),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
+
+BaseTensor::BaseTensor(hifloat8 input, const TypePtr &data_type)
+    : MetaTensor(TypeIdOf(data_type, kNumberTypeHiFloat8), {}),
+      id_(MakeId()),
+      data_(MakeTensorData(data_type_, ShapeVector{}, input)) {}
+
 #ifndef KERNEL_EXECUTOR_ANDROID
 BaseTensor::BaseTensor(bfloat16 input, const TypePtr &data_type)
     : MetaTensor(TypeIdOf(data_type, kNumberTypeBFloat16), {}),
