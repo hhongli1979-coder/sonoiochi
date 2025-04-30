@@ -1576,6 +1576,8 @@ void GEBackend::ConstructInputsRefMode(const KernelGraphPtr &func_graph, const V
               std::dynamic_pointer_cast<mindspore::device::DeviceAddress>(flatten_tensors[j]->device_address());
             // other not same: device copy
             if (!Copy(device_tensor.get(), host_tensor_address.get())) {
+              MS_LOG(INFO) << "device_tensor: " << device_tensor->PrintInfo()
+                           << ", host_tensor_address: " << host_tensor_address->PrintInfo();
               MS_LOG(EXCEPTION) << "Sync data error.";
             }
             is_need_sync = false;
