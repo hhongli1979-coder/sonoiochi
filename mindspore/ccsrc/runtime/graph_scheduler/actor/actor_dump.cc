@@ -676,7 +676,9 @@ void DumpCopyActor(const CopyActor *actor, std::ofstream &ofs) {
   ofs << "\tactor_name:" << actor->GetAID().Name() << "\tactor_id:" << actor->actor_id() << "\n";
 
   auto &kernel_tensor = actor->output();
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  if (kernel_tensor == nullptr) {
+    return;
+  }
   const auto &device_tensor = kernel_tensor->device_address().get();
   if (device_tensor != nullptr) {
     ofs << "\t\toutput_index:" << 0 << "\tptr:" << device_tensor->GetPtr() << "\tsize:" << device_tensor->GetSize()
