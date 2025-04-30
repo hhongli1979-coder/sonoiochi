@@ -935,11 +935,6 @@ TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const K
 
   std::vector<tensor::TensorPtr> flatten_tensors;
   AnfAlgo::FlattenInputArg(args[arg_index], front_node.first, &flatten_tensors);
-  if (EnableInputOptimize()) {
-    // Push flatten tensors into store buffers.
-    auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-    graph_parameter_store->FillBuffer(arg_index, flatten_tensors);
-  }
   auto input_tensor_index = FetchInputTensorIndex(front_node);
   if (input_tensor_index >= flatten_tensors.size()) {
     MS_LOG(INFO) << "Input tensor index out of args range, index is " << input_tensor_index << " and tensors size is "
@@ -952,6 +947,35 @@ TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const K
   // After the view feature is supported in the graph mode, the following code will be deleted.
   DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
 
+  return tensor;
+}
+
+TensorPtr FetchInputTensorByArgForStore(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node) {
+  if (arg_index >= args.size()) {
+    MS_LOG(INFO) << "Arg index out of args range, index is " << arg_index << " and args size is " << args.size();
+    return nullptr;
+  }
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  std::vector<tensor::TensorPtr> flatten_tensors;
+  tensor::TensorPtr tensor = nullptr;
+  if (graph_parameter_store->GetPositionTensor(arg_index)) {
+    tensor = utils::cast<tensor::TensorPtr>(args[arg_index]);
+    flatten_tensors.emplace_back(tensor);
+  } else {
+    AnfAlgo::FlattenInputArg(args[arg_index], front_node.first, &flatten_tensors);
+    auto input_tensor_index = FetchInputTensorIndex(front_node);
+    if (input_tensor_index >= flatten_tensors.size()) {
+      MS_LOG(INFO) << "Input tensor index out of args range, index is " << input_tensor_index << " and tensors size is "
+                   << flatten_tensors.size();
+      return nullptr;
+    }
+
+    tensor = flatten_tensors[input_tensor_index];
+  }
+  graph_parameter_store->FillBuffer(arg_index, flatten_tensors);
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
   return tensor;
 }
 

@@ -34,6 +34,16 @@ bool GraphParameterStore::IsWeight(size_t outer_index) {
   return is_weights_[outer_index];
 }
 
+void GraphParameterStore::SetPositionTensor(size_t outer_index, bool is_tensor) {
+  if (outer_index >= is_tensors_.size()) {
+    MS_LOG(ERROR) << "Index " << outer_index << ", is out of range of outer size: " << is_tensors_.size();
+    return;
+  }
+  is_tensors_[outer_index] = is_tensor;
+}
+
+bool GraphParameterStore::GetPositionTensor(size_t outer_index) { return is_tensors_[outer_index]; }
+
 void GraphParameterStore::SetParameterUsedTimes(size_t outer_index, size_t inner_index, size_t times) {
   parameter_used_times_[outer_index][inner_index] = times;
 }
@@ -153,7 +163,7 @@ Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithInde
     }
     tensor = buffers_[args_index][node.second];
   } else {
-    tensor = FetchInputTensorByArg(*input_args_, args_index, node);
+    tensor = FetchInputTensorByArgForStore(*input_args_, args_index, node);
   }
   MS_EXCEPTION_IF_NULL(tensor);
   return tensor.get();

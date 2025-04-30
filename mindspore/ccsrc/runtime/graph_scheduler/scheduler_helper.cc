@@ -254,7 +254,7 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const Ker
       if (kernel_tensor == nullptr || kernel_tensor->device_address() == nullptr) {
         graph_parameter_store->Push(outer_idx, 0, kernel_tensor, SIZE_MAX);
       } else if (kernel_tensor->device_address()->GetDeviceType() != device_tensor->GetDeviceType() &&
-                 kernel_tensor->device_address()->GetDeviceType() != kCPU) {
+                 kernel_tensor->device_address()->GetDeviceType() != device::DeviceType::kCPU) {
         graph_parameter_store->Push(outer_idx, 0, kernel_tensor, SIZE_MAX);
       } else {
         return;

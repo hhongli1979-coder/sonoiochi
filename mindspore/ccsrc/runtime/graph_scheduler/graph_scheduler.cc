@@ -483,6 +483,9 @@ void InitGraphParameterStore(const GraphCompilerInfo &graph_compiler_info) {
   for (size_t i = 0; i < graph_compiler_info.origin_parameters_order_.size(); ++i) {
     auto abstract = graph_compiler_info.origin_parameters_order_[i]->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
+    if (abstract->isa<abstract::AbstractTensor>()) {
+      graph_parameter_store->SetPositionTensor(i, true);
+    }
     auto inner_size = common::AnfAlgo::GetOutputNumByAbstract(abstract);
     graph_parameter_store->ResizePosition(i, inner_size);
     graph_parameter_store->SetFrontNodeToIndex(graph_compiler_info.origin_parameters_order_[i], i);
@@ -1934,7 +1937,7 @@ void GraphScheduler::BuildGraphParameterStore(const GraphCompilerInfo &graph_com
         auto store_device_tensor = store_kernel_tensor->device_address();
         auto cur_device_tensor = cur_kernel_tensor->device_address();
         if (store_device_tensor->GetDeviceType() == cur_device_tensor->GetDeviceType() ||
-            store_device_tensor->GetDeviceType() != kCPU) {
+            store_device_tensor->GetDeviceType() != device::DeviceType::kCPU) {
           continue;
         }
       }
