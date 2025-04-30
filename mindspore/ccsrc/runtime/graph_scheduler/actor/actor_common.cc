@@ -1178,16 +1178,17 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
     return kernel_tensor;
   }
   auto front_node = parameter_index.first;
-  MS_EXCEPTION_IF_NULL(front_node.first);
   MS_LOG(DEBUG) << "Prepare parameter input, actor: " << from_aid.Name() << ", outer index: " << outer_index
                 << ", inner index:" << inner_index << ", front node: " << front_node.first->DebugString();
   auto tensor = graph_parameter_store->FetchTensor(outer_index, front_node);
   MS_EXCEPTION_IF_NULL(tensor);
-  auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
+  auto tensor_address = std::static_pointer_cast<DeviceTensor>(tensor->device_address());
   try {
     // Prepare data if got tensor address.
     if (tensor_address != nullptr) {
       graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
+      tensor_address->set_new_ref_count(SIZE_MAX);
+      UpdateRefCount(tensor_address.get(), true);
       if (tensor_address->GetPtr() == nullptr && kernel_tensor != nullptr) {
         // Tensor address may not from runtime, sync data with tensor.
         if (!tensor_address->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(),
@@ -1196,8 +1197,6 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
         }
         graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
         kernel_tensor->set_device_address(tensor_address);
-        UpdateRefCount(tensor_address.get(), true);
-        tensor_address->set_new_ref_count(SIZE_MAX);
         return kernel_tensor;
       }
 
@@ -1213,8 +1212,6 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
         graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
       }
 
-      tensor_address->set_new_ref_count(SIZE_MAX);
-      UpdateRefCount(tensor_address.get(), true);
       MS_LOG(DEBUG) << "Set new ref count to max for device address:" << tensor_address;
       auto device_tensor = kernel_tensor->device_address();
       if (tensor_address == device_tensor) {
@@ -1225,7 +1222,6 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
       MS_LOG(DEBUG) << "Set tensor address to kernel tensor, tensor address: " << tensor_address->PrintInfo()
                     << ", old device address: " << ((device_tensor == nullptr) ? nullptr : device_tensor->PrintInfo())
                     << ", outer index: " << outer_index << ", inner index: " << inner_index
-                    << ", device type: " << device::GetDeviceNameByType(device_context->GetDeviceType())
                     << ", kernel tensor: " << kernel_tensor.get();
       SetNodeIndexForTensorAddress(device_tensor, tensor_address, outer_index, inner_index);
       kernel_tensor->set_device_address(tensor_address);
@@ -1252,10 +1248,10 @@ KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &paramet
                                OpContext<KernelTensor> *const context, const AID &from_aid, bool is_first_user,
                                size_t stream_id) {
   auto front_node = parameter_index.first.first;
-  MS_EXCEPTION_IF_NULL(front_node);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
+  graph_parameter_store->CheckIndexValid(outer_index, inner_index);
   MS_LOG(DEBUG) << "Fetch parameter for actor: " << from_aid.Name() << ", front node: " << front_node->DebugString()
                 << ", with index: " << parameter_index.first.second << ", addr index: " << parameter_index.second;
 

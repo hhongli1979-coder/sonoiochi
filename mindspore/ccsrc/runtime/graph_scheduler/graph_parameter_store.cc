@@ -35,12 +35,10 @@ bool GraphParameterStore::IsWeight(size_t outer_index) {
 }
 
 void GraphParameterStore::SetParameterUsedTimes(size_t outer_index, size_t inner_index, size_t times) {
-  CheckIndexValid(outer_index, inner_index);
   parameter_used_times_[outer_index][inner_index] = times;
 }
 
 bool GraphParameterStore::IsConcurrentlyUse(size_t outer_index, size_t inner_index) {
-  CheckIndexValid(outer_index, inner_index);
   return parameter_used_times_[outer_index][inner_index] > 1;
 }
 
@@ -82,7 +80,6 @@ void GraphParameterStore::ResetPrepareState() {
 }
 
 void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_index) {
-  CheckIndexValid(outer_index, inner_index);
   std::unique_lock<std::shared_mutex> lock(param_mutex_);
   auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
   bool is_ref_count_max = kernel_tensor_with_info.second.first == SIZE_MAX;
@@ -121,13 +118,11 @@ KernelTensorPtr GraphParameterStore::Fetch(size_t outer_index, size_t inner_inde
 
 const std::function<void(size_t)> &GraphParameterStore::GetAsyncMemcpyFun(size_t outer_index,
                                                                           size_t inner_index) const {
-  CheckIndexValid(outer_index, inner_index);
   return async_copy_funcs_[outer_index][inner_index];
 }
 
 void GraphParameterStore::SetAsyncMemcpyFun(size_t outer_index, size_t inner_index,
                                             std::function<void(size_t)> &&func) {
-  CheckIndexValid(outer_index, inner_index);
   async_copy_funcs_[outer_index][inner_index] = std::move(func);
 }
 
@@ -142,8 +137,7 @@ void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const Ker
   }
 }
 
-std::string GetParameterDeviceName(size_t outer_index, size_t inner_index) const {
-  CheckIndexValid(outer_index, inner_index);
+std::string GraphParameterStore::GetParameterDeviceName(size_t outer_index, size_t inner_index) const {
   return parameter_device_names_[outer_index][inner_index];
 }
 

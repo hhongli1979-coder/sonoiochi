@@ -1137,19 +1137,12 @@ void KernelActor::CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_
                << " copy from device address:" << device_tensor->PrintInfo()
                << " to device address:" << new_device_tensor->PrintInfo();
   // Copy from the real parameter to formal parameter and insert the device tensor copy store.
-  if (!AsyncCopy(new_device_tensor.get(), device_tensor.get())) {
+  if (!AsyncCopy(new_device_tensor.get(), device_tensor.get(), kernel_info_->stream_id())) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
   }
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   graph_parameter_store->InsertDeviceTensorIntoCallback(device_tensor);
-
-  // If the dst device address is not cpu device address, and the kernel actor stream is not on default.
-  // The kernel actor should insert event for parameter.
-  if (new_device_tensor->GetDeviceType() != device::DeviceType::kCPU &&
-      kernel_info_->stream_id() != kDefaultStreamIndex) {
-    insert_input_event_ = true;
-  }
 
   if (modifiable_ref_input_indexes_.count(input_index) > 0) {
     UpdateDeviceTensorCopyStore(new_device_tensor.get(), device_tensor.get(), input_index);

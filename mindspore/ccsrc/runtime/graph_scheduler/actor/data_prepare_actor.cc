@@ -799,7 +799,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
                     << " front is weight:" << parser->IsRootGraphPersistentDeviceTensor(front_node);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
         if (enable_input_optimize_) {
-          PrepareWeightForInputOptimize(std::make_pair(front_node, 0), context, real_device_context);
+          PrepareWeightForInputOptimize(std::make_pair(front_node, 0), context);
           continue;
         }
         std::vector<TensorPtr> graph_tensors = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors[i];
@@ -1485,10 +1485,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     }
 
     if (enable_input_optimize_) {
-      const auto &node_with_index_with_context =
-        control_node_parser->FetchBackendParameterWithContextByFrontParameter(control_node_parameters[i]);
-      const auto &device_context = node_with_index_with_context.second;
-      PrepareWeightForInputOptimize(control_node_parameters[i], context, device_context);
+      PrepareWeightForInputOptimize(control_node_parameters[i], context);
       continue;
     }
 

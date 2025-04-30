@@ -88,12 +88,10 @@ class BACKEND_EXPORT GraphParameterStore {
   VectorRef *GetInputArgs() const { return input_args_; }
 
   void SetDeviceTensorPrepared(size_t outer_idx, size_t inner_idx, bool is_prepared) {
-    CheckIndexValid(outer_idx, inner_idx);
     auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_idx][inner_idx];
     kernel_tensor_with_info.second.second = is_prepared;
   }
   bool GetDeviceTensorPrepared(size_t outer_idx, size_t inner_idx) {
-    CheckIndexValid(outer_idx, inner_idx);
     auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_idx][inner_idx];
     return kernel_tensor_with_info.second.second;
   }
@@ -163,13 +161,9 @@ class BACKEND_EXPORT GraphParameterStore {
     is_dynamic_[outer_index][inner_index] = is_dynamic;
   }
 
-  bool IsPositionDynamic(size_t outer_index, size_t inner_index) {
-    CheckIndexValid(outer_index, inner_index);
-    return is_dynamic_[outer_index][inner_index];
-  }
+  bool IsPositionDynamic(size_t outer_index, size_t inner_index) { return is_dynamic_[outer_index][inner_index]; }
 
   void InsertNonWeightRefMaxInputs(size_t outer_index, size_t inner_index) {
-    CheckIndexValid(outer_index, inner_index);
     non_weight_ref_max_inputs_.emplace(outer_index, inner_index);
   }
 
