@@ -336,6 +336,7 @@ bool EnableKbkSubGraphExecute() {
   }
 
   if (!ActorDispatcher::enable_sub_graph_execute_for_cur_actor_set()) {
+    MS_LOG(DEBUG) << "Disable sub graph execute for current graph.";
     return false;
   }
 

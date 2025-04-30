@@ -1755,6 +1755,14 @@ void SuperKernelActor::BuildKernelActors() {
     auto ref_output_indexes = FetchModifiableRefOutputIndex(kernel, graph_);
     const auto &real_device_context = device::FetchRealDeviceContext(kernel, device_contexts_[0]);
     MS_EXCEPTION_IF_NULL(real_device_context);
+    if (enable_parallel_dispatch_ && (real_device_context->GetDeviceType() != device_contexts_[0]->GetDeviceType())) {
+      // CPU kernels doesn't has stream context and can not parallel launch;
+      MS_LOG(EXCEPTION) << "Find heterogeneous operator: " << kernel->fullname_with_scope()
+                        << " in kernel graph: " << graph_->ToString()
+                        << ". Kernel group launch(parallel launch) feature can not work in this case. Please eliminate "
+                           "heterogeneity(cpu "
+                           "kernel) or disable kernel group launch feature.";
+    }
     if (IsRpcActor(kernel)) {
       MS_LOG(EXCEPTION) << "Can not launch a sub graph which contains rpc kernel by kbk.";
     } else if (IsInnerControlFlowActor(kernel)) {
@@ -2471,6 +2479,16 @@ void SuperKernelActor::LinkKernelActorByDeviceType(const CNodePtr &kernel, size_
     kernel_actor->SetInputDeviceTensor(input_device_tensor.get(), input_index);
     kernel_actor->memory_free_list_[input_index] = input_device_tensor.get();
     return;
+  }
+
+  if (EnableTraceMemory()) {
+    MS_LOG(EXCEPTION) << "Find heterogeneous operators in graph: " << graph_->ToString() << ", the input["
+                      << input_index << "] of [" << device_context->device_context_key().device_name_ << "] op "
+                      << kernel->fullname_with_scope() << " is ["
+                      << input_device_context->device_context_key().device_name_ << "] op "
+                      << input_kernel->fullname_with_scope()
+                      << ". Trace memory feature can not work in this case. Please eliminate heterogeneity(cpu "
+                         "kernel), or disable trace memory feature by export MS_ENABLE_TRACE_MEMORY=off.";
   }
 
   auto &copy_output_device_tensors = input_kernel_actor->copy_output_device_tensors_;
