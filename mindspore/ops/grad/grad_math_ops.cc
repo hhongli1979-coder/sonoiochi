@@ -3301,6 +3301,25 @@ REG_BPROP_BUILDER("BernoulliExt").FreeUselessValues_IO({i1, i2}, {}).SetBody(BOD
   return {dx, ib->OutZeros(seed), ib->OutZeros(offset)};
 });
 
+REG_BPROP_BUILDER("InplaceBernoulliTensor").FreeUselessValues_IO({i0, i2, i3}, {}).SetBody(BODYFUNC(ib) {
+  auto p = ib->GetInput(kIndex1);
+  auto seed = ib->GetInput(kIndex2);
+  auto offset = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dx = ib->Emit("ZerosLikeExt", {dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout)))});
+  auto dp = ib->Emit("ZerosLikeExt", {p, ib->Value(static_cast<int64_t>(ib->GetDtypeId(p)))});
+  return {dx, dp, ib->OutZeros(seed), ib->OutZeros(offset)};
+});
+
+REG_BPROP_BUILDER("InplaceBernoulliScalar").FreeUselessValues_IO({i0, i1, i2, i3}, {}).SetBody(BODYFUNC(ib) {
+  auto p = ib->GetInput(kIndex1);
+  auto seed = ib->GetInput(kIndex2);
+  auto offset = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dx = ib->Emit("ZerosLikeExt", {dout, ib->Value(static_cast<int64_t>(ib->GetDtypeId(dout)))});
+  return {dx, ib->OutZeros(p), ib->OutZeros(seed), ib->OutZeros(offset)};
+});
+
 REG_BPROP_BUILDER("ReduceSum").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
