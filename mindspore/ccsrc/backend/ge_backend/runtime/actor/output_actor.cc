@@ -261,7 +261,6 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   if (tensor == nullptr) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
   }
-  tensor->set_need_release_device_mem(true);
   outputs_[output_position] = tensor;
   if (!flatten_stub_nodes_.empty()) {
     const auto &stub_node = flatten_stub_nodes_.at(output_position);
@@ -373,7 +372,6 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
     output_node_to_tensor_device_address_[{output_node, output_index}] = tensor_device_address;
   }
 
-  tensor->set_need_release_device_mem(true);
   return tensor;
 }
 

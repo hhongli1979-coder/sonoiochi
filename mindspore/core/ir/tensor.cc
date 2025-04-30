@@ -138,7 +138,6 @@ static TypeId normalize_type(TypeId type_id) {
 Tensor::Tensor(const Tensor &tensor)
     : BaseTensor(tensor),
       init_flag_(tensor.init_flag_),
-      need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
@@ -151,7 +150,6 @@ Tensor::Tensor(const Tensor &tensor)
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
     : BaseTensor(tensor, data_type),
       init_flag_(tensor.init_flag_),
-      need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
@@ -171,7 +169,6 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   }
   BaseTensor::operator=(tensor);
   init_flag_ = tensor.init_flag_;
-  need_release_device_mem_ = tensor.need_release_device_mem_;
   cache_enable_ = tensor.cache_enable_;
   cache_tensor_ptr_ = tensor.cache_tensor_ptr_;
   hashmap_tensor_ptr_ = tensor.hashmap_tensor_ptr_;
@@ -257,7 +254,6 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
     BaseTensor::AssignValue(tensor);
     device_info_ = tensor.device_info_;
-    need_release_device_mem_ = tensor.need_release_device_mem_;
 
     // Need execute callback when update host value of Tensor.
     ExecuteUpdateValueCallback();
