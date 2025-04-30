@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-""" test cell buffers"""
+""" test cell init performance"""
 import time
 
 import mindspore.nn as nn
