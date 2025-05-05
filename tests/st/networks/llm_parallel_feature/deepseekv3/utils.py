@@ -28,9 +28,16 @@ class DeepseekConfig:
                  parallel_speed_up_json=None,
                  use_gmm=True,
                  enable_deredundency=True,
-                 npu_nums_per_device=2):
+                 npu_nums_per_device=2,
+                 use_fused_ops_permute=True,
+                 use_fused_swiglu=False,
+                 enable_fa_var_len=True,
+                 use_fused_rope=True,
+                 deterministic="ON"
+                 ):
         # context
         self.parallel_speed_up_json = parallel_speed_up_json
+        self.deterministic = deterministic
 
         # training parameters
         self.num_samples = num_samples
@@ -39,11 +46,15 @@ class DeepseekConfig:
         # model parameters
         self.num_layer = num_layer
         self.first_k_dense_replace = first_k_dense_replace
+        self.use_fused_swiglu = use_fused_swiglu
+        self.use_fused_rope = use_fused_rope
+        self.enable_fa_var_len = enable_fa_var_len
 
         # moe
         self.use_gmm = use_gmm
         self.enable_deredundency = enable_deredundency
         self.npu_nums_per_device = npu_nums_per_device
+        self.use_fused_ops_permute = use_fused_ops_permute
 
 
 def prepare_deepseekv3_testcase_env(testcase_name, net_config):
@@ -74,6 +85,11 @@ def replace_deepseekv3_config(net_config, file_path):
         "enable_deredundency: True",
         "npu_nums_per_device: 2",
         "pp_interleave_num: 2",
+        "use_fused_ops_permute: True",
+        "use_fused_swiglu: False",
+        "enable_fa_var_len: True",
+        "use_fused_rope: True",
+        "deterministic: \"ON\"",
     ]
 
     new_list = [
@@ -83,6 +99,11 @@ def replace_deepseekv3_config(net_config, file_path):
         f'enable_deredundency: {net_config.enable_deredundency}',
         f'npu_nums_per_device: {net_config.npu_nums_per_device}',
         f'pp_interleave_num: {net_config.pp_interleave_num}',
+        f'use_fused_ops_permute: {net_config.use_fused_ops_permute}',
+        f'use_fused_swiglu: {net_config.use_fused_swiglu}',
+        f'enable_fa_var_len: {net_config.enable_fa_var_len}',
+        f'use_fused_rope: {net_config.use_fused_rope}',
+        f'deterministic: \"{net_config.deterministic}\"'
     ]
 
     if len(old_list) != len(new_list):
