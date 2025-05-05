@@ -58,6 +58,11 @@ constexpr char kPipelineGpipe[] = "gpipe";
 constexpr char kPipelineSeqpipe[] = "seqpipe";
 constexpr char kPipelineSeqvpp[] = "seqvpp";
 constexpr char kPipelineSeqsmartvpp[] = "seqsmartvpp";
+<<<<<<< HEAD
+constexpr char kPipelineSendSharedParam[] = "send_shared_param";
+=======
+constexpr char kPipelineZeroBubbleV[] = "zero_bubble_v";
+>>>>>>> 4d9f5ff1412 (add zero bubble v)
 
 constexpr char kFusionAuto[] = "auto";
 constexpr char kFusionSize[] = "size";
