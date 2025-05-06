@@ -130,7 +130,7 @@ inline MemBuf *MemBufAllocator::SearchAvaliableMemBuf(size_t size) {
       auto need_map_size = size - mem_buf->size_;
       auto mapped_size = mem_mapper_(need_map_size, next_buf->addr_);
       if (mapped_size != need_map_size) {
-        MS_LOG(WARNING) << "Map mem buf : " << mem_buf->ToJson() << ", next buf : " << next_buf->ToJson()
+        MS_LOG(INFO) << "Map mem buf : " << mem_buf->ToJson() << ", next buf : " << next_buf->ToJson()
                         << ", size : " << size << ", need_map_size : " << need_map_size
                         << ", mapped_size : " << mapped_size << " failed.";
         return nullptr;
