@@ -643,9 +643,11 @@ void OutputActor::HandleOutput() {
         continue;
       }
 
-      MS_LOG(DEBUG) << "Swap ptr:" << device_tensor->GetPtr() << " from device tensor:" << device_tensor
-                    << " device type:" << device_tensor->GetDeviceType() << " to :" << tensor_device_address
-                    << " device type:" << tensor_device_address->GetDeviceType();
+      MS_LOG(WARNING) << "lzylog Swap ptr:" << device_tensor->GetPtr() << " from device tensor:" << device_tensor
+                      << " device type:" << device_tensor->GetDeviceType()
+                      << " to tensor address: " << tensor_device_address
+                      << " device type:" << tensor_device_address->GetDeviceType()
+                      << ", tensor host ptr: " << tensor.get();
       // Move the device ptr from device_tensor to tensor_device_address.
       device_tensor->Swap(tensor_device_address.get());
       tensor_device_address->set_user_data(device_tensor->user_data());

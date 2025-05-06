@@ -237,6 +237,8 @@ Tensor::Tensor(TypeId origin_data_type, const ShapeVector &shape, size_t compres
 }
 
 Tensor::~Tensor() {
+  MS_LOG(WARNING) << "lzylog begin tensor: " << this << ", device address: " << device_sync_
+                  << ", device ptr: " << (device_sync_ != nullptr ? device_sync_->GetMutablePtr() : nullptr);
   try {
     UnPinMemory();
     pin_mem_register_ = nullptr;
