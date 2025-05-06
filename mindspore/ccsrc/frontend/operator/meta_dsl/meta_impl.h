@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_META_IMPL_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_META_IMPL_H_
+#ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_META_IMPL_H_
+#define MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_META_IMPL_H_
 
 #include <string>
 #include <map>
@@ -28,8 +28,8 @@
 #include <unordered_map>
 #include "ir/manager.h"
 #include "ops/op_def.h"
-#include "frontend/operator/meta_dsl/common/utils.h"
-#include "frontend/operator/meta_dsl/common/meta_func_builder.h"
+#include "frontend/operator/meta_dsl/utils.h"
+#include "frontend/operator/meta_dsl/meta_func_builder.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 
 namespace mindspore::prim {
@@ -565,4 +565,4 @@ class MetaImplRegHelper {
   ~MetaImplRegHelper() = default;
 };
 }  // namespace mindspore::prim
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_META_IMPL_H_
+#endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_META_IMPL_H_

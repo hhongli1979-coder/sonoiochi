@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_FUNC_OP_GMM_V2_BACKWARD_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_FUNC_OP_GMM_V2_BACKWARD_H_
+#ifndef MINDSPORE_OPS_FUNC_OP_GMM_COMMON_UTILS_H_
+#define MINDSPORE_OPS_FUNC_OP_GMM_COMMON_UTILS_H_
 
-#include <vector>
+#include <string>
 #include <memory>
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
+#include "mindspore/ccsrc/frontend/operator/meta_dsl/meta_impl.h"
 
 namespace mindspore::prim {
-void CheckGmmV2BackwardInputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args);
-REGISTER_FUNCTION_OP(GmmV2Backward, CheckGmmV2BackwardInputs);
+void CheckNumOfSequenceTensor(const AbstractBasePtr &abs, size_t expect_num, const std::string &op_name,
+                              const std::string &arg_name);
+
+void CheckGroupTypeValue(const AbstractBasePtr &group_type_abs, const std::string &op_name);
 }  // namespace mindspore::prim
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_FUNC_OP_GMM_V2_BACKWARD_H_
+#endif  // MINDSPORE_OPS_FUNC_OP_GMM_COMMON_UTILS_H_

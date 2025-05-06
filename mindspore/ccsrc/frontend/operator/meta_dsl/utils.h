@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_UTILS_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_UTILS_H_
+#ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_UTILS_H_
+#define MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_UTILS_H_
 
 #include <string>
 #include <map>
@@ -195,4 +195,4 @@ namespace mindspore::prim {
     ;                           \
   }
 }  // namespace mindspore::prim
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_UTILS_H_
+#endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_UTILS_H_

@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_FUNC_OP_PIXEL_SHUFFLE_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_FUNC_OP_PIXEL_SHUFFLE_H_
+#ifndef MINDSPORE_OPS_FUNC_OP_GMM_V2_BACKWARD_FUSION_H_
+#define MINDSPORE_OPS_FUNC_OP_GMM_V2_BACKWARD_FUSION_H_
 
 #include <vector>
 #include <memory>
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
+#include "mindspore/ccsrc/frontend/operator/meta_dsl/meta_impl.h"
 
 namespace mindspore::prim {
-void CheckPixelShuffleInputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args);
-REGISTER_FUNCTION_OP(PixelShuffle, CheckPixelShuffleInputs);
+void CheckGmmV2BackwardFusionInputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args);
+REGISTER_FUNCTION_OP(GmmV2BackwardFusion, CheckGmmV2BackwardFusionInputs);
 }  // namespace mindspore::prim
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_FUNC_OP_PIXEL_SHUFFLE_H_
+#endif  // MINDSPORE_OPS_FUNC_OP_GMM_V2_BACKWARD_FUSION_H_

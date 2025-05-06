@@ -45,7 +45,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/ps/static_analysis/async_eval_result.h"
 #include "frontend/operator/ops_front_infer_function.h"
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
+#include "mindspore/ccsrc/frontend/operator/meta_dsl/meta_impl.h"
 #include "frontend/operator/composite/composite.h"
 #include "ops/op_def.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/func_op/gmm_backward.h"
+#include "mindspore/ops/func_op/gmm_v2_backward.h"
 
 #include <string>
 #include <utility>
@@ -27,10 +27,10 @@
 #include "mindspore/ops/ops_utils/op_constants.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/func_op/gmm_common_utils.h"
+#include "mindspore/ops/func_op/gmm_common_utils.h"
 
 namespace mindspore::prim {
-void CheckGmmBackwardInputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args) {
+void CheckGmmV2BackwardInputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args) {
   const std::string &op_name = primitive->name();
   CheckNumOfSequenceTensor(input_args.at(kIndex1), kIndex1, op_name, "x");
   CheckNumOfSequenceTensor(input_args.at(kIndex2), kIndex1, op_name, "weight");
@@ -39,7 +39,7 @@ void CheckGmmBackwardInputs(const PrimitivePtr &primitive, const AbstractBasePtr
   primitive->AddAttr("weight_num", num);
 }
 
-BeginFunction(GmmBackward, grad, x, weight, group_list, group_list_type) {
+BeginFunction(GmmV2Backward, grad, x, weight, group_list, group_list_type) {
   auto ForEachTranspose = [&](const NodePtr &tensors, int64_t num) {
     std::vector<NodePtr> new_tensors;
     for (int64_t i = 0; i < num; ++i) {
@@ -61,12 +61,14 @@ BeginFunction(GmmBackward, grad, x, weight, group_list, group_list_type) {
     return MakeTuple(new_tensors);
   };
 
-  auto Gmm = [&](const NodePtr &x, const NodePtr &weight, const NodePtr &group_list,
-                 int64_t group_type_value) -> NodePtr {
+  auto GmmV2 = [&](const NodePtr &x, const NodePtr &weight, const NodePtr &group_list, const NodePtr &group_list_type,
+                   int64_t group_type_value) -> NodePtr {
     auto split_item = Value(3);
     auto group_type = Value(group_type_value);
+    auto act_type = Value(0);
     auto none = NewValueNode(kNone);
-    return Call(Prim(GroupedMatmulV2), x, weight, none, none, none, none, none, group_list, split_item, group_type);
+    return Call(Prim(GroupedMatmulV4), x, weight, none, none, none, none, none, none, group_list, none, none, none,
+                split_item, group_type, group_list_type, act_type);
   };
 
   const auto &primitive = prim();
@@ -76,8 +78,8 @@ BeginFunction(GmmBackward, grad, x, weight, group_list, group_list_type) {
   auto xt = ForEachTranspose(x, x_num);
   auto wt = ForEachTranspose(weight, w_num);
 
-  auto dx = Gmm(grad, wt, group_list, 0);
-  auto dw = Gmm(xt, grad, group_list, 2);
+  auto dx = GmmV2(grad, wt, group_list, group_list_type, 0);
+  auto dw = GmmV2(xt, grad, group_list, group_list_type, 2);
   auto dw_reshape = ForEachReShape(dw, weight, w_num);
 
   auto SequenceAddFunc = [&](const NodePtr &sequence0, int64_t num0, const NodePtr &sequence1, int64_t num1) {
@@ -93,5 +95,5 @@ BeginFunction(GmmBackward, grad, x, weight, group_list, group_list_type) {
 
   Return(SequenceAddFunc(dx, x_num, dw_reshape, w_num));
 }
-EndFunction(GmmBackward)
+EndFunction(GmmV2Backward)
 }  // namespace mindspore::prim

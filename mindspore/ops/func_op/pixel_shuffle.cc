@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/func_op/pixel_shuffle.h"
+#include "mindspore/ops/func_op/pixel_shuffle.h"
 #include "ir/dtype/type.h"
 #include "utils/shape_utils.h"
 #include "utils/core_op_utils.h"

@@ -17,7 +17,7 @@
 #ifndef TESTS_UT_CPP_OPERATOR_META_DSL_DENSE_H_
 #define TESTS_UT_CPP_OPERATOR_META_DSL_DENSE_H_
 
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
+#include "mindspore/ccsrc/frontend/operator/meta_dsl/meta_impl.h"
 
 namespace mindspore::prim {
 void CheckDenseInputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args);

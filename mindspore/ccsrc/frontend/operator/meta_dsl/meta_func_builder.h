@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_META_FUNC_BUILDER_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_META_FUNC_BUILDER_H_
+#ifndef MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_META_FUNC_BUILDER_H_
+#define MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_META_FUNC_BUILDER_H_
 
 #include <string>
 #include <memory>
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/common/utils.h"
+#include "mindspore/ccsrc/frontend/operator/meta_dsl/utils.h"
 
 namespace mindspore::prim {
 class MetaFuncBuilder {
@@ -39,4 +39,4 @@ class MetaFuncBuilder {
 };
 using MetaFuncBuilderPtr = std::shared_ptr<MetaFuncBuilder>;
 }  // namespace mindspore::prim
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_META_FUNC_BUILDER_H_
+#endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_META_FUNC_BUILDER_H_
