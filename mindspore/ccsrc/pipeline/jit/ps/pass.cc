@@ -112,6 +112,7 @@
 #include "frontend/optimizer/irpass/expand_dump_flag.h"
 #include "frontend/optimizer/irpass/symbol_engine_optimizer.h"
 #include "frontend/optimizer/irpass/add_forward_monad_depend.h"
+#include "frontend/optimizer/irpass/check_invalid_view_inplace_dout.h"
 #include "pipeline/jit/ps/pass_config.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -355,6 +356,37 @@ FuncGraphPtr JitBpropGraphPass(const ResourcePtr &resource, bool need_renormaliz
   }
 #endif
 
+  return lifted_fg;
+}
+
+FuncGraphPtr CheckInvalidDoutGraphPass(const ResourcePtr &resource) {
+  opt::irpass::OptimizeIRPassLib irpass;
+  OptPassGroupMap map;
+
+  (void)map.emplace_back("renormalize", opt::OptPassConfig::Renormalize());
+  (void)map.emplace_back("parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator()));
+  opt::OptPassConfig grad_graph_opt = opt::OptPassConfig({
+    irpass.inline_,
+    irpass.partial_eliminate_,
+    irpass.list_to_tuple_eliminator_,
+    irpass.tuple_to_list_eliminator_,
+    irpass.tuple_list_get_set_item_eliminator_,
+    irpass.tuple_list_get_item_eliminator_,
+    irpass.tuple_list_set_item_eliminator_,
+    irpass.depend_value_elim_,
+    irpass.reshape_eliminate_,
+    irpass.switch_simplify_,
+    irpass.addn_zero_filter_,
+    irpass.ad_related_special_op_eliminate_,
+    irpass.special_op_eliminate_,
+  });
+  (void)map.emplace_back("grad_graph_opt", grad_graph_opt);
+
+  MS_EXCEPTION_IF_NULL(resource);
+  auto func_graph = resource->func_graph();
+  auto graph_opt = opt::Optimizer::MakeOptimizer("check_invalid_dout_graph", resource, map, false, false, false);
+  auto optimized_fg = graph_opt->step(func_graph, false);
+  auto lifted_fg = LiftingClone(optimized_fg);
   return lifted_fg;
 }
 
@@ -854,33 +886,20 @@ OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib 
 }
 
 OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
-  opt::OptPassConfig b_1 = opt::OptPassConfig({irpass.zero_like_fill_zero_,
-                                               irpass.list_to_tuple_eliminator_,
-                                               irpass.tuple_to_list_eliminator_,
-                                               irpass.tuple_list_get_item_eliminator_,
-                                               irpass.tuple_list_get_item_const_eliminator_,
-                                               irpass.tuple_list_set_item_eliminator_,
-                                               irpass.tuple_list_get_set_item_eliminator_,
-                                               irpass.tuple_list_get_item_depend_reorder_,
-                                               irpass.tuple_list_convert_item_index_to_positive_,
-                                               irpass.make_slice_get_slice_eliminator_,
-                                               irpass.float_tuple_getitem_switch_,
-                                               irpass.reset_defer_inline_,
-                                               irpass.inline_,
-                                               irpass.updatestate_useless_node_eliminater_,
-                                               irpass.updatestate_pure_node_eliminater_,
-                                               irpass.load_eliminater_,
-                                               irpass.redundant_stopgrad_eliminater_,
-                                               irpass.special_op_eliminate_,
-                                               irpass.environ_get_eliminate_,
-                                               irpass.environ_get_add_eliminate_,
-                                               irpass.environ_get_set_eliminate_,
-                                               irpass.environ_get_depend_swap_,
-                                               irpass.environ_add_const_eliminate_,
-                                               irpass.value_based_eliminate_,
-                                               irpass.parallel_virtual_node_,
-                                               irpass.const_output_eliminate_},
-                                              false, true);
+  opt::OptPassConfig b_1_before_dout_check =
+    opt::OptPassConfig({irpass.zero_like_fill_zero_, irpass.list_to_tuple_eliminator_, irpass.tuple_to_list_eliminator_,
+                        irpass.tuple_list_get_item_eliminator_, irpass.tuple_list_get_item_const_eliminator_,
+                        irpass.tuple_list_set_item_eliminator_, irpass.tuple_list_get_set_item_eliminator_,
+                        irpass.tuple_list_get_item_depend_reorder_, irpass.tuple_list_convert_item_index_to_positive_,
+                        irpass.make_slice_get_slice_eliminator_, irpass.float_tuple_getitem_switch_},
+                       false, true);
+  opt::OptPassConfig b_1_after_dout_check = opt::OptPassConfig(
+    {irpass.reset_defer_inline_, irpass.inline_, irpass.updatestate_useless_node_eliminater_,
+     irpass.updatestate_pure_node_eliminater_, irpass.load_eliminater_, irpass.redundant_stopgrad_eliminater_,
+     irpass.special_op_eliminate_, irpass.environ_get_eliminate_, irpass.environ_get_add_eliminate_,
+     irpass.environ_get_set_eliminate_, irpass.environ_get_depend_swap_, irpass.environ_add_const_eliminate_,
+     irpass.value_based_eliminate_, irpass.parallel_virtual_node_, irpass.const_output_eliminate_},
+    false, true);
   opt::OptPassConfig b_2 = opt::OptPassConfig({
     irpass.row_tensor_eliminate_,
   });
@@ -888,7 +907,9 @@ OptPassGroupMap GetOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
   opt::OptPassConfig updatestate_assign_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateAssignEliminater());
   opt::OptPassConfig updatestate_loads_eliminate = opt::OptPassConfig(opt::irpass::UpdatestateLoadsEliminater());
   OptPassGroupMap map({
-    {"b_1", b_1},
+    {"b_1_before_dout_check", b_1_before_dout_check},
+    {"invalid_dout_check", opt::OptPassConfig(opt::irpass::CheckInvalidViewInplaceDout())},
+    {"b_1_after_dout_check", b_1_after_dout_check},
     {"b_2", b_2},
     {"updatestate_depend_eliminate", updatestate_depend_eliminate},
     {"updatestate_assign_eliminate", updatestate_assign_eliminate},
@@ -966,6 +987,9 @@ OptPassGroupMap GetJitOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
   }
   opt::OptPassConfig frontend_op_eliminate = opt::OptPassConfig(frontend_op_eliminate_pass_list);
 
+  // Check invalid view inplace dout beofre reset defer inline
+  opt::OptPassConfig check_invalid_view_inplace_dout = opt::OptPassConfig(opt::irpass::CheckInvalidViewInplaceDout());
+
   std::vector<opt::SubstitutionPtr> inline_after_opt_a_pass_list = {irpass.tuple_list_get_item_eliminator_};
   if (!pynative::GradState::Get().RequiresGrad()) {
     (void)inline_after_opt_a_pass_list.emplace_back(irpass.reset_defer_inline_);
@@ -973,8 +997,9 @@ OptPassGroupMap GetJitOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
   }
   opt::OptPassConfig inline_after_opt_a = opt::OptPassConfig(inline_after_opt_a_pass_list, false, true);
 
-  OptPassGroupMap opt_map(
-    {{"frontend_op_eliminate", frontend_op_eliminate}, {"inline_after_opt_a", inline_after_opt_a}});
+  OptPassGroupMap opt_map({{"frontend_op_eliminate", frontend_op_eliminate},
+                           {"invalid_dout_check", check_invalid_view_inplace_dout},
+                           {"inline_after_opt_a", inline_after_opt_a}});
   return opt_map;
 }
 
