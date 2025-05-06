@@ -116,6 +116,7 @@ void ConditionSwitchActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *cons
   }
   MS_EXCEPTION_IF_NULL(input_device_tensors_[0]);
   MS_EXCEPTION_IF_NULL(input_device_tensors_[0]->kernel_tensor());
+  MS_LOG(INFO) << "Sync stream in the condition switch for kernel tensor:" << input_device_tensors_[0];
   bool index = input_device_tensors_[0]->kernel_tensor()->GetValueWithCheck<bool>();
   if (common::IsDryRun()) {
     index = true;
