@@ -246,15 +246,15 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const Ker
       if (tensor_in_store != nullptr && tensor_in_store->device_address() != nullptr) {
         return;
       }
-      auto kernel_tensor = graph_parameter_store->Fetch(outer_idx, 0);
+      auto store_kernel_tensor = graph_parameter_store->Fetch(outer_idx, 0);
 
       // Push kernel tensor of weight into parameter store.
       // Push the kernel tensor if store of the position has no one.
       // If there are heterogeneous kernel tensors, push non cpu device address into store.
-      if (kernel_tensor == nullptr || kernel_tensor->device_address() == nullptr) {
+      if (store_kernel_tensor == nullptr || store_kernel_tensor->device_address() == nullptr) {
         graph_parameter_store->Push(outer_idx, 0, kernel_tensor, SIZE_MAX);
-      } else if (kernel_tensor->device_address()->GetDeviceType() != device_tensor->GetDeviceType() &&
-                 kernel_tensor->device_address()->GetDeviceType() != device::DeviceType::kCPU) {
+      } else if (store_kernel_tensor->device_address()->GetDeviceType() != device_tensor->GetDeviceType() &&
+                 device_tensor->GetDeviceType() != device::DeviceType::kCPU) {
         graph_parameter_store->Push(outer_idx, 0, kernel_tensor, SIZE_MAX);
       } else {
         return;

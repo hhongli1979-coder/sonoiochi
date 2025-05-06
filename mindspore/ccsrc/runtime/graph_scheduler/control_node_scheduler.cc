@@ -196,10 +196,10 @@ void ControlNodeScheduler::BuildGraphParameterStoreForControlNode(const GraphCom
                   << " backend node:" << node_with_index.first->DebugString() << " index:" << node_with_index.second;
     size_t real_outer_idx = cur_graph_parameter_store->GetFrontNodeToIndex(parameter_with_index.first.get());
     size_t real_inner_idx = parameter_with_index.second;
-    // Do not push device tensor into graph parameter store if already have.
-    const auto old_kernel_tensor = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx);
-    if (old_kernel_tensor != nullptr && old_kernel_tensor->device_address() != nullptr &&
-        old_kernel_tensor->device_address()->GetDeviceType() != device::DeviceType::kCPU) {
+    // Do not push kernel tensor into graph parameter store if already have non cpu device address.
+    const auto store_kernel_tensor = cur_graph_parameter_store->Fetch(real_outer_idx, real_inner_idx);
+    if (store_kernel_tensor != nullptr && store_kernel_tensor->device_address() != nullptr &&
+        store_kernel_tensor->device_address()->GetDeviceType() != device::DeviceType::kCPU) {
       continue;
     }
     auto input_param = node_with_index.first->cast<ParameterPtr>();
