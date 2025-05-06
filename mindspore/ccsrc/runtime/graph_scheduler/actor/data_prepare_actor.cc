@@ -360,7 +360,7 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
       MS_EXCEPTION_IF_NULL(origin_parameter);
       const auto parameter = origin_parameter->cast<ParameterPtr>();
       // The input data is front of the parameter weight.
-      if (common::AnfAlgo::IsParameterWeight(parameter)) {
+      if (graph_parameter_store->IsWeight(i)) {
         MS_LOG(DEBUG) << "Skip the prepare host data for parameter: " << origin_parameter->fullname_with_scope();
         continue;
       }
@@ -375,16 +375,6 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
       AnfAlgo::FlattenInputArg(args[i], origin_parameter, &flatten_tensors);
       // Push flatten tensors into store buffers.
       graph_parameter_store->FillBuffer(i, flatten_tensors);
-      for (size_t j = 0; j < flatten_tensors.size(); ++j) {
-        auto tensor = flatten_tensors[j];
-        if (tensor == nullptr) {
-          MS_LOG(DEBUG) << "Fetch tensor is nullptr, outer index is " << i << " and inner index is " << j;
-          continue;
-        }
-        // The tensor needs to be converted to contiguous before being given to the actors.
-        // After the view feature is supported in the graph mode, the following code will be deleted.
-        DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
-      }
     }
     auto isDyn = graph_parameter_store->RecordGraphInputsAndIsDyn(input_index, parameters);
     if (has_dynamic_shape) {
