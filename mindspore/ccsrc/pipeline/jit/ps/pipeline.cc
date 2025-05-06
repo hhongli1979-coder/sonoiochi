@@ -1821,7 +1821,8 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
       if (!param_ptr->has_default()) {
         MS_LOG_WITH_NODE(EXCEPTION, graph_params[i]) << "Parameter[" << i << "] has no default param";
       }
-      if (!param_ptr->default_param()->isa<Tensor>()) {
+      if (!param_ptr->default_param()->isa<Tensor>() && !param_ptr->default_param()->isa<ValueTuple>() &&
+          !param_ptr->default_param()->isa<ValueList>()) {
         MS_LOG_WITH_NODE(EXCEPTION, graph_params[i])
           << "Parameter[" << param_ptr->ToString() << "] is not initialized, need to call `.init_data()`";
       }

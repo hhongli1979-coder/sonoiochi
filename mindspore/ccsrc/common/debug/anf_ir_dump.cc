@@ -534,6 +534,12 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
     PrintParamSymbolicShape(buffer, param);
     if (parameter_ptr->has_default()) {
       buffer << "  :  has_default";
+      if (parameter_ptr->param_info() != nullptr) {
+        buffer << "  with single Parameter info";
+      } else {
+        const auto &sequence_param_info = parameter_ptr->sequence_param_info();
+        buffer << "  with sequence Parameter info of size: " << sequence_param_info.size();
+      }
     }
     auto kernel_info = param->kernel_info();
     if (kernel_info != nullptr && kernel_info->has_build_info()) {
