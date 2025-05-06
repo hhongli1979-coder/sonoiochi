@@ -332,6 +332,8 @@ std::vector<std::pair<std::string, std::vector<int64_t>>> TensorTransform::Trans
   if (redistribution_oplist_ptr->first.size() != redistribution_oplist_ptr->second.size()) {
     MS_LOG(INTERNAL_EXCEPTION) << "The redistribution op list size cannot match redistribution output info list size.";
   }
+  redistribution_oplist_ptr =
+    OptimizeTensorRedistributionOperatorList(redistribution_oplist_ptr, tensor_redistribution_.input_shape(), rank_id);
   auto operators_vector = redistribution_oplist_ptr->first;
   std::vector<std::pair<std::string, std::vector<int64_t>>> transform_op_list;
   for (const auto &op_pair : operators_vector) {
