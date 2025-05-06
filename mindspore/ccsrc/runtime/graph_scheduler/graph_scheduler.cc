@@ -559,6 +559,47 @@ bool NoNeedContinuesOp(const AnfNodePtr &kernel) {
               common::AnfAlgo::GetCNodeName(kernel) == kAlltoAllVOpName;
   return flag;
 }
+
+void CheckInferPerformanceFeature(const GraphCompilerInfo &graph_compiler_info) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (!enable_infer_boost) {
+    return;
+  }
+
+  bool is_increment_graph = (graph_compiler_info.graph_phase_.find("increment") != std::string::npos);
+  if (!is_increment_graph) {
+    return;
+  }
+
+  auto multi_sub_graph = graph_compiler_info.graphs_.size() > 1;
+  if (!multi_sub_graph) {
+    return;
+  }
+
+  bool enable_trace_memory = EnableTraceMemory();
+  if (enable_trace_memory) {
+    MS_LOG(EXCEPTION)
+      << "The increment/decode graph has multi sub graph, it may be due to the cutting of graphs caused by "
+         "heterogeneity(cpu kernel) or control flow."
+      << " Sub graphs num: " << graph_compiler_info.graphs_.size()
+      << ". Control flow nodes num: " << graph_compiler_info.control_nodes_.size()
+      << ". Trace memory feature can not work in this case. Please eliminate heterogeneity(cpu kernel) and control "
+         "flow, or disable trace memory feature by export MS_ENABLE_TRACE_MEMORY=off.";
+  }
+
+  bool enable_parallel_dispatch = EnableParallelDispatchKernel();
+  if (enable_parallel_dispatch) {
+    MS_LOG(EXCEPTION)
+      << "The increment/decode graph has multi sub graph, it may be due to the cutting of graphs caused by "
+         "heterogeneity(cpu kernel) or control flow."
+      << " Sub graphs num: " << graph_compiler_info.graphs_.size()
+      << ". Control flow nodes num: " << graph_compiler_info.control_nodes_.size()
+      << ". Kernel group launch(parallel launch) feature can not work in this case. Please eliminate heterogeneity(cpu "
+         "kernel) and control flow, or disable kernel group launch feature.";
+  }
+}
 }  // namespace
 
 GraphScheduler &GraphScheduler::GetInstance() noexcept {
@@ -1444,6 +1485,7 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
 
   TryEnableKbkSubGraphExecMode(graph_compiler_info, actor_set.get());
   TryEnableInputOptimize(graph_compiler_info, actor_set.get());
+  CheckInferPerformanceFeature(graph_compiler_info);
 
   // Create the graph_parameter_store of the current graph
   if (EnableInputOptimize()) {
