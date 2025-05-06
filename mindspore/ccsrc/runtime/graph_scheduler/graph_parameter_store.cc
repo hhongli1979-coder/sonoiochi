@@ -152,6 +152,12 @@ std::string GraphParameterStore::GetParameterDeviceName(size_t outer_index, size
 }
 
 Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {
+  // Process tensor types that are frequently used to speed up fetchtensor performance.
+  if (is_tensors_[args_index]) {
+    auto tensor = utils::cast<tensor::TensorPtr>((*input_args_)[args_index]);
+    return tensor.get();
+  }
+
   if (args_index >= buffers_.size()) {
     MS_LOG(EXCEPTION) << "Index " << args_index << " is out of buffers range " << buffers_.size() << ".";
   }
