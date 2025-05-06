@@ -22,7 +22,7 @@
 
 namespace mindspore {
 namespace opt {
-static const size_t kMaxRecursiveDepth = 6;
+static const size_t kMaxRecursiveDepth = 20;
 
 bool ConvertListToTuple::Run(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
