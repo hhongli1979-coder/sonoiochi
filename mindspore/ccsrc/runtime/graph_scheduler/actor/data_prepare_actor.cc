@@ -1078,8 +1078,8 @@ void DataPrepareActor::PrepareDataForValueNodeTensor(const ValueNodePtr &node, c
   UpdateRefCount(device_tensor.get(), true);
 
   SyncTensorData(tensor, device_tensor, node, device_context, context, real_strategy_);
-  MS_LOG(DEBUG) << "Prepare device data for value node: " << node->DebugString() << ", output index: " << 0
-                << " device address:" << device_tensor << " ptr:" << device_tensor->GetPtr();
+  MS_LOG(INFO) << "Prepare device data for value node: " << node->DebugString() << ", output index: " << 0
+               << " device address:" << device_tensor << " ptr:" << device_tensor->GetPtr();
   CopyDataFromDeviceTensorStore(front_node, node, device_tensor, device_context, context);
 }
 
