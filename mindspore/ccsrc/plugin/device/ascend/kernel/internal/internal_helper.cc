@@ -50,6 +50,7 @@ internal::DataType TransInternalDataType(TypeId ms_type) {
     {kNumberTypeInt16, internal::DataType::kTypeInt16},
     {kNumberTypeUInt16, internal::DataType::kTypeUint16},
     {kNumberTypeInt8, internal::DataType::kTypeInt8},
+    {kNumberTypeInt4, internal::DataType::kTypeInt4},
     {kNumberTypeUInt8, internal::DataType::kTypeUint8},
     {kNumberTypeInt64, internal::DataType::kTypeInt64},
     {kNumberTypeUInt64, internal::DataType::kTypeUint64},
