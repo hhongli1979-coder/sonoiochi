@@ -32,7 +32,6 @@
 namespace mindspore {
 namespace opt {
 namespace {
-constexpr int64_t kAll2AllSize = 262144;
 void LabelBpBegin(const std::vector<CNodePtr> &begin_cnodes, const std::string &output_tags) {
   if (!begin_cnodes.empty()) {
     size_t middle_cnode_index = begin_cnodes.size() / kSizeTwo;
@@ -44,24 +43,38 @@ void LabelBpBegin(const std::vector<CNodePtr> &begin_cnodes, const std::string &
   }
 }
 
-AnfNodePtr GetInputNode(const AnfNodePtr &node, std::function<std::pair<bool, size_t>(const CNodePtr &)> check_filter) {
-  std::queue<AnfNodePtr> node_queue;
-  node_queue.push(node);
-  while (!node_queue.empty()) {
-    auto end = node_queue.front();
-    node_queue.pop();
-    if (!end->isa<CNode>()) {
-      return end;
-    }
-    auto cnode_queue_end = end->cast<CNodePtr>();
-    auto check_res = check_filter(cnode_queue_end);
-    if (!check_res.first) {
-      return end;
-    }
-    node_queue.push(cnode_queue_end->input(check_res.second));
+void LabelNopLayerBeginEnd(const NodeUsersMap &node_users, const std::vector<CNodePtr> &begin_cnodes,
+                           const std::string &input_tags, const std::string &output_tags) {
+  if (begin_cnodes.size() < kSizeFour) {
+    return;
   }
-  return node;
+  size_t middle_cnode_index = begin_cnodes.size() / kSizeTwo;
+  size_t first_half_half_cnode_index = begin_cnodes.size() / kSizeFour;
+  auto first_cnode = begin_cnodes[first_half_half_cnode_index];
+  first_cnode->AddAttr(output_tags, MakeValue<size_t>(0));
+  if (first_half_half_cnode_index >= 1 && output_tags == kCNodeAttrBackwardAll2AllOutput) {
+    begin_cnodes[first_half_half_cnode_index - 1]->AddAttr(kCNodeAttr1f1bIndexBpBegin, MakeValue(true));
+  }
+  auto middle_cnode = begin_cnodes[middle_cnode_index];
+  middle_cnode->AddAttr(input_tags, MakeValue<size_t>(0));
+  ;
+  auto all2all_outputs = node_users.at(middle_cnode);
+  for (const auto &all2all_output_pair : all2all_outputs) {
+    if (IsPrimitiveCNode(all2all_output_pair.first)) {
+      all2all_output_pair.first->cast<CNodePtr>()->AddAttr(output_tags, MakeValue<size_t>(kIndex1));
+    }
+  }
+  size_t last_half_half_cnode = begin_cnodes.size() * kSizeThree / kSizeFour;
+  auto end_cnode = begin_cnodes[last_half_half_cnode];
+  end_cnode->AddAttr(input_tags, MakeValue<size_t>(kIndex1));
+  if (begin_cnodes.size() > last_half_half_cnode + kSizeOne && input_tags == kCNodeAttrForwardAll2AllInput) {
+    begin_cnodes[last_half_half_cnode + kSizeOne]->AddAttr(kCNodeAttr1f1bMiddleCNode, MakeValue(true));
+    for (size_t k = last_half_half_cnode + kSizeTwo; k < begin_cnodes.size(); ++k) {
+      begin_cnodes[k]->AddAttr(kCNodeAttr1f1bLastCNode, MakeValue(true));
+    }
+  }
 }
+
 
 void LabelOutputNodesWithCheck(const AnfNodePtr &node, std::function<bool(const AnfNodePtr &)> check) {
   auto func_graph = node->func_graph();
@@ -132,81 +145,15 @@ FuncGraphManagerPtr GetManager(const FuncGraphPtr &cur_graph) {
   return mng;
 }
 
-bool IsNeededAllGatherReduceScatter(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
-  bool is_target = false;
-  if (pp_1f1b_value.find("MorphAllGather") != std::string::npos) {
-    is_target =
-      is_target || (IsPrimitiveCNode(cnode, prim::kPrimAllGather) &&
-                    GetCNodePrimitive(cnode)->instance_name().find("parallel_optimizer") == std::string::npos &&
-                    GetCNodePrimitive(cnode)->instance_name().find("redistribution") == std::string::npos &&
-                    GetCNodePrimitive(cnode)->instance_name().find("forward_op") == std::string::npos);
-  } else if (pp_1f1b_value.find("AllGather") != std::string::npos) {
-    is_target =
-      is_target || (IsPrimitiveCNode(cnode, prim::kPrimAllGather) &&
-                    GetCNodePrimitive(cnode)->instance_name().find("parallel_optimizer") == std::string::npos);
-  }
-  if (pp_1f1b_value.find("MorphReduceScatter") != std::string::npos) {
-    is_target =
-      is_target || (IsPrimitiveCNode(cnode, prim::kPrimReduceScatter) &&
-                    GetCNodePrimitive(cnode)->instance_name().find("parallel_optimizer") == std::string::npos &&
-                    GetCNodePrimitive(cnode)->instance_name().find("redistribution") == std::string::npos &&
-                    GetCNodePrimitive(cnode)->instance_name().find("forward_op") == std::string::npos);
-  } else if (pp_1f1b_value.find("ReduceScatter") != std::string::npos) {
-    is_target =
-      is_target || (IsPrimitiveCNode(cnode, prim::kPrimReduceScatter) &&
-                    GetCNodePrimitive(cnode)->instance_name().find("parallel_optimizer") == std::string::npos);
-  }
-  return is_target;
-}
-
-bool IsNeededShape(const CNodePtr &cnode) {
-  if (!(cnode->input(kIndex1)->abstract() && cnode->input(kIndex1)->abstract()->GetShape())) {
-    return true;
-  }
-  auto a2a_shape = cnode->input(kIndex1)->abstract()->GetShape()->GetShapeVector();
-  auto a2a_size = std::accumulate(a2a_shape.begin(), a2a_shape.end(), 1, std::multiplies<int64_t>());
-  if (std::find(a2a_shape.begin(), a2a_shape.end(), -1) != a2a_shape.end()) {
-    auto input_node = GetInputNode(cnode->input(kIndex1), [&](const CNodePtr &cnode) {
-      bool filter = IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
-                    IsPrimitiveCNode(cnode, prim::kPrimReshape) || IsPrimitiveCNode(cnode, prim::kPrimCast);
-      return std::make_pair(filter, 1);
-    });
-    if (!input_node->isa<CNode>()) {
-      return true;
-    }
-    auto input_cnode = input_node->cast<CNodePtr>();
-    if (input_cnode->input(kIndex1)->abstract() && input_cnode->input(kIndex1)->abstract()->GetShape()) {
-      auto a2a_input_shape = input_cnode->input(kIndex1)->abstract()->GetShape()->GetShapeVector();
-      auto a2a_input_size =
-        std::accumulate(a2a_input_shape.begin(), a2a_input_shape.end(), 1, std::multiplies<int64_t>());
-      if (std::find(a2a_input_shape.begin(), a2a_input_shape.end(), -1) != a2a_input_shape.end()) {
-        return true;
-      }
-      return a2a_input_size >= kAll2AllSize;
-    }
-  }
-  return a2a_size >= kAll2AllSize;
-}
-
 bool IsNeededCNode(const CNodePtr &cnode) {
   if (!common::AnfAlgo::IsCommunicationOp(cnode)) {
     return false;
   }
-  if (!IsNeededShape(cnode)) {
+  if (!common::AnfAlgo::IsNeededShape(cnode)) {
     return false;
   }
   auto pp_1f1b_value = MsContext::GetInstance()->get_param<std::string>(MS_CTX_PP_1F1B_OVERLAP);
-
-  bool is_target = false;
-  if (pp_1f1b_value.find("AlltoAll") != std::string::npos) {
-    is_target =
-      is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
-  }
-  if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
-    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
-  }
-  is_target = is_target || IsNeededAllGatherReduceScatter(cnode, pp_1f1b_value);
-  return is_target;
+  return common::AnfAlgo::IsNeededOverlapComm(cnode, pp_1f1b_value);
 }
 }  // namespace
 void LabelAll2AllInputOutput(const FuncGraphPtr &cur_graph, const std::string &input_tags,
@@ -248,10 +195,12 @@ void LabelAll2AllInputOutput(const FuncGraphPtr &cur_graph, const std::string &i
       push_begin_cnode = false;
     }
   }
-
   LabelBpBegin(begin_cnodes, output_tags);
   if (last_a2a_index > 0) {
+    LabelBpBegin(begin_cnodes, output_tags);
     LabelEndCNode(order_cnode_list, input_tags, all2all_input_index, last_a2a_index);
+  } else {
+    LabelNopLayerBeginEnd(node_users, begin_cnodes, input_tags, output_tags);
   }
 }
 
