@@ -93,6 +93,7 @@ class MoEConfig:
             raise ValueError(f"'num_experts_chosen' must not be larger than 'expert_num', "
                              f"but got {num_experts_chosen}.")
         self.expert_num = expert_num
+        self.expert_num2 = expert_num
         self.capacity_factor = capacity_factor
         self.aux_loss_factor = aux_loss_factor
         self.num_experts_chosen = num_experts_chosen
