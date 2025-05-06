@@ -288,6 +288,7 @@ void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager,
 void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
+    MS_LOG(WARNING) << "full micro exit"; 
     return;
   }
   auto context = MsContext::GetInstance();

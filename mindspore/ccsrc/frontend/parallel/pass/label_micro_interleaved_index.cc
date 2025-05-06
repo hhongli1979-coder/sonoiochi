@@ -28,6 +28,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace parallel {
@@ -127,6 +128,8 @@ void LabelMicroInterleavedIndexForBackwardCommNodes(const std::vector<CNodePtr> 
 void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
   CNodePtr micro_interleaved_add = nullptr;
   for (auto &cnode : all_nodes) {
+    MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope();
+    MS_LOG(WARNING) << "cnode input size: " << cnode->size();
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
@@ -221,17 +224,21 @@ void LabelMicroInterleavedIndexPipelineStage(const std::vector<CNodePtr> &all_no
 // slice                             Add
 //      -> A1 -> B1 -> C1 -> D1 ->
 void LabelMicroInterleavedIndex(const FuncGraphPtr &graph) {
+  MS_LOG(WARNING) << "enable_micro_interleaved: " << enable_micro_interleaved() << std::endl;
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
-      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
+      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel &&
+      common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {
     return;
   }
-  if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved()) {
+  if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved() &&
+      common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {
     return;
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
   if (cell_reuse) {
+    MS_LOG(WARNING) << "cell_reuse?" << std::endl;
     return;
   }
   MS_EXCEPTION_IF_NULL(graph);
@@ -239,6 +246,7 @@ void LabelMicroInterleavedIndex(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(manager);
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
   std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
+  MS_LOG(WARNING) << "pipeline_stage_split_num: " << parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() << std::endl;
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() == 1) {
     LabelMicroInterleavedIndex(origin_nodes_topological);
     return;
