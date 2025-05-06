@@ -674,7 +674,6 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<KernelTensor> *const co
     const auto &dest_device_context = output_index_to_copy_kt.second.second.first;
     const auto &src_kernel_tensor = kernel_actor->output_kernel_tensors_.at(output_index);
     const auto &src_device_address = src_kernel_tensor->device_address().get();
-    // const auto &src_device_context = kernel_actor->device_contexts_[0];
     const auto &ref_output_kernel_tensors = output_index_to_copy_kt.second.second.second;
 
     if (kernel_actor->is_dynamic_shape_) {

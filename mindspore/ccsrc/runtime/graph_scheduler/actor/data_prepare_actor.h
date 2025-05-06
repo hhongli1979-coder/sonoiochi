@@ -141,6 +141,8 @@ class DataPrepareActor : public DebugAwareActor {
   void RecordTensorsNeedReprepare(tensor::Tensor *tensor);
   void PrepareWeightForInputOptimize(const KernelWithIndex &node_with_index, OpContext<KernelTensor> *const context,
                                      const DeviceContext *device_context);
+  void RecordInputAndConvertStatic(const std::vector<TensorPtr> &host_tensors,
+                                   const std::vector<size_t> &host_param_indexes, bool isDyn);
 
   // Remove after refact.
   bool enable_prepare_case() {

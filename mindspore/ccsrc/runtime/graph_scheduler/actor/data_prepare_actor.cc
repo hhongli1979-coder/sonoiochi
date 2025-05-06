@@ -898,6 +898,35 @@ void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tens
   }
 }
 
+void DataPrepareActor::RecordInputAndConvertStatic(const std::vector<TensorPtr> &host_tensors,
+                                                   const std::vector<size_t> &host_param_indexes, bool isDyn) {
+  if (is_enable_infer_boost_ && EnableKbkSubGraphExecute()) {
+    RecordGraphInputs(host_tensors, host_param_indexes);
+    if (has_dynamic_shape_) {
+      ActorDispatcher::set_enable_static_shape(!isDyn);
+
+      const auto &phase = graph_compiler_info_->graph_phase_;
+      bool is_increment_graph = (phase.find("increment") != std::string::npos);
+      if (EnableTraceMemory() && is_increment_graph) {
+        if (has_continuous_memory()) {
+          MS_LOG(EXCEPTION)
+            << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
+        }
+        if (!ActorDispatcher::enable_static_shape()) {
+          ActorDispatcher::set_enable_trace_dynamic_memory(true);
+        } else {
+          ActorDispatcher::set_enable_use_trace_memory(true);
+          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
+          if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
+            MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: " << graph_compiler_info_->name_
+                         << ", graph phase: " << graph_compiler_info_->graph_phase_;
+          }
+        }
+      }
+    }
+  }
+}
+
 void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   size_t host_data_size = host_data_source_actor_->data_nodes().size();
@@ -968,31 +997,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
     }
   }
 
-  if (is_enable_infer_boost_ && EnableKbkSubGraphExecute()) {
-    RecordGraphInputs(host_tensors, host_param_indexes);
-    if (has_dynamic_shape_) {
-      ActorDispatcher::set_enable_static_shape(!isDyn);
-
-      const auto &phase = graph_compiler_info_->graph_phase_;
-      bool is_increment_graph = (phase.find("increment") != std::string::npos);
-      if (EnableTraceMemory() && is_increment_graph) {
-        if (has_continuous_memory()) {
-          MS_LOG(EXCEPTION)
-            << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
-        }
-        if (!ActorDispatcher::enable_static_shape()) {
-          ActorDispatcher::set_enable_trace_dynamic_memory(true);
-        } else {
-          ActorDispatcher::set_enable_use_trace_memory(true);
-          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
-          if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
-            MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: " << graph_compiler_info_->name_
-                         << ", graph phase: " << graph_compiler_info_->graph_phase_;
-          }
-        }
-      }
-    }
-  }
+  RecordInputAndConvertStatic(host_tensors, host_param_indexes, isDyn);
   host_tensor_queue_->Push(host_tensors);
 }
 

@@ -104,11 +104,6 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddre
   }
   bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size);
 
-  // void set_groups(int64_t groups) { groups_ = groups; }
-  // void set_launch_transdata(const std::shared_ptr<LaunchTransData> &launch_transdata) {
-  //   launch_transdata_ = launch_transdata;
-  // }
-
  protected:
   bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;
   bool CopyHostToDevice(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;
@@ -163,10 +158,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddre
   // GetDevicePtr()), device pointer is to really used by communication node, and communication_ptr_ is used to free
   // memory to Ascend memory pool.
   uint8_t *communication_ptr_{nullptr};
-  // LaunchTransDataPtr launch_transdata_{nullptr};
 };
 using AscendDeviceAddressPtr = std::shared_ptr<AscendDeviceAddress>;
-// using LaunchTransDataPtr = std::shared_ptr<LaunchTransData>;
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
