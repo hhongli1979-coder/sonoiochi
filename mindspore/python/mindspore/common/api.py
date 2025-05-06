@@ -214,6 +214,11 @@ def _handle_func_args(func, *args, **kwargs):
         args = bound_arguments.args
         kwargs = bound_arguments.kwargs
 
+    return args, kwargs
+
+
+def _check_func_args(func, *args):
+    """Check the *args inputs of the function"""
     positional_args = 0
     default_args = 0
     has_var = False
@@ -227,14 +232,13 @@ def _handle_func_args(func, *args, **kwargs):
                 default_args += 1
 
     if has_var:
-        return args, kwargs
+        return
 
     if len(args) < positional_args:
         raise TypeError(f"Function {func.__name__} needs {positional_args} positional argument, but got {len(args)}.")
     if len(args) > positional_args + default_args:
         raise TypeError(f"Function {func.__name__} needs {positional_args} positional argument and {default_args} "
                         f"default argument, total {positional_args + default_args}, but got {len(args)}.")
-    return args, kwargs
 
 
 sys_path = list(sys.path)
@@ -640,16 +644,6 @@ class _JitExecutor:
             except Exception as err:
                 _pynative_executor.clear_res()
                 raise err
-        else:  # get compiled args to generate run args by _generate_run_args
-            compile_args = self._generate_compile_args(args_list)
-            key_id = self._get_key_id()
-            compile_args = get_auto_dynamic_shape_args_with_check_input_signature(
-                compile_args,
-                key_id,
-                self.input_signature,
-                self._enable_auto_dynamic
-            )
-            self._compile_args = compile_args
 
         new_inputs = self._generate_run_args(args_list, kwargs)
         output = self._graph_executor(
@@ -664,6 +658,7 @@ class _JitExecutor:
         predict, res = self._predict(*args, **kwargs)
         if predict:
             return res
+        _check_func_args(self.fn, *args)
         if jit_context() and jit_context().is_nested():
             return jit_context().run_graph("", None, *())
         args_list = args
@@ -716,6 +711,9 @@ class _JitExecutor:
         # 2) Args contains sequence with gradient tensor.
         compile_args = _add_mutable_attr(args, compile_args, _pynative_executor.requires_grad())
         self._compile_args = compile_args
+        # Store the compile_args in the cell obj for incremental inference.
+        if self.obj is not None:
+            self.obj._compile_args = compile_args
         generate_name, echo_function_name = self._get_generate_name()
         # The full Function name
         full_function_name = generate_name
@@ -770,11 +768,8 @@ class _JitExecutor:
 
         # If enable compile cache, get the dependency files list and set to graph executor.
         self._set_compile_cache_dep_files()
-        if self.jit_config_dict:
-            self._graph_executor.set_jit_config(self.jit_config_dict)
-        else:
-            jit_config_dict = JitConfig().jit_config_dict
-            self._graph_executor.set_jit_config(jit_config_dict)
+
+        self._set_jit_config()
 
         if self.obj is None:
             # Set an attribute to fn as an identifier.
@@ -800,6 +795,14 @@ class _JitExecutor:
             self.obj.phase_cache[self.obj.phase] = phase
 
         return phase
+
+    def _set_jit_config(self):
+        """Set the jit config to the executor."""
+        if self.jit_config_dict:
+            self._graph_executor.set_jit_config(self.jit_config_dict)
+        else:
+            jit_config_dict = JitConfig().jit_config_dict
+            self._graph_executor.set_jit_config(jit_config_dict)
 
     @staticmethod
     def _optimizer_state_init(opt_states):
@@ -889,6 +892,8 @@ class _JitExecutor:
         Returns:
             new_inputs, new input args, which are required for running.
         """
+        if self._compile_args is None and self.obj is not None:
+            self._compile_args = self.obj._compile_args
         return _get_args_for_run(self, args_list, kwargs, self._compile_args)
 
     def _get_func_graph_proto(self, obj, exec_id, ir_type="onnx_ir", use_prefix=False, incremental=False):
