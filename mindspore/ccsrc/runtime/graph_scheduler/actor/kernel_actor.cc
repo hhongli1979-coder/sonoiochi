@@ -1215,7 +1215,22 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
   }
 }
 
+auto time_start = std::chrono::system_clock::now();
+auto time_end = std::chrono::system_clock::now();
+size_t total_time = 0;
+size_t cnt = 0;
+
 void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context) {
+  time_start = std::chrono::system_clock::now();
+  auto time_gap = std::chrono::duration_cast<std::chrono::nanoseconds>(time_start - time_end).count();  // ns
+  if (time_gap < 4000 && time_gap > 10) {
+    total_time += time_gap;
+    cnt++;
+  }
+  if (cnt % 500 == 0 && cnt > 0) {
+    MS_LOG(WARNING) << "lzylog launch gap ave: " << (float)total_time / cnt << " ns, cnt: " << cnt;
+  }
+
   if (IsRunningFailed(context)) {
     MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
@@ -1281,6 +1296,7 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
       SendMemoryFreeReq(context);
     }
   }
+  time_end = std::chrono::system_clock::now();
 }
 
 void KernelActor::InferAndUpdateDeviceTensorSize(OpContext<DeviceTensor> *const context) {
