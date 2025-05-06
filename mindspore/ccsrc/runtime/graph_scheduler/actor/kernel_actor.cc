@@ -687,7 +687,7 @@ void KernelActor::SetSomasMemory(OpContext<DeviceTensor> *const context) const {
       }
       MS_LOG(DEBUG) << "Set ptr:" << device_ptr << " to device address:" << output_device_tensors_[i]
                     << " in actor:" << GetAID();
-      output_device_tensors_[i]->set_ptr(device_ptr);
+      output_device_tensors_[i]->kernel_tensor()->set_device_ptr(device_ptr);
       if (somas_graph_output_indexes_.count(i)) {
         output_device_tensors_[i]->IncreaseNewRefCount();
         MS_LOG(DEBUG) << "Add new ref count for somas output address:" << output_device_tensors_[i]
@@ -703,7 +703,7 @@ void KernelActor::SetSomasMemory(OpContext<DeviceTensor> *const context) const {
       auto device_ptr = GetSomasDevicePtr(somas_workspace[i].first);
       // In this scenario, the Init function can ensure that the pointer of the relevant operation is not nullptr.
       // In order to perform performance, the pointer validity is not checked here.
-      workspace_device_tensors_[i]->set_ptr(device_ptr);
+      workspace_device_tensors_[i]->kernel_tensor()->set_device_ptr(device_ptr);
     }
   }
 }
@@ -764,7 +764,7 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
       // which is swapped out.
       MS_LOG(DEBUG) << "Set device ptr of " << out_in.first << "th ref output the same as input " << out_in.second
                     << ": " << ptr;
-      output_device_tensors_[out_in.first]->set_ptr(ptr);
+      output_device_tensors_[out_in.first]->kernel_tensor()->set_device_ptr(ptr);
     }
   }
   MemoryManagerActor::GetInstance()->AllocateMemory(&memory_alloc_list_, device_contexts_[0], context, GetAID());

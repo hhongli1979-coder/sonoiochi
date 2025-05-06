@@ -818,6 +818,11 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<DeviceTensor> *const 
       if (device_tensor->new_ref_count() != SIZE_MAX) {
         // No user for this input in graph.
         MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
+        MS_LOG(DEBUG) << "Free ref count for no used parameter:" << iter.second.first.first->DebugString()
+                      << " inner index:" << iter.second.first.second << " out index:" << iter.second.second
+                      << " device tensor:" << device_tensor->PrintInfo()
+                      << " device context:" << device_contexts_[0]->device_context_key().ToString()
+                      << " for actor:" << GetAID();
       }
     }
   }
