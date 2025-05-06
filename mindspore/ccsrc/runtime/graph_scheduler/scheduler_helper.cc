@@ -242,10 +242,6 @@ void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const Ker
       auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
       MS_EXCEPTION_IF_NULL(graph_parameter_store);
       auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(anf_node.get());
-      auto tensor_in_store = graph_parameter_store->Fetch(outer_idx, 0);
-      if (tensor_in_store != nullptr && tensor_in_store->device_address() != nullptr) {
-        return;
-      }
       auto store_kernel_tensor = graph_parameter_store->Fetch(outer_idx, 0);
 
       // Push kernel tensor of weight into parameter store.
