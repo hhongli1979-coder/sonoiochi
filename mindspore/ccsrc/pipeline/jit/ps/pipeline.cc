@@ -2702,7 +2702,9 @@ bool RunJitPipeline() {
 
 void PreJit(const py::object &args, const py::object &kwargs) {
   const auto &self = GetSelfFromArgs(args);
-  parse::Parser::InitParserEnvironment(self);
+  if (self.ptr() != nullptr && !py::cast<bool>(py::getattr(self, "_init_top_scope"))) {
+    parse::Parser::InitParserEnvironment(self);
+  }
 }
 
 void CleanCache() {
