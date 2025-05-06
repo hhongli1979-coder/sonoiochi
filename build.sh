@@ -14,6 +14,7 @@
 # limitations under the License.
 # ============================================================================
 
+
 set -e
 BASEPATH=$(cd "$(dirname $0)"; pwd)
 export CUDA_PATH=""
