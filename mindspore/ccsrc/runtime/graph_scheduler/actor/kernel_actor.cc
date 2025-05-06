@@ -363,6 +363,7 @@ void KernelActor::InitInputInfo() {
   input_launch_tensors_.resize(real_input_num_);
   input_kernel_tensors_.resize(real_input_num_);
   input_kernel_tensors_for_infer_.resize(real_input_num_);
+  is_first_used_params_.resize(real_input_num_);
   for (auto &input_kernel_tensor : input_kernel_tensors_) {
     (void)memory_free_list_.emplace_back(input_kernel_tensor);
     if (recorder_aid_ != nullptr) {

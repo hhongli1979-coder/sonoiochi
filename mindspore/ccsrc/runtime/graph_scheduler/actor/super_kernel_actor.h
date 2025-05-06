@@ -244,9 +244,6 @@ class SuperKernelActor : public DebugAwareActor {
 
   // Record whether the input is used by kernel actor.
   std::vector<bool> is_input_used_;
-  // Record every param first used kernel actor to correct the ref count.
-  mindspore::HashMap<KernelRunnerPtr, std::vector<std::pair<size_t, size_t>>>
-    first_used_kernel_actor_to_graph_parameters_map_;
   // Record which kernel actor should insert event when fetch parameter on non-default stream.
   mindspore::HashSet<KernelRunner *> kernel_actors_insert_event_;
 

@@ -770,15 +770,9 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
     return;
   }
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FetchParameterInput");
-  const auto &iter = first_used_kernel_actor_to_graph_parameters_map_.find(kernel_actor);
-  bool is_first_use_param_kernel_actor = iter != first_used_kernel_actor_to_graph_parameters_map_.end();
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
     size_t kernel_input_index = parameter_index.first;
-    bool is_first_user =
-      is_first_use_param_kernel_actor && (std::find_if(iter->second.begin(), iter->second.end(),
-                                                       [kernel_input_index](const std::pair<size_t, size_t> &item) {
-                                                         return item.first == kernel_input_index;
-                                                       }) != iter->second.end());
+    bool is_first_user = kernel_actor->is_first_used_params_[kernel_input_index];
     auto kernel_tensor =
       FetchParameter(parameter_index.second, context, kernel_actor->GetAID(), is_first_user, stream_id);
     const auto &device_tensor = kernel_tensor->device_address();
@@ -789,20 +783,16 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
                   << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
                   << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
     kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
-  }
-
-  if (is_first_use_param_kernel_actor) {
-    for (const auto &input_pair : iter->second) {
-      auto actor_input_idx = input_pair.first;
+    if (is_first_user) {
       if (memory_free_lists_.empty()) {
         memory_free_lists_.push({});
       }
       if (ActorDispatcher::enable_use_trace_memory()) {
-        if (kernel_actor->input_kernel_tensors_[actor_input_idx]->new_ref_count() != SIZE_MAX) {
+        if (kernel_actor->input_kernel_tensors_[kernel_input_index]->new_ref_count() != SIZE_MAX) {
           std::lock_guard<SpinLock> locker(spin_lock);
-          memory_free_lists_.back().emplace_back(kernel_actor->input_kernel_tensors_[actor_input_idx]);
+          memory_free_lists_.back().emplace_back(kernel_actor->input_kernel_tensors_[kernel_input_index]);
           MS_LOG(DEBUG) << "Add memory free list for trace:"
-                        << kernel_actor->input_kernel_tensors_[actor_input_idx]->PrintInfo()
+                        << kernel_actor->input_kernel_tensors_[kernel_input_index]->PrintInfo()
                         << " in actor:" << GetAID();
         }
       }
@@ -2203,8 +2193,7 @@ void SuperKernelActor::LinkKernelActors() {
 }
 
 void ParamFirstUsedKernelActorsToMap(
-  const std::vector<std::pair<KernelRunnerPtr, size_t>> &param_first_used_kernel_actors,
-  mindspore::HashMap<KernelRunnerPtr, std::vector<std::pair<size_t, size_t>>> *kernel_actor_to_graph_parameters_map) {
+  const std::vector<std::pair<KernelRunnerPtr, size_t>> &param_first_used_kernel_actors) {
   if (!EnableInputOptimize()) {
     return;
   }
@@ -2214,13 +2203,7 @@ void ParamFirstUsedKernelActorsToMap(
     if (kernel_actor == nullptr) {
       continue;
     }
-    const auto &iter = (*kernel_actor_to_graph_parameters_map).find(kernel_actor);
-    if (iter == (*kernel_actor_to_graph_parameters_map).end()) {
-      (*kernel_actor_to_graph_parameters_map)[kernel_actor].emplace_back(actor_input_idx, i);
-    } else {
-      auto &param_map_list = iter->second;
-      param_map_list.push_back({actor_input_idx, i});
-    }
+    kernel_actor->set_is_first_used_param(true, actor_input_idx);
   }
 }
 
@@ -2314,7 +2297,7 @@ void SuperKernelActor::AnalyseNodesDependence(
   }
 
   CollectStreamFirstUsedParamKernelActors(&param_first_used_actors_on_stream);
-  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors, &first_used_kernel_actor_to_graph_parameters_map_);
+  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors);
   RecordInputParamsWithoutUser(graph_, parameter_indexs_map, input_params_use_cnt_, &input_params_no_user_);
   CalculateParameterUsedTimes(parameter_used_times);
 }

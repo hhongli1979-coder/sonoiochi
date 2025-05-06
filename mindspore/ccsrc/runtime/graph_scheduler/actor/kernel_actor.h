@@ -121,6 +121,14 @@ class KernelActor : public DebugAwareActor {
 
   void set_insert_input_event(bool insert_input_event) { insert_input_event_ = insert_input_event; }
 
+  void set_is_first_used_param(bool is_first_used_param, size_t index) {
+    if (index >= is_first_used_params_.size()) {
+      MS_LOG(EXCEPTION) << "Out of range for setting first used param, index: " << index
+                        << ", size: " << is_first_used_params_.size();
+    }
+    is_first_used_params_[index] = is_first_used_param;
+  }
+
   // Reset state for UCE.
   void ResetState() override;
 
@@ -330,6 +338,7 @@ class KernelActor : public DebugAwareActor {
   mindspore::HashMap<size_t, size_t> increase_ref_count_size_;
   std::vector<bool> is_output_kernel_;
   std::vector<bool> is_monad_input_;
+  std::vector<bool> is_first_used_params_;
   bool is_mc2_kernel_{false};
   // This flag are only valid in control flow. In inline control flow, due to the existence of switch branches, some
   // kernel actors will not be executed, and the condition switch actor controls whether to execute. It points to
