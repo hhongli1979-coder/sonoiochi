@@ -498,8 +498,7 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, KernelTensor *kernel_
   if (input_use_cnt == 0) {
     if (device_tensor->original_ref_count() != SIZE_MAX) {
       // No user for this input in graph.
-      MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor.get(), device_contexts_[0],
-                                                              GetAID().Name());
+      MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor, device_contexts_[0], GetAID().Name());
     }
     return;
   }
@@ -510,7 +509,7 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, KernelTensor *kernel_
     device_tensor->IncreaseDynamicRefCount(GetAID().Name(), SizeToInt(input_use_cnt));
   }
   // Need to decrease current ref count once.
-  MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor.get(), device_contexts_[0], GetAID().Name());
+  MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor, device_contexts_[0], GetAID().Name());
 }
 
 void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<KernelTensor> *const context) {
@@ -842,7 +841,8 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<KernelTensor> *const 
                       << " device tensor:" << device_tensor->PrintInfo()
                       << " device context:" << device_contexts_[0]->device_context_key().ToString()
                       << " for actor:" << GetAID();
-        MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
+        MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor.get(), device_contexts_[0],
+                                                                GetAID().Name());
       }
     }
   }
