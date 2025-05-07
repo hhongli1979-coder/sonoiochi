@@ -129,6 +129,7 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
   for (auto &cnode : all_nodes) {
     MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope();
     MS_LOG(WARNING) << "cnode input size: " << cnode->size();
+    MS_LOG(WARNING) << "cnode haskPrimalAttrForwardCommNodeUniqueId: " << cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId);
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
