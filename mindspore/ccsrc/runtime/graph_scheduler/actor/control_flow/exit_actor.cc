@@ -287,12 +287,6 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<KernelTensor> *const cont
                                    " for actor:" + GetAID().Name();
           SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
         }
-        if (input_kernel_tensors_[index] == nullptr) {
-          std::string error_info =
-            "Invalid input device address index:" + std::to_string(index) + " for index:" + std::to_string(i) +
-            " total size:" + std::to_string(input_kernel_tensors_.size()) + " for actor:" + GetAID().Name();
-          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
-        }
         addr_list.emplace_back(input_kernel_tensors_[index].get());
       }
       KernelTensorPtr new_kernel_tensor = nullptr;
