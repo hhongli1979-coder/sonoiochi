@@ -279,6 +279,9 @@ bool IsNeededOverlapCommA2a(const CNodePtr &cnode, const std::string &pp_1f1b_va
   if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
     is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
   }
+  if (pp_1f1b_value.find("AllReduce") != std::string::npos) {
+    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAllReduce);
+  }
   return is_target;
 }
 }  // namespace
