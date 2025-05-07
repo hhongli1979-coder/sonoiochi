@@ -578,7 +578,7 @@ bool AscendMemoryPool::UseEnhancedMemoryPool() {
   bool enable_memory_vlog = IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY);
   return enable_debugger || enable_debug_log || enable_memory_vlog ||
          common::IsEnableAllocConfig(common::kAllocMemoryTracker) ||
-         common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat) || common::IsDryRun();
+         common::IsEnableRuntimeConfig(common::kRuntimeMemoryStat);
 }
 
 std::string AscendMemoryPool::ParseDebugConfig(std::string input, std::string config) {
