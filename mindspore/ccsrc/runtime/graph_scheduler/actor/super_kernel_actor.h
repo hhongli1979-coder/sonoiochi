@@ -183,7 +183,7 @@ class SuperKernelActor : public DebugAwareActor {
 
   void TrackInputMemory();
 
-  void FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context);
+  void FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context,size_t stream_id = SIZE_MAX);
   void FreeInputParamWithoutUser(OpContext<DeviceTensor> *const context);
   void RecordKernelActorWeight();
 
@@ -239,7 +239,8 @@ class SuperKernelActor : public DebugAwareActor {
   // Record the ref count should be increase for output of kernel actor.
   mindspore::HashMap<KernelActor *, mindspore::HashMap<size_t, size_t>> kernel_actor_to_increase_new_ref_count_;
   // Record every param first used kernel actor to correct the ref count.
-  mindspore::HashMap<KernelActorPtr, std::vector<std::pair<size_t, size_t>>> kernel_actor_to_graph_parameters_map_;
+  mindspore::HashMap<KernelActorPtr, std::vector<std::pair<size_t, size_t>>>
+    first_used_kernel_actor_to_graph_parameters_map_;
   // Record which kernel actor should insert event when fetch parameter on non-default stream.
   mindspore::HashSet<KernelActor *> kernel_actors_insert_event_;
 
@@ -276,8 +277,6 @@ class SuperKernelActor : public DebugAwareActor {
   static std::vector<DeviceEventPtr> events_;
   static std::vector<AsyncRQueuePtr> queues_;
 
-  // Remove after input optimize simplify.
-  bool first_step_for_inference_{true};
   bool enable_infer_boost_{false};
 
   // Whether the actor include a control flow actor.

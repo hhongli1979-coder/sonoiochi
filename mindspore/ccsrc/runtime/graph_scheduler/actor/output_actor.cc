@@ -177,7 +177,7 @@ void OutputActor::FetchParameterInput(OpContext<DeviceTensor> *const context) {
 
     const auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape());
     auto &device_context = device_contexts_[output_position];
-    auto device_tensor = FetchParameter(parameter_index.second, context, device_context, GetAID());
+    auto device_tensor = FetchParameter(parameter_index.second, context, GetAID());
     // Create the device address and put it into host tensor.
     if (output_node_to_tensor_device_address_.count({output_node, front_node_with_idx.second}) > 0) {
       new_tensor->set_device_address(output_node_to_tensor_device_address_[{output_node, front_node_with_idx.second}]);
