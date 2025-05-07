@@ -16,9 +16,8 @@ class InternalMoeTokenUnpermute : public InternalKernelMod {
                                        const internal::OutputsImmutableInfoList &outputs,
                                        const std::vector<KernelTensor *> &ms_inputs,
                                        const std::vector<KernelTensor *> &ms_outputs) override;
-
 };
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_MOE_TOKEN_UNPERMUTE_H_ 
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_MOE_TOKEN_UNPERMUTE_H_
