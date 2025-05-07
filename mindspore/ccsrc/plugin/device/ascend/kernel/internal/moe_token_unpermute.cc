@@ -5,7 +5,7 @@
 #include "plugin/device/ascend/kernel/internal/internal_kernel_in_out_map.h"
 
 namespace mindspore {
-namespace kernel {
+namespace kernel { 
 internal::InternalOpPtr InternalMoeTokenUnpermute::CreateKernel(const internal::InputsImmutableInfoList &inputs_ii,
                                                                 const internal::OutputsImmutableInfoList &outputs_ii,
                                                                 const std::vector<KernelTensor *> &ms_inputs,
