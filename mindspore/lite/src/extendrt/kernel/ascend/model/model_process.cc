@@ -1343,6 +1343,7 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensor *> &inputs,
   if (is_dynamic_output_) {
     bool ret = ResetDynamicOutputTensor(outputs);
     if (!ret) {
+      FreeResourceOutput(&output_infos_, outputs);
       return false;
     }
   }
