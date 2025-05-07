@@ -36,7 +36,7 @@ namespace topology {
 class BACKEND_COMMON_EXPORT ComputeGraphNode : public NodeBase {
  public:
   ComputeGraphNode(const std::string &node_id, const std::string &role)
-      : NodeBase(node_id, role), client_ip_(""), authenticated_(false), enable_hb_(false) {
+      : NodeBase(node_id, role), client_ip_(""), client_port_(""), authenticated_(false), enable_hb_(false) {
     device_id_ = UINT32_MAX;
     std::string env_device_id = common::GetEnv("DEVICE_ID");
     if (!env_device_id.empty()) {
@@ -117,6 +117,9 @@ class BACKEND_COMMON_EXPORT ComputeGraphNode : public NodeBase {
 
   // Tcp client ip address of this cgn.
   std::string client_ip_;
+
+  // Tcp client port of this cgn.
+  std::string client_port_;
 
   // Incidate whether this node is authenticated by meta server node.
   std::atomic<bool> authenticated_;

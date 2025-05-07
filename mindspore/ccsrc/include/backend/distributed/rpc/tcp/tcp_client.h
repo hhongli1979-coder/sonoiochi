@@ -68,7 +68,9 @@ class BACKEND_COMMON_EXPORT TCPClient : public RPCClientBase {
   // Force the data in the send buffer to be sent out.
   bool Flush(const std::string &dst_url) override;
 
+  // Get TCP client IP and port by server's url.
   std::string GetClientIPByDstUrl(const std::string &dst_url) const;
+  std::string GetClientPortByDstUrl(const std::string &dst_url) const;
 
  private:
   // The basic TCP communication component used by the client.

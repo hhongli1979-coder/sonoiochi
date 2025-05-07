@@ -73,8 +73,10 @@ bool TCPClient::Connect(const std::string &dst_url, size_t retry_count, const Me
       MS_LOG(INFO) << "Connected to the tcp server " << dst_url << " successfully.";
       return true;
     } else {
-      MS_LOG(WARNING) << "Failed to connect to the tcp server : " << dst_url << ", retry to reconnect(" << (i + 1)
-                      << "/" << retry_count << ")...";
+      std::string src_ip = GetClientIPByDstUrl(dst_url);
+      std::string src_port = GetClientPortByDstUrl(dst_url);
+      MS_LOG(WARNING) << "Failed to connect to the tcp server : " << dst_url << " from tcp client : " << src_ip << ":"
+                      << src_port << ", retry to reconnect(" << (i + 1) << "/" << retry_count << ")...";
       if (!tcp_comm_->Disconnect(dst_url)) {
         MS_LOG(ERROR) << "Can not disconnect from the server: " << dst_url;
         return false;
@@ -149,6 +151,10 @@ bool TCPClient::Flush(const std::string &dst_url) { return tcp_comm_->Flush(dst_
 
 std::string TCPClient::GetClientIPByDstUrl(const std::string &dst_url) const {
   return tcp_comm_->GetClientSrcIP(dst_url);
+}
+
+std::string TCPClient::GetClientPortByDstUrl(const std::string &dst_url) const {
+  return tcp_comm_->GetClientSrcPort(dst_url);
 }
 }  // namespace rpc
 }  // namespace distributed

@@ -81,7 +81,9 @@ class TCPComm {
   // Get the file descriptor of server socket.
   int GetServerFd() const;
 
+  // Get src_ip and src_port which this tcp client uses by dst_url.
   const std::string &GetClientSrcIP(const std::string &dst_url) { return dst_url_to_src_ip_[dst_url]; }
+  const std::string &GetClientSrcPort(const std::string &dst_url) { return dst_url_to_src_port_[dst_url]; }
 
   /**
    * @description: Returns the allocating callback.
@@ -140,8 +142,9 @@ class TCPComm {
   friend int DoConnect(const std::string &to, Connection *conn, ConnectionCallBack event_callback,
                        ConnectionCallBack write_callback, ConnectionCallBack read_callback);
 
-  // The map from dst_url to src_ip which this tcp client uses.
+  // The map from dst_url to src_ip and src_port which this tcp client uses.
   std::map<std::string, std::string> dst_url_to_src_ip_;
+  std::map<std::string, std::string> dst_url_to_src_port_;
 };
 }  // namespace rpc
 }  // namespace distributed
