@@ -15,7 +15,7 @@
 import os
 from tests.mark_utils import arg_mark
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level3", card_mark="allcards", essential_mark="unessential")
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="unessential")
 def test_msrun_data_parallel_model_programming():
     """
     Feature: AutoParallel(cell) in data parallel dimension
@@ -28,7 +28,7 @@ def test_msrun_data_parallel_model_programming():
                     "optimizer_parallel_autoparallel.py::test_optimizer_parallel_model_programming")
     assert ret == 0
 
-@arg_mark(plat_marks=["platform_ascend"], level_mark="level3", card_mark="allcards", essential_mark="unessential")
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="unessential")
 def test_msrun_data_parallel_functional_programming():
     """
     Feature: AutoParallel(cell) in data parallel dimension
@@ -36,7 +36,33 @@ def test_msrun_data_parallel_functional_programming():
     Expectation: The difference between the new loss and the baseline loss is in line with expectations.
     """
     ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
-                    "--master_addr=127.0.0.1 --master_port=10807 "
+                    "--master_addr=127.0.0.1 --master_port=10801 "
                     "--join=True --log_dir=./optimizer_parallel_logs/functional_programming_8_1_1_1 pytest -s -v "
                     "optimizer_parallel_autoparallel.py::test_optimizer_parallel_functional_programming")
+    assert ret == 0
+
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="unessential")
+def test_msrun_data_parallel_model_programming1():
+    """
+    Feature: AutoParallel(cell) in data parallel dimension
+    Description: Train in Model.train way using AutoParallel(cell)
+    Expectation: The difference between the new loss and the baseline loss is in line with expectations.
+    """
+    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+                    "--master_addr=127.0.0.1 --master_port=10807 "
+                    "--join=True --log_dir=./optimizer_parallel_logs/model_programming_8_1_1_1 pytest -s -v "
+                    "optimizer_parallel_autoparallel.py::test_optimizer_parallel_model_programming1")
+    assert ret == 0
+
+@arg_mark(plat_marks=["platform_ascend"], level_mark="level1", card_mark="allcards", essential_mark="unessential")
+def test_msrun_data_parallel_functional_programming1():
+    """
+    Feature: AutoParallel(cell) in data parallel dimension
+    Description: Train in functional programming way using AutoParallel(cell)
+    Expectation: The difference between the new loss and the baseline loss is in line with expectations.
+    """
+    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+                    "--master_addr=127.0.0.1 --master_port=10969 "
+                    "--join=True --log_dir=./optimizer_parallel_logs/functional_programming_8_1_1_1 pytest -s -v "
+                    "optimizer_parallel_autoparallel.py::test_optimizer_parallel_functional_programming1")
     assert ret == 0
