@@ -317,7 +317,7 @@ void InternalKernelPlugin::GetValidKernelBuildInfoWithInternalFormat(const AnfNo
   if (format_idx_iter != kNzFormatOpsList.end()) {
     auto input_nz_format_idx = format_idx_iter->second[phase_idx][0];
     auto output_nz_format_idx = format_idx_iter->second[phase_idx][1];
-    if (CheckMatMulWeightIsUnAlign(node) || support_nz_format_only || input_num == 2) {
+    if (CheckMatMulWeightIsUnAlign(node) || support_nz_format_only || input_num == 4) {
       input_nz_format_idx.push_back(0);
       output_nz_format_idx.push_back(0);
     }
