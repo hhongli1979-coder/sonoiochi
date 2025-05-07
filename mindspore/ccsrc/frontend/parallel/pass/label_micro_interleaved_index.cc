@@ -127,6 +127,15 @@ void LabelMicroInterleavedIndexForBackwardCommNodes(const std::vector<CNodePtr> 
 void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
   CNodePtr micro_interleaved_add = nullptr;
   for (auto &cnode : all_nodes) {
+    MS_LOG(WARNING) << "cnode name: " << cnode->DebugString();
+    MS_LOG(WARNING) << "cnode input size: " << cnode->size();
+    MS_LOG(WARNING) << "cnode IsPrimitiveCNode: " << IsPrimitiveCNode(cnode);
+    for(size_t i = 0; i < cnode->size(); i++){
+      if(IsPrimitiveCNode(cnode)){
+        MS_LOG(WARNING) << "cnode input " << i << ": " << cnode->input(i)->cast<CNodePtr>()->fullname_with_scope();
+      }
+    }
+
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
@@ -222,10 +231,12 @@ void LabelMicroInterleavedIndexPipelineStage(const std::vector<CNodePtr> &all_no
 //      -> A1 -> B1 -> C1 -> D1 ->
 void LabelMicroInterleavedIndex(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
-      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
+      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel &&
+      common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {
     return;
   }
-  if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved()) {
+  if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved() &&
+      common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {      
     return;
   }
   auto context = MsContext::GetInstance();
