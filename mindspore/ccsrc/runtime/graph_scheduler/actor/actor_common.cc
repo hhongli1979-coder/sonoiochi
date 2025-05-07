@@ -241,9 +241,6 @@ bool IsMemoryActor(KernelTransformType actor_type) {
 }
 
 bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph) {
-  if (common::IsCompileSimulation()) {
-    return true;
-  }
   static std::string launch_skipped = "";
   static bool first_get_launch_skipped_env = true;
   static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
@@ -266,6 +263,10 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
   } else {
     MS_LOG(ERROR) << "The luanch kernel or graph is nullptr";
     return false;
+  }
+
+  if (launch_skipped == "all" || launch_skipped == "ALL") {
+    return true;
   }
 
   if (launch_skipped == launch_name) {
