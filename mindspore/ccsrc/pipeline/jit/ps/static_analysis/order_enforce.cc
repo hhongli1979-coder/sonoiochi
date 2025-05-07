@@ -30,6 +30,7 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/compact_set.h"
+#include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -63,7 +64,11 @@ class OrderEnforcer {
         HandleMakeTupleUsers(node);
       }
     }
-    static const bool no_insert_tensormove = common::GetEnv("MS_DEV_SIDE_EFFECT_LOAD_ELIM") == "3";
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+    static const bool no_insert_tensormove =
+      common::GetEnv("MS_DEV_SIDE_EFFECT_LOAD_ELIM") == "3" || enable_infer_boost;
     // Do not insert TensorMove for all Load nodes
     if (no_insert_tensormove) {
       MS_LOG(WARNING) << "Do not insert TensorMove for all Load nodes, the memory footprint is minimal, "
