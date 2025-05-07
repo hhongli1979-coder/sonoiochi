@@ -755,7 +755,7 @@ void TensorPybind::Offload(const BaseTensorPtr &tensor, bool release) {
       return;
     }
     MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get()
-                 << ", the tensor's size is : " << device_address->GetSize();
+                 << ", the tensor's size is : " << device_address->GetSize() << ", tensor id: " << tensor->id();
     device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c());
     device_address->ClearDeviceMemory();
   } else {
@@ -788,7 +788,7 @@ void TensorPybind::Load(const Tensor &tensor) {
   runtime::Pipeline::Get().WaitForward();
   device_ctx->device_res_manager_->AllocateMemory(device_address.get());
   MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
-               << ", the tensor's size is : " << device_address->GetSize();
+               << ", the tensor's size is : " << device_address->GetSize() << ", tensor id: " << tensor.id();
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
 }
 
