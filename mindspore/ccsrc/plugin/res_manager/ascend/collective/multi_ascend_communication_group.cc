@@ -97,6 +97,24 @@ void *MultiAscendCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
   return root_info;
 }
 
+bool MultiAscendCommunicationGroup::SetGlobalCommInfo(uint32_t master_ip, uint32_t master_port,
+                                                      uint32_t total_rank_size, uint32_t node_id,
+                                                      uint32_t local_rank_size) {
+  const auto &value = common::GetConfigValue(common::kRuntimeConf, common::kRuntimeCommInitLcclOnly);
+  if (value == "1" || value == "true" || value == "True") {
+    // Only when this is infer boost and MS_ENABLE_LCCL is set to on, we only use LCCL.
+    return true;
+  }
+  if (!hccl_group_->SetGlobalCommInfo(master_ip, master_port, total_rank_size, node_id, local_rank_size)) {
+    MS_LOG(ERROR) << "Failed to SetGlobalCommInfo for HCCL group " << name_;
+    return false;
+  }
+  MS_LOG(INFO) << "Successfully SetGlobalCommInfo for HCCL group " << name_ << ", master_ip:" << master_ip
+               << ", master_port:" << master_port << ", node_id:" << node_id << ", total_rank_size:" << total_rank_size
+               << ", local_rank_size" << local_rank_size;
+  return true;
+}
+
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
