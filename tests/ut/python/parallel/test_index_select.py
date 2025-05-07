@@ -126,3 +126,66 @@ def test_index_select_shard_axis_has_reshape():
     phase = compile_graph(net, 8, "semi_auto_parallel", x, y)
     validator = ParallelValidator(net, phase)
     assert validator.check_node_inputs_has('Add-0', ['ReduceScatter-0'])
+
+
+def test_index_select_shard_axis_dp_0():
+    """
+    Feature: distribute operator index select in semi auto parallel.
+    Description: shard ((dp, mp), (dp)) axis = 0
+    Expectation: compile done without error.
+    """
+    strategy1 = ((4, 1), (2,))
+    strategy2 = ((8, 1), (8, 1))
+    net = Net(0, strategy1, strategy2)
+    x = Tensor(np.ones([8, 8]), dtype=ms.int32)
+    y = Tensor(np.ones([64, 16]), dtype=ms.float32)
+    phase = compile_graph(net, 8, "semi_auto_parallel", x, y)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs_has('Add-0', ['ReduceScatter-0'])
+
+def test_index_select_shard_axis_dp_1():
+    """
+    Feature: distribute operator index select in semi auto parallel.
+    Description: shard ((dp, mp), (dp)) axis = 0
+    Expectation: compile done without error.
+    """
+    strategy1 = ((2, 2), (2,))
+    strategy2 = ((8, 1), (8, 1))
+    net = Net(0, strategy1, strategy2)
+    x = Tensor(np.ones([8, 8]), dtype=ms.int32)
+    y = Tensor(np.ones([64, 16]), dtype=ms.float32)
+    phase = compile_graph(net, 8, "semi_auto_parallel", x, y)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs_has('Add-0', ['ReduceScatter-0'])
+
+def test_index_select_shard_axis_dp_2():
+    """
+    Feature: distribute operator index select in semi auto parallel.
+    Description: shard ((dp, mp), (dp)) axis = 0
+    Expectation: compile done without error.
+    """
+    strategy1 = ((2, 2), (2,))
+    strategy2 = ((8, 1), (8, 1))
+    net = Net(0, strategy1, strategy2)
+    x = Tensor(np.ones([8, 8]), dtype=ms.int32)
+    y = Tensor(np.ones([64, 16]), dtype=ms.float32)
+    phase = compile_graph(net, 8, "semi_auto_parallel", x, y)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs_has('Add-0', ['ReduceScatter-0'])
+
+def test_index_select_shard_axis_dp_reducescatter():
+    """
+    Feature: distribute operator gather
+    Description: gather net with strategy in semi auto parallel, gather axis is 0.
+    Expectation: compile done without error.
+    """
+    strategy1 = ((2, 2), (2,))
+    strategy2 = ((8, 1), (8, 1))
+    net = Net(0, strategy1, strategy2)
+    x = Tensor(np.ones([8, 8]), dtype=ms.int32)
+    y = Tensor(np.ones([64, 16]), dtype=ms.float32)
+    phase = compile_graph(net, 8, "semi_auto_parallel", x, y)
+    validator = ParallelValidator(net, phase)
+    rank_list = {"rank_list": '(0, 1)'}
+    assert validator.check_node_attrs('ReduceScatter-0', rank_list)
+
