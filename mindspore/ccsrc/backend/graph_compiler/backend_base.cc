@@ -1990,7 +1990,9 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
   // Main thread bind to core.
-  BindCoreForMainThread();
+  if (common::GetEnv("ORIGIN_BIND_CORE_MAIN") == "on") {
+    BindCoreForMainThread();
+  }
 
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {

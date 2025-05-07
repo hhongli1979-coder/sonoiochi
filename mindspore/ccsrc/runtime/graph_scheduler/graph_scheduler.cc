@@ -733,19 +733,21 @@ void GraphScheduler::Initialize() {
   size_t actor_queue_size = 81920;
 
   // Thread bind core for Runtime module
-  auto &bind_core_manager = ThreadBindCore::GetInstance();
-  if (bind_core_manager.is_enable_thread_bind_core_) {
-    if (actor_thread_num > kMaxBindCoreThreadNum) {
-      MS_LOG(WARNING)
-        << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
-           "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
-    } else {
-      numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
-      is_bind_core_ = true;
+  if (common::GetEnv("ORIGIN_BIND_CORE_RUNTIME") == "on") {
+    auto &bind_core_manager = ThreadBindCore::GetInstance();
+    if (bind_core_manager.is_enable_thread_bind_core_) {
+      if (actor_thread_num > kMaxBindCoreThreadNum) {
+        MS_LOG(WARNING)
+          << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
+             "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
+      } else {
+        numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+        is_bind_core_ = true;
+      }
     }
+    MS_LOG(DEBUG) << "Bind core list size: " << numa_cpus_.size();
   }
 
-  MS_LOG(DEBUG) << "Bind core list size: " << numa_cpus_.size();
   auto ret =
     actor_manager->Initialize(true, actor_thread_num, actor_and_kernel_thread_num, actor_queue_size, numa_cpus_);
   if (ret != MINDRT_OK) {
@@ -1362,6 +1364,25 @@ bool GraphScheduler::CheckSingleThreadRunningCondition(ActorSet *const actor_set
   return true;
 }
 
+void GraphScheduler::BindCoreForRuntimeThread() {
+  static bool is_bind_core_ = false;
+  if (is_bind_core_) {
+    return;
+  }
+  auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
+  if (!bind_core_manager.is_enable_thread_bind_core_) {
+    return;
+  }
+
+  const auto &core_list = bind_core_manager.get_thread_bind_core_list(runtime::kBindCoreModule::kRUNTIME);
+  if (core_list.empty()) {
+    MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Runtime actor thread.";
+  } else {
+    bind_core_manager.bind_thread_core(core_list);
+  }
+  is_bind_core_ = true;
+}
+
 void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphExecutionStrategy strategy,
                                                double execution_time) const {
   MS_EXCEPTION_IF_NULL(actor_set);
@@ -1378,6 +1399,10 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
   if (!env_runtime_reserved_empty && bind_core_flag == false && actor_set->execution_count_ == kBindCoreThreadStep) {
     thread_pool->ThreadPoolSetAffinity();
     bind_core_flag = true;
+  }
+
+  if (actor_set->execution_count_ == kBindCoreThreadStep) {
+    BindCoreForRuntimeThread();
   }
 
   if (!CheckSingleThreadRunningCondition(actor_set, strategy)) {

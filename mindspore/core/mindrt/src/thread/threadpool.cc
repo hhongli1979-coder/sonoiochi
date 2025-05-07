@@ -166,6 +166,46 @@ void ThreadPool::ThreadPoolSetAffinity() {
 #endif
 }
 
+void ThreadPool::APIThreadPoolSetAffinity(const std::vector<int> &cpu_list) {
+  MS_LOG(INFO) << "Start to bind core for actor thread.";
+#if defined(BIND_CORE) && !defined(__ANDROID__) && !defined(__APPLE__) && !defined(_MSC_VER) && !defined(_WIN32)
+  int ret;
+  if (env_enable_fix != nullptr && (std::string(env_enable_fix) == "false" || std::string(env_enable_fix) == "False")) {
+    cpu_set_t cpuset;
+    CPU_ZERO(&cpuset);
+
+    for (const auto &cpu_id : cpu_list) {
+      CPU_SET(static_cast<size_t>(cpu_id), &cpuset);
+    }
+
+    for (size_t i = 0; i < kDefaultActorThread; i++) {
+      ret = pthread_setaffinity_np(workers_[i]->handle(), sizeof(cpu_set_t), &cpuset);
+
+      if (ret != 0) {
+        MS_LOG(WARNING) << "Fail to bind core to " << cpu_list << " for thread " << workers_[i]->thread_id();
+      } else {
+        MS_LOG(WARNING) << "Success to bind core to " << cpu_list << " for thread " << workers_[i]->thread_id();
+      }
+    }
+  } else {
+    for (size_t i = 0; i < kDefaultActorThread; i++) {
+      cpu_set_t cpuset;
+      CPU_ZERO(&cpuset);
+      CPU_SET(cpu_list[i % cpu_list.size()], &cpuset);
+
+      ret = pthread_setaffinity_np(workers_[i]->handle(), sizeof(cpu_set_t), &cpuset);
+      if (ret != 0) {
+        MS_LOG(WARNING) << "Fail to bind core to " << cpu_list[i % cpu_list.size()] << " for thread "
+                        << workers_[i]->thread_id();
+      } else {
+        MS_LOG(WARNING) << "Success to bind core to " << cpu_list[i % cpu_list.size()] << " for thread "
+                        << workers_[i]->thread_id();
+      }
+    }
+  }
+#endif
+}
+
 void Worker::InitWorkerMask(const std::vector<int> &core_list, const size_t workers_size) {
   core_list_ = core_list;
 #ifdef _WIN32

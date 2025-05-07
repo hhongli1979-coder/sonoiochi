@@ -18,6 +18,8 @@ import subprocess
 from dataclasses import dataclass
 from typing import Union
 import re
+import os
+import ast
 from mindspore import log as logger
 from mindspore import context
 
@@ -221,9 +223,9 @@ def _get_cpu_info(numa_ids, available_cpus, keyword1="NUMAnode", keyword2="CPU(s
     return numa_to_cpu_map
 
 
-def _auto_generate_policy(available_devices, available_cpus, affinity_flag, numa_to_cpu_map, device_to_numa_map):
+def _assemble_env_info(available_devices, available_cpus, affinity_flag, numa_to_cpu_map, device_to_numa_map):
     """
-    Automatically generate bind-core policy based on CPU affinity.
+    Assemble all results of commands based on the hardware on the environment.
 
     Args:
         available_devices (list): All available NPU logical ids on the environment.
@@ -279,6 +281,51 @@ def _auto_generate_policy(available_devices, available_cpus, affinity_flag, numa
             device_to_cpu_map[device_id] = available_cpus[cpu_start:(cpu_start + cpu_num_per_device)]
             device_rank += 1
     return device_to_cpu_map
+
+
+def _auto_generate_policy(available_cpus):
+    """
+    Automatically generate bind-core policy based on CPU affinity.
+
+    Args:
+        available_cpus (list): A list of available CPUs on the environment.
+
+    Returns:
+        dict: Mapping of device to its affinity CPUs.
+    """
+    device_pcie_map = {}
+    device_to_numa_map = {}
+    numa_to_device_map = {}
+    numa_to_cpu_map = {}
+    affinity_flag = False
+    # Get the hardware resources in the environment. If this fails, will bind core not based on device.
+    try:
+        device_map_info, available_devices = _get_device_map_info()
+    except RuntimeError as e:
+        logger.warning(f"Failed to acquire device to numa affinity info, error: {e} "
+                        "Will not bind core based on affinity. Module bind core policy "
+                        f"generated: {available_cpus}.")
+        return available_cpus, False
+    # Get the affinity resources in the environment. If this fails, will bind core not based on affinity.
+    try:
+        device_pcie_map = _get_pcie_info(device_map_info, available_devices)
+        device_to_numa_map, numa_to_device_map = _get_numa_info(device_pcie_map)
+        numa_to_cpu_map = _get_cpu_info(list(numa_to_device_map.keys()), available_cpus)
+    except RuntimeError as e:
+        logger.warning(f"Failed to acquire device to numa affinity info, error: {e} "
+                        "Will not bind core based on affinity.")
+        affinity_flag = False
+    if device_pcie_map and device_to_numa_map and numa_to_device_map and numa_to_cpu_map:
+        affinity_flag = True
+    # Auto-generation of bind core policy for Ascned.
+    try:
+        device_to_cpu_map = _assemble_env_info(available_devices, available_cpus, affinity_flag,
+                                                    numa_to_cpu_map, device_to_numa_map)
+        return device_to_cpu_map, True
+    except (RuntimeError, ZeroDivisionError) as e:
+        logger.warning(f"Failed to auto generate bind core policy, error: {e}. "
+                        "Will not enable bind core feature.")
+        return {}, False
 
 
 def _customize_generate_policy(affinity_cpu_list, available_cpus):
@@ -342,12 +389,14 @@ def _get_cpu_affinity_policy(affinity_cpu_list=None):
         dict: Mapping of device to its affinity CPUs based on module segmentation.
         bool: Whether the generated bind-core policy is based on cpu affinity.
     """
+    env_msrun_cpu_list = os.getenv("MSRUN_CPU_LIST")
+    if env_msrun_cpu_list:
+        module_bind_core_policy = _assign_cpu_to_module(ast.literal_eval(env_msrun_cpu_list))
+        bind_policy_flag = True
+        logger.warning(f"Module bind core policy from msrun: {module_bind_core_policy}.")
+        return module_bind_core_policy, bind_policy_flag
+    
     device_target = context.get_context("device_target")
-    device_pcie_map = {}
-    device_to_numa_map = {}
-    numa_to_device_map = {}
-    numa_to_cpu_map = {}
-    affinity_flag = False
     bind_policy_flag = False
 
     # Get the CPU resources in the environment. If this fails, the binding core feature will not be enabled.
@@ -361,35 +410,14 @@ def _get_cpu_affinity_policy(affinity_cpu_list=None):
         # If the device target is Ascend, the affinity between the device and NUMA node is taken into account
         # to generate the binding core policy.
         if device_target == "Ascend":
-            # Get the hardware resources in the environment. If this fails, will bind core not based on device.
-            try:
-                device_map_info, available_devices = _get_device_map_info()
-            except RuntimeError as e:
-                logger.warning(f"Failed to acquire device to numa affinity info, error: {e} "
-                               "Will not bind core based on affinity. Module bind core policy "
-                               f"generated: {available_cpus}.")
-                return available_cpus, bind_policy_flag
-            # Get the affinity resources in the environment. If this fails, will bind core not based on affinity.
-            try:
-                device_pcie_map = _get_pcie_info(device_map_info, available_devices)
-                device_to_numa_map, numa_to_device_map = _get_numa_info(device_pcie_map)
-                numa_to_cpu_map = _get_cpu_info(list(numa_to_device_map.keys()), available_cpus)
-            except RuntimeError as e:
-                logger.warning(f"Failed to acquire device to numa affinity info, error: {e} "
-                               "Will not bind core based on affinity.")
-                affinity_flag = False
-            if device_pcie_map and device_to_numa_map and numa_to_device_map and numa_to_cpu_map:
-                affinity_flag = True
-            # Auto-generation of bind core policy for Ascned.
-            try:
-                device_to_cpu_map = _auto_generate_policy(available_devices, available_cpus, affinity_flag,
-                                                          numa_to_cpu_map, device_to_numa_map)
-            except (RuntimeError, ZeroDivisionError) as e:
-                logger.warning(f"Failed to auto generate bind core policy, error: {e}. "
-                               "Will not enable bind core feature.")
-                return {}, False
-            module_bind_core_policy = _assign_cpu_to_module(device_to_cpu_map)
-            bind_policy_flag = True
+            device_to_cpu_map, bind_policy_flag = _auto_generate_policy(available_cpus)
+            if device_to_cpu_map:
+                if bind_policy_flag:
+                    module_bind_core_policy = _assign_cpu_to_module(device_to_cpu_map)
+                else:
+                    module_bind_core_policy = device_to_cpu_map
+            else:
+                module_bind_core_policy = {}
         else:
             module_bind_core_policy = available_cpus
     # User configured binding core policy.

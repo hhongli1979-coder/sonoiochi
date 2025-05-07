@@ -14,10 +14,14 @@
 # ============================================================================
 """Utils for ms_run"""
 import os
+import re
 import json
 import socket
 import ipaddress
 import mindspore.log as logger
+from mindspore import context
+from mindspore.runtime.thread_bind_core import _customize_generate_policy, _get_cpu_available, \
+    _auto_generate_policy
 
 CURRENT_IP = None
 
@@ -57,7 +61,7 @@ def _generate_cmd_args_list_with_core(cmd, cmd_args, cpu_start, cpu_end):
         final_cmd = taskset_args + ['python'] + [cmd] + cmd_args
     else:
         final_cmd = taskset_args + [cmd] + cmd_args
-    logger.info(f"Launch process with command: {' '.join(final_cmd)}")
+    logger.warning(f"Launch process with command: {' '.join(final_cmd)}")
     return final_cmd
 
 
@@ -134,3 +138,42 @@ def _send_scale_num(url, scale_num):
 
     """
     return ""
+
+
+def _generate_bind_core_policy(arg_bind_core, local_rank_id, local_worker_num):
+    cpu_start, cpu_end = 0, 0
+    device_to_cpu_map = []
+    try:
+        available_cpus = _get_cpu_available()
+    except RuntimeError as e:
+        logger.warning(f"Failed to acquire available cpu info, error: {e} Will not launch process with taskset.")
+        return None, None, None
+    if isinstance(arg_bind_core, dict):
+        device_to_cpu_map = _customize_generate_policy(arg_bind_core, available_cpus)
+        cpu_start = device_to_cpu_map[local_rank_id][-8]
+        cpu_end = device_to_cpu_map[local_rank_id][-1]
+    if arg_bind_core == True:
+        if context.get_context("device_target") != "Ascend":
+            cpu_num = len(device_to_cpu_map)
+            avg = int(cpu_num) // local_worker_num
+            cpu_end = avg * (local_rank_id + 1) - 1
+            cpu_start = cpu_end - 7
+            logger.warning("taskset with no affinity for not ascend")
+            return cpu_start, cpu_end, device_to_cpu_map[(avg*local_rank_id):cpu_end]
+        else:
+            device_to_cpu_map, bind_policy_flag = _auto_generate_policy(available_cpus)
+            if not device_to_cpu_map:
+                logger.warning("Fail to auto generate bind core policy, will not taskset.")
+                return None, None, None
+            if bind_policy_flag:
+                cpu_start = device_to_cpu_map[local_rank_id][-8]
+                cpu_end = device_to_cpu_map[local_rank_id][-1]
+                logger.warning("taskset with npu affinity")
+            else:
+                cpu_num = len(device_to_cpu_map)
+                avg = int(cpu_num) // local_worker_num
+                cpu_end = avg * (local_rank_id + 1) - 1
+                cpu_start = cpu_end - 7
+                logger.warning("taskset with no affinity")
+                return cpu_start, cpu_end, device_to_cpu_map[(avg*local_rank_id):cpu_end]
+    return cpu_start, cpu_end, device_to_cpu_map[local_rank_id]
