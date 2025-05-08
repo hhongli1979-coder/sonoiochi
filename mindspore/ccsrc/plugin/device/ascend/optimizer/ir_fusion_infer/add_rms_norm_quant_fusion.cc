@@ -383,7 +383,8 @@ const AnfNodePtr AddRmsNormDynamicQuantFusion::Process(const FuncGraphPtr &graph
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto soc = ms_context->ascend_soc_version();
-  if (soc.find("ascend910_93") == std::string::npos && soc.find("ascend910b") == std::string::npos) {
+  if (soc.find("ascend910_93") == std::string::npos && soc.find("ascend910b") == std::string::npos &&
+      soc.find("ascend310p") == std::string::npos) {
     MS_LOG(INFO) << "AddRmsNormDynamicQuant does not support " << soc;
     return nullptr;
   }
