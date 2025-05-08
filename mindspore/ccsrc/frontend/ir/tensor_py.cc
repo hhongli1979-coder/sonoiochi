@@ -629,6 +629,19 @@ py::object TensorPybind::ToList(const BaseTensorPtr &tensor) {
   return RecursiveToList(data, tensor_shape, data_type, &index, 0);
 }
 
+py::object TensorPybind::StorageSize(const BaseTensorPtr &tensor) {
+  auto storage_size = tensor->Size();
+  auto device_address = tensor->device_address();
+  auto storage_info = tensor->storage_info();
+  if (storage_info != nullptr) {
+    auto dtype_size = abstract::TypeIdSize(tensor->data_type());
+    storage_size = std::accumulate(storage_info->ori_shape.begin(), storage_info->ori_shape.end(), dtype_size,
+                                   std::multiplies<size_t>());
+  }
+
+  return py::int_(storage_size);
+}
+
 py::object TensorPybind::Item(const BaseTensorPtr &tensor) {
   auto tensor_element_count = tensor->data().size();
   if (tensor_element_count != 1) {

@@ -169,6 +169,8 @@ class FRONTEND_EXPORT TensorPybind {
 
   static py::object Item(const BaseTensorPtr &tensor);
 
+  static py::object StorageSize(const BaseTensorPtr &tensor);
+
   static py::array SyncAsNumpy(const Tensor &tensor);
 
   static py::array AsNumpy(const Tensor &tensor);
