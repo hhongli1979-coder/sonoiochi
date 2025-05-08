@@ -28,6 +28,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace parallel {
@@ -81,6 +82,7 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
       input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_INDEX, MakeValue<size_t>(micro_interleaved_index));
       node_queue.push(input_cnode);
       if (input_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
+	MS_LOG(WARNING) << "HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)";
         if (pipeline_micro >= 0 && !input_cnode->HasPrimalAttr(parallel::MICRO)) {
           MS_LOG(INFO) << "node :" << input_cnode->DebugString() << " dose not contain micro tag.";
           continue;
@@ -162,7 +164,10 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
   for (auto &cnode : all_nodes) {
     if(cnode->HasAttr(MICRO_INTERLEAVED_TAG)){
       MS_LOG(WARNING) << "taged cnode name: " << cnode->fullname_with_scope();
-      MS_LOG(WARNING) << "tagged index: " << cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX);
+      MS_LOG(WARNING) << "tagged index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
+      if(common::AnfAlgo::HasNodeAttr("is_comm_op", cnode)){
+	  MS_LOG(WARNING) << "tagged cnode is_comm_op";
+      }
     }
   }
   LabelMicroInterleavedIndexForBackwardCommNodes(all_nodes);
