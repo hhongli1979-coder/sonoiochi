@@ -435,7 +435,7 @@ class TensorDataImpl : public TensorData {
 
   ssize_t itemsize() const override { return static_cast<ssize_t>(sizeof(T)); }
 
-  ssize_t nbytes() const override { return size() * itemsize(); }
+  ssize_t nbytes() const override { return static_cast<ssize_t>(data_size_) * static_cast<ssize_t>(sizeof(T)); }
 
   ssize_t ndim() const override { return static_cast<ssize_t>(ndim_); }
 

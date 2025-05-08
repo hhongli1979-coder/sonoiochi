@@ -958,7 +958,7 @@ static PyObject *TensorPython_get_stride(PyObject *self, PyObject *args) {
 static PyObject *TensorPython_get_storage_offset(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *tensor = (PyType<TensorPy> *)self;
-  int64_t offset = tensor->value.GetStorageOffset();
+  int64_t offset = tensor->value.GetBaseTensor()->storage_offset();
   return PyLong_FromLongLong(offset);
   HANDLE_MS_EXCEPTION_END
 }
