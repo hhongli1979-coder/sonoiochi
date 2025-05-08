@@ -160,7 +160,7 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
     SpreadMicroInterleavedIndexForForwardCommNodes(input_cnode, i - 1);
   }
   for (auto &cnode : all_nodes) {
-    if(cnode->HasAttr(MICRO_INTERLEAVED_TAG){
+    if(cnode->HasAttr(MICRO_INTERLEAVED_TAG)){
       MS_LOG(WARNING) << "taged cnode name: " << cnode->fullname_with_scope();
       MS_LOG(WARNING) << "tagged index: " << cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX);
     }
