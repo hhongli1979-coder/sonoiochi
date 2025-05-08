@@ -274,7 +274,7 @@ if(ENABLE_CPU)
         endif()
     endif()
 endif()
-
+target_compile_definitions(nnacl_mid PRIVATE ENABLE_DEBUG)
 set(nnacl_static_obj $<TARGET_OBJECTS:nnacl_mid>)
 ########################### arm fp16 build optimize library ########################
 if(PLATFORM_ARM)
