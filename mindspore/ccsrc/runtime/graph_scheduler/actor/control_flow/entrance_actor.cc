@@ -86,7 +86,7 @@ void EntranceActor::Run(OpContext<KernelTensor> *const context) {
 
   EraseInput(context);
   SendOutput(context);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR) << "End run actor:" << GetAID();
+  MS_LOG(DEBUG) << "End run actor:" << GetAID();
 }
 
 void EntranceActor::FetchInput(OpContext<KernelTensor> *const context) {

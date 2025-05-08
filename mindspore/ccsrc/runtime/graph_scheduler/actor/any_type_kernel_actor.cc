@@ -373,13 +373,11 @@ void PrepareValueNode(const AnfNodePtr &node, KernelTensor *kernel_tensor) {
     if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
       MS_LOG(EXCEPTION) << "Failed to allocate memory for device tensor store:" << device_tensor;
     }
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Device address:" << device_tensor << " allocate ptr:" << device_tensor->GetPtr()
-      << " for value node:" << node->DebugString();
+    MS_LOG(DEBUG) << "Device address:" << device_tensor << " allocate ptr:" << device_tensor->GetPtr()
+                  << " for value node:" << node->DebugString();
   } else {
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Device address:" << device_tensor << " already has ptr:" << device_tensor->GetPtr()
-      << " for value node:" << node->DebugString();
+    MS_LOG(DEBUG) << "Device address:" << device_tensor << " already has ptr:" << device_tensor->GetPtr()
+                  << " for value node:" << node->DebugString();
   }
 
   if (!device_tensor->SyncHostToDevice(kernel_tensor->GetShapeVector(), kernel_tensor->size(),
@@ -387,9 +385,8 @@ void PrepareValueNode(const AnfNodePtr &node, KernelTensor *kernel_tensor) {
     MS_LOG_WITH_NODE(EXCEPTION, node) << "Failed to sync data for value node:" << node->DebugString();
   }
 
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-    << "Device address:" << device_tensor << " ptr:" << device_tensor->GetPtr()
-    << " for value node:" << node->DebugString();
+  MS_LOG(DEBUG) << "Device address:" << device_tensor << " ptr:" << device_tensor->GetPtr()
+                << " for value node:" << node->DebugString();
 }
 
 void PersisitValueNode(const KernelGraphPtr &graph, const DeviceContext *device_context) {
@@ -444,8 +441,8 @@ void PersisitValueNode(const KernelGraphPtr &graph, const DeviceContext *device_
     if (real_device_context == device_context) {
       continue;
     }
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Handle device tensor store for backoff kernel:"
-                                         << kernel->fullname_with_scope() << " in graph:" << graph->ToString();
+    MS_LOG(DEBUG) << "Handle device tensor store for backoff kernel:" << kernel->fullname_with_scope()
+                  << " in graph:" << graph->ToString();
     MS_EXCEPTION_IF_NULL(real_device_context);
     for (size_t i = 0; i < common::AnfAlgo::GetInputNum(kernel); ++i) {
       auto input_node = common::AnfAlgo::GetInputNode(kernel, i);
@@ -691,7 +688,7 @@ void AnyTypeKernelActor::Run(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(model_graph_);
   actor_state_ = AnyTypeKernelActorState::kAnyTypeKernelActorSendInput;
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR) << "Any type kernel actor:" << GetAID() << " run.";
+  MS_LOG(DEBUG) << "Any type kernel actor:" << GetAID() << " run.";
   FetchInputDeviceTensor(context);
   if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
     MS_LOG(INFO) << "Run failed and early stop.";
@@ -711,7 +708,6 @@ void AnyTypeKernelActor::Run(OpContext<KernelTensor> *const context) {
   }
   EraseInput(context);
   PostRun(context);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR) << "Any type kernel actor:" << GetAID() << " end run.";
 }
 
 void AnyTypeKernelActor::RunForGraphInput(OpContext<KernelTensor> *const context) {
@@ -951,8 +947,7 @@ void FreeMemory(DeviceTensor *device_tensor) {
   if (device_context == nullptr || device_context->device_res_manager_ == nullptr) {
     return;
   }
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-    << "Device tensor:" << device_tensor << " release memory:" << device_tensor->GetMutablePtr();
+  MS_LOG(DEBUG) << "Device tensor:" << device_tensor << " release memory:" << device_tensor->GetMutablePtr();
   device_context->device_res_manager_->FreeMemory(device_tensor->GetMutablePtr());
   device_tensor->set_ptr(nullptr);
 }

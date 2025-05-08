@@ -53,7 +53,6 @@ void CopyActor::Run(OpContext<KernelTensor> *const context) {
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), GetAID().Name(), "");
   FetchKernelTensor(context);
   SendMemoryAllocReq(context);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR) << "Copy actor:" << GetAID() << " end run.";
 }
 
 void CopyActor::SendMemoryAllocReq(OpContext<KernelTensor> *const context) {

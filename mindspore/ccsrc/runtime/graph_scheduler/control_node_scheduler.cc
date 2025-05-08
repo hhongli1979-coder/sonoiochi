@@ -1235,14 +1235,12 @@ void ControlNodeScheduler::OptimizeDynamicRefCountForStackActor(const ActorSetPt
     }
     for (const auto &pair : stack_actor->input_data_arrow_aids()) {
       const auto &data_arrow = pair.second;
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-        << "to index:" << data_arrow->to_input_index_ << " for stack actor:" << stack_actor->GetAID();
+      MS_LOG(DEBUG) << "to index:" << data_arrow->to_input_index_ << " for stack actor:" << stack_actor->GetAID();
       if (data_arrow == nullptr || ignore_index.find(data_arrow->to_input_index_) == ignore_index.end()) {
         continue;
       }
       const auto &from_actor_name = pair.first.Name();
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-        << "from actor name:" << from_actor_name << " for stack actor:" << stack_actor->GetAID();
+      MS_LOG(DEBUG) << "from actor name:" << from_actor_name << " for stack actor:" << stack_actor->GetAID();
       int from_index = data_arrow->from_output_index_;
       if (from_actor_name.find("kernel_graph") == std::string::npos ||
           from_actor_name.find(kExitActorNameSuffix) == std::string::npos) {
@@ -1483,10 +1481,9 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
   const auto &from_node = real_from_node_with_index.first;
   MS_EXCEPTION_IF_NULL(from_node);
   MS_EXCEPTION_IF_NULL(to_actor);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-    << "Link arrow by formal parameter, from node:" << from_node->DebugString()
-    << " from index:" << real_from_node_with_index.second << " to actor:" << to_actor->GetAID()
-    << " to index:" << to_node_with_index.second;
+  MS_LOG(DEBUG) << "Link arrow by formal parameter, from node:" << from_node->DebugString()
+                << " from index:" << real_from_node_with_index.second << " to actor:" << to_actor->GetAID()
+                << " to index:" << to_node_with_index.second;
   if (from_node->isa<ValueNode>()) {
     LinkArrowByValueNode(from_node, to_actor, real_from_node_with_index.second, to_node_with_index.second);
   } else if (from_node->isa<Parameter>()) {
@@ -1580,9 +1577,8 @@ void ControlNodeScheduler::LinkArrowByParameter(const AnfNodePtr &parameter, Con
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(parser);
 
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-    << "Link arrow by parameter:" << parameter->DebugString() << " indx:" << from_node_with_index.second
-    << " for actor:" << to_actor->GetAID();
+  MS_LOG(DEBUG) << "Link arrow by parameter:" << parameter->DebugString() << " indx:" << from_node_with_index.second
+                << " for actor:" << to_actor->GetAID();
 
   if (parser->IsRootGraphPersistentDeviceTensor(parameter)) {
     if (EnableInputOptimize()) {
@@ -1670,9 +1666,8 @@ void ControlNodeScheduler::LinkArrowByCallNode(const AnfNodePtr &call_node, Cont
         SchedulerHelper::AddDataArrowForExitActor(exit_actor, to_actor, from_node_with_index.second,
                                                   to_node_with_index.second, branch_id);
       }
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-        << "Link data arrow from:" << exit_actor->GetAID() << " index:" << from_node_with_index.second
-        << " to:" << to_actor->GetAID() << " index" << to_node_with_index.second;
+      MS_LOG(DEBUG) << "Link data arrow from:" << exit_actor->GetAID() << " index:" << from_node_with_index.second
+                    << " to:" << to_actor->GetAID() << " index" << to_node_with_index.second;
     }
     if (real_abstract->isa<abstract::AbstractFunction>()) {
       to_actor->input_partials_num_++;
@@ -1707,8 +1702,7 @@ void ControlNodeScheduler::LinkArrowByKernel(const AnfNodePtr &kernel, ControlAc
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
   const auto &graph = parser->FetchKernelGraphByFrontNode(from_node);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-    << "Link arrow by kernel, from mode:" << from_node->DebugString() << " to actor:" << to_actor->GetAID();
+  MS_LOG(DEBUG) << "Link arrow by kernel, from mode:" << from_node->DebugString() << " to actor:" << to_actor->GetAID();
   MS_EXCEPTION_IF_NULL(graph);
   const auto &group_name = parser->FetchGroupNameByKernelGraph(graph);
 
@@ -2085,8 +2079,8 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
   MS_EXCEPTION_IF_NULL(to_actor);
   MS_EXCEPTION_IF_NULL(from_node);
   MS_EXCEPTION_IF_NULL(parser);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-    << "Link auto monad control arrow from node:" << from_node->DebugString() << " to actor:" << to_actor->GetAID();
+  MS_LOG(DEBUG) << "Link auto monad control arrow from node:" << from_node->DebugString()
+                << " to actor:" << to_actor->GetAID();
 
   std::set<AnfNodePtr> depend_nodes;
   FetchRealDependNodeByAutoMonad(from_node, &depend_nodes);
@@ -2101,8 +2095,8 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
     if (common::AnfAlgo::IsCallNode(depend_node) && !IsNotCut(depend_node)) {
       // If the actor already exists with control arrow, skip it.
       if (IsControlArrowExistForCallNode(depend_node, to_actor, parser)) {
-        MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG) << "Control arrow from call node:" << depend_node
-                                                << " to actor:" << to_actor->GetAID() << "is exist, skip it";
+        MS_LOG(DEBUG) << "Control arrow from call node:" << depend_node << " to actor:" << to_actor->GetAID()
+                      << "is exist, skip it";
         continue;
       }
       int branch_id = parser->FetchBranchIDByCallNode(depend_node);
@@ -2137,8 +2131,8 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
                          MS_EXCEPTION_IF_NULL(output_control_arrow);
                          return output_control_arrow->to_op_id_.Name() == to_actor->GetAID().Name();
                        }) != from_actor->output_control_arrows_.end()) {
-        MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG) << "Link auto monad control from actor:" << from_actor->GetAID()
-                                                << " to actor:" << to_actor->GetAID() << " is already exist.";
+        MS_LOG(DEBUG) << "Link auto monad control from actor:" << from_actor->GetAID()
+                      << " to actor:" << to_actor->GetAID() << " is already exist.";
         continue;
       }
       (void)from_actors.emplace_back(from_actor);
@@ -2161,14 +2155,13 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
     stack_actor->input_stack_controls_num_++;
     for (const auto &actor : from_actors) {
       MS_EXCEPTION_IF_NULL(actor);
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-        << "Add stack control aid:" << actor->GetAID() << " for actor:" << stack_actor->GetAID();
+      MS_LOG(DEBUG) << "Add stack control aid:" << actor->GetAID() << " for actor:" << stack_actor->GetAID();
       (void)stack_actor->stack_control_aids_.emplace(actor->GetAID());
       stack_actor->control_aid_to_indexs_[actor->GetAID()] = stack_actor->input_stack_controls_num_;
     }
   }
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG) << "Link auto monad control arrow from node:" << from_node->DebugString()
-                                          << " to actor:" << to_actor->GetAID() << " end";
+  MS_LOG(DEBUG) << "Link auto monad control arrow from node:" << from_node->DebugString()
+                << " to actor:" << to_actor->GetAID() << " end";
 }
 
 void ControlNodeScheduler::LinkControlArrowByKernelGraphGroup(const GraphCompilerInfo &graph_compiler_info) const {
@@ -2186,9 +2179,8 @@ void ControlNodeScheduler::LinkControlArrowByKernelGraphGroup(const GraphCompile
     MS_EXCEPTION_IF_NULL(to_actor);
     for (const auto &monad_input : graph_group->monad_inputs_) {
       MS_EXCEPTION_IF_NULL(monad_input);
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-        << "Add monad control arrow for group:" << graph_group->group_name_ << " to actor:" << to_actor->GetAID()
-        << " by monad input:" << monad_input->DebugString();
+      MS_LOG(DEBUG) << "Add monad control arrow for group:" << graph_group->group_name_
+                    << " to actor:" << to_actor->GetAID() << " by monad input:" << monad_input->DebugString();
       LinkControlArrowByAutoMonad(to_actor, monad_input, parser);
     }
   }
@@ -2322,8 +2314,8 @@ void ControlNodeScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set
       const auto &from_actor = dynamic_cast<ControlActor *>(from_base_actor);
       MS_EXCEPTION_IF_NULL(from_actor);
       size_t from_index = from_actor->FetchNodePosition(front_node_with_index);
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-        << "Link data arrow from actor:" << from_actor->GetAID() << " to custom actor:" << custom_actor->GetAID();
+      MS_LOG(DEBUG) << "Link data arrow from actor:" << from_actor->GetAID()
+                    << " to custom actor:" << custom_actor->GetAID();
       SchedulerHelper::AddDataArrow(from_actor, custom_actor.get(), from_index, LongToSize(*iter));
     }
   }
@@ -2335,7 +2327,7 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraphInSinkMode(const KernelGrap
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(parser);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG) << "Link data arrow in sink mode by kernel graph:" << graph->ToString();
+  MS_LOG(DEBUG) << "Link data arrow in sink mode by kernel graph:" << graph->ToString();
   auto to_actor = FetchActor(
     graph->is_any_type_input() ? KernelTransformType::kAnyTypeKernelActor : KernelTransformType::kSuperKernelActor, "",
     nullptr, graph);
@@ -2384,7 +2376,7 @@ void ControlNodeScheduler::LinkDataArrowByKernelGraph(const KernelGraphPtr &grap
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(parser);
   MS_EXCEPTION_IF_NULL(entrance_actor);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG) << "Link data arrow by kernel graph:" << graph->ToString();
+  MS_LOG(DEBUG) << "Link data arrow by kernel graph:" << graph->ToString();
   auto from_actor = entrance_actor;
   // If there is a call node in the input of the graph, the parameter of the graph needs to be sent by the
   // corresponding stack actor, otherwise it is sent by the entrance actor.

@@ -84,7 +84,6 @@ void KernelInferActor::Run(OpContext<KernelTensor> *const context) {
   EraseInput(context);
   SendMemoryFreeReq(context);
   SendOutput(context);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR) << "Run Kernel Infer Actor End";
 }
 
 void KernelInferActor::SendMemoryFreeReq(OpContext<KernelTensor> *const context) {

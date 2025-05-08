@@ -79,10 +79,9 @@ void AbstractActor::RunOpControl(AID *const input_control, OpContext<KernelTenso
   (void)input_op_controls_[sequential_num].emplace_back(input_control);
 
   auto is_run = CheckRunningCondition(context);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-    << "Actor(" << GetAID().Name()
-    << ") receive the input op control from:" << (input_control == nullptr ? "null" : input_control->Name())
-    << " and check running condition:" << is_run << ", sequential num:" << sequential_num;
+  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
+                << ") receive the input op control from:" << (input_control == nullptr ? "null" : input_control->Name())
+                << " and check running condition:" << is_run << ", sequential num:" << sequential_num;
   if (is_run) {
     Run(context);
   }
@@ -92,8 +91,8 @@ void AbstractActor::RunBatchOpData(std::vector<OpData<KernelTensor> *> *const ba
                                    OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(batch_input_data);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-    << "Actor(" << GetAID().Name() << ") receive the batch input op data, sequential num:" << context->sequential_num_;
+  MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
+                << ") receive the batch input op data, sequential num:" << context->sequential_num_;
   for (auto &input_data : *batch_input_data) {
     RunOpData(input_data, context);
   }
@@ -274,7 +273,6 @@ void AbstractActor::SendOutputData(
       }
     }
   }
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR) << "SendOutputData End";
 }
 
 void AbstractActor::SendOutput(OpContext<KernelTensor> *const context) {
@@ -330,9 +328,9 @@ bool AbstractActor::IsOutputAddressPersisted(const DeviceTensor *output_device_t
                                              const KernelWithIndex &output_node) {
   MS_EXCEPTION_IF_NULL(output_node.first);
   MS_EXCEPTION_IF_NULL(output_device_tensor);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-    << "Check persist for device address:" << output_device_tensor << " for node:" << output_node.first->DebugString()
-    << " full name:" << output_node.first->fullname_with_scope() << " index:" << output_node.second;
+  MS_LOG(DEBUG) << "Check persist for device address:" << output_device_tensor
+                << " for node:" << output_node.first->DebugString()
+                << " full name:" << output_node.first->fullname_with_scope() << " index:" << output_node.second;
   // The persisted address can't be replaced.
   if (output_device_tensor->is_ptr_persisted()) {
     return true;
@@ -358,20 +356,17 @@ bool AbstractActor::IsOutputAddressPersisted(const DeviceTensor *output_device_t
     }
   }
   if (output_device_tensor->new_ref_count() == SIZE_MAX) {
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Ref count of device address:" << output_device_tensor << " is max, should copy output.";
+    MS_LOG(DEBUG) << "Ref count of device address:" << output_device_tensor << " is max, should copy output.";
     return true;
   }
   return false;
 }
 
 void AbstractActor::InsertParameterIndexs(size_t to_kernel_idx, ParameterInfo cur_front_node_info) {
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Actor: " << GetAID().Name()
-                                       << ", insert parameter index, to index: " << to_kernel_idx
-                                       << ", parameter info.first, kernel with index: "
-                                       << cur_front_node_info.first.first->DebugString() << ", "
-                                       << cur_front_node_info.first.second
-                                       << ", parameter info.second: " << cur_front_node_info.second;
+  MS_LOG(DEBUG) << "Actor: " << GetAID().Name() << ", insert parameter index, to index: " << to_kernel_idx
+                << ", parameter info.first, kernel with index: " << cur_front_node_info.first.first->DebugString()
+                << ", " << cur_front_node_info.first.second
+                << ", parameter info.second: " << cur_front_node_info.second;
   parameter_indexs_.push_back({to_kernel_idx, cur_front_node_info});
 }
 }  // namespace runtime

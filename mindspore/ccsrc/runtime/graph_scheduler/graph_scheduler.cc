@@ -1194,7 +1194,6 @@ void RefreshGraphParameterStore(ActorSet *const actor_set, const VectorRef &args
 
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
                          const VectorRef &args, GraphExecutionStrategy strategy) {
-  MS_VLOG(VL_RUNTIME_FRAMEWORK) << "Run Begin";
   // If spin is turned on in the configuration, it will be turned off when entering RunGraph.
   if (runtime::Pipeline::Get().frontend_stage()->Spin() && !is_shut_spin_ && is_bind_core_) {
     runtime::Pipeline::Get().SetSpin(false);
@@ -1295,7 +1294,6 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     runtime::Pipeline::Get().SetSpin(true);
     is_shut_spin_ = false;
   }
-  MS_VLOG(VL_RUNTIME_FRAMEWORK) << "Run End";
 }
 
 void GraphScheduler::ChildAfterFork() {
@@ -1613,9 +1611,8 @@ void GraphScheduler::UpdateDeviceAddressByRefInternalParameter(const GraphCompil
       cur_node_output_addr->DecreaseOriginalRefCount();
       cur_node_output_addr->ResetRefCount();
       origin_node_output_addr->IncreaseOriginalRefCount();
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-        << "After increase ref count for device address:" << origin_node_output_addr
-        << " ref count:" << origin_node_output_addr->original_ref_count();
+      MS_LOG(DEBUG) << "After increase ref count for device address:" << origin_node_output_addr
+                    << " ref count:" << origin_node_output_addr->original_ref_count();
       origin_node_output_addr->ResetRefCount();
       const auto &parser = graph_compiler_info.control_node_parser_;
       if (parser == nullptr || !parser->IsInited() ||
@@ -1630,8 +1627,7 @@ void AddControlArrowForNoInputActor(const AbstractActorPtr &from_actor, const Ab
   MS_EXCEPTION_IF_NULL(from_actor);
   MS_EXCEPTION_IF_NULL(to_actor);
   if (to_actor->input_data_arrow_aids().size() == 0 && to_actor->input_control_arrow_aids().size() == 0) {
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-      << "Add control arrow for no input arrow actor: " << to_actor->GetAID().Name();
+    MS_LOG(DEBUG) << "Add control arrow for no input arrow actor: " << to_actor->GetAID().Name();
     SchedulerHelper::AddControlArrow(from_actor.get(), to_actor.get());
   }
 }
@@ -2093,8 +2089,8 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
         if (iter != ref_device_tensors.end()) {
           host_queue_ds_actor->ref_device_tensors_[{input_node, 0}] = iter->second;
           for (const auto &device_tensor : iter->second) {
-            MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-              << "Add ref device tensor:" << device_tensor << " for input node:" << input_node->DebugString();
+            MS_LOG(DEBUG) << "Add ref device tensor:" << device_tensor
+                          << " for input node:" << input_node->DebugString();
           }
         }
         (void)host_queue_ds_actor->device_contexts_.emplace_back(device_context);
@@ -2945,8 +2941,8 @@ void GraphScheduler::LinkDataArrowForGraphParameterStore(AbstractActor *const, A
                                                                                 to_kernel_with_input_idx.second, false);
       MS_EXCEPTION_IF_NULL(pre_device_tensor);
       copy_actor->ref_parameter_device_tensors_.emplace(pre_device_tensor);
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-        << "Add ref parameter device address:" << pre_device_tensor << " for actor:" << copy_actor->GetAID();
+      MS_LOG(DEBUG) << "Add ref parameter device address:" << pre_device_tensor
+                    << " for actor:" << copy_actor->GetAID();
     } else {
       UpdateRefCount(copy_output_device_address.get(), false);
     }
@@ -3033,12 +3029,11 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
   MS_EXCEPTION_IF_NULL(to_actor);
   auto from_kernel = from_kernel_with_output_idx.first;
   MS_EXCEPTION_IF_NULL(from_kernel);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-    << "Link data arrow for copy actor from actor:" << from_actor->GetAID() << " to actor:" << to_actor->GetAID()
-    << " from kernel:" << from_kernel->DebugString() << " from index:" << from_kernel_with_output_idx.second
-    << " to kernel:"
-    << (to_kernel_with_input_idx.first == nullptr ? "null" : to_kernel_with_input_idx.first->DebugString())
-    << " to index:" << to_kernel_with_input_idx.second;
+  MS_LOG(DEBUG) << "Link data arrow for copy actor from actor:" << from_actor->GetAID()
+                << " to actor:" << to_actor->GetAID() << " from kernel:" << from_kernel->DebugString()
+                << " from index:" << from_kernel_with_output_idx.second << " to kernel:"
+                << (to_kernel_with_input_idx.first == nullptr ? "null" : to_kernel_with_input_idx.first->DebugString())
+                << " to index:" << to_kernel_with_input_idx.second;
   auto copy_actor = CreateCopyActor(from_actor, to_actor, from_kernel_with_output_idx, to_kernel_with_input_idx);
 
   // If the copy actor already exists, only need link between copy actor and to actor.
@@ -3060,8 +3055,7 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
         : AnfAlgo::GetPrevNodeMutableOutputAddr(to_kernel_with_input_idx.first, to_kernel_with_input_idx.second, false);
     MS_EXCEPTION_IF_NULL(pre_device_tensor);
     copy_actor->ref_parameter_device_tensors_.emplace(pre_device_tensor);
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Add ref parameter device address:" << pre_device_tensor << " for actor:" << copy_actor->GetAID();
+    MS_LOG(DEBUG) << "Add ref parameter device address:" << pre_device_tensor << " for actor:" << copy_actor->GetAID();
   } else {
     UpdateRefCount(copy_output_device_address.get(), false);
   }
@@ -3371,9 +3365,8 @@ void GraphScheduler::LinkControlArrowForCustomActor(const ActorSet *actor_set,
 
       AbstractActor *from_actor = nullptr;
       // InternalParameter --> CustomActor.
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-        << "Link control arrow from:" << from_node->fullname_with_scope() << " in graph:" << graph->ToString()
-        << " to actor:" << to_actor->GetAID();
+      MS_LOG(DEBUG) << "Link control arrow from:" << from_node->fullname_with_scope()
+                    << " in graph:" << graph->ToString() << " to actor:" << to_actor->GetAID();
       if (IsInternalParameter(from_node, graph) && (!parser->IsControlFlowDataArrow(graph, from_node))) {
         auto front_output_with_index = graph->GetOriginFrontNodeByInternalParameter(from_node);
         auto front_output_node = front_output_with_index.first;
@@ -3432,10 +3425,9 @@ void GraphScheduler::LinkControlArrowForCustomActorByAutoMonad(const ActorSet *a
       MS_EXCEPTION_IF_NULL(input_node);
       if (graph == nullptr || (!IsInternalParameter(input_node, graph)) ||
           parser->IsControlFlowDataArrow(graph, input_node)) {
-        MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-          << "Skip link control arrow for custom actor:" << to_actor->GetAID().Name()
-          << " kernel:" << base_node->fullname_with_scope() << " input node:" << input_node->DebugString()
-          << " index:" << *iter;
+        MS_LOG(DEBUG) << "Skip link control arrow for custom actor:" << to_actor->GetAID().Name()
+                      << " kernel:" << base_node->fullname_with_scope() << " input node:" << input_node->DebugString()
+                      << " index:" << *iter;
         continue;
       }
       MS_LOG(INFO) << "Link control arrow by value depend custom actor:" << to_actor->GetAID().Name()
@@ -3501,9 +3493,9 @@ void GraphScheduler::LinkDataArrowForCustomActor(const ActorSet *actor_set,
       MS_EXCEPTION_IF_NULL(input_node);
       KernelWithIndex from_kernel_with_output_idx = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
       if (graph != nullptr && parser->IsControlFlowDataArrow(graph, from_kernel_with_output_idx.first)) {
-        MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG) << "Skip link arrow for custom actor:" << custom_actor->GetAID().Name()
-                                                << " kernel:" << base_node->fullname_with_scope()
-                                                << " input node:" << input_node->DebugString() << " index:" << *iter;
+        MS_LOG(DEBUG) << "Skip link arrow for custom actor:" << custom_actor->GetAID().Name()
+                      << " kernel:" << base_node->fullname_with_scope() << " input node:" << input_node->DebugString()
+                      << " index:" << *iter;
         continue;
       }
 
@@ -3708,18 +3700,18 @@ void GraphScheduler::LinkControlArrowForOutputActor(OutputActor *output_actor, c
 
 void GraphScheduler::LinkControlArrowForCopyActor(const ActorSet *actor_set) const {
   MS_EXCEPTION_IF_NULL(actor_set);
-  MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-    << "Link control arrow for copy actor start, copy actor size:" << copy_actors_.size();
+  MS_LOG(DEBUG) << "Link control arrow for copy actor start, copy actor size:" << copy_actors_.size();
   for (const auto &copy_actor : copy_actors_) {
     MS_EXCEPTION_IF_NULL(copy_actor);
     if (copy_actor->from_kernel_ == nullptr || !copy_actor->from_kernel_->isa<CNode>() ||
         copy_actor->from_kernel_->abstract() == nullptr ||
         !copy_actor->from_kernel_->abstract()->isa<abstract::AbstractRefTensor>() ||
         copy_actor->output_data_arrows_.empty()) {
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-        << "Skip check add control arrow for copy actor:" << copy_actor->GetAID() << " from kernel:"
-        << (copy_actor->from_kernel_ == nullptr ? "nullptr" : copy_actor->from_kernel_->fullname_with_scope())
-        << " from graph:" << (copy_actor->from_graph_ == nullptr ? "nullptr" : copy_actor->from_graph_->ToString());
+      MS_LOG(DEBUG) << "Skip check add control arrow for copy actor:" << copy_actor->GetAID() << " from kernel:"
+                    << (copy_actor->from_kernel_ == nullptr ? "nullptr"
+                                                            : copy_actor->from_kernel_->fullname_with_scope())
+                    << " from graph:"
+                    << (copy_actor->from_graph_ == nullptr ? "nullptr" : copy_actor->from_graph_->ToString());
       continue;
     }
     const auto &output_arrow = copy_actor->output_data_arrows_[0];
@@ -3730,8 +3722,8 @@ void GraphScheduler::LinkControlArrowForCopyActor(const ActorSet *actor_set) con
                       << " for copy actor:" << copy_actor->GetAID();
       continue;
     }
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG)
-      << "Need add control arrow for copy actor:" << copy_actor->GetAID() << " by to actor:" << to_actor->GetAID();
+    MS_LOG(DEBUG) << "Need add control arrow for copy actor:" << copy_actor->GetAID()
+                  << " by to actor:" << to_actor->GetAID();
     for (const auto &input_pair : to_actor->input_control_arrow_aids_) {
       const auto &from_actor = FetchActor(input_pair.first.Name());
       if (from_actor == nullptr || IsControlFlowActor(from_actor->type())) {
@@ -3857,8 +3849,8 @@ void GraphScheduler::LinkKernelActorsForSubGraphExecute(const ActorSet *actor_se
             from_super_kernel_actor->output_data_arrows_.begin(), from_super_kernel_actor->output_data_arrows_.end(),
             [input_arrow](const auto &arrow) { return arrow.get() == input_arrow; });
           if (arrow_iter == from_super_kernel_actor->output_data_arrows_.end()) {
-            MS_VLOG(VL_RUNTIME_FRAMEWORK_ACTOR_MSG) << "Invalid input_data arrow, to actor:" << input_arrow->to_op_id_
-                                                    << " for actor:" << super_kernel_actor->GetAID();
+            MS_LOG(DEBUG) << "Invalid input_data arrow, to actor:" << input_arrow->to_op_id_
+                          << " for actor:" << super_kernel_actor->GetAID();
             continue;
           }
           size_t output_index = LongToSize(arrow_iter - from_super_kernel_actor->output_data_arrows_.begin());
@@ -3866,9 +3858,9 @@ void GraphScheduler::LinkKernelActorsForSubGraphExecute(const ActorSet *actor_se
           if (from_kernel == nullptr || !from_kernel->isa<CNode>() ||
               from_super_kernel_actor->cnode_to_kernel_actor_.find(from_kernel) ==
                 from_super_kernel_actor->cnode_to_kernel_actor_.end()) {
-            MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL)
-              << "Invalid from kernel:" << (from_kernel == nullptr ? "nullptr" : from_kernel->DebugString())
-              << " from actor:" << from_super_kernel_actor->GetAID() << " to actor:" << super_kernel_actor->GetAID();
+            MS_LOG(DEBUG) << "Invalid from kernel:" << (from_kernel == nullptr ? "nullptr" : from_kernel->DebugString())
+                          << " from actor:" << from_super_kernel_actor->GetAID()
+                          << " to actor:" << super_kernel_actor->GetAID();
             continue;
           }
           const auto &kernel_actor = from_super_kernel_actor->cnode_to_kernel_actor_[from_kernel];
@@ -3994,7 +3986,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
       }
       auto copy_actor = std::make_shared<CopyActor>(name, from_kernel, from_graph, memory_manager_aid_);
       MS_EXCEPTION_IF_NULL(copy_actor);
-      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Create copy actor:" << copy_actor->GetAID();
+      MS_LOG(DEBUG) << "Create copy actor:" << copy_actor->GetAID();
       (void)copy_actors_.emplace_back(copy_actor);
       InsertActor(copy_actor.get());
 
@@ -4177,15 +4169,9 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
     }
     other_type_device_tensor->SetNodeIndex(parameter, 0);
     other_type_device_tensor->set_from_persistent_mem(true);
-<<<<<<< HEAD
     MS_LOG(DEBUG) << "Create device tensor:" << other_type_device_tensor << ", kernel tensor: " << kernel_tensor
                   << " type:" << other_type_device_tensor->type_id();
     SchedulerHelper::AddDeviceTensorStore(front_node, kernel_tensor);
-=======
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Create device tensor:" << other_type_device_tensor << " type:" << other_type_device_tensor->type_id();
-    SchedulerHelper::AddDeviceTensorStore(front_node, other_type_device_tensor);
->>>>>>> ff487e2da74 (add runtime vlog)
   }
 }
 
