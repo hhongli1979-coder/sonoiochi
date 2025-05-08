@@ -24,6 +24,7 @@
 #include "utils/ms_context.h"
 #include "actor/actormgr.h"
 #include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #include "pynative/pynative_execute.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "include/common/thread_pool.h"
@@ -64,6 +65,10 @@ void RegisterForkCallbacks() {
   ForkUtils::GetInstance().RegisterCallbacks(
     &runtime::GraphScheduler::GetInstance(), static_cast<void (runtime::GraphScheduler::*)()>(nullptr),
     static_cast<void (runtime::GraphScheduler::*)()>(nullptr), &runtime::GraphScheduler::ChildAfterFork);
+  MS_LOG(DEBUG) << "Register RuntimePipeline fork callbacks.";
+  ForkUtils::GetInstance().RegisterCallbacks(
+    &runtime::RuntimePipeline::GetInstance(), &runtime::RuntimePipeline::ParentBeforeFork,
+    static_cast<void (runtime::RuntimePipeline::*)()>(nullptr), &runtime::RuntimePipeline::ChildAfterFork);
 #endif
 }
 

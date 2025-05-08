@@ -36,6 +36,7 @@
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #endif
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
@@ -395,6 +396,14 @@ bool EnableParallelDispatchKernel() {
   return enable_parallel_dispatch_kernel;
 }
 
+bool EnableRuntimeNewPipeline() {
+  static bool disabale_new_pipeline = common::IsDisableRuntimeConfig("new_pipeline");
+  if (disabale_new_pipeline) {
+    return false;
+  }
+  return true;
+}
+
 size_t GetDefragMemoryStepFreq() {
   static size_t defrag_memory_step_freq = 100L;
 
@@ -424,12 +433,21 @@ bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, const std
   PROFILER_START(start_time);
 
   if (ActorDispatcher::enable_runtime_multi_pipeline()) {
-    KernelAsyncInferActor::GetInstance()->Wait();
-    KernelAsyncResizeActor::GetInstance()->Wait();
+    if (EnableRuntimeNewPipeline()) {
+      RuntimePipeline::GetInstance().infer_queue().Wait();
+      RuntimePipeline::GetInstance().resize_queue().Wait();
+    } else {
+      KernelAsyncInferActor::GetInstance()->Wait();
+      KernelAsyncResizeActor::GetInstance()->Wait();
+    }
   }
 
   if (ActorDispatcher::enable_async_launch_kernel() && wait_kernel_launch_finish) {
-    KernelAsyncLaunchActor::GetInstance()->Wait();
+    if (EnableRuntimeNewPipeline()) {
+      RuntimePipeline::GetInstance().launch_queue().Wait();
+    } else {
+      KernelAsyncLaunchActor::GetInstance()->Wait();
+    }
   }
   PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kWaitTaskFinish, name, false);
 

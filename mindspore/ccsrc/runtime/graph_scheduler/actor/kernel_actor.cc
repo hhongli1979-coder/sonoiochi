@@ -29,6 +29,7 @@
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -692,7 +693,23 @@ void KernelActor::RunWithMultiPipeline(OpContext<DeviceTensor> *const context) {
     return;
   }
 
-  Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto infer_task = [context, this]() {
+      try {
+        this->ExecuteInferShapeTask(context);
+      } catch (const std::exception &e) {
+        if (context->error_info_.empty()) {
+          MsException::Instance().SetException();
+          MS_LOG(INFO) << "Failed to infer shape for kernel: " << this->kernel()->fullname_with_scope()
+                       << " and catch exception: " << e.what();
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+        }
+      }
+    };
+    RuntimePipeline::GetInstance().infer_queue().Push(new std::function<void()>(infer_task));
+  } else {
+    Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, this);
+  }
 
   // The computed depend kernel should wait output shape update after kernel launch.
   if (kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
@@ -710,7 +727,23 @@ void KernelActor::RunWithMultiPipeline(OpContext<DeviceTensor> *const context) {
 }
 
 void KernelActor::RunWithAsyncLaunchKernel(OpContext<DeviceTensor> *const context) {
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto launch_task = [context, this]() {
+      try {
+        this->ExecuteLaunchKernelTask(context);
+      } catch (const std::exception &e) {
+        if (context->error_info_.empty()) {
+          MsException::Instance().SetException();
+          MS_LOG(INFO) << "Failed to launch kernel: " << this->kernel()->fullname_with_scope()
+                       << " and catch exception: " << e.what();
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+        }
+      }
+    };
+    RuntimePipeline::GetInstance().launch_queue().Push(new std::function<void()>(launch_task));
+  } else {
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
+  }
 
   if (IsRunningFailed(context)) {
     MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
@@ -1261,7 +1294,23 @@ void KernelActor::ExecuteInferShapeTask(OpContext<DeviceTensor> *const context) 
     InferShape();
   }
 
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto resize_task = [context, this]() {
+      try {
+        this->ExecuteResizeKernelModTask(context);
+      } catch (const std::exception &e) {
+        if (context->error_info_.empty()) {
+          MsException::Instance().SetException();
+          MS_LOG(INFO) << "Failed to resize kernelmod for kernel: " << this->kernel()->fullname_with_scope()
+                       << " and catch exception: " << e.what();
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+        }
+      }
+    };
+    RuntimePipeline::GetInstance().resize_queue().Push(new std::function<void()>(resize_task));
+  } else {
+    Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
+  }
 }
 
 void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const context) {
@@ -1289,10 +1338,41 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
     FetchOutputDeviceTensor(context);
   }
 
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto launch_task = [context, this]() {
+      try {
+        this->ExecuteLaunchKernelTask(context);
+      } catch (const std::exception &e) {
+        if (context->error_info_.empty()) {
+          MsException::Instance().SetException();
+          MS_LOG(INFO) << "Failed to launch kernel: " << this->kernel()->fullname_with_scope()
+                       << " and catch exception: " << e.what();
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+        }
+      }
+    };
+    RuntimePipeline::GetInstance().launch_queue().Push(new std::function<void()>(launch_task));
+  } else {
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
+  }
 }
 
+auto time_start = std::chrono::system_clock::now();
+auto time_end = std::chrono::system_clock::now();
+size_t total_time = 0;
+size_t cnt = 0;
+
 void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context) {
+  time_start = std::chrono::system_clock::now();
+  auto time_gap = std::chrono::duration_cast<std::chrono::nanoseconds>(time_start - time_end).count();  // ns
+  if (time_gap < 4000 && time_gap > 10) {
+    total_time += time_gap;
+    cnt++;
+  }
+  if (cnt % 500 == 0 && cnt > 0) {
+    MS_LOG(WARNING) << "lzylog launch gap ave: " << (float)total_time / cnt << " ns, cnt: " << cnt;
+  }
+
   if (IsRunningFailed(context)) {
     MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
     return;
@@ -1358,6 +1438,7 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
       SendMemoryFreeReq(context);
     }
   }
+  time_end = std::chrono::system_clock::now();
 }
 
 void KernelActor::InferAndUpdateDeviceTensorSize(OpContext<DeviceTensor> *const context) {
