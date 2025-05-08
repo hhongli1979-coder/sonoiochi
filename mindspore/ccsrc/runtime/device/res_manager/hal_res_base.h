@@ -37,6 +37,7 @@
 #include "runtime/device/res_manager/capture_graph.h"
 #include "runtime/device/res_manager/utils/visible.h"
 #include "runtime/device/res_manager/utils/utils.h"
+#include "runtime/device/res_manager/capture_graph.h"
 
 namespace mindspore {
 namespace device {
