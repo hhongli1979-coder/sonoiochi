@@ -128,7 +128,8 @@ void LabelMicroInterleavedIndexForBackwardCommNodes(const std::vector<CNodePtr> 
 void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
   CNodePtr micro_interleaved_add = nullptr;
   for (auto &cnode : all_nodes) {
-    MS_LOG(WARNING) << "cnode name: " << cnode->DebugString();
+    MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope();
+    MS_LOG(WARNING) << "cnode debug: " << cnode->DebugString();
     MS_LOG(WARNING) << "cnode input size: " << cnode->size();
     MS_LOG(WARNING) << "cnode IsPrimitiveCNode: " << IsPrimitiveCNode(cnode);
     MS_LOG(WARNING) << "cnode has enable_micro_batch_infer 1: " << GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer");
