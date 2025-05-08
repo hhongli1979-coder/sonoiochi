@@ -282,7 +282,7 @@ bool BaseTensor::NeedContiguous() const {
   if (storage == nullptr) {
     return false;
   }
-  return !storage->is_contiguous || storage->storage_offset != 0;
+  return !storage->is_contiguous;
 }
 
 std::vector<int64_t> BaseTensor::stride() const {
