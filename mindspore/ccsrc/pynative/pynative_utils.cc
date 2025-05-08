@@ -1774,8 +1774,9 @@ tensor::BaseTensorPtr Common::CaculateGradNorm(const tensor::BaseTensorPtr &grad
   kernel::pyboost::OpStatus status{false, false, 0,
                                    MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET)};
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
-  return kernel::pyboost::norm(grad, std::make_shared<FP32Imm>(2.0), std::nullopt, std::make_shared<BoolImm>(false),
-                               std::nullopt);
+  static const constexpr float norm_val = 2;
+  return kernel::pyboost::norm(grad, std::make_shared<FP32Imm>(norm_val), std::nullopt,
+                               std::make_shared<BoolImm>(false), std::nullopt);
 }
 
 bool GradCommon::IsRealOp(const AnfNodePtr &cnode) {
