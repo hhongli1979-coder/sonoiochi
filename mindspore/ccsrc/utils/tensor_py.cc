@@ -420,7 +420,8 @@ const ValuePtr ConvertToValue(const py::handle &obj) {
     if (value.has_stub()) {
       return value.stub();
     }
-    return value.GetBaseTensor();
+    auto base_tensor = value.GetBaseTensor();
+    base_tensor->set_need_pipeline_sync(true);
   }
   MS_LOG(EXCEPTION) << "Not TensorPy object";
 }
