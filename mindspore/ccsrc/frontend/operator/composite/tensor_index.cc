@@ -859,6 +859,16 @@ void TensorIndexGetitem::GetItemByTuple(const AnfNodePtr &input_data_node, const
                              << "], but got '" << data_dim << "'.";
   }
   const auto &indices_abs = tuple_abs_ptr->elements();
+  bool skip_stride_slice = std::all_of(indices_abs.begin(), indices_abs.end(), [](const auto &index_abs) {
+    auto index_type = index_abs->BuildType();
+    MS_EXCEPTION_IF_NULL(index_type);
+    return CheckTypeIsInstance<TypeId>(index_type->type_id(), {kMetaTypeEllipsis, kMetaTypeNone});
+  });
+  if (skip_stride_slice) {
+    res_graph_->set_output(data_node);
+    return;
+  }
+
   if (std::all_of(indices_abs.begin(), indices_abs.end(), [](AbstractBasePtr index_abs) {
         MS_EXCEPTION_IF_NULL(index_abs->BuildType());
         auto type_id = index_abs->BuildType()->type_id();
