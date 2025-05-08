@@ -21,11 +21,64 @@
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/hccl/hcom_util.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
+#include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
+#include "plugin/res_manager/ascend/collective/lowlatency_collective_comm_lib.h"
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
+#include "runtime/collective/collective_comm_lib_loader.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+namespace {
+using MultiAscendCollectiveCommLib = mindspore::device::ascend::MultiAscendCollectiveCommLib;
+using CollectiveCommLibLoader = mindspore::device::CollectiveCommLibLoader;
+using LowlatencyCollectiveCommLib = mindspore::device::ascend::LowlatencyCollectiveCommLib;
+
+void *InitPlugin() {
+  auto loader = std::make_shared<CollectiveCommLibLoader>("liblowlatency_collective.so");
+  MS_EXCEPTION_IF_NULL(loader);
+  if (!loader->Initialize()) {
+    MS_LOG(EXCEPTION) << "Loading LCCL collective library failed";
+  }
+  auto lowlatency_comm_lib_handle_ = loader->collective_comm_lib_ptr();
+  MS_EXCEPTION_IF_NULL(lowlatency_comm_lib_handle_);
+  return lowlatency_comm_lib_handle_;
+}
+
+std::function<void(const HcclComm &, void *)> LcclAllGather(void *input_data_ptr, void *output_data_ptr,
+                                                            size_t hccl_count, HcclDataType hccl_data_type,
+                                                            const string &group_name) {
+  // MS_LOG(WARNING) << "LcclAllGather start for group: " << group_name;
+  static auto lowlatency_comm_lib_handle_ = InitPlugin();
+  static auto get_lccl_func = DlsymFuncObj(LcclCommunicator, lowlatency_comm_lib_handle_);
+  auto lccl_all_gather_func = DlsymFuncObj(AllGather, lowlatency_comm_lib_handle_);
+  const auto &lccl_ptr = get_lccl_func(group_name);
+  auto launch_func = [lccl_ptr, input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, lccl_all_gather_func](
+                       const HcclComm &hccl_comm, void *comm_stream_ptr) {
+    auto lccl_result =
+      lccl_all_gather_func(lccl_ptr, input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, comm_stream_ptr);
+    if (lccl_result != 0) {
+      MS_LOG(EXCEPTION) << "LcclAllGather failed, ret:" << lccl_result;
+    }
+  };
+  return launch_func;
+}
+
+std::function<void(const HcclComm &, void *)> HcclAllGather(void *input_data_ptr, void *output_data_ptr,
+                                                            size_t hccl_count, HcclDataType hccl_data_type) {
+  // MS_LOG(INFO) << "HcclAllGather start";
+  auto launch_func = [input_data_ptr, output_data_ptr, hccl_count, hccl_data_type](const HcclComm &hccl_comm,
+                                                                                   void *comm_stream_ptr) {
+    auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(input_data_ptr, output_data_ptr, hccl_count,
+                                                                      hccl_data_type, comm_stream_ptr, hccl_comm);
+    if (hccl_result != HCCL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "HcclAllGather failed, ret:" << hccl_result;
+    }
+  };
+  return launch_func;
+}
+};  // namespace
+
 void DistCommAllGatherIntoTensorAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &other_tensor,
                                                 const BaseTensorPtr &input_tensor, const Int64ImmPtr &rank_size,
                                                 const StringImmPtr &group) {
@@ -34,7 +87,12 @@ void DistCommAllGatherIntoTensorAscendCustomize(const std::shared_ptr<OpRunner> 
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, other_tensor, input_tensor);
   op->set_outputs({other_tensor});
 
-  auto run_func = [op, other_tensor, input_tensor, group]() {
+  auto lccl_enabled_grpups = MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+  auto enable_lccl_imm = common::GetEnv("MS_ENABLE_LCCL") == "on" &&
+                         lccl_enabled_grpups.find(GetValue<string>(group)) != lccl_enabled_grpups.end();
+  auto lccl_op_stream_imm = enable_lccl_imm;
+
+  auto run_func = [op, other_tensor, input_tensor, group, enable_lccl_imm, lccl_op_stream_imm]() {
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
     PyBoostUtils::MallocOpOutputs(op->device_context(), {other_tensor});
     auto [hccl_count, hccl_data_type] = HcomUtil::GetHcclCountAndTypeFromTensor(op->primitive(), input_tensor);
@@ -42,16 +100,12 @@ void DistCommAllGatherIntoTensorAscendCustomize(const std::shared_ptr<OpRunner> 
     const auto &op_name = op->primitive()->name();
     auto input_data_ptr = GetDevicePtrFromTensor(op_name, input_tensor);
     auto output_data_ptr = GetDevicePtrFromTensor(op_name, op->output(0));
-    auto launch_func = [input_data_ptr, output_data_ptr, hccl_count, hccl_data_type](const HcclComm &hccl_comm,
-                                                                                     void *comm_stream_ptr) {
-      auto hccl_result = hccl::HcclAdapter::GetInstance().HcclAllGather(input_data_ptr, output_data_ptr, hccl_count,
-                                                                        hccl_data_type, comm_stream_ptr, hccl_comm);
-      if (hccl_result != HCCL_SUCCESS) {
-        MS_LOG(EXCEPTION) << "HcclAllGather failed, ret:" << hccl_result;
-      }
-    };
+    const auto &group_name = GetValue<string>(group);
+    auto launch_func = enable_lccl_imm
+                         ? LcclAllGather(input_data_ptr, output_data_ptr, hccl_count, hccl_data_type, group_name)
+                         : HcclAllGather(input_data_ptr, output_data_ptr, hccl_count, hccl_data_type);
 
-    CommonCommAscendFunc(op, input_tensor, group, launch_func, nullptr);
+    CommonCommAscendFunc(op, input_tensor, group, launch_func, nullptr, lccl_op_stream_imm);
   };
   CommonCommRunTask(run_func);
 }
