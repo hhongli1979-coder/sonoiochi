@@ -199,7 +199,11 @@ bool AscendCollectiveCommLib::DestroyCommunicationGroup(const std::string &group
   }
 
   HCCL_GROUP_CHECK_EMPTY(group_name);
-  CHECK_RET((groups_.count(group_name) != 0), true, "The HCCL group " + group_name + " does not exist.");
+  // CHECK_RET((groups_.count(group_name) != 0), true, "The HCCL group " + group_name + " does not exist.");
+  if (groups_.count(group_name) == 0) {
+    MS_LOG(WARNING) << "No HCCL comm group can be destroyed";
+    return true;
+  }
 
   if (!groups_[group_name]->Finalize()) {
     MS_LOG(WARNING) << "group finalize failed";
