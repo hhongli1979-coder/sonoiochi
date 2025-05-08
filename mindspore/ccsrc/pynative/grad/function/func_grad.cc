@@ -827,7 +827,7 @@ void FuncBackwardNode::PreProcess(const ValuePtrList &dout, const FuncBuilderPtr
       auto seq = value->cast<ValueSequencePtr>();
       if (!seq->value().empty() && seq->value()[0]->isa<tensor::BaseTensor>()) {
         auto begin_index = index;
-        index += seq->value().size();
+        index += static_cast<int32_t>(seq->value().size());
         is_need_grad = std::any_of(next_edges().begin() + begin_index, next_edges().begin() + index,
                                    [](const auto &edge) { return edge.is_defined(); });
       } else {
@@ -853,7 +853,7 @@ ValuePtrList FuncBackwardNode::PostProcess(const ValuePtrList &gradient_value) {
 }
 
 void FuncBackwardNode::Release() {
-  for (size_t i = 0; i < node_inputs_.size() - 2; ++i) {
+  for (size_t i = 0; i < node_inputs_.size() - kSizeTwo; ++i) {
     const auto &node = node_inputs_[i];
     MS_EXCEPTION_IF_NULL(node);
     node->SetValue(nullptr);

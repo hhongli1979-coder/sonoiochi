@@ -575,7 +575,6 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
 
   // Checkout whether you need to compile graph when each top cell has run finished
   ready_run_top_cell_.insert({top_cell()->ready_run_cell_id(), top_cell_});
-  // CheckNeedCompileGraph(input_args_info);
 
   if (!top_cell_->grad_first()) {
     DecreaseGradOrder();
