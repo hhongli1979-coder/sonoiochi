@@ -21,7 +21,7 @@ mindspore.mint.nn.functional.silu
 
     参数：
         - **input** (Tensor) - `input` 即为上述公式中的 :math:`x`。数据类型为float16或float32的输入。
-        - **inplace** (bool) - 若为 ``True`` 则启用原地更新功能。默认值： ``False`` 。
+        - **inplace** (bool, 可选) - 若为 ``True`` 则启用原地更新功能。默认值： ``False`` 。
 
     返回：
         Tensor，数据类型和shape与 `input` 的相同。
