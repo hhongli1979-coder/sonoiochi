@@ -50,6 +50,7 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
   std::queue<CNodePtr> node_queue;
   node_queue.push(input_node);
   size_t forward_order = 0;
+  MS_LOG(WARNING) << "pipeline_micro: " << pipeline_micro;
   while (!node_queue.empty()) {
     auto cnode = node_queue.front();
     node_queue.pop();
@@ -130,21 +131,18 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
     MS_LOG(WARNING) << "cnode name: " << cnode->DebugString();
     MS_LOG(WARNING) << "cnode input size: " << cnode->size();
     MS_LOG(WARNING) << "cnode IsPrimitiveCNode: " << IsPrimitiveCNode(cnode);
-    for(size_t i = 0; i < cnode->size(); i++){
-      if(IsPrimitiveCNode(cnode)){
-        MS_LOG(WARNING) << "cnode input " << i << ": " << cnode->input(i)->cast<CNodePtr>()->fullname_with_scope();
-      }
-    }
 
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
     if (GetCNodePrimitive(cnode)->HasAttr("micro_interleaved_add_flag")) {
+      MS_LOG(WARNING) << "micro_interleaved_add_flag";
       micro_interleaved_add = cnode;
       break;
     }
   }
   if (micro_interleaved_add == nullptr || micro_interleaved_add->size() != node_size_three) {
+    MS_LOG(WARNING) << "micro_interleaved_add nullptr";
     return;
   }
   for (size_t i = 1; i < micro_interleaved_add->size(); ++i) {
