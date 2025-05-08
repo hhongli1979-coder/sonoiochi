@@ -1372,10 +1372,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionChunkGraph(const FuncGraph
     auto index = cusr->GetPrimalAttr(INDEX);
     auto temp_sends = GenerateMainGraphSend(sends, new_usr, micro, index);
     if (temp_sends.empty()) {
-      if (stage_ != stage_num_ - 1) {
-        MS_LOG_WITH_NODE(EXCEPTION, new_usr) << "Some wrong with PipelineParallel.";
-      }
-      manager_->Replace(usr, new_usr);
+      (void)manager_->Replace(usr, new_usr);
     }
     main_graph_sends.insert(main_graph_sends.end(), temp_sends.begin(), temp_sends.end());
     for (auto &recv : recvs) {
