@@ -27,7 +27,7 @@
 #include <memory>
 #include "utils/hash_map.h"
 #include "actor/op_actor.h"
-#include "common/device_address.h"
+#include "common/kernel.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_graph.h"
@@ -48,8 +48,15 @@ using DeviceTensor = mindspore::device::DeviceAddress;
 using DeviceTensorPtr = std::shared_ptr<DeviceTensor>;
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
+using KernelTensor = kernel::KernelTensor;
+using KernelTensorPtr = kernel::KernelTensorPtr;
 using CompileFunc = std::function<KernelGraphPtr(
   const GraphSegmentPtr &, const std::pair<AnfNodePtrList, AnfNodePtrList> &, const DeviceContext *, device::RunMode)>;
+
+template <typename T>
+using OpContext = OpRTContext<T>;
+template <typename T>
+using OpActor = OpRTActor<T>;
 
 // The execution result of actor.
 constexpr int kSuccess = 0;
@@ -322,7 +329,7 @@ class BACKEND_EXPORT ActorDispatcher {
   }
 
   template <typename T, typename... Args0, typename... Args1>
-  static void SendSync(OpActor<DeviceTensor> *to_actor, void (T::*method)(Args0...), Args1 &&... args) {
+  static void SendSync(OpActor<KernelTensor> *to_actor, void (T::*method)(Args0...), Args1 &&... args) {
     T *actor = static_cast<T *>(to_actor);
     MS_EXCEPTION_IF_NULL(actor);
     (actor->*method)(std::forward<Args1>(args)...);
@@ -441,7 +448,7 @@ class BACKEND_EXPORT ActorDispatcher {
   static bool enable_parallel_dispatch_kernel_for_cur_step_;
 };  // namespace runtime
 
-bool IsRunningFailed(const OpContext<DeviceTensor> *context);
+bool IsRunningFailed(const OpContext<KernelTensor> *context);
 
 bool IsDeviceQueueDSActor(const AnfNodePtr &node, GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
@@ -505,13 +512,17 @@ bool EnableParallelDispatchKernel();
 
 // If enable async launch kernel, wait all kernels launch task finish.
 // If enable infer->resize->launch pipeline, also wait all infer, resize and launch task finish.
-bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, const std::string &name,
+bool WaitRuntimePipelineFinish(const OpContext<KernelTensor> *context, const std::string &name,
                                bool wait_kernel_launch_finish = true);
 
 size_t GetDefragMemoryStepFreq();
 
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
+
+// Use async copy should use callback to avoid src device tenor released.
+bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor,
+               size_t stream_id = SIZE_MAX);
 
 void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = false);
 // Update the reference count of device tensor by the output index of node.
@@ -539,14 +550,15 @@ std::string GetActorIdByKernel(const AnfNodePtr &node);
 std::string GenerateActorIdByKernel(const AnfNodePtr &node);
 
 // GetThe repeat device tensor index.
-mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::vector<DeviceTensor *> &device_tensors);
+mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::vector<KernelTensorPtr> &kernel_tensors);
 
 // Check a graph is from inference phase.
 bool IsInferPhase(const std::string &phase);
 TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
-DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
-                             OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
-                             const AID &from_aid);
+TensorPtr FetchInputTensorByArgForStore(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
+KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
+                               OpContext<KernelTensor> *const context, const AID &from_aid, bool is_first_user = true,
+                               size_t stream_id = SIZE_MAX);
 bool IsEmptySequenceTensor(tensor::Tensor *tensor);
 
 inline bool NeedRunMemTracker() {

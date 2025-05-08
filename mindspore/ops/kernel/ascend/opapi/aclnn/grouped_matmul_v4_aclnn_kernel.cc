@@ -29,6 +29,19 @@ namespace mindspore {
 namespace kernel {
 namespace grouped_matmul_v4 {
 namespace {
+constexpr size_t kInputXIdx = 0;
+constexpr size_t kInputWeightIdx = 1;
+constexpr size_t kInputBiasIdx = 2;
+constexpr size_t kInputScaleIdx = 3;
+constexpr size_t kInputOffsetIdx = 4;
+constexpr size_t kInputAntiquantScaleIdx = 5;
+constexpr size_t kInputAntiquantOffsetIdx = 6;
+constexpr size_t kInputPreTokenScaleIdx = 7;
+constexpr size_t kInputGroupListIdx = 8;
+constexpr size_t kInputActivationInputIdx = 9;
+constexpr size_t kInputActivationQuantScaleIdx = 10;
+constexpr size_t kInputActivationQuantOffsetIdx = 11;
+
 std::vector<std::vector<KernelTensor *>> DealWithListTensors(const std::vector<int64_t> &group_info,
                                                              const std::vector<int64_t> &start_idxs,
                                                              const std::vector<KernelTensor *> &inputs) {
@@ -56,36 +69,64 @@ std::vector<int64_t> ComputeStartIdxsFromGroupInfo(const std::vector<int64_t> &g
 }
 }  // namespace
 
+static inline void UnifyWeightShape(const std::vector<KernelTensor *> &ori_weights,
+                                    std::vector<std::shared_ptr<KernelTensor>> *new_weights_shared_ptr,
+                                    std::vector<KernelTensor *> *new_weights_raw_ptr) {
+  for (const auto &w : ori_weights) {
+    if (w->dtype_id() == kNumberTypeInt4) {
+      auto new_w = std::make_shared<KernelTensor>(*w);
+      auto w_shape = w->GetShapeVector();
+      w_shape.back() *= 2;
+      new_w->SetShapeVector(w_shape);
+      new_weights_shared_ptr->emplace_back(new_w);
+      new_weights_raw_ptr->emplace_back(new_w.get());
+    } else {
+      new_weights_raw_ptr->emplace_back(w);
+    }
+  }
+}
+
 void GroupedMatmulV4Ascend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
   group_info_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr("group_info"));
   start_idxs_ = ComputeStartIdxsFromGroupInfo(group_info_);
 
   auto list_inputs = DealWithListTensors(group_info_, start_idxs_, inputs);
-  const auto &group_list = inputs[start_idxs_[group_list_idx_]];
+  auto group_list_tensor = *(inputs.begin() + start_idxs_[kInputGroupListIdx]);
   const auto split_item_idx = start_idxs_.back();
   split_item_ = inputs.at(split_item_idx)->GetValueWithCheck<int64_t>();
   group_type_ = inputs.at(split_item_idx + kIndex1)->GetValueWithCheck<int64_t>();
   group_list_type_ = inputs.at(split_item_idx + kIndex2)->GetValueWithCheck<int64_t>();
   act_type_ = inputs.at(split_item_idx + kIndex3)->GetValueWithCheck<int64_t>();
 
-  GetWorkspaceForResize(list_inputs[kIndex0], list_inputs[kIndex1], list_inputs[kIndex2], list_inputs[kIndex3],
-                        list_inputs[kIndex4], list_inputs[kIndex5], list_inputs[kIndex6], list_inputs[kIndex7],
-                        group_list, list_inputs[kIndex9], list_inputs[kIndex10], list_inputs[kIndex11], split_item_,
-                        group_type_, group_list_type_, act_type_, outputs, activation_feature_out_,
-                        dyn_quant_scale_out_);
+  std::vector<std::shared_ptr<KernelTensor>> new_weights;
+  std::vector<KernelTensor *> new_weights_raw;
+  UnifyWeightShape(list_inputs[kInputWeightIdx], &new_weights, &new_weights_raw);
+
+  GetWorkspaceForResize(list_inputs[kInputXIdx], new_weights_raw, list_inputs[kInputBiasIdx],
+                        list_inputs[kInputScaleIdx], list_inputs[kInputOffsetIdx], list_inputs[kInputAntiquantScaleIdx],
+                        list_inputs[kInputAntiquantOffsetIdx], list_inputs[kInputPreTokenScaleIdx], group_list_tensor,
+                        list_inputs[kInputActivationInputIdx], list_inputs[kInputActivationQuantScaleIdx],
+                        list_inputs[kInputActivationQuantOffsetIdx], split_item_, group_type_, group_list_type_,
+                        act_type_, outputs, nullptr, nullptr);
 }
 
 bool GroupedMatmulV4Ascend::Launch(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &workspace,
                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto list_inputs = DealWithListTensors(group_info_, start_idxs_, inputs);
-  const auto &group_list = inputs[start_idxs_[group_list_idx_]];
-  RunOp(stream_ptr, workspace, list_inputs[kIndex0], list_inputs[kIndex1], list_inputs[kIndex2], list_inputs[kIndex3],
-        list_inputs[kIndex4], list_inputs[kIndex5], list_inputs[kIndex6], list_inputs[kIndex7], group_list,
-        list_inputs[kIndex9], list_inputs[kIndex10], list_inputs[kIndex11], split_item_, group_type_, group_list_type_,
-        act_type_, outputs, activation_feature_out_, dyn_quant_scale_out_);
+  auto list_inputs = DealWithGroupedMatmulListTensors(group_info_, start_idxs_, inputs);
+  auto group_list_tensor = *(inputs.begin() + start_idxs_[kInputGroupListIdx]);
+  std::vector<std::shared_ptr<KernelTensor>> new_weights;
+  std::vector<KernelTensor *> new_weights_raw;
+  UnifyWeightShape(list_inputs[kInputWeightIdx], &new_weights, &new_weights_raw);
+
+  RunOp(stream_ptr, workspace, list_inputs[kInputXIdx], new_weights_raw, list_inputs[kInputBiasIdx],
+        list_inputs[kInputScaleIdx], list_inputs[kInputOffsetIdx], list_inputs[kInputAntiquantScaleIdx],
+        list_inputs[kInputAntiquantOffsetIdx], list_inputs[kInputPreTokenScaleIdx], group_list_tensor,
+        list_inputs[kInputActivationInputIdx], list_inputs[kInputActivationQuantScaleIdx],
+        list_inputs[kInputActivationQuantOffsetIdx], split_item_, group_type_, group_list_type_, act_type_, outputs,
+        nullptr, nullptr);
   return true;
 }
 
