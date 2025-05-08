@@ -1311,6 +1311,17 @@ ValuePtrList DataConvert::TensorListToValueList(const tensor::BaseTensorPtrList 
   return output_values;
 }
 
+PyboostOpRunInfoPtr PyBoost::Init_Pyboost(const PrimitivePtr &prim) {
+  const auto &pynative_executor = Common::GetPyNativeExecutor();
+  const auto &forward_executor = pynative_executor->forward_executor();
+  const auto &op_run_info = std::make_shared<PyboostOpRunInfo>();
+  prim->EnableSharedMutex();
+  op_run_info->op_prim = prim;
+  pynative_executor->StoreAsyncStatus(op_run_info);
+  forward_executor->InitOpRunInfo(op_run_info);
+  return op_run_info;
+}
+
 FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim) {
   const auto &pynative_executor = Common::GetPyNativeExecutor();
   const auto &forward_executor = pynative_executor->forward_executor();
