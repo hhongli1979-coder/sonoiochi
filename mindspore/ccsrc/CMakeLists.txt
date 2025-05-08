@@ -134,13 +134,13 @@ endforeach()
 
 
 add_library(mindspore_common SHARED ${COMMON_SUB_OBJECTS_SRC})
-target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input securec mindspore_profiler)
+target_link_libraries(mindspore_common PRIVATE mindspore_core mindspore_ops proto_input c_sec mindspore_profiler)
 set_target_properties(mindspore_common PROPERTIES INSTALL_RPATH $ORIGIN)
 if(CMAKE_SYSTEM_NAME MATCHES "Windows" OR CMAKE_SYSTEM_NAME MATCHES "Darwin")
     target_link_libraries(mindspore_common PRIVATE mindspore::pybind11_module)
 endif()
 
-target_link_libraries(mindspore_frontend PUBLIC securec mindspore::flatbuffers)
+target_link_libraries(mindspore_frontend PUBLIC c_sec mindspore::flatbuffers)
 
 if(NOT WIN32)
     target_link_libraries(mindspore_frontend PUBLIC dl)
@@ -224,8 +224,8 @@ target_link_libraries(mindspore_ms_backend PRIVATE mindspore_core mindspore_ops
         mindspore_common mindspore_ops_kernel_common mindspore_backend_manager proto_input mindspore_res_manager
         mindspore_profiler mindspore_runtime_pipeline mindspore_backend_common mindspore_memory_pool)
 
-target_link_libraries(mindspore_backend_common PRIVATE securec)
-target_link_libraries(mindspore_ms_backend PRIVATE securec)
+target_link_libraries(mindspore_backend_common PRIVATE c_sec)
+target_link_libraries(mindspore_ms_backend PRIVATE c_sec)
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set_target_properties(mindspore_backend_common PROPERTIES MACOSX_RPATH ON)
     set_target_properties(mindspore_backend_common PROPERTIES INSTALL_RPATH @loader_path)

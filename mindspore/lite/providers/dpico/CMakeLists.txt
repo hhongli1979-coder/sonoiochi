@@ -18,7 +18,7 @@ link_directories(${SD3403_SDK_PATH}/lib)
 set(DEPENDENCY_LIBS
         ${SD3403_SDK_PATH}/lib/libsvp_acl.so
         ${SD3403_SDK_PATH}/lib/libprotobuf-c.so.1
-        ${SD3403_SDK_PATH}/lib/libsecurec.so)
+        ${SD3403_SDK_PATH}/lib/libc_sec.so)
 
 file(GLOB_RECURSE DPICO_RUNTIME_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/common/*.cc

@@ -4,7 +4,7 @@
 # SECUREC_LIBRARY
 #
 
-if(NOT TARGET securec)
+if(NOT TARGET c_sec)
   set(_ms_tmp_CMAKE_POSITION_INDEPENDENT_CODE ${CMAKE_POSITION_INDEPENDENT_CODE})
   set(_ms_tmp_CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
 
@@ -23,4 +23,4 @@ endif()
 
 include_directories(${CMAKE_CURRENT_LIST_DIR}/../third_party/securec/include)
 
-set(SECUREC_LIBRARY securec)
+set(SECUREC_LIBRARY c_sec)
