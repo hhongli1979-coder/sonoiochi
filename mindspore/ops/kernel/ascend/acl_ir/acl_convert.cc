@@ -55,7 +55,10 @@ namespace {
   _(kNumberTypeComplex64, ACL_COMPLEX64)               \
   _(kNumberTypeComplex128, ACL_COMPLEX128)             \
   _(kNumberTypeInt4, ACL_INT4)                         \
-  _(kNumberTypeGLUInt, ACL_DT_UNDEFINED)
+  _(kNumberTypeGLUInt, ACL_DT_UNDEFINED)               \
+  _(kNumberTypeHiFloat8, ACL_HIFLOAT8)                 \
+  _(kNumberTypeFloat8E5M2, ACL_FLOAT8_E5M2)            \
+  _(kNumberTypeFloat8E4M3, ACL_FLOAT8_E4M3FN)
 
 static const std::map<std::string, aclFormat> kMsFormatToAclFormat = {{kOpFormat_NCHW, ACL_FORMAT_NCHW},
                                                                       {kOpFormat_NHWC, ACL_FORMAT_NHWC},
@@ -69,13 +72,25 @@ static const std::map<std::string, aclFormat> kMsFormatToAclFormat = {{kOpFormat
                                                                       {kOpFormat_NCDHW, ACL_FORMAT_NCDHW},
                                                                       {kOpFormat_NDHWC, ACL_FORMAT_NDHWC}};
 
-static const std::map<aclDataType, std::string> kAclDatatypeToStr = {
-  {ACL_FLOAT, "float"},   {ACL_FLOAT16, "float16"},     {ACL_INT8, "int8"},
-  {ACL_INT32, "int32"},   {ACL_UINT8, "uint8"},         {ACL_INT16, "int16"},
-  {ACL_UINT16, "uint16"}, {ACL_UINT32, "uint32"},       {ACL_INT64, "int64"},
-  {ACL_UINT64, "uint64"}, {ACL_DOUBLE, "double"},       {ACL_BOOL, "bool"},
-  {ACL_STRING, "string"}, {ACL_COMPLEX64, "complex64"}, {ACL_COMPLEX128, "complex128"},
-  {ACL_BF16, "bf16"}};
+static const std::map<aclDataType, std::string> kAclDatatypeToStr = {{ACL_FLOAT, "float"},
+                                                                     {ACL_FLOAT16, "float16"},
+                                                                     {ACL_INT8, "int8"},
+                                                                     {ACL_INT32, "int32"},
+                                                                     {ACL_UINT8, "uint8"},
+                                                                     {ACL_INT16, "int16"},
+                                                                     {ACL_UINT16, "uint16"},
+                                                                     {ACL_UINT32, "uint32"},
+                                                                     {ACL_INT64, "int64"},
+                                                                     {ACL_UINT64, "uint64"},
+                                                                     {ACL_DOUBLE, "double"},
+                                                                     {ACL_BOOL, "bool"},
+                                                                     {ACL_STRING, "string"},
+                                                                     {ACL_COMPLEX64, "complex64"},
+                                                                     {ACL_COMPLEX128, "complex128"},
+                                                                     {ACL_BF16, "bf16"},
+                                                                     {ACL_HIFLOAT8, "hifloat8"},
+                                                                     {ACL_FLOAT8_E5M2, "float_e5m2"},
+                                                                     {ACL_FLOAT8_E4M3FN, "float8_e4m3fn"}};
 
 static const std::map<aclFormat, std::string> kAclFormatToStr = {
   {ACL_FORMAT_NCHW, "NCHW"},       {ACL_FORMAT_NHWC, "NHWC"},           {ACL_FORMAT_ND, "ND"},

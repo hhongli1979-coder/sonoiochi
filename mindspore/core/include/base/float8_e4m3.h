@@ -25,7 +25,7 @@
 #include <limits>
 #include <functional>
 
-// Implement fp8_e4m3 for mindspore
+// Implement float8_e4m3 for mindspore
 namespace mindspore {
 class Float8_e4m3 {
  public:
@@ -132,7 +132,6 @@ class Float8_e4m3 {
  private:
   static uint8_t FromFloat32(float f32) {
     constexpr uint32_t magic = {120 << 23};
-    constexpr uint32_t f32infty_value = 255 << 23;
     constexpr uint32_t e4m3max_value = (127 + 9) << 23;
     constexpr Union32 e4m3max{e4m3max_value};
     constexpr uint32_t denorm_magic_value = ((127 - 7) + (23 - 3) + 1) << 23;
@@ -163,7 +162,7 @@ class Float8_e4m3 {
       // just works.
       f.f += denorm_magic.f;
       // And one integer subtract of the bias later, we have our final float!
-      result = static_cast<uint16_t>(f.u - denorm_magic.u);
+      result = static_cast<uint8_t>(f.u - denorm_magic.u);
     } else {
       // Resulting mantissa is odd.
       unsigned int mant_odd = (f.u >> exponent_bits) & 1;
@@ -172,10 +171,10 @@ class Float8_e4m3 {
       // Rounding bias part 2;
       f.u += mant_odd;
       // Take the bits!
-      result = static_cast<uint16_t>(f.u >> exponent_bits);
+      result = static_cast<uint8_t>(f.u >> exponent_bits);
     }
     // Set sign bit.
-    result |= static_cast<uint16_t>(sign >> sign_bit_shift);
+    result |= static_cast<uint8_t>(sign >> sign_bit_shift);
     return result;
   }
 
@@ -234,19 +233,19 @@ inline std::ostream &operator<<(std::ostream &os, const Float8_e4m3 &v) { return
 
 }  // namespace mindspore
 
-using Float8_e4m3 = mindspore::Float8_e4m3;
+using float8_e4m3 = mindspore::Float8_e4m3;
 
 namespace std {
 template <>
-struct hash<Float8_e4m3> {
-  std::size_t operator()(const Float8_e4m3 &bf16) const noexcept { return static_cast<std::size_t>(bf16.int_value()); }
+struct hash<float8_e4m3> {
+  std::size_t operator()(const float8_e4m3 &bf16) const noexcept { return static_cast<std::size_t>(bf16.int_value()); }
 };
 
 template <>
-struct is_floating_point<Float8_e4m3> : public std::true_type {};
+struct is_floating_point<float8_e4m3> : public std::true_type {};
 
 template <>
-struct is_signed<Float8_e4m3> : public std::true_type {};
+struct is_signed<float8_e4m3> : public std::true_type {};
 
 // If std::numeric_limits<T> is specialized, should also specialize
 // std::numeric_limits<const T>, std::numeric_limits<volatile T>, and
