@@ -1039,6 +1039,7 @@ void GradExecutor::CheckNeedCompileGraph(const InputArgsInfoPtr &input_args_info
   const auto &already_top_cell_id = top_cell()->already_run_cell_id();
   const auto &obj_id_with_order = top_cell()->obj_id_with_grad_order();
   bool is_new_cell_id = false;
+
   // Get new cell id for common grad, even for dynamic shapes; the first step will come in too.
   if (top_cell_->need_compile_graph()) {
     MS_LOG(DEBUG) << "Cell " << already_top_cell_id << " has never been ran, need compile graph";

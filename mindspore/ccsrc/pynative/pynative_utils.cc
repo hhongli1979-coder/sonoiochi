@@ -1423,11 +1423,23 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad
   if (op->output_value_simple_info() == nullptr) {
     MS_LOG(EXCEPTION) << "The simple info of " << op->primitive()->name() << " infer is null";
   }
-  // Inplace op need save clone tensor.
-  grad_info->clone_value = op->clone_tensor();
   // Check and set input auto grad meta info and InputType
   if (MS_LIKELY(!forward->grad()->top_cell()->is_bprop_need_get_forward_graph())) {
     MarkPyBoostInputs(grad_info, forward->grad()->top_cell());
+  }
+  if (op->clone_tensor() != nullptr) {
+    // Replace input with clone value.
+    // Copy auto grad meta data to avoid need_compute_output flag error.
+    auto src_tensor = grad_info->input_value[0]->cast<tensor::BaseTensorPtr>();
+    MS_EXCEPTION_IF_NULL(src_tensor);
+    if (src_tensor->is_parameter()) {
+      op->clone_tensor()->set_param_info(src_tensor->param_info());
+    }
+    if (src_tensor->storage_info() != nullptr) {
+      op->clone_tensor()->set_storage_info(src_tensor->storage_info());
+    }
+    op->clone_tensor()->set_auto_grad_meta_data(src_tensor->auto_grad_meta_data());
+    grad_info->input_value[0] = op->clone_tensor();
   }
   forward->ForwardOpGradImpl(grad_info, async_status);
 }
