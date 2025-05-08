@@ -1,0 +1,17 @@
+#deprecated cov
+cov:
+  args:
+    input:
+      dtype: tensor
+    correction:
+      dtype: int
+      default: 1
+    fweights:
+      dtype: tensor
+      default: None
+    aweights:
+      dtype: tensor
+      default: None
+  returns:
+    output:
+      dtype: tensor

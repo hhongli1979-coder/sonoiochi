@@ -1369,12 +1369,6 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('tanh_')(self)
 
-    def cov(self, *, correction=1, fweights=None, aweights=None):
-        r"""
-        For details, please refer to :func:`mindspore.ops.cov`.
-        """
-        return tensor_operator_registry.get('cov')(self, correction=correction, fweights=fweights, aweights=aweights)
-
     def floor_(self):
         r"""
         In-place version of :func:`mindspore.Tensor.floor`.

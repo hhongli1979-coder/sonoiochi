@@ -53,18 +53,13 @@ std::vector<TypeId> BinaryExtOpFuncImpl::InferType(const PrimitivePtr &primitive
     MS_EXCEPTION(TypeError) << "For '" << primitive->name() << "', boolean alpha need boolean input and other, but got "
                             << TypeIdToString(input) << " and " << TypeIdToString(other);
   }
-  if (input != other) {
-    MS_EXCEPTION(TypeError) << "For primitive[" << primitive->name()
-                            << "], the input arguments must have same data type, but got Tensor["
-                            << TypeIdToString(input) << "] and Tensor[" << TypeIdToString(other) << "]";
-  }
   if (!std::any_of(common_valid_types_with_complex_and_bool.begin(), common_valid_types_with_complex_and_bool.end(),
                    [&typePtr](TypePtr accept) { return typePtr == accept; })) {
     MS_EXCEPTION(TypeError) << "For primitive[" << primitive->name()
                             << "], the input arguments must have error data type, got Tensor[" << TypeIdToString(input)
                             << "] and Tensor[" << TypeIdToString(other) << "]";
   }
-  return {input};
+  return {PromoteType(input, other, primitive->name())};
 }
 
 }  // namespace ops

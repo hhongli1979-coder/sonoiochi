@@ -422,7 +422,8 @@ from mindspore.ops.function.math_func import addbmm
 from mindspore.ops.function.math_func import addmm
 # 846
 from mindspore.ops.function.math_func import count_nonzero
-
+# 847 cov
+from mindspore.ops.function.math_func import cov
 # 880
 from mindspore.ops.auto_generate import lerp, lerp_scalar
 
@@ -1722,6 +1723,11 @@ def tensor_lerp_scalar(input, end, weight):
 # 220 hardshrink
 def tensor_hardshrink(input, lambd=0.5):
     return hardshrink(input, lambd)
+
+
+# 847 cov
+def tensor_cov(input, *, correction=1, fweights=None, aweights=None):
+    return cov(input, correction=correction, fweights=fweights, aweights=aweights)
 
 
 # 931
