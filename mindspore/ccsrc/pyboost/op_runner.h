@@ -145,6 +145,18 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
     std::vector<tensor::BaseTensorPtr> tensors;
     (CollectTrackerTensor(args, &tensors), ...);
 
+    auto ascend_profiler = mindspore::profiler::Profiler::GetInstance(kAscendDevice);
+    if (ascend_profiler != nullptr && ascend_profiler->GetRecordShapes()) {
+      std::vector<ShapeVector> input_shapes;
+      std::vector<std::string> input_types;
+      for (const auto &tensor : tensors) {
+        input_shapes.emplace_back(tensor->shape_c());
+        input_types.emplace_back(tensor->Dtype()->ToString());
+      }
+      mindspore::runtime::ProfilerAnalyzer::GetInstance().RecordShapesData(primitive_->name(), input_shapes,
+                                                                           input_types);
+    }
+
     PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([primitive = primitive_, tensors]() {
       for (const auto &tensor : tensors) {
         MS_EXCEPTION_IF_NULL(tensor);
