@@ -75,6 +75,20 @@ uint64_t RegisterHook::RegisterTensorBackwardHook(const tensor::BaseTensorPtr &t
 
   return unique_id_;
 }
+unsigned RegisterHook::RegisterCppTensorBackwardHook(const tensor::BaseTensorPtr &tensor, const CppHookFn &hook) {
+  auto auto_grad_meta_data = impl::materialize_autograd_meta_impl(tensor);
+  const auto cpp_hook = std::make_shared<CppTensorBackwardHook>(hook);
+  MS_LOG(DEBUG) << "Register Hook!";
+  auto ret = auto_grad_meta_data->AddCppBackwardHook(cpp_hook);
+  MS_LOG(DEBUG) <<"add hook" << auto_grad_meta_data->cpp_backward_hooks().size();
+  return ret;
+}
+
+void RegisterHook::RemoveCppTensorBackwardHook(const tensor::BaseTensorPtr &tensor, const unsigned hook_id) {
+  if (auto auto_grad_meta_data = impl::get_autograd_meta_impl(tensor)) {
+    auto_grad_meta_data->RemoveCppBackwardHook(hook_id);
+  }
+}
 
 void RegisterHook::RemoveTensorBackwardHookOfGraph(uint64_t tensor_id, uint64_t handle_id) {
   auto found = tensor_id_with_hook_map_.find(tensor_id);

@@ -131,6 +131,14 @@ AutoGradMetaDataPtr get_autograd_meta_impl(const tensor::BaseTensor &tensor) {
   }
   return std::dynamic_pointer_cast<AutoGradMetaData>(auto_grad_meta);
 }
+AutoGradMetaDataPtr materialize_autograd_meta_impl(const tensor::BaseTensorPtr &tensor) {
+  auto meta_data = get_autograd_meta_impl(tensor);
+  if (meta_data == nullptr) {
+    meta_data = std::make_shared<AutoGradMetaData>();
+    tensor->set_auto_grad_meta_data(meta_data);
+  }
+  return meta_data;
+}
 
 ViewAutoGradMetaDataPtr get_view_autograd_meta_impl(const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);

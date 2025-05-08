@@ -1678,6 +1678,7 @@ py::object GradExecutor::RunGradFunc(const autograd::GradAttr &grad_attr,
   MS_EXCEPTION_IF_NULL(grads);
   InsertCheckForLastGrad(grads);
   MS_EXCEPTION_IF_NULL(top_cell_);
+  top_cell_->RunFinalCallback();
   top_cell_->set_grad_is_running(false);
   top_input_args_info_ = top_cell_->input_args_info();
   MS_LOG(DEBUG) << "Eval run end";

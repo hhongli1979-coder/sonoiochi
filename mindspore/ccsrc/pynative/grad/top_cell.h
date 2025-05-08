@@ -180,6 +180,10 @@ class TopCellInfo {
   void set_outputs_ids(std::vector<std::string> output_ids) { output_ids_ = std::move(output_ids); }
   // Check whether the tensor is top cell output.
   bool IsOutputTensor(const tensor::BaseTensorPtr &tensor) const;
+  // Add backward final callback
+  void QueueFinalCallback(std::function<void()> callback);
+
+  void RunFinalCallback();
 
  private:
   void SetMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node) const;
@@ -264,6 +268,8 @@ class TopCellInfo {
   // For forward output replace
   TensorReplaceInfo replace_info_;
   InputArgsInfoPtr input_args_info_{nullptr};
+
+  std::vector<std::function<void()>> final_callbacks_{};
 };
 using TopCellInfoPtr = std::shared_ptr<TopCellInfo>;
 }  // namespace pynative

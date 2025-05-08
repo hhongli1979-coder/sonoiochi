@@ -164,6 +164,8 @@ class FuncGrad : public AutoGrad {
 
   ValuePtr Finish(const tensor::BaseTensorPtrList &weights, const std::vector<size_t> &grad_position,
                   const GradAttr &grad_attr, bool has_aux, const ValuePtr &sens = nullptr);
+  static tensor::BaseTensorPtrList SearchUnusedParameters(const tensor::BaseTensorPtrList &outputs,
+                                                          const tensor::BaseTensorPtrList &total_params);
 
  private:
   void RebaseVariable(const OpGradInfoPtr &op_grad_info, const VariablePtr &variable, const BaseTensorPtr &input_tensor,

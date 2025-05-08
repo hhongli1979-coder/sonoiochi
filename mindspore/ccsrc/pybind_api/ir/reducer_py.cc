@@ -1,0 +1,42 @@
+
+
+/**
+ * Copyright 2020 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "mindspore/ccsrc/pynative/parallel/reducer.h"
+#include "include/common/pybind_api/api_register.h"
+#include "include/common/utils/tensor_py.h"
+#include "pynative/grad/function.h"
+
+namespace mindspore {
+namespace pynative {
+namespace distributed {
+// Define python class for reducer.
+void RegReducer(const py::module *m) {
+    py::class_<Reducer>(*m, "Reducer")
+        .def(py::init<tensor::BaseTensorPtrList,
+                     std::string, size_t, bool, bool, bool, bool>())
+        .def("prepare_for_backward", &Reducer::prepare_for_backward)
+        .def("prepare_for_forward", &Reducer::prepare_for_forward)
+        .def("get_bucket_for_debug", &Reducer::get_bucket_for_debug)
+        .def("dump_classinfo_debug", &Reducer::dump_classinfo_debug)
+        .def("rebuild_buckets", &Reducer::rebuild_buckets)
+        .def("find_unused_parameters", &Reducer::find_unused_parameters)
+        .def("zero_grad", &Reducer::zero_grad);
+}
+}  // namespace distributed
+}  // namespace pynative
+}  // namespace mindspore

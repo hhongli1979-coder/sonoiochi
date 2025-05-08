@@ -251,6 +251,28 @@ void CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
   RunTensorHook(grad_in, auto_grad_meta);
 }
 
+void CallCppBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
+  static const std::string kCPPTensorHook = "CPPTensorHook";
+  MS_EXCEPTION_IF_NULL(grad_in);
+  MS_LOG(DEBUG) << "Begin run cpp backward hook";
+  if (value == nullptr) {
+    return;
+  }
+  if (!value->isa<tensor::BaseTensor>()) {
+    MS_LOG(DEBUG) << "Value is not a Tensor";
+  } else {
+    if (const auto auto_grad_meta = impl::get_autograd_meta_impl(value->cast<tensor::BaseTensorPtr>())) {
+      MS_LOG(DEBUG) <<"auto_grad_meta debug cpp_backward_hooks:" << auto_grad_meta->cpp_backward_hooks().size();
+      for (const auto &cpp_hook : auto_grad_meta->cpp_backward_hooks()) {
+        runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
+                                     kCPPTensorHook, false);
+        (*grad_in)[kIndex0] = (*(cpp_hook))(grad_in->front());
+      }
+    }
+  }
+  MS_LOG(DEBUG) << "End run cpp backward hook";
+}
+
 void ReleaseResource(const VariablePtr &variable) {
   const auto &forward = PyNativeExecutor::forward_executor();
   if (forward->enable_async()) {
@@ -1099,6 +1121,8 @@ void FuncGrad::BackPropagate() {
     // If register hook by weight, and weight in recomputed cell.So, hook will execute, which is not expect.
     if (!is_run_recompute_ || !variable->is_leaf()) {
       CallBackwardHooks(fn->op_output(), &gradient_in);
+      CallCppBackwardHooks(fn->op_output(), &gradient_in);
+      MS_LOG(DEBUG) << "Called Hook!" << std::endl;
     }
     auto gradient_out = fn->CallBackward(gradient_in);
     MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
@@ -1506,4 +1530,52 @@ ValuePtr FuncGrad::Finish(const tensor::BaseTensorPtrList &weights, const std::v
   ClearGrads(weights);
   return gradients;
 }
+
+tensor::BaseTensorPtrList FuncGrad::SearchUnusedParameters(const tensor::BaseTensorPtrList &outputs,
+                                                           const tensor::BaseTensorPtrList &total_params) {
+  std::queue<VariablePtr> variable_queue;
+  for (const auto &output : outputs) {
+    if (const auto auto_grad_meta_data = output->auto_grad_meta_data()) {
+      if (const auto variable = auto_grad_meta_data->UnsafeGetVariableImpl()) {
+        variable_queue.push(variable);
+      }
+    }
+  }
+
+  BaseTensorPtrSet used_params_set;
+  BaseTensorPtrSet total_params_set{total_params.begin(), total_params.end()};
+  // BFS
+  while (!variable_queue.empty()) {
+    const auto variable = variable_queue.front();
+    variable_queue.pop();
+    if (variable->is_need_grad()) {
+      if (const auto fn = variable->func_node()) {
+        if (variable->is_leaf()) {
+          if (const auto op_output = fn->op_output(); op_output->isa<tensor::BaseTensor>()) {
+            const auto op_output_tensor = op_output->cast<tensor::BaseTensorPtr>();
+            if (total_params_set.find(op_output_tensor) != total_params_set.end()) {
+              (void)used_params_set.insert(op_output_tensor);
+            }
+          }
+        } else {
+          for (const auto &edge : fn->next_edges()) {
+            if (edge.is_defined()) {
+              variable_queue.push(edge.variable);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  tensor::BaseTensorPtrList unused_params;
+  for (const auto &param : total_params) {
+    if (used_params_set.find(param) == used_params_set.end()) {
+      (void)unused_params.emplace_back(param);
+      MS_LOG(DEBUG) << "Unused parameter: " << param->ToString();
+    }
+  }
+  return unused_params;
+}
+
 }  // namespace mindspore::pynative::autograd

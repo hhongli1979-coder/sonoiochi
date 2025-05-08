@@ -22,6 +22,7 @@
 #include <memory>
 #include "pybind11/pybind11.h"
 #include "ir/anf.h"
+#include "ir/base_tensor.h"
 #include "include/common/visible.h"
 
 namespace mindspore {
@@ -39,6 +40,14 @@ struct COMMON_EXPORT TensorBackwardHook : public BackWardHook {
   uint64_t tensor_id_;
   py::function hook_;
 };
+
+using CppHookFn = std::function<tensor::BaseTensorPtr(const tensor::BaseTensorPtr &)>;
+struct COMMON_EXPORT CppTensorBackwardHook : public BackWardHook {
+  explicit CppTensorBackwardHook(CppHookFn hook_fn);
+  ValuePtr operator()(const ValuePtr &grad) override;
+  CppHookFn hook_fn_;
+};
+using CppTensorBackwardHookPtr = std::shared_ptr<CppTensorBackwardHook>;
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_UTILS_HOOK_H_

@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-#include "include/common/utils/hook.h"
 #include <string>
+#include <utility>
+#include "include/common/utils/hook.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/utils/tensor_py.h"
 #include "pybind11/pytypes.h"
@@ -61,5 +62,23 @@ ValuePtr TensorBackwardHook::operator()(const ValuePtr &grad) {
                       << py::str(ret.get_type().attr("__name__")).cast<std::string>() << ".";
   }
   return val;
+}
+
+CppTensorBackwardHook::CppTensorBackwardHook(CppHookFn hook_fn) : hook_fn_(std::move(hook_fn)) {}
+
+ValuePtr CppTensorBackwardHook::operator()(const ValuePtr &grad) {
+  MS_EXCEPTION_IF_NULL(grad);
+  tensor::BaseTensorPtr ret;
+  if (grad->isa<tensor::BaseTensor>()) {
+    ret = hook_fn_(grad->cast<tensor::BaseTensorPtr>());
+  } else if (grad->isa<None>()) {
+    ret = hook_fn_(nullptr);
+  } else {
+    MS_LOG(EXCEPTION) << "Grad in should be a Tensor or None";
+  }
+  if (ret == nullptr) {
+    return kNone;
+  }
+  return ret;
 }
 }  // namespace mindspore
