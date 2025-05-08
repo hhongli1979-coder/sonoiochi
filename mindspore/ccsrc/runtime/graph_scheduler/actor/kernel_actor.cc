@@ -1465,7 +1465,7 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
 }
 
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, const bool skip_launch) {
-  MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  MS_LOG(WARNING) << "Begin launch kernel: " << kernel_->fullname_with_scope() << " skip_launch: " << skip_launch;
   static bool is_enable_mem_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
   if (is_enable_mem_tracker) {
     AddNodeToGraphTracker(kernel_, GetAID().Name());
@@ -1477,6 +1477,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, 
   }
   bool ret = true;
   if (!skip_launch) {
+    MS_LOG(WARNING) << "Begin launch kernel: " << kernel_->fullname_with_scope();
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
   }
