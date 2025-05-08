@@ -3045,6 +3045,7 @@ EvalResultPtr DoTransPrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePt
   MS_EXCEPTION_IF_NULL(do_trans_prim_func);
   auto prim_func = do_trans_prim_func->function();
   MS_EXCEPTION_IF_NULL(prim_func);
+  prim_func->set_inplace_prim(prim_->inplace_prim());
   auto cnode = out_conf->node()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto fg = cnode->func_graph();
