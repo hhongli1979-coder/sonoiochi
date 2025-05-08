@@ -133,7 +133,11 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
     MS_LOG(WARNING) << "cnode input size: " << cnode->size();
     MS_LOG(WARNING) << "cnode IsPrimitiveCNode: " << IsPrimitiveCNode(cnode);
     MS_LOG(WARNING) << "cnode has enable_micro_batch_infer 1: " << GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer");
-    MS_LOG(WARNING) << "cnode has enable_micro_batch_infer 2: " << cnode->HasAttr("enable_micro_batch_infer");
+    if(GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer")){
+      auto input_cnode = cnode->input(kIndex1)->cast<CNodePtr>();
+      MS_LOG(WARNING) << "debug cnode name: " << cnode->fullname_with_scope();
+      MS_LOG(WARNING) << "debug cnode debug: " << cnode->DebugString();
+    }
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
@@ -167,6 +171,7 @@ void LabelMicroInterleavedIndexLastStage(const std::vector<CNodePtr> &all_nodes)
   }
   parallel::ParallelContext::GetInstance()->set_pipeline_micro_size(micro_interleaved_add_list.size());
   for (auto &micro_interleaved_add : micro_interleaved_add_list) {
+    MS_LOG(WARNING) << "cnode parallel::MICRO: " << GetValue<int64_t>(micro_interleaved_add->GetPrimalAttr(parallel::MICRO));
     auto pipeline_micro = GetValue<int64_t>(micro_interleaved_add->GetPrimalAttr(parallel::MICRO));
     for (size_t i = 1; i < micro_interleaved_add->size(); ++i) {
       auto input_cnode = micro_interleaved_add->input(i)->cast<CNodePtr>();
