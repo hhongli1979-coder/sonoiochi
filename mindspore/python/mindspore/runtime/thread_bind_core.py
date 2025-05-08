@@ -288,14 +288,12 @@ def _equal_distribution_strategy(logical_device_id, device_count, available_cpus
         list: A list of cpus assigned to this logical device id.
     """
     physical_device_id = _get_physical_device_id(logical_device_id)
-    cpu_num = len(available_cpus)
-    if cpu_num < 12:
-        logger.warning(f"Cpu num available for each device is {cpu_num}, "
-                       "which is less than the minimum cpu num need (12). Will not enable bind core feature.")
+    cpu_num_per_device = int(len(available_cpus)) // device_count
+    if cpu_num_per_device < 1:
+        logger.warning(f"Available CPUs is less than 1. Will not enable bind core feature.")
         return []
-    avg = int(cpu_num) // device_count
-    cpu_start = avg * physical_device_id
-    cpu_end = cpu_start + avg
+    cpu_start = cpu_num_per_device * physical_device_id
+    cpu_end = cpu_start + cpu_num_per_device
     cpu_list_for_device = available_cpus[cpu_start:cpu_end]
     return cpu_list_for_device
 
@@ -324,9 +322,9 @@ def _assemble_env_info(available_devices, available_cpus, affinity_flag, numa_to
     available_cpu_num = len(available_cpus)
     available_device_num = len(available_devices)
     cpu_num_per_device = available_cpu_num // available_device_num
-    if cpu_num_per_device < 12:
-        raise RuntimeError(f"Cpu num available for each device is {cpu_num_per_device}, "
-                           "which is less than the minimum cpu num need (12). Will not enable bind core feature.")
+    if cpu_num_per_device < 1:
+        logger.warning(f"Available CPUs is less than 1. Will not enable bind core feature.")
+        return []
 
     if affinity_flag:
         device_to_cpu_idx = {}
@@ -428,10 +426,10 @@ def _customize_generate_policy(affinity_cpu_list, available_cpus):
             if cid not in available_cpus:
                 raise RuntimeError(f"CPU id:{cid} set in affinity_cpu_list:{affinity_cpu_list} is not available.")
             cpu_list_for_device.append(cid)
-    if len(cpu_list_for_device) < 12:
-        logger.warning(f"Cpu num available for this device is {len(cpu_list_for_device)}, "
-                       "which is less than the minimum cpu num need (12). Will not enable bind core feature.")
-        return []
+
+    if not cpu_list_for_device:
+        logger.warning(f"Available CPUs is less than 1. Will not enable bind core feature.")
+
     return cpu_list_for_device
 
 

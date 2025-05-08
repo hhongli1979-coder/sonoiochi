@@ -20,7 +20,7 @@ import ipaddress
 import mindspore.log as logger
 from mindspore import context
 from mindspore.runtime.thread_bind_core import _get_physical_device_id, _get_cpu_available, \
-    _customize_generate_policy, _auto_generate_policy, _equal_distribution_strategy
+    _auto_generate_policy, _equal_distribution_strategy
 
 CURRENT_IP = None
 
@@ -48,12 +48,12 @@ def _generate_cmd_args_list(cmd, cmd_args):
     return [cmd] + cmd_args
 
 
-def _generate_cmd_args_list_with_core(cmd, cmd_args, cpu_start, cpu_end):
+def _generate_cmd_args_list_with_core(cmd, cmd_args, affinity_cpu_str):
     """
     Generates arguments list for 'Popen'. It consists of a binary file name and subsequential arguments.
     """
     # Bind cpu cores to this process.
-    taskset_args = ['taskset'] + ['-c'] + [str(cpu_start) + '-' + str(cpu_end)]
+    taskset_args = ['taskset'] + ['-c'] + [affinity_cpu_str]
     final_cmd = []
     if cmd not in ['python', 'pytest', 'python3']:
         # If user don't set binary file name, defaulty use 'python' to launch the job.
@@ -139,7 +139,7 @@ def _send_scale_num(url, scale_num):
     return ""
 
 
-def _parse_global_device_to_cpu_map(local_rank_id, available_cpus, device_to_cpu_map):
+def _parse_global_device_to_cpu_map(local_rank_id, device_to_cpu_map):
     """
     Parse the global device_to_cpu_map and return a cpu list for assigned local_rank_id.
 
@@ -149,8 +149,30 @@ def _parse_global_device_to_cpu_map(local_rank_id, available_cpus, device_to_cpu
     if physical_device_id != input_device_id:
         return [], physical_device_id
     affinity_cpu_list = list(device_to_cpu_map.values())[local_rank_id]
-    cpu_list_for_device = _customize_generate_policy(affinity_cpu_list, available_cpus)
-    return cpu_list_for_device, physical_device_id
+    affinity_cpu_str = ",".join(affinity_cpu_list)
+    return affinity_cpu_str, physical_device_id
+
+
+def ranges_to_str(num_list):
+    """
+    Convert a num list to a range string.
+
+    """
+    ranges = []
+    start = num_list[0]
+    for i in range(1, len(num_list)):
+        if num_list[i] != num_list[i-1] + 1:
+            ranges.append((start, num_list[i-1]))
+            start = num_list[i]
+    ranges.append((start, num_list[-1]))
+
+    parts = []
+    for start, end in ranges:
+        if start == end:
+            parts.append(str(start))
+        else:
+            parts.append(f"{start}-{end}")
+    return ",".join(parts)
 
 
 def _generate_bind_core_policy(local_rank_id, local_worker_num, arg_bind_core):
@@ -158,30 +180,26 @@ def _generate_bind_core_policy(local_rank_id, local_worker_num, arg_bind_core):
     Get core range assigned for the process.
 
     """
-    cpu_start, cpu_end = None, None
+    affinity_cpu_str = ""
     cpu_list_for_device = []
     try:
         available_cpus = _get_cpu_available()
     except RuntimeError as e:
         logger.warning(f"Failed to acquire available cpu info, error: {e} Will not launch process with taskset.")
-        return None, None
+        return None
     if isinstance(arg_bind_core, dict):
-        cpu_list_for_device, physical_device_id = _parse_global_device_to_cpu_map(local_rank_id,
-                                                                                  available_cpus, arg_bind_core)
-        if not cpu_list_for_device:
+        affinity_cpu_str, physical_device_id = _parse_global_device_to_cpu_map(local_rank_id, arg_bind_core)
+        if not affinity_cpu_str:
             logger.warning(f"Failed to find physical_device_id[{physical_device_id}] for "
                            f"process[{local_rank_id}]. Will not launch process with taskset.")
-            return None, None
-        cpu_start = cpu_list_for_device[0]
-        cpu_end = cpu_list_for_device[-1]
+            return None
     elif arg_bind_core is True:
         if context.get_context("device_target") == "Ascend":
             cpu_list_for_device = _auto_generate_policy(local_rank_id, local_worker_num, available_cpus)
             if not cpu_list_for_device:
-                return None, None
+                return None
         else:
             cpu_list_for_device = _equal_distribution_strategy(local_rank_id, local_worker_num, available_cpus)
-        cpu_start = cpu_list_for_device[0]
-        cpu_end = cpu_list_for_device[-1]
         os.environ["MSRUN_CPU_LIST"] = str(cpu_list_for_device)
-    return cpu_start, cpu_end
+        affinity_cpu_str = ranges_to_str(cpu_list_for_device)
+    return affinity_cpu_str
