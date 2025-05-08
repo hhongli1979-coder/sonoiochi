@@ -28,8 +28,9 @@ namespace mindspore::device::ascend {
 // ApplyMomentum
 INPUT_MAP(ApplyMomentum) = {
   {1, INPUT_DESC(var)}, {2, INPUT_DESC(accum)}, {3, INPUT_DESC(lr)}, {4, INPUT_DESC(grad)}, {5, INPUT_DESC(momentum)}};
-ATTR_MAP(ApplyMomentum) = {{"use_nesterov", ATTR_DESC(use_nesterov, AnyTraits<bool>())},
-                           {"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>())}};
+INPUT_ATTR_MAP(ApplyMomentum) = {{6, ATTR_DESC(use_nesterov, AnyTraits<bool>())},
+                                 {7, ATTR_DESC(use_locking, AnyTraits<bool>())}};
+ATTR_MAP(ApplyMomentum) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ApplyMomentum) = {{0, OUTPUT_DESC(var)}};
 REG_ADPT_DESC(ApplyMomentum, kNameApplyMomentum, ADPT_DESC(ApplyMomentum))
 REG_ADPT_DESC(ApplyMomentumD, prim::kPrimApplyMomentumD->name(), ADPT_DESC(ApplyMomentum))
