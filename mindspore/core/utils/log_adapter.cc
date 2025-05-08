@@ -49,8 +49,10 @@ int g_ms_vlog_level_from = 0;
 int g_ms_vlog_level_to = 0;
 #if defined(_WIN32) || defined(_WIN64)
 enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
+TraceId tl_trace_info;
 #else
 thread_local enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
+thread_local TraceId tl_trace_info;
 #endif
 
 #ifdef USE_GLOG
@@ -376,7 +378,8 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
     << "(" << getpid() << "," << std::hex
 #endif
     << std::this_thread::get_id() << std::dec << "," << GetProcName() << "):" << GetTimeString() << " "
-    << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
+    << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] "
+    << "[TID" << tl_trace_info.trace_id() << "] " << msg.str() << std::endl;
 #undef google
 #else
   auto str_msg = msg.str();

@@ -166,7 +166,7 @@ void SetVariable(const ValuePtrList &flatten_outs, const VariablePtr &variable) 
       SetTensorGradMetaData(flatten_outs[i], variable, i);
     }
   }
-  MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
+  MS_LOG(DEBUG) << "KPynative op end, update next edge for " << variable->ToString();
 }
 
 void SetVariableCustom(const ValuePtrList &flatten_inputs, const ValuePtrList &flatten_outs,
@@ -239,7 +239,7 @@ void RunTensorHook(ValuePtrList *grad_in, AutoGradMetaData *auto_grad_meta) {
     (*grad_in)[kIndex0] = (*(hook.second))(grad_in->front());
   }
   runtime::Pipeline::Get().WaitFrontend();
-  MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
+  MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(*grad_in, "After hook print gradient in: ");
 }
 
 void CallBackwardHooks(const ValuePtr &value, ValuePtrList *grad_in) {
@@ -533,7 +533,7 @@ ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunExpanderFunc,
                                      name(), false);
   MS_LOG(DEBUG) << "Begin GraphBackwardNode CallBackward ";
-  MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(grads, "bprop cut input grads: ");
+  MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(grads, "bprop cut input grads: ");
   auto graph_call_back =
     PyNativeAlgo::AutoGradUtil::CreateGraphCallBack(func_graph_, cache_key_, graph_call_condition_);
   // Add graph din
@@ -633,7 +633,7 @@ void CopySliceNode::Release() {
 
 FuncGrad::FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bprop_graph, bool grad_by_value,
                    bool is_run_recompute) {
-  MS_LOG(DEBUG) << "Start FuncGrad, input size: " << input_param_values.size();
+  MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(input_param_values, "Start FuncGrad, input value: ");
   for (size_t i = 0; i < input_param_values.size(); ++i) {
     const auto &input_param_value = input_param_values[i];
     auto func_node = std::make_shared<BackwardNode>(kInput + std::to_string(i));
@@ -656,9 +656,8 @@ FuncGrad::FuncGrad(const ValuePtrList &input_param_values, size_t op_num_in_bpro
 }
 
 bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
-  MS_LOG(DEBUG) << "Begin KPynativeOp"
-                << ", prim: " << grad_param->op_grad_info->op_prim->name();
   MS_EXCEPTION_IF_NULL(grad_param);
+  MS_LOG(DEBUG) << "KPynativeOp start: " << grad_param->DebugString();
   auto &prim = grad_param->op_grad_info->op_prim;
   if (!PyNativeAlgo::AutoGradUtil::IsPrimNeedGrad(prim) ||
       (grad_by_value_ && !PyNativeAlgo::AutoGradUtil::NeedGrad(grad_param->op_grad_info->input_value))) {
@@ -747,7 +746,7 @@ void FuncGrad::BuildForwardLastNode(const ValuePtr &sens_gradient, bool has_aux)
 
 bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
-  MS_LOG(DEBUG) << "Do KPynativeWithFProp";
+  MS_LOG(DEBUG) << "Do KPynativeWithFProp start: " << grad_param->DebugString();
   if (!grad_by_value_) {
     MS_LOG(EXCEPTION) << "High grad not support pyboost call";
   }
@@ -757,7 +756,7 @@ bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   ValuePtrList flatten_outputs;
   CommonUtils::FlattenValueSeqArg(grad_param->op_grad_info->out_value, false, true, &flatten_outputs);
   SetVariable(flatten_outputs, variable);
-  MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
+  MS_LOG(DEBUG) << "Do KPynativeWithFProp end, update next edge for " << variable->ToString();
   return true;
 }
 
@@ -1080,6 +1079,7 @@ void FuncGrad::BackPropagate() {
   for (auto iter = last_node_reverse_iter; iter != variable_set_.rend(); ++iter) {
     const auto &variable = *iter;
     const auto &fn = variable->func_node();
+    PyNativeAlgo::Debug::UpdateLocalThreadTraceId(variable->trace_id());
     MS_LOG(DEBUG) << "Begin calculate op: " << fn->name() << " gradients!";
     if (!variable->is_need_propagate() || !variable->is_need_grad()) {
       MS_LOG(DEBUG) << "No need grad, variable is: " << variable->ToString();
@@ -1095,13 +1095,13 @@ void FuncGrad::BackPropagate() {
       MS_LOG(EXCEPTION) << "Fn not has gradient";
     }
     auto &gradient_in = gradient_in_iter->second;
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
+    MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(gradient_in, "Begin print gradient in: ");
     // If register hook by weight, and weight in recomputed cell.So, hook will execute, which is not expect.
     if (!is_run_recompute_ || !variable->is_leaf()) {
       CallBackwardHooks(fn->op_output(), &gradient_in);
     }
     auto gradient_out = fn->CallBackward(gradient_in);
-    MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
+    MS_LOG(DEBUG) << PyNativeAlgo::Debug::PrintDebugInfo(gradient_out, "Begin print gradient out: ");
     if (gradient_out.size() < fn->next_edges().size()) {
       MS_LOG(EXCEPTION) << "Fn gradient size should larger than next edges size, but got " << gradient_out.size()
                         << " vs " << fn->next_edges().size()

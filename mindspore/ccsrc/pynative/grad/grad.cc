@@ -987,6 +987,7 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
       GetInput(input_args_info->out_value, PyNativeAlgo::Common::GetIdByValue(input_args_info->out_value));
     curr_g()->set_output(output_node);
     CommonUtils::DumpGraphIR("fg.ir", curr_g());
+    PythonStackRecoder::Instance().SaveStackFile("pynative_foward_op_stack.txt");
     MS_LOG(DEBUG) << "Save forward graph";
   }
 
@@ -1201,7 +1202,6 @@ py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::o
                                  const py::object &grad_position, const py::object &has_aux, const py::args &args) {
   // Wait forward task finish.
   runtime::Pipeline::Get().WaitAll();
-
   RegBackpropStageHook(true);
   GetTopCellWithInputArgsRespectTo(grad, obj, args);
   MS_EXCEPTION_IF_NULL(top_cell_);
@@ -2317,6 +2317,11 @@ CNodePtr GradExecutor::ConstructForwardGraph(const OpGradInfoPtr &grad_info,
     (void)inputs.emplace_back(GetInput(grad_info->input_value[i], input_value_id[i]));
   }
   const auto &cnode = curr_g()->NewCNodeInOrder(inputs);
+  if (!forward()->enable_async()) {
+    auto debug_info =
+      PyNativeAlgo::Debug::BuildCNodeDbugInfo(PyNativeAlgo::Debug::GetOperatorLocation(GetPythonStack()));
+    cnode->set_debug_info(debug_info);
+  }
   MS_LOG(DEBUG) << "Make CNode for " << grad_info->op_prim->name() << ", new cnode is " << cnode->DebugString();
   return cnode;
 }
@@ -2337,6 +2342,7 @@ void GradExecutor::RecordForwardGraph(const OpGradInfoPtr &grad_info) const {
     cnode->set_abstract(CommonUtils::SetAbstractValueToAnyValue(grad_info->out_value->ToAbstract()));
 
     SaveOutputNodeMap(out_value_id, grad_info, cnode, input_value_id);
+    PythonStackRecoder::Instance().RecordPythonStack();
   }
 }
 

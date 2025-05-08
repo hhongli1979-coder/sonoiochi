@@ -208,14 +208,14 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
     (void)input_mask.emplace_back(input->input_type());
   }
   MS_LOG(DEBUG) << "Get input value size " << op_inputs.size() << ", "
-                << PyNativeAlgo::Common::PrintDebugInfo(op_inputs);
-  MS_LOG(DEBUG) << "Get input abs size " << input_abs.size() << ", " << PyNativeAlgo::Common::PrintDebugInfo(input_abs);
+                << PyNativeAlgo::Debug::PrintDebugInfo(op_inputs);
+  MS_LOG(DEBUG) << "Get input abs size " << input_abs.size() << ", " << PyNativeAlgo::Debug::PrintDebugInfo(input_abs);
   VectorRef outputs;
   runtime::OpRunnerInfo op_runner_info{prim, device_target_, op_inputs, input_abs, input_mask, nullptr};
   runtime::PyBoostOpExecute::GetInstance().Execute(&op_runner_info, &outputs);
   auto real_outputs = common::AnfAlgo::TransformVectorRefToMultiValue(outputs);
   MS_LOG(DEBUG) << "Get output value size " << real_outputs.size() << ", "
-                << PyNativeAlgo::Common::PrintDebugInfo(real_outputs);
+                << PyNativeAlgo::Debug::PrintDebugInfo(real_outputs);
   if (op_runner_info.output_value_simple_info != nullptr) {
     // Get output abstract
     op_runner_info.output_abs = TransformValueSimpleInfoToAbstract(*op_runner_info.output_value_simple_info);

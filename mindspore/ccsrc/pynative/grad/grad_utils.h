@@ -52,6 +52,20 @@ class BpropCallback final : public expander::bprop::PynativeCallback {
   ValuePtr *output_;
 };
 
+class PythonStackRecoder {
+ public:
+  static PythonStackRecoder &Instance();
+  PythonStackRecoder() = default;
+  PythonStackRecoder(const PythonStackRecoder &) = delete;
+  PythonStackRecoder &operator=(const PythonStackRecoder &) & = delete;
+  void RecordPythonStack();
+  void SaveStackFile(const std::string &file_name);
+
+ private:
+  void Clear() { stack_oss_.clear(); }
+  std::ostringstream stack_oss_;
+};
+
 namespace PyNativeAlgo {
 struct AutoGradUtil {
   // Common grad function

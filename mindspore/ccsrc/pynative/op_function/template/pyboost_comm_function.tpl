@@ -75,6 +75,7 @@ py::object ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_D
 }
 
 py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
+  PyNativeAlgo::Debug::UpdateLocalThreadTraceId(PyNativeAlgo::Debug::GenUniqueId());
   #ifndef ENABLE_TEST
     static Converter converter(&ops::${op_def_name});
     converter.Parse(args);
