@@ -114,6 +114,7 @@ class PROFILER_EXPORT Profiler {
     return 0;
   }
   virtual void MstxRangeEnd(int range_id, const std::string &domain_name = "default") {}
+  virtual bool EnableRecordShapes() { return false; }
   void RecordOneStepStartEndInfo();
   bool GetEnableFlag() const { return enable_flag_; }
   void EnableOpTime() { op_time_ = true; }
