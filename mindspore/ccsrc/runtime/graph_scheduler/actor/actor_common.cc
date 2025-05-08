@@ -1190,6 +1190,8 @@ DeviceTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size
   if (front_node.first->isa<Parameter>() &&
       (common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>()) ||
        common::AnfAlgo::HasAbstractRef(front_node.first))) {
+    MS_LOG(WARNING) << "tensor has no address, set tensor address: " << device_tensor->PrintInfo()
+                    << ", tensor id: " << tensor->id();
     tensor->set_device_address(device_tensor);
     device_tensor->set_new_ref_count(SIZE_MAX);
     MS_LOG(DEBUG) << "Set new ref count to max for device address:" << device_tensor;
@@ -1259,6 +1261,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
   try {
     // Prepare data if got tensor address.
     if (tensor_address != nullptr) {
+      MS_LOG(WARNING) << "[tensor address]: " << tensor_address->PrintInfo() << ", tensor id: " << tensor->id();
       // New kernel tensor if has no one.
       if (tensor_address->kernel_tensor() == nullptr) {
         DeviceAddressUtils::CreateKernelTensor(tensor_address, tensor);
@@ -1271,6 +1274,8 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         tensor->set_device_address(device_tensor);
         UpdateRefCount(device_tensor.get(), true);
         device_tensor->set_new_ref_count(SIZE_MAX);
+        MS_LOG(WARNING) << "set tensor address, old device tensor: " << tensor_address->PrintInfo()
+                        << ", new device tensor:" << device_tensor->PrintInfo();
         return device_tensor.get();
       }
       if (IsNeedSync(tensor)) {
@@ -1312,6 +1317,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
       device_tensor->set_new_ref_count(SIZE_MAX);
       if (device_tensor != nullptr && front_node.first->isa<Parameter>() &&
           common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>())) {
+        MS_LOG(WARNING) << "set tensor address: " << device_tensor->PrintInfo();
         tensor->set_device_address(device_tensor);
       }
 

@@ -746,6 +746,25 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
   bool need_event = false;
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
     if (!first_step_for_inference_ && kernel_actor->is_weight_[parameter_index.first]) {
+      if (parameter_index.first >= kernel_actor->input_device_tensors_.size()) {
+        MS_LOG(EXCEPTION) << "out of range, index:" << parameter_index.first
+                          << ", size: " << kernel_actor->input_device_tensors_.size();
+      }
+      auto device_tensor = kernel_actor->input_device_tensors_[parameter_index.first];
+      if (device_tensor != nullptr) {
+        MS_LOG(WARNING) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
+                        << ", device tensor: " << device_tensor
+                        << ", info: " << device_tensor->PrintInfo()
+                        << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
+                        << " kernel actor context:"
+                        << kernel_actor->device_contexts()[0]->device_context_key().ToString();
+      } else {
+        MS_LOG(WARNING) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
+                        << ", device tensor: " << device_tensor
+                        << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
+                        << " kernel actor context:"
+                        << kernel_actor->device_contexts()[0]->device_context_key().ToString();
+      }
       continue;
     }
     need_event = true;
