@@ -57,6 +57,7 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
     auto cnode_inputs = cnode->inputs();
     auto spread_size = cnode_inputs.size();
     if (IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
+      MS_LOG(WARNING) << "IsPrimitiveCNode(cnode) kPrimDepend || kPrimLoad: " << cnode->fullname_with_scope();
       spread_size = node_size_two;
     }
     for (size_t i = 1; i < spread_size; ++i) {
@@ -65,6 +66,7 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
         continue;
       }
       if (IsBpropNode(input) || IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
+	MS_LOG(WARNING) << "kPrimUpdateState: " << cnode->fullname_with_scope();
         continue;
       }
       auto input_cnode = input->cast<CNodePtr>();
@@ -76,6 +78,7 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
         continue;
       }
       input_cnode->AddAttr(MICRO_INTERLEAVED_TAG, MakeValue<size_t>(micro_interleaved_index));
+      input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_INDEX, MakeValue<size_t>(micro_interleaved_index));
       node_queue.push(input_cnode);
       if (input_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
         if (pipeline_micro >= 0 && !input_cnode->HasPrimalAttr(parallel::MICRO)) {
@@ -141,9 +144,9 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
-    if (GetCNodePrimitive(cnode)->HasAttr("micro_interleaved_add_flag")) {
+    if (GetCNodePrimitive(cnode)->HasAttr("micro_interleaved_add_flag") || GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer")) {
       MS_LOG(WARNING) << "micro_interleaved_add_flag";
-      micro_interleaved_add = cnode;
+      micro_interleaved_add = cnode->input(kIndex1)->cast<CNodePtr>();
       break;
     }
   }
@@ -155,6 +158,12 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
     auto input_cnode = micro_interleaved_add->input(i)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(input_cnode);
     SpreadMicroInterleavedIndexForForwardCommNodes(input_cnode, i - 1);
+  }
+  for (auto &cnode : all_nodes) {
+    if(cnode->HasAttr(MICRO_INTERLEAVED_TAG){
+      MS_LOG(WARNING) << "taged cnode name: " << cnode->fullname_with_scope();
+      MS_LOG(WARNING) << "tagged index: " << cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX);
+    }
   }
   LabelMicroInterleavedIndexForBackwardCommNodes(all_nodes);
 }
