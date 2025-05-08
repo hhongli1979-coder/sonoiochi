@@ -655,9 +655,9 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                     if output_format == "safetensors":
                         save_file(transform_param_dict, save_file_name, metadata=meta_data)
                     else:
-                        transform_param_dict = _load_and_transform(transform_param_dict,
-                                                                   None, None, transform_func=
-                                                                   lambda v, name: Parameter(v, name=name))
+                        transform_param_dict = _load_and_transform(transform_param_dict, None, None,
+                                                                   transform_func=lambda v, name: Parameter(v,
+                                                                                                            name=name))
                         ms.save_checkpoint(transform_param_dict, save_file_name)
             del param_total_dict_keys
         del param_total_dict
@@ -919,7 +919,6 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
             if isinstance(choice_out, str):
                 param_name = choice_out
         transform_param_dict[param_name] = param_total_dict_copy[rank_id % device_num]
-
 
     # Handle those parameter like learning_rate, global_step which not in strategy_file.
     for param_name in param_total_dict_keys:
@@ -1302,7 +1301,6 @@ def _load_parallel_checkpoint(file_info):
                 continue
             sf_obj = f.get_tensor(cur_param_name)
             dtype_need_changed, changed_dtype = check_param_dtype(f, param_name)
-
 
         tensor_shape = sf_obj.shape
         from_dev_matrix = [1]
