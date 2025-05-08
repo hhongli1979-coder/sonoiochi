@@ -131,7 +131,8 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
     MS_LOG(WARNING) << "cnode name: " << cnode->DebugString();
     MS_LOG(WARNING) << "cnode input size: " << cnode->size();
     MS_LOG(WARNING) << "cnode IsPrimitiveCNode: " << IsPrimitiveCNode(cnode);
-
+    MS_LOG(WARNING) << "cnode has enable_micro_batch_infer 1: " << GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer");
+    MS_LOG(WARNING) << "cnode has enable_micro_batch_infer 2: " << cnode->HasAttr("enable_micro_batch_infer");
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
