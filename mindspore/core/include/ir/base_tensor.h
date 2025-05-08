@@ -42,6 +42,7 @@
 #include "base/complex_storage.h"
 #include "utils/temp_file_manager.h"
 #include "utils/system/env.h"
+#include "utils/profile.h"
 
 // brief mindspore namespace.
 //
@@ -415,6 +416,10 @@ class TensorDataImpl : public TensorData {
     } catch (...) {
       MS_LOG(ERROR) << "Exception occurred when cleaning tensor.";
     }
+    auto s = GetTime();
+    data_ = nullptr;
+    auto e = GetTime();
+    MS_LOG(WARNING) << "Data del " << (e-s);
   }
 
   TensorDataImpl(const ShapeVector &shape, void *data, size_t data_len)
