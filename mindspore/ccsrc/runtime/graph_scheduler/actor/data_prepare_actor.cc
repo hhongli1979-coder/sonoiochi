@@ -376,8 +376,7 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
       }
     }
     auto isDyn = graph_parameter_store->RecordGraphInputsAndIsDyn(input_index, parameters);
-    bool is_disable_convert_static = LLMManager::GetInstance().is_disable_convert_static();
-    if (has_dynamic_shape && !is_disable_convert_static) {
+    if (has_dynamic_shape) {
       ActorDispatcher::set_enable_static_shape(!isDyn);
       const auto &phase = graph_compiler_info->graph_phase_;
       bool is_increment_graph = (phase.find("increment") != std::string::npos);
@@ -1017,8 +1016,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
 
   if (enable_infer_boost && EnableKbkSubGraphExecute()) {
     RecordGraphInputs(host_tensors, host_param_indexes);
-    bool is_disable_convert_static = LLMManager::GetInstance().is_disable_convert_static();
-    if (has_dynamic_shape_ && !is_disable_convert_static) {
+    if (has_dynamic_shape_) {
       ActorDispatcher::set_enable_static_shape(!isDyn);
 
       const auto &phase = graph_compiler_info_->graph_phase_;
