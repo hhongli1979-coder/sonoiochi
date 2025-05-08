@@ -390,6 +390,7 @@ class InputNetSliceExt(nn.Cell):
     def __init__(self):
         super(InputNetSliceExt, self).__init__()
         self.slice_ext = SliceExt()
+
     def construct(self, x):
         output = self.slice_ext(x, 0, 0, 2, 1)
         return output
@@ -460,6 +461,7 @@ class InputNetBatchNorm(nn.Cell):
     def __init__(self):
         super(InputNetBatchNorm, self).__init__()
         self.batch_norm = ops.BatchNorm()
+
     def construct(self, x):
         scale = Tensor(np.ones([2]), ms.float32)
         bias = Tensor(np.ones([2]), ms.float32)
@@ -687,6 +689,7 @@ class MeshgridNet(nn.Cell):
     def __init__(self, indexing):
         super().__init__()
         self.meshgrid_op = gen.Meshgrid(indexing)
+
     def construct(self, inputs):
         x, y, z = inputs
         x = x + 1
@@ -729,6 +732,7 @@ class StackExtNet(nn.Cell):
     def __init__(self):
         super().__init__()
         self.stack_ext_op = gen.StackExt()
+
     def construct(self, x, y, z):
         return self.stack_ext_op((x, y, z))
 
@@ -778,9 +782,9 @@ def test_export_dense():
     Description: Export ops.Dense to onnx
     Expectation: success
     """
-    np_x = np.arange(100*16*10).reshape(100, 16, 10).astype(np.float32)
+    np_x = np.arange(100 * 16 * 10).reshape(100, 16, 10).astype(np.float32)
     x = Tensor(np_x)
-    np_w = np.arange(24*10).reshape(24, 10).astype(np.float32)
+    np_w = np.arange(24 * 10).reshape(24, 10).astype(np.float32)
     w = Tensor(np_w)
     np_b = np.array(5).astype(np.float32)
     b = Tensor(np_b)
@@ -905,3 +909,100 @@ def test_export_sumext():
         os.remove(onnx_file)
     else:
         raise RuntimeError(f"Export operator SumExt to ONNX failed!")
+
+
+class SiLUNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.silu = nn.SiLU()
+
+    def construct(self, x):
+        return self.silu(x)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_export_silu():
+    """
+    Feature: Export nn.SiLU to onnx
+    Description: Export nn.SiLU to onnx
+    Expectation: success
+    """
+    np_x = np.ones(shape=[2, 3, 4]).astype(np.float32)
+    x = Tensor(np_x)
+    net = SiLUNet()
+    ms_output = net(x)
+    onnx_file = './silu_onnx.onnx'
+    export(net, x, file_name=onnx_file, file_format='ONNX')
+    if os.path.isfile(onnx_file):
+        session = ort.InferenceSession(onnx_file)
+        inputs = {"x": np_x}
+        output = session.run(None, inputs)[0]
+        assert np.array_equal(ms_output.asnumpy(), output), f" ms:{ms_output}, onnx:{output}"
+        os.remove(onnx_file)
+    else:
+        raise RuntimeError(f"Export operator SiLU to ONNX failed!")
+
+
+class SoftmaxNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.softmax = nn.Softmax(axis=1)
+
+    def construct(self, x):
+        return self.softmax(x)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_export_softmax():
+    """
+    Feature: Export nn.Softmax to onnx
+    Description: Export nn.Softmax to onnx
+    Expectation: success
+    """
+    np_x = np.random.uniform(low=0, high=1, size=(1, 3, 640)).astype(np.float32)
+    x = Tensor(np_x)
+    net = SoftmaxNet()
+    ms_output = net(x)
+    onnx_file = './softmax_onnx.onnx'
+    export(net, x, file_name=onnx_file, file_format='ONNX')
+    if os.path.isfile(onnx_file):
+        session = ort.InferenceSession(onnx_file)
+        inputs = {"x": np_x}
+        output = session.run(None, inputs)[0]
+        assert np.array_equal(ms_output.asnumpy(), output), f" ms:{ms_output}, onnx:{output}"
+        os.remove(onnx_file)
+    else:
+        raise RuntimeError(f"Export operator Softmax to ONNX failed!")
+
+
+class MulsNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.y = 3.0
+
+    def construct(self, x):
+        z = x * self.y
+        return z
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_export_muls():
+    """
+    Feature: Export Muls to onnx
+    Description: Export Muls to onnx
+    Expectation: success
+    """
+    np_x = np.random.uniform(low=0, high=1, size=(1, 3, 640)).astype(np.float32)
+    x = Tensor(np_x)
+    net = MulsNet()
+    ms_output = net(x)
+    onnx_file = './muls_onnx.onnx'
+    export(net, x, file_name=onnx_file, file_format='ONNX')
+    if os.path.isfile(onnx_file):
+        session = ort.InferenceSession(onnx_file)
+        inputs = {"x": np_x}
+        output = session.run(None, inputs)[0]
+        assert np.array_equal(ms_output.asnumpy(), output), f" ms:{ms_output}, onnx:{output}"
+        os.remove(onnx_file)
+    else:
+        raise RuntimeError(f"Export operator Muls to ONNX failed!")
