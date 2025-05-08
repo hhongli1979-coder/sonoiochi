@@ -211,6 +211,7 @@ class GeGraphExecutor : public LiteGraphExecutor {
   void SetRefShape(std::vector<int64_t> *ref_shape, bool dyn, std::string tensor_name);
   bool InitInputDeviceTensor(const FuncGraphPtr &anf_graph);
   bool InitOutputDeviceTensor(const FuncGraphPtr &anf_graph, uint32_t graph_id);
+  bool PreprocessConfigInfos();
 };
 
 struct GeSessionContext {
