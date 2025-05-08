@@ -32,7 +32,6 @@ def test_position_args_and_keyword_args_1(func, a, b, c):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, *b, **c)
     jit_res = jit(func, capture_mode="bytecode")(a, *b, **c)
     match_array(res, jit_res, error=0, err_msg=str(jit_res))
@@ -50,7 +49,6 @@ def test_position_args_and_keyword_args_2(func, a, b):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, *b, e=2, f=3)
     jit_res = jit(func, capture_mode="bytecode")(a, *b, e=2, f=3)
     match_array(res, jit_res, error=0, err_msg=str(jit_res))
@@ -69,7 +67,6 @@ def test_position_args_and_keyword_args_3(func, a, b, c):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b, *c)
     jit_res = jit(func, capture_mode="bytecode")(a, b, *c)
     match_array(res, jit_res, error=0, err_msg=str(jit_res))
@@ -90,7 +87,6 @@ def test_position_args_and_keyword_args_4(func, a, b, c, d, e):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b, c, d, e)
     jit_res = jit(func, capture_mode="bytecode")(a, b, c, d, e)
     match_array(res, jit_res, error=0, err_msg=str(jit_res))
@@ -108,7 +104,6 @@ def test_position_args_and_keyword_args_5(func, a, b):
     Description: test cases for args support in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b, c=3)
     jit_res = jit(func, capture_mode="bytecode")(a, b, c=3)
     match_array(res, jit_res, error=0, err_msg=str(jit_res))

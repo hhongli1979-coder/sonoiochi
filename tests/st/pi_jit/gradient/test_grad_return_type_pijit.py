@@ -107,8 +107,7 @@ def check_grad_with_ids_result(output, expect):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_default_single_input(mode):
+def test_grad_operation_default_single_input():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with default args in graph mode.
@@ -123,7 +122,6 @@ def test_grad_operation_default_single_input(mode):
         def construct(self, x):
             return self.w * x + self.b
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
@@ -133,8 +131,7 @@ def test_grad_operation_default_single_input(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_default_multiple_inputs(mode):
+def test_grad_operation_default_multiple_inputs():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with default args in graph mode.
@@ -149,7 +146,6 @@ def test_grad_operation_default_multiple_inputs(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -160,8 +156,7 @@ def test_grad_operation_default_multiple_inputs(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_default_no_input(mode):
+def test_grad_operation_default_no_input():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation without input in graph mode.
@@ -176,7 +171,6 @@ def test_grad_operation_default_no_input(mode):
         def construct(self):
             return self.w + self.b
 
-    ms.set_context(mode=mode)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
     expect = ()
@@ -185,8 +179,7 @@ def test_grad_operation_default_no_input(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_single_input(mode):
+def test_grad_operation_single_input():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single input in graph mode.
@@ -201,7 +194,6 @@ def test_grad_operation_single_input(mode):
         def construct(self, x):
             return self.w * x + self.b
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
@@ -211,8 +203,7 @@ def test_grad_operation_single_input(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_multiple_inputs(mode):
+def test_grad_operation_multiple_inputs():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with multiple inputs in graph mode.
@@ -227,7 +218,6 @@ def test_grad_operation_multiple_inputs(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -238,8 +228,7 @@ def test_grad_operation_multiple_inputs(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_no_input(mode):
+def test_grad_operation_no_input():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation without input in graph mode.
@@ -254,7 +243,6 @@ def test_grad_operation_no_input(mode):
         def construct(self):
             return self.w + self.b
 
-    ms.set_context(mode=mode)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
     expect = ()
@@ -263,8 +251,7 @@ def test_grad_operation_no_input(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_single_param(mode):
+def test_grad_operation_single_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single Parameter in graph mode.
@@ -279,7 +266,6 @@ def test_grad_operation_single_param(mode):
         def construct(self, x):
             return self.w * x + self.b
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
@@ -289,8 +275,7 @@ def test_grad_operation_single_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_single_param_tuple(mode):
+def test_grad_operation_single_param_tuple():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single Parameter in graph mode.
@@ -304,7 +289,6 @@ def test_grad_operation_single_param_tuple(mode):
         def construct(self, x):
             return self.w * x
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     w = Tensor([6], mstype.int32)
     expect = (Tensor([10], mstype.int32),)
@@ -313,8 +297,7 @@ def test_grad_operation_single_param_tuple(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_multiple_params(mode):
+def test_grad_operation_multiple_params():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with multiple Parameters in graph mode.
@@ -329,7 +312,6 @@ def test_grad_operation_multiple_params(mode):
         def construct(self, x):
             return self.w * x + self.b
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
@@ -339,8 +321,7 @@ def test_grad_operation_multiple_params(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_no_param(mode):
+def test_grad_operation_no_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation without Parameter in graph mode.
@@ -350,7 +331,6 @@ def test_grad_operation_no_param(mode):
         def construct(self, x):
             return 6 * x
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     expect = ()
     out = GradOperationNetWrtParameterTuple(Net(), get_by_list=True)(x)
@@ -358,8 +338,7 @@ def test_grad_operation_no_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_single_input_and_single_param(mode):
+def test_grad_operation_single_input_and_single_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single input and single Parameter in graph mode.
@@ -374,7 +353,6 @@ def test_grad_operation_single_input_and_single_param(mode):
         def construct(self, x):
             return self.w * x + self.b
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
@@ -384,8 +362,7 @@ def test_grad_operation_single_input_and_single_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_single_input_and_single_param_tuple(mode):
+def test_grad_operation_single_input_and_single_param_tuple():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single input and single Parameter in graph mode.
@@ -399,7 +376,6 @@ def test_grad_operation_single_input_and_single_param_tuple(mode):
         def construct(self, x):
             return self.w * x
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     w = Tensor([6], mstype.int32)
     expect = ((Tensor([6], mstype.int32),), (Tensor([10], mstype.int32),))
@@ -408,8 +384,7 @@ def test_grad_operation_single_input_and_single_param_tuple(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_single_input_and_multiple_params(mode):
+def test_grad_operation_single_input_and_multiple_params():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single input and multiple Parameters in graph mode.
@@ -424,7 +399,6 @@ def test_grad_operation_single_input_and_multiple_params(mode):
         def construct(self, x):
             return self.w * x + self.b
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
@@ -434,8 +408,7 @@ def test_grad_operation_single_input_and_multiple_params(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_multiple_inputs_and_single_param(mode):
+def test_grad_operation_multiple_inputs_and_single_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with multiple inputs and single Parameter in graph mode.
@@ -450,7 +423,6 @@ def test_grad_operation_multiple_inputs_and_single_param(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -461,8 +433,7 @@ def test_grad_operation_multiple_inputs_and_single_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_multiple_inputs_and_single_param_tuple(mode):
+def test_grad_operation_multiple_inputs_and_single_param_tuple():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with multiple inputs and single Parameter in graph mode.
@@ -476,7 +447,6 @@ def test_grad_operation_multiple_inputs_and_single_param_tuple(mode):
         def construct(self, x, y):
             return self.w * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -486,8 +456,7 @@ def test_grad_operation_multiple_inputs_and_single_param_tuple(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_multiple_inputs_and_multiple_params(mode):
+def test_grad_operation_multiple_inputs_and_multiple_params():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with multiple inputs and multiple Parameters in graph mode.
@@ -502,7 +471,6 @@ def test_grad_operation_multiple_inputs_and_multiple_params(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -514,8 +482,7 @@ def test_grad_operation_multiple_inputs_and_multiple_params(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_no_input_and_single_param(mode):
+def test_grad_operation_no_input_and_single_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single Parameter without input in graph mode.
@@ -530,7 +497,6 @@ def test_grad_operation_no_input_and_single_param(mode):
         def construct(self):
             return self.w + self.b
 
-    ms.set_context(mode=mode)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
     expect = ((), Tensor([1], mstype.int32))
@@ -539,8 +505,7 @@ def test_grad_operation_no_input_and_single_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_no_input_and_single_param_tuple(mode):
+def test_grad_operation_no_input_and_single_param_tuple():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single Parameter without input in graph mode.
@@ -554,7 +519,6 @@ def test_grad_operation_no_input_and_single_param_tuple(mode):
         def construct(self):
             return self.w
 
-    ms.set_context(mode=mode)
     w = Tensor([6], mstype.int32)
     expect = ((), (Tensor([1], mstype.int32),))
     out = GradOperationNetWrtParameterTuple(Net(w), get_all=True, get_by_list=True)()
@@ -562,8 +526,7 @@ def test_grad_operation_no_input_and_single_param_tuple(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_no_input_and_multiple_params(mode):
+def test_grad_operation_no_input_and_multiple_params():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single input and multiple Parameters in graph mode.
@@ -578,7 +541,6 @@ def test_grad_operation_no_input_and_multiple_params(mode):
         def construct(self):
             return self.w + self.b
 
-    ms.set_context(mode=mode)
     w = Tensor([6], mstype.int32)
     b = Tensor([2], mstype.int32)
     expect = ((), (Tensor([1], mstype.int32), Tensor([1], mstype.int32)))
@@ -587,8 +549,7 @@ def test_grad_operation_no_input_and_multiple_params(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_single_input_and_no_param(mode):
+def test_grad_operation_single_input_and_no_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single input without Parameter in graph mode.
@@ -598,7 +559,6 @@ def test_grad_operation_single_input_and_no_param(mode):
         def construct(self, x):
             return 3 * x
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     expect = ((Tensor([3], mstype.int32),), ())
     out = GradOperationNetWrtParameterTuple(Net(), get_all=True, get_by_list=True)(x)
@@ -606,8 +566,7 @@ def test_grad_operation_single_input_and_no_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_multiple_inputs_and_no_param(mode):
+def test_grad_operation_multiple_inputs_and_no_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with multiple inputs without Parameter in graph mode.
@@ -617,7 +576,6 @@ def test_grad_operation_multiple_inputs_and_no_param(mode):
         def construct(self, x, y):
             return 3 * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     expect = ((Tensor([3], mstype.int32), Tensor([1], mstype.int32)), ())
@@ -626,8 +584,7 @@ def test_grad_operation_multiple_inputs_and_no_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_no_input_and_no_param(mode):
+def test_grad_operation_no_input_and_no_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation without input or Parameter in graph mode.
@@ -637,15 +594,13 @@ def test_grad_operation_no_input_and_no_param(mode):
         def construct(self):
             return 3
 
-    ms.set_context(mode=mode)
     expect = ((), ())
     out = GradOperationNetWrtParameterTuple(Net(), get_all=True, get_by_list=True)()
     check_grad_result(out, expect)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_single_input_and_none_param(mode):
+def test_grad_operation_single_input_and_none_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with single input and None Parameter in graph mode.
@@ -655,7 +610,6 @@ def test_grad_operation_single_input_and_none_param(mode):
         def construct(self, x):
             return 3 * x
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     expect = ((Tensor([3], mstype.int32),), ())
     out = GradOperationNetWrtParameterNone(Net(), get_all=True, get_by_list=True)(x)
@@ -663,8 +617,7 @@ def test_grad_operation_single_input_and_none_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_multiple_inputs_and_none_param(mode):
+def test_grad_operation_multiple_inputs_and_none_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with multiple inputs and None Parameter in graph mode.
@@ -674,7 +627,6 @@ def test_grad_operation_multiple_inputs_and_none_param(mode):
         def construct(self, x, y):
             return 3 * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     expect = ((Tensor([3], mstype.int32), Tensor([1], mstype.int32)), ())
@@ -683,8 +635,7 @@ def test_grad_operation_multiple_inputs_and_none_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_no_input_and_none_param(mode):
+def test_grad_operation_no_input_and_none_param():
     """
     Features: ops.GradOperation.
     Description: Test ops.GradOperation with None Parameter and without input in graph mode.
@@ -694,15 +645,13 @@ def test_grad_operation_no_input_and_none_param(mode):
         def construct(self):
             return 3
 
-    ms.set_context(mode=mode)
     expect = ((), ())
     out = GradOperationNetWrtParameterNone(Net(), get_all=True, get_by_list=True)()
     check_grad_result(out, expect)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position(mode):
+def test_grad_int_position():
     """
     Features: ops.grad.
     Description: Test ops.grad with None parameter when position is int.
@@ -717,7 +666,6 @@ def test_grad_int_position(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -728,8 +676,7 @@ def test_grad_int_position(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position(mode):
+def test_grad_tuple_position():
     """
     Features: ops.grad.
     Description: Test ops.grad with None parameter when position is tuple.
@@ -744,7 +691,6 @@ def test_grad_tuple_position(mode):
         def construct(self, x, y, z):
             return self.w * x + self.b * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -756,8 +702,7 @@ def test_grad_tuple_position(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_none_position(mode):
+def test_grad_none_position():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is None.
@@ -771,7 +716,6 @@ def test_grad_none_position(mode):
         def construct(self, x, y):
             return self.w * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -780,8 +724,7 @@ def test_grad_none_position(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_constant_tensor(mode):
+def test_grad_constant_tensor():
     """
     Features: ops.grad.
     Description: Test ops.grad with constant tensor.
@@ -792,14 +735,12 @@ def test_grad_constant_tensor(mode):
             out = x + y
             return out
 
-    ms.set_context(mode=mode)
     out = grad(Net())(1, 2)
     assert out == ()
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position_and_single_param(mode):
+def test_grad_int_position_and_single_param():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is int.
@@ -814,7 +755,6 @@ def test_grad_int_position_and_single_param(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -826,8 +766,7 @@ def test_grad_int_position_and_single_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position_and_single_param_tuple(mode):
+def test_grad_int_position_and_single_param_tuple():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is int.
@@ -841,7 +780,6 @@ def test_grad_int_position_and_single_param_tuple(mode):
         def construct(self, x, y):
             return self.w * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -852,8 +790,7 @@ def test_grad_int_position_and_single_param_tuple(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position_and_multiple_params(mode):
+def test_grad_int_position_and_multiple_params():
     """
     Features: ops.grad.
     Description: Test ops.grad with multiple parameters when position is int.
@@ -868,7 +805,6 @@ def test_grad_int_position_and_multiple_params(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -880,8 +816,7 @@ def test_grad_int_position_and_multiple_params(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position_and_no_param(mode):
+def test_grad_int_position_and_no_param():
     """
     Features: ops.grad.
     Description: Test ops.grad without parameter when position is int.
@@ -891,7 +826,6 @@ def test_grad_int_position_and_no_param(mode):
         def construct(self, x, y):
             return 3 * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     expect = (Tensor([3], mstype.int32), ())
@@ -901,8 +835,7 @@ def test_grad_int_position_and_no_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position_and_single_param(mode):
+def test_grad_tuple_position_and_single_param():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is tuple.
@@ -917,7 +850,6 @@ def test_grad_tuple_position_and_single_param(mode):
         def construct(self, x, y, z):
             return self.w * x + self.b * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -930,8 +862,7 @@ def test_grad_tuple_position_and_single_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position_and_single_param_tuple(mode):
+def test_grad_tuple_position_and_single_param_tuple():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is tuple.
@@ -945,7 +876,6 @@ def test_grad_tuple_position_and_single_param_tuple(mode):
         def construct(self, x, y, z):
             return self.w * x + 3 * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -957,8 +887,7 @@ def test_grad_tuple_position_and_single_param_tuple(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position_and_multiple_params(mode):
+def test_grad_tuple_position_and_multiple_params():
     """
     Features: ops.grad.
     Description: Test ops.grad with multiple parameters when position is tuple.
@@ -973,7 +902,6 @@ def test_grad_tuple_position_and_multiple_params(mode):
         def construct(self, x, y, z):
             return self.w * x + self.b * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -987,8 +915,7 @@ def test_grad_tuple_position_and_multiple_params(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position_and_no_param(mode):
+def test_grad_tuple_position_and_no_param():
     """
     Features: ops.grad.
     Description: Test ops.grad without parameter when position is tuple.
@@ -998,7 +925,6 @@ def test_grad_tuple_position_and_no_param(mode):
         def construct(self, x, y, z):
             return 3 * x + 4 * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -1009,8 +935,7 @@ def test_grad_tuple_position_and_no_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_none_position_and_single_param(mode):
+def test_grad_none_position_and_single_param():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is None.
@@ -1025,7 +950,6 @@ def test_grad_none_position_and_single_param(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1037,8 +961,7 @@ def test_grad_none_position_and_single_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_none_position_and_single_param_tuple(mode):
+def test_grad_none_position_and_single_param_tuple():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is None.
@@ -1052,7 +975,6 @@ def test_grad_none_position_and_single_param_tuple(mode):
         def construct(self, x, y):
             return self.w * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1063,8 +985,7 @@ def test_grad_none_position_and_single_param_tuple(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_none_position_and_multiple_params(mode):
+def test_grad_none_position_and_multiple_params():
     """
     Features: ops.grad.
     Description: Test ops.grad with multiple parameters when position is None.
@@ -1079,7 +1000,6 @@ def test_grad_none_position_and_multiple_params(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1091,8 +1011,7 @@ def test_grad_none_position_and_multiple_params(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_none_position_and_no_param(mode):
+def test_grad_none_position_and_no_param():
     """
     Features: ops.grad.
     Description: Test ops.grad without parameter when position is None.
@@ -1102,7 +1021,6 @@ def test_grad_none_position_and_no_param(mode):
         def construct(self, x, y):
             return 3 * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     expect = ()
@@ -1112,8 +1030,7 @@ def test_grad_none_position_and_no_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_empty_position_and_single_param(mode):
+def test_grad_empty_position_and_single_param():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is empty.
@@ -1128,7 +1045,6 @@ def test_grad_empty_position_and_single_param(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1139,8 +1055,7 @@ def test_grad_empty_position_and_single_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_empty_position_and_single_param_tuple(mode):
+def test_grad_empty_position_and_single_param_tuple():
     """
     Features: ops.grad.
     Description: Test ops.grad with single parameter when position is empty.
@@ -1154,7 +1069,6 @@ def test_grad_empty_position_and_single_param_tuple(mode):
         def construct(self, x, y):
             return self.w * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1164,8 +1078,7 @@ def test_grad_empty_position_and_single_param_tuple(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_empty_position_and_multiple_params(mode):
+def test_grad_empty_position_and_multiple_params():
     """
     Features: ops.grad.
     Description: Test ops.grad with multiple parameters when position is empty.
@@ -1180,7 +1093,6 @@ def test_grad_empty_position_and_multiple_params(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1191,8 +1103,7 @@ def test_grad_empty_position_and_multiple_params(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_empty_position_and_no_param(mode):
+def test_grad_empty_position_and_no_param():
     """
     Features: ops.grad.
     Description: Test ops.grad without parameter when position is empty.
@@ -1202,7 +1113,6 @@ def test_grad_empty_position_and_no_param(mode):
         def construct(self, x, y):
             return 3 * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     with pytest.raises(RuntimeError):
@@ -1211,8 +1121,7 @@ def test_grad_empty_position_and_no_param(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_hypermap_control_flow(mode):
+def test_grad_operation_hypermap_control_flow():
     """
     Features: ops.grad.
     Description: Test ops.GradOperation with control flow.
@@ -1231,7 +1140,6 @@ def test_grad_operation_hypermap_control_flow(mode):
         def construct(self, x, y, z):
             return self.hyper_map((x, y), ((z, x), (y, z)))
 
-    ms.set_context(mode=mode)
     x = Tensor(2, mstype.int32)
     y = Tensor(-3, mstype.int32)
     z = Tensor(0, mstype.int32)
@@ -1241,8 +1149,7 @@ def test_grad_operation_hypermap_control_flow(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_operation_dynamic_shape(mode):
+def test_grad_operation_dynamic_shape():
     """
     Features: ops.grad.
     Description: Test ops.GradOperation with dynamic shape.
@@ -1256,7 +1163,6 @@ def test_grad_operation_dynamic_shape(mode):
         def construct(self, inputx):
             return self.dynamicshape(inputx)
 
-    ms.set_context(mode=mode)
     x = Tensor(np.random.randn(8,).astype(np.int32))
     expect = (Tensor(np.array([0, 0, 0, 0, 0, 0, 0, 0]).astype(np.int32)),)
     net = DynamicShape()
@@ -1266,8 +1172,7 @@ def test_grad_operation_dynamic_shape(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position_with_ids(mode):
+def test_grad_int_position_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with ids with None parameter when position is int.
@@ -1282,7 +1187,6 @@ def test_grad_int_position_with_ids(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1293,8 +1197,7 @@ def test_grad_int_position_with_ids(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position_with_ids(mode):
+def test_grad_tuple_position_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with ids with None parameter when position is tuple.
@@ -1309,7 +1212,6 @@ def test_grad_tuple_position_with_ids(mode):
         def construct(self, x, y, z):
             return self.w * x + self.b * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -1321,8 +1223,7 @@ def test_grad_tuple_position_with_ids(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_constant_tensor_with_ids(mode):
+def test_grad_constant_tensor_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with ids with constant tensor.
@@ -1333,14 +1234,12 @@ def test_grad_constant_tensor_with_ids(mode):
             out = x + y
             return out
 
-    ms.set_context(mode=mode)
     out = grad(Net(), return_ids=True)(1, 2)
     assert out == ()
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position_and_single_param_with_ids(mode):
+def test_grad_int_position_and_single_param_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with ids with single parameter when position is int.
@@ -1355,7 +1254,6 @@ def test_grad_int_position_and_single_param_with_ids(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1367,8 +1265,7 @@ def test_grad_int_position_and_single_param_with_ids(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position_and_single_param_tuple_with_ids(mode):
+def test_grad_int_position_and_single_param_tuple_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with ids with single parameter when position is int.
@@ -1382,7 +1279,6 @@ def test_grad_int_position_and_single_param_tuple_with_ids(mode):
         def construct(self, x, y):
             return self.w * x + y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1393,8 +1289,7 @@ def test_grad_int_position_and_single_param_tuple_with_ids(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_int_position_and_multiple_params_with_ids(mode):
+def test_grad_int_position_and_multiple_params_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with multiple parameters when position is int.
@@ -1409,7 +1304,6 @@ def test_grad_int_position_and_multiple_params_with_ids(mode):
         def construct(self, x, y):
             return self.w * x + self.b * y
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     w = Tensor([6], mstype.int32)
@@ -1422,8 +1316,7 @@ def test_grad_int_position_and_multiple_params_with_ids(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position_and_single_param_with_ids(mode):
+def test_grad_tuple_position_and_single_param_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with ids with single parameter when position is tuple.
@@ -1438,7 +1331,6 @@ def test_grad_tuple_position_and_single_param_with_ids(mode):
         def construct(self, x, y, z):
             return self.w * x + self.b * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -1452,8 +1344,7 @@ def test_grad_tuple_position_and_single_param_with_ids(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position_and_single_param_tuple_with_ids(mode):
+def test_grad_tuple_position_and_single_param_tuple_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with ids with single parameter when position is tuple.
@@ -1467,7 +1358,6 @@ def test_grad_tuple_position_and_single_param_tuple_with_ids(mode):
         def construct(self, x, y, z):
             return self.w * x + 3 * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -1480,8 +1370,7 @@ def test_grad_tuple_position_and_single_param_tuple_with_ids(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_grad_tuple_position_and_multiple_params_with_ids(mode):
+def test_grad_tuple_position_and_multiple_params_with_ids():
     """
     Features: ops.grad.
     Description: Test ops.grad with ids with multiple parameters when position is tuple.
@@ -1496,7 +1385,6 @@ def test_grad_tuple_position_and_multiple_params_with_ids(mode):
         def construct(self, x, y, z):
             return self.w * x + self.b * y + z
 
-    ms.set_context(mode=mode)
     x = Tensor([10], mstype.int32)
     y = Tensor([20], mstype.int32)
     z = Tensor([30], mstype.int32)
@@ -1510,8 +1398,7 @@ def test_grad_tuple_position_and_multiple_params_with_ids(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_get_grad_by_position(mode):
+def test_get_grad_by_position():
     """
     Features: Function get_grad.
     Description: Test get_grad with position id and output gradient in graph mode.
@@ -1538,7 +1425,6 @@ def test_get_grad_by_position(mode):
             grad_out = get_grad(res, 0)
             return grad_out
 
-    ms.set_context(mode=mode)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     expect_grad_input = np.array([7, 7]).astype(np.float32)
@@ -1549,8 +1435,7 @@ def test_get_grad_by_position(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_construct_get_grad_by_parameter(mode):
+def test_construct_get_grad_by_parameter():
     """
     Features: Function get_grad.
     Description: Test get_grad with parameter and output gradient in graph mode.
@@ -1577,7 +1462,6 @@ def test_construct_get_grad_by_parameter(mode):
             grad_out = get_grad(res, self.net.w)
             return grad_out
 
-    ms.set_context(mode=mode)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     expect_grad_input = np.array([4, 7]).astype(np.float32)

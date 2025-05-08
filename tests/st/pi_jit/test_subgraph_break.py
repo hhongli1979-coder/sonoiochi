@@ -32,7 +32,6 @@ if SYS_VER >= (3, 11):
 
 SKIP_PY37 = pytest.mark.skipif(sys.version_info[:2] == (3, 7), reason="Not support py37 setup loop bytecode")
 
-context.set_context(mode=context.PYNATIVE_MODE)
 
 jit_cfg = {'compile_with_try': False, 'subgraph_break_opt': True}
 
@@ -45,7 +44,6 @@ def test_call_function_graph_break_two_layers_v1():
     Description: one graph break in f2.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         a = x + 1  # alive local
@@ -76,7 +74,6 @@ def test_call_function_graph_break_two_layers_v2():
     Description: one graph break in f2.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         a = x + 1  # alive local
@@ -108,7 +105,6 @@ def test_call_function_graph_break_two_layers_v3():
     Description: one graph break in f2.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         a = x + 1  # alive local
@@ -141,7 +137,6 @@ def test_call_function_graph_break_two_layers_v4():
     Description: one graph break in f2.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         a = x + 1  # alive local
@@ -176,7 +171,6 @@ def test_call_function_graph_break_two_layers_v5():
     Description: one graph break in f2, break at Tensor.asnumpy().
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         x = x - 1  # alive local
@@ -207,7 +201,6 @@ def test_call_function_graph_break_three_layers_v1():
     Description: one graph break in f3.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f3(x: Tensor):
         a = x + 1  # alive local
@@ -247,7 +240,6 @@ def test_call_function_graph_break_three_layers_v2():
     Description: two graph breaks in f3.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f3(x: Tensor):
         a = x + 1  # alive local
@@ -331,7 +323,6 @@ def test_call_function_graph_break_in_loop_v1():
     Description: graph break in for loop.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         for i in range(5):
@@ -822,7 +813,6 @@ def test_call_function_graph_break_in_recursion():
     Description: graph break in recursion.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor, n: int):
         if n == 0:
@@ -1250,7 +1240,6 @@ def test_subgraph_break_in_if_block_v1():
     Description: one graph break in f2.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         a = x + 1  # alive local
@@ -1284,7 +1273,6 @@ def test_subgraph_break_in_if_block_v2():
     Description: one graph break in f2.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         a = x + 1  # alive local
@@ -1322,7 +1310,6 @@ def test_subgraph_break_at_if_statement():
     Description: graph break at if statement. This situation is unsupported for now, cannot apply optimization.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     def f2(x: Tensor):
         a = x + 1  # alive local
@@ -1781,7 +1768,6 @@ def test_subgraph_break_at_calling_nested_Cell():
     Description: one graph break at callling nested nn.Cell.
     Expectation: The result of PIJit is same as pynative.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Layer3(nn.Cell):
         def construct(self, x):

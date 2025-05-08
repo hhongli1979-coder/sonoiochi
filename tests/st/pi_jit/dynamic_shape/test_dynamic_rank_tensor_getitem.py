@@ -18,10 +18,8 @@ class IndexFactory:
         self.pi_net = pi_net
 
     def compare_forward(self, *inputs):
-        context.set_context(mode=context.GRAPH_MODE)
         jit(function=self.ps_net.construct, capture_mode="ast")(*inputs)
         ps_out = self.ps_net(*inputs)
-        context.set_context(mode=context.PYNATIVE_MODE)
         jit(function=self.pi_net.construct, capture_mode="bytecode")(*inputs)
         pi_out = self.pi_net(*inputs)
 
@@ -34,13 +32,11 @@ class IndexFactory:
 
 
     def compare_forward_grad(self, *inputs):
-        context.set_context(mode=context.GRAPH_MODE)
         jit(function=self.ps_net.construct, capture_mode="ast")(*inputs)
         ps_out = self.ps_net(*inputs)
         grad_net = GradOfAllInputs(self.ps_net, False)
         ps_grads = grad_net(*inputs)
 
-        context.set_context(mode=context.PYNATIVE_MODE)
         pi_jit_with_config(function=self.pi_net.construct)(*inputs)
         pi_out = self.pi_net(*inputs)
         grad_net = GradOfAllInputs(self.pi_net, False)

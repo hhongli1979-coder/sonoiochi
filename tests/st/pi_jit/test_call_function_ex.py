@@ -50,7 +50,6 @@ def test_call_ex_param(jit_func):
     Description: test CALL_FUNCTION_EX.
     Expectation: success.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([1])
     y = Tensor([2])
     assert(all(jit_func(x, y) == Tensor([3])))

@@ -41,7 +41,6 @@ def test_tensor_in_list():
     Expectation: No exception.
     """
     net = Net()
-    context.set_context(mode=context.PYNATIVE_MODE)
     jit(net.construct, capture_mode="bytecode")
 
     output = net(Tensor([1], mstype.int32))

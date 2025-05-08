@@ -29,7 +29,6 @@ from ..share.utils import match_array, assert_no_graph_break, assert_equal, asse
     assert_executed_by_graph_mode
 from tests.st.pi_jit.share.utils import pi_jit_with_config
 
-context.set_context(mode=context.PYNATIVE_MODE)
 
 jit_cfg = {'compile_with_try': False}
 
@@ -496,7 +495,6 @@ def test_Parameter_for_loop():
     Description: Parameter for loop.
     Expectation: result is right, no graph break.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Model(nn.Cell):
         def __init__(self):

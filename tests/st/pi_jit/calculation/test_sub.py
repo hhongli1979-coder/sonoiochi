@@ -26,9 +26,7 @@ def test_subtraction_int(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -43,9 +41,7 @@ def test_subtraction_float(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -60,9 +56,7 @@ def test_subtraction_int_float(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -77,9 +71,7 @@ def test_subtraction_float_tensor(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -94,9 +86,7 @@ def test_subtraction_tensor_float(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -111,9 +101,7 @@ def test_subtraction_tensor_tensor(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -128,9 +116,7 @@ def test_subtraction_tuple_tensor(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -145,9 +131,7 @@ def test_subtraction_tensor_tuple(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -162,9 +146,7 @@ def test_subtraction_list_tensor(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -179,8 +161,6 @@ def test_subtraction_tensor_list(func, ms_func, a, b):
     Description: test cases for sub in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))

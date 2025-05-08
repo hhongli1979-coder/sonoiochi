@@ -42,7 +42,6 @@ def test_vmap_with_tuple_input():
         return wrapped
 
     shape = (2, 3)
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = F.ones(shape, mstype.int32)
     b = F.ones(shape, mstype.int32) * 2
     res = foo(real_fn)(a, b)

@@ -34,11 +34,9 @@ def test_control_flow_for_while_continue_in_for_x():
     Expectation: No exception.
     """
     x = Tensor([7], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForContinueWhileX()
     jit(function=CtrlForContinueWhileX.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForContinueWhileX()
     jit(function=CtrlForContinueWhileX.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -70,11 +68,9 @@ def test_control_flow_for_while_continue_in_for():
     Expectation: No exception.
     """
     x = Tensor([3], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForContinueWhile()
     jit(function=CtrlForContinueWhile.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForContinueWhile()
     jit(function=CtrlForContinueWhile.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -107,11 +103,9 @@ def test_control_flow_while_for_param_continue_in_for():
     """
     t = 2
     x = Tensor([-2], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForWhileContinueOne(t)
     jit(function=CtrlForWhileContinueOne.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForWhileContinueOne(t)
     jit(function=CtrlForWhileContinueOne.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -144,11 +138,9 @@ def test_control_flow_for_by_while_continue_no_param():
     Expectation: No exception.
     """
     x = Tensor([-2], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForWhileContinueAdd()
     jit(function=CtrlForWhileContinueAdd.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForWhileContinueAdd()
     jit(function=CtrlForWhileContinueAdd.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -181,11 +173,9 @@ def test_control_flow_for_by_while_continue_in_while_x():
     Expectation: No exception.
     """
     x = Tensor([3], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForWhileContinueX()
     jit(function=CtrlForWhileContinueX.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForWhileContinueX()
     jit(function=CtrlForWhileContinueX.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -217,11 +207,9 @@ def test_control_flow_for_while_continue_in_while():
     Expectation: No exception.
     """
     x = Tensor([5], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForWhileContinue()
     jit(function=CtrlForWhileContinue.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForWhileContinue()
     jit(function=CtrlForWhileContinue.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -255,11 +243,9 @@ def test_control_flow_for_while_continue_in_while_param():
     """
     x = Tensor([1], ms.int32)
     t = -4
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForWhileContinueP(t)
     jit(function=CtrlForWhileContinueP.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForWhileContinueP(t)
     jit(function=CtrlForWhileContinueP.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -291,11 +277,9 @@ def test_control_flow_for_while_continue_in_while_no():
     Expectation: No exception.
     """
     x = Tensor([-3], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForWhileContinueN()
     jit(function=CtrlForWhileContinueN.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForWhileContinueN()
     jit(function=CtrlForWhileContinueN.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)

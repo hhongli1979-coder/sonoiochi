@@ -32,11 +32,9 @@ def test_control_flow_for_range_1_10_3_continue():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForContinueRange1()
     jit(function=CtrlForContinueRange1.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForContinueRange1()
     jit(function=CtrlForContinueRange1.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -65,11 +63,9 @@ def test_control_flow_for_range_4_n8_n4_continue():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForContinueRange2()
     jit(function=CtrlForContinueRange2.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForContinueRange2()
     jit(function=CtrlForContinueRange2.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -98,11 +94,9 @@ def test_control_flow_for_range_n5_5_2_continue():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForContinueRange3()
     jit(function=CtrlForContinueRange3.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForContinueRange3()
     jit(function=CtrlForContinueRange3.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -131,11 +125,9 @@ def test_control_flow_for_range_n2_n8_n2_continue():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForContinueRange4()
     jit(function=CtrlForContinueRange4.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForContinueRange4()
     jit(function=CtrlForContinueRange4.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -173,11 +165,9 @@ def test_control_flow_for_enumerate_if_continue():
     t2 = 2
     t3 = 3
     x = Tensor([4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForEnumerateIfContinue(t1, t2, t3)
     jit(function=CtrlForEnumerateIfContinue.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForEnumerateIfContinue(t1, t2, t3)
     # One-stage will fix it later
     pi_jit_with_config(CtrlForEnumerateIfContinue.construct)(pi_net, x)
@@ -216,11 +206,9 @@ def test_control_flow_for_continue_in_elif_else():
     Expectation: No exception.
     """
     x = Tensor([0.5], ms.float32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForContinueElifElse()
     jit(function=CtrlForContinueElifElse.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForContinueElifElse()
     jit(function=CtrlForContinueElifElse.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)

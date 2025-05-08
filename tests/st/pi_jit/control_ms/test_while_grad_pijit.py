@@ -50,7 +50,6 @@ def test_while_grad():
     when all the branches can not be inferred.
     Expectation: No error raised.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([2.0], dtype=mstype.float32)
     y = Tensor([2.0], dtype=mstype.float32)
     ms_net = GradNet(Net())
@@ -79,7 +78,6 @@ def test_while_header_spec_twice():
     header is Tensor.Related issue:I5HVPJ.
     Expectation: No error raised.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([3], np.float32))
     y = Tensor(np.array([1], np.float32))
     net = WhileSpecTwiceNet()

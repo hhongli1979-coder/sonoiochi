@@ -92,7 +92,6 @@ def test_perf_statistic_case(func_param):
                  'PERF_STATISTICS_SCALE_10000X' flag is used to set the preference of execution as graph.
                  'STATIC_GRAPH_BYTECODE_MIN' flag is used to limit the minimal bytecode size when executing as graph.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     func = func_param[0]
     param = func_param[1]
     a = Tensor([1])

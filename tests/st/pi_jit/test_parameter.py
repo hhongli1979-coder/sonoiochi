@@ -35,7 +35,6 @@ def test_Parameter_in_nested_tuple_list_or_dict():
     Expectation: result is right, no graph break.
     """
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Model(nn.Cell):
         def __init__(self):
@@ -80,7 +79,6 @@ def test_Parameter_for_loop():
     Description: Parameter for loop.
     Expectation: result is right, no graph break.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Model(nn.Cell):
         def __init__(self):
@@ -115,7 +113,6 @@ def test_Parameter_zip_for_loop():
     Description: Parameter zip for loop.
     Expectation: result is right, no graph break.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Model(nn.Cell):
         def __init__(self):
@@ -151,7 +148,6 @@ def test_Parameter_enumerate_for_loop():
     Description: Parameter enumerate for loop.
     Expectation: result is right, no graph break.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Model(nn.Cell):
         def __init__(self):

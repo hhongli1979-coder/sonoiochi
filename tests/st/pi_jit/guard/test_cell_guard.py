@@ -21,7 +21,6 @@ from mindspore import Tensor, context, jit, nn, ops
 from tests.mark_utils import arg_mark
 from ..share.utils import match_array, assert_no_graph_break
 
-context.set_context(mode=context.PYNATIVE_MODE)
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -94,7 +93,6 @@ def test_guard_for_CellList_1():
     Description: Do not modify CellList, only change its input.
     Expectation: Guard success, should not recompile.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MLP(layers=2, dim=4)
     x = Tensor([1, 2, 3, 4], dtype=ms.float32)
     o1 = net(x)
@@ -117,7 +115,6 @@ def test_guard_for_CellList_2():
     Description: Reset to a new CellList, but the Cells in it are all the same with the old CellList.
     Expectation: Guard failed, should recompile.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MLP(layers=2, dim=4)
     x = Tensor([1, 2, 3, 4], dtype=ms.float32)
     o1 = net(x)
@@ -143,7 +140,6 @@ def test_guard_for_CellList_3():
     Description: Modify the self.training property of the CellList.
     Expectation: Guard failed, should recompile.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MLP(layers=2, dim=4)
     x = Tensor([1, 2, 3, 4], dtype=ms.float32)
     o1 = net(x)
@@ -167,7 +163,6 @@ def test_guard_for_CellList_4():
     Description: Modify the self.require_grad property of the CellList.
     Expectation: Guard failed, should recompile.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MLP(layers=2, dim=4)
     x = Tensor([1, 2, 3, 4], dtype=ms.float32)
     o1 = net(x)
@@ -190,7 +185,6 @@ def test_guard_for_CellList_5():
     Description: Append a new Cell to the CellList.
     Expectation: Guard failed, should recompile.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MLP(layers=2, dim=4)
     x = Tensor([1, 2, 3, 4], dtype=ms.float32)
     o1 = net(x)
@@ -223,7 +217,6 @@ def test_guard_for_CellList_6():
     Description: Delete a Cell from the CellList.
     Expectation: Guard failed, should recompile.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MLP(layers=2, dim=4)
     net.layers.append(AddBias(bias=1))
     x = Tensor([1, 2, 3, 4], dtype=ms.float32)
@@ -247,7 +240,6 @@ def test_guard_for_CellList_7():
     Description: Replace a Cell in the CellList to a new Cell.
     Expectation: Guard failed, should recompile.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MLP(layers=2, dim=4)
     net.layers.append(AddBias(bias=1))
     x = Tensor([1, 2, 3, 4], dtype=ms.float32)

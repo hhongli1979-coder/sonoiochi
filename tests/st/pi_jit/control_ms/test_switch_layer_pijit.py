@@ -47,7 +47,6 @@ def test_switch_layer_pi():
     Description: test switch layer add function in construct.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = CaseNet()
     data = Tensor(np.ones((1, 1, 224, 224)), mstype.float32)
     idx = Tensor(0, mstype.int32)
@@ -106,7 +105,6 @@ def test_switch_layer_add_func_in_construct():
     Description: test switch layer add function in construct.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     func1 = TwoLayerSoftmax()
     func2 = TwoLayerRelU()
     func3 = TwoLayerSoftmax()

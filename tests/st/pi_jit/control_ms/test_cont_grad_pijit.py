@@ -45,7 +45,6 @@ def test_while_with_const_param_grad():
         def construct(self, *inputs):
             return grad_all(self.net)(*inputs)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     idx = Tensor([1.1], dtype=ms.float32)
@@ -85,7 +84,6 @@ def test_while_with_variable_grad():
         def construct(self, *inputs):
             return grad_all(self.net)(*inputs)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     idx = Tensor([1.1], dtype=ms.float32)
@@ -123,7 +121,6 @@ def test_while_with_param_forward():
             return out
 
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MyWhileNet()
     idx = Tensor(np.array(0), dtype=ms.int32)
     end = Tensor(np.array(2), dtype=ms.int32)
@@ -160,7 +157,6 @@ def test_while_endless_case():
     end = Tensor(np.array(2), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = MyWhileNet()
     graph_output = net(idx, end, x)
     expect = np.array([[[4, 6], [8, 10]],
@@ -202,7 +198,6 @@ def test_while_with_param_grad():
         def construct(self, a, b, c):
             return grad_by_list(self.net, self.weights)(a, b, c)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     idx = Tensor(np.array(0), dtype=ms.int32)
@@ -243,7 +238,6 @@ def test_while_with_param_forward_with_const_branch():
     end = Tensor(np.array(4), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = while_net
     graph_output = net(idx, end, x)
@@ -292,7 +286,6 @@ def test_while_opt_endless():
     end = Tensor(np.array(4), dtype=ms.int32)
     x = Tensor(np.ones([2, 2, 2]).astype(np.float32) * 3, dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -334,7 +327,6 @@ def test_no_while_call():
     end = Tensor(np.array(4), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = while_net
     graph_output = net(idx, end, x)
@@ -383,7 +375,6 @@ def test_while_with_param_grad_with_const_branch():
     end = Tensor(np.array(4), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -435,7 +426,6 @@ def test_for_while_with_param_grad_with_const_branch():
     end = Tensor(np.array(4), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -484,7 +474,6 @@ def test_for_while_with_param_grad_basic():
     end = Tensor(np.array(4), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -532,7 +521,6 @@ def test_for_while_with_param_grad_normal():
     end = Tensor(np.array(4), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -577,7 +565,6 @@ def test_while_with_param_basic_grad():
     end = Tensor(np.array(3), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -622,7 +609,6 @@ def test_while_with_param_basic_grad_mul():
     end = Tensor(np.array(3), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -668,7 +654,6 @@ def test_while_with_param_basic_grad_two():
     end = Tensor(np.array(3), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -719,7 +704,6 @@ def test_while_with_param_basic_grad_three():
     end = Tensor(np.array(3), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -769,7 +753,6 @@ def test_while_with_param_grad_not_enter_while():
     end = Tensor(np.array(0), dtype=ms.int32)
     x = Tensor(2, dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     while_net = MyWhileNet()
     net = GradNet(while_net)
     graph_output = net(idx, end, x)
@@ -812,7 +795,6 @@ def test_with_param_if_by_if_grad_inputs():
     end = Tensor(np.array(0), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = GradNet(if_net)
     graph_output = net(idx, end, x)
@@ -861,7 +843,6 @@ def test_with_param_if_by_if_grad_parameter():
     end = Tensor(np.array(2), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = GradNet(if_net)
     graph_output = net(idx, end, x)
@@ -905,7 +886,6 @@ def test_with_param_if_by_if_grad_param_excute_null():
     end = Tensor(np.array(0), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = GradNet(if_net)
     graph_output = net(idx, end, x)
@@ -951,7 +931,6 @@ def test_if_by_if_return_inside_grad():
     end = Tensor(np.array(0), dtype=ms.int32)
     x = Tensor(np.arange(8).reshape(2, 2, 2).astype(np.float32), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = GradNet(if_net)
     graph_output = net(idx, end, x)
@@ -998,7 +977,6 @@ def test_if_by_if_forward():
     end = Tensor(np.array(3), dtype=ms.float32)
     x = Tensor(np.array(4), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = if_net
     graph_output = net(idx, end, x)
@@ -1043,7 +1021,6 @@ def test_if_by_if_forward_use_namespace():
     end = Tensor(np.array(3), dtype=ms.float32)
     x = Tensor(np.array(0), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = if_net
     graph_output = net(idx, end, x)
@@ -1092,7 +1069,6 @@ def test_if_by_if_forward_use_global_op():
     end = Tensor(np.array(3), dtype=ms.float32)
     x = Tensor(np.array(0), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = if_net
     graph_output = net(idx, end, x)
@@ -1129,7 +1105,6 @@ def test_for_with_if_by_if_forward():
     end = Tensor(np.array(3), dtype=ms.float32)
     x = Tensor(np.array(0), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = if_net
     graph_output = net(idx, end, x)
@@ -1168,7 +1143,6 @@ def test_for_with_if_by_if_forward_namespace():
     end = Tensor(np.array(3), dtype=ms.float32)
     x = Tensor(np.array(0), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = if_net
     graph_output = net(idx, end, x)
@@ -1218,7 +1192,6 @@ def test_if_by_if_forward_const_branch_inner():
     end = Tensor(np.array(3), dtype=ms.float32)
     x = Tensor(np.array(0), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = if_net
     graph_output = net(idx, end, x)
@@ -1268,7 +1241,6 @@ def test_if_by_if_forward_all_const_branch():
     end = Tensor(np.array(3), dtype=ms.float32)
     x = Tensor(np.array(0), dtype=ms.float32)
     # graph mode
-    context.set_context(mode=context.PYNATIVE_MODE)
     if_net = MyIfByIfNet()
     net = if_net
     graph_output = net(idx, end, x)
@@ -1308,7 +1280,6 @@ def test_if_const_grad():
             a += b
             return grad_by_list(self.net, self.weights)(*inputs)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     my_net = MyNet()
     net = GradNet(my_net)
     a = Tensor(np.array(0), dtype=ms.int32)
@@ -1351,7 +1322,6 @@ def test_if_by_if_const_grad():
             a += b
             return grad_by_list(self.net, self.weights)(*inputs)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     my_net = MyNet()
     net = GradNet(my_net)
     a = Tensor(np.array(0), dtype=ms.int32)
@@ -1388,7 +1358,6 @@ def test_while_const_grad():
                 a = a - 1
             return grad_by_list(self.net, self.weights)(*inputs)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     my_net = MyNet()
     net = GradNet(my_net)
     a = Tensor(np.array(0), dtype=ms.int32)
@@ -1429,7 +1398,6 @@ def test_if_by_while_const_grad():
             a += b
             return grad_by_list(self.net, self.weights)(*inputs)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     my_net = MyNet()
     net = GradNet(my_net)
     a = Tensor(np.array(0), dtype=ms.int32)

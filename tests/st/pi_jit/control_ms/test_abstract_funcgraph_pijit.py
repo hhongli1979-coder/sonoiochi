@@ -40,7 +40,6 @@ def test_watch_get_func_graphs_from_abstract():
                     continue
             return self.op(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = np.array([4], np.float32)
     y = np.array([1], np.float32)
     net = Net()

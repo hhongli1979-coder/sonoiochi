@@ -36,7 +36,6 @@ def test_control_flow_tensor_bool():
     Expectation: result match
     """
     npx = np.random.rand(3, 4).astype(np.float32)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = Net1()
     pi_jit_with_config(function=Net1.construct, jit_config={"loop_unrolling": True})(pi_net, Tensor(npx))
     grad_net = F.grad(pi_net)
@@ -66,7 +65,6 @@ def test_control_flow_tensor_bool_with_x():
     Expectation: result match
     """
     x = Tensor([0], dtype.float32)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = Net2()
     jit(function=Net2.construct, capture_mode="bytecode")(pi_net, x)
     grad_net = GradOfFirstInput(pi_net, sens_param=False)

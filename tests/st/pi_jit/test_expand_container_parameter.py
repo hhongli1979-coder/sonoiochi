@@ -75,7 +75,6 @@ def test_list(func, x1, x2, y1, y2):
     Description: test cases for expand list in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     s = [x1, x2, y1, y2]
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(s)
@@ -103,7 +102,6 @@ def test_nest_list(func, x1, x2, y1, y2):
     Description: test cases for expand nested list in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     s = [[x1, x2], [y1, y2]]
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(s)
@@ -131,7 +129,6 @@ def test_tuple(func, x1, x2, y1, y2):
     Description: test cases for expand tuple in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     s = (x1, x2, y1, y2)
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(s)
@@ -156,7 +153,6 @@ def test_nested_tuple(func, x1, x2, y1, y2):
     Description: test cases for expand nested tuple in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     s = ((x1, x2), (y1, y2))
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(s)
@@ -181,7 +177,6 @@ def test_mix_nested_list_tuple(func, x1, x2, y1, y2):
     Description: test cases for expand nested tuple in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     s = ([x1, x2], (y1, y2))
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(s)
@@ -206,7 +201,6 @@ def test_mix_nested_list_tuple_dict(func, x1, x2, y1, y2):
     Description: test cases for expand mix nested list/tuple/dict in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     s = [(x1, x2), {'a': y1, 'b': y2}]
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(s)
@@ -231,7 +225,6 @@ def test_dict(func, x1, x2, y1, y2):
     Description: test cases for expand dict in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     d = {'a': x1, 'b': x2, 'c': y1, 'd':y2}
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(d)
@@ -259,7 +252,6 @@ def test_nested_dict(func, x1, x2, y1, y2):
     Description: test cases for expand nested tuple in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     d = { 'd1': {'a': x1, 'b': x2}, 'd2': {'c': y1, 'd':y2}}
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(d)
@@ -287,7 +279,6 @@ def test_mix_nested_dict_list_tuple(func, x1, x2, y1, y2):
     Description: test cases for expand mix nested list/tuple/dict in parameter
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     d = {'t': (x1, x2), 'l': [y1, y2]}
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(d)
@@ -312,7 +303,6 @@ def test_vargs_1(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(x1, x2, y1, y2)
     assert_executed_by_graph_mode(wrapped_func)
@@ -335,7 +325,6 @@ def test_vargs_2(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     s = (x2, [y1, y2])
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(x1, s)
@@ -360,7 +349,6 @@ def test_vargs_3(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     s = [{'a': x2}, (y1, y2)]
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(x1, s)
@@ -385,7 +373,6 @@ def test_kwargs_1(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(k=x1, s=[x2, y1], d={'a': y2})
     assert_executed_by_graph_mode(wrapped_func)
@@ -408,7 +395,6 @@ def test_kwargs_2(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     wrapped_func = pi_jit_with_config(func, jit_config=config)
     ms_res = wrapped_func(k=x1, s=({'a':[{'b': x2}]}, [{'c': y1}]), d={'e': [y2]})
     assert_executed_by_graph_mode(wrapped_func)
@@ -431,7 +417,6 @@ def test_mix_args_vargs_kwargs(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     d = {'t': (x1, x2), 'l': [y1, y2]}
     s = [{'a': x2}, (y1, y2)]
     wrapped_func = pi_jit_with_config(func, jit_config=config)
@@ -458,7 +443,6 @@ def test_closure_1(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     inner = func(x1, x2, y1, y2)
     wrapped_func = pi_jit_with_config(inner, jit_config=config)
     ms_res = wrapped_func()
@@ -478,7 +462,6 @@ def test_closure_2(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     inner = func(x1, x2, y1, y2)
     wrapped_func = pi_jit_with_config(inner, jit_config=config)
     ms_res = wrapped_func()
@@ -498,7 +481,6 @@ def test_closure_3(func, x1, x2, y1, y2):
     Description: test cases for expand vargs in function
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     inner = func(x1, x2, y1, y2)
     wrapped_func = pi_jit_with_config(inner, jit_config=config)
     ms_res = wrapped_func()

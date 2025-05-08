@@ -48,14 +48,12 @@ dict_arg = {"x": tensor_x, "y": tensor_y, "u": tensor_u}
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
-def test_non_tensor_inputs(mode):
+def test_non_tensor_inputs():
     """
     Feature: Input type with back propagate.
     Description: Normal input type without tensor.
     Expectation: No exception.
     """
-    context.set_context(mode=mode)
     # grad first input
     grad_fist_input_tensor_net = GradNet(Net(), get_all=False)
     ret = grad_fist_input_tensor_net(tensor_z, tuple_arg, list_arg, tensor_w, tensor_p, dict_arg)
@@ -91,14 +89,12 @@ class GradCell(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
-def test_grad_parameter_input(mode):
+def test_grad_parameter_input():
     """
     Feature: Input type with back propagate.
     Description: Grad with Parameter as input type.
     Expectation: No exception.
     """
-    context.set_context(mode=mode)
     x = Parameter(Tensor(np.array([[1, 2], [3, 4]])), name='input_x')
     y = Parameter(Tensor(np.array([[7, 8], [9, 0]])), name='input_y')
     z = Tensor(np.array([[7, 8], [9, 0]]))
@@ -135,14 +131,12 @@ class GradCellWithParameterTuple(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
-def test_grad_parameter_as_input_and_fv2(mode):
+def test_grad_parameter_as_input_and_fv2():
     """
     Feature: Input type with back propagate.
     Description: Grad with Parameters as input type and fv. ParameterTuple as fv.
     Expectation: No exception.
     """
-    context.set_context(mode=mode)
     x1 = Parameter(Tensor(np.array([[1, 2], [3, 4]])), name='input_x1')
     x2 = Parameter(Tensor(np.array([[1, 2], [3, 4]])), name='input_x2')
     y = Parameter(Tensor(np.array([[7, 8], [9, 0]])), name='input_y')

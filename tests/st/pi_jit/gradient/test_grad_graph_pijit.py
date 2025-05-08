@@ -89,7 +89,6 @@ def test_grad_single_input_single_output_cell_graph():
     Description: Test F.grad with single input and single output net in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     net = SingleInputSingleOutputNet()
     expect_grad = Tensor(np.array([[3, 12], [27, 48]]).astype(np.float32))
@@ -104,7 +103,6 @@ def test_grad_single_input_multiple_outputs_cell_graph():
     Description: Test F.grad with single input and multiple outputs net in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     net = SingleInputMultipleOutputsNet()
     expect_grad = Tensor(np.array([[5, 14], [29, 50]]).astype(np.float32))
@@ -119,7 +117,6 @@ def test_grad_multiple_inputs_single_output_cell_graph():
     Description: Test F.grad with multiple inputs and single output net in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     y = Tensor(np.array([[-2, 3], [-1, 2]]).astype(np.float32))
     z = Tensor(np.array([[0, 3], [5, -1]]).astype(np.float32))
@@ -140,7 +137,6 @@ def test_grad_multiple_inputs_multiple_outputs_cell_graph():
     Description: Test F.grad with multiple inputs and multiple outputs net in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     y = Tensor(np.array([[-2, 3], [-1, 2]]).astype(np.float32))
     z = Tensor(np.array([[0, 3], [5, -1]]).astype(np.float32))
@@ -161,7 +157,6 @@ def test_grad_iteration_function_graph():
     Description: Test calling F.grad iterative with function in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     y = Tensor(np.array([[-2, 3], [-1, 2]]).astype(np.float32))
     z = Tensor(np.array([[0, 3], [5, -1]]).astype(np.float32))
@@ -182,7 +177,6 @@ def test_grad_wrap_with_msfunction_graph():
     Description: Test F.grad wrapped with @jit decorated function in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     y = Tensor(np.array([[-2, 3], [-1, 2]]).astype(np.float32))
     z = Tensor(np.array([[0, 3], [5, -1]]).astype(np.float32))
@@ -198,7 +192,6 @@ def test_grad_with_grad_position_twice_graph():
     Description: Test F.grad with function setting grad_position twice in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     y = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     z = Tensor(np.array([[1, 1], [1, 1]]).astype(np.float32))
@@ -216,7 +209,6 @@ def test_grad_with_weights_twice_graph():
     Description: Test F.grad with different weights twice in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     net = ParamNet()
     grad_fn = C.GradOperation(get_by_list=True)
@@ -249,7 +241,6 @@ def test_grad_with_weights_has_aux_graph():
             res = x * self.w * self.z
             return res, x, self.w
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     net = ParamNetAux()
     weights = ParameterTuple(net.trainable_params())
@@ -292,7 +283,6 @@ def test_jit_function_grad_with_weights_has_aux_graph():
         res, aux = grad(net, 0, weights, True)(x, y)
         return res, aux
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     res, aux = user_fn(x, y)
@@ -334,7 +324,6 @@ def test_construct_grad_with_weights_has_aux_graph():
             res, aux = grad(self.net, 0, self.weights, True)(x, y)
             return res, aux
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     inner_net = ParamMultipleInputNet()
@@ -372,7 +361,6 @@ def test_grad_if_with_weights_has_aux_graph():
                 res = x * x
             return res, x, self.w
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     net = Net()
     weights = ParameterTuple(net.trainable_params())
@@ -414,7 +402,6 @@ def test_grad_nest_with_weights_has_aux_graph():
             res2 = self.net(res1)
             return res2
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     inner_net = InnerNet()
     net = Net(inner_net)
@@ -484,7 +471,6 @@ def test_grad_if_ith_train_one_step():
             grads_d = self.grad(self.loss_net_d, weights)(x, y)
             return (forward, grads_g, grads_d)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(2, mstype.int32)
     y = Tensor(5, mstype.int32)
     if_net = SingleIfNet()
@@ -578,7 +564,6 @@ def test_grad_net_d_net_g():
             grads_g = self.grad(self.loss_net_g, self.weights_g)(x, y)
             return (grads_g, grads_d)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(2, mstype.int32)
     y = Tensor(5, mstype.int32)
     network = Backbone()
@@ -605,7 +590,6 @@ def test_value_and_grad_with_weights_has_aux_graph():
             res = x * self.w1 * self.w2
             return res, x, self.w1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     net = ParamNetMultipleOutputs()
     weights = ParameterTuple(net.trainable_params())
@@ -653,7 +637,6 @@ def test_construct_value_and_grad_with_weights_has_aux_graph():
                 self.net, 0, self.weights, True)(x, y)
             return value, gradient
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     inner_net = ParamNetMultipleInputsOutputs()
@@ -696,7 +679,6 @@ def test_value_and_grad_nest_with_weights_graph():
             res2 = self.net(res1)
             return res2
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     inner_net = InnerNet()
     net = Net(inner_net)
@@ -739,7 +721,6 @@ def test_value_and_grad_nest_with_weights_has_aux_graph():
             res2 = self.net(res1)
             return res2
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     inner_net = InnerNet()
     net = Net(inner_net)
@@ -785,7 +766,6 @@ def test_construct_grad_single_position_with_return_ids():
             res = grad(self.net, 0, return_ids=True)(x, y)
             return res
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     inner_net = ParamMultipleInputNet()
@@ -824,7 +804,6 @@ def test_construct_grad_multiplt_positions_with_return_ids():
             res = grad(self.net, (0, 1), return_ids=True)(x, y)
             return res
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     inner_net = ParamMultipleInputNet()
@@ -866,7 +845,6 @@ def test_construct_grad_with_weights_with_return_ids():
             res = grad(self.net, 0, self.weights, return_ids=True)(x, y)
             return res
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     inner_net = ParamMultipleInputNet()
@@ -909,7 +887,6 @@ def test_construct_get_grad_by_position():
             grad_out = get_grad(res, 0)
             return grad_out
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     inner_net = ParamMultipleInputNet()
@@ -948,7 +925,6 @@ def test_construct_get_grad_by_weight():
             grad_out = get_grad(res, self.net.w)
             return grad_out
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 3]).astype(np.float32))
     expect_grad_input = np.array([4, 7]).astype(np.float32)
@@ -965,7 +941,6 @@ def test_get_grad_wrap_with_msfunction_graph():
     Description: Test get_grad wrapped with @jit decorated function in graph mode.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
     y = Tensor(np.array([[-2, 3], [-1, 2]]).astype(np.float32))
     z = Tensor(np.array([[0, 3], [5, -1]]).astype(np.float32))
@@ -993,7 +968,6 @@ def test_grad_primal_graph_call_others():
         b = grad(g)(x, y)
         return a + b
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     y = Tensor(np.array([3, 4]).astype(np.float32))
     expected = Tensor(np.array([4, 5]).astype(np.float32))
@@ -1035,7 +1009,6 @@ def test_get_grad_outer_list_weight():
                 out.append(get_grad(out_grad, i))
             return out
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = InnerNet()
     grad_net = GradNet(net, (0, 1), (net.w, net.b), (0, net.w))
     x = Tensor([1, 2], mstype.float32)
@@ -1082,7 +1055,6 @@ def test_value_and_grad_nest_with_weights_graph_return_ids():
             value, gradient = value_and_grad(net, 0, self.weights, False, True)(x)
             return value, gradient
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     inner_net = InnerNet()
     net = Net(inner_net)
@@ -1142,7 +1114,6 @@ def test_value_and_grad_nest_with_weights_graph_get_grad():
             res3 = get_grad(gradient, self.net.z)
             return value, res1, res2, res3
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([1, 2]).astype(np.float32))
     inner_net = InnerNet()
     net = Net(inner_net)

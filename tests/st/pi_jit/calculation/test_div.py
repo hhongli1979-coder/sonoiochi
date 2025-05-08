@@ -28,9 +28,7 @@ def test_div_int(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=5, err_msg=str(ms_res))
 
@@ -45,9 +43,7 @@ def test_div_float(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=5, err_msg=str(ms_res))
 
@@ -62,9 +58,7 @@ def test_div_int_float(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=5, err_msg=str(ms_res))
 
@@ -79,9 +73,7 @@ def test_div_float_tensor(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -96,9 +88,7 @@ def test_div_tensor_float(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -114,9 +104,7 @@ def test_div_tensor(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -132,9 +120,7 @@ def test_div_tuple_tensor(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -150,9 +136,7 @@ def test_div_list_tensor(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -168,9 +152,7 @@ def test_div_tensor_tuple(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -186,8 +168,6 @@ def test_div_tensor_list(func, ms_func, test_data):
     Expectation: the result match
     """
     a, b = test_data
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a, b)
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))

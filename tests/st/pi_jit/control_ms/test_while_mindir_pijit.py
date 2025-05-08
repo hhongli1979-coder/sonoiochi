@@ -40,7 +40,6 @@ def test_jit_function_while():
     Description: Test while in @jit decorated function.
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     network = SingleWhileNet()
 
     x = Tensor(np.array([1]).astype(np.float32))
@@ -82,7 +81,6 @@ def test_single_while_inline_export():
     when all the branches can not be inferred.
     Expectation: No error raised.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     network = SingleWhileInlineNet()
 
     x = Tensor(np.array([1]).astype(np.float32))
@@ -102,7 +100,6 @@ def test_single_while_inline_load():
     when all the branches can not be inferred.
     Expectation: No error raised.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     network = SingleWhileInlineNet()
 
     x = Tensor(np.array([1]).astype(np.float32))

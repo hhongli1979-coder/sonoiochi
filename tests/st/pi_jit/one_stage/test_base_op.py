@@ -64,7 +64,6 @@ def test_make_tuple():
         def construct(self, x):
             return (x, x+1, x+2)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -88,7 +87,6 @@ def test_make_list():
         def construct(self, x):
             return [x, x+1, x+2]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -112,7 +110,6 @@ def test_return_add_result_tuple():
         def construct(self, x, y):
             return x + y
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = (1, 2, 3)
     b = (4, 5, 6)
@@ -133,7 +130,6 @@ def test_return_add_result_list():
         def construct(self, x, y):
             return x + y
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = [1, 2, 3]
     b = [4, 5, 6]
@@ -159,7 +155,6 @@ def test_empty_tuple_input():
         def construct(self, x):
             return self.a + self.b
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, ())
     jcr = get_code_extra(Net.construct)
@@ -183,7 +178,6 @@ def test_empty_list_input():
         def construct(self, x):
             return self.a + self.b
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, [])
     jcr = get_code_extra(Net.construct)
@@ -207,7 +201,6 @@ def test_empty_dict_input():
         def construct(self, x):
             return self.a + self.b
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, {})
     jcr = get_code_extra(Net.construct)
@@ -227,7 +220,6 @@ def test_tuple_slice():
             m = (x, x+1, x+2)
             return m[0:2:1]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -251,7 +243,6 @@ def test_list_slice():
             m = [x, x+1, x+2]
             return m[0:2:1]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -275,7 +266,6 @@ def test_list_slice_with_default_parameter():
             m = [x, x+1, x+2]
             return m[0:2]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -299,7 +289,6 @@ def test_list_slice_with_default_parameter_2():
             m = [x, x+1, x+2]
             return m[::]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -324,7 +313,6 @@ def test_list_slice_with_default_parameter_3():
             m = [x, x+1, x+2]
             return m[:]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -348,7 +336,6 @@ def test_variable_number_in_container():
         def construct(self, x):
             return x.shape
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor(CppTensor(shape=[-1, 12], dtype=mindspore.float32))
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -370,7 +357,6 @@ def test_variable_number_in_container_2():
             b = {"1": a}
             return b["1"]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor(CppTensor(shape=[-1, 12], dtype=mindspore.float32))
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -391,7 +377,6 @@ def test_make_dict():
             m = {"x": x, "y": x+1}
             return m["x"]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -413,7 +398,6 @@ def test_make_dict_2():
             m["x"] = x
             return m["x"]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -434,7 +418,6 @@ def test_make_dict_3():
             m = {"x": x+1}
             return m["x"]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1])
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, a)
@@ -454,7 +437,6 @@ def test_tuple_input():
         def construct(self, x, y):
             return x/y
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = (1.0, 2.0, 3.0)
     b = Tensor(np.ones([2, 3]).astype(np.float32))
@@ -476,7 +458,6 @@ def test_list_input():
         def construct(self, x, y):
             return x/y
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = [1.0, 2.0, 3.0]
     b = Tensor(np.ones([2, 3]).astype(np.float32))
@@ -499,7 +480,6 @@ def test_handle_constant():
             a, b = x
             return (a, b)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     m = (1, 2)
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, m)
@@ -520,7 +500,6 @@ def test_handle_constant_2():
             a, b = x
             return (a, b)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     m = [1, 2]
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, m)
@@ -540,7 +519,6 @@ def test_handle_mutable_kwargs_args():
         def construct(self, a, *args, b=1, **kwargs):
             return a + b + args[0] + kwargs["s"]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, 1, 10, 100, s=1000)
     jcr = get_code_extra(Net.construct)
@@ -559,7 +537,6 @@ def test_handle_mutable_kwargs_args_2():
         def construct(self, a, *args, b=1, **kwargs):
             return a + b + args[0]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     ret = pi_jit_with_config(Net.construct, jit_config=cfg)(net, 1, 10, 100, s=1000)
     jcr = get_code_extra(Net.construct)
@@ -580,7 +557,6 @@ def test_use_free_variable():
             mod = 2
             return any(i % mod == 0 for i in x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     input1 = (1, 2, 3, 4)
     assert net(input1)
@@ -605,7 +581,6 @@ def test_use_free_variable_2():
             mod = 2
             return any(i % mod == 0 for i in x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     input1 = (1, 2, 3, 4)
     assert net(input1)
@@ -629,7 +604,6 @@ def test_guard_for_getattr():
         def construct(self, x):
             return self.a + x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     ret1 = net(1)
     jcr = get_code_extra(Net.construct.__wrapped__)
@@ -658,7 +632,6 @@ def test_guard_for_getattr_2():
         def construct(self, x):
             return self.a + x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     ret1 = net(1)
     jcr = get_code_extra(Net.construct.__wrapped__)
@@ -685,7 +658,6 @@ def test_env_get():
         ret = os.environ.get("abc")
         return ret, x + 1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = foo(Tensor([1, 2, 3]))
     assert isinstance(ret, tuple)
     assert ret[0] == "1"
@@ -708,7 +680,6 @@ def test_cycle_container_structure():
         def construct(self, x):
             return x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = [1, 2]
     a += [a]
@@ -728,7 +699,6 @@ def test_cycle_container_structure_2():
         def construct(self, x):
             return x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = {"1": 1}
     a["2"] = a
@@ -748,7 +718,6 @@ def test_cycle_container_structure_3():
         def construct(self, x):
             return x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = [1, 2, 3]
     b = [4, 5, 6]
@@ -776,7 +745,6 @@ def test_guard_parameter():
         def construct(self, x):
             return self.w * x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     m = Tensor([[1, 1], [2, 2]], dtype.float32)
     net1 = Net()
     ret1 = net1(m)
@@ -806,7 +774,6 @@ def test_dict_items_call_in_control_flow():
                 ret = ret + v
             return ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     c = Tensor([2, 2, 2])
@@ -827,7 +794,6 @@ def test_tensor_method_by_ast():
         def construct(self, x):
             return x.view((2, 2))
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3, 4])
     net = Net()
     net(a)
@@ -847,7 +813,6 @@ def test_tensor_method_by_ast_2():
         def construct(self, x):
             return x.var()
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3, 4])
     net = Net()
     net(a)
@@ -867,7 +832,6 @@ def test_tensor_method_by_ast_3():
         def construct(self, x):
             return x.get("1")
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = {"1": Tensor([1, 2, 3, 4])}
     net = Net()
     net(a)
@@ -887,7 +851,6 @@ def test_tensor_method_by_ast_4():
         def construct(self, x):
             return x.contiguous()
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3, 4])
     net = Net()
     net(a)
@@ -907,7 +870,6 @@ def test_function_parse_by_ast():
         def construct(self, x):
             return ops.split(x, [3, ])
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor(np.ones((3, 128, 352, 224)))
     net = Net()
     net(a)
@@ -926,7 +888,6 @@ def test_function_parse_by_ast_2():
         def construct(self, x):
             return ops.full_like(x, 1, dtype=mindspore.float32)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([[1, 2], [3, 4]])
     net = Net()
     net(a)
@@ -946,7 +907,6 @@ def test_function_parse_by_ast_3():
         def construct(self, x, axis):
             return x.permute(*axis)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]], mindspore.float32)
     axis = (0, 2, 1)
     net = Net()
@@ -971,7 +931,6 @@ def test_constant_flod_for_variable():
                 out = x * y
             return out
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([3, 4, 5])
     b = Tensor([1, 2, 3])
     net = Net()
@@ -996,7 +955,6 @@ def test_attr_as_inputs():
             self.a = self.a + 1
             return self.a + x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     m = Tensor([1, 2, 3])
     net = Net()
     ret = net(m)
@@ -1023,7 +981,6 @@ def test_attr_as_inputs_2():
             self.a = self.a + 1
             return b + self.a + x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     m = Tensor([1, 2, 3])
     net = Net()
     ret = net(m)

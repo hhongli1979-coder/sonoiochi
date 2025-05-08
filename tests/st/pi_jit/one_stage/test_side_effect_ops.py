@@ -88,7 +88,6 @@ def test_print_tensor():
             self.print("result: ", x+1)
             return x+1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     cap = Capture()
     with capture(cap):
@@ -123,7 +122,6 @@ def test_print_tensor_multiple_times():
             self.print("result2: ", x)
             return x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     cap = Capture()
     with capture(cap):
@@ -160,7 +158,6 @@ def test_print_constant_scalar():
             self.print("result2: ", x)
             return x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     cap = Capture()
     with capture(cap):
@@ -211,7 +208,6 @@ def test_print_in_sub_graph():
             self.print("out result: ", ret)
             return ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     cap = Capture()
     with capture(cap):
@@ -261,7 +257,6 @@ def test_print_in_sub_graph_with_no_return():
             self.inner_net(x, y)
             return x + y
 
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     cap = Capture()
     with capture(cap):
@@ -305,7 +300,6 @@ def test_base_grad_operation_with_side_effect():
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     cap = Capture()
     with capture(cap):
         net = Net()

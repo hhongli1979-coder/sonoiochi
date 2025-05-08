@@ -134,7 +134,6 @@ def test_simple_if():
     Description: Test simple if else control flow
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     output = simple_if(c1, c2)
     expect = Tensor([6], mstype.int32)
     assert output == expect
@@ -147,7 +146,6 @@ def test_if_by_if():
     Description: Test simple if else control flow
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     output = if_by_if(c1, c2)
     expect = Tensor([8], mstype.int32)
     assert output == expect
@@ -160,7 +158,6 @@ def test_if_in_if():
     Description: Test simple if if control flow
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     output = if_in_if(c1, c2, c3)
     expect = Tensor([7], mstype.int32)
     assert output == expect
@@ -173,7 +170,6 @@ def test_simple_while():
     Description: Test simple while control flow
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     output = simple_while(c1, c2)
     expect = Tensor([21], mstype.int32)
     assert output == expect
@@ -186,7 +182,6 @@ def test_while_by_while():
     Description: Test while by while control flow
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     output = while_by_while(c1, c2, c3)
     expect = Tensor([28], mstype.int32)
     assert output == expect
@@ -199,7 +194,6 @@ def test_while_in_while_pi():
     Description: Test while in while control flow
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     output = while_in_while(c1, c2, c3)
     expect = Tensor([1274], mstype.int32)
     assert output == expect
@@ -212,7 +206,6 @@ def test_while_by_while_in_while():
     Description: Test while by while in while control flow
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     output = while_by_while_in_while(c1, c2, c3)
     expect = Tensor([350], mstype.int32)
     assert output == expect
@@ -225,7 +218,6 @@ def test_while_in_while_in_while():
     Description: Test while in while in while control flow
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     output = while_in_while_in_while(c1, c2, c3)
     expect = Tensor([2534], mstype.int32)
     assert output == expect

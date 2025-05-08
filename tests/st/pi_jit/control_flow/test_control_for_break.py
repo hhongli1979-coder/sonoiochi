@@ -31,11 +31,9 @@ def test_control_flow_for_range_1_10_3_break():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForBreakRange1()
     jit(function=CtrlForBreakRange1.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForBreakRange1()
     jit(function=CtrlForBreakRange1.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -64,11 +62,9 @@ def test_control_flow_for_range_4_n8_n4_break():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForBreakRange2()
     jit(function=CtrlForBreakRange2.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForBreakRange2()
     jit(function=CtrlForBreakRange2.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -97,11 +93,9 @@ def test_control_flow_for_range_n5_5_2_break():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForBreakRange3()
     jit(function=CtrlForBreakRange3.construct, capture_mode="ast")(ps_net, x) 
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForBreakRange3()
     jit(function=CtrlForBreakRange3.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -130,11 +124,9 @@ def test_control_flow_for_range_n2_n8_n2_break():
     Expectation: No exception.
     """
     x = Tensor([2, 3, 4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForBreakRange4()
     jit(function=CtrlForBreakRange4.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForBreakRange4()
     jit(function=CtrlForBreakRange4.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -171,11 +163,9 @@ def test_control_flow_for_enumerate_if_break():
     t2 = 2
     t3 = 3
     x = Tensor([4], ms.int32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForEnumerateIfBreak(t1, t2, t3)
     jit(function=CtrlForBreakRange4.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForEnumerateIfBreak(t1, t2, t3)
     jit(function=CtrlForEnumerateIfBreak.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)
@@ -213,11 +203,9 @@ def test_control_flow_for_break_in_elif_else():
     Expectation: No exception.
     """
     x = Tensor([0.5], ms.float32)
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlForBreakElifElse()
     jit(function=CtrlForBreakElifElse.construct, capture_mode="ast")(ps_net, x)
     ps_out = ps_net(x)
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlForBreakElifElse()
     jit(function=CtrlForBreakElifElse.construct, capture_mode="bytecode")(pi_net, x)
     pi_out = pi_net(x)

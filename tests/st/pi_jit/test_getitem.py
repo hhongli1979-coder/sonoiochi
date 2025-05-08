@@ -70,7 +70,6 @@ def test_CellList_getitem(cell):
         def construct(self, x: Tensor):
             return self.layers[0](x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     x = Tensor([1, 2, 3])
     o1 = net(x)
@@ -100,7 +99,6 @@ def test_list_of_cell_getitem(cell):
         def construct(self, x: Tensor):
             return self.layers[0](x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     x = Tensor([1, 2, 3])
     o1 = net(x)
@@ -130,7 +128,6 @@ def test_list_of_custom_class_getitem():
     def fn(data_list: list, x: Tensor):
         return x + data_list[0].x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([1, 2, 3])
     lst = [MyData()]
     o1 = fn(lst, x)

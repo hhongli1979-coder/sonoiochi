@@ -52,7 +52,6 @@ def test_base_grad_operation():
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -91,7 +90,6 @@ def test_base_grad_operation_2():
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -138,7 +136,6 @@ def test_base_grad_operation_3():
             grad_ret = self.grad_op(self.net, self.params)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -184,7 +181,6 @@ def test_base_grad_operation_4():
             grad_ret = self.grad_op(self.net, self.params)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -234,7 +230,6 @@ def test_base_grad_operation_5():
             grad_ret = self.grad_op(self.net)(x, y, self.sense)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -279,7 +274,6 @@ def test_base_grad_operation_6():
             grad_ret = self.grad_op(self.net, self.params)(x, y, self.sense)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -328,7 +322,6 @@ def test_base_grad_operation_7():
             grad_ret = self.grad_op(self.net, self.params)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -373,7 +366,6 @@ def test_base_grad_operation_8():
             grad_ret = self.grad_op(self.net, self.net.trainable_params())(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -413,7 +405,6 @@ def test_base_grad_operation_with_keywords_args():
             grad_ret = self.grad_op(self.net)(x=x, y=y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -453,7 +444,6 @@ def test_base_grad_operation_with_keywords_args_2():
             grad_ret = self.grad_op(self.net)(y=y, x=x)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -492,7 +482,6 @@ def test_base_grad_operation_with_vargs():
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([[1, 1], [2, 2]])
@@ -534,7 +523,6 @@ def test_functional_grad():
             grad_ret = ops.grad(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -576,7 +564,6 @@ def test_functional_grad_2():
             grad_ret = ops.grad(self.net, grad_position=(0, 1))(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -622,7 +609,6 @@ def test_functional_grad_3():
             grad_ret = ops.grad(self.net, grad_position=(0, 1), weights=self.params)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -670,7 +656,6 @@ def test_functional_grad_4():
             grad_ret = ops.grad(self.net, 0, None, has_aux=True)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -719,7 +704,6 @@ def test_functional_grad_5():
             grad_ret = ops.grad(self.net, 0, None, False, True)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -771,7 +755,6 @@ def test_second_grad_operation():
             grad_ret = self.grad_op(self.net)(x)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     sec_grad_net = SecGradNet(grad_net)
@@ -810,7 +793,6 @@ def test_grad_with_invalid_output():
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -849,7 +831,6 @@ def test_grad_with_invalid_output_2():
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -888,7 +869,6 @@ def test_grad_with_invalid_output_3():
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -936,7 +916,6 @@ def test_with_no_grad():
             grad_ret = self.grad_op(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -973,7 +952,6 @@ def test_value_and_grad_operation():
             grad_ret = ops.value_and_grad(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -1012,7 +990,6 @@ def test_value_and_grad_operation_with_kwargs():
             grad_ret = ops.value_and_grad(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1, 1, 1])
@@ -1049,7 +1026,6 @@ def test_value_and_grad_operation_with_invalid_output():
             grad_ret = ops.value_and_grad(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1,])
@@ -1090,7 +1066,6 @@ def test_value_and_grad_operation_with_side_effect():
             grad_ret = ops.value_and_grad(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1,])
@@ -1131,7 +1106,6 @@ def test_value_and_grad_operation_with_side_effect_2():
             grad_ret = ops.value_and_grad(self.net)(x, y)
             return grad_ret
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNet(net)
     a = Tensor([1,])
@@ -1155,7 +1129,6 @@ def test_create_grad_operation_and_has_graph_break():
     Description: Test One stage GradOperation with graph break
     Expectation: No exception.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Model(nn.Cell):
         def __init__(self):

@@ -18,14 +18,12 @@ class TestCellListInsertNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
-def test_celllist_insert_method_boundary_cond(mode):
+def test_celllist_insert_method_boundary_cond():
     """
     Feature: CellList.insert()
     Description: Verify the result of CellDict.insert(index, cell) in boundary conditions.
     Expectation: success
     """
-    ms.set_context(mode=mode)
     net = TestCellListInsertNet()
     expect_output = 2
     output = net()

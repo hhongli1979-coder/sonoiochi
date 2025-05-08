@@ -47,7 +47,6 @@ def test_basic_graph_call():
         def construct(self, x, y):
             return self.l1(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1, 1, 1])
     b = Tensor([2, 2, 2])
@@ -75,7 +74,6 @@ def test_basic_graph_call_2():
         def construct(self, x, y):
             return self.l1(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = (1, 2, 3)
     b = (4, 5, 6)
@@ -103,7 +101,6 @@ def test_graph_call_with_vargs():
         def construct(self, x, y):
             return self.l1(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1, 2, 3])
     b = Tensor([2, 3, 4])
@@ -134,7 +131,6 @@ def test_graph_call_with_vargs_2():
         def construct(self, x, y):
             return self.l1(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1, 2, 3])
     b = Tensor([2, 3, 4])
@@ -165,7 +161,6 @@ def test_graph_call_with_kwargs():
         def construct(self, x, y):
             return self.l1(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1, 2, 3])
     b = Tensor([2, 3, 4])
@@ -196,7 +191,6 @@ def test_graph_call_with_kwargs_2():
         def construct(self, x, y):
             return self.l1(x, key = y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     a = Tensor([1, 2, 3])
     b = Tensor([2, 3, 4])

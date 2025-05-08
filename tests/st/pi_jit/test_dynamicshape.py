@@ -40,7 +40,6 @@ def test_dynamic_shape_case():
     def dynamic_shape_test(a, b):
         return a + b
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1])
     b = Tensor([2])
     expect = Tensor([3])
@@ -102,7 +101,6 @@ def test_signature_case():
     def signature_tuple_test(a, b):
         return g_relu(a[0])
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     t1 = Tensor([[1.1, 1.1],[2.2,2.2]], dtype=ms.float32)
     t2 = Tensor([[1.1],[2.2]], dtype=ms.float32)
     res1 = signature_test(t1)

@@ -42,7 +42,6 @@ def test_initial_tensor_body_ref():
     test_net = Net()
     reserved_env = os.getenv('MS_DEV_PRECOMPILE_ONLY')
     os.environ['MS_DEV_PRECOMPILE_ONLY'] = '1'
-    ms.context.set_context(mode=ms.context.GRAPH_MODE)
     input_a = Tensor([2])
     input_b = Tensor([6])
     test_net(input_a, input_b)
@@ -60,5 +59,4 @@ def test_initial_tensor_body_ref():
         os.unsetenv('MS_DEV_PRECOMPILE_ONLY')
     else:
         os.environ['MS_DEV_PRECOMPILE_ONLY'] = reserved_env
-    ms.context.set_context(mode=ms.context.PYNATIVE_MODE)
     assert res == except_res

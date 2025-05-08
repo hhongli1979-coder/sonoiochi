@@ -41,7 +41,6 @@ def test_add_fp16_and_fp32():
     def fn(x, y):
         return ops.add(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3], dtype=ms.float16)
     b = Tensor([1, 2, 3], dtype=ms.float32)
     ret = fn(a, b)
@@ -61,7 +60,6 @@ def test_add_fp32_and_int32():
     def fn(x, y):
         return ops.add(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3], dtype=ms.float32)
     b = Tensor([1, 2, 3], dtype=ms.int32)
     ret = fn(a, b)
@@ -81,7 +79,6 @@ def test_add_fp32_and_int_scalar():
     def fn(x, y):
         return ops.add(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3], dtype=ms.float32)
     b = 2
     ret = fn(a, b)
@@ -101,7 +98,6 @@ def test_add_fp16_and_int_scalar():
     def fn(x, y):
         return ops.add(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3], dtype=ms.float16)
     b = 2
     ret = fn(a, b)
@@ -121,7 +117,6 @@ def test_mul_fp16_and_fp32():
     def fn(x, y):
         return ops.mul(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1., 2., 3.], dtype=ms.float16)
     b = Tensor([1., 2., 3.], dtype=ms.float32)
     ret = fn(a, b)
@@ -141,7 +136,6 @@ def test_mul_fp32_and_int32():
     def fn(x, y):
         return ops.mul(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1., 2., 3.], dtype=ms.float32)
     b = Tensor([1, 2, 3], dtype=ms.int32)
     ret = fn(a, b)
@@ -161,7 +155,6 @@ def test_mul_fp32_and_int_scalar():
     def fn(x, y):
         return ops.mul(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3], dtype=ms.float32)
     b = 2
     ret = fn(a, b)
@@ -181,7 +174,6 @@ def test_mul_fp16_and_int_scalar():
     def fn(x, y):
         return ops.mul(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1., 2., 3.], dtype=ms.float16)
     b = 2
     ret = fn(a, b)
@@ -201,7 +193,6 @@ def test_pow_fp16_and_fp32():
     def fn(x, y):
         return ops.pow(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1., 2., 3.], dtype=ms.float16)
     b = Tensor([1., 2., 3.], dtype=ms.float32)
     ret = fn(a, b)
@@ -221,7 +212,6 @@ def test_pow_fp32_and_int_scalar():
     def fn(x, y):
         return ops.pow(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1., 2., 3.], dtype=ms.float32)
     b = 2
     ret = fn(a, b)
@@ -241,7 +231,6 @@ def test_div_fp16_and_fp32():
     def fn(x, y):
         return ops.div(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1., 2., 3.], dtype=ms.float16)
     b = Tensor([4., 5., 6.], dtype=ms.float32)
     ret = fn(a, b)
@@ -261,7 +250,6 @@ def test_div_fp32_and_int_scalar():
     def fn(x, y):
         return ops.div(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1., 2., 3.], dtype=ms.float32)
     b = 2
     ret = fn(a, b)
@@ -284,7 +272,6 @@ def test_zeros_dtype_arg_handler_dtype_to_type_id():
     def fn(shape, dtype):
         return ops.zeros(shape, dtype)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = fn((2, 3), ms.float16)
 
     assert ret.dtype == ms.float16
@@ -302,7 +289,6 @@ def test_div_rounding_mode_arg_handler_str_to_enum():
     def fn(x, y, mode):
         return ops.div(x, y, rounding_mode=mode)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([4., -5., 3.], dtype=ms.float32)
     b = Tensor([1.5, 2., 6.], dtype=ms.float32)
 
@@ -329,7 +315,6 @@ def test_less_type_cast_from_number_bool_to_tensor():
     def fn(x, y):
         return ops.less(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     ret = fn(True, 5)
     assert ret == True
 
@@ -348,7 +333,6 @@ def test_reshape_type_cast_from_list_tensor_to_tuple():
     def fn(x, shape):
         return ops.reshape(x, shape)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3, 4, 5, 6])
     shape = [2, 3]
     ret = fn(a, shape)
@@ -374,7 +358,6 @@ def test_concat_axis_using_default_value():
     def fn(tensors):
         return ops.cat(tensors)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x1 = Tensor(np.array([[0, 1], [2, 1]]))
     x2 = Tensor(np.array([[0, 1], [2, 1]]))
     ret = fn((x1, x2))
@@ -393,7 +376,6 @@ def test_concat_axis_using_custom_value():
     def fn(tensors, axis):
         return ops.cat(tensors, axis=axis)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x1 = Tensor(np.array([[0, 1], [2, 1]]))
     x2 = Tensor(np.array([[0, 1], [2, 1]]))
     ret = fn((x1, x2), axis=1)
@@ -412,7 +394,6 @@ def test_pad_mode_default_value():
     def fn(x, padding, mode=None):
         return ops.pad(x, padding, mode=mode) if mode is not None else ops.pad(x, padding)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.arange(6).reshape((2, 3)))
     pad = [1, 1]
     ret = fn(x, pad)
@@ -438,7 +419,6 @@ def test_MutMul_with_no_init_args():
         op = ops.MatMul()
         return op(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([[1, 2, 3], [1, 2, 3]], dtype=ms.float32)
     b = Tensor([[1], [2], [3]], dtype=ms.float32)
     ret = pi_jit_with_config(fn, jit_config=cfg)(a, b)
@@ -457,7 +437,6 @@ def test_MutMul_with_two_init_args():
         op = ops.MatMul(transpose_a=transpose_a, transpose_b=transpose_b)
         return op(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([[1, 1], [2, 2], [3, 3]], dtype=ms.float32)
     b = Tensor([[1, 2, 3]], dtype=ms.float32)
     ret = pi_jit_with_config(fn, jit_config=cfg)(a, b, transpose_a=True, transpose_b=True)
@@ -477,7 +456,6 @@ def test_MutMul_with_one_init_arg_transpose_a():
         op = ops.MatMul(transpose_a=transpose_a)
         return op(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([[1, 1], [2, 2], [3, 3]], dtype=ms.float32)
     b = Tensor([[1], [2], [3]], dtype=ms.float32)
     ret = pi_jit_with_config(fn, jit_config=cfg)(a, b, transpose_a=True)
@@ -497,7 +475,6 @@ def test_MutMul_with_one_init_arg_transpose_b():
         op = ops.MatMul(transpose_b=transpose_b)
         return op(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([[1, 2, 3], [1, 2, 3]], dtype=ms.float32)
     b = Tensor([[1, 2, 3]], dtype=ms.float32)
     ret = pi_jit_with_config(fn, jit_config=cfg)(a, b, transpose_b=True)
@@ -517,7 +494,6 @@ def test_BiasAdd_with_no_init_args():
         op = ops.BiasAdd()
         return op(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([[1, 2, 3], [2, 3, 4]], dtype=ms.float32)
     b = Tensor([1, 1, 1], dtype=ms.float32)
     ret = pi_jit_with_config(fn, jit_config=cfg)(a, b)
@@ -537,7 +513,6 @@ def test_BiasAdd_with_one_init_args():
         op = ops.BiasAdd(data_format='NCHW')
         return op(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([[1, 2, 3], [2, 3, 4]], dtype=ms.float32)
     b = Tensor([1, 1, 1], dtype=ms.float32)
     ret = pi_jit_with_config(fn, jit_config=cfg)(a, b)

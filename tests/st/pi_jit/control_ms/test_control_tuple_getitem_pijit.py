@@ -34,7 +34,6 @@ def test_tuple_getitem_err():
     Description: This test case failed before, add it to CI. Related issue: I5G160.
     Expectation: No exception raised.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = np.array([2], np.float32)
     y = np.array([1], np.float32)
     net = Net()

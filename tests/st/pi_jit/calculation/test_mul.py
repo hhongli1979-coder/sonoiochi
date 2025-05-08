@@ -26,9 +26,7 @@ def test_standard_mul_list(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -43,9 +41,7 @@ def test_standard_mul_list1(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -60,9 +56,7 @@ def test_standard_mul_list2(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -77,9 +71,7 @@ def test_standard_mul_list3(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -94,9 +86,7 @@ def test_standard_mul_Tensor1(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -111,9 +101,7 @@ def test_standard_mul_Tensor2(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -128,9 +116,7 @@ def test_standard_mul_tuple1(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -145,9 +131,7 @@ def test_standard_mul_tuple2(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -162,9 +146,7 @@ def test_standard_mul_tuple_list(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -179,9 +161,7 @@ def test_standard_mul_list_tuple(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: the result match
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = ms_func(a[0], b[0])
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -196,9 +176,7 @@ def test_special_mul_operations(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: an exception is raised
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = a[0] * b[0]
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -213,8 +191,6 @@ def test_special_mul_operations2(func, ms_func, a, b):
     Description: test cases for mul in PYNATIVE mode
     Expectation: an exception is raised
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(a[0], b[0])
-    context.set_context(mode=context.GRAPH_MODE)
     ms_res = a[0] * b[0]
     match_array(res, ms_res, error=0, err_msg=str(ms_res))

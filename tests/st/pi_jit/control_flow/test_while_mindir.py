@@ -37,7 +37,6 @@ def test_jit_function_while():
     Description: Test while in @jit decorated function.
     Expectation: No exception.
     """
-    context.set_context(mode=context.GRAPH_MODE)
     network = SingleWhileNet()
 
     x = Tensor(np.array([1]).astype(np.float32))
@@ -51,7 +50,6 @@ def test_jit_function_while():
 
     graph = load(mindir_name)
     loaded_net = nn.GraphCell(graph)
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     @jit(capture_mode="bytecode") # One-stage will fix it later
     def run_graph(x, y):

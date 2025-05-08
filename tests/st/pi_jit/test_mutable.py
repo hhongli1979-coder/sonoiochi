@@ -40,7 +40,6 @@ def test_mutable_case1(fun):
     Description: Test mutable function to set the attribute for dynamic length of object.
     Expectation: The result of the case1 should check whether both value and shape are unknown.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     unknown_value, unknown_shape = fun()
     assert unknown_value
     assert unknown_shape
@@ -54,7 +53,6 @@ def test_mutable_case2(fun):
     Description: Test mutable function to set the attribute for dynamic length of object.
     Expectation: The result of the case2 should check whether value is unknown and shape is defined.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     unknown_value, unknown_shape = fun()
     assert unknown_value
     assert not unknown_shape

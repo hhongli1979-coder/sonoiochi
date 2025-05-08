@@ -39,7 +39,6 @@ def test_fallback_tuple_with_mindspore_function():
     def foo():
         return isinstance_fn(np.array(1), (np.ndarray, nn.Cell, Primitive))
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     assert foo()
 
 
@@ -58,6 +57,5 @@ def test_prune_if_in_while():
                 tuple_of_tensor += (tensor,)
             return tuple_of_tensor
         return list_of_tensor
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = convert_list([Tensor(0), Tensor(0)])
     assert len(res) == 2

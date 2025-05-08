@@ -39,7 +39,6 @@ def test_jit_grad_with_grad_tensor_in_tuple():
         x = x * 3
         return inner_func((x,), y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -66,7 +65,6 @@ def test_jit_grad_with_grad_tensor_in_tuple_2():
         x = x * 3
         return inner_func(((x,), y))
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -93,7 +91,6 @@ def test_jit_grad_with_grad_tensor_in_list():
         x = x * 3
         return inner_func([x,], y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -120,7 +117,6 @@ def test_jit_grad_with_grad_tensor_in_list_2():
         x = x * 3
         return inner_func([[x,], y])
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -147,7 +143,6 @@ def test_jit_grad_with_grad_tensor_in_dict():
         x = x * 3
         return inner_func({"x": x, "y": y})
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -174,7 +169,6 @@ def test_jit_grad_with_grad_tensor_in_dict_2():
         x = x * 3
         return inner_func({"x": (x,), "y": y})
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -201,7 +195,6 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_vargs():
         x = x * 3
         return inner_func((x,), y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -228,7 +221,6 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_vargs_2():
         x = x * 3
         return inner_func(((x,),), y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -255,7 +247,6 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_kwargs():
         x = x * 3
         return inner_func(m=(x,), n=y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -282,7 +273,6 @@ def test_jit_grad_with_grad_tensor_in_sequence_with_kwargs_2():
         x = x * 3
         return inner_func(m=([x,],), n=y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -307,7 +297,6 @@ def test_jit_grad_with_invalid_input():
         x = x * 3
         return inner_func({"x": (x, "a"), "y": y})
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)
@@ -332,7 +321,6 @@ def test_jit_grad_with_invalid_input_2():
         x = x * 3
         return inner_func((x, None), y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     a = Tensor([1, 2, 3])
     b = Tensor([1, 1, 1])
     ret = GradOperation()(func)(a, b)

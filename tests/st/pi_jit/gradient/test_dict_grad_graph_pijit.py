@@ -52,7 +52,6 @@ def test_backward_return_dict():
             out = grad_func(x)
             return {'a': out}
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNetWrtX(net)
     x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
@@ -93,7 +92,6 @@ def test_forward_contain_make_dict_and_dict_getitem():
             out = grad_func(x)
             return out
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNetWrtX(net)
     x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
@@ -131,7 +129,6 @@ def test_forward_return_dict():
             out = grad_func(x)
             return out
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNetWrtX(net)
     x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
@@ -169,7 +166,6 @@ def test_forward_return_dict_backward_return_dict():
             out = grad_func(x)
             return {'a': out}
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNetWrtX(net)
     x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
@@ -210,7 +206,6 @@ def test_forward_contain_make_dict_and_dict_getitem_backward_return_dict():
             out = grad_func(x)
             return {'a': out}
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNetWrtX(net)
     x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
@@ -252,7 +247,6 @@ def test_forward_contain_make_dict_and_dict_setitem_backward_return_dict1():
             out = grad_func(x)
             return {'a': out}
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNetWrtX(net)
     x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)
@@ -294,7 +288,6 @@ def test_forward_contain_make_dict_and_dict_setitem_backward_return_dict2():
             out = grad_func(x)
             return {'a': out}
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     grad_net = GradNetWrtX(net)
     x = Tensor([[0.8, 0.6, 0.2], [1.8, 1.3, 1.1]], dtype=mstype.float32)

@@ -26,7 +26,6 @@ def test_cell_dict_getitem():
             op = self.cell_dict[key]
             return op(x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     cell_dict = {'conv': nn.Conv2d(6, 16, 5, pad_mode='valid'), 'relu': nn.ReLU(),
                  'max_pool2d': nn.MaxPool2d(kernel_size=4, stride=4)}
     net = CellDictNet()
@@ -59,7 +58,6 @@ def test_cell_dict_contain():
             ret2 = key2 in self.cell_dict
             return ret1, ret2
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = CellDictNet()
     out1, out2 = net("conv", "relu1")
     expect_out1 = True
@@ -88,7 +86,6 @@ def test_cell_dict_get_keys():
         def construct(self):
             return self.cell_dict.keys()
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = CellDictNet()
     expect_keys = ['conv', 'relu', 'max_pool2d']
     cell_dict_keys = net()
@@ -120,7 +117,6 @@ def test_cell_dict_get_values():
                 outputs = outputs + (res,)
             return outputs
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.ones([1, 6, 16, 5]), ms.float32)
     cell_dict = {'conv': nn.Conv2d(6, 16, 5, pad_mode='valid'), 'relu': nn.ReLU(),
                  'max_pool2d': nn.MaxPool2d(kernel_size=4, stride=4)}
@@ -159,7 +155,6 @@ def test_cell_dict_get_items():
                 res_outputs = res_outputs + (res,)
             return key_outputs, res_outputs
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.ones([1, 6, 16, 5]), ms.float32)
     cell_dict = {'conv': nn.Conv2d(6, 16, 5, pad_mode='valid'), 'relu': nn.ReLU(),
                  'max_pool2d': nn.MaxPool2d(kernel_size=4, stride=4)}
@@ -198,7 +193,6 @@ def test_cell_dict_duplicated_parameter():
             b = self.cell_dict2[key2](x2)
             return a + b
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = CellDictNet()
     x1 = Tensor(np.array([[180, 234, 154], [244, 48, 247]]), ms.float32)
     x2 = Tensor(np.array([[110, 134, 150], [224, 148, 347]]), ms.float32)

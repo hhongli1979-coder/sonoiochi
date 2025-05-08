@@ -38,11 +38,9 @@ def test_control_flow_while_2elif_return_in_if():
         2. the network forward and backward result is the same as torch
     '''
     x = [1, 2, 3]
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlWhile2ElifReturnInIf()
     jit(function=CtrlWhile2ElifReturnInIf.construct, capture_mode="ast")(ps_net, Tensor(x, dtype.float32))
     ps_out = ps_net(Tensor(x, dtype.float32))
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlWhile2ElifReturnInIf()
     jit(function=CtrlWhile2ElifReturnInIf.construct, capture_mode="bytecode")(pi_net, Tensor(x, dtype.float32))
     pi_out = pi_net(Tensor(x, dtype.float32))

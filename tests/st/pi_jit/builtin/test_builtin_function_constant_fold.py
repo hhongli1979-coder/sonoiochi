@@ -30,7 +30,6 @@ def test_abs():
     def fn(x: Tensor):
         return abs(x) + 1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([1, -1, 2, -2])
     o1 = fn(x)
 
@@ -52,7 +51,6 @@ def test_len():
     def fn(x: Tensor):
         return len(x) + 1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([1, 2, 3, 4])
     o = fn(x)
 
@@ -69,7 +67,6 @@ def test_pow():
     def fn(x: Tensor):
         return pow(x, 2) + 1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([1, -1, 2, -2])
     o1 = fn(x)
 

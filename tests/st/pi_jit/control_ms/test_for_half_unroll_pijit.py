@@ -40,7 +40,6 @@ def test_for_half_unroll_basic():
 
             return output
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = ForLoopBasic()
     x = Tensor(np.array(10).astype(np.int32))
     compile_config.FOR_HALF_UNROLL = 1
@@ -70,7 +69,6 @@ def test_for_half_unroll_if():
 
             return output
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = ForLoopIf()
     x = Tensor(np.array(10).astype(np.int32))
     compile_config.FOR_HALF_UNROLL = 1

@@ -48,7 +48,6 @@ def test_grad_mul_add():
     Description: Get gradient for the network with tensor input and backward returns tuple.
     Expectation: Get the correct output.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     mul_add = MulAdd()
     x = Tensor(1, dtype=ms.int32)
     y = Tensor(2, dtype=ms.int32)
@@ -73,7 +72,6 @@ def test_grad_inline_mul_add():
     Description: Get gradient for the network with tensor input and backward returns tuple.
     Expectation: Get the correct output.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     inline_mul_add = InlineMulADD()
     x = Tensor(1, dtype=ms.int32)
     y = Tensor(2, dtype=ms.int32)
@@ -93,7 +91,6 @@ def test_with_no_bprop():
     Description: Get gradient for the network with tensor input and backward returns tuple.
     Expectation: Get the correct output.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     with_no_bprop = WithNoBprop()
     x = Tensor(1, dtype=ms.int32)
     y = Tensor(2, dtype=ms.int32)
@@ -232,7 +229,6 @@ def test_grad_in_bprop_3():
         def bprop(self, x, y, out, dout):
             return x + y + y + out[0], x + x + y + y + dout[0]
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     grad_in_bprop = GradInBprop_3()
     grads = grad_all(grad_in_bprop)(Tensor(np.ones([2, 2]).astype(np.float32)),
                                     Tensor(np.ones([2, 2]).astype(np.float32)))
@@ -260,7 +256,6 @@ def test_grad_one_input_bprop():
     Description: Get gradient for the network with tensor input and backward returns tuple.
     Expectation: Get the correct output.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = OneInputBprop()
     input1 = Tensor(np.ones([2, 2]).astype(np.float32))
     grad = grad_all(net)(input1)
@@ -294,7 +289,6 @@ def test_grad_inline_bprop_two_input():
     Description: Get gradient for the network with tensor input and backward returns tuple.
     Expectation: Get the correct output.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = InlineBpropTwoInput()
     input1 = Tensor(np.ones([2, 2]).astype(np.float32))
     input2 = Tensor(np.ones([2, 2]).astype(np.float32))
@@ -364,7 +358,6 @@ def test_grad_inline_bprop_multi_input():
     Description: Get gradient for the network with tensor input and backward returns tuple.
     Expectation: Get the correct output.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = InlineMutilTwoInputParameterCell()
     input1 = Tensor(np.ones([2, 2]).astype(np.float32))
     input2 = Tensor(np.ones([2, 2]).astype(np.float32))
@@ -393,7 +386,6 @@ def test_refkey_bprop():
     Description: Get gradient for the network with tensor input and backward returns tuple.
     Expectation: Get the correct output.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     grad_by_list = C.GradOperation(get_all=True, get_by_list=True)
 
     class GradWrap(nn.Cell):
@@ -450,7 +442,6 @@ def test_forward_with_parameter():
             grad_f = grad_all(self.net)
             return grad_f(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32)
     y = Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mstype.float32)
     out = GradNet(Net())(x, y)
@@ -507,7 +498,6 @@ def test_forward_with_parameter_in_sub_cell():
             grad_f = grad_all(self.net)
             return grad_f(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32)
     y = Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mstype.float32)
     out = GradNet(Net())(x, y)
@@ -566,7 +556,6 @@ def test_forward_with_parameter_in_sub_cell_get_by_list():
             grad_f = self.grad_op(self.net, self.params)
             return grad_f(x, y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor([[0.5, 0.6, 0.4], [1.2, 1.3, 1.1]], dtype=mstype.float32)
     y = Tensor([[0.01, 0.3, 1.1], [0.1, 0.2, 1.3], [2.1, 1.2, 3.3]], dtype=mstype.float32)
     out = GradNet(Net())(x, y)
@@ -588,7 +577,6 @@ def test_pynative_forward_with_parameter():
     Description: Get the gradients of inputs when the forward net using Parameter.
     Expectation: Get the correct gradients.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Net(nn.Cell):
         def __init__(self):
@@ -636,7 +624,6 @@ def test_pynative_forward_with_parameter_in_sub_cell():
     Description: Get the gradients of inputs when the forward net using Parameter in the sub-cell.
     Expectation: Get the correct gradients.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Net(nn.Cell):
         def __init__(self):
@@ -693,7 +680,6 @@ def test_pynative_forward_with_parameter_in_sub_cell_get_by_list():
     Description: Get the gradients of inputs and Parameters when the forward net using Parameter in the sub-cell.
     Expectation: Get the correct gradients.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
 
     class Net(nn.Cell):
         def __init__(self):
@@ -782,7 +768,6 @@ def test_dde_self_define_cell_output_not_use():
             grad_out = self.grad_op(self.forward_net)(x)
             return grad_out
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = TestNet()
     x_input = ms.Tensor([1])
     out = net(x_input)
@@ -811,7 +796,6 @@ def test_bprop_defined_in_cell_attr_register():
         def bprop(self, x, y, out, dout):
             return y, x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     net = Net()
     x = Tensor(3, mstype.float32)
     y = Tensor(4, mstype.float32)

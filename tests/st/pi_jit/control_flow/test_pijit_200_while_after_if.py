@@ -38,7 +38,6 @@ def test_while_after_if_tensor():
         z = z + y
         return y + z
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = control_flow_while_after_if()
     assert res == 11
 
@@ -65,7 +64,6 @@ def test_while_after_if_tensor_2():
             z = z - y
         return x, y, z
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     res_x, res_y, res_z = control_flow_while_after_if()
     assert res_x == 2
     assert res_y == 4
@@ -92,7 +90,6 @@ def test_while_after_if_numpy():
             y -= Tensor(x[0])
         return y
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = control_flow_while_after_if()
     assert (res.asnumpy() == [-3, -4]).all()
 
@@ -117,6 +114,5 @@ def test_while_after_if_numpy_2():
             y.append(x[1])
         return Tensor(y)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = control_flow_while_after_if()
     assert (res.asnumpy() == [1, 2, 3, 4, 5, 5]).all()

@@ -20,7 +20,6 @@ def test_p_dtype_input_1x12x1x1_dtype_fp32():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=np.float32)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -41,7 +40,6 @@ def test_p_dtype_input_1x12x1x1_dtype_bool():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -62,7 +60,6 @@ def test_p_dtype_input_1x12x1_dtype_fp32():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -83,7 +80,6 @@ def test_p_dtype_input_1x12_dtype_fp32():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -104,7 +100,6 @@ def test_p_dtype_input_12_dtype_fp32():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -125,7 +120,6 @@ def test_p_dtype_input_5x1x2x5x1x2x8_dtype_fp32():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -146,7 +140,6 @@ def test_p_dtype_input_1x12x1x1x2x3_dtype_fp16():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -167,7 +160,6 @@ def test_p_dtype_input_1x12x1x1x2_dtype_fp64():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -188,7 +180,6 @@ def test_p_dtype_input_1x12x1x1_dtype_int8():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -209,7 +200,6 @@ def test_p_dtype_forward_input_1x12x1x1_dtype_int16():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -230,7 +220,6 @@ def test_p_dtype_input_1x12x1x1_dtype_int32():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -251,7 +240,6 @@ def test_p_dtype_input_1x12x1x1_dtype_int64():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -272,7 +260,6 @@ def test_p_dtype_input_1x12x1x1_dtype_uint8():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -293,7 +280,6 @@ def test_p_dtype_input_1x12x1x1_dtype_uint16():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -314,7 +300,6 @@ def test_p_dtype_input_1x12x1x1_dtype_uint32():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -335,7 +320,6 @@ def test_p_dtype_input_1x12x1x1_dtype_uint64():
     net = DType()
     input_np = np.random.randn(*input_shape).astype(dtype=dtype)
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -356,7 +340,6 @@ def test_p_dtype_input_scalar():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -377,7 +360,6 @@ def test_p_dtype_input_int():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -398,7 +380,6 @@ def test_p_dtype_input_float():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -420,7 +401,6 @@ def test_p_dtype_input_1x12x1x1_contains_none():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -442,7 +422,6 @@ def test_p_dtype_input_1x12x1x1_contains_nan():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -464,7 +443,6 @@ def test_p_dtype_input_1x12x1x1_contains_inf():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -485,7 +463,6 @@ def test_p_dtype_input_tuple_int():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -506,7 +483,6 @@ def test_p_dtype_input_tuple_bool():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -527,7 +503,6 @@ def test_p_dtype_input_tuple_float():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -548,7 +523,6 @@ def test_p_dtype_input_tuple_int_float():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -569,7 +543,6 @@ def test_p_dtype_input_tuple_int_bool():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -590,7 +563,6 @@ def test_p_dtype_input_tuple_float_bool():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -611,7 +583,6 @@ def test_p_dtype_input_tuple_int_nan():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -632,7 +603,6 @@ def test_p_dtype_input_tuple_int_inf():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -653,7 +623,6 @@ def test_p_dtype_input_list_int():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -674,7 +643,6 @@ def test_p_dtype_input_list_bool():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -695,7 +663,6 @@ def test_p_dtype_input_list_float():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -716,7 +683,6 @@ def test_p_dtype_input_list_int_float():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -737,7 +703,6 @@ def test_p_dtype_input_list_int_bool():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -758,7 +723,6 @@ def test_p_dtype_input_list_float_bool():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -779,7 +743,6 @@ def test_p_dtype_input_list_int_nan():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -800,7 +763,6 @@ def test_p_dtype_input_list_int_inf():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)
 
@@ -821,6 +783,5 @@ def test_p_dtype_input_bool():
     fact = DTypeFactory(input_shape, dtype=dtype, input_x=input_np)
     net = DType()
     jit(net.construct, capture_mode="bytecode")(Tensor(input_np))
-    context.set_context(mode=context.PYNATIVE_MODE)
     fact.forward_cmp(net)
     fact.grad_cmp(net)

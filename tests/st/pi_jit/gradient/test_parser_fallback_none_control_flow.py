@@ -52,7 +52,6 @@ def test_parser_fallback_none_control_flow(x, y, z, GradOperationNet1, NoneNet1)
                  We use GradOperationNet and NoneNet for the test.
     Expectation: The gradients should be computed correctly without any errors.
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     net_ms = NoneNet1()
     ms_grad = GradOperationNet1(net_ms)(*[Tensor(i) for i in [x, y, z]])
     assert np.allclose([1, 1, 1], ms_grad.asnumpy(), 1e-4, 1e-4)

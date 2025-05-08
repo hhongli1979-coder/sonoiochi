@@ -32,7 +32,6 @@ def test_tensor_type_guard():
     def fn(x: StubTensor):
         return ops.add(x.squeeze(), 1)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = ops.arange(0, 4)  # It is a StubTensor
     o1 = fn(x)
 
@@ -56,7 +55,6 @@ def test_stub_tensor_load_method():
         y = x.permute((0, 2, 1))
         return y + 1
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x1 = ops.randn(2, 3, 4)  # It is a StubTensor
     o1 = fn(x1)
 

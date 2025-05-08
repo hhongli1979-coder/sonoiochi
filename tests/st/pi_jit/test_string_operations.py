@@ -42,7 +42,6 @@ def test_build_fstring_case_1():
     def fn(s1: str):
         return f'{s1}-xxx'
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     s1 = fn('hello')
 
     fn = jit(fn, capture_mode='bytecode')
@@ -61,7 +60,6 @@ def test_build_fstring_case_2():
     def fn(s1: str, s2: str):
         return f'{s1}{s2}-xxx'
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     s1 = fn('hello', ' world')
 
     fn = jit(fn, capture_mode='bytecode')
@@ -80,7 +78,6 @@ def test_build_fstring_case_3():
     def fn(x: int):
         return f'x={x}'
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     s1 = fn(1)
 
     fn = jit(fn, capture_mode='bytecode')
@@ -103,7 +100,6 @@ def test_build_fstring_case_4():
         v = d[k]
         return v + x
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = 1
     d = {'a1': Tensor([1, 2, 3]), 'a2': Tensor([2, 4, 6])}
     o1 = fn(x, d)
@@ -124,7 +120,6 @@ def test_string_add_string():
     def fn(s1: str, s2: str):
         return s1 + s2
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     s1 = fn('hello', ' world')
 
     fn = jit(fn, capture_mode='bytecode')

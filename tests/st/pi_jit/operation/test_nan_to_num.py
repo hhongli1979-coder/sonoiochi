@@ -37,7 +37,6 @@ def test_nan_to_num():
     def fn(x: Tensor):
         return ops.nan_to_num(x, nan=1.0, posinf=2.0, neginf=3.0)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([float('nan'), float('inf'), -float('inf'), 5.0]), ms.float32)
     o1 = fn(x)
 
@@ -59,7 +58,6 @@ def test_nan_to_num_with_default_params():
     def fn(x: Tensor):
         return ops.nan_to_num(x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([float('nan'), float('inf'), -float('inf'), 5.0]), ms.float32)
     o1 = fn(x)
 
@@ -81,7 +79,6 @@ def test_NanToNum():
     def fn(x: Tensor):
         return ops.NanToNum(nan=1.0, posinf=2.0, neginf=3.0)(x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([float('nan'), float('inf'), -float('inf'), 3.14]), ms.float32)
     o1 = fn(x)
 
@@ -103,7 +100,6 @@ def test_NanToNum_with_default_params():
     def fn(x: Tensor):
         return ops.NanToNum()(x)
 
-    context.set_context(mode=context.PYNATIVE_MODE)
     x = Tensor(np.array([float('nan'), float('inf'), -float('inf'), 3.14]), ms.float32)
     o1 = fn(x)
 

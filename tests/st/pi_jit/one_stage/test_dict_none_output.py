@@ -75,7 +75,6 @@ def test_tuple_with_none(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -91,7 +90,6 @@ def test_nested_tuple_with_none(func, x):
     Description: test cases for return nested tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -107,7 +105,6 @@ def test_tuple_with_dict(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -123,7 +120,6 @@ def test_tuple_with_recursive(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -139,7 +135,6 @@ def test_dict(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -155,7 +150,6 @@ def test_dict_with_none(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -171,7 +165,6 @@ def test_dict_with_tuple(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -187,7 +180,6 @@ def test_dict_with_nested_tuple(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -203,7 +195,6 @@ def test_nested_dict_with_tuple(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)
@@ -219,7 +210,6 @@ def test_nested_dict_tuple_with_call(func, x):
     Description: test cases for return tuple contain None in graph
     Expectation: the result correct, no cracked graph
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     res = func(x)
     wrapped_func = jit(func, capture_mode="bytecode")
     ms_res = wrapped_func(x,)

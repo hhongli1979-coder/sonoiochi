@@ -53,11 +53,9 @@ def test_control_flow_while_2elif_continue_in_if():
     Expectation: no expectation
     '''
     x = [1, 2, 3]
-    context.set_context(mode=context.GRAPH_MODE)
     ps_net = CtrlWhile2ElifContinueInIf()
     jit(function=CtrlWhile2ElifContinueInIf.construct, capture_mode="ast")(ps_net, Tensor(x, dtype.float32))
     ps_out = ps_net(Tensor(x, dtype.float32))
-    context.set_context(mode=context.PYNATIVE_MODE)
     pi_net = CtrlWhile2ElifContinueInIf()
     jit(function=CtrlWhile2ElifContinueInIf.construct, capture_mode="bytecode")(pi_net, Tensor(x, dtype.float32))
     pi_out = pi_net(Tensor(x, dtype.float32))

@@ -76,7 +76,6 @@ def test_run_grad_first_input(func, net, x, y, x_hook, y_hook):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x.register_hook(x_hook)
     y.register_hook(y_hook)
     wrapped_func = jit(func, capture_mode="bytecode")
@@ -99,7 +98,6 @@ def test_run_grad_first_input_multi_hook(func, net, x, y, x_hook, y_hook):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x.register_hook(x_hook)
     x.register_hook(y_hook)
     y.register_hook(y_hook)
@@ -123,7 +121,6 @@ def test_run_grad_all_inputs(func, net, x, y, x_hook, y_hook):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x.register_hook(x_hook)
     y.register_hook(y_hook)
     wrapped_func = jit(func, capture_mode="bytecode")
@@ -146,7 +143,6 @@ def test_run_grad_only_weights(func, net, x, y, x_hook, y_hook):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x.register_hook(x_hook)
     y.register_hook(y_hook)
     wrapped_func = jit(func, capture_mode="bytecode")
@@ -169,7 +165,6 @@ def test_run_grad_inputs_and_weights(func, net, x, y, x_hook, y_hook):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x.register_hook(x_hook)
     y.register_hook(y_hook)
     wrapped_func = jit(func, capture_mode="bytecode")
@@ -192,7 +187,6 @@ def test_run_multi_grad_inputs_and_weights(func, net, x, y, x_hook, y_hook):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x.register_hook(x_hook)
     y.register_hook(y_hook)
     wrapped_func = jit(func, capture_mode="bytecode")
@@ -217,7 +211,6 @@ def test_run_grad_first_input_break(func, net, x, y, x_hook, y_hook):
     Expectation: the result match
     Note: Must call pijit first, the args x and y will be modified in pynative
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
     x.register_hook(x_hook)
     y.register_hook(y_hook)
     wrapped_func = jit(func, capture_mode="bytecode")
