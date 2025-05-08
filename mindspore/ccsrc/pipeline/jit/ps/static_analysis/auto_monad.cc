@@ -1880,11 +1880,15 @@ class AutoMonadConverter {
 
   AnfNodePtr &GetUniverse() {
     if (u_ == nullptr) {
-      if (top_) {
-        u_ = NewValueNode(kUMonad);
-        u_->set_abstract(kUMonad->ToAbstract());
+      if (io_ == nullptr) {
+        if (top_) {
+          u_ = NewValueNode(kUMonad);
+          u_->set_abstract(kUMonad->ToAbstract());
+        } else {
+          u_ = AddMonadParameter(func_graph_, "u", kUMonad->ToAbstract());
+        }
       } else {
-        u_ = AddMonadParameter(func_graph_, "u", kUMonad->ToAbstract());
+        u_ = io_;
       }
     }
     return u_;
@@ -1892,11 +1896,15 @@ class AutoMonadConverter {
 
   AnfNodePtr &GetIoState() {
     if (io_ == nullptr) {
-      if (top_) {
-        io_ = NewValueNode(kIOMonad);
-        io_->set_abstract(kIOMonad->ToAbstract());
+      if (u_ == nullptr) {
+        if (top_) {
+          io_ = NewValueNode(kIOMonad);
+          io_->set_abstract(kIOMonad->ToAbstract());
+        } else {
+          io_ = AddMonadParameter(func_graph_, "io", kIOMonad->ToAbstract());
+        }
       } else {
-        io_ = AddMonadParameter(func_graph_, "io", kIOMonad->ToAbstract());
+        io_ = u_;
       }
     }
     return io_;
