@@ -365,8 +365,10 @@ void AscendDeviceAddress::SetDevicePtrDeleter() {
       }
 
       if (communication_ptr != nullptr) {
+        MS_LOG(WARNING) << "lzylog release device mem: " << communication_ptr;
         AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr);
       } else {
+        MS_LOG(WARNING) << "lzylog release device mem: " << ptr;
         AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
       }
     });
