@@ -1,6 +1,6 @@
-silu:
+inplace_silu:
     description: |
-        Computes Sigmoid Linear Unit of input element-wise, also known as Swish function. The SiLU function is defined as:
+        Computes Sigmoid Linear Unit of input element-wise. The SiLU function is defined as:
 
         .. math::
 
@@ -20,6 +20,8 @@ silu:
         Args:
             input (Tensor): `input` is :math:`x` in the preceding formula. Input with the data type
                 float16 or float32.
+            inplace (bool, optional): If it is ``True``, enable the in place update function.
+                Default value: ``False``.
 
         Returns:
             Tensor, with the same type and shape as the `input`.
@@ -32,9 +34,9 @@ silu:
 
         Examples:
             >>> import mindspore
-            >>> from mindspore import Tensor, ops
+            >>> from mindspore import Tensor, mint
             >>> import numpy as np
             >>> input = Tensor(np.array([-1, 2, -3, 2, -1]), mindspore.float16)
-            >>> output = ops.silu(input)
+            >>> output = mint.nn.functional.silu(input, inplace=True)
             >>> print(output)
             [-0.269  1.762  -0.1423  1.762  -0.269]
