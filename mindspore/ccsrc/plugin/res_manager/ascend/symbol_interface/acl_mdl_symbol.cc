@@ -61,6 +61,10 @@ aclmdlGetInputDynamicDimsFunObj aclmdlGetInputDynamicDims_ = nullptr;
 aclmdlGetInputDynamicGearCountFunObj aclmdlGetInputDynamicGearCount_ = nullptr;
 aclmdlGetDynamicBatchFunObj aclmdlGetDynamicBatch_ = nullptr;
 aclmdlSetDynamicHWSizeFunObj aclmdlSetDynamicHWSize_ = nullptr;
+aclmdlRICaptureBeginFunObj aclmdlRICaptureBegin_ = nullptr;
+aclmdlRICaptureGetInfoFunObj aclmdlRICaptureGetInfo_ = nullptr;
+aclmdlRICaptureEndFunObj aclmdlRICaptureEnd_ = nullptr;
+aclmdlRIExecuteAsyncFunObj aclmdlRIExecuteAsync_ = nullptr;
 
 void LoadAclMdlApiSymbol(const std::string &ascend_path) {
   std::string aclmdl_plugin_path = ascend_path + "lib64/libascendcl.so";
@@ -112,6 +116,11 @@ void LoadAclMdlApiSymbol(const std::string &ascend_path) {
   aclmdlGetInputDynamicGearCount_ = DlsymAscendFuncObj(aclmdlGetInputDynamicGearCount, handler);
   aclmdlGetDynamicBatch_ = DlsymAscendFuncObj(aclmdlGetDynamicBatch, handler);
   aclmdlSetDynamicHWSize_ = DlsymAscendFuncObj(aclmdlSetDynamicHWSize, handler);
+  aclmdlRICaptureBegin_ = DlsymAscendFuncObj(aclmdlRICaptureBegin, handler);
+  aclmdlRICaptureGetInfo_ = DlsymAscendFuncObj(aclmdlRICaptureGetInfo, handler);
+  aclmdlRICaptureEnd_ = DlsymAscendFuncObj(aclmdlRICaptureEnd, handler);
+  aclmdlRIExecuteAsync_ = DlsymAscendFuncObj(aclmdlRIExecuteAsync, handler);
+
   MS_LOG(INFO) << "Load acl mdl api success!";
 }
 }  // namespace mindspore::device::ascend
