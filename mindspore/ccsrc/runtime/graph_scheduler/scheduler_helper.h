@@ -118,6 +118,10 @@ class SchedulerHelper {
     mindspore::HashMap<uint32_t, std::pair<KernelActorPtr, KernelActorPtr>> *send_recv_nodes, const CNodePtr &kernel,
     const KernelActorPtr &kernel_actor, bool is_send_node);
 
+  // Update communication kernel's input and workspace device address ref count by the send/recv nodes in the kernel
+  // graph. Used by old multi-stream solution and will be deleted in the future.
+  static void UpdateCommNodeRefCountByStreamSendRecv(const KernelGraphPtr &graph);
+
   static size_t fusion_actor_index_;
 };
 }  // namespace runtime

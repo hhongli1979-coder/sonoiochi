@@ -2636,7 +2636,7 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   }
 
   // Link the control arrows for allreduce kernel by the send/recv nodes in the kernel graph.
-  LinkControlArrowBySendRecvNodes(graph);
+  SchedulerHelper::UpdateCommNodeRefCountByStreamSendRecv(graph);
 }
 
 void GraphScheduler::LinkDataArrow(AbstractActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
@@ -3242,46 +3242,6 @@ void GraphScheduler::LinkControlArrowBySkippedNode(AbstractActor *to_actor, cons
     MS_LOG(INFO) << "Link control arrow by skipped node: " << skipped_node->fullname_with_scope()
                  << ", from actor: " << from_actor->GetAID().Name() << ", to actor: " << to_actor->GetAID().Name();
     SchedulerHelper::AddControlArrow(from_actor, to_actor);
-  }
-}
-
-void GraphScheduler::LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph) const {
-  MS_EXCEPTION_IF_NULL(graph);
-  for (auto &to_iter : graph->send_recv_pairs_for_parallel_op_outputs()) {
-    auto parallel_node = to_iter.first;
-    for (auto pair : to_iter.second) {
-      auto send_node = pair.first;
-      auto recv_node = pair.second;
-      MS_EXCEPTION_IF_NULL(parallel_node);
-      MS_EXCEPTION_IF_NULL(send_node);
-      MS_EXCEPTION_IF_NULL(recv_node);
-      MS_LOG(INFO) << "Link control arrow for parallel node output: " << parallel_node->fullname_with_scope();
-      auto parallel_actor = FetchActor(GetActorIdByKernel(parallel_node));
-      auto send_actor = FetchActor(GetActorIdByKernel(send_node));
-      auto recv_actor = dynamic_cast<KernelActor *>(FetchActor(GetActorIdByKernel(recv_node)));
-      MS_EXCEPTION_IF_NULL(parallel_actor);
-      MS_EXCEPTION_IF_NULL(send_actor);
-      MS_EXCEPTION_IF_NULL(recv_actor);
-
-      // In the scene of allreduce op and computing op parallel multi stream, the input memory of allreduce can be
-      // reused only when the recv node runs finished, which is expressed by the reference count increased.
-      for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(parallel_node); ++i) {
-        auto device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(parallel_node, i, false);
-        MS_EXCEPTION_IF_NULL(device_tensor);
-        UpdateRefCount(device_tensor.get());
-        (void)recv_actor->external_reference_tensors_.emplace_back(device_tensor.get());
-      }
-
-      auto kernel_mod = AnfAlgo::GetKernelMod(parallel_node);
-      MS_EXCEPTION_IF_NULL(kernel_mod);
-      auto workspace_num = kernel_mod->GetWorkspaceSizeList().size();
-      for (size_t i = 0; i < workspace_num; ++i) {
-        auto device_tensor = AnfAlgo::GetMutableWorkspaceAddr(parallel_node, i);
-        MS_EXCEPTION_IF_NULL(device_tensor);
-        UpdateRefCount(device_tensor.get());
-        (void)recv_actor->external_reference_tensors_.emplace_back(device_tensor.get());
-      }
-    }
   }
 }
 

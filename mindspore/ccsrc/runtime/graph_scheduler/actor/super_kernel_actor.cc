@@ -1801,14 +1801,17 @@ void SuperKernelActor::BuildKernelActors() {
 
     SchedulerHelper::AddSomasInfo(kernel_actor.get());
 
+    InsertActor(kernel_actor.get());
     cnode_to_kernel_actor_[kernel] = kernel_actor.get();
   }
+
   for (auto &[event_pair_id, send_recv_actor] : send_recv_nodes) {
     auto [send_actor, recv_actor] = send_recv_actor;
     MS_LOG(DEBUG) << "Stream send/recv pair : " << event_pair_id << ", send_actor : " << send_actor
                   << ", recv_actor : " << recv_actor << ".";
     recv_actor->set_stream_send_actor(send_actor.get());
   }
+  SchedulerHelper::UpdateCommNodeRefCountByStreamSendRecv(graph_);
 
   // 2. Add somas info.
   // AddSomasOutput
