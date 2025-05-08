@@ -39,6 +39,9 @@ class DeviceSync {
 
   // Used to sync data between host tensor and device address, additional need the data shape and data type.
   virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const = 0;
+  virtual bool SyncDeviceToHostOnDemand(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const {
+    return SyncDeviceToHost(shape, size, type, host_ptr);
+  }
   virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
                                 const std::string &format) const = 0;
   virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const {

@@ -41,10 +41,15 @@ bool GPUDeviceSynchronizer::SyncDeviceToHost(void *host_ptr, const void *device_
     MS_LOG(WARNING) << "Bind device to current thread failed.";
   }
 
-  CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyDeviceMemToHostAsync(host_ptr, device_ptr, size, stream),
-                              "CopyHostMemToDeviceAsync failed");
-
   CHECK_RET_WITH_RETURN_ERROR(CudaDriver::SyncStream(stream), "SyncStream failed");
+
+  if (stream_id != kDefaultStreamIndex) {
+    auto default_stream = GPUDeviceManager::GetInstance().GetStream(kDefaultStreamIndex);
+    CHECK_RET_WITH_RETURN_ERROR(CudaDriver::SyncStream(default_stream), "SyncStream failed");
+  }
+
+  void *src_ptr = const_cast<void *>(device_ptr);
+  CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyDeviceMemToHost(host_ptr, src_ptr, size), "CopyDeviceMemToHost failed");
 
   return true;
 }

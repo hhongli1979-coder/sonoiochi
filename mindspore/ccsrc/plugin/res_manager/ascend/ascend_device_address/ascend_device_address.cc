@@ -328,6 +328,44 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
   }
 }
 
+void AscendDeviceAddress::SyncMemoryOnDemand(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind,
+                                             const tensor::TensorDataPtr &tensor_data) const {
+  if (size == 0) {
+    return;
+  }
+  if (dst == nullptr) {
+    MS_LOG(EXCEPTION) << "dst ptr is null, please check the address is set correctly.";
+  }
+  if (src == nullptr) {
+    MS_LOG(EXCEPTION) << "src ptr is null, please check the address is set correctly.";
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  AscendHalManager::GetInstance().SetContext(device_id);
+
+  // Only apply asynchronous copy in ACL_MEMCPY_HOST_TO_DEVICE mode
+  if (kind != ACL_MEMCPY_HOST_TO_DEVICE) {
+    if (!common::IsDryRun()) {
+      auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+      if (ret_rt_memcpy != ACL_ERROR_NONE) {
+        MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+      }
+    }
+  } else {
+    if (tensor_data == nullptr) {
+      // tensor_data is nullptr. Need to copy host first, then dispatch callbacks.
+      SyncHostMemoryToDeviceWithCopySrc(dst, src, size, kind);
+      return;
+    }
+    if (tensor_data->is_from_numpy()) {
+      SyncHostMemoryToDeviceForTensorFromNumpy(dst, src, size, kind);
+    } else {
+      SyncHostMemoryToDeviceWithTensorData(dst, src, size, kind, tensor_data);
+    }
+  }
+}
+
 bool AscendDeviceAddress::Float64ToFloatAndSyncHostToDevice(void *dst, size_t dst_size, const void *src,
                                                             size_t src_size,
                                                             const tensor::TensorDataPtr &tensor_data) const {
@@ -349,6 +387,18 @@ bool AscendDeviceAddress::SyncDeviceToHostAndFloatToFloat64(void *dst, size_t ds
   size_t elem_num = src_size / sizeof(float);
   auto host_tmp = std::vector<float>(elem_num);
   SyncMemory(host_tmp.data(), src, src_size, ACL_MEMCPY_DEVICE_TO_HOST);
+  FloatToDouble(dst, host_tmp.data(), elem_num);
+  return true;
+}
+
+bool AscendDeviceAddress::SyncDeviceToHostAndFloatToFloat64OnDemand(void *dst, size_t dst_size, const void *src,
+                                                                    size_t src_size) const {
+  if (src_size / kFloatBytes != dst_size / kFloat64Bytes) {
+    MS_INTERNAL_EXCEPTION(ArgumentError) << "src_size[" << src_size << "], dst_size[" << dst_size << "]";
+  }
+  size_t elem_num = src_size / sizeof(float);
+  auto host_tmp = std::vector<float>(elem_num);
+  SyncMemoryOnDemand(host_tmp.data(), src, src_size, ACL_MEMCPY_DEVICE_TO_HOST);
   FloatToDouble(dst, host_tmp.data(), elem_num);
   return true;
 }
@@ -573,6 +623,56 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   return sync_ok;
 }
 
+bool AscendDeviceAddress::SyncDeviceToHostOnDemand(const ShapeVector &shape, size_t size, TypeId type,
+                                                   void *host_ptr) const {
+  MS_LOG(DEBUG) << "SyncDeviceToHost, Device(format:" << format() << ", type_id:" << TypeIdLabel(type_id())
+                << ", size:" << GetSize() << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
+  if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
+    return true;
+  }
+  BindDevice();
+  SyncStream(address_common_->stream_id_);
+  if (!MoveToDevice(false)) {
+    MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
+  }
+  bool sync_ok = false;
+  ShapeVector host_shape = shape;
+  if (host_shape.empty()) {
+    (void)host_shape.emplace_back(1);
+  }
+  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+  if (basic_format.find(format()) != basic_format.end()) {
+    if (type_id() == type) {
+      CopyDeviceToHostOnDemand(host_ptr, size);
+      sync_ok = true;
+    } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
+      sync_ok = SyncDeviceToHostAndFloatToFloat64OnDemand(host_ptr, size, GetDevicePtr(), GetSize());
+    } else {
+      auto shape_size = abstract::ShapeSize(host_shape);
+      auto host = std::vector<uint8_t>(GetSize());
+      CopyDeviceToHostOnDemand(host.data(), GetSize());
+      const trans::TypeIdArgs type_args{host.data(), shape_size, type_id(), type, GetSize()};
+      sync_ok = trans::TransDataType(type_args, host_ptr);
+      if (!sync_ok) {
+        MS_LOG(ERROR) << "Trans data type failed.";
+        return false;
+      }
+    }
+  } else {
+    if (IsOpNeedTransFormat(format())) {
+      sync_ok = SyncDeviceToHostAndConvertFormatOnDemand(shape, size, type, host_ptr);
+    } else {
+      MS_LOG(INFO) << "Can not find format transfer function for :" << format();
+    }
+  }
+  if (!sync_ok) {
+    MS_LOG(ERROR) << "Unsupported to trans, dev_format:" << format() << ", dev_type:" << TypeIdLabel(type_id())
+                  << ", host_type:" << TypeIdLabel(type);
+    return false;
+  }
+  return sync_ok;
+}
+
 ShapeVector AscendDeviceAddress::GetDeviceShape(ShapeVector *host_shape) const {
   MS_EXCEPTION_IF_NULL(host_shape);
   ShapeVector device_shape;
@@ -611,6 +711,56 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   auto host_tmp = std::vector<uint8_t>(GetSize());
   CopyDeviceToHost(host_tmp.data(), GetSize());
+  auto node_index = GetNodeIndex();
+  if (type_id() != type) {
+    const trans::FormatArgs format_args{host_tmp.data(), GetSize(),    kOpFormat_NCHW, format(),
+                                        host_shape,      device_shape, type_id()};
+    auto host = std::vector<uint8_t>(GetSize());
+    sync_ok = trans::TransFormatFromDeviceToHost(format_args, host.data(), node_index.first, node_index.second);
+    if (!sync_ok) {
+      MS_LOG(ERROR) << "Trans format failed.";
+      return false;
+    }
+    auto shape_size = abstract::ShapeSize(host_shape);
+    const trans::TypeIdArgs type_args{host.data(), shape_size, type_id(), type, size};
+    sync_ok = trans::TransDataType(type_args, host_ptr);
+    if (!sync_ok) {
+      MS_LOG(ERROR) << "Trans data type failed.";
+      return false;
+    }
+  } else {
+    const trans::FormatArgs format_args{host_tmp.data(), GetSize(),    kOpFormat_NCHW, format(),
+                                        host_shape,      device_shape, type_id()};
+    sync_ok = trans::TransFormatFromDeviceToHost(format_args, host_ptr, node_index.first, node_index.second);
+    if (!sync_ok) {
+      MS_LOG(ERROR) << "Trans format failed.";
+      return false;
+    }
+  }
+  return sync_ok;
+}
+
+bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatOnDemand(const ShapeVector &shape, size_t size, TypeId type,
+                                                                   void *host_ptr) const {
+  MS_LOG(DEBUG) << "SyncDeviceToHostAndConvertFormatOnDemand, Device(format:" << format()
+                << ", type_id:" << TypeIdLabel(type_id()) << ", size:" << GetSize()
+                << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
+  static const std::unordered_map<mindspore::TypeId, std::string> type_id_name_map = {
+    {mindspore::kNumberTypeBool, "bool"},       {mindspore::kNumberTypeInt8, "int8"},
+    {mindspore::kNumberTypeInt16, "int16"},     {mindspore::kNumberTypeInt32, "int32"},
+    {mindspore::kNumberTypeInt64, "int64"},     {mindspore::kNumberTypeFloat16, "float16"},
+    {mindspore::kNumberTypeFloat32, "float32"}, {mindspore::kNumberTypeUInt8, "uint8"},
+    {mindspore::kNumberTypeUInt16, "uint16"},   {mindspore::kNumberTypeUInt32, "uint32"},
+    {mindspore::kNumberTypeUInt64, "uint64"}};
+  bool sync_ok = false;
+  ShapeVector host_shape = shape;
+  if (host_shape.empty()) {
+    (void)host_shape.emplace_back(1);
+  }
+  auto device_shape = GetDeviceShape(&host_shape);
+  std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+  auto host_tmp = std::vector<uint8_t>(GetSize());
+  CopyDeviceToHostOnDemand(host_tmp.data(), GetSize());
   auto node_index = GetNodeIndex();
   if (type_id() != type) {
     const trans::FormatArgs format_args{host_tmp.data(), GetSize(),    kOpFormat_NCHW, format(),
@@ -966,6 +1116,25 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
       MS_LOG(EXCEPTION) << "Invalid device ptr for device address:" << this;
     }
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
+  }
+}
+
+void AscendDeviceAddress::CopyDeviceToHostOnDemand(void *dst, uint64_t size) const {
+  MS_EXCEPTION_IF_NULL(dst);
+  if (hete_info_ != nullptr) {
+    if (hete_info_->host_ptr_ == nullptr) {
+      if (!hete_info_->file_name_.empty()) {
+        MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet.";
+      } else {
+        MS_LOG(EXCEPTION) << "Illegal heterogeneous info: empty file name and host ptr.";
+      }
+    }
+    SyncMemoryOnDemand(dst, hete_info_->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
+  } else {
+    if (GetDevicePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "Invalid device ptr for device address:" << this;
+    }
+    SyncMemoryOnDemand(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
   }
 }
 
