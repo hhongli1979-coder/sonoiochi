@@ -23,6 +23,7 @@
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "frontend/optimizer/ad/grad.h"
 #include "frontend/optimizer/optimizer.h"
+#include "frontend/operator/meta_dsl/common/meta_impl.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "tests/ut/cpp/operator/meta_dsl/api_test/api_define.h"
@@ -42,6 +43,8 @@ using AbstractListPtr = abstract::AbstractListPtr;
 class TestMetaDslApi : public UT::Common {
  public:
   TestMetaDslApi() {}
+
+  MetaImplPtr CreateMetaImpl(const std::string &name) { return RegMetaImplFactory::GetInstance().CreateMetaImpl(name); }
 
   FuncGraphPtr NewFuncGraph(const MetaImplPtr &meta, const AbstractBasePtrList &abs_list) {
     // Create FuncGraph.
