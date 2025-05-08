@@ -1,8 +1,10 @@
 ${return_type} ${op_name}(${input_args_with_type}) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
+                                    "${op_name}", false);
   MS_LOG(DEBUG) << "In ${op_name} function";
 
   const auto &device_target = GetDeviceTarget();
-  auto op = CREATE_PYBOOST_OP(${class_name}, device_target);
+  ${create_op}
   ${clone_func}
   auto output = op->Call(${input_args});
 

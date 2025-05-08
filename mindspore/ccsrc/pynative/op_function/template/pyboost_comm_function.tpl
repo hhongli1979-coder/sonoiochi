@@ -63,6 +63,8 @@ py::object ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_D
           PyNativeAlgo::PyBoost::DataSyncForGraph(op);
           kernel::pyboost::PyBoostUtils::set_cur_stream_id(old_stream_id);
           tensor::SetPromise(promises, real_output);
+          DestructProfileArgs(op_run_info);
+          Mark("ExitFunc");
           MS_LOG(DEBUG) << "Run frontend task ${func_name} end";
         },
         [promises]() {

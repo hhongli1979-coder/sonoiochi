@@ -1,3 +1,5 @@
+runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
+                                    op_name(), false);
 MS_LOG(DEBUG) << op_name() << " call start";
 InferOutput(${call_args});
 // ValueTuple to std::vector
@@ -10,6 +12,7 @@ ${create_input_address}
 ${inplace_process}
 
 PyBoostUtils::PrepareOpOutputs(device_context_, op->stream_id(), outputs_);
+
 ProfileTrackerTask();
 
 // Async

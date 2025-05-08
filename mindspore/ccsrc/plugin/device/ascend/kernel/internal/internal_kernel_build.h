@@ -21,6 +21,8 @@
 #include <vector>
 
 #include "common/kernel.h"
+#include "mindspore/ccsrc/pyboost/op_runner.h"
+#include "plugin/device/ascend/kernel/utils/kernel_plugin.h"
 
 namespace mindspore {
 namespace kernel {

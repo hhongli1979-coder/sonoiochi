@@ -1,3 +1,5 @@
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
+                                    get_op()->primitive()->name(), false);
   ProfileTrackerTask();
   ${check_expression}
   ${customize_func}(get_op(), ${call_args});

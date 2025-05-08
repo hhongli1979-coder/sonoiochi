@@ -21,6 +21,9 @@
 #include <string>
 #include "common/kernel.h"
 #include "common/ms_factory.h"
+#include "ir/value.h"
+#include "mindspore/ccsrc/pyboost/op_runner.h"
+#include "runtime/hardware/device_context.h"
 
 namespace mindspore::kernel {
 class KernelPlugin {

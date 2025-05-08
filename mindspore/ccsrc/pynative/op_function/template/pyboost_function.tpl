@@ -40,6 +40,8 @@ py::object PYNATIVE_EXPORT ${func_name}_OP(const PrimitivePtr &prim, const std::
         }, op_run_info));
 
     MS_LOG(DEBUG) << "Run ${func_name} end";
+    DestructProfileArgs(op_run_info);
+    Mark("ExitFunc");
     return py::reinterpret_steal<py::object>(tensor::TransformOutput(py_output));
 }
 

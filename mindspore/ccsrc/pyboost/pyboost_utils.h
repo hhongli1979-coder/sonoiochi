@@ -67,21 +67,34 @@ class PYBOOST_API PyBoostUtils {
 
   // Create input device address without kernel tensor
   template <typename... Args>
-  static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &... args) {
+  static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &...args) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
+                                       "PrepareOpInputs", false);
     size_t index = 0;
     auto add_index = [&index]() { return index++; };
     (runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, stream_id, add_index(), args), ...);
   }
 
   template <typename... T>
-  static void MallocOpInputs(const DeviceContext *device_context, const T &... args) {
+  static void MallocOpInputs(const DeviceContext *device_context, const T &...args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
     (runtime::DeviceAddressUtils::MallocForInput(device_context, args, false), ...);
   }
 
+  static void MallocInternalOpInputs(const DeviceContext *device_context,
+                                     const std::vector<tensor::BaseTensorPtr> &tensors) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
+                                       runtime::ProfilerRecorder::kNoName, false);
+    for (const auto &tensor : tensors) {
+      if (tensor != nullptr) {
+        runtime::DeviceAddressUtils::MallocForInput(device_context, tensor, false);
+      }
+    }
+  }
+
   template <typename... T>
-  static void MallocOpInputsForView(const DeviceContext *device_context, const T &... args) {
+  static void MallocOpInputsForView(const DeviceContext *device_context, const T &...args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
     (runtime::DeviceAddressUtils::MallocForInput(device_context, args, true), ...);
@@ -92,14 +105,14 @@ class PYBOOST_API PyBoostUtils {
                                    const std::vector<AbstractBasePtr> &input_abs,
                                    std::vector<kernel::KernelTensor *> *kernel_tensor_list,
                                    device::DeviceAddressPtrList *device_address_list, std::index_sequence<Index...>,
-                                   const T &... args) {
+                                   const T &...args) {
     (GetKernelTensor(device_context, stream_id, input_abs[Index], Index, kernel_tensor_list, device_address_list, args),
      ...);
   }
 
   template <typename... T>
   static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, size_t stream_id,
-                                        const std::vector<AbstractBasePtr> &input_abs, const T &... args) {
+                                        const std::vector<AbstractBasePtr> &input_abs, const T &...args) {
     std::vector<kernel::KernelTensor *> kernel_tensor_list;
     // Kernel tensor is a raw ppointer, device address need to be returned.
     device::DeviceAddressPtrList device_address_list;
@@ -177,6 +190,8 @@ class PYBOOST_API PyBoostUtils {
   // Create output tensor device address without kernel tensor
   static void PrepareOpOutputs(const DeviceContext *device_context, size_t stream_id,
                                const std::vector<tensor::BaseTensorPtr> &outputs) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPostLaunch,
+                                       "PrepareOpOutputs", false);
     runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, stream_id, outputs);
   }
 
@@ -194,6 +209,34 @@ class PYBOOST_API PyBoostUtils {
   // Check kernel mod is reg
   static bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name);
   static bool IsPyBoostCustomRegistered(const std::string &device_name, const std::string &op_name);
+
+  // Check if enable internal kernel
+  static bool IsEnableInternalKernel(const std::string &name) {
+    static bool is_set;
+    static bool is_enable;
+    static std::set<std::string> disable_kernel_list;
+
+    if (is_set) {
+      bool disable_internal_kernel =
+        std::find(disable_kernel_list.begin(), disable_kernel_list.end(), name) != disable_kernel_list.end();
+      return is_enable && !disable_internal_kernel;
+    }
+
+    auto ms_context = MsContext::GetInstance();
+    auto enable_infer_boost = ms_context->IsEnableInferBoost();
+    auto enable_internal_kernel = common::GetEnv("MS_ENABLE_INTERNAL_KERNELS");
+    is_enable = enable_infer_boost && (enable_internal_kernel != "off");
+
+    std::string env = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
+    if (!env.empty()) {
+      common::SplitString(env, ',', &disable_kernel_list);
+    }
+    bool disable_internal_kernel =
+      std::find(disable_kernel_list.begin(), disable_kernel_list.end(), name) != disable_kernel_list.end();
+
+    is_set = true;
+    return is_enable && !disable_internal_kernel;
+  }
 
   static kernel::KernelModPtr CreateKernelMod(const PrimitivePtr &prim, const DeviceContext *device_context,
                                               const std::vector<KernelTensor *> &inputs,
@@ -216,7 +259,7 @@ class PYBOOST_API PyBoostUtils {
   static std::pair<bool, KernelAttr> SelectKernel(AbstractConverter *converter, const DeviceContext *device_context,
                                                   const std::string &op_name,
                                                   const ValueSimpleInfoPtr &output_value_simple_info,
-                                                  const T &... args) {
+                                                  const T &...args) {
     // Get inputs abstract
     std::vector<AbstractBasePtr> input_abs;
     ((void)input_abs.emplace_back(converter->ConvertAbstract(args)), ...);

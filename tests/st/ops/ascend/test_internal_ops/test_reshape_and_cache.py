@@ -98,7 +98,8 @@ def create_np_inputs(dtype=np.float16):
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('np_dtype', [np.float16, bfloat16, np.int8])
-def test_reshape_and_cache_net(np_dtype):
+@pytest.mark.parametrize('mode', ['kbk', 'pynative'])
+def test_reshape_and_cache_net(np_dtype, mode):
     """
     Feature: Test ReshapeAndCache.
     Description: Test float16 inputs.
@@ -106,8 +107,12 @@ def test_reshape_and_cache_net(np_dtype):
     """
     if "ASCEND_HOME_PATH" not in os.environ:
         os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
-    context.set_context(device_target="Ascend")
-    context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
+    if mode == 'kbk':
+        context.set_context(device_target="Ascend", mode=context.GRAPH_MODE)
+        context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
+    elif mode == 'pynative':
+        os.environ['MS_ENABLE_INTERNAL_KERNELS'] = "on"
+        context.set_context(device_target="Ascend", mode=context.PYNATIVE_MODE)
 
     net = ReshapeAndCacheNet()
 
