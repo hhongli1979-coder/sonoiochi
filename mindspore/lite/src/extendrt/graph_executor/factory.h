@@ -53,7 +53,7 @@ class GraphExecutorRegistrar {
   ~GraphExecutorRegistrar() = default;
 };
 
-#define REG_GRAPH_EXECUTOR(type, creator) static GraphExecutorRegistrar g_##type##GraphExecutor(type, creator);
+#define REG_GRAPH_EXECUTOR(type, creator) static GraphExecutorRegistrar g_##type##LiteGraphExecutor(type, creator);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_GRAPH_EXECUTOR_FACTORY_H_

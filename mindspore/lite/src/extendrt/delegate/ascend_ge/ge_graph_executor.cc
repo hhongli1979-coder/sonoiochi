@@ -2071,7 +2071,7 @@ std::shared_ptr<GeSessionContext> GeSessionManager::GetGeSessionContext(int64_t 
   return nullptr;
 }
 
-static std::shared_ptr<device::GraphExecutor> GeGraphExecutorCreator(const std::shared_ptr<Context> &ctx,
+static std::shared_ptr<LiteGraphExecutor> GeGraphExecutorCreator(const std::shared_ptr<Context> &ctx,
                                                                      const ConfigInfos &config_infos) {
   auto ge_executor = std::make_shared<GeGraphExecutor>(ctx, config_infos);
   if (ge_executor == nullptr || !ge_executor->Init()) {

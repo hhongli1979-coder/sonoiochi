@@ -95,6 +95,7 @@ bool FuncGraphUtils::GetCNodeOperator(const mindspore::CNodePtr &cnode,
     MS_LOG(ERROR) << "Input cnode or base_operator cannot be nullptr";
     return false;
   }
+  MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   MS_EXCEPTION_IF_NULL(prim);
   if (!prim) {

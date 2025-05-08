@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-#include "src/extendrt/kernel/ascend/model/acl_allocator.h"
+#include "src/extendrt/delegate/ascend_acl/acl_allocator.h"
 #include <utility>
 #include "src/common/log_adapter.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 AclAllocator *CreateAclAllocator() {
   MS_LOG(INFO) << "LoadAscendApiSymbols for MindSpore lite.";
   device::ascend::LoadAscendApiSymbols();
@@ -290,5 +289,4 @@ Status AclAllocator::CopyDeviceDataToDevice(void *src_device_data, void *dst_dev
   }
   return kSuccess;
 }
-}  // namespace acl
 }  // namespace mindspore::kernel

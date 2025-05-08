@@ -20,15 +20,16 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include "extendrt/kernel/ascend/options/acl_model_options.h"
-#include "common/kernel.h"
+#include "extendrt/delegate/ascend_acl/acl_model_options.h"
 #include "include/api/types.h"
 #include "acl/acl.h"
 #include "acl/acl_mdl.h"
 #include "acl/acl_rt.h"
+using ShapeValueDType = int64_t;
+using ShapeVector = std::vector<ShapeValueDType>;
+using ShapeArray = std::vector<ShapeVector>;
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 class DynShapeProcess {
  public:
   bool Init(const AclDynamicShapeOptions &options);
@@ -48,7 +49,6 @@ class DynShapeProcess {
   size_t input_data_idx_ = 0;
 };
 
-using DynShapeProcPtr = std::shared_ptr<DynShapeProcess>;
-}  // namespace acl
-}  // namespace mindspore::kernel
+// using DynShapeProcPtr = std::shared_ptr<DynShapeProcess>;
+}  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_MODEL_DYN_SHAPE_PROCESS_H

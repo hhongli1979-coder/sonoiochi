@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_SRC_ACL_MODEL_OPTIONS_H_
-#define MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_SRC_ACL_MODEL_OPTIONS_H_
+#ifndef delegate_MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_SRC_ACL_MODEL_OPTIONS_H_
+#define delegate_MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_SRC_ACL_MODEL_OPTIONS_H_
 
 #include <string>
 #include <set>
@@ -25,8 +25,7 @@
 #include "mindapi/base/format.h"
 #include "acl/acl_mdl.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 struct AclModelOptions {
   int32_t device_id;
   std::string dump_path;
@@ -49,7 +48,5 @@ struct AclDynamicShapeOptions {
   std::vector<std::vector<int64_t>> input_shapes;
 };
 
-using AclModelOptionsPtr = std::shared_ptr<AclModelOptions>;
-}  // namespace acl
-}  // namespace mindspore::kernel
+}  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_SRC_ACL_MODEL_OPTIONS_H_

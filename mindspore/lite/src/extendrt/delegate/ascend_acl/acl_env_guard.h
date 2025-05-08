@@ -14,16 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_MODEL_ACL_ENV_GUARD_H_
-#define MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_MODEL_ACL_ENV_GUARD_H_
+#ifndef delegate_MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_MODEL_ACL_ENV_GUARD_H_
+#define delegate_MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_MODEL_ACL_ENV_GUARD_H_
 
 #include <memory>
 #include <mutex>
 #include <vector>
 #include "acl/acl_base.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 class AclInitAdapter {
  public:
   static AclInitAdapter &GetInstance();
@@ -61,7 +60,6 @@ class AclEnvGuard {
 
   aclError errno_;
 };
-}  // namespace acl
 }  // namespace mindspore::kernel
 
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_MODEL_ACL_ENV_GUARD_H_

@@ -60,9 +60,9 @@
 #endif
 #include "src/litert/runtime_convert.h"
 #include "extendrt/mindir_loader/model_loader.h"
-#ifndef __ANDROID__
-#include "kernel/ascend/plugin/ascend_kernel_plugin.h"
-#endif
+// #ifndef __ANDROID__
+// #include "kernel/ascend/plugin/ascend_kernel_plugin.h"
+// #endif
 #if defined(PARALLEL_INFERENCE) && defined(ENABLE_MINDRT)
 #include "thread/parallel_thread_pool_manager.h"
 #endif
@@ -972,17 +972,17 @@ int LiteSession::InitContext(const std::shared_ptr<InnerContext> &context) {
   return RET_OK;
 }
 
-int LiteSession::InitAscend(const std::shared_ptr<InnerContext> &context) {
-#ifndef __ANDROID__
-  if (!context->IsDeviceTypeEnabled(DT_ASCEND)) {
-    MS_LOG(INFO) << "There is no Ascend device type.";
-    return RET_OK;
-  }
-  return mindspore::AscendKernelPlugin::GetInstance().Register();
-#else
-  return RET_OK;
-#endif
-}
+// int LiteSession::InitAscend(const std::shared_ptr<InnerContext> &context) {
+// #ifndef __ANDROID__
+//   if (!context->IsDeviceTypeEnabled(DT_ASCEND)) {
+//     MS_LOG(INFO) << "There is no Ascend device type.";
+//     return RET_OK;
+//   }
+//   return mindspore::AscendKernelPlugin::GetInstance().Register();
+// #else
+//   return RET_OK;
+// #endif
+// }
 
 int LiteSession::CreateTensorRTDelegate() {
 #ifdef GPU_TENSORRT
@@ -1163,12 +1163,12 @@ int LiteSession::Init(const std::shared_ptr<InnerContext> &context) {
     return ret;
   }
 
-  ret = InitAscend(context);
-  if (ret != RET_OK) {
-    MS_LOG(ERROR) << "Open Ascend kernel plugin failed";
-    is_running_.store(false);
-    return ret;
-  }
+  // ret = InitAscend(context);
+  // if (ret != RET_OK) {
+  //   MS_LOG(ERROR) << "Open Ascend kernel plugin failed";
+  //   is_running_.store(false);
+  //   return ret;
+  // }
 
   ret = InitDelegate();
   if (ret != RET_OK) {

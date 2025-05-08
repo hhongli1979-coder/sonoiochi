@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "extendrt/kernel/ascend/profiling/profiling.h"
+#include "extendrt/delegate/ascend_acl/profiling.h"
 #include <iostream>
 #include <memory>
 #include <map>
@@ -23,8 +23,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_prof_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 namespace {
 std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
                                                         {"PipeUtilization", ACL_AICORE_PIPE_UTILIZATION},
@@ -150,5 +149,4 @@ bool Profiling::StopProfiling(const aclrtStream &stream) {
   }
   return true;
 }
-}  // namespace acl
-}  // namespace mindspore::kernel
+}  // namespace mindspore

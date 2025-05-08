@@ -15,9 +15,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     add_compile_definitions(ENABLE_CLOUD_INFERENCE)
     remove_definitions(-DBUILD_LITE_INFERENCE)
 
-    set(MSLITE_KERNEL_PLUGIN
-        ${MSLITE_KERNEL_PLUGIN}
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
+    # set(MSLITE_KERNEL_PLUGIN
+    #     ${MSLITE_KERNEL_PLUGIN}
+    #     ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend/plugin/ascend_kernel_plugin.cc)
 
     set(MSLITE_EXTEND_NNACL_KERNEL_LIB_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/nnacl/nnacl_lib.cc
@@ -64,6 +64,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/tensorrt_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/litert_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/ascend_ge_executor_plugin.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/ascend_acl_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/plugin/ascend_native_executor_plugin.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate/tensorrt/distribution/distribution_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/delegate_graph_executor.cc
@@ -197,8 +198,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     endif()
 
     if(MSLITE_ENABLE_ACL)
-        add_subdirectory(kernel/ascend)
+        # add_subdirectory(kernel/ascend)
         add_subdirectory(delegate/ascend_ge)
+        add_subdirectory(delegate/ascend_acl)
     endif()
 
     if(SUPPORT_CUDA)

@@ -14,7 +14,7 @@ if(MODE_ASCEND_ACL)
 endif()
 # build mslite_shared_lib
 include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
+# include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
 
 if(ENABLE_D OR ENABLE_ACL)
     # build 910 and 310 code into one distro, files needed for 310 mode
@@ -80,6 +80,6 @@ endif()
 add_library(mindspore_infer_shared_lib_obj OBJECT ${MSLIB_INFER_SRC})
 add_dependencies(mindspore_infer_shared_lib_obj fbs_inner_src)
 
-if(MSLITE_ENABLE_ACL)
-add_subdirectory(llm_engine)
-endif()
+# if(MSLITE_ENABLE_ACL)
+# add_subdirectory(llm_engine)
+# endif()

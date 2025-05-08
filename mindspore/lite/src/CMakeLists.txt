@@ -151,12 +151,12 @@ set(LITE_SRC
 file(GLOB FORMAT_PASS_SRC "${CMAKE_CURRENT_SOURCE_DIR}/litert/pass/format_pass/*.cc")
 set(LITE_SRC ${LITE_SRC} ${FORMAT_PASS_SRC})
 
-if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
-            )
-endif()
+# if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
+#     set(LITE_SRC
+#             ${LITE_SRC}
+#             ${CMAKE_CURRENT_SOURCE_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
+#             )
+# endif()
 
 set(MODEL_LOADER_FRAMEWORK_SRC
         ${MODEL_LOADER_FRAMEWORK_SRC}

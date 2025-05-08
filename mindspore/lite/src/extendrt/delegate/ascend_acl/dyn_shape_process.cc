@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include "extendrt/kernel/ascend/model/dyn_shape_process.h"
+#include "extendrt/delegate/ascend_acl/dyn_shape_process.h"
 #include <utility>
 #include "mindspore/ops/kernel/cpu/nnacl/op_base.h"
 #include "include/errorcode.h"
+#include "src/common/log.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 namespace {
 constexpr auto kInputDimNum = 4;
 constexpr auto kNHWCNIdx = 0;
@@ -281,10 +281,9 @@ bool DynShapeProcess::GetRealImageSize(const std::vector<ShapeVector> &new_shape
                   << " is invalid, please check device info of context.";
     return false;
   }
-  *height_p = LongToInt(height);
-  *width_p = LongToInt(width);
-  MS_LOG(DEBUG) << "Current height " << height << " width " << width;
+  *height_p = static_cast<int32_t>(height);
+  *width_p = static_cast<int32_t>(width);
+  MS_LOG(ERROR) << "Current height " << height << " width " << width;
   return true;
 }
-}  // namespace acl
-}  // namespace mindspore::kernel
+}  // namespace mindspore

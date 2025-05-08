@@ -14,18 +14,17 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_ACL_ALLOCATOR_H_
-#define MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_ACL_ALLOCATOR_H_
+#ifndef DELEGATE_MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_ACL_ALLOCATOR_H_
+#define DELEGATE_MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_ACL_ALLOCATOR_H_
 #include <mutex>
 #include <map>
 #include <unordered_map>
 #include "acl/acl_base.h"
 #include "acl/acl_rt.h"
 #include "include/api/status.h"
-#include "src/extendrt/kernel/ascend/plugin/ascend_allocator_plugin.h"
+#include "src/extendrt/delegate/ascend_acl/ascend_allocator_plugin.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 class AclAllocator : public AscendAllocatorPluginImpl {
  public:
   AclAllocator() = default;
@@ -58,6 +57,5 @@ class AclAllocator : public AscendAllocatorPluginImpl {
 
 extern "C" MS_API AclAllocator *CreateAclAllocator();
 
-}  // namespace acl
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_ACL_ALLOCATOR_H_

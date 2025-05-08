@@ -14,14 +14,13 @@
  * limitations under the License.
  */
 
-#include "extendrt/kernel/ascend/model/acl_env_guard.h"
-#include "extendrt/kernel/ascend/model/model_infer.h"
+#include "extendrt/delegate/ascend_acl/acl_env_guard.h"
+#include "extendrt/delegate/ascend_acl/model_infer.h"
 #include "common/log_adapter.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 std::shared_ptr<AclEnvGuard> AclEnvGuard::global_acl_env_ = nullptr;
 std::vector<std::shared_ptr<ModelInfer>> AclEnvGuard::model_infers_ = {};
 std::mutex AclEnvGuard::global_acl_env_mutex_;
@@ -172,6 +171,7 @@ void AclEnvGuard::DeleteModel(const std::shared_ptr<ModelInfer> &model_infer) {
 
 bool AclEnvGuard::Finalize() {
   std::lock_guard<std::mutex> lock(global_acl_env_mutex_);
+  MS_LOG(WARNING) << "acl finalize";
   bool model_finalized =
     std::all_of(model_infers_.begin(), model_infers_.end(),
                 [](const std::shared_ptr<ModelInfer> &model_infer) { return model_infer->Finalize(true); });
@@ -193,5 +193,4 @@ int32_t AclEnvGuard::GetModelNum() {
   return model_infers_.size();
 }
 
-}  // namespace acl
-}  // namespace mindspore::kernel
+}  // namespace mindspore

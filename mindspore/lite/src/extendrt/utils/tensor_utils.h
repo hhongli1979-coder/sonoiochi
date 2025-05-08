@@ -33,7 +33,7 @@
 #include "src/tensor.h"
 #include "infer/tensor.h"
 #ifdef ENABLE_CLOUD_INFERENCE
-#include "src/extendrt/kernel/ascend/plugin/ascend_allocator_plugin.h"
+#include "src/extendrt/delegate/ascend_acl/ascend_allocator_plugin.h"
 #endif
 namespace mindspore {
 class TensorRefData : public tensor::TensorData {
@@ -124,7 +124,7 @@ class TensorTensorImpl : public MutableTensorImpl {
     MS_LOG(ERROR) << "set device data in tensor utils.";
 #ifdef ENABLE_CLOUD_INFERENCE
     if (old_device_data != nullptr && device_own_data_) {
-      kernel::AscendAllocatorPlugin::GetInstance().Free(old_device_data, GetDeviceId());
+      AscendAllocatorPlugin::GetInstance().Free(old_device_data, GetDeviceId());
     }
 #endif
     auto data_size = DataSize();

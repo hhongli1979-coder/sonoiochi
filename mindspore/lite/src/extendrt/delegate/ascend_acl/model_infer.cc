@@ -14,17 +14,16 @@
  * limitations under the License.
  */
 
-#include "extendrt/kernel/ascend/model/model_infer.h"
+#include "extendrt/delegate/ascend_acl/model_infer.h"
 #include "common/log_adapter.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
 namespace {
 std::mutex g_context_mutex;
 }
-ModelInfer::ModelInfer(const AclModelOptionsPtr &options)
+ModelInfer::ModelInfer(const std::shared_ptr<AclModelOptions> &options)
     : init_flag_(false),
       device_type_("AscendCL"),
       context_(nullptr),
@@ -62,22 +61,23 @@ bool ModelInfer::Init() {
   }
   MS_LOG(INFO) << "Open device " << device_id << " success.";
 
-  std::string overflow_mode = common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE");
-  if (overflow_mode == "INFNAN_MODE") {
-    auto mode = aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
-    ret = CALL_ASCEND_API(aclrtSetDeviceSatMode, mode);
-    if (ret != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Set INFNAN mode failed";
-      return false;
-    }
-  } else if (overflow_mode == "SATURATION_MODE") {
-    auto mode = aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_SATURATION;
-    ret = CALL_ASCEND_API(aclrtSetDeviceSatMode, mode);
-    if (ret != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Set SATURATION mode failed";
-      return false;
-    }
-  }
+  // todo
+  // std::string overflow_mode = common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE");
+  // if (overflow_mode == "INFNAN_MODE") {
+  //   auto mode = aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
+  //   ret = CALL_ASCEND_API(aclrtSetDeviceSatMode, mode);
+  //   if (ret != ACL_SUCCESS) {
+  //     MS_LOG(ERROR) << "Set INFNAN mode failed";
+  //     return false;
+  //   }
+  // } else if (overflow_mode == "SATURATION_MODE") {
+  //   auto mode = aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_SATURATION;
+  //   ret = CALL_ASCEND_API(aclrtSetDeviceSatMode, mode);
+  //   if (ret != ACL_SUCCESS) {
+  //     MS_LOG(ERROR) << "Set SATURATION mode failed";
+  //     return false;
+  //   }
+  // }
 
   ret = CALL_ASCEND_API(aclrtGetCurrentContext, &context_);
   if (ret != ACL_ERROR_NONE) {
@@ -107,6 +107,7 @@ bool ModelInfer::Init() {
 
 bool ModelInfer::Finalize(bool process_ends) {
   std::lock_guard<std::mutex> lock(g_context_mutex);
+  MS_LOG(WARNING) << " -------- ModelInfer Finalize --------------- ";
   if (!init_flag_) {
     MS_LOG(INFO) << "Init is not ok, no need to finalize.";
     return true;
@@ -171,48 +172,54 @@ bool ModelInfer::Load(const void *om_data, size_t om_data_size) {
   return true;
 }
 
-bool ModelInfer::Inference(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+bool ModelInfer::Inference(const std::vector<mindspore::MSTensor> &inputs, std::vector<mindspore::MSTensor> *outputs) {
   aclError rt_ret = CALL_ASCEND_API(aclrtSetCurrentContext, context_);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Set the ascend device context failed, ret = " << rt_ret;
     return false;
   }
+  MS_LOG(WARNING) << "outputs size: " << outputs->size();
   auto ret = model_process_.PredictFromHost(inputs, outputs);
-  if (!ret) {
+  if (ret != kSuccess) {
     MS_LOG(ERROR) << "Model predict failed";
-    return ret;
+    return false;
   }
+  MS_LOG(WARNING) << "outputs size: " << outputs->size();
   return true;
 }
 
-bool ModelInfer::UpdateWeights(const std::vector<KernelTensor *> &inputs) {
+bool ModelInfer::UpdateWeights(const std::vector<MSTensor> &inputs) {
   aclError rt_ret = CALL_ASCEND_API(aclrtSetCurrentContext, context_);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Set the ascend device context failed, ret = " << rt_ret;
     return false;
   }
   auto ret = model_process_.UpdateWeights(inputs);
-  if (!ret) {
-    MS_LOG(ERROR) << "Update weights failed!";
-    return ret;
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "Model UpdateWeights failed";
+    return false;
   }
   return true;
 }
 
 std::vector<Format> ModelInfer::GetInputFormat() { return model_process_.GetInputFormat(); }
-const std::vector<ShapeVector> ModelInfer::GetOutputShape() { return model_process_.GetOutputShape(); }
-const std::vector<ShapeVector> ModelInfer::GetInputShape() { return model_process_.GetInputShape(); }
+const std::vector<std::vector<int64_t>> ModelInfer::GetOutputShape() { return model_process_.GetOutputShape(); }
+const std::vector<std::vector<int64_t>> ModelInfer::GetInputShape() { return model_process_.GetInputShape(); }
 const std::vector<TypeId> ModelInfer::GetInputDataType() { return model_process_.GetInputDataType(); }
 const std::vector<TypeId> ModelInfer::GetOutputDataType() { return model_process_.GetOutputDataType(); }
 std::vector<Format> ModelInfer::GetOutputFormat() { return model_process_.GetOutputFormat(); }
 
-bool ModelInfer::Resize(const std::vector<ShapeVector> &new_shapes) {
+bool ModelInfer::Resize(const std::vector<std::vector<int64_t>> &new_shapes) {
   aclError rt_ret = CALL_ASCEND_API(aclrtSetCurrentContext, context_);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Set the ascend device context failed, ret = " << rt_ret;
     return false;
   }
-  return model_process_.Resize(new_shapes);
+  auto ret = model_process_.Resize(new_shapes);
+  if (ret != kSuccess) {
+    MS_LOG(ERROR) << "model resize failed.";
+    return false;
+  }
+  return true;
 }
-}  // namespace acl
-}  // namespace mindspore::kernel
+}  // namespace mindspore

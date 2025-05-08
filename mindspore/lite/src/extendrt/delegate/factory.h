@@ -27,7 +27,6 @@
 #include "src/common/config_infos.h"
 
 namespace mindspore {
-using mindspore::device::GraphExecutor;
 // (zhaizhiqiang): Wrap graph executor as delegate.
 // typedef std::shared_ptr<GraphSinkDelegate> (*DelegateCreator)(const std::shared_ptr<Context> &);
 template <typename T>
@@ -55,6 +54,7 @@ class DelegateRegistrar {
  public:
   DelegateRegistrar(const mindspore::DeviceType &device_type, const std::string &provider,
                     DelegateCreator<T> *creator) {
+    MS_LOG(WARNING) << "device_type: " << device_type;
     DelegateRegistry<T>::GetInstance().RegDelegate(device_type, provider, creator);
   }
   ~DelegateRegistrar() = default;

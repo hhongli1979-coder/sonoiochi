@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_PROFILING_ASCEND_PROFILING_H_
-#define MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_PROFILING_ASCEND_PROFILING_H_
+#ifndef delegate_MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_PROFILING_ASCEND_PROFILING_H_
+#define delegate_MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_PROFILING_ASCEND_PROFILING_H_
 
 #include <string>
 #include <nlohmann/json.hpp>
 #include "acl/acl_prof.h"
 
-namespace mindspore::kernel {
-namespace acl {
+namespace mindspore {
+
 class Profiling {
  public:
   Profiling() = default;
@@ -41,6 +41,6 @@ class Profiling {
   aclprofAicoreMetrics aic_metrics_{ACL_AICORE_PIPE_UTILIZATION};
   nlohmann::json profiling_json_;
 };
-}  // namespace acl
-}  // namespace mindspore::kernel
+
+}  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_PROFILING_ASCEND_PROFILING_H_

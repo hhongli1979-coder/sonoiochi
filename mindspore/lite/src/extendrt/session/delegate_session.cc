@@ -28,7 +28,7 @@
 #include "src/extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
 #include "extendrt/utils/func_graph_utils.h"
 #include "common/common.h"
-
+#include "src/extendrt/session/lite_graph_executor.h"
 namespace mindspore {
 namespace {
 constexpr auto kDataFlowGraphType = "data_flow";
@@ -52,7 +52,7 @@ Status GraphSinkSession::Init(const std::shared_ptr<Context> &context, const Con
 }
 
 Status GraphSinkSession::CompileGraph(const void *model_data, size_t data_size, uint32_t *graph_id) {
-  MS_LOG(INFO) << "GraphSinkSession::CompileGraph";
+  MS_LOG(ERROR) << "GraphSinkSession::CompileGraph";
   // This lock can be removed when LiteRT supports concurrent multithreading compilation.
   std::lock_guard<std::mutex> lock(g_build_graph_mutex);
   auto ret = graph_executor_->CompileGraph(model_data, data_size, options_, graph_id);
@@ -120,9 +120,9 @@ Status GraphSinkSession::InitGraphInfo(DelegateGraphInfo *graph_info_ptr, uint32
   info.input_names.clear();
   for (size_t i = 0; i < new_inputs.size(); i++) {
     auto &input = new_inputs[i];
-    info.input_names.push_back(input.name());
-    auto data_type = static_cast<enum DataType>(input.data_type());
-    auto impl = std::make_shared<TensorDefaultImpl>(info.input_names[i], data_type, input.shape_c());
+    info.input_names.push_back(input.Name());
+    auto data_type = static_cast<enum DataType>(input.DataType());
+    auto impl = std::make_shared<TensorDefaultImpl>(info.input_names[i], data_type, input.Shape());
     info.inputs.push_back(impl);
   }
 
@@ -136,9 +136,9 @@ Status GraphSinkSession::InitGraphInfo(DelegateGraphInfo *graph_info_ptr, uint32
   info.output_names.clear();
   for (size_t i = 0; i < new_outputs.size(); i++) {
     auto &output = new_outputs[i];
-    info.output_names.push_back(output.name());
-    auto data_type = static_cast<enum DataType>(output.data_type());
-    auto impl = std::make_shared<TensorDefaultImpl>(info.output_names[i], data_type, output.shape_c());
+    info.output_names.push_back(output.Name());
+    auto data_type = static_cast<enum DataType>(output.DataType());
+    auto impl = std::make_shared<TensorDefaultImpl>(info.output_names[i], data_type, output.Shape());
     info.outputs.push_back(impl);
   }
   return kSuccess;
@@ -208,8 +208,8 @@ Status GraphSinkSession::UpdateGraphInputsOutputs(uint32_t graph_id, DelegateGra
     info.inputs.clear();
     for (size_t i = 0; i < new_inputs.size(); i++) {
       auto &input = new_inputs[i];
-      auto data_type = static_cast<enum DataType>(input.data_type());
-      auto impl = std::make_shared<TensorDefaultImpl>(info.input_names[i], data_type, input.shape_c());
+      auto data_type = static_cast<enum DataType>(input.DataType());
+      auto impl = std::make_shared<TensorDefaultImpl>(info.input_names[i], data_type, input.Shape());
       info.inputs.push_back(impl);
     }
   }
@@ -225,18 +225,18 @@ Status GraphSinkSession::UpdateGraphInputsOutputs(uint32_t graph_id, DelegateGra
     info.outputs.clear();
     for (size_t i = 0; i < new_outputs.size(); i++) {
       auto &output = new_outputs[i];
-      auto data_type = static_cast<enum DataType>(output.data_type());
-      auto impl = std::make_shared<TensorDefaultImpl>(info.output_names[i], data_type, output.shape_c());
+      auto data_type = static_cast<enum DataType>(output.DataType());
+      auto impl = std::make_shared<TensorDefaultImpl>(info.output_names[i], data_type, output.Shape());
       info.outputs.push_back(impl);
     }
   }
   return kSuccess;
 }
 
-Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
-                                  std::vector<tensor::Tensor> *outputs, const MSKernelCallBack &before,
+Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
+                                  std::vector<mindspore::MSTensor> *outputs, const MSKernelCallBack &before,
                                   const MSKernelCallBack &after) {
-  MS_LOG(INFO) << "GraphSinkSession::RunGraph";
+  MS_LOG(WARNING) << "GraphSinkSession::RunGraph";
   MS_EXCEPTION_IF_NULL(outputs);
   graph_executor_->SetBefore(before);
   graph_executor_->SetAfter(after);
@@ -251,17 +251,18 @@ Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<tensor::T
       MS_LOG(ERROR) << "Input " << i << " info is nullptr";
       return kCoreFailed;
     }
-    if (inputs[i].data_type() != static_cast<TypeId>(input_infos[i]->DataType())) {
-      MS_LOG(ERROR) << "Input " << i << " data type not match, graph input type " << input_infos[i]->DataType()
-                    << ", given input type " << inputs[i].data_type();
-      return kCoreFailed;
-    }
+    // if (inputs[i].DataType() != static_cast<TypeId>(input_infos[i]->DataType())) {
+    //   MS_LOG(ERROR) << "Input " << i << " data type not match, graph input type " << input_infos[i]->DataType()
+    //                 << ", given input type " << inputs[i].DataType();
+    //   return kCoreFailed;
+    // }
   }
   bool ret = graph_executor_->RunGraph(graph_id, inputs, outputs, options_);
   if (!ret) {
     MS_LOG(ERROR) << "GraphSinkSession::RunGraph run graph failed";
     return kCoreFailed;
   }
+  MS_LOG(WARNING) << "is_data_flow_graph_" << is_data_flow_graph_;
   if (is_data_flow_graph_) {
     DelegateGraphInfo graph_info;
     if (UpdateGraphInputsOutputs(graph_id, &graph_info) != kSuccess) {
@@ -273,12 +274,12 @@ Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<tensor::T
   return kSuccess;
 }
 
-Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
-                                  std::vector<tensor::Tensor> *outputs) {
+Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
+                                  std::vector<mindspore::MSTensor> *outputs) {
   return RunGraph(graph_id, inputs, outputs, nullptr, nullptr);
 }
 
-Status GraphSinkSession::Resize(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
+Status GraphSinkSession::Resize(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
                                 const std::vector<std::vector<int64_t>> &new_shapes) {
   MS_LOG(INFO) << "GraphSinkSession::Resize";
   MS_EXCEPTION_IF_NULL(graph_executor_);
@@ -308,7 +309,7 @@ Status GraphSinkSession::Resize(uint32_t graph_id, const std::vector<tensor::Ten
   }
   for (size_t i = 0; i < info.outputs.size(); i++) {
     auto &output = new_outputs[i];
-    info.outputs[i]->SetShape(output.shape_c());
+    info.outputs[i]->SetShape(output.Shape());
     info.outputs[i]->SetData(nullptr, false);  // reset data
   }
   return kSuccess;
@@ -350,7 +351,7 @@ std::vector<std::string> GraphSinkSession::GetInputNames(uint32_t graph_id) {
   return info.input_names;
 }
 
-Status GraphSinkSession::UpdateWeights(const std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> &weights) {
+Status GraphSinkSession::UpdateWeights(const std::vector<std::vector<std::shared_ptr<mindspore::MSTensor>>> &weights) {
   MS_LOG(INFO) << "UpdateWeights..";
   bool ret = graph_executor_->UpdateWeights(weights);
   if (!ret) {
@@ -401,9 +402,10 @@ static std::shared_ptr<InferSession> DelegateSessionCreator(const std::shared_pt
   }
   auto device_type = device_contexts.at(0)->GetDeviceType();
   auto provider = device_contexts.at(0)->GetProvider();
+  MS_LOG(WARNING) << "device_type: " << device_type << ", provider: " << provider;
 
-  auto delegate = DelegateRegistry<std::shared_ptr<GraphExecutor>>::GetInstance().GetDelegate(device_type, provider,
-                                                                                              ctx, config_infos);
+  auto delegate = DelegateRegistry<std::shared_ptr<LiteGraphExecutor>>::GetInstance().GetDelegate(device_type, provider,
+                                                                                                  ctx, config_infos);
   if (delegate == nullptr) {
     MS_LOG(ERROR) << "delegate is nullptr!";
     return nullptr;

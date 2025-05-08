@@ -228,11 +228,11 @@ if(NOT MSLITE_ENABLE_COREML)
         ${LITE_DIR}/src/litert/delegate/coreml/stub/coreml_delegate_stub.cc)
 endif()
 
-set(MSLITE_GE_LITERT_SRC
-    ${MSLITE_GE_LITERT_SRC}
-    ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/graph_executor.cc
-    ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/litert_plugin_impl.cc
-    )
+# set(MSLITE_GE_LITERT_SRC
+#     ${MSLITE_GE_LITERT_SRC}
+#     ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/graph_executor.cc
+#     ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/litert_plugin_impl.cc
+#     )
 
 set(LITE_SRC ${LITE_SRC} ${MSLITE_GE_LITERT_SRC})
 
