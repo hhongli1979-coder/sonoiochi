@@ -57,6 +57,14 @@ class BetaincInfo : public SelectInfo {
   ~BetaincInfo() override = default;
 };
 
+class InplaceAddExtInfo : public SelectInfo {
+ public:
+  InplaceAddExtInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                    const PrimitiveAttrs &attrs)
+      : SelectInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~InplaceAddExtInfo() override = default;
+};
+
 using SelectInfoPtr = std::shared_ptr<SelectInfo>;
 }  // namespace parallel
 }  // namespace mindspore

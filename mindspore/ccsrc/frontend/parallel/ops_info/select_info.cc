@@ -153,5 +153,6 @@ std::vector<StrategyPtr> SelectInfo::GenerateOpStrategies(int64_t stage_id) {
 
 REGISTER(SelectInfo);
 REGISTER(BetaincInfo);
+REGISTER(InplaceAddExtInfo);
 }  // namespace parallel
 }  // namespace mindspore
