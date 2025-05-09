@@ -27,7 +27,7 @@ def setup_function():
 
 
 class Net(Cell):
-    def __init__(self, strategy):
+    def __init__(self, strategy, strategy2=None):
         super().__init__()
         w = Tensor(np.ones([4, 8, 4, 8]), dtype=ms.float32)
         self.w1 = Parameter(w, "w1")
@@ -36,6 +36,7 @@ class Net(Cell):
         self.w4 = Parameter(w, "w4")
         self.select = P.Select().shard(strategy)
         self.betainc = P.Betainc()
+        self.add = P.InplaceAddExt().shard(strategy2)
 
     def construct(self, x):
         out = self.select(x, self.w1, self.w2)
