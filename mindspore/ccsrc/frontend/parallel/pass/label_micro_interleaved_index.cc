@@ -163,10 +163,10 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
   }
   for (auto &cnode : all_nodes) {
     if(cnode->HasAttr(MICRO_INTERLEAVED_TAG)){
-      MS_LOG(WARNING) << "taged cnode name: " << cnode->fullname_with_scope();
+      MS_LOG(WARNING) << "taged cnode name: " << cnode->fullname_with_scope() << " | " << common::AnfAlgo::GetCNodeName(cnode);
       MS_LOG(WARNING) << "tagged index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
-      if(common::AnfAlgo::HasNodeAttr("is_comm_op", cnode)){
-	  MS_LOG(WARNING) << "tagged cnode is_comm_op";
+      if(common::AnfAlgo::IsCommunicationOp(cnode)){
+	  MS_LOG(WARNING) << "tagged cnode is_comm_op: " << common::AnfAlgo::GetCNodeName(cnode);
       }
     }
   }
