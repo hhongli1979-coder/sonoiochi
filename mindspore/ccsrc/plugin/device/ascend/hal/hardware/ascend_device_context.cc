@@ -284,12 +284,6 @@ void AscendDeviceContext::Initialize() {
   if (op_tuning_conf->EnableAoeOffline()) {
     backend::ge_backend::EnableAoeOffline();
   }
-  // open tsd
-  if (!common::UseDynamicCluster()) {
-    if (!GetDeprecatedInterface()->OpenTsd(ms_context)) {
-      MS_LOG(EXCEPTION) << "Open tsd failed";
-    }
-  }
   initialized_ = true;
   pid_ = GetCurrentPID();  // set the pid when first initialize
   MS_LOG(INFO) << "End initializing device context.";

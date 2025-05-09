@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace kernel {
 constexpr size_t kTilingMemPoolBlockSize = 32;
-constexpr size_t kTilingMemPoolDeviceBlockNum = 3 * 1024 * 1024;
+constexpr size_t kTilingMemPoolDeviceBlockNum = 3 * 1024;
 constexpr size_t kTilingMemPoolHostBlockNum = 8 * 1024 * 1024;
 
 enum MemoryType : int {
