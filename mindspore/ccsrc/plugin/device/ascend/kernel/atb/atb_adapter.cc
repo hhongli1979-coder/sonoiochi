@@ -39,6 +39,30 @@ atb::Tensor GetAtbTensor(mindspore::kernel::KernelTensor *kernel_tensor) {
   return tensor;
 }
 
+atb::Tensor GetAtbTensor(const tensor::TensorPtr &base_tensor) {
+  MS_EXCEPTION_IF_NULL(base_tensor);
+  atb::Tensor tensor;
+  if (base_tensor == nullptr) {
+    return tensor;
+  }
+  const auto &shape = base_tensor->shape();
+  const auto shape_size = shape.size();
+  tensor.desc.dtype = AclConverter::ConvertType(base_tensor->data_type());
+  tensor.desc.format = ACL_FORMAT_ND;
+  tensor.desc.shape.dimNum = shape_size;
+  for (size_t i = 0; i < shape_size; i++) {
+    tensor.desc.shape.dims[i] = shape[i];
+  }
+  tensor.dataSize = base_tensor->Size();
+  // only contiguous tensor is supported now.
+  auto device_address = base_tensor->device_address()->GetMutablePtr();
+  if (device_address == nullptr) {
+    MS_LOG(EXCEPTION) << "The device address is null, please allocate the device memory for tensor";
+  }
+  tensor.deviceData = device_address;
+  return tensor;
+}
+
 void UpdateAddress(mindspore::kernel::KernelTensor *kernel_tensor, atb::Tensor *tensor) {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   MS_EXCEPTION_IF_NULL(tensor);
@@ -62,6 +86,20 @@ ParamSetter &ParamSetter::Input(std::optional<mindspore::kernel::KernelTensor *>
   return Input(nullptr);
 }
 
+ParamSetter &ParamSetter::Input(const tensor::TensorPtr &base_tensor) {
+  MS_EXCEPTION_IF_NULL(base_tensor);
+  atb::Tensor tensor = GetAtbTensor(base_tensor);
+  variant_pack.inTensors.push_back(tensor);
+  return *this;
+}
+
+ParamSetter &ParamSetter::Input(const std::optional<tensor::TensorPtr> &base_tensor) {
+  if (base_tensor.has_value()) {
+    return Input(base_tensor.value());
+  }
+  return Input(nullptr);
+}
+
 ParamSetter &ParamSetter::Output(mindspore::kernel::KernelTensor *kernel_tensor) {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   atb::Tensor tensor = GetAtbTensor(kernel_tensor);
@@ -77,6 +115,20 @@ ParamSetter &ParamSetter::Output(mindspore::kernel::KernelTensor *kernel_tensor)
 ParamSetter &ParamSetter::Output(std::optional<mindspore::kernel::KernelTensor *> kernel_tensor) {
   if (kernel_tensor.has_value()) {
     return Output(kernel_tensor.value());
+  }
+  return Output(nullptr);
+}
+
+ParamSetter &ParamSetter::Output(const tensor::TensorPtr &base_tensor) {
+  MS_EXCEPTION_IF_NULL(base_tensor);
+  atb::Tensor tensor = GetAtbTensor(base_tensor);
+  variant_pack.outTensors.push_back(tensor);
+  return *this;
+}
+
+ParamSetter &ParamSetter::Output(const std::optional<tensor::TensorPtr> &base_tensor) {
+  if (base_tensor.has_value()) {
+    return Output(base_tensor.value());
   }
   return Output(nullptr);
 }
@@ -107,6 +159,16 @@ void Launch(atb::Operation *op, atb::VariantPack variant_pack, void *workspace_p
   MS_EXCEPTION_IF_NULL(op);
   auto ret = op->Execute(variant_pack, reinterpret_cast<uint8_t *>(workspace_ptr), workpsace_size_list[0],
                          GetAtbContext(stream));
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "Execute failed.";
+  }
+}
+
+void Launch(atb::Operation *op, atb::VariantPack variant_pack, void *workspace_ptr, size_t workpsace_size,
+            aclrtStream stream) {
+  MS_EXCEPTION_IF_NULL(op);
+  auto ret =
+    op->Execute(variant_pack, reinterpret_cast<uint8_t *>(workspace_ptr), workpsace_size, GetAtbContext(stream));
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Execute failed.";
   }
