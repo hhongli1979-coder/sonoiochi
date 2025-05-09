@@ -293,6 +293,7 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
       parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel && 
       common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {
+    MS_LOG(INFO) << "m1";
     return;
   }
   auto context = MsContext::GetInstance();
@@ -301,7 +302,8 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   if (cell_reuse) {
     return;
   }
-  if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved()) {
+  if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved() && common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {
+    MS_LOG(INFO) << "m2";
     return;
   }
   MS_EXCEPTION_IF_NULL(graph);
@@ -311,6 +313,7 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() == 1) {
     MicroInterleavedOrderControl(manager, origin_nodes_topological);
+    MS_LOG(INFO) << "m3";
     return;
   }
   MicroInterleavedOrderControlPipeline(manager, origin_nodes_topological);
