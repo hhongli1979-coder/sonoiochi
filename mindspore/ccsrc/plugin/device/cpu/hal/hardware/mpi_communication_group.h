@@ -42,7 +42,10 @@ class MPICommunicationGroup : public CommunicationGroup {
 
   const MPI_Comm &mpi_communicator() const { return group_communicator_; }
 
+  void *GenerateRootInfo(size_t *root_info_size) override;
+
  private:
+  std::string root_info_;
   MPI_Group group_;
   MPI_Comm group_communicator_;
 };

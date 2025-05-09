@@ -42,6 +42,7 @@ bool LowlatencyCommunicationGroup::Initialize(void *root_info) {
     return true;
   }
 
+  MS_LOG(WARNING) << "Start to initialize communicator by Lccl for " << name_;
   uint32_t device_id = std::stoi(common::EnvHelper::GetInstance()->GetEnv("DEVICE_ID"));
   auto ret = aclrtSetDevice(device_id);
   if (ret != ACL_RT_SUCCESS) {
@@ -61,6 +62,7 @@ bool LowlatencyCommunicationGroup::Initialize(void *root_info) {
   CHECK_IF_NULL(lccl_comm_);
 
   initialized_ = true;
+  MS_LOG(WARNING) << "End to initialize communicator by Lccl for " << name_;
   return true;
 }
 

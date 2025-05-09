@@ -19,6 +19,13 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+#define LCCL_GROUP_CHECK_EMPTY(group)                              \
+  do {                                                             \
+    if ((group).length() == 0) {                                   \
+      MS_LOG(ERROR) << "The length of group name should not be 0"; \
+      return false;                                                \
+    }                                                              \
+  } while (0)
 LowlatencyCollectiveCommLib::LowlatencyCollectiveCommLib() { global_group_name_ = kLCCLGlobalGroupName; }
 
 bool LowlatencyCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) {
@@ -37,7 +44,11 @@ bool LowlatencyCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t glob
 bool LowlatencyCollectiveCommLib::CreateCommunicationGroup(const std::string &group_name,
                                                            const std::vector<uint32_t> &group_ranks,
                                                            uint32_t local_group_rank, uint32_t local_group_size) {
-  CHECK_RET((groups_.count(group_name) == 0), true, "The LCCL group " + group_name + " has already existed.");
+  LCCL_GROUP_CHECK_EMPTY(group_name);
+  if (groups_.count(group_name) != 0) {
+    MS_LOG(INFO) << "The LCCL group " << group_name << " has already existed.";
+    return true;
+  }
 
   LowlatencyCommunicationGroupPtr group = std::make_shared<LowlatencyCommunicationGroup>(
     group_name, group_ranks, global_rank_id_, local_group_rank, local_group_size);
