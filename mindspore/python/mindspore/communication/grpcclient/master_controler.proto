@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package master_controler;
+
+// 定义客户端发送拉起Dayu的消息格式
+message StartDayuRequest {
+    // Dayu宿主机的ip
+    string ip = 1;
+    // Dayu容器的ip(只在Dayu与训练脚本在同一台机器上才有用)
+    string dayu_ip = 2;
+    // Dayu宿主机的端口
+    int32 ssh_port = 3;
+    // Dayu宿主机的用户名
+    string usr_name = 4;
+    // 用户想启动的Dayu-DCN2.0_lite.exe的绝对路径，不包含DCN2.0_lite.exe
+    string dayu_path = 5;
+    // Dayu容器名
+    string dayu_name = 6;
+    // Dayu启动的端口
+    int32 port = 7;
+    // word_size, 服务端需要用其进行计数
+    int32 world_size = 8;
+}
+
+// 定义服务端通知Dayu就绪的消息格式
+message NotifyMessage {
+    string notify = 1;
+}
+
+// 定义一个空消息，客户端发送空消息等待服务端返回Dayu就绪的信息
+message Empty {}
+
+// 定义执行备份D时向gRPCServer发送相关消息，便于备份进程执行init_process_group时知道自己是备份的
+message ExecuteBackUp {
+    int32 is_back_up = 1;
+}
+
+// 定义查询此时是否为备份D状态gRPCServer的返回消息
+message BackUpMessage {
+    int32 flag = 1;
+}
+
+// 定义服务接口
+service MasterControlerService {
+    // 客户端发送拉起Dayu的接口
+    rpc start_dayu (StartDayuRequest) returns (Empty) {}
+    // 服务端流式RPC方法，客户端发送一个请求，并返回一个流式响应
+    rpc get_dayu_notify(Empty) returns (stream NotifyMessage);
+    // 客户端汇报正在执行备份D
+    rpc report_back_up(ExecuteBackUp) returns (Empty) {}
+    // 客户端查询是否为backup状态
+    rpc get_back_up_status(Empty) returns (BackUpMessage) {}
+}
