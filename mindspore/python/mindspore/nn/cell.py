@@ -3879,6 +3879,32 @@ class Cell(Cell_):
                 cell._parameters_forward_hook = forward_hook
                 cell._parameters_backward_hook = backward_hook
 
+    def to(self, device:str, non_blocking: bool=False):
+        """
+        This method will move all parameters of the cell to the target device. Only support PyNative mode.
+
+        Args:
+            device (str): The target device, one of ``"Ascend"``, ``"GPU"``, ``"CPU"``.
+            non_blocking (bool): Using synchronous copy or asynchronous copy.
+                Default: ``False`` , synchronous copy.
+
+        Returns:
+            Cell, the cell itself.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import mindspore.nn as nn
+            >>> net = nn.Conv2d(120, 240, 4, has_bias=False, weight_init='normal')
+            >>> net.to("Ascend")
+            Conv2d<input_channels=120, output_channels=240, kernel_size=(4, 4), stride=(1, 1), pad_mode=same,
+            padding=0, dilation=(1, 1), group=1, has_bias=False, weight_init=normal, bias_init=None, format=NCHW>
+        """
+        for param in self.get_parameters():
+            param.set_data(param.move_to(device, not non_blocking))
+        return self
+
 
 class GraphCell(Cell):
     """
