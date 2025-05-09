@@ -91,6 +91,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"
 
 namespace mindspore::device::ascend {
 namespace {
@@ -1394,7 +1395,16 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
       }
     }
 
+    bool is_need_record = HcclWatchDogManager::CheckStatusSaveEnable() && common::AnfAlgo::IsCommunicationOp(kernel);
+    auto hccl_work_event = is_need_record ? std::make_unique<HcclWorkEvent>(kernel, kernel_mod, stream) : nullptr;
+    if (hccl_work_event != nullptr) {
+      hccl_work_event->RecordStartEvent();
+    }
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+    if (hccl_work_event != nullptr) {
+      hccl_work_event->RecordEndEvent();
+      HcclWatchDogManager::GetInstance().AddHcclWorkEvent(std::move(hccl_work_event));
+    }
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       SetUceError();

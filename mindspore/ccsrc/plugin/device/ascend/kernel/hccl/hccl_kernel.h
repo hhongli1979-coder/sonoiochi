@@ -55,6 +55,7 @@ class HcclKernel : public KernelMod {
 
   void SetIsGraphMode(bool is_graph_mode) { is_graph_mode_ = is_graph_mode; }
   void SetPrimitive(const PrimitivePtr &prim) { primitive_ = prim; }
+  const std::string &GetGroupName() const { return group_; }
 
   std::vector<KernelAttr> GetOpSupport() override {
     MS_LOG(EXCEPTION) << "This interface is not support in hccl kernel module.";
