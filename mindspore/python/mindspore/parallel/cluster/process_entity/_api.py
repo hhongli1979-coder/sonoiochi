@@ -294,12 +294,18 @@ class _ProcessManager:
                 logger.warning(f"In dryrun case, RANK_ID is assigned to {self.sim_rank_id}.")
 
             if self.bind_core:
-                cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
-                if not cpu_num.isdigit():
-                    raise RuntimeError(f"Got cpu number from '/proc/cpuinfo' is {cpu_num}, failed to bind core.")
-                avg = int(cpu_num) // self.local_worker_num
-                cpu_start = avg * i
-                cpu_end = cpu_start + avg - 1
+                # cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
+                # if not cpu_num.isdigit():
+                #     raise RuntimeError(f"Got cpu number from '/proc/cpuinfo' is {cpu_num}, failed to bind core.")
+                # avg = int(cpu_num) // self.local_worker_num
+                # cpu_start = avg * i
+                # cpu_end = cpu_start + avg - 1
+                #  export MSRUN_BIND_CORE=0-9,10-15,20-29,35-45
+                cpu_env = os.getenv("MSRUN_BIND_CORE")
+                if cpu_env:
+                    cpu_list = cpu_env.split(",")
+                cpu_for_rank = cpu_list[i]
+                cpu_start, cpu_end = int(cpu_for_rank.split("-"))
                 cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
             else:
                 cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
