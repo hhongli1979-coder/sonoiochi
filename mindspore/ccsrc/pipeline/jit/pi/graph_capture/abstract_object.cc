@@ -196,6 +196,7 @@ std::string AbstractObjectBase::ToString(PyObject *op, bool print_type, size_t l
   if (op == nullptr) {
     return "<NULL>";
   }
+
   ReprRecursionScope scope(op);
   if (scope.ReEnter()) {
     return "...";
