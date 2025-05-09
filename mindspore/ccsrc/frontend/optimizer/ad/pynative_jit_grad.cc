@@ -273,15 +273,16 @@ std::pair<bool, FuncGraphPtr> GetBpropGraphWithParamalization(const pynative::Gr
   const bool need_forward_result = (grad_param->op_grad_info->out_value == nullptr);
   // Determine if forward node reuse is needed, first grad for high grad is ir_grad, no need reuse forward node
   const bool need_reuse_forward_node = need_forward_result && !grad_param->is_high_order;
+  grad_param->graph_cache_key = grad_param->graph_cache_key + (grad_param->is_high_order ? ".highorder" : "");
   MS_LOG(INFO) << "Get Bprop from fprop, need forward result: " << need_forward_result
                << " , need reuse forward node: " << need_reuse_forward_node
-               << " , is high order: " << grad_param->is_high_order;
+               << " , is high order: " << grad_param->is_high_order << " , cache key: " << grad_param->graph_cache_key;
 
   // 1. Check cache for existing graphs
   const auto it = pass_grad_graph_param_.find(grad_param->graph_cache_key);
   bool cache_hit = it != pass_grad_graph_param_.end();
   if (cache_hit) {
-    MS_LOG(DEBUG) << "Get ad grad graph by cache";
+    MS_LOG(INFO) << "Get ad grad graph by cache, cache key: " << grad_param->graph_cache_key;
     std::tie(forward_fg, after_opt_fg) = it->second;
   } else {
     // Generate forward graph with reused cnode as output
