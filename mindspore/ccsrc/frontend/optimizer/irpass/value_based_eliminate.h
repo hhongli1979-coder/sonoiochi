@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,14 +17,10 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_VALUE_BASED_ELIMINATE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_VALUE_BASED_ELIMINATE_H_
 
-#include "frontend/optimizer/irpass.h"
-#include "mindspore/ops/op_def/math_ops.h"
-#include "mindspore/ops/op_def/comparison_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "frontend/optimizer/irpass/prim_eliminate.h"
-#include "frontend/optimizer/optimizer_caller.h"
+#include "base/base.h"
 #include "frontend/optimizer/anf_visitor.h"
-#include "frontend/optimizer/pattern_matcher.h"
+#include "frontend/optimizer/optimizer.h"
+#include "frontend/optimizer/optimizer_caller.h"
 
 namespace mindspore {
 namespace opt {

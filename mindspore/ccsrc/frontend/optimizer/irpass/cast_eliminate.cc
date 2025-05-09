@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2024 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -87,6 +87,11 @@ AnfNodePtr CastSameTypeEliminater::operator()(const OptimizerPtr &, const AnfNod
   }
 
   return nullptr;
+}
+
+void CastSameTypeEliminater::Reset() {
+  src_ = nullptr;
+  tgt_ = nullptr;
 }
 
 void CastSameTypeEliminater::Visit(const AnfNodePtr &node) {
@@ -194,6 +199,28 @@ void TwoCastEliminater::Visit(const AnfNodePtr &node) {
   } else {
     t_ = node;
   }
+}
+
+void TwoCastEliminater::Reset() {
+  x_ = nullptr;
+  t_ = nullptr;
+  y_ = nullptr;
+}
+
+CastEliminater::CastEliminater() : cast_same_type_eliminater_(), two_cast_eliminater_() {}
+
+AnfNodePtr CastEliminater::operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
+  auto new_node = cast_same_type_eliminater_(optimizer, node);
+  if (new_node != nullptr) {
+    return new_node;
+  }
+
+  new_node = two_cast_eliminater_(optimizer, node);
+  if (new_node != nullptr) {
+    return new_node;
+  }
+
+  return nullptr;
 }
 }  // namespace irpass
 }  // namespace opt

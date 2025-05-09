@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2024 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,31 +17,14 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SPECIAL_OP_ELIMINATE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SPECIAL_OP_ELIMINATE_H_
 
-#include <securec.h>
-#include <algorithm>
-#include <memory>
 #include <vector>
 #include <string>
 
-#include "frontend/optimizer/optimizer_caller.h"
-#include "mindspore/ops/op_def/structure_ops.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "frontend/optimizer/pattern_matcher.h"
+#include "base/base.h"
 #include "frontend/optimizer/anf_visitor.h"
-#include "frontend/operator/ops.h"
-#include "frontend/optimizer/irpass.h"
-#include "frontend/optimizer/irpass/prim_eliminate.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/comm_manager.h"
-#include "include/common/utils/parallel_context.h"
-#include "frontend/parallel/step_parallel_utils.h"
-#include "pipeline/jit/ps/parse/resolve.h"
-#include "frontend/parallel/graph_util/graph_utils.h"
-#include "utils/tensor_construct_utils.h"
-#include "utils/ms_utils_secure.h"
+#include "frontend/optimizer/optimizer_caller.h"
+#include "frontend/optimizer/pattern_matcher.h"
 
 namespace mindspore {
 namespace opt {
