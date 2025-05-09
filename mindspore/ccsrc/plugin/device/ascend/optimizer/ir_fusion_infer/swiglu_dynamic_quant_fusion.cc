@@ -118,7 +118,9 @@ const AnfNodePtr SwiGLUDynamicQuantFusion::Process(const FuncGraphPtr &graph, co
   }
 
   auto soc = ms_context->ascend_soc_version();
-  if (!soc.empty() && soc.find("ascend910_93") == std::string::npos && soc.find("ascend910b") == std::string::npos) {
+  if (!soc.empty() && soc.find("ascend910_93") == std::string::npos &&
+      soc.find("ascend910b") == std::string::npos &&
+      soc.find("ascend310p") == std::string::npos) {
     MS_LOG(INFO) << "SwiGLUDynamicQuant does not support " << soc;
     return nullptr;
   }
