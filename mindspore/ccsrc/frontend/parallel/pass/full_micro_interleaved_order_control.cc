@@ -76,7 +76,7 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
                                 int64_t pipeline_micro = -1) {
   std::vector<std::pair<std::pair<size_t, size_t>, CNodePtr>> micro_interleaved_fp_bp_node_list0;
   std::vector<std::pair<std::pair<size_t, size_t>, CNodePtr>> micro_interleaved_fp_bp_node_list1;
-  MS_LOG(WARNING) << "m in";
+  MS_LOG(WARNING) << "m in pipeline_micro: " << pipeline_micro;
   for (size_t i = 0; i < origin_nodes_topological.size(); ++i) {
     auto cnode = origin_nodes_topological[i];
     //if (!common::AnfAlgo::IsCommunicationOp(cnode) || !cnode->HasAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER) ||
@@ -84,13 +84,14 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
       continue;
     }
     MS_LOG(WARNING) << "full comm node name: " << common::AnfAlgo::GetCNodeName(cnode);
-    MS_LOG(WARNING) << "is_forward: " << is_forward << "; IsBpropNode(cnode): " << IsBpropNode(cnode);
+    MS_LOG(WARNING) << "is_forward: " << is_forward << "; IsBpropNode(cnode): " << IsBpropNode(cnode) << "; micro_interleaved_index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
     //if (is_forward == IsBpropNode(cnode)) {
     //  MS_LOG(WARNING) << "f b ?";
     //  continue;
     //}
     if (pipeline_micro >= 0 && cnode->HasPrimalAttr(parallel::MICRO) &&
         GetValue<int64_t>(cnode->GetPrimalAttr(parallel::MICRO)) != pipeline_micro) {
+      MS_LOG(WARNING) << "m99";
       continue;
     }
     if (pipeline_micro >= 0 && !cnode->HasPrimalAttr(parallel::MICRO)) {
@@ -101,9 +102,11 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
     //  GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER));
     size_t micro_interleaved_index = GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
     if (micro_interleaved_index == 0) {
+       MS_LOG(WARNING) << "add 0 size: " << micro_interleaved_fp_bp_node_list0.size();
       //micro_interleaved_fp_bp_node_list0.push_back({{micro_interleaved_fp_bp_comm_order, i}, cnode});
       micro_interleaved_fp_bp_node_list0.push_back({{micro_interleaved_fp_bp_node_list0.size(), i}, cnode});
     } else if (micro_interleaved_index == 1) {
+      MS_LOG(WARNING) << "add 1 size: " << micro_interleaved_fp_bp_node_list1.size();
       //micro_interleaved_fp_bp_node_list1.push_back({{micro_interleaved_fp_bp_comm_order, i}, cnode});
       micro_interleaved_fp_bp_node_list1.push_back({{micro_interleaved_fp_bp_node_list1.size(), i}, cnode});
     } else {
@@ -119,8 +122,10 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
             [](auto pair1, auto pair2) { return pair1.first.first < pair2.first.first; });
   std::sort(micro_interleaved_fp_bp_node_list1.begin(), micro_interleaved_fp_bp_node_list1.end(),
             [](auto pair1, auto pair2) { return pair1.first.first < pair2.first.first; });
+  MS_LOG(WARNING) << "m10";
   for (size_t i = 0; i < micro_interleaved_fp_bp_node_list0.size(); ++i) {
     std::vector<CNodePtr> fp_bp_node_same_id;
+    MS_LOG(WARNING) << "m11";
     if (micro_interleaved_fp_bp_node_list0[i].first.first != micro_interleaved_fp_bp_node_list1[i].first.first) {
       MS_LOG(INFO) << "micro_interleaved_fp_bp_node_list0.first.first: " << micro_interleaved_fp_bp_node_list0[i].first.first << "; micro_interleaved_fp_bp_node_list1.first.first" << micro_interleaved_fp_bp_node_list1[i].first.first;
       MS_LOG(INFO) << "0 node: " << micro_interleaved_fp_bp_node_list0[i].second->fullname_with_scope() << "1 node: " << micro_interleaved_fp_bp_node_list1[i].second->fullname_with_scope();
@@ -133,6 +138,7 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
   }
   std::sort((*micro_interleaved_fp_bp_node_list).begin(), (*micro_interleaved_fp_bp_node_list).end(),
             [](auto pair1, auto pair2) { return pair1.first < pair2.first; });
+  MS_LOG(WARNING) << "m 12";
   return true;
 }
 
