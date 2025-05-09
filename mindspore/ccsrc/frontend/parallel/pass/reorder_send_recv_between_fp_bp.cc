@@ -98,6 +98,10 @@ void ReorderSendRecvBetweenFpBp(const FuncGraphPtr &graph) {
   if (!is_step_in()) {
     return;
   }
+
+  // Add attr to all node.
+  SetCNodeAttr(graph, "ReorderSendRecvBetweenFpBp");
+
   MS_EXCEPTION_IF_NULL(graph);
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -144,6 +148,34 @@ void ReorderSendRecvBetweenFpBp(const FuncGraphPtr &graph) {
         InsertReorderDepend(graph, input_comm_cnode_input_comm_cnode, user_comm_cnode, unique_id);
       }
     }
+  }
+
+  const auto &circle_nodes = FindGraphCircle(graph);
+  if (!circle_nodes.empty()) {
+    MS_LOG(ERROR) << "Have circle node.";
+    // todo: need to handle circle nodes.
+    const auto &all_nodes = TopoSort(graph->output(), SuccIncoming, AlwaysInclude, true);
+    for (const auto &node: all_nodes) {
+      if (!IsPrimitiveCNode(node, prim::kPrimDepend)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      // Not new added node.
+      if (cnode->HasAttr("ReorderSendRecvBetweenFpBp")) {
+        continue;
+      }
+      auto replace_node = cnode->input(1);
+      manager->Replace(cnode, replace_node);
+    }
+  }
+  // todo: need to utilize erase attr with FindGraphCircle.
+  // Erase all attribute
+  const auto &all_nodes = TopoSort(graph->output());
+  for (const auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    node->cast<CNodePtr>()->EraseAttr("ReorderSendRecvBetweenFpBp");
   }
 }
 }  // namespace parallel
