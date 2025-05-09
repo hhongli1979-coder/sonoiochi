@@ -188,7 +188,7 @@ class COMMON_EXPORT AnfAlgo {
   static TypeId GetCNodeOutputPrecision(const AnfNodePtr &node);
   // get fix output precision from prev node, input_idx is the input index of current node related to prev node.
   static TypeId GetPrevNodeOutputPrecision(const AnfNodePtr &node, size_t input_idx);
-  static std::string GetMoveToDstStr(const AnfNodePtr &node);
+  static std::string GetMoveToDstStr(const AnfNodePtr &node, size_t input_idx = 2);
   static bool IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr);
   static bool IsNodeOutputDynamicShape(const AnfNodePtr &node);
   static bool IsDynamicShape(const AnfNodePtr &node);
@@ -338,7 +338,10 @@ class COMMON_EXPORT AnfAlgo {
   static void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node,
                            const FuncGraphManagerPtr &manager, const FuncGraphPtr &root,
                            const std::string &attr_tag = "", const size_t post_node_input_index = 1);
-
+  static bool IsNeededOverlapComm(const CNodePtr &cnode, const std::string &pp_1f1b_value);
+  static AnfNodePtr GetInputNode(const AnfNodePtr &node,
+                                 std::function<std::pair<bool, size_t>(const CNodePtr &)> check_filter);
+  static bool IsNeededShape(const CNodePtr &cnode);
   static bool IsMonadType(const TypeId &type_id);
   // check if is GE backend
   static bool IsBackendGe();
