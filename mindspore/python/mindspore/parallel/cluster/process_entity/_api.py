@@ -22,7 +22,7 @@ import socket
 import psutil
 import mindspore.log as logger
 from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url, \
-    _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip
+    _is_local_ip, _convert_addr_to_ip, _send_scale_num, _get_local_ip, _get_config_bind_core_policy
 
 
 class _Node:
@@ -276,8 +276,17 @@ class _ProcessManager:
                            "You can access 'RANK_ID' environment variable after calling "
                            "'mindspore.communication.init()'")
 
+        runtime_conf_str = os.environ.get('MS_DEV_RUNTIME_CONF')
+        config_bind_core, device_to_cpu_map, core_reserved_num = _get_config_bind_core_policy(runtime_conf_str)
+
         for i in range(self.local_worker_num):
             os.environ["DEVICE_ID"] = str(i)
+            env_rt_visible_devices = os.getenv('ASCEND_RT_VISIBLE_DEVICES')
+            if env_rt_visible_devices:
+                list_rt_visible_devices = [int(device.strip()) for device
+                                           in env_rt_visible_devices.split(',') if device.strip()]
+                device_id = list_rt_visible_devices[i]
+
             node_id, log_name = self._get_node_id_and_log_path(i)
             if node_id is None:
                 logger.warning(f"Rank ids will be assigned automatically, "
@@ -294,12 +303,17 @@ class _ProcessManager:
                 logger.warning(f"In dryrun case, RANK_ID is assigned to {self.sim_rank_id}.")
 
             if self.bind_core:
-                cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
-                if not cpu_num.isdigit():
-                    raise RuntimeError(f"Got cpu number from '/proc/cpuinfo' is {cpu_num}, failed to bind core.")
-                avg = int(cpu_num) // self.local_worker_num
-                cpu_start = avg * i
-                cpu_end = cpu_start + avg - 1
+                if config_bind_core:
+                    available_cpus = device_to_cpu_map[device_id]
+                    cpu_start = available_cpus[core_reserved_num]
+                    cpu_end = available_cpus[-1]
+                else:
+                    cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
+                    if not cpu_num.isdigit():
+                        raise RuntimeError(f"Got cpu number from '/proc/cpuinfo' is {cpu_num}, failed to bind core.")
+                    avg = int(cpu_num) // self.local_worker_num
+                    cpu_start = avg * i
+                    cpu_end = cpu_start + avg - 1
                 cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
             else:
                 cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
