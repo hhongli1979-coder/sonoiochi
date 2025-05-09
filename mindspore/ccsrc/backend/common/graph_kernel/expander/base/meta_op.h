@@ -45,6 +45,7 @@ enum class MetaOp : int {
   MatMul,
   Mul,
   Neg,
+  Pow,
   Reciprocal,
   ReduceMax,
   ReduceMin,
@@ -93,6 +94,7 @@ inline static std::string MetaOpStr[static_cast<int>(MetaOp::MetaOpNum)] = {
   "MatMul",            // MetaOp::MatMul
   "Mul",               // MetaOp::Mul
   "Neg",               // MetaOp::Neg
+  "Pow",               // MetaOp::Neg
   "Reciprocal",        // MetaOp::Reciprocal
   "ReduceMax",         // MetaOp::ReduceMax
   "ReduceMin",         // MetaOp::ReduceMin

@@ -78,6 +78,8 @@ class DvmKernelMod : public KernelMod {
 
   void DumpToFile();
 
+  std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const override { return {inputs_shape_.size()}; }
+
  protected:
   std::vector<ShapeVector> inputs_shape_;
   std::vector<ShapeVector> outputs_shape_;

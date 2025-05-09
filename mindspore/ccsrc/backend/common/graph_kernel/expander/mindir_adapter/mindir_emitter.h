@@ -99,6 +99,7 @@ class MindirEmitter : public Emitter {
     nullptr,                          // MetaOp::MatMul
     &MindirEmitter::DefaultEmitFunc,  // MetaOp::Mul
     &MindirEmitter::DefaultEmitFunc,  // MetaOp::Neg
+    &MindirEmitter::DefaultEmitFunc,  // MetaOp::Pow
     &MindirEmitter::DefaultEmitFunc,  // MetaOp::Reciprocal
     &MindirEmitter::ReduceEmitFunc,   // MetaOp::ReduceMax
     &MindirEmitter::ReduceEmitFunc,   // MetaOp::ReduceMin
