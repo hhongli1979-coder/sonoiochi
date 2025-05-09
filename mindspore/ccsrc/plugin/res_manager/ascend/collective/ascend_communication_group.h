@@ -34,7 +34,8 @@ constexpr int INNER_COMM_NAME_MAX_LENGTH = 128;
 class AscendCommunicationGroup : public CommunicationGroup {
  public:
   explicit AscendCommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
-                                    uint32_t global_rank, uint32_t local_group_rank, uint32_t local_group_size);
+                                    uint32_t global_rank, uint32_t local_group_rank, uint32_t local_group_size,
+                                    uint32_t buffersize);
 
   ~AscendCommunicationGroup() override = default;
 
@@ -60,6 +61,9 @@ class AscendCommunicationGroup : public CommunicationGroup {
  private:
   // Initialpize HCCL config parameters, such as hcclBufferSize and hcclDeterministic.
   void InitializeCommConfig();
+
+  // The HCCL buffersize set by API.
+  uint32_t buffersize_;
 
   // The HCCL unique id for this group. Used to initialize this group's communicator.
   HcclRootInfo unique_id_;

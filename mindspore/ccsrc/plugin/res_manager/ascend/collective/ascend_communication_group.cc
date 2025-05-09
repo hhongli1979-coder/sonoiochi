@@ -35,8 +35,9 @@ namespace device {
 namespace ascend {
 AscendCommunicationGroup::AscendCommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks,
                                                    uint32_t global_rank, uint32_t local_group_rank,
-                                                   uint32_t local_group_size)
+                                                   uint32_t local_group_size, uint32_t buffersize)
     : CommunicationGroup(name, group_ranks, global_rank, local_group_rank, local_group_size),
+      buffersize_(buffersize),
       unique_id_({}),
       comm_(nullptr),
       config_({}) {
@@ -130,8 +131,12 @@ bool AscendCommunicationGroup::Finalize() {
 void AscendCommunicationGroup::InitializeCommConfig() {
   HcclCommConfigInit(&config_);
   auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
-  uint32_t buffsize = instance->GetBuffsize(name_);
-  config_.hcclBufferSize = buffsize == 0 ? HCCL_COMM_DEFAULT_BUFFSIZE : buffsize;
+  if (buffersize_ > 0) {
+    config_.hcclBufferSize = buffersize_;
+  } else {
+    uint32_t buffsize = instance->GetBuffsize(name_);
+    config_.hcclBufferSize = buffsize == 0 ? HCCL_COMM_DEFAULT_BUFFSIZE : buffsize;
+  }
   // The hcclDeterministic configured for the communicator is preferentially based on the parameter in the context,
   // or if this parameter is not configured, hcclDeterministic is configured based on the environment variable
   // 'HCCL_DETERMINISTIC'.
@@ -143,18 +148,18 @@ void AscendCommunicationGroup::InitializeCommConfig() {
 
 bool AscendCommunicationGroup::InitializeByRootInfoConfig(void *root_info, uint32_t group_size, uint32_t group_rank) {
   InitializeCommConfig();
-  MS_LOG(WARNING) << "Start to initialize communicator by HcclCommInitRootInfo for " << name_ << ", hcclBufferSize is "
-                  << config_.hcclBufferSize << " MB."
-                  << " hcclDeterministic is " << config_.hcclDeterministic;
+  MS_LOG(WARNING) << "Start to initialize communicator by HcclCommInitRootInfoConfig for " << name_
+                  << ", hcclBufferSize is " << config_.hcclBufferSize << " MB, hcclDeterministic is "
+                  << config_.hcclDeterministic;
   unique_id_ = *(static_cast<HcclRootInfo *>(root_info));
   // MindSpore 2.5 uses HcclCommInitRootInfo to avoid using hcclconfig feature.
-  if (HcclCommInitRootInfo(static_cast<uint32_t>(group_size), &unique_id_, static_cast<uint32_t>(group_rank), &comm_) !=
-      static_cast<int32_t>(HCCL_SUCCESS)) {
+  if (HcclCommInitRootInfoConfig(static_cast<uint32_t>(group_size), &unique_id_, static_cast<uint32_t>(group_rank),
+                                 &config_, &comm_) != static_cast<int32_t>(HCCL_SUCCESS)) {
     const string &error_message = ErrorManagerAdapter::GetErrorMessage(true);
-    MS_LOG(ERROR) << "HcclCommInitRootInfo failed. " + error_message;
+    MS_LOG(ERROR) << "HcclCommInitRootInfoConfig failed. " + error_message;
     return false;
   }
-  MS_LOG(WARNING) << "End to initialize communicator by HcclCommInitRootInfo for " << name_;
+  MS_LOG(WARNING) << "End to initialize communicator by HcclCommInitRootInfoConfig for " << name_;
   return true;
 }
 
@@ -163,8 +168,8 @@ bool AscendCommunicationGroup::InitializeByRankTable(std::string rank_table, uin
   if (name_ == kHCCLGlobalGroupName) {
     // Initialize global communicator by 'HcclCommInitClusterInfoConfig'.
     MS_LOG(WARNING) << "Start to initialize communicator by HcclCommInitClusterInfoConfig for " << name_
-                    << ", hcclBufferSize is " << config_.hcclBufferSize << " MB."
-                    << " hcclDeterministic is " << config_.hcclDeterministic;
+                    << ", hcclBufferSize is " << config_.hcclBufferSize << " MB. hcclDeterministic is "
+                    << config_.hcclDeterministic;
     if (hccl::HcclAdapter::GetInstance().HcclCommInitClusterInfoConfig(static_cast<const char *>(rank_table.c_str()),
                                                                        static_cast<uint32_t>(global_rank_), &config_,
                                                                        &comm_) != static_cast<int32_t>(HCCL_SUCCESS)) {
@@ -176,8 +181,8 @@ bool AscendCommunicationGroup::InitializeByRankTable(std::string rank_table, uin
   } else {
     // split sub communicator from global communicator by 'HcclCreateSubCommConfig'.
     MS_LOG(WARNING) << "Start to initialize communicator by HcclCreateSubCommConfig for " << name_
-                    << ", hcclBufferSize is " << config_.hcclBufferSize << " MB."
-                    << " hcclDeterministic is " << config_.hcclDeterministic;
+                    << ", hcclBufferSize is " << config_.hcclBufferSize << " MB. hcclDeterministic is "
+                    << config_.hcclDeterministic;
     // The HCCL global communicator. This is used as a parameter to segment sub communicator if initializing with
     // 'HcclCreateSubCommConfig'.
     auto global_comm = AscendCollectiveCommLib::GetInstance().HcclCommunicator(kHCCLGlobalGroupName);
