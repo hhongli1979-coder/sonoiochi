@@ -23,6 +23,7 @@ from tests.st.utils import test_utils
 from tests.st.ops.test_tools.ops_binary_cases import ops_binary_cases, OpsBinaryCase
 from tests.st.ops.test_tools.test_op import TEST_OP
 from tests.device_utils import set_device, get_device
+from tests.mark_utils import arg_mark
 
 
 class Net2d(nn.Cell):
@@ -34,6 +35,7 @@ class Net2d(nn.Cell):
         return self.mint_conv2d(input_x, weight, bias, stride, padding, dilation, groups)
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_conv2d_default(mode):
     """
@@ -79,6 +81,7 @@ def test_ops_conv2d_default(mode):
     assert np.allclose(output.asnumpy(), expected, atol=1e-4, rtol=1e-4)
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_conv2d_padding_same(mode):
     """
@@ -123,6 +126,7 @@ def test_ops_conv2d_padding_same(mode):
     assert np.allclose(output.asnumpy(), expected, atol=1e-4, rtol=1e-4)
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_conv2d_with_bf16():
     """
     Feature: The weight init of conv2d with type of bfloat16.
@@ -150,6 +154,7 @@ def test_conv2d_with_bf16():
     assert np.allclose(output.asnumpy(), expected)
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 def test_conv2d_dynamic():
     """
     Feature: mint.nn.functional.conv2d
@@ -175,6 +180,7 @@ def test_conv2d_dynamic():
             case_config={'disable_input_check': True})
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_conv2d_backward(context_mode):
     """
@@ -228,6 +234,7 @@ def test_conv2d_backward(context_mode):
     assert np.allclose(grad_output[2].asnumpy(), expected_bias_grad, atol=1e-4, rtol=1e-4)
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level2', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_conv2d_vmap(context_mode):
     """
@@ -322,6 +329,7 @@ def ops_conv2d_binary_case3(input_binary_data=None, output_binary_data=None):
     ops_conv2d_binary_compare(input_binary_data, output_binary_data, (4, 4), (0, 0), (1, 1), 1)
 
 
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_conv2d_binary_cases(context_mode):
     """
