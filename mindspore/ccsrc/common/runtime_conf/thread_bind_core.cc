@@ -23,6 +23,11 @@
 #include <pthread.h>
 #include <unistd.h>
 #endif
+#include <iostream>
+#include <string>
+#include <vector>
+#include <map>
+#include <stdexcept>
 #include <algorithm>
 #include <sstream>
 #include <nlohmann/json.hpp>
@@ -245,5 +250,166 @@ void ThreadBindCore::bind_thread_core(const std::vector<int> &cpu_list, int64_t 
 }
 
 bool ThreadBindCore::unbind_thread_core(const std::string &thread_name) { return true; }
+
+struct CpuAffinityConfig {
+  int mode;
+  std::map<std::string, std::vector<int>> device_cores;
+  std::map<std::string, std::vector<int>> module_cores;
+};
+
+std::vector<int> parse_cpu_range(const std::string &rangeStr) {
+  std::vector<int> cores;
+  std::string inner = rangeStr.substr(1, rangeStr.size() - 2);
+  size_t dashPos = inner.find('-');
+  if (dashPos != std::string::npos) {
+    int start = std::stoi(inner.substr(0, dashPos));
+    int end = std::stoi(inner.substr(dashPos + 1));
+    for (int i = start; i <= end; ++i) {
+      cores.push_back(i);
+    }
+  } else {
+    std::stringstream ss(inner);
+    std::string item;
+    while (std::getline(ss, item, ',')) {
+      if (!item.empty()) {
+        cores.push_back(std::stoi(item));
+      }
+    }
+  }
+  return cores;
+}
+
+CpuAffinityConfig parse_cpu_affinity(const std::string &envStr) {
+  CpuAffinityConfig config;
+  size_t pos = 0;
+
+  // parse mode，first part.
+  size_t commaPos = envStr.find(',');
+  if (commaPos == std::string::npos) {
+    throw std::runtime_error("Invalid SET_CPU_AFFINITY format");
+  }
+
+  config.mode = std::stoi(envStr.substr(0, commaPos));
+  pos = commaPos + 1;
+
+  // parse device to cpu range，second part.
+  size_t braceStart = envStr.find('{', pos);
+  size_t braceEnd = envStr.find('}', braceStart);
+  if (braceStart == std::string::npos || braceEnd == std::string::npos) {
+    throw std::runtime_error("Invalid device section in SET_CPU_AFFINITY");
+  }
+
+  std::string deviceSection = envStr.substr(braceStart + 1, braceEnd - braceStart - 1);
+  pos = braceEnd + 1;
+
+  std::stringstream deviceSS(deviceSection);
+  std::string deviceItem;
+  while (std::getline(deviceSS, deviceItem, ',')) {
+    size_t colonPos = deviceItem.find(':');
+    if (colonPos != std::string::npos) {
+      std::string deviceName = deviceItem.substr(0, colonPos);
+      std::string rangeStr = deviceItem.substr(colonPos + 1);
+      config.device_cores[deviceName] = parse_cpu_range(rangeStr);
+    }
+  }
+
+  // parse module to cpu index, third part.
+  if (pos >= envStr.size() || envStr[pos] != ',') {
+    return config;  // 没有模块部分
+  }
+  pos++;
+
+  braceStart = envStr.find('{', pos);
+  braceEnd = envStr.find('}', braceStart);
+  if (braceStart == std::string::npos || braceEnd == std::string::npos) {
+    return config;
+  }
+
+  std::string moduleSection = envStr.substr(braceStart + 1, braceEnd - braceStart - 1);
+
+  std::stringstream moduleSS(moduleSection);
+  std::string moduleItem;
+  while (std::getline(moduleSS, moduleItem, ',')) {
+    size_t colonPos = moduleItem.find(':');
+    if (colonPos != std::string::npos) {
+      std::string moduleName = moduleItem.substr(0, colonPos);
+      std::string rangeStr = moduleItem.substr(colonPos + 1);
+      config.module_cores[moduleName] = parse_cpu_range(rangeStr);
+    }
+  }
+
+  return config;
+}
+
+// 打印配置信息
+void printConfig(const CpuAffinityConfig &config) {
+  std::cout << "Mode: " << config.mode << std::endl;
+
+  std::cout << "\nDevice CPU Affinity:" << std::endl;
+  for (const auto &entry : config.device_cores) {
+    std::cout << "  " << entry.first << ": [";
+    for (size_t i = 0; i < entry.second.size(); ++i) {
+      if (i != 0) std::cout << ", ";
+      std::cout << entry.second[i];
+    }
+    std::cout << "]" << std::endl;
+  }
+
+  std::cout << "\nModule CPU Affinity:" << std::endl;
+  for (const auto &entry : config.module_cores) {
+    std::cout << "  " << entry.first << ": [";
+    for (size_t i = 0; i < entry.second.size(); ++i) {
+      if (i != 0) std::cout << ", ";
+      std::cout << entry.second[i];
+    }
+    std::cout << "]" << std::endl;
+  }
+}
+
+bool ThreadBindCore::parse_env_thread_bind_core_policy(const kBindCoreModule &module_name, uint32_t device_id) {
+  auto it = env_thread_bind_core_policy_.find(module_name);
+  if (it != env_thread_bind_core_policy_.end()) {
+    return true;
+  }
+
+  std::string envStr = common::GetEnv("SET_CPU_AFFINITY");
+  if (envStr.empty()) {
+    MS_LOG(INFO) << "SET_CPU_AFFINITY environment variable not set, config cpu affinity is not enabled";
+    return false;
+  }
+
+  try {
+    CpuAffinityConfig config = parse_cpu_affinity(envStr);
+    printConfig(config);
+  } catch (const std::exception &e) {
+    MS_LOG(WARNING) << "Error parsing SET_CPU_AFFINITY: " << e.what() << " config cpu affinity is not enabled";
+    return false;
+  }
+
+  if (process_bind_core_policy_.find(device_id) == process_bind_core_policy_.end()) {
+    MS_LOG(WARNING) << "Bind core policy does not include the physical device_id of this process, thread bind core "
+                       "function is not enabled. ";
+    return false;
+  }
+  env_thread_bind_core_policy_[kBindCoreModule::kMAIN] = process_bind_core_policy_[device_id][kMainThread];
+  env_thread_bind_core_policy_[kBindCoreModule::kRUNTIME] = process_bind_core_policy_[device_id][kRunTimeThread];
+  env_thread_bind_core_policy_[kBindCoreModule::kPYNATIVE] = process_bind_core_policy_[device_id][kPynativeThread];
+
+  remaining_core_list = process_bind_core_policy_[device_id][kDataThread];
+
+  // Allocate core resource for minddata, runtime batch launch.
+  if (SizeToUint(remaining_core_list.size()) <= group_launch_thread_num) {
+    MS_LOG(WARNING) << "The current process does not have enough thread resources for CPU affinity binding, thread "
+                       "bind core function is not enabled.";
+    env_thread_bind_core_policy_.clear();
+    return false;
+  }
+  env_thread_bind_core_policy_[kBindCoreModule::kMINDDATA] =
+    std::vector<int>(remaining_core_list.begin(), remaining_core_list.end() - group_launch_thread_num);
+  env_thread_bind_core_policy_[kBindCoreModule::kBATCHLAUNCH] =
+    std::vector<int>(remaining_core_list.end() - group_launch_thread_num, remaining_core_list.end());
+
+  return true;
+}
 }  // namespace runtime
 }  // namespace mindspore
