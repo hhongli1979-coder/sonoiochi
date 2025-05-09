@@ -1050,7 +1050,9 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   std::vector<size_t> op_selected_num(device::ascend::SelectedKernelType::NUM_KERNLE_TYPE, 0);
   bool has_aclop = false;
   SelectKernel(kernel_graph, &memo, &op_selected_num, &has_aclop);
-  if (has_aclop) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode && has_aclop) {
     static std::once_flag ge_init_flag_ = {};
     std::call_once(ge_init_flag_, [&]() {
       dynamic_cast<AscendDeviceContext *>(device_context_)->ContextInitGe();
