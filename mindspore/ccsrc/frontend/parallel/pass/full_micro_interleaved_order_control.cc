@@ -76,6 +76,7 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
                                 int64_t pipeline_micro = -1) {
   std::vector<std::pair<std::pair<size_t, size_t>, CNodePtr>> micro_interleaved_fp_bp_node_list0;
   std::vector<std::pair<std::pair<size_t, size_t>, CNodePtr>> micro_interleaved_fp_bp_node_list1;
+  MS_LOG(WARNING) << "m in";
   for (size_t i = 0; i < origin_nodes_topological.size(); ++i) {
     auto cnode = origin_nodes_topological[i];
     //if (!common::AnfAlgo::IsCommunicationOp(cnode) || !cnode->HasAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER) ||
@@ -83,10 +84,11 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
       continue;
     }
     MS_LOG(WARNING) << "full comm node name: " << common::AnfAlgo::GetCNodeName(cnode);
-    if (is_forward == IsBpropNode(cnode)) {
-    MS_LOG(WARNING) << "f b ?";
-      continue;
-    }
+    MS_LOG(WARNING) << "is_forward: " << is_forward << "; IsBpropNode(cnode): " << IsBpropNode(cnode);
+    //if (is_forward == IsBpropNode(cnode)) {
+    //  MS_LOG(WARNING) << "f b ?";
+    //  continue;
+    //}
     if (pipeline_micro >= 0 && cnode->HasPrimalAttr(parallel::MICRO) &&
         GetValue<int64_t>(cnode->GetPrimalAttr(parallel::MICRO)) != pipeline_micro) {
       continue;
@@ -110,6 +112,7 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
     }
   }
   if (micro_interleaved_fp_bp_node_list0.size() != micro_interleaved_fp_bp_node_list1.size()) {
+    MS_LOG(WARNING) << "m9";
     return false;
   }
   std::sort(micro_interleaved_fp_bp_node_list0.begin(), micro_interleaved_fp_bp_node_list0.end(),
@@ -161,6 +164,7 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     auto next_comm_node_b = next_comm_node_list[1];
     if (next_comm_node_a->size() < node_size_two || !IsPrimitiveCNode(next_comm_node_a->input(kIndex1)) ||
         comm_node_b->size() < node_size_two || !IsPrimitiveCNode(comm_node_b->input(kIndex1))) {
+      MS_LOG(WARNING) << "m7";
       continue;
     }
     auto next_comm_node_a_input_node = next_comm_node_a->input(kIndex1)->cast<CNodePtr>();
@@ -168,6 +172,7 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     auto comm_node_a_node_users = manager->node_users()[comm_node_a];
     auto comm_node_b_node_users = manager->node_users()[comm_node_b];
     if (comm_node_a_node_users.empty() || comm_node_b_node_users.empty()) {
+      MS_LOG(WARNING) << "m8";
       continue;
     }
     auto comm_node_a_output_node = comm_node_a_node_users.front().first;
