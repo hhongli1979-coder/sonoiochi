@@ -34,6 +34,7 @@
 #include "ir/anf.h"
 #include "utils/phase.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -240,6 +241,11 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
   MS_EXCEPTION_IF_NULL(func_graph);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto allreduce_cnode = node->cast<CNodePtr>();
+  MS_ASSERT(allreduce_cnode != nullptr);
+  if (allreduce_cnode->size() != kSizeTwo) {
+    return nullptr;
+  }
   if (IsKbkAclnnMode(kernel_graph)) {
     if (!IsSupportFusion(node)) {
       return nullptr;
@@ -270,14 +276,21 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
     if (!enable_matmul_allreduce) {
       return nullptr;
     }
+
+    auto matmul_cnode = allreduce_cnode->input(kIndex1)->cast<CNodePtr>();
+    MS_ASSERT(matmul_cnode != nullptr);
+    auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
+    auto matmul_allreduce_prim = CreateMatMulAllReducePrim(allreduce_prim, matmul_cnode);
+    auto group = GetValue<std::string>(matmul_allreduce_prim->GetAttr(kAttrNameGroup));
+    std::unordered_set<std::string> lccl_enabled_groups =
+      device::ascend::MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+    if (lccl_enabled_groups.find(group) == lccl_enabled_groups.end()) {
+      return nullptr;
+    }
 #endif  // ENABLE_INTERNAL_KERNELS
   }
 
   if (func_graph == nullptr || node == nullptr) {
-    return nullptr;
-  }
-  auto allreduce_cnode = node->cast<CNodePtr>();
-  if (allreduce_cnode->size() != kSizeTwo) {
     return nullptr;
   }
 

@@ -1263,11 +1263,28 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 }
 
 bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
-  static const std::set<std::string> kCommunicationOpNames = {
-    kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
-    kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
-    kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
-    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName, kAlltoAllVGEOpName};
+  static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,
+                                                              kAllGatherOpName,
+                                                              kBroadcastOpName,
+                                                              kReduceScatterOpName,
+                                                              kSendOpName,
+                                                              kReceiveOpName,
+                                                              kAlltoAllOpName,
+                                                              kAllToAllOpName,
+                                                              kAllToAllvOpName,
+                                                              kMuxReceiveOpName,
+                                                              kMuxSendOpName,
+                                                              kReduceOpName,
+                                                              kBarrierOpName,
+                                                              kCollectiveScatterOpName,
+                                                              kCollectiveGatherOpName,
+                                                              kMatMulAllReduceOpName,
+                                                              kBatchISendIRecvOpName,
+                                                              kAlltoAllVOpName,
+                                                              kAlltoAllVGEOpName,
+                                                              kAllGatherMatMulReduceScatterOpName,
+                                                              kAllGatherMatmulOpName,
+                                                              kMatmulReduceScatterOpName};
   return (kCommunicationOpNames.find(prim_name) != kCommunicationOpNames.end());
 }
 

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "base/base.h"
 #include "backend/common/pass/common/gllo_utils.h"
+#include "backend/common/pass/common/optimizer_utils.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -210,6 +211,220 @@ const AnfNodePtr MC2FusionBase::Process(const FuncGraphPtr &func_graph, const An
   return fusion_node;
 }
 
+bool isConsecutive(const RankList &list) {
+  for (size_t i = 1; i < list.size(); ++i) {
+    if (list[i] != list[i - 1] + 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool CreateCombineRankList(const RankList &ag_rank_list, const RankList &rs_rank_list, RankList *combined_rank_list,
+                           bool *inner_dim_is_ag_) {
+  // AG-MM-RS op need the ag_rank_list and rs_rank_list should be the last two dim of the device matrix,
+  // and the passed group should be the combined group of ag and rs.
+  // the inputs ag_rank_list, rs_rank_list should be sorted in increasing order.
+  // if (ag_rank_list == nullptr || rs_rank_list == nullptr || combined_rank_list == nullptr) {
+  //   MS_LOG(ERROR) << ": The rank_list is null.";
+  //   return false;
+  // }
+  bool ag_is_consecutive = isConsecutive(ag_rank_list);
+  bool rs_is_consecutive = isConsecutive(rs_rank_list);
+
+  if (ag_is_consecutive && rs_is_consecutive) {
+    return false;  // Both lists are consecutive, no need to check further
+  }
+
+  if (!ag_is_consecutive && !rs_is_consecutive) {
+    return false;  // Both lists are not consecutive, no need to check further
+  }
+
+  int64_t range = 0;
+  if (ag_is_consecutive) {
+    range = ag_rank_list.empty() ? 0 : ag_rank_list.back() - ag_rank_list.front();
+  } else if (rs_is_consecutive) {
+    range = rs_rank_list.empty() ? 0 : rs_rank_list.back() - rs_rank_list.front();
+  } else {
+    return false;  // Neither list is consecutive
+  }
+
+  const RankList &non_consecutive_list = ag_is_consecutive ? rs_rank_list : ag_rank_list;
+  const RankList &consecutive_list = ag_is_consecutive ? ag_rank_list : rs_rank_list;
+
+  for (size_t i = 1; i < non_consecutive_list.size(); ++i) {
+    if (non_consecutive_list[i] - non_consecutive_list[i - 1] != range + 1) {
+      return false;
+    }
+  }
+
+  *inner_dim_is_ag_ = ag_is_consecutive;
+
+  RankList commonElements;
+  std::set_intersection(ag_rank_list.begin(), ag_rank_list.end(), rs_rank_list.begin(), rs_rank_list.end(),
+                        std::back_inserter(commonElements));
+  if (commonElements.size() != 1) {
+    return false;
+  }
+  auto max_rank_id = non_consecutive_list.back() + consecutive_list.back() - commonElements.front();
+  auto min_rank_id = non_consecutive_list.front() + consecutive_list.front() - commonElements.front();
+  for (int64_t i = min_rank_id; i <= max_rank_id; ++i) {
+    combined_rank_list->push_back(i);
+  }
+  return true;
+}
+
+const VectorRef AllGatherMatmulReduceScatterFusion::DefineFusionPattern() const {
+  MS_LOG(DEBUG) << "Do AllGatherMatmulReduceScatterPattern.";
+  // MatMul
+  auto x_input = std::make_shared<Var>();       // input x
+  auto w_input = std::make_shared<Var>();       // input w
+  auto transpose_x1 = std::make_shared<Var>();  // transpose_x1
+  auto transpose_x2 = std::make_shared<Var>();  // transpose_x2
+  MS_CHECK_TRUE_RET(w_input != nullptr, {});
+  MS_CHECK_TRUE_RET(x_input != nullptr, {});
+  MS_CHECK_TRUE_RET(transpose_x1 != nullptr, {});
+  MS_CHECK_TRUE_RET(transpose_x2 != nullptr, {});
+
+  auto is_allgather = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAllGather>);
+  MS_CHECK_TRUE_RET(is_allgather != nullptr, {});
+
+  auto allgather_x = VectorRef({is_allgather, x_input});
+
+  auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMul>);
+  MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
+  auto matmul = VectorRef({is_matmul, allgather_x, w_input, transpose_x1, transpose_x2});
+
+  // ReduceScatter
+  auto is_reduce_scatter = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReduceScatter>);
+  MS_CHECK_TRUE_RET(is_reduce_scatter != nullptr, {});
+  auto reduce_scatter = VectorRef({is_reduce_scatter, matmul});
+  return reduce_scatter;
+}
+
+CNodePtr AllGatherMatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                               const EquivPtr &equiv) const {
+  MS_LOG(DEBUG) << "Create AllGatherMatmulReduceScatter CNode";
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  if (context_ptr->ascend_soc_version() == "ascend310p") {
+    // AllGatherMatmulReduceScatter is not support for atlas A2/A3.
+    return nullptr;
+  }
+
+  auto reduce_scatter_cnode = node->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(reduce_scatter_cnode != nullptr, {});
+
+  // Check MatMul
+  auto matmul_cnode = reduce_scatter_cnode->input(kIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(matmul_cnode != nullptr, {});
+  MS_CHECK_TRUE_RET(matmul_cnode->func_graph() == reduce_scatter_cnode->func_graph(), {});
+
+  auto matmul_cnode_users = matmul_cnode->func_graph()->manager()->node_users()[matmul_cnode];
+  MS_CHECK_TRUE_RET(matmul_cnode_users.size() == 1, {});
+
+  auto trans_input = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
+  auto trans_x2 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
+  MS_CHECK_TRUE_RET(!trans_input, {});
+
+  // Check AllGather
+  auto all_gather_cnode = matmul_cnode->input(kIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(all_gather_cnode != nullptr, {});
+  MS_CHECK_TRUE_RET(all_gather_cnode->func_graph() == matmul_cnode->func_graph(), {});
+
+  // AllGather should only have one user, this will restrict the qkv_concat and ffn_concat should be enabled in
+  // MindFormers.
+  auto all_gather_cnode_users = matmul_cnode->func_graph()->manager()->node_users()[all_gather_cnode];
+  MS_CHECK_TRUE_RET(all_gather_cnode_users.size() == 1, {});
+
+  // Check Input dtype and shape
+  auto input = all_gather_cnode->input(kIndex1);
+  auto x2 = matmul_cnode->input(kIndex2);
+  std::vector<TypeId> valid_type_list = {kFloat16->type_id(), kBFloat16->type_id()};
+  MS_CHECK_TRUE_RET(IsNodesDTypeSameAndValid({input, x2}, valid_type_list), {});
+
+  auto input_shape = GetShape(input);
+  MS_CHECK_TRUE_RET(input_shape.size() == kSizeTwo, {});
+  MS_CHECK_TRUE_RET(GetShape(x2).size() == kSizeTwo, {});
+
+  constexpr int64_t kMaxValue = 65535;
+  constexpr int64_t kMinValue = 256;
+  int64_t input_dim1 = input_shape[kIndex1];
+  if (input_dim1 >= kMaxValue || input_dim1 < kMinValue) {
+    MS_LOG(WARNING) << "The second dimension of input is " << input_dim1
+                    << ", but aclnnAllGatherMatmulReduceScatter required should be between " << kMinValue
+                    << " (inclusive) and " << kMaxValue << " (exclusive).";
+    return nullptr;
+  }
+
+  // New AllGatherMatmulReduceScatter op
+  auto allgather_matmul_reduce_scatter_prim = prim::kPrimAllGatherMatmulReduceScatter->Clone();
+  MS_CHECK_TRUE_RET(allgather_matmul_reduce_scatter_prim, {});
+  auto reduce_scatter_prim = GetCNodePrimitive(reduce_scatter_cnode);
+  auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);
+  // TODO: kAttrGroup需要把allgather和reducescatter的group合成一个大group，并且给定好ag_dim、rs_dim和inner_dim_is_ag
+  auto reduce_scatter_group = reduce_scatter_prim->GetAttr(kAttrGroup);
+  auto all_gather_group = all_gather_prim->GetAttr(kAttrGroup);
+  MS_LOG(DEBUG) << "AllGatherMatmulReduceScatter Op: combine all_gather_group: " << all_gather_group
+                << " and reduce_scatter_group: " << reduce_scatter_group;
+
+  auto ag_dim = GetValue<int64_t>(all_gather_prim->GetAttr(kAttrRankSize));
+  auto rs_dim = GetValue<int64_t>(reduce_scatter_prim->GetAttr(kAttrRankSize));  // TODO
+
+  // Create big comm group with ag_dim and rs_dim
+  RankList ag_rank_list = GetValue<RankList>(all_gather_prim->GetAttr(kAttrRankList));
+  RankList rs_rank_list = GetValue<RankList>(reduce_scatter_prim->GetAttr(kAttrRankList));
+  std::sort(ag_rank_list.begin(), ag_rank_list.end());  // sorted in increasing order
+  std::sort(rs_rank_list.begin(), rs_rank_list.end());  // sorted in increasing order
+  RankList combined_rank_list;
+  bool inner_dim_is_ag = true;
+  if (!CreateCombineRankList(ag_rank_list, rs_rank_list, &combined_rank_list, &inner_dim_is_ag) ||
+      combined_rank_list.empty()) {
+    MS_LOG(WARNING)
+      << "Create combine rank list of AllGather and ReduceScatter for AllGatherMatmulReduceScatter Op failed.";
+    return nullptr;
+  }
+  // kAttrGroup需要把allgather和reducescatter的group合成一个大group，并且给定好ag_dim、rs_dim和inner_dim_is_ag
+  std::string two_d_tp_group_name;
+  if (!OptimizerUtils::CreateGroup(combined_rank_list, &two_d_tp_group_name)) {
+    MS_LOG(WARNING) << "Create group for AllGatherMatmulReduceScatter Op failed.";
+    return nullptr;
+  }
+  int64_t world_size = ag_dim * rs_dim;
+  allgather_matmul_reduce_scatter_prim->AddAttr(kAttrGroup, MakeValue<std::string>(two_d_tp_group_name));
+  allgather_matmul_reduce_scatter_prim->AddAttr(kAttrRankSize, MakeValue<int64_t>(world_size));
+  allgather_matmul_reduce_scatter_prim->AddAttr(kAttrRankList, MakeValue<std::vector<uint32_t>>(combined_rank_list));
+  allgather_matmul_reduce_scatter_prim->AddAttr(kAttrGroupRankIds,
+                                                MakeValue<std::vector<uint32_t>>(combined_rank_list));
+  allgather_matmul_reduce_scatter_prim->AddAttr("fusion", MakeValue(static_cast<int64_t>(1)));
+  allgather_matmul_reduce_scatter_prim->AddAttr("no_eliminate", MakeValue(true));
+
+  allgather_matmul_reduce_scatter_prim->AddAttr("ag_dim", MakeValue<int64_t>(ag_dim));
+  allgather_matmul_reduce_scatter_prim->AddAttr("rs_dim", MakeValue<int64_t>(rs_dim));
+  allgather_matmul_reduce_scatter_prim->AddAttr("inner_dim_is_ag", MakeValue<bool>(inner_dim_is_ag));
+  allgather_matmul_reduce_scatter_prim->AddAttr(kAttrOp, reduce_scatter_prim->GetAttr(kAttrOp));
+  allgather_matmul_reduce_scatter_prim->AddAttr("bias", mindspore::kNone);
+  allgather_matmul_reduce_scatter_prim->AddAttr("comm_turn", MakeValue<int64_t>(0));
+
+  allgather_matmul_reduce_scatter_prim->AddAttr("transpose_a", MakeValue<bool>(trans_input));
+  allgather_matmul_reduce_scatter_prim->AddAttr("transpose_b", MakeValue<bool>(trans_x2));
+
+  auto kernel_graph = func_graph->cast<std::shared_ptr<mindspore::session::KernelGraph>>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+
+  auto all_gather_matmul_reduce_scatter_cnode =
+    func_graph->NewCNode({NewValueNode(allgather_matmul_reduce_scatter_prim), input, x2});
+  if (all_gather_matmul_reduce_scatter_cnode == nullptr) {
+    MS_LOG(DEBUG) << "New matmul_reduce_scatter_cnode should not be null, but it is null.";
+    return nullptr;
+  }
+
+  all_gather_matmul_reduce_scatter_cnode->set_abstract(reduce_scatter_cnode->abstract()->Clone());
+  all_gather_matmul_reduce_scatter_cnode->set_scope(reduce_scatter_cnode->scope());
+  MS_LOG(DEBUG) << "Create AllGatherMatmulReduceScatter cnode success.";
+  return all_gather_matmul_reduce_scatter_cnode;
+}
+
 std::vector<std::string> MatmulReduceScatterFusion::MustExistPrimitiveName() const {
   std::vector<std::string> ret{prim::kPrimMatMul->name(), prim::kPrimReduceScatter->name()};
   return ret;
@@ -239,6 +454,27 @@ const VectorRef MatmulReduceScatterFusion::DefineFusionPattern() const {
   return reduce_scatter;
 }
 
+bool EnableLccl() {
+  auto ascend_soc_version = MsContext::GetInstance()->ascend_soc_version();
+  if (ascend_soc_version != "ascend910b" && ascend_soc_version != "ascend910_93") {
+    return false;
+  }
+  auto enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    static bool disable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "off";
+    if (disable_lccl) {
+      return false;
+    }
+    return true;
+  } else {
+    static bool enable_lccl = common::GetEnv("MS_ENABLE_LCCL") == "on";
+    if (enable_lccl) {
+      return true;
+    }
+    return false;
+  }
+}
+
 CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                       const EquivPtr &equiv) const {
   MS_LOG(DEBUG) << "Create MatmulReduceScatter CNode";
@@ -263,11 +499,13 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   MS_CHECK_TRUE_RET(IsNodesDTypeSameAndValid({input, x2}, valid_type_list), {});
 
   auto matmul_cnode_users = matmul_cnode->func_graph()->manager()->node_users()[matmul_cnode];
-  MS_CHECK_TRUE_RET(matmul_cnode_users.size() == 1, {});
 
   auto trans_input = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto trans_x2 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
-  MS_CHECK_TRUE_RET(!trans_input, {});
+  if (!EnableLccl()) {
+    // Ensure trans_input is false for mc2 fusion
+    MS_CHECK_TRUE_RET(!trans_input, {});
+  }
 
   auto input_shape = GetShape(input);
   MS_CHECK_TRUE_RET(input_shape.size() == kSizeTwo, {});
@@ -293,6 +531,7 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
     MS_LOG(WARNING) << "The reduce op is " << reduce_op << ", but aclnnMatmulReduceScatter only support sum.";
     return nullptr;
   }
+  matmul_reduce_scatter_prim->AddAttr(kAttrOp, reduce_scatter_prim->GetAttr(kAttrOp));
 
   auto kernel_graph = func_graph->cast<std::shared_ptr<mindspore::session::KernelGraph>>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
@@ -309,6 +548,12 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   }
   matmul_reduce_scatter_cnode->set_abstract(reduce_scatter_cnode->abstract()->Clone());
   matmul_reduce_scatter_cnode->set_scope(reduce_scatter_cnode->scope());
+  for (const auto &matmul_cnode_user_pair : matmul_cnode_users) {
+    if (common::AnfAlgo::CheckPrimitiveType(matmul_cnode_user_pair.first, prim::kPrimUpdateState)) {
+      matmul_cnode->func_graph()->manager()->SetEdge(matmul_cnode_user_pair.first, matmul_cnode_user_pair.second,
+                                                     matmul_reduce_scatter_cnode);
+    }
+  }
   MS_LOG(DEBUG) << "Create MatmulReduceScatter cnode success.";
   return matmul_reduce_scatter_cnode;
 }
@@ -383,8 +628,11 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
 
   auto trans_input = GetInputValueFromCNode<bool>(matmul_cnode, kIndex3);
   auto trans_x2 = GetInputValueFromCNode<bool>(matmul_cnode, kIndex4);
-  MS_CHECK_TRUE_RET(!trans_input, {});
-
+  if (!EnableLccl()) {
+    // Ensure trans_input is false for mc2 fusion
+    MS_CHECK_TRUE_RET(!trans_input, {});
+  }
+  // create op
   auto all_gather_matmul_prim = prim::kPrimAllGatherMatmul->Clone();
   MS_CHECK_TRUE_RET(all_gather_matmul_prim, {});
   auto all_gather_prim = GetCNodePrimitive(all_gather_cnode);

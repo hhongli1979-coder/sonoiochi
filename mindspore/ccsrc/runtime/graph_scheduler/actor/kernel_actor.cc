@@ -307,7 +307,8 @@ void KernelActor::InitMultiStreamInfo() {
                            std::string::npos != kernel_->fullname_with_scope().find("_matmul_reduce_scatter") ||
                            std::string::npos != kernel_->fullname_with_scope().find("MatmulReduceScatter-") ||
                            std::string::npos != kernel_->fullname_with_scope().find("AllGatherMatmul-") ||
-                           std::string::npos != kernel_->fullname_with_scope().find("MatMulAllReduce-");
+                           std::string::npos != kernel_->fullname_with_scope().find("MatMulAllReduce-") ||
+                           std::string::npos != kernel_->fullname_with_scope().find("AllGatherMatmulReduceScatter-");
   is_mc2_kernel_ = (common::IsEnableRuntimeConfig(common::kRuntimeMultiStream)) &&
                    !common::IsDisableRuntimeConfig(kRuntimeMc2Event) && match_mc2_pattern;
 
