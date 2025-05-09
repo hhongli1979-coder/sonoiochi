@@ -35,6 +35,7 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "runtime/device/move_to.h"
+#include "ir/device_address_maker.h"
 
 namespace mindspore {
 namespace tensor {
@@ -355,9 +356,16 @@ TensorPtr TensorPybind::MakeTensorOfNumpy(const py::array &input) {
   }
   // Get tensor shape.
   ShapeVector shape(buf.shape.begin(), buf.shape.end());
+
   // Make a tensor with shared data with numpy array.
   auto tensor_data = std::make_shared<TensorDataNumpy>(std::move(buf));
-  return std::make_shared<Tensor>(dtype, shape, tensor_data);
+
+  auto device_address = DeviceAddressMaker(tensor_data->data(), dtype, shape)
+                          .set_deleter([tensor_data](void *) {})
+                          .set_maker(GetDeviceAddressMaker(device::DeviceType::kCPU))
+                          .make_device_address();
+
+  return std::make_shared<Tensor>(dtype, shape, device_address);
 }
 
 /// Creates a Tensor from a numpy array without copy, use persistent tensor data
@@ -377,8 +385,9 @@ TensorPtr TensorPybind::MakePersistentDataTensorOfNumpy(const py::array &input, 
   // Get tensor shape.
   ShapeVector shape(buf.shape.begin(), buf.shape.end());
   // Make a tensor with shared data with numpy array.
+  // todo: delete PersistentTensorDataNumpy
   auto tensor_data = std::make_shared<PersistentTensorDataNumpy>(std::move(buf), static_cast<int>(slice_num));
-  return std::make_shared<Tensor>(dtype, shape, tensor_data);
+  return std::make_shared<Tensor>(dtype, shape, MakeDeviceAddress(dtype, shape, tensor_data));
 }
 
 void TensorPybind::SetUserData(const TensorPtr &tensor, const py::str &key, const py::object &value) {
@@ -413,9 +422,9 @@ static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_
 
 static py::buffer_info GetPyBufferInfo(const Tensor &tensor) {
   std::vector<ssize_t> shape(tensor.shape().begin(), tensor.shape().end());
-  std::vector<ssize_t> strides = GetStrides(shape, tensor.data().itemsize());
+  std::vector<ssize_t> strides = GetStrides(shape, tensor.ItemSize());
   return py::buffer_info{
-    tensor.data_c(), tensor.data().itemsize(), GetPyTypeFormat(tensor.data_type()), tensor.DataDim(), shape, strides};
+    tensor.data_c(), tensor.ItemSize(), GetPyTypeFormat(tensor.data_type()), tensor.DataDim(), shape, strides};
 }
 
 py::tuple TensorPybind::GetPyTupleShape(const Tensor &tensor) {
@@ -721,7 +730,7 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
   // We can NOT use Tensor as the owner since its TensorData may change
   // by other operations such as AssignValue().
   py::gil_scoped_acquire acquire;
-  py::object owner = py::cast(tensor.data_ptr());
+  py::object owner = py::cast(tensor.device_address());
   auto data_numpy = dynamic_cast<const TensorDataNumpy *>(&tensor.data());
   if (data_numpy != nullptr) {
     // Return internal numpy array if tensor data is implemented base on it.

@@ -125,7 +125,8 @@ ValuePtr CopyTensorValueWithNewId(const FrontendOpRunInfoPtr &op_run_info, const
     CreateDeviceAddressForTensor(op_run_info, tensor);
 #endif
     // This constructor will make a tensor with the new id
-    auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape(), tensor->data_ptr());
+    auto new_tensor = std::make_shared<tensor::Tensor>(tensor->data_type(), tensor->shape());
+    // todo: check tensor->data need ?
     new_tensor->set_need_pipeline_sync(true);
     new_tensor->set_device_address(tensor->device_address());
     new_tensor->set_contiguous_callback(tensor->contiguous_callback());
