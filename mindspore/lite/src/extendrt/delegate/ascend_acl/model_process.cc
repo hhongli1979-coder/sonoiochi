@@ -510,61 +510,61 @@ Status ModelProcess::DestroyOutputsBuffer() {
 }
 
 Status ModelProcess::PrepareMutiModelShare(const void *om_data, size_t om_data_size) {
-  size_t work_size = 0;
-  size_t weight_size = 0;
-  auto acl_ret = CALL_ASCEND_API(aclmdlQuerySizeFromMem, om_data, om_data_size, &work_size, &weight_size);
-  if (acl_ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call aclmdlQuerySizeFromMem failed, ret = " << acl_ret;
-    return kLiteError;
-  }
-  MS_LOG(INFO) << "work_size: " << work_size << " weight_size: " << weight_size;
-  auto ret = AclMemManager::GetInstance().UpdateWorkspace(work_size, device_id_);
-  if (ret != lite::RET_OK) {
-    MS_LOG(ERROR) << "update workspace failed, ret = " << ret;
-    return kLiteError;
-  }
-  auto model_path = options_->model_path;
-  ret = AclMemManager::GetInstance().UpdateWeightspace(model_path, weight_size, device_id_);
-  if (ret != lite::RET_OK) {
-    MS_LOG(ERROR) << "update weightspace failed, ret = " << ret;
-    return kLiteError;
-  }
+//  size_t work_size = 0;
+//  size_t weight_size = 0;
+//  auto acl_ret = CALL_ASCEND_API(aclmdlQuerySizeFromMem, om_data, om_data_size, &work_size, &weight_size);
+//  if (acl_ret != ACL_ERROR_NONE) {
+//    MS_LOG(ERROR) << "Call aclmdlQuerySizeFromMem failed, ret = " << acl_ret;
+//    return kLiteError;
+//  }
+//  MS_LOG(INFO) << "work_size: " << work_size << " weight_size: " << weight_size;
+//  auto ret = AclMemManager::GetInstance().UpdateWorkspace(work_size, device_id_);
+//  if (ret != lite::RET_OK) {
+//    MS_LOG(ERROR) << "update workspace failed, ret = " << ret;
+//    return kLiteError;
+//  }
+//  auto model_path = options_->model_path;
+//  ret = AclMemManager::GetInstance().UpdateWeightspace(model_path, weight_size, device_id_);
+//  if (ret != lite::RET_OK) {
+//    MS_LOG(ERROR) << "update weightspace failed, ret = " << ret;
+//    return kLiteError;
+//  }
   return kSuccess;
 }
 
 Status ModelProcess::ShareWeightspaceProcess(const size_t &work_size) {
-  MS_LOG(INFO) << "Share weight space.";
-  auto model_path = options_->model_path;
-  auto ret = AclMemManager::GetInstance().GetModelWeightMem(&weight_ptr_, model_path, device_id_);
-  MS_CHECK_TRUE_MSG(ret == lite::RET_OK, kLiteError, "Get weight mem failed!");
-  if (work_size == 0) {
-    work_ptr_ = nullptr;
-  } else {
-    auto acl_ret = CALL_ASCEND_API(aclrtMalloc, &(work_ptr_), work_size, ACL_MEM_MALLOC_HUGE_FIRST);
-    if (acl_ret != ACL_ERROR_NONE) {
-      MS_LOG(ERROR) << "Call aclrtMalloc failed, err_code = " << acl_ret;
-      return kLiteError;
-    }
-  }
+//  MS_LOG(INFO) << "Share weight space.";
+//  auto model_path = options_->model_path;
+//  auto ret = AclMemManager::GetInstance().GetModelWeightMem(&weight_ptr_, model_path, device_id_);
+//  MS_CHECK_TRUE_MSG(ret == lite::RET_OK, kLiteError, "Get weight mem failed!");
+//  if (work_size == 0) {
+//    work_ptr_ = nullptr;
+//  } else {
+//    auto acl_ret = CALL_ASCEND_API(aclrtMalloc, &(work_ptr_), work_size, ACL_MEM_MALLOC_HUGE_FIRST);
+//    if (acl_ret != ACL_ERROR_NONE) {
+//      MS_LOG(ERROR) << "Call aclrtMalloc failed, err_code = " << acl_ret;
+//      return kLiteError;
+//    }
+//  }
   return kSuccess;
 }
 
 Status ModelProcess::ShareWorkspaceProcess(const size_t &work_size, const size_t &weight_size) {
-  MS_LOG(INFO) << "Share work space.";
-  if (work_size == 0) {
-    MS_LOG(WARNING) << "Dynamic input model not support share workspace.";
-    work_ptr_ = nullptr;
-  } else {
-
-    auto ret = AclMemManager::GetInstance().GetModelWorkMem(&work_ptr_, device_id_, thread_id);
-    MS_CHECK_TRUE_MSG(ret == lite::RET_OK, kLiteError, "Get work mem failed!");
-  }
-  auto acl_ret = CALL_ASCEND_API(aclrtMalloc, &(weight_ptr_), weight_size, ACL_MEM_MALLOC_HUGE_FIRST);
-  if (acl_ret != ACL_ERROR_NONE) {
-    MS_LOG(ERROR) << "Call aclrtMalloc failed, err_code = " << acl_ret;
-    return kLiteError;
-  }
-  is_sharing_workspace_ = true;
+//  MS_LOG(INFO) << "Share work space.";
+//  if (work_size == 0) {
+//    MS_LOG(WARNING) << "Dynamic input model not support share workspace.";
+//    work_ptr_ = nullptr;
+//  } else {
+//
+//    auto ret = AclMemManager::GetInstance().GetModelWorkMem(&work_ptr_, device_id_, thread_id);
+//    MS_CHECK_TRUE_MSG(ret == lite::RET_OK, kLiteError, "Get work mem failed!");
+//  }
+//  auto acl_ret = CALL_ASCEND_API(aclrtMalloc, &(weight_ptr_), weight_size, ACL_MEM_MALLOC_HUGE_FIRST);
+//  if (acl_ret != ACL_ERROR_NONE) {
+//    MS_LOG(ERROR) << "Call aclrtMalloc failed, err_code = " << acl_ret;
+//    return kLiteError;
+//  }
+//  is_sharing_workspace_ = true;
   return kSuccess;
 }
 
