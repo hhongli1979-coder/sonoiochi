@@ -85,10 +85,10 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
     }
     MS_LOG(WARNING) << "full comm node name: " << common::AnfAlgo::GetCNodeName(cnode);
     MS_LOG(WARNING) << "is_forward: " << is_forward << "; IsBpropNode(cnode): " << IsBpropNode(cnode) << "; micro_interleaved_index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
-    //if (is_forward == IsBpropNode(cnode)) {
-    //  MS_LOG(WARNING) << "f b ?";
-    //  continue;
-    //}
+    if (is_forward == IsBpropNode(cnode)) {
+      MS_LOG(WARNING) << "f b ?";
+      continue;
+    }
     if (pipeline_micro >= 0 && cnode->HasPrimalAttr(parallel::MICRO) &&
         GetValue<int64_t>(cnode->GetPrimalAttr(parallel::MICRO)) != pipeline_micro) {
       MS_LOG(WARNING) << "m99";
