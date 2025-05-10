@@ -295,6 +295,11 @@ inline bool IsExecuteSimulation() {
 
 inline bool IsDryRun() {
   static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
+  static bool first_get_launch_skipped_env = true;
+  if (first_get_launch_skipped_env && IsCompileSimulation()) {
+    SetEnv(kLaunchSkippedEnv, "all");
+    first_get_launch_skipped_env = false;
+  }
   static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
   static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || IsCompileSimulation());
   return skip_launch;
