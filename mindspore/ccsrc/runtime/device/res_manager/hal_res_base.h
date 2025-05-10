@@ -207,6 +207,8 @@ class RES_EXPORT HalResBase {
     return nullptr;
   }
 
+  virtual MindGraphPtr CreateMindGraph() { return nullptr; }
+
   // Destroy specified device event.
   virtual bool DestroyEvent(const DeviceEventPtr &event) { return false; }
 

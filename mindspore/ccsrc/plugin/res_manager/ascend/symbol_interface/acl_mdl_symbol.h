@@ -67,6 +67,7 @@ ORIGIN_METHOD(aclmdlRICaptureBegin, aclError, aclrtStream, aclmdlRICaptureMode)
 ORIGIN_METHOD(aclmdlRICaptureGetInfo, aclError, aclrtStream, aclmdlRICaptureStatus *, aclmdlRI *)
 ORIGIN_METHOD(aclmdlRICaptureEnd, aclError, aclrtStream, aclmdlRI *)
 ORIGIN_METHOD(aclmdlRIExecuteAsync, aclError, aclmdlRI, aclrtStream)
+ORIGIN_METHOD(aclmdlRIDestroy, aclError, aclmdlRI)
 
 extern aclmdlAddDatasetBufferFunObj aclmdlAddDatasetBuffer_;
 extern aclmdlCreateDatasetFunObj aclmdlCreateDataset_;
@@ -115,6 +116,7 @@ extern aclmdlRICaptureBeginFunObj aclmdlRICaptureBegin_;
 extern aclmdlRICaptureGetInfoFunObj aclmdlRICaptureGetInfo_;
 extern aclmdlRICaptureEndFunObj aclmdlRICaptureEnd_;
 extern aclmdlRIExecuteAsyncFunObj aclmdlRIExecuteAsync_;
+extern aclmdlRIDestroyFunObj aclmdlRIDestroy_;
 
 void LoadAclMdlApiSymbol(const std::string &ascend_path);
 }  // namespace mindspore::device::ascend

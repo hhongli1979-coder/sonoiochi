@@ -25,15 +25,20 @@ namespace mindspore::device::ascend {
 
 class ASCEND_RES_MANAGER_EXPORT AscendMindGraph : public MindGraph {
  public:
+  AscendMindGraph() = default;
+  ~AscendMindGraph() override;
   void CaptureBegin(uint32_t stream_id) override;
   void CaptureGetInfo(uint32_t stream_id) override;
   void CaptureEnd(uint32_t stream_id) override;
   void ExecuteCaptureGraph(uint32_t stream_id) override;
 
  protected:
-  aclmdlRICaptureMode mode;
-  aclmdlRICaptureStatus *status{nullptr};
-  aclmdlRI *modelRI{nullptr};
+  aclrtStream capture_stream_{nullptr};
+  // aclmdlRICaptureMode: ACL_MODEL_RI_CAPTURE_MODE_GLOBAL=0, ACL_MODEL_RI_CAPTURE_MODE_THREAD_LOCAL,
+  // ACL_MODEL_RI_CAPTURE_MODE_RELAXED
+  aclmdlRICaptureMode mode_{aclmdlRICaptureMode::ACL_MODEL_RI_CAPTURE_MODE_RELAXED};
+  aclmdlRI model_ri_{nullptr};
+  bool finish_capture_graph_{false};
 };
 }  // namespace mindspore::device::ascend
 #endif  // MINDSPORE_ASCEND_EVENT_H
