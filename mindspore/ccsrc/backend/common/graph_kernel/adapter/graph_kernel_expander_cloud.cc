@@ -71,6 +71,9 @@ bool DvmSupported(const AnfNodePtr &node) {
     prim::kPrimReduceMean, prim::kPrimMeanExt, prim::kPrimLogSoftmaxGrad,
     prim::kPrimSqueeze,    prim::kPrimTile,    prim::kPrimExpandDims,
   };
+  if (node->cast<CNodePtr>()->HasPrimalAttr(kChunk)) {
+    return false;
+  }
   if (!std::any_of(exclude_ops.begin(), exclude_ops.end(),
                    [&node](const PrimitivePtr &prim) { return IsPrimitiveCNode(node, prim); })) {
     auto cnode = node->cast<CNodePtr>();
