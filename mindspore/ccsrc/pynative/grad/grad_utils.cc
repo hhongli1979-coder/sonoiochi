@@ -231,6 +231,10 @@ InputType AutoGradUtil::SetTensorGradInfo(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto auto_grad_meta_data = autograd::impl::get_autograd_meta_impl(tensor);
   if (auto_grad_meta_data != nullptr) {
+    if (tensor->is_parameter()) {
+      MS_LOG(DEBUG) << "Set output type to parameter";
+      auto_grad_meta_data->set_input_type(InputType::kParameter);
+    }
     if (auto_grad_meta_data->input_type() != InputType::kUnkown) {
       return auto_grad_meta_data->input_type();
     }

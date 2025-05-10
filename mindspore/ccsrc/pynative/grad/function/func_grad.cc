@@ -765,6 +765,10 @@ void FuncGrad::CallCustomBprop(const CustomContext &context) {
   MS_LOG(DEBUG) << "Begin Call CallCustomBprop";
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kEmitOp,
                                      "ConstructCustomFunctionEdge", false);
+  if (!PyNativeAlgo::AutoGradUtil::NeedGrad(context.inputs)) {
+    MS_LOG(DEBUG) << "The Custom bprop no need grad";
+    return;
+  }
   BackwardNodePtr custom_fn;
   PyNativeAlgo::AutoGradUtil::CheckRecomputeInputs(context.inputs, context.is_recompute);
   auto flatten_inputs = CommonUtils::FlattenTensorSeqInValueSeq(context.inputs);
