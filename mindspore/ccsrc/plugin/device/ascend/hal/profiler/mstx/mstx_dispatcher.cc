@@ -262,7 +262,7 @@ bool MstxDispatcher::IsMsleaksEnable() {
 
 bool MstxDispatcher::IsMsleaksEnableImpl() {
   bool ret = false;
-  const char* envVal = std::getenv("LD_PRELOAD");
+  const char *envVal = std::getenv("LD_PRELOAD");
   if (envVal == nullptr) {
     return ret;
   }

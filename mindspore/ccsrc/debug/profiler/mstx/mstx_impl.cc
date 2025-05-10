@@ -209,7 +209,7 @@ mstxMemHeapHandle_t MstxImpl::MemHeapRegisterImpl(mstxDomainHandle_t domain, mst
   if (domain == nullptr) {
     return NULL;
   }
-  CALL_MSTX_API(mstxMemHeapRegister, domain, desc);
+  return CALL_MSTX_API(mstxMemHeapRegister, domain, desc);
 }
 
 }  // namespace profiler
