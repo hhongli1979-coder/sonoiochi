@@ -105,7 +105,7 @@ extern mstxDomainMarkAFunObj mstxDomainMarkA_;
 extern mstxDomainRangeStartAFunObj mstxDomainRangeStartA_;
 extern mstxDomainRangeEndFunObj mstxDomainRangeEnd_;
 extern mstxMemRegionsRegisterFunObj mstxMemRegionsRegister_;
-extern mstxMemRegionsUnregisterFunObj mstxMemUnRegionsRegister_;
+extern mstxMemRegionsUnregisterFunObj mstxMemRegionsUnregister_;
 extern mstxMemHeapRegisterFunObj mstxMemHeapRegister_;
 
 void LoadMstxApiSymbol(const std::string &ascend_path);
