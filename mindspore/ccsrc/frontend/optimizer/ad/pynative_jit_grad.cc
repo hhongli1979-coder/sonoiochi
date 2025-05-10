@@ -524,11 +524,11 @@ FuncGraphPtr BpropGenerator::GenerateBpropGraph() {
 
 FuncGraphPtr BpropGenerator::GenerateForwardGraph(const FuncGraphPtr &jit_forward_graph, bool do_renormalize) {
   if (!need_reuse_forward_node_) {
-    return OptimizeForwardGraph(BasicClone(jit_forward_graph), do_renormalize);
+    return jit_forward_graph;
   }
   auto primal_fg_iter = fprop_graph_->transforms().find("primal");
   if (primal_fg_iter == fprop_graph_->transforms().end()) {
-    return OptimizeForwardGraph(BasicClone(jit_forward_graph), do_renormalize);
+    return jit_forward_graph;
   }
   // Need modify forward output
   // From {kPrimReturn, original_output} ==> {kPrimReturn, {kPrimMakeTuple, original_output, reused_cnodes}}

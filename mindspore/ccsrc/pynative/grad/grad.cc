@@ -1801,18 +1801,9 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
   // plant tuple)
   grad_param->graph_cache_key = cur_top_cell_id + std::to_string(top_cell()->is_ir_grad());
   auto auto_grad_cell_ptr = top_cell()->auto_grad_cell_ptr();
-  if (forward()->enable_async()) {
-    forward()->WaitForwardTask();
-    auto task = [auto_grad_cell_ptr, grad_param]() {
-      if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
-        MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph ";
-      }
-    };
-    DispatchGradQueueTask(std::move(task));
-  } else {
-    if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
-      MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph ";
-    }
+  forward()->WaitForwardTask();
+  if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
+    MS_LOG(EXCEPTION) << "Failed to run ad grad for second grad graph ";
   }
   top_cell()->set_need_do_final_opt(true);
 }
