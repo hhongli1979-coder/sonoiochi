@@ -32,5 +32,5 @@ def test_pyboost_aclnn():
     my_ops = CustomOpBuilder("my_ops", ['jit_test_files/pyboost_aclnn_sum.cpp'], backend="Ascend").load()
     x = np.random.rand(4, 5, 6).astype(np.float32)
     expect = np.sum(np.abs(x), 1, keepdims=True)
-    output = my_ops.npu_reduce_sum(ms.Tensor(x), (1,), True)
+    output = my_ops.npu_abs_reduce_sum(ms.Tensor(x), (1,), True)
     assert np.allclose(output.asnumpy(), expect, 1e-3, 1e-3)
