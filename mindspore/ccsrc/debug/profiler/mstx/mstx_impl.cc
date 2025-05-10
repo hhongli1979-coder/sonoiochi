@@ -204,10 +204,10 @@ void MstxImpl::MemRegionsUnregisterImpl(mstxDomainHandle_t domain, mstxMemRegion
 }
 mstxMemHeapHandle_t MstxImpl::MemHeapRegisterImpl(mstxDomainHandle_t domain, mstxMemHeapDesc_t const *desc) {
   if (!IsSupportMstxApi(domain != nullptr)) {
-    return;
+    return NULL;
   }
   if (domain == nullptr) {
-    return;
+    return NULL;
   }
   CALL_MSTX_API(mstxMemHeapRegister, domain, desc);
 }
