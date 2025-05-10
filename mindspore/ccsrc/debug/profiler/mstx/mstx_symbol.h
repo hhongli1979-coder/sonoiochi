@@ -94,7 +94,7 @@ ORIGIN_METHOD(mstxDomainRangeEnd, void, mstxDomainHandle_t, uint64_t)
 
 ORIGIN_METHOD(mstxMemRegionsRegister, void, mstxDomainHandle_t, mstxMemRegionsRegisterBatch_t const*)
 ORIGIN_METHOD(mstxMemRegionsUnregister, void, mstxDomainHandle_t, mstxMemRegionsUnregisterBatch_t const*)
-ORIGIN_METHOD(mstxMemHeapRegister, mstxMemHeapHandle_t, stxDomainHandle_t, mstxMemHeapDesc_t const*)
+ORIGIN_METHOD(mstxMemHeapRegister, mstxMemHeapHandle_t, mstxDomainHandle_t, mstxMemHeapDesc_t const*)
 
 extern mstxMarkAFunObj mstxMarkA_;
 extern mstxRangeStartAFunObj mstxRangeStartA_;

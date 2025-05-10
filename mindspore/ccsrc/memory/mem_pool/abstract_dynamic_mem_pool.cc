@@ -1192,7 +1192,7 @@ void AbstractEnhancedDynamicMemPool::ReportMemoryPoolMallocInfoToMstx(void *addr
 void AbstractEnhancedDynamicMemPool::ReportMemoryPoolFreeInfoToMstx(void *addr) {
   if (memory_mstx_is_enabled_callback_ && memory_mstx_is_enabled_callback_()) {
     // Report memory data to mstx.
-    if (memory_mstx_region_callback_) {
+    if (memory_mstx_unregion_callback_) {
       memory_mstx_unregion_callback_(addr);
     }
     if (memory_mstx_heap_callback_) {
