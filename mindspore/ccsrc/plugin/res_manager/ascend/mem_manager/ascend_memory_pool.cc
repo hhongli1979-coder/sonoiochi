@@ -193,7 +193,7 @@ DeviceMemPtr DefaultEnhancedAscendMemoryPool::AllocTensorMem(size_t size, bool f
   auto device_addr = mem_buf->addr_;
 
   instance_->ReportMemoryPoolInfo();
-  instance_->ReportMemoryPoolInfoToMstx(device_addr);
+  instance_->ReportMemoryPoolMallocInfoToMstx(device_addr, align_size);
 
   // Adapt for dry run.
   if (IsNeedProfilieMemoryLog()) {
@@ -267,7 +267,7 @@ bool DefaultEnhancedAscendMemoryPool::DoFreeTensorMem(const DeviceMemPtr &device
   bool ret = instance_->DoFreeTensorMem(device_addr);
   if (ret) {
     instance_->ReportMemoryPoolInfo();
-    instance_->ReportMemoryPoolInfoToMstx(device_addr);
+    instance_->ReportMemoryPoolFreeInfoToMstx(device_addr);
 
     // Adapt for dry run.
     if (IsNeedProfilieMemoryLog()) {
@@ -510,7 +510,7 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
     });
 #endif
 
-    instance_->SetMemoryMstxCallback{
+    instance_->SetMemoryMstxCallback (
       [&](void *addr, size_t size) {
         uint32_t device_id = GetDeviceId();
         mindspore::profiler::mstxDomainHandle_t msleaksDomain =
@@ -522,7 +522,6 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
         mindspore::profiler::ascend::MstxDispatcher::GetInstance().MemRegionsRegister(msleaksDomain, &batch);
       },
       [&](void *addr) {
-        uint32_t device_id = GetDeviceId();
         mindspore::profiler::mstxDomainHandle_t msleaksDomain =
         mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
         mindspore::profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
@@ -545,7 +544,7 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
       [&]() -> bool {
         return mindspore::profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
       }
-    }
+    );
 
     enhanced_instance_->SetRankIdGetter([]() {
       size_t rank_id = SIZE_MAX;

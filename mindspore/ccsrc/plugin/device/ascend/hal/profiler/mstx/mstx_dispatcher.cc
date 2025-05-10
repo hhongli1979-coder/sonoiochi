@@ -255,6 +255,40 @@ void MstxDispatcher::Disable() {
 
 bool MstxDispatcher::IsEnable() { return MstxImpl::GetInstance().IsEnable(); }
 
+bool MstxDispatcher::IsMsleaksEnable() {
+  static bool isEnable = IsMsleaksEnableImpl();
+  return isEnable;
+}
+
+bool MstxDispatcher::IsMsleaksEnableImpl() {
+  bool ret;
+  const char* envVal = std::getenv("LD_PRELOAD");
+  if (envVal == nullptr) {
+    return ret;
+  }
+  static const std::string soName = "libascend_kernel_hook.so";
+  std::stringstream ss(envVal);
+  std::string path;
+  while (std::getline(ss, path, ':')) {
+    path = MstxRealPath(path);
+    if ((path.size() > soName.size()) && (path.substr(path.size() - soName.size()) == soName)) {
+      ret = true;
+      break;
+    }
+  }
+  return ret;
+}
+
+std::string MstxDispatcher::MstxRealPath(const std::string &path) {
+  if (path.empty() || path.size() > 4096) {
+    return "";
+  }
+  char realPath[4096] = {0};
+  if (realPath(path.c_str(), realPath) == nullptr) {
+    return "";
+  }
+  return std::string(realPath);
+}
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore

@@ -64,6 +64,10 @@ class MstxDispatcher {
   void Disable();
   bool IsEnable();
 
+  bool IsMsleaksEnable();
+  bool IsMsleaksEnableImpl();
+  std::string MstxRealPath(const std::string &path);
+
   inline bool GetRangeId() { return msRangeId_++; }
 
  private:

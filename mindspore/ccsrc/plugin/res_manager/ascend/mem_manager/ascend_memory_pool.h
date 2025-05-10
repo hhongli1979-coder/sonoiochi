@@ -207,7 +207,9 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
 
   void ReportMemoryPoolInfo() override { instance_->ReportMemoryPoolInfo(); }
 
-  void ReportMemoryPoolMallocInfoToMstx(void *ptr, size_t size) override { instance_->ReportMemoryPoolMallocInfoToMstx(ptr, size); }
+  void ReportMemoryPoolMallocInfoToMstx(void *ptr, size_t size) override {
+    instance_->ReportMemoryPoolMallocInfoToMstx(ptr, size);
+  }
 
   void ReportMemoryPoolFreeInfoToMstx(void *ptr) override { instance_->ReportMemoryPoolFreeInfoToMstx(ptr); }
 
