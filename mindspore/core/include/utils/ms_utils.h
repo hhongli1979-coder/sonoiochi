@@ -106,6 +106,7 @@ const char kRuntimeCpuAffinityMoudule[] = "cpu_affinity_module";
 const char kRuntimeActorThreadFixBind[] = "actor_thread_fix_bind";
 const char kRuntimeInputOptimize[] = "input_optimize";
 const char kRuntimeCommInitLcclOnly[] = "comm_init_lccl_only";
+const char kRuntimeSkipLaunchKernel[] = "skip_launch_kernel";
 // Runtime debug config.
 const char kRuntimeMemoryTrack[] = "memory_track";
 const char kRuntimeMemoryStat[] = "memory_statistics";
