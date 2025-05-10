@@ -332,9 +332,16 @@ bool IsMemoryPoolRecycle() {
   static bool optimize_mem = !common::IsDisableAllocConfig(common::kAllocMemoryRecycle);
   static bool disable_ge_kernel = IsDisableGeKernel();
   auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto is_ge = context_ptr->GetBackend() == kBackendGE;
   auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  return disable_ge_kernel && optimize_mem && mode == kGraphMode && task_sink;
+  auto oldb = disable_ge_kernel && optimize_mem && mode == kGraphMode && task_sink;
+  auto newb = disable_ge_kernel && optimize_mem && is_ge && task_sink;
+  if (oldb != newb) {
+    MS_LOG(EXCEPTION) << "###not equal, oldb: " << oldb << " newb: " << newb;
+  }
+  return disable_ge_kernel && optimize_mem && is_ge && task_sink;
 }
 
 bool IsEnableGraphPipeline() {
@@ -500,7 +507,7 @@ std::string GetFormatMode() {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     if (ms_context->ascend_soc_version() == "ascend910" && ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) &&
-        ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+        IsJit() && ms_context->GetBackend() == kBackendGE) {
       format_mode = "0";
     } else {
       format_mode = "1";
