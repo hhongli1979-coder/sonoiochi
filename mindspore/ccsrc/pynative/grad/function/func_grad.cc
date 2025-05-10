@@ -812,7 +812,7 @@ void ProcessPost(const ValuePtrList &flatten_outputs, const TensorPtrSet &dirty_
         auto base_tensor = flatten_outputs[i]->cast<tensor::TensorPtr>();
         auto view_meta = impl::get_view_autograd_meta_impl(base_tensor);
         if (view_meta) {
-          MS_LOG(DEBUG) << "Set creation type kMultiOutput for tensor " << base_tensor->id();
+          MS_LOG(DEBUG) << "set creation type kMultiOutput for tensor " << base_tensor->id();
           view_meta->set_creation_type(CreationType::kMultiOutput);
           view_meta->set_version_attr(base_tensor->version().current_version());
         }
