@@ -438,6 +438,20 @@ void ProcessOutputWithDict(const ValuePtrList &real_dout, size_t index, const Va
     MS_LOG(EXCEPTION) << "Get wrong data type " << op_output->ToString();
   }
 }
+
+std::vector<TensorMeta> GenerateInputsMeta(const std::vector<ValuePtr> &inputs) {
+  std::vector<TensorMeta> input_meta;
+  input_meta.reserve(inputs.size());
+  for (const auto &val : inputs) {
+    if (val->isa<tensor::BaseTensor>()) {
+      const auto tensor = val->cast<tensor::BaseTensorPtr>();
+      (void)input_meta.emplace_back(TensorMeta(tensor->shape(), tensor->Dtype()));
+    } else {
+      (void)input_meta.emplace_back();
+    }
+  }
+  return input_meta;
+}
 }  // namespace
 
 ValuePtrList FuncBackwardNode::CallBackward(const ValuePtrList &gradients_in) {
@@ -771,13 +785,14 @@ void FuncGrad::CallCustomBprop(const CustomContext &context) {
   auto flatten_outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(context.output);
   ConstructParameterNodes(flatten_inputs);
   UpdateCreationType(flatten_outputs);
+  auto input_meta = GenerateInputsMeta(flatten_inputs);
   {
     py::gil_scoped_acquire gil;
     py::list bprop_inputs = context.original_inputs.cast<py::list>();
     if (!context.is_recompute) {
       bprop_inputs.append(context.original_output);
     }
-    custom_fn = std::make_shared<CustomBackward>("CellCustomBackward", context.bprop_fn, bprop_inputs,
+    custom_fn = std::make_shared<CustomBackward>("CellCustomBackward", context.bprop_fn, bprop_inputs, input_meta,
                                                  GenerateFlattenAbs(flatten_outputs), context.is_recompute,
                                                  flatten_outputs.size());
   }
@@ -891,13 +906,13 @@ void FuncGrad::ProcessForwardOutput(const ValuePtrList &flatten_outputs, const T
 
 void FuncGrad::CallCustomFunction(const std::shared_ptr<FunctionContext> &context) {
   MS_LOG(DEBUG) << "Begin Call CallCustomFunction";
-
+  auto input_meta = GenerateInputsMeta(context->inputs);
   BackwardNodePtr custom_fn;
   {
     py::gil_scoped_acquire gil;
-    custom_fn =
-      std::make_shared<PyBackwardNode>("FunctionCustomBackward", context->backward_fn, context->obj,
-                                       GenerateFlattenAbs(context->flatten_outputs), context->flatten_outputs.size());
+    custom_fn = std::make_shared<PyBackwardNode>("FunctionCustomBackward", context->backward_fn, context->obj,
+                                                 std::move(input_meta), GenerateFlattenAbs(context->flatten_outputs),
+                                                 context->flatten_outputs.size());
   }
   ConstructParameterNodes(context->inputs);
   UpdateNextEdges(custom_fn, context->inputs);

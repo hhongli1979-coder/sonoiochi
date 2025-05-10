@@ -51,6 +51,24 @@ struct GradAttr {
   bool weight_param_is_tuple;
 };
 
+class TensorMeta {
+ public:
+  TensorMeta() : is_default_(true) {}
+  TensorMeta(const ShapeVector &shape, const TypePtr &dtype) : shape_(shape), dtype_(dtype) {}
+  bool IsBroadcastTo(const ShapeVector &shape) const;
+  bool IsSameShape(const ShapeVector &shape) const;
+  tensor::BaseTensorPtr ReduceGrad(const tensor::BaseTensorPtr &grad) const;
+  tensor::BaseTensorPtr Cast(const tensor::BaseTensorPtr &grad) const;
+  bool is_default() const { return is_default_; }
+  const ShapeVector &shape() const { return shape_; }
+  const TypePtr &dtype() const { return dtype_; }
+
+ private:
+  ShapeVector shape_{};
+  TypePtr dtype_{nullptr};
+  bool is_default_{false};
+};
+
 class AutoGradMetaData : public AutoGradMetaInterface {
  public:
   AutoGradMetaData() = default;
