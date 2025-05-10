@@ -28,14 +28,14 @@ typedef mstxDomainRegistration_t *mstxDomainHandle_t;
 
 struct mstxMemHeap_st;
 typedef struct mstxMemHeap_st mstxMemHeap_t;
-typedef mstxMemHeap_t* mstxMemHeapHandle_t;
+typedef mstxMemHeap_t *mstxMemHeapHandle_t;
 
 struct mstxMemRegion_st;
 typedef struct mstxMemRegion_st mstxMemRegion_t;
-typedef mstxMemRegion_t* mstxMemRegionHandle_t;
+typedef mstxMemRegion_t *mstxMemRegionHandle_t;
 
 typedef enum mstxMemType {
-  MSTX_MEM_TYPE_VIRTUAL_ADDRESS  = 0,
+  MSTX_MEM_TYPE_VIRTUAL_ADDRESS = 0,
 } mstxMemType;
 
 typedef struct mstxMemVirtualRangeDesc_t {
@@ -50,7 +50,7 @@ typedef struct mstxMemRegionsRegisterBatch_t {
   mstxMemType regionType;
   size_t regionCount;
   void const *regionDescArray;
-  mstxMemRegionHandle_t* regionHandleArrayOut;
+  mstxMemRegionHandle_t *regionHandleArrayOut;
 } mstxMemRegionsRegisterBatch_t;
 
 typedef enum mstxMemRegionRefType {
@@ -91,9 +91,9 @@ ORIGIN_METHOD(mstxDomainDestroy, void, mstxDomainHandle_t)
 ORIGIN_METHOD(mstxDomainMarkA, void, mstxDomainHandle_t, const char *, void *)
 ORIGIN_METHOD(mstxDomainRangeStartA, uint64_t, mstxDomainHandle_t, const char *, void *)
 ORIGIN_METHOD(mstxDomainRangeEnd, void, mstxDomainHandle_t, uint64_t)
-ORIGIN_METHOD(mstxMemRegionsRegister, void, mstxDomainHandle_t, mstxMemRegionsRegisterBatch_t const*)
-ORIGIN_METHOD(mstxMemRegionsUnregister, void, mstxDomainHandle_t, mstxMemRegionsUnregisterBatch_t const*)
-ORIGIN_METHOD(mstxMemHeapRegister, mstxMemHeapHandle_t, mstxDomainHandle_t, mstxMemHeapDesc_t const*)
+ORIGIN_METHOD(mstxMemRegionsRegister, void, mstxDomainHandle_t, mstxMemRegionsRegisterBatch_t const *)
+ORIGIN_METHOD(mstxMemRegionsUnregister, void, mstxDomainHandle_t, mstxMemRegionsUnregisterBatch_t const *)
+ORIGIN_METHOD(mstxMemHeapRegister, mstxMemHeapHandle_t, mstxDomainHandle_t, mstxMemHeapDesc_t const *)
 
 extern mstxMarkAFunObj mstxMarkA_;
 extern mstxRangeStartAFunObj mstxRangeStartA_;
