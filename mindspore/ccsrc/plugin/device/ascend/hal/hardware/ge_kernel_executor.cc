@@ -1120,7 +1120,7 @@ void GeKernelExecutor::DoStreamAssign(
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (ms_context->IsEnableInferBoost()) {
+  if (ms_context->IsEnableInferBoost() && common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {
     MS_LOG(INFO) << "InferBoost mode, skip assign stream.";
     return;
   }
