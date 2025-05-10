@@ -251,7 +251,7 @@ class BACKEND_EXPORT DynamicMemPool {
     memory_profiler_callback_ = memory_profiler_callback;
   }
 
-  void SetMemoryMstxCallback(const std::function<void(void *)> memory_mstx_region_calback,
+  void SetMemoryMstxCallback(const std::function<void(void *, size_t)> memory_mstx_region_calback,
                              const std::function<void(void *)> memory_mstx_unregion_calback,
                              const std::function<mindspore::profiler::mstxMemHeapHandle_t(void *)> memory_mstx_heap_calback,
                              const std::function<bool()> memory_mstx_is_enabled_callback) {
@@ -274,7 +274,7 @@ class BACKEND_EXPORT DynamicMemPool {
   std::function<void()> memory_profiler_callback_{nullptr};
   std::function<size_t()> rank_id_getter_ = []() { return SIZE_MAX; };
   std::function<void()> pipeline_callback_{nullptr};
-  std::function<void(void *)> memory_mstx_region_calback_{nullptr};
+  std::function<void(void *, size_t)> memory_mstx_region_calback_{nullptr};
   std::function<void(void *)> memory_mstx_unregion_calback_{nullptr};
   std::function<mindspore::profiler::mstxMemHeapHandle_t(void *)> memory_mstx_heap_calback_{nullptr};
   std::function<bool()> memory_mstx_is_enabled_callback_{nullptr};
