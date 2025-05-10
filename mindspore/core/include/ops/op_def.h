@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+
 #ifndef MINDSPORE_CORE_OPS_OP_DEF_H_
 #define MINDSPORE_CORE_OPS_OP_DEF_H_
 #include <string>
