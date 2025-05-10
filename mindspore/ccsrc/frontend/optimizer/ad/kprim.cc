@@ -347,7 +347,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
   }
   MS_EXCEPTION_IF_NULL(bprop_fg);
   MS_EXCEPTION_IF_NULL(bprop_fg->return_node());
-
+  bprop_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   SetDumpFlag(prim, bprop_fg);
   AdjustForAutoMonad(prim, bprop_fg);
   mindspore::HashMap<std::string, ValuePtr> primal_attrs;
@@ -696,9 +696,9 @@ FuncGraphPtr KPrim::FakeBprop(const ValueNodePtr &value_node, const pipeline::Re
     auto param = func_graph->add_parameter();
     // Mock derivatives for each inputs
     if (IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
-      outputs.push_back(func_graph->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), param}));
+      outputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim::GetPythonOps("zeros_like")), param}));
     } else {
-      outputs.push_back(func_graph->NewCNode({NewValueNode(fake_bprop), param}));
+      outputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(fake_bprop), param}));
     }
   }
   // mock params for out and dout
