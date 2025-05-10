@@ -34,6 +34,7 @@
 #include "include/backend/mem_reuse/mem_pool_util.h"
 #include "include/common/utils/stream_util.h"
 #include "ir/device_event.h"
+#include "ccsrc\debug\profiler\mstx\mstx_symbol.h"
 
 namespace mindspore {
 namespace device {
@@ -250,6 +251,16 @@ class BACKEND_EXPORT DynamicMemPool {
     memory_profiler_callback_ = memory_profiler_callback;
   }
 
+  void SetMemoryMstxCallback(const std::function<void(void *) memory_mstx_region_calback,
+                             const std::function<void(void *) memory_mstx_unregion_calback,
+                             const std::function<mindspore::profiler::mstxMemHeapHandle_t(void *) memory_mstx_heap_calback,
+                             const std::function<bool() memory_mstx_is_enabled_callback) {
+    memory_mstx_region_calback_ = memory_mstx_region_calback;
+    memory_mstx_unregion_calback_ = memory_mstx_unregion_calback;
+    memory_mstx_heap_calback_ = memory_mstx_heap_calback;
+    memory_mstx_is_enabled_callback_ = memory_mstx_is_enabled_callback;
+  }
+
   // Set rank id getter for memory pool to generate dump path.
   virtual void SetRankIdGetter(const std::function<size_t()> &rank_id_getter) {
     if (rank_id_getter != nullptr) {
@@ -263,6 +274,10 @@ class BACKEND_EXPORT DynamicMemPool {
   std::function<void()> memory_profiler_callback_{nullptr};
   std::function<size_t()> rank_id_getter_ = []() { return SIZE_MAX; };
   std::function<void()> pipeline_callback_{nullptr};
+  std::function<void(void *) memory_mstx_region_calback_{nullptr};
+  std::function<void(void *) memory_mstx_unregion_calback_{nullptr};
+  std::function<mindspore::profiler::mstxMemHeapHandle_t(void *) memory_mstx_heap_calback_{nullptr};
+  std::function<bool() memory_mstx_is_enabled_callback_{nullptr};
 };
 
 // Recording information for debugging the memory allocator.

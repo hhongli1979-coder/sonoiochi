@@ -231,6 +231,16 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
     memory_profiler_callback_();
   }
 
+  if (memory_mstx_is_enabled_callback_ && memory_mstx_is_enabled_callback_()) {
+    // Report memory data to mstx.
+    if (memory_mstx_region_callback_) {
+      memory_mstx_region_callback_(device_addr);
+    }
+    if (memory_mstx_heap_callback_) {
+      memory_mstx_heap_callback_(device_addr);
+    }
+  }
+
   if (IsNeedProfilieMemoryLog()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool alloc, total mem: " << TotalMemStatistics()
                     << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
@@ -848,6 +858,16 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
   // report memory data to profiler
   if (memory_profiler_callback_) {
     memory_profiler_callback_();
+  }
+
+  if (memory_mstx_is_enabled_callback_ && memory_mstx_is_enabled_callback_()) {
+    // Report memory data to mstx.
+    if (memory_mstx_region_callback_) {
+      memory_mstx_region_callback_(mem_buf->device_addr_);
+    }
+    if (memory_mstx_heap_callback_) {
+      memory_mstx_heap_callback_(mem_buf->device_addr_);
+    }
   }
 
   if (IsNeedProfilieMemoryLog()) {

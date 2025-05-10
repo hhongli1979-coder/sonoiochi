@@ -184,5 +184,33 @@ void MstxImpl::DomainDestroyImpl(mstxDomainHandle_t domain) {
   CALL_MSTX_API(mstxDomainDestroy, domain);
 }
 
+void MstxImpl::MemRegionsRegisterImpl(mstxDomainHandle_t domain, mstxMemRegionsRegisterBatch_t const *desc) {
+  if (!IsSupportMstxApi(true)) {
+    return;
+  }
+  if (domain == nullptr) {
+    return;
+  }
+  CALL_MSTX_API(mstxMemRegionsRegister, domain, desc);
+}
+void MstxImpl::MemRegionsUnregisterImpl(mstxDomainHandle_t domain, mstxMemRegionsUnregisterBatch_t const *desc) {
+  if (!IsSupportMstxApi(true)) {
+    return;
+  }
+  if (domain == nullptr) {
+    return;
+  }
+  CALL_MSTX_API(mstxMemRegionsUnregister, domain, desc);
+}
+mstxMemHeapHandle_t MstxImpl::MemHeapRegisterImpl(mstxDomainHandle_t domain, mstxMemHeapDesc_t const *desc) {
+  if (!IsSupportMstxApi(true)) {
+    return;
+  }
+  if (domain == nullptr) {
+    return;
+  }
+  CALL_MSTX_API(mstxMemHeapRegister, domain, desc);
+}
+
 }  // namespace profiler
 }  // namespace mindspore

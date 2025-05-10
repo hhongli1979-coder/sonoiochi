@@ -52,6 +52,10 @@ class PROFILER_EXPORT MstxImpl {
   mstxDomainHandle_t DomainCreateAImpl(const char *domainName);
   void DomainDestroyImpl(mstxDomainHandle_t domain);
 
+  void MemRegionsRegisterImpl(mstxDomainHandle_t domain, mstxMemRegionsRegisterBatch_t const *desc);
+  void MemRegionsUnregisterImpl(mstxDomainHandle_t domain, mstxMemRegionsUnregisterBatch_t const *desc);
+  mstxMemHeapHandle_t MemHeapRegisterImpl(mstxDomainHandle_t domain, mstxMemHeapDesc_t const *desc);
+
   void ProfEnable();
   void ProfDisable();
   bool IsEnable();

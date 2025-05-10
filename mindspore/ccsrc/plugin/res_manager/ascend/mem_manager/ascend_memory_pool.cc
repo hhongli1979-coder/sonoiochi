@@ -29,6 +29,7 @@
 #include "include/common/utils/comm_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin\device\ascend\hal\profiler\mstx\mstx_dispatcher.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
@@ -192,6 +193,7 @@ DeviceMemPtr DefaultEnhancedAscendMemoryPool::AllocTensorMem(size_t size, bool f
   auto device_addr = mem_buf->addr_;
 
   instance_->ReportMemoryPoolInfo();
+  instance_->ReportMemoryPoolInfoToMstx(device_addr);
 
   // Adapt for dry run.
   if (IsNeedProfilieMemoryLog()) {
@@ -265,6 +267,7 @@ bool DefaultEnhancedAscendMemoryPool::DoFreeTensorMem(const DeviceMemPtr &device
   bool ret = instance_->DoFreeTensorMem(device_addr);
   if (ret) {
     instance_->ReportMemoryPoolInfo();
+    instance_->ReportMemoryPoolInfoToMstx(device_addr);
 
     // Adapt for dry run.
     if (IsNeedProfilieMemoryLog()) {
@@ -507,6 +510,40 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
     });
 #endif
 
+    instance_->SetMemoryMstxCallback{
+      [&](void *addr, size_t size) {
+        uint32_t device_id = GetDeviceId();
+        mindspore::profiler::mstxDomainHandle_t msleaksDomain = mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
+        mindspore::profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(size)};
+        mindspore::profiler::mstxMemRegionsRegisterBatch_t batch;
+        batch.regionCount = 1;
+        batch.regionDescArray = reinterpret_cast<const void *>(&desc);
+        mindspore::profiler::ascend::MstxDispatcher::GetInstance().MemRegionsRegister(msleaksDomain, &batch);
+      },
+      [&](void *addr) {
+        uint32_t device_id = GetDeviceId();
+        mindspore::profiler::mstxDomainHandle_t msleaksDomain = mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
+        mindspore::profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
+        unregisterBatch.refCount = 1;
+        mindspore::profiler::mstxMemRegionRef_t regionRef[1] = {};
+        regionRef[0].refType = mindspore::profiler::MSTX_MEM_REGION_REF_TYPE_POINTER;
+        regionRef[0].pointer = addr;
+        unregisterBatch.refArray = regionRef;
+        mindspore::profiler::ascend::MstxDispatcher::GetInstance().MemRegionsUnregister(msleaksDomain, &unregisterBatch);
+      },
+      [&](void *addr) -> mindspore::profiler::mstxMemHeapHandle_t {
+        uint32_t device_id = GetDeviceId();
+        mindspore::profiler::mstxDomainHandle_t msleaksDomain = mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
+        mindspore::profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(instance_->TotalMemStatistics())};
+        mindspore::profiler::mstxMemHeapDesc_t heapDesc;
+        heapDesc.typeSpecificDesc = reinterpret_cast<void const*>(&desc);
+        return mindspore::profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
+      },
+      [&]() -> bool {
+        return mindspore::profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
+      }
+    }
+
     enhanced_instance_->SetRankIdGetter([]() {
       size_t rank_id = SIZE_MAX;
       if (DistributedMeta::GetInstance()->initialized()) {
@@ -555,7 +592,8 @@ bool AscendMemoryPool::UseEnhancedMemoryPool() {
   bool enable_debug_log = common::GetEnv("GLOG_v") == "0";
   bool enable_memory_vlog = IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY);
   return enable_debugger || enable_debug_log || enable_memory_vlog ||
-         common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsDryRun();
+         common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsDryRun()
+         || mindspore::profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
 }
 
 std::string AscendMemoryPool::ParseDebugConfig(std::string input, std::string config) {
