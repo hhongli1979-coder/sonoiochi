@@ -605,7 +605,7 @@ NodePtrList CopySliceNode::CallBackwardImpl(const NodePtr &grad_node, const tens
   emitter_->SetInputs(inplace_op_name(), &node_inputs_, &attrs_);
   auto res = inplace_func_(emitter_.get());
   if (res.size() != node_inputs_.size() - kIndex2) {
-    MS_LOG(EXCEPTION) << "inplace op gradient size should be same as input, but got " << res.size() << " vs "
+    MS_LOG(EXCEPTION) << "inplace op gradient size should be same as input, but got： " << res.size() << " vs "
                       << node_inputs_.size() - kIndex2;
   }
   NodePtrList grad_inputs(res.size());
