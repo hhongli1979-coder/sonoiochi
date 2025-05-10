@@ -269,6 +269,7 @@ void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callba
   MS_EXCEPTION_IF_NULL(res_manager);
   res_manager->BindDeviceToCurrentThread(false);
   auto callback_ret = res_manager->LaunchCallback(callback_func, kDefaultStreamIndex);
+  MS_LOG(WARNING) << "test";
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "Async Copy memory launch callback failed";
   }
