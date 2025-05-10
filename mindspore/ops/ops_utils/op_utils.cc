@@ -71,6 +71,7 @@ std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, cons
   const std::vector<int64_t> &max_shape = res ? x_shape : y_shape;
   const std::vector<int64_t> &min_shape = res ? y_shape : x_shape;
 
+
   broadcast_shape = max_shape;
   auto miss = max_len - min_len;
   for (size_t i = 0; i < min_len; i++) {
@@ -137,6 +138,7 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
   MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
   MS_EXCEPTION_IF_NULL(input_args[kIndex1]);
   ShapeVector x_shape;
+  
   if (!input_args[0]->GetShape()->isa<abstract::NoShape>()) {
     x_shape = GetShapeFromTensor(input_args[0]);
   }
