@@ -91,7 +91,6 @@ ORIGIN_METHOD(mstxDomainDestroy, void, mstxDomainHandle_t)
 ORIGIN_METHOD(mstxDomainMarkA, void, mstxDomainHandle_t, const char *, void *)
 ORIGIN_METHOD(mstxDomainRangeStartA, uint64_t, mstxDomainHandle_t, const char *, void *)
 ORIGIN_METHOD(mstxDomainRangeEnd, void, mstxDomainHandle_t, uint64_t)
-
 ORIGIN_METHOD(mstxMemRegionsRegister, void, mstxDomainHandle_t, mstxMemRegionsRegisterBatch_t const*)
 ORIGIN_METHOD(mstxMemRegionsUnregister, void, mstxDomainHandle_t, mstxMemRegionsUnregisterBatch_t const*)
 ORIGIN_METHOD(mstxMemHeapRegister, mstxMemHeapHandle_t, mstxDomainHandle_t, mstxMemHeapDesc_t const*)
