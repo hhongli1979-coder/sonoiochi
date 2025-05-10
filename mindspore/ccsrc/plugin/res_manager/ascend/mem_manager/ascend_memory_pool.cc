@@ -513,7 +513,8 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
     instance_->SetMemoryMstxCallback{
       [&](void *addr, size_t size) {
         uint32_t device_id = GetDeviceId();
-        mindspore::profiler::mstxDomainHandle_t msleaksDomain = mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
+        mindspore::profiler::mstxDomainHandle_t msleaksDomain =
+        mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
         mindspore::profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(size)};
         mindspore::profiler::mstxMemRegionsRegisterBatch_t batch;
         batch.regionCount = 1;
@@ -522,7 +523,8 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
       },
       [&](void *addr) {
         uint32_t device_id = GetDeviceId();
-        mindspore::profiler::mstxDomainHandle_t msleaksDomain = mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
+        mindspore::profiler::mstxDomainHandle_t msleaksDomain =
+        mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
         mindspore::profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
         unregisterBatch.refCount = 1;
         mindspore::profiler::mstxMemRegionRef_t regionRef[1] = {};
@@ -533,7 +535,8 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
       },
       [&](void *addr) -> mindspore::profiler::mstxMemHeapHandle_t {
         uint32_t device_id = GetDeviceId();
-        mindspore::profiler::mstxDomainHandle_t msleaksDomain = mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
+        mindspore::profiler::mstxDomainHandle_t msleaksDomain =
+        mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
         mindspore::profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(instance_->TotalMemStatistics())};
         mindspore::profiler::mstxMemHeapDesc_t heapDesc;
         heapDesc.typeSpecificDesc = reinterpret_cast<void const*>(&desc);
