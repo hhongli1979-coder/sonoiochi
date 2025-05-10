@@ -256,7 +256,7 @@ void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager,
     return;
   }
 
-  if (micro_interleaved_forward_node_list.empty() || micro_interleaved_backward_node_list.empty()) {
+  if (micro_interleaved_forward_node_list.empty() && micro_interleaved_backward_node_list.empty()) {
     MS_LOG(INFO) << "Cannot find micro interleaved nodes.";
     return;
   }
@@ -269,21 +269,21 @@ void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager,
       return;
     }
   }
-  for (auto &pair : micro_interleaved_backward_node_list) {
-    auto cnode_list = pair.second;
-    if (!CheckCommNodeEqual(cnode_list[0], cnode_list[1])) {
-      MS_LOG(INFO) << cnode_list[0]->DebugString() << " and " << cnode_list[1]->fullname_with_scope()
-                   << " not match for micro interleaved.";
-      return;
-    }
-  }
+  //for (auto &pair : micro_interleaved_backward_node_list) {
+  //  auto cnode_list = pair.second;
+  //  if (!CheckCommNodeEqual(cnode_list[0], cnode_list[1])) {
+  //    MS_LOG(INFO) << cnode_list[0]->DebugString() << " and " << cnode_list[1]->fullname_with_scope()
+  //                 << " not match for micro interleaved.";
+  //    return;
+  //  }
+  //}
   static const auto micro_interleaved_extra_comm_group = (common::GetEnv("interleaved_extra_group") == "1");
   if (micro_interleaved_extra_comm_group) {
     CreateExtraGroupForModelParallelCommNode(origin_nodes_topological, micro_interleaved_forward_node_list);
     CreateExtraGroupForModelParallelCommNode(origin_nodes_topological, micro_interleaved_backward_node_list);
   }
   InsertInterleavedNodesDepend(manager, micro_interleaved_forward_node_list);
-  InsertInterleavedNodesDepend(manager, micro_interleaved_backward_node_list);
+  //InsertInterleavedNodesDepend(manager, micro_interleaved_backward_node_list);
 }
 
 void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager,
