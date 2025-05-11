@@ -510,41 +510,41 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
     });
 #endif
 
-    instance_->SetMemoryMstxCallback (
+    instance_->SetMemoryMstxCallback(
       [&](void *addr, size_t size) {
         uint32_t device_id = GetDeviceId();
-        mindspore::profiler::mstxDomainHandle_t msleaksDomain =
-        mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
-        mindspore::profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(size)};
-        mindspore::profiler::mstxMemRegionsRegisterBatch_t batch;
+        profiler::mstxDomainHandle_t msleaksDomain =
+          profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+        profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(size)};
+        profiler::mstxMemRegionsRegisterBatch_t batch;
         batch.regionCount = 1;
         batch.regionDescArray = reinterpret_cast<const void *>(&desc);
-        mindspore::profiler::ascend::MstxDispatcher::GetInstance().MemRegionsRegister(msleaksDomain, &batch);
+        profiler::ascend::MstxDispatcher::GetInstance().MemRegionsRegister(msleaksDomain, &batch);
       },
       [&](void *addr) {
-        mindspore::profiler::mstxDomainHandle_t msleaksDomain =
-        mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
-        mindspore::profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
+        profiler::mstxDomainHandle_t msleaksDomain =
+          profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+        profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
         unregisterBatch.refCount = 1;
-        mindspore::profiler::mstxMemRegionRef_t regionRef[1] = {};
-        regionRef[0].refType = mindspore::profiler::MSTX_MEM_REGION_REF_TYPE_POINTER;
+        profiler::mstxMemRegionRef_t regionRef[1] = {};
+        regionRef[0].refType = profiler::MSTX_MEM_REGION_REF_TYPE_POINTER;
         regionRef[0].pointer = addr;
         unregisterBatch.refArray = regionRef;
-        mindspore::profiler::ascend::MstxDispatcher::GetInstance().MemRegionsUnregister(msleaksDomain, &unregisterBatch);
+        profiler::ascend::MstxDispatcher::GetInstance().MemRegionsUnregister(msleaksDomain, &unregisterBatch);
       },
-      [&](void *addr) -> mindspore::profiler::mstxMemHeapHandle_t {
+      [&](void *addr) -> profiler::mstxMemHeapHandle_t {
         uint32_t device_id = GetDeviceId();
-        mindspore::profiler::mstxDomainHandle_t msleaksDomain =
-        mindspore::profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(mindspore::profiler::ascend::DOMAIN_MSLEAKS);
-        mindspore::profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(instance_->TotalMemStatistics())};
-        mindspore::profiler::mstxMemHeapDesc_t heapDesc;
+        profiler::mstxDomainHandle_t msleaksDomain =
+          profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+        profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr,
+                                                 static_cast<int64_t>(instance_->TotalMemStatistics())};
+        profiler::mstxMemHeapDesc_t heapDesc;
         heapDesc.typeSpecificDesc = reinterpret_cast<void const*>(&desc);
-        return mindspore::profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
+        return profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
       },
       [&]() -> bool {
-        return mindspore::profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
-      }
-    );
+        return profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
+      });
 
     enhanced_instance_->SetRankIdGetter([]() {
       size_t rank_id = SIZE_MAX;
@@ -595,7 +595,7 @@ bool AscendMemoryPool::UseEnhancedMemoryPool() {
   bool enable_memory_vlog = IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY);
   return enable_debugger || enable_debug_log || enable_memory_vlog ||
          common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsDryRun()
-         || mindspore::profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
+         || profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
 }
 
 std::string AscendMemoryPool::ParseDebugConfig(std::string input, std::string config) {
