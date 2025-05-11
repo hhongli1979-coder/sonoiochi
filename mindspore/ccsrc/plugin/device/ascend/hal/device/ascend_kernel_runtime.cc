@@ -562,14 +562,36 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
   return true;
 }
 
+// return true if group is Inter node and it is not pp group
+bool IsInterNodeGroup(const std::string &group_name) {
+  if (group_name.find("Send") != std::string::npos || group_name.find("Receive") != std::string::npos) {
+    return false;
+  }
+  auto collective_mgr = distributed::collective::CollectiveManager::instance();
+  MS_EXCEPTION_IF_NULL(collective_mgr);
+  auto rank_list = collective_mgr->GetGroupRanks(group_name);
+  for (size_t i = 1; i < rank_list.size(); ++i) {
+    if (rank_list[i] / SizeToUint(kSizeEight) != rank_list[0] / SizeToUint(kSizeEight)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 size_t AscendKernelRuntime::GetCommunicationStreamIDByGroup(const std::string &group) {
-  auto res = group_comm_stream_.find(group);
+  auto new_group_name = group;
+  std::string inter_group_name = "inter-group";
+  if (IsInterNodeGroup(new_group_name)) {
+    new_group_name = inter_group_name;
+    MS_LOG(DEBUG) << "group " << group << " is a inter-node group, replace its name to " << inter_group_name;
+  }
+  auto res = group_comm_stream_.find(new_group_name);
   if (res != group_comm_stream_.end()) {
     return res->second;
   }
   size_t group_stream_id;
   AscendStreamMng::GetInstance().CreateStream(&group_stream_id);
-  group_comm_stream_.insert(std::pair(group, group_stream_id));
+  group_comm_stream_.insert(std::pair(new_group_name, group_stream_id));
   MS_LOG(DEBUG) << "Create new stream " << group_stream_id << " for hccl group " << group;
   return group_stream_id;
 }
