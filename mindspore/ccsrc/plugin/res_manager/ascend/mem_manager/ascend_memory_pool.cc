@@ -539,12 +539,10 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
         profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr,
                                                  static_cast<int64_t>(instance_->TotalMemStatistics())};
         profiler::mstxMemHeapDesc_t heapDesc;
-        heapDesc.typeSpecificDesc = reinterpret_cast<void const*>(&desc);
+        heapDesc.typeSpecificDesc = reinterpret_cast<void const *>(&desc);
         return profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
       },
-      [&]() -> bool {
-        return profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
-      });
+      [&]() -> bool { return profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable(); });
 
     enhanced_instance_->SetRankIdGetter([]() {
       size_t rank_id = SIZE_MAX;
@@ -594,8 +592,8 @@ bool AscendMemoryPool::UseEnhancedMemoryPool() {
   bool enable_debug_log = common::GetEnv("GLOG_v") == "0";
   bool enable_memory_vlog = IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY);
   return enable_debugger || enable_debug_log || enable_memory_vlog ||
-         common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsDryRun()
-         || profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
+         common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsDryRun() ||
+         profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
 }
 
 std::string AscendMemoryPool::ParseDebugConfig(std::string input, std::string config) {
