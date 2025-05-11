@@ -20,7 +20,6 @@
 #include <memory>
 #include "schema/inner/model_generated.h"
 #include "mindspore/ops/op_def/auto_generate/gen_lite_ops.h"
-#include "infer/adam.h"
 #include "infer/adder.h"
 #include "infer/all.h"
 #include "infer/apply_momentum.h"
