@@ -284,7 +284,7 @@ std::string MstxDispatcher::MstxRealPath(const std::string &path) {
     return "";
   }
   char realPath[4096] = {0};
-  if (realPath(path.c_str(), realPath) == nullptr) {
+  if (realpath(path.c_str(), realPath) == nullptr) {
     return "";
   }
   return std::string(realPath);
