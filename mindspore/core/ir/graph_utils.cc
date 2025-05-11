@@ -30,7 +30,7 @@
 #include "utils/hash_set.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
-#include "frontend/parallel/ops_info/ops_utils.h"
+//#include "frontend/parallel/ops_info/ops_utils.h"
 
 namespace mindspore {
 namespace {
