@@ -41,7 +41,7 @@ static size_t DumpSortingCircleList(const std::deque<AnfNodePtr> &todo, const An
   for (; circle_node_it != todo.end(); ++circle_node_it) {
     auto circle_node = *circle_node_it;
     if (circle_node->seen_ == seen) {
-      MS_LOG(ERROR) << "#" << pos << ": " << circle_node->DebugString() << "; name: " << cnode->fullname_with_scope() << "; index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
+      MS_LOG(ERROR) << "#" << pos << ": " << circle_node->DebugString(); // << "; name: " << cnode->fullname_with_scope() << "; index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
       ++pos;
     }
   }

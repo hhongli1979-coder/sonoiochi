@@ -203,7 +203,7 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     MS_LOG(WARNING) << "insert 2 before; comm_node_b: " << comm_node_b->DebugString() << "; next_comm_node_a_input_node: " << next_comm_node_a_input_node->DebugString() << "; comm_node_b_node_users.front().second: " << comm_node_b_node_users.front().second;
     manager->SetEdge(comm_node_b_output_node, comm_node_b_node_users.front().second, depend_node2);
     MS_LOG(WARNING) << "insert 2 done";
-    break;
+    i++;
   }
 }
 
