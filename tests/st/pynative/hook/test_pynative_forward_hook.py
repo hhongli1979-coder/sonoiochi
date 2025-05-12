@@ -660,6 +660,7 @@ def test_pynative_forward_hook_with_kwargs():
     Description: Verify the correctness of forward_hook with keyword arguments.
     Expectation: The calculation result is correct.
     """
+
     def forward_hook_kwargs(cell, args, kwargs, output):
         return output + kwargs['bias']
 
@@ -681,3 +682,30 @@ def test_pynative_forward_hook_with_kwargs():
     handle1.remove()
     output = net(x, bias=bias)
     assert np.allclose(output.asnumpy(), np.array([9.0], dtype=np.float32), 0.000001, 0.000001)
+
+
+class BpropNet(nn.Cell):
+    def construct(self, x):
+        return x * x
+
+    def bprop(self, *args):
+        return (args[0] * 3,)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_pynative_forward_hook_bprop():
+    """
+    Feature: PyNative forward hook.
+    Description: Verify the correctness of forward_hook for custom-defined bprop cell.
+    Expectation: The calculation result is correct.
+    """
+    net = BpropNet()
+    net.register_forward_hook(forward_hook_fn_add)
+
+    x = ms.Tensor([1.0, 2.0], dtype=ms.float32)
+    output = net(x)
+
+    assert np.allclose(output.asnumpy(), np.array([2.0, 8.0], dtype=np.float32), 0.000001, 0.000001)
