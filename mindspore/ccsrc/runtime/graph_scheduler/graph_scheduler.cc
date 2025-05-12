@@ -710,6 +710,21 @@ void GraphScheduler::Initialize() {
   MS_EXCEPTION_IF_NULL(actor_manager);
   size_t actor_queue_size = 81920;
 
+  if (!common::GetEnv("ORIGIN_RUNTIME_BIND").empty()) {
+    // Thread bind core for Runtime module
+    auto &bind_core_manager = ThreadBindCore::GetInstance();
+    if (bind_core_manager.is_enable_thread_bind_core_) {
+      if (actor_thread_num > kMaxBindCoreThreadNum) {
+        MS_LOG(WARNING)
+          << "Enabling thread bind core with a dispatch_threads_num value greater than 5 may result in performance "
+             "degradation of the Runtime module. Will not enable thread bind core feature to Runtime module.";
+      } else {
+        numa_cpus_ = bind_core_manager.get_thread_bind_core_list(kBindCoreModule::kRUNTIME);
+        is_bind_core_ = true;
+      }
+    }
+  }
+
   auto ret =
     actor_manager->Initialize(true, actor_thread_num, actor_and_kernel_thread_num, actor_queue_size, numa_cpus_);
   if (ret != MINDRT_OK) {
@@ -1331,6 +1346,9 @@ bool GraphScheduler::CheckSingleThreadRunningCondition(ActorSet *const actor_set
 }
 
 void GraphScheduler::BindCoreForRuntimeThread(ActorThreadPool *thread_pool, size_t thread_num) const {
+  if (!common::GetEnv("ORIGIN_RUNTIME_BIND").empty()) {
+    return;
+  }
   static bool is_bind_core_ = false;
   if (is_bind_core_) {
     return;
@@ -1364,12 +1382,15 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
   MS_EXCEPTION_IF_NULL(thread_pool);
   static bool bind_core_flag = false;
   static bool env_runtime_reserved_empty = common::GetEnv("CONFIG_BIND_RUNTIME_LIST").empty();
+  static std::string actor_thread_bind_execution_time =
+    common::GetConfigValue(common::kRuntimeConf, common::kRuntimeActorThreadBindExecutionTime);
+  static size_t actor_thread_bind_execution_time_num = std::stoul(actor_thread_bind_execution_time);
   if (!env_runtime_reserved_empty && bind_core_flag == false && actor_set->execution_count_ == kBindCoreThreadStep) {
     thread_pool->ThreadPoolSetAffinity(default_actor_thread_num_);
     bind_core_flag = true;
   }
 
-  if (actor_set->execution_count_ == kBindCoreThreadStep) {
+  if (actor_set->execution_count_ == actor_thread_bind_execution_time_num) {
     BindCoreForRuntimeThread(thread_pool, default_actor_thread_num_);
   }
 
