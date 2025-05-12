@@ -20,6 +20,7 @@
 #include "pynative/pynative_utils.h"
 #include "pynative/grad/grad_utils.h"
 #include "pynative/grad/function.h"
+#include "pynative/grad/function/func_grad.h"
 
 namespace mindspore::pynative::autograd {
 void PrepareForForward() {
@@ -32,7 +33,21 @@ void PrepareForForward() {
   kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
 }
 
-void AutogradContext::MarkDirty(const BaseTensorPtrList &inputs) {
+const TensorPtrList AutogradContext::GetSavedTensors() const {
+  TensorPtrList res;
+  res.reserve(saved_nodes_.size());
+  for (size_t i = 0; i < saved_nodes_.size(); ++i) {
+    const auto output = saved_nodes_[i]->Unwrap(node_.lock());
+    if (output == nullptr) {
+      (void)res.emplace_back(nullptr);
+      continue;
+    }
+    (void)res.emplace_back(output->cast<tensor::TensorPtr>());
+  }
+  return res;
+}
+
+void AutogradContext::MarkDirty(const TensorPtrList &inputs) {
   dirty_inputs_.clear();
   dirty_inputs_.reserve(inputs.size());
   for (const auto &input : inputs) {
@@ -40,7 +55,7 @@ void AutogradContext::MarkDirty(const BaseTensorPtrList &inputs) {
   }
 }
 
-void AutogradContext::MarkNonDifferentiable(const BaseTensorPtrList &outputs) {
+void AutogradContext::MarkNonDifferentiable(const TensorPtrList &outputs) {
   non_differentiable_.clear();
   non_differentiable_.reserve(outputs.size());
   for (const auto &output : outputs) {
@@ -54,15 +69,32 @@ bool AutogradContext::NeedsInputGrad(size_t tensor_index) const {
   const auto &edge_list = node->next_edges();
   MS_EXCEPTION_IF_CHECK_FAIL(tensor_index < edge_list.size(), "tensor index out of range");
   const auto &edge = edge_list[tensor_index];
-  return edge.is_defined() ? edge.variable->is_need_grad() : false;
+  return edge.is_defined() ? true : false;
 }
 
-bool AutogradContext::NeedGrad(const BaseTensorPtr &tensor) {
+bool AutogradContext::NeedGrad(const TensorPtr &tensor) {
   runtime::Pipeline::Get().WaitBpropStage();
-  return PyNativeAlgo::AutoGradUtil::NeedGrad(tensor);
+  return AutoGradUtil::NeedGrad(tensor);
 }
 
-void CppFunctionDoGrad(AutogradContext *context, const BaseTensorPtrList &inputs, BaseTensorPtrList *outputs) {
+void AutogradContext::GenerateSavedNodes() {
+  if (to_save_.empty()) {
+    return;
+  }
+  saved_nodes_.reserve(to_save_.size());
+  for (const auto &val : to_save_) {
+    if (val == nullptr) {
+      (void)saved_nodes_.emplace_back(std::make_shared<SavedNode>(nullptr, nullptr, false, true));
+      continue;
+    }
+    const auto &tensor = val->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    (void)saved_nodes_.emplace_back(SavedNode::ConstructSavedNode(tensor));
+  }
+  to_save_.clear();
+}
+
+void CppFunctionDoGrad(AutogradContext *context, const TensorPtrList &inputs, TensorPtrList *outputs) {
   auto node = context->node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   const auto &function_name = node->name();
@@ -73,16 +105,15 @@ void CppFunctionDoGrad(AutogradContext *context, const BaseTensorPtrList &inputs
     MS_LOG(DEBUG) << function_name << " Begin build grad graph";
 
     // process input
-    BaseTensorPtrSet input_tensor_set;
+    TensorPtrSet input_tensor_set;
     ValuePtrList input_value_list;
     std::vector<InputType> input_value_grad_type;
     input_value_list.reserve(inputs.size());
     input_value_grad_type.reserve(inputs.size());
-    for (const auto input_tensor : inputs) {
+    for (const auto &input_tensor : inputs) {
       MS_EXCEPTION_IF_NULL(input_tensor);
       (void)input_value_list.emplace_back(input_tensor);
-      (void)input_value_grad_type.emplace_back(
-        PyNativeAlgo::AutoGradUtil::SetValueGradInfo(input_tensor, InputType::kConstant));
+      (void)input_value_grad_type.emplace_back(AutoGradUtil::SetValueGradInfo(input_tensor, InputType::kConstant));
       (void)input_tensor_set.insert(input_tensor);
     }
 
@@ -98,39 +129,40 @@ void CppFunctionDoGrad(AutogradContext *context, const BaseTensorPtrList &inputs
         output_tensor = std::make_shared<tensor::Tensor>(*output_tensor);
         output_tensor->set_auto_grad_meta_data(nullptr);
       } else {
-        (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(output_tensor, InputType::kOpOutput);
+        (void)AutoGradUtil::SetValueGradInfo(output_tensor, InputType::kOpOutput);
       }
     }
 
     // Do grad
     if (pynative_executor->forward_executor()->enable_async()) {
-      auto auto_grad_cell_ptr = grad_executor->top_cell()->auto_grad_cell_ptr();
-      auto task = [auto_grad_cell_ptr, context, node, flatten_outputs_value = std::move(flatten_outputs_value),
+      auto task = [context, node, flatten_outputs_value = std::move(flatten_outputs_value),
                    input_tensor_set = std::move(input_tensor_set), input_value_list = std::move(input_value_list),
                    input_value_grad_type = std::move(input_value_grad_type)]() mutable {
-        auto_grad_cell_ptr->CallCPPFunctionBprop(flatten_outputs_value, input_tensor_set, context->dirty_inputs_,
-                                                 context->non_differentiable_, input_value_list, input_value_grad_type,
-                                                 node);
+        (void)CallCustomCFunction(flatten_outputs_value, input_tensor_set, context->dirty_inputs_,
+                                  context->non_differentiable_, input_value_list, input_value_grad_type, node);
         context->non_differentiable_.clear();
         context->dirty_inputs_.clear();
+        // Generate saved nodes and clear to_save.
+        context->GenerateSavedNodes();
       };
       grad_executor->DispatchGradQueueTask(std::move(task));
     } else {
-      grad_executor->top_cell()->auto_grad_cell_ptr()->CallCPPFunctionBprop(
-        flatten_outputs_value, input_tensor_set, context->dirty_inputs_, context->non_differentiable_, input_value_list,
-        input_value_grad_type, node);
+      (void)CallCustomCFunction(flatten_outputs_value, input_tensor_set, context->dirty_inputs_,
+                                context->non_differentiable_, input_value_list, input_value_grad_type, node);
       context->non_differentiable_.clear();
       context->dirty_inputs_.clear();
+      // Generate saved nodes and clear to_save.
+      context->GenerateSavedNodes();
     }
   } else {
     MS_LOG(DEBUG) << function_name << " Run in no grad mode";
   }
 }
 
-BaseTensorPtrList GradPreProcess(const ValuePtrList &grads, const AbstractBasePtrList &outputs_abstract,
-                                 bool materialize_grads, const std::string &function_name) {
+TensorPtrList GradPreProcess(const ValuePtrList &grads, const AbstractBasePtrList &outputs_abstract,
+                             bool materialize_grads, const std::string &function_name) {
   MS_LOG(DEBUG) << function_name << " Begin GradPreProcess";
-  BaseTensorPtrList outputs;
+  TensorPtrList outputs;
   outputs.reserve(grads.size());
 
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
@@ -138,23 +170,23 @@ BaseTensorPtrList GradPreProcess(const ValuePtrList &grads, const AbstractBasePt
 
   for (size_t i = 0; i < grads.size(); ++i) {
     const auto &grad = grads[i];
-    BaseTensorPtr tensor = nullptr;
-    if (grad->isa<tensor::BaseTensor>()) {
-      tensor = grad->cast<BaseTensorPtr>();
+    TensorPtr tensor = nullptr;
+    if (grad->isa<tensor::Tensor>()) {
+      tensor = grad->cast<TensorPtr>();
     } else if (grad->isa<None>()) {
       if (materialize_grads) {
         const auto filled_zeros_grad = func_builder.FillZeros(grad, outputs_abstract[i]);
-        tensor = filled_zeros_grad->cast<BaseTensorPtr>();
+        tensor = filled_zeros_grad->cast<TensorPtr>();
       }
     } else {
-      MS_LOG(EXCEPTION) << "The value is not a BaseTensor or None.";
+      MS_LOG(EXCEPTION) << "The value is not a Tensor or None.";
     }
     (void)outputs.emplace_back(tensor);
   }
   return outputs;
 }
 
-ValuePtrList GradPostProcess(const BaseTensorPtrList &outputs, std::vector<bool> is_tensor_input,
+ValuePtrList GradPostProcess(const TensorPtrList &outputs, std::vector<bool> is_tensor_input,
                              const std::string &function_name) {
   MS_LOG(DEBUG) << function_name << " Begin GradPostProcess";
   const auto num_forward_inputs = is_tensor_input.size();
@@ -166,7 +198,7 @@ ValuePtrList GradPostProcess(const BaseTensorPtrList &outputs, std::vector<bool>
     msg += std::to_string(num_grad_outputs) + ")";
     MS_LOG(EXCEPTION) << msg;
   }
-  BaseTensorPtrList result;
+  TensorPtrList result;
   result.reserve(num_grad_outputs);
   for (size_t i = 0; i < num_grad_outputs; i++) {
     if (!is_tensor_input[i]) {

@@ -35,7 +35,7 @@
 #include "backend/ge_backend/utils/device_address_utils.h"
 #include "backend/ge_backend/executor/ge_memory_allocator.h"
 #include "backend/ge_backend/executor/ge_utils.h"
-#include "plugin/device/ascend/hal/hardware/ge_device_context.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_adapter.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -261,9 +261,12 @@ void SetOutput(GeDeviceResManagerPtr res_manager, GeTensor *ge_output, const Anf
   const auto &kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, idx, false);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   kernel_tensor->SetShapeVector(actual_shapes);
-  MS_LOG(INFO) << "[ZeroCopy] Update output " << output_node->DebugString() << " address to "
+  std::ostringstream zerocopy_log;
+  zerocopy_log << "[ZeroCopy] Update output " << output_node->DebugString() << " address to "
                << output_addr->GetMutablePtr() << ", shape:" << actual_shapes
                << ", type: " << TypeIdToString(output_addr->type_id()) << ", format: " << output_addr->format();
+  MS_LOG(DEBUG) << zerocopy_log.str();
+  MS_VLOG(VL_GE_EXECUTOR) << zerocopy_log.str();
 }
 
 void SetDynamicOutputs(const std::vector<KernelWithIndex> &graph_outputs, std::vector<GeTensor> *ge_outputs,
@@ -416,8 +419,7 @@ void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph
       continue;
     }
     auto real_index = output_node->isa<ValueNode>() ? 0 : index;
-    auto kernel_tensor =
-      kernel_graph->has_flag(kFlagGeKernel) ? nullptr : AnfAlgo::GetOutputKernelTensor(output_node, real_index, false);
+    auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, real_index, false);
     (void)kernel_tensors.emplace_back(kernel_tensor.get());
     auto shapes = AnfAlgo::GetRuntimePaddingShape(output_node, real_index);
     auto host_type = common::AnfAlgo::GetOutputInferDataType(output_node, real_index);
@@ -881,7 +883,6 @@ void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
   MS_EXCEPTION_IF_NULL(graph);
-  dynamic_cast<device::ascend::GeDeviceContext *>(device_context_)->ContextInitGe();
 
   auto graph_name = GetGraphName(graph);
   uint64_t start_time = profiler::GetClockSyscnt();
@@ -1267,11 +1268,14 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
       GEMemoryAllocator::AllocUnuseInput(kernel_graph, input_node, output_addr, ge_res_manager_);
       node_output_addr = output_addr->GetMutablePtr();
     }
-    MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update input "
+    std::ostringstream zerocopy_log;
+    zerocopy_log << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update input "
                  << GetNodeInfo(iter->second.need_update_input[i].first) << " address to "
                  << output_addr->GetMutablePtr() << ", shape:" << output_kernel_tensor->GetShapeVector()
                  << ", type: " << TypeIdToString(output_addr->type_id()) << ", format: " << output_addr->format()
                  << ", memory size: " << output_addr->GetSize();
+    MS_LOG(DEBUG) << zerocopy_log.str();
+    MS_VLOG(VL_GE_EXECUTOR) << zerocopy_log.str();
     if (node_output_addr != ge_inputs[i].GetData() || output_addr->GetSize() != ge_inputs[i].GetSize()) {
       (void)ge_inputs[i].SetData(static_cast<uint8_t *>(node_output_addr), output_addr->GetSize(), [](void *) {});
     }
@@ -1316,11 +1320,14 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
         << "\n Maybe memory is not enough, memory statistics:"
         << device::ascend::AscendMemAdapter::GetInstance()->DevMemStatistics();
     }
-    MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update output "
+    std::ostringstream zerocopy_log;
+    zerocopy_log << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update output "
                  << output_node->DebugString() << " out_idx " << index << " address to "
                  << output_device_addr->GetMutablePtr() << ", shape:" << output_kernel_tensor->GetShapeVector()
                  << ", type: " << TypeIdToString(output_device_addr->type_id())
                  << ", format: " << output_device_addr->format() << ", memory size: " << output_device_addr->GetSize();
+    MS_LOG(DEBUG) << zerocopy_log.str();
+    MS_VLOG(VL_GE_EXECUTOR) << zerocopy_log.str();
     if (node_output_device_addr != ge_outputs[idx].GetData() ||
         output_device_addr->GetSize() != ge_outputs[idx].GetSize()) {
       (void)ge_outputs[idx].SetData(reinterpret_cast<uint8_t *>(node_output_device_addr), output_device_addr->GetSize(),
@@ -1361,31 +1368,20 @@ void GeGraphExecutor::RunInitGraph(const std::string &graph_name) {
   }
 }
 
-void GeGraphExecutor::GraphInitGe() {
+void GeGraphExecutor::Initialize() {
+  if (initialized_) {
+    return;
+  }
+
+  ge_res_manager_ = std::make_shared<GeDeviceResManager>();
+  ge_res_manager_->Initialize();
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-
-  if (ms_context->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
-    return;
-  }
-
-  if (static_cast<bool>(ms_context->get_param<uint32_t>(MS_CTX_GE_REF))) {
-    ms_context->increase_param<uint32_t>(MS_CTX_GE_REF);
-    if (ge_res_manager_ == nullptr) {
-      MS_LOG(INFO) << "There exist at least two ge_graph_executor, please check.";
-    }
-    return;
-  }
-  std::map<std::string, std::string> ge_options;
-  GetGeGlobalOptions(&ge_options);
-  SetPassthroughGeOptions("global", &ge_options);
-  {
-    // Release GIL before calling into (potentially long-running) C++ code
-    GilReleaseWithCheck gil_release;
-    if (::ge::GEInitialize(ge_options) != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(EXCEPTION) << "Initialize GE failed!";
-    }
-  }
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  device::ResKey res_key{device::DeviceType::kAscend, device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  res_manager->InitializeForGe();
 
   CreateSessionAndGraphRunner();
   auto graph_runner = backend::ge_backend::GetGraphRunner();
@@ -1401,15 +1397,6 @@ void GeGraphExecutor::GraphInitGe() {
 
   ms_context->increase_param<uint32_t>(MS_CTX_GE_REF);
   MS_LOG(INFO) << "Init ge successful, ge reference = " << ms_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
-}
-
-void GeGraphExecutor::Initialize() {
-  if (initialized_) {
-    return;
-  }
-
-  ge_res_manager_ = std::make_shared<GeDeviceResManager>();
-  ge_res_manager_->Initialize();
   initialized_ = true;
   return;
 }

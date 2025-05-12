@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_runner.h"
 
 namespace mindspore {
 namespace runtime {
@@ -43,16 +44,29 @@ void KernelAsyncLaunchActor::LaunchKernel(OpContext<KernelTensor> *const context
   }
 }
 
+void KernelAsyncLaunchActor::LaunchKernelV2(OpContext<KernelTensor> *const context, KernelRunner *kernel_runner) {
+  try {
+    kernel_runner->ExecuteLaunchKernelTask(context);
+  } catch (const std::exception &e) {
+    if (context->error_info_.empty()) {
+      MsException::Instance().SetException();
+      MS_LOG(INFO) << "Failed to launch kernel: " << kernel_runner->kernel()->fullname_with_scope()
+                   << " and catch exception: " << e.what();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+    }
+  }
+}
+
 void KernelAsyncLaunchActor::Wait() {
   // To prevent deadlocks, you cannot wait again inside the processing of all messages received by this actor.
   if (thread_id_ == std::this_thread::get_id()) {
     return;
   }
-  MS_LOG(DEBUG) << "Begin wait kernel launch finish";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin wait kernel launch finish";
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kWaitKernelsLaunchFinish, GetAID().Name());
   Future<bool> f = Async(this->GetAID(), &KernelAsyncLaunchActor::OnTaskFinish);
   f.Wait();
-  MS_LOG(DEBUG) << "End wait kernel launch finish";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End wait kernel launch finish";
 }
 
 Future<bool> KernelAsyncLaunchActor::OnTaskFinish() { return Future<bool>(true); }

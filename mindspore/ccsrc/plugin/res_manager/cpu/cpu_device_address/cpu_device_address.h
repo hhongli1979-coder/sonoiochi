@@ -19,14 +19,13 @@
 
 #include <string>
 #include <vector>
-#include "include/backend/visible.h"
+#include "plugin/res_manager/cpu/visible.h"
 #include "common/device_address.h"
-#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace device {
 namespace cpu {
-class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
+class CPU_RES_MANAGER_EXPORT CPUDeviceAddress : public DeviceAddress {
  public:
   CPUDeviceAddress() : DeviceAddress() { SetDevicePtrDeleter(); }
 
@@ -58,7 +57,8 @@ class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
   DeviceSynchronizerPtr NewDeviceSynchronizer() override;
   DeviceAddressPtr CloneDeviceAddress() override;
 
-  bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override;
+  bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
+                        bool sync_on_demand = false) const override;
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
                         const std::string &format) const override;
   bool AsyncHostToDevice(size_t size, TypeId type, const void *host_ptr) const override;

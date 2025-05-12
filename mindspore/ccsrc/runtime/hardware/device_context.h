@@ -102,13 +102,6 @@ class BACKEND_COMMON_EXPORT DeviceContext {
   // in the dataset independent process.
   virtual bool IsNeedDestroy() { return pid_ == GetCurrentPID(); }
 
-  // Analysis the function graph to check whether all nodes are supported, if yes, return true, if no, return false and
-  // mark the unsupported node as "NotSupport" through SetCNodeNotSupported()
-  // For further usage, each device can add a attribute kAttrGraphSplitGroup to the node, and give different
-  // group_name (the type must be a std::string, default is 'DefaultGroup') to the attribute, which means the
-  // continuous nodes with the same group_name will be split into one subgraph.
-  virtual bool PartitionGraph(const FuncGraphPtr &func_graph) const { return false; }
-
   // Analysis the function graph and select the appropriate run mode for the graph
   virtual RunMode GetRunMode(const FuncGraphPtr &func_graph) const = 0;
 
@@ -370,17 +363,17 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
   virtual std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
 
   virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
-    const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
+    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  virtual tensor::BaseTensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::BaseTensorPtr> &tensor_list,
-                                                                const std::vector<size_t> &before_padding_size,
-                                                                const std::vector<size_t> &after_padding_size,
-                                                                size_t start, size_t end) {
+  virtual tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                            const std::vector<size_t> &before_padding_size,
+                                                            const std::vector<size_t> &after_padding_size, size_t start,
+                                                            size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
+  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
                                                          size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }

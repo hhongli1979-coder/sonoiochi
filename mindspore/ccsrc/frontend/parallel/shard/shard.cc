@@ -38,6 +38,8 @@
 #include "ir/anf.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace parallel {
@@ -653,7 +655,8 @@ bool Shard(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   // assertion
   auto parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   if (parallel_mode != kSemiAutoParallel && parallel_mode != kAutoParallel) {
-    MS_LOG(EXCEPTION) << "Only auto_parallel and semi_auto_parallel support shard.";
+    MS_LOG(DEBUG) << "Only auto_parallel and semi_auto_parallel support shard.";
+    return change;
   }
 
   auto device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);

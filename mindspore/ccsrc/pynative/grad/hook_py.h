@@ -26,30 +26,23 @@
 #include "pybind11/pybind11.h"
 #include "pybind11/pytypes.h"
 #include "ir/tensor.h"
-#include "pynative/grad/variable.h"
+#include "include/common/pynative/variable.h"
 #include "include/common/visible.h"
 
 namespace mindspore::pynative::autograd {
 namespace py = pybind11;
-using AutoGradMetaDataWeakPtr = std::weak_ptr<AutoGradMetaData>;
 struct RegisterHook {
   /// \brief Register a backward hook
   ///
   /// \ void
-  PYNATIVE_EXPORT static uint64_t RegisterTensorBackwardHook(const tensor::BaseTensorPtr &tensor,
-                                                             const py::function &hook);
+  PYNATIVE_EXPORT static uint64_t RegisterTensorBackwardHook(const tensor::TensorPtr &tensor, const py::function &hook);
 
   /// \brief Remove a backward hook
   ///
   /// \ void
   PYNATIVE_EXPORT static void RemoveTensorBackwardHookOfGraph(uint64_t tensor_id, uint64_t handle_id);
   PYNATIVE_EXPORT static void RemoveTensorBackwardHook(uint64_t handle_id);
-  PYNATIVE_EXPORT static py::list GetHooks(const tensor::BaseTensorPtr &tensor);
-
-  /// \brief Update weight meta
-  ///
-  /// \ void
-  static void UpdateTensorBackwardHook(const AutoGradMetaDataPtr &auto_grad_meta_data, const std::string &tensor_id);
+  PYNATIVE_EXPORT static py::list GetHooks(const tensor::TensorPtr &tensor);
 
   static void ClearHookMap() { hook_meta_fn_map_.clear(); }
 
@@ -57,7 +50,7 @@ struct RegisterHook {
   inline static uint64_t unique_id_ = 0;
   static std::map<uint64_t, std::vector<uint64_t>> tensor_id_with_unique_id_;
   static std::map<uint64_t, std::weak_ptr<std::map<uint64_t, py::function>>> tensor_id_with_hook_map_;
-  static std::map<uint64_t, std::pair<AutoGradMetaDataWeakPtr, TensorBackwardHookPtr>> hook_meta_fn_map_;
+  static std::map<uint64_t, std::pair<std::weak_ptr<autograd::BackwardNode>, TensorBackwardHookPtr>> hook_meta_fn_map_;
 };
 }  // namespace mindspore::pynative::autograd
 #endif  // MINDSPORE_CCSRC_PYBIND_API_IR_HOOK_PY_H_

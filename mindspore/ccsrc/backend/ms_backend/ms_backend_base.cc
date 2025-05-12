@@ -45,6 +45,7 @@
 #include "runtime/graph_scheduler/pre_launch_comm.h"
 #include "runtime/device/res_manager/multi_stream_controller.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
+#include "runtime/graph_scheduler/graph_scheduler.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -1868,19 +1869,17 @@ void MSBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *ou
   }
 }
 
-void MSBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &) {
+void MSBackendBase::CreateTensorArgs(const VectorRef &args, const GraphCompilerInfo &) {
   for (const auto &arg : args) {
-    if (utils::isa<tensor::BaseTensorPtr>(arg)) {
-      auto value = utils::cast<tensor::BaseTensorPtr>(arg);
-      runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
+    if (utils::isa<tensor::TensorPtr>(arg)) {
+      auto value = utils::cast<tensor::TensorPtr>(arg);
     } else if (utils::isa<stub::TensorNode>(arg)) {
       auto tensor_stub = utils::cast<std::shared_ptr<stub::TensorNode>>(arg);
       MS_EXCEPTION_IF_NULL(tensor_stub);
       auto value = tensor_stub->WaitValue();
       MS_EXCEPTION_IF_NULL(value);
-      auto tensor = value->cast<tensor::BaseTensorPtr>();
+      auto tensor = value->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
-      runtime::DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -1891,11 +1890,10 @@ void MSBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInf
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
       for (const auto &v : tuple_value) {
-        if (!v->isa<tensor::BaseTensor>()) {
+        if (!v->isa<tensor::Tensor>()) {
           continue;
         }
-        auto t = v->cast<tensor::BaseTensorPtr>();
-        runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
+        auto t = v->cast<tensor::TensorPtr>();
       }
     }
   }
@@ -2069,6 +2067,17 @@ void CheckMemoryLeak(const runtime::AbstractActorPtr &actor, const KernelTensorP
   }
 }
 
+void CheckMemoryLeakV2(const runtime::KernelRunnerPtr &actor, const KernelTensorPtr &kernel_tensor) {
+  if (kernel_tensor == nullptr) {
+    return;
+  }
+  const auto &device_tensor = kernel_tensor->device_address().get();
+  if (IsMemoryLeak(device_tensor)) {
+    MS_LOG(EXCEPTION) << "Memory leak detected in actor:" << actor->GetAID()
+                      << " output device tensor:" << device_tensor->PrintInfo();
+  }
+}
+
 void StrictCheckForDeviceAddress(const runtime::ActorSet *actor_set) {
   if (!common::IsEnableRuntimeConfig(common::kRuntimeNewRefCount)) {
     return;
@@ -2101,12 +2110,12 @@ void StrictCheckForDeviceAddress(const runtime::ActorSet *actor_set) {
       MS_LOG(DEBUG) << "Check output for actor:" << kernel_actor->GetAID();
       for (size_t i = 0; i < kernel_actor->output_kernel_tensors().size(); ++i) {
         const auto &kernel_tensor = kernel_actor->output_kernel_tensors()[i];
-        CheckMemoryLeak(kernel_actor, kernel_tensor);
+        CheckMemoryLeakV2(kernel_actor, kernel_tensor);
       }
       MS_LOG(DEBUG) << "Check workspace for actor:" << kernel_actor->GetAID();
       for (size_t i = 0; i < kernel_actor->workspace_kernel_tensors().size(); ++i) {
         const auto &kernel_tensor = kernel_actor->workspace_kernel_tensors()[i];
-        CheckMemoryLeak(kernel_actor, kernel_tensor);
+        CheckMemoryLeakV2(kernel_actor, kernel_tensor);
       }
     }
   }
@@ -2168,8 +2177,6 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   MS_EXCEPTION_IF_NULL(ms_context);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
   if (graph_compiler_info.is_pynative_mode_) {
-    // The tensor needs to be converted to contiguous before being given to the actors.
-    // After the view feature is supported in the graph mode, the following code will be deleted.
     RunGraphByCondition(graph_id, graph_compiler_info, inputs, outputs);
     return kRunningSuccess;
   }
@@ -2181,14 +2188,6 @@ RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &input
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
   if (graph_compiler_info.exist_flatten_concat_) {
     input_tensors = GetRunGraphInputs(graph_compiler_info, inputs);
-    // The tensor needs to be converted to contiguous before being given to the actors.
-    // After the view feature is supported in the graph mode, the following code will be deleted.
-    // Single ops(run in pynative mode) output to net(context is graph mode) input.
-    (void)std::for_each(input_tensors.begin(), input_tensors.end(), [this](const auto &tensor_vec) {
-      (void)std::for_each(tensor_vec.begin(), tensor_vec.end(), [](const tensor::TensorPtr &t) {
-        runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
-      });
-    });
   }
   // Release python gil.
   mindspore::ScopedLongRunning long_running;
