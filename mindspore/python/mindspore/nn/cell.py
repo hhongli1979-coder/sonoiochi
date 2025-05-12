@@ -155,11 +155,6 @@ class Cell(Cell_):
         [Parameter (name=weight, shape=(240, 120, 4, 4), dtype=Float32, requires_grad=True)]
     """
 
-    IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_create_time',
-                   '_func_graph_flags', '_parameter_layout_dict', '_params_list', '_phase', '_bprop_debug',
-                   '_forward_pre_hook', '_forward_hook', '_backward_pre_hook', '_backward_hook',
-                   '_cell_backward_pre_hook', '_cell_backward_hook', '_param_prefix',
-                   'requires_grad', 'cell_type', '_parameters_forward_hook', '_parameters_backward_hook']
     total_instance_count = 0
     global_cells = weakref.WeakKeyDictionary()
     _no_auto_lazy_inline = True
@@ -1022,25 +1017,6 @@ class Cell(Cell_):
         """
         logger.warning(f"'cast_inputs' will be deprecated in future versions.")
 
-    def run_construct(self, cast_inputs, kwargs):
-        """
-        Run the construct function.
-
-        Note:
-            This function will be removed in a future version. It is not recommended to call this function.
-
-        Args:
-            cast_inputs (tuple): The input objects of Cell.
-            kwargs (dict): Provide keyword arguments.
-
-        Returns:
-            output, the output object of Cell.
-        """
-        logger.warning(f"The 'run_construct' function of '{self.cls_name}' will be removed in a future version. "
-                       f"Calling this function is not recommended.")
-        output = self._run_construct(cast_inputs, kwargs)
-        return output
-
     def _run_construct(self, *args, **kwargs):
         """Run the construct function"""
         if self._forward_pre_hook:
@@ -1409,7 +1385,7 @@ class Cell(Cell_):
         return output
 
     def _add_attr(self, name, value):
-        if name and name[:2] != '__' and name not in Cell.IGNORE_LIST:
+        if name and name[:2] != '__':
             super(Cell, self)._add_attr(name, value)
 
     def _set_attr_for_param_or_param_tuple(self, name, value):
