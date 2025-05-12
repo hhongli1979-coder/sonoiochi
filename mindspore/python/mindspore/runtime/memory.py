@@ -212,16 +212,23 @@ def empty_cache():
     will be optimized.
 
     Note:
-        Currently, the MindSpore memory pool does not have the function of releasing memory fragments.
-        This interface is reserved but implemented as an empty method and prompted in log mode when using.
+        Empty cache may help reduce the fragmentation of device memory.
+        However, it may have a negative impact on network performance. Please use it with caution.
+        The api is supported on Ascend only and with limitations:
+          - Not support ``disable ge kernel``.
+
+    Returns:
+        int, in Byte.
+
+    Supported Platforms:
+        ``Ascend``
     """
-    logger.info(f"The empty_cache operation is executing.")
     device_target = ms.context.get_context("device_target")
     if not _is_initialized(device_target):
         logger.warning(f"Backend {device_target} is not initialized yet. Return 0.")
         return 0
     release_size = _empty_cache(device_target)
-    logger.debug(f"The empty_cache operation is executed successfully, release size: {release_size}.")
+    logger.info(f"The empty_cache operation is executed successfully, release size: {release_size}.")
     return release_size
 
 

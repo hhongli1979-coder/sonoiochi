@@ -139,12 +139,19 @@ def empty_cache(device_target=None):
     the api :func:`mindspore.runtime.empty_cache` instead.
 
     Note:
-        Currently, the MindSpore memory pool does not have the function of releasing memory fragments.
-        This interface is reserved but implemented as an empty method and prompted in log mode when using.
+        Empty cache may help reduce the fragmentation of device memory.
+        However, it may have a negative impact on network performance. Please use it with caution.
+        The api is supported on Ascend only and with limitations:
+          - Not support ``disable ge kernel``.
+
+    Returns:
+        int, in Byte.
+
+    Supported Platforms:
+        ``Ascend``
     """
     if not function_memory_status['empty_cache']:
         function_memory_status['empty_cache'] = True
-    logger.info(f"The empty_cache operation is executing.")
     return _empty_cache(device_target)
 
 

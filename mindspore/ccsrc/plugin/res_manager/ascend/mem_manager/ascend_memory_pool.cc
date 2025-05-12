@@ -85,6 +85,10 @@ size_t DefaultAscendMemoryPool::EmptyCache() {
   }
 
   MS_LOG(INFO) << "Vmm is not enabled, try to release free blocks.";
+  // disable ge kernel use two pointer mem adapter, not support free.
+  if (IsDisableGeKernel()) {
+    return 0L;
+  }
   return ReleaseFreeBlocks();
 }
 

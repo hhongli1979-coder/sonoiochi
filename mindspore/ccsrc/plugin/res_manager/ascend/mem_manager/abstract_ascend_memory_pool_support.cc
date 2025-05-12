@@ -204,7 +204,8 @@ bool AbstractAscendMemoryPoolSupport::FreeDeviceMem(const DeviceMemPtr &addr) {
   int64_t max_peak = UsedMemPeakStatistics();
   MS_LOG(INFO) << "Max peak used memory size is " << max_peak;
   AscendMemAdapter::GetInstance()->UpdateUsedPeakMemory(max_peak);
-  if (!IsEnableVmm() && !IsEnableEagerFree()) {
+  // disable ge kernel use two pointer mem adapter, not support free.
+  if (!IsEnableVmm() && !IsEnableEagerFree() && !IsDisableGeKernel()) {
     return AscendMemAdapter::GetInstance()->FreeStaticDevMem(addr);
   }
   return true;
