@@ -9,7 +9,7 @@
         - **strategy_filename** (str) - 策略文件的名称。
 
     返回：
-        Dict，key为参数名，value为该参数的切片策略。
+        Dict，key为参数名。
 
     异常：
         - **ValueError** - 策略文件不正确。
