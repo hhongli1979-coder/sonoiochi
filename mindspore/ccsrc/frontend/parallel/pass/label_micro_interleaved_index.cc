@@ -80,6 +80,8 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
       }
       input_cnode->AddAttr(MICRO_INTERLEAVED_TAG, MakeValue<size_t>(micro_interleaved_index));
       input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_INDEX, MakeValue<size_t>(micro_interleaved_index));
+      input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER, MakeValue<size_t>(forward_order));
+      forward_order++;
       node_queue.push(input_cnode);
       if (input_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
 	MS_LOG(WARNING) << "HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)";
@@ -89,7 +91,7 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
         }
         input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_INDEX, MakeValue<size_t>(micro_interleaved_index));
         input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER, MakeValue<size_t>(forward_order));
-        forward_order++;
+        //forward_order++;
       }
     }
   }

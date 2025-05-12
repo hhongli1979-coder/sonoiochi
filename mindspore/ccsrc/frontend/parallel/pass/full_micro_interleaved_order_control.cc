@@ -98,17 +98,24 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
       MS_LOG(INFO) << "communication cnode :" << cnode->DebugString() << " dose not contains micro info.";
       continue;
     }
-    //size_t micro_interleaved_fp_bp_comm_order =
-    //  GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER));
+    size_t micro_interleaved_fp_bp_comm_order =
+      GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER));
+    MS_LOG(WARNING) << "fp_bp_comm_order: " << micro_interleaved_fp_bp_comm_order;
     size_t micro_interleaved_index = GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
     if (micro_interleaved_index == 0) {
        MS_LOG(WARNING) << "add 0 size: " << micro_interleaved_fp_bp_node_list0.size();
-      //micro_interleaved_fp_bp_node_list0.push_back({{micro_interleaved_fp_bp_comm_order, i}, cnode});
+      if(common::GetEnv("ENABLE_split_way") == 1){
+       micro_interleaved_fp_bp_node_list0.push_back({{micro_interleaved_fp_bp_comm_order, i}, cnode});
+      } else{
       micro_interleaved_fp_bp_node_list0.push_back({{micro_interleaved_fp_bp_node_list0.size(), i}, cnode});
+      }
     } else if (micro_interleaved_index == 1) {
       MS_LOG(WARNING) << "add 1 size: " << micro_interleaved_fp_bp_node_list1.size();
-      //micro_interleaved_fp_bp_node_list1.push_back({{micro_interleaved_fp_bp_comm_order, i}, cnode});
+      if(common::GetEnv("ENABLE_split_way") == 1){
+      micro_interleaved_fp_bp_node_list1.push_back({{micro_interleaved_fp_bp_comm_order, i}, cnode});
+      }else{
       micro_interleaved_fp_bp_node_list1.push_back({{micro_interleaved_fp_bp_node_list1.size(), i}, cnode});
+      }
     } else {
       MS_LOG(INFO) << "The micro interleaved num can only be 2.";
       return false;
