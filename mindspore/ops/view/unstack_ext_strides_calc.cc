@@ -23,22 +23,21 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
+OPS_API TensorStorageInfoPtrList UnstackExtCalcBasicType(const tensor::BaseTensorPtr &x_tensor, const int64_t &dim) {
+  auto type = x_tensor->Dtype();
+  (void)CheckAndConvertUtils::CheckTypeValid("input", type, common_valid_types_with_complex_and_bool, "UnstackExt");
+  auto old_tensor_info = GetOldTensorInfo(x_tensor);
+  return UnstackStridesCalc(old_tensor_info, dim);
+}
+
 OPS_API TensorStorageInfoPtrList UnstackExtCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (!inputs[kInputIndex0]->isa<tensor::BaseTensor>()) {
     return {};
   }
-
-  auto tensor = inputs[kInputIndex0]->cast<tensor::BaseTensorPtr>();
-  MS_EXCEPTION_IF_NULL(tensor);
-  auto type = tensor->Dtype();
-  (void)CheckAndConvertUtils::CheckTypeValid("input", type, common_valid_types_with_complex_and_bool, "UnstackExt");
   auto dim_value_ptr = inputs[kInputIndex1];
   MS_EXCEPTION_IF_NULL(dim_value_ptr);
   auto dim = GetValue<int64_t>(dim_value_ptr);
-  auto old_tensor_info = GetOldTensorInfo(tensor);
-
-  return UnstackStridesCalc(old_tensor_info, dim);
+  return UnstackExtCalcBasicType(inputs[kInputIndex0]->cast<tensor::BaseTensorPtr>(), dim);
 }
 REG_TUPLE_OUT_VIEW_STRIDES_CALC_FUN(UnstackExt, UnstackExtCalc);
-
 }  // namespace mindspore::ops

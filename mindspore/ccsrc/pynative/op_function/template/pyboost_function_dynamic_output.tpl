@@ -24,10 +24,7 @@ py::object PYNATIVE_EXPORT ${func_name}_OP(const PrimitivePtr &prim, const std::
   kernel::pyboost::RequireGradGuard require_grad_guard(op_run_info->requires_grad);
 
   auto outputs = [&](){
-    // Do mixed precision and implicit cast
-    static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
-    auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
-
+    ${implicit_cast}
     GilReleaseWithCheck no_gil;
     return kernel::pyboost::${operator_name}(${cast_args});
   }();
@@ -56,10 +53,9 @@ py::object PYNATIVE_EXPORT ${func_name}(const py::args &args) {
   MS_LOG(EXCEPTION) << "Two args are needed by RunOp"
   << ", but got " << args.size();
   }
-  const auto &prim = PyNativeAlgo::PyBoost::ConvertPrimitive(args[0]);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kRunOp,
-                                     prim->name(), false, true);
-  return ${func_name}_Base(prim, args[1]);
+                                     "${class_name}", false, true);
+  return ${func_name}_Base(prim::kPrim${class_name}, args[1]);
 }
 
 class PYNATIVE_EXPORT ${class_name}PrimAdapter: public PrimitiveFunctionAdapter {

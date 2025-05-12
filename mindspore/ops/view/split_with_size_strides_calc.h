@@ -21,7 +21,9 @@
 
 namespace mindspore {
 namespace ops {
-
+OPS_API TensorStorageInfoPtrList SplitWithSizeBasicTypeCalc(const PrimitivePtr &prim,
+                                                            const mindspore::tensor::BaseTensorPtr &input_tensor,
+                                                            const std::vector<int64_t> &split_size, const int64_t &dim);
 OPS_API TensorStorageInfoPtrList SplitWithSizeCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
 
 }  // namespace ops

@@ -37,6 +37,13 @@ std::vector<tensor::BaseTensorPtr> MeshgridCPUCustomize(const std::shared_ptr<Op
   MS_LOG(DEBUG) << "NonZero CPU end";
   return output;
 }
+std::vector<tensor::BaseTensorPtr> MeshgridCPUCustomize(const std::shared_ptr<OpRunner> &op,
+                                                        const ValueTuplePtr &tensors_list, const int64_t &indexing) {
+  MS_LOG(DEBUG) << "Nonzero CPU start";
+  std::vector<tensor::BaseTensorPtr> output = MeshgridCustomizeCall(op, tensors_list, indexing, kCPUDevice);
+  MS_LOG(DEBUG) << "NonZero CPU end";
+  return output;
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

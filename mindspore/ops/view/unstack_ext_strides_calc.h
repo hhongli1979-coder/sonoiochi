@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace ops {
 OPS_API TensorStorageInfoPtrList UnstackExtCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
-
+OPS_API TensorStorageInfoPtrList UnstackExtCalcBasicType(const tensor::BaseTensorPtr &x_tensor, const int64_t &dim);
 }  // namespace ops
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_OPS_VIEW_UNSTACK_EXT_STRIDES_CALC_H_

@@ -34,6 +34,13 @@ std::vector<tensor::BaseTensorPtr> MeshgridAscendCustomize(const std::shared_ptr
   auto outputs_list = MeshgridCustomizeCall(op, tensors_list, indexing, kAscendDevice);
   return outputs_list;
 }
+
+std::vector<tensor::BaseTensorPtr> MeshgridAscendCustomize(const std::shared_ptr<OpRunner> &op,
+                                                           const ValueTuplePtr &tensors_list, const int64_t &indexing) {
+  MS_LOG(DEBUG) << "Meshgrid call start";
+  auto outputs_list = MeshgridCustomizeCall(op, tensors_list, indexing, kAscendDevice);
+  return outputs_list;
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
