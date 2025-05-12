@@ -118,7 +118,8 @@ auto RunMstxApi(Function f, const char *file, int line, const char *call_f, cons
     MS_LOG(EXCEPTION) << func_name << " is null.";
   }
 #ifndef BUILD_LITE
-  if constexpr (std::is_same_v<std::invoke_result_t<decltype(f), Args...>, int>) {
+
+  if constexpr (std::is_same<typename std::result_of<decltype(f)(Args...)>::type, int>::value) {
     auto ret = f(args...);
     if ((mindspore::UCEException::IsEnableUCE() || mindspore::UCEException::GetInstance().enable_arf()) && ret == 0) {
       MS_LOG(INFO) << "Call mstx api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
