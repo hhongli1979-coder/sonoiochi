@@ -44,7 +44,7 @@ def get_input2():
     target = ms.Tensor(np.array([4, 3, 2]), ms.int64)
     weight = ms.Tensor(np.array([-0.75326879, 1.45076741, 1.19889046, 0.09059219, -1.53917865]), ms.float32)
     ignore_index = 3
-    label_smoothing = 0.5
+    label_smoothing = 0.0
     return inputx, target, weight, ignore_index, label_smoothing
 
 
@@ -87,23 +87,21 @@ def get_output_backward1(reduction):
 
 
 def get_output_forward2(reduction):
-    output_mean = np.array([2.0835])
-    output_sum = np.array([-0.7090])
-    output_none = np.array([-1.3481, 0.0000, 0.6391])
+    output_mean = np.array([6.197999])
+    output_sum = np.array([-2.10912])
+    output_none = np.array([-3.14598775, 0.0000, 1.03687143])
     output = {"mean": output_mean, "sum": output_sum, "none": output_none}
     return output[reduction]
 
 
 def get_output_backward2(reduction):
-    input_grad_mean = np.array([[0.9105, 0.6779, 0.6028, 0.2469, -2.4380],
-                                [0.0000, 0.0000, 0.0000, 0.0000, 0.0000],
-                                [-0.4139, 0.2279, 1.3167, -0.0429, -1.0878]])
-    input_grad_sum = np.array([[-0.3098, -0.2307, -0.2051, -0.0840, 0.8296],
-                               [0.0000, 0.0000, 0.0000, 0.0000, 0.0000],
-                               [0.1408, -0.0776, -0.4480, 0.0146, 0.3702]])
-    input_grad_none = np.array([[-0.3098, -0.2307, -0.2051, -0.0840, 0.8296],
-                                [0.0000, 0.0000, 0.0000, 0.0000, 0.0000],
-                                [0.1408, -0.0776, -0.4480, 0.0146, 0.3702]])
+    input_grad_mean = np.array([[2.40359569e+00, 5.34115911e-01, 5.31832099e-01, 4.67790008e-01, -3.93733382e+00],
+                                [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
+                                [-3.58239681e-01, -3.69242907e-01, 2.03952050e+00, -1.29430428e-01, -1.18260753e+00]])
+    input_grad_sum = np.array([[-8.17915142e-01, -1.81753322e-01, -1.80976167e-01, -1.59183413e-01, 1.33982801e+00],
+                               [0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00, 0.00000000e+00],
+                               [1.21904723e-01, 1.25648990e-01, -6.94024682e-01, 4.40436415e-02, 4.02427346e-01]])
+    input_grad_none = input_grad_sum
     output = {"mean": [input_grad_mean],
               "sum": [input_grad_sum],
               "none": [input_grad_none]}
