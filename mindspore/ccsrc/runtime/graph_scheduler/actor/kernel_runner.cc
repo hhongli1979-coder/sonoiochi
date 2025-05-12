@@ -618,7 +618,7 @@ void KernelRunner::SetSomasMemory(OpContext<KernelTensor> *const context) const 
       }
       MS_LOG(DEBUG) << "Set ptr:" << device_ptr << " to device address:" << output_device_tensor
                     << " in actor:" << GetAID();
-      output_device_tensor->set_ptr(device_ptr);
+      output_kernel_tensors_[i]->set_device_ptr(device_ptr);
       if (somas_graph_output_indexes_.count(i) || output_device_tensor->new_ref_count() != SIZE_MAX) {
         output_device_tensor->IncreaseNewRefCount(GetAID().Name());
         MS_LOG(DEBUG) << "Add new ref count for somas output address:" << output_device_tensor
@@ -634,9 +634,7 @@ void KernelRunner::SetSomasMemory(OpContext<KernelTensor> *const context) const 
       auto device_ptr = GetSomasDevicePtr(somas_workspace[i].first);
       // In this scenario, the Init function can ensure that the pointer of the relevant operation is not nullptr.
       // In order to perform performance, the pointer validity is not checked here.
-      auto &workspace_device_tensor = workspace_kernel_tensors_[i]->device_address();
-      MS_EXCEPTION_IF_NULL(workspace_device_tensor);
-      workspace_device_tensor->set_ptr(device_ptr);
+      workspace_kernel_tensors_[i]->set_device_ptr(device_ptr);
     }
   }
 }
@@ -701,7 +699,7 @@ void KernelRunner::SendMemoryAllocReq(OpContext<KernelTensor> *const context) {
       // which is swapped out.
       MS_LOG(DEBUG) << "Set device ptr of " << out_in.first << "th ref output the same as input " << out_in.second
                     << ": " << ptr;
-      output_device_tensor->set_ptr(ptr);
+      output_kernel_tensors_[out_in.first]->set_device_ptr(ptr);
     }
   }
   MemoryManagerActor::GetInstance()->AllocateMemory(&memory_alloc_list_, device_contexts_[0], context, GetAID());
@@ -725,7 +723,7 @@ void KernelRunner::SendMemoryFreeReq(OpContext<KernelTensor> *const context) {
     if ((copy_input_device_tensor != nullptr) && (copy_input_device_tensor->GetPtr() != nullptr)) {
       MS_LOG(DEBUG) << "Free memory by ref count for device address:" << copy_input_device_tensor->PrintInfo()
                     << " for actor:" << GetAID();
-      MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(copy_input_device_tensor.get(), device_contexts_[0],
+      MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(copy_input_kernel_tensor.get(), device_contexts_[0],
                                                               GetAID().Name());
     }
   }
