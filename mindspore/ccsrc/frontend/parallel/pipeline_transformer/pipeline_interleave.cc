@@ -872,8 +872,10 @@ void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNo
     auto stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
     auto node_chunk = stage_info->chunk();
     auto user_node_chunk = user_stage_info->chunk();
-    if (is_v_shape_ && node_chunk < user_node_chunk && stage_ == stage_num - 1) {
-      InsertSendReceive(node, user_node, *order, user_pair.second, true);
+    if (is_v_shape_ && node_chunk < user_node_chunk) {
+      if (stage_ == stage_num - 1) {
+        InsertSendReceive(node, user_node, *order, user_pair.second, true);
+      }
       (*order) += 1;
       continue;
     }
@@ -1398,7 +1400,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::PartitionChunkGraph(const FuncGraph
   return main_graph_sends;
 }
 
-std::vector<AnfNodePtr> PipelinePostProcess::PartitionVSahpeChunkGraph(const std::vector<AnfNodePtr> &sends) {
+std::vector<AnfNodePtr> PipelinePostProcess::PartitionVShapeChunkGraph(const std::vector<AnfNodePtr> &sends) {
   auto all_nodes = DeepScopedGraphSearch(main_graph_->get_return());
   auto node_users_map = manager_->node_users();
   for (const auto &node : all_nodes) {
@@ -1461,7 +1463,7 @@ void PipelinePostProcess::GraphPartition(const std::vector<AnfNodePtr> &all_node
   auto out_node = main_graph_->NewCNode(out);
   (void)manager_->Replace(main_graph_->output(), out_node);
   if (is_v_shape_) {
-    auto out_input = PartitionVSahpeChunkGraph(send_ops);
+    auto out_input = PartitionVShapeChunkGraph(send_ops);
     if (out_input.size() > 1) {
       make_tuple->set_inputs(out_input);
     }
@@ -1549,7 +1551,7 @@ void PipelinePostProcess::RemoveMonadNode(const FuncGraphPtr &fg, int64_t chunk)
           monad_node = NewValueNode(kIOMonad);
           monad_node->set_abstract(kIOMonad->ToAbstract());
         }
-        manager_->SetEdge(user_node.first, user_node.second, monad_node);
+        (void)manager_->SetEdge(user_node.first, user_node.second, monad_node);
       }
     }
   }
