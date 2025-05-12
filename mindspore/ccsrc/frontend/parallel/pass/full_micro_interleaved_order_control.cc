@@ -203,7 +203,17 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     MS_LOG(WARNING) << "insert 2 before; comm_node_b: " << comm_node_b->DebugString() << "; next_comm_node_a_input_node: " << next_comm_node_a_input_node->DebugString() << "; comm_node_b_output_node: " << comm_node_b_output_node->DebugString() << "; comm_node_b_node_users.front().second: " << comm_node_b_node_users.front().second;
     manager->SetEdge(comm_node_b_output_node, comm_node_b_node_users.front().second, depend_node2);
     MS_LOG(WARNING) << "insert 2 done; comm_node_b: " << comm_node_b->DebugString() << "; next_comm_node_a_input_node: " << next_comm_node_a_input_node->DebugString() << "; comm_node_b_output_node: " << comm_node_b_output_node->DebugString() << "; comm_node_b_node_users.front().second: " << comm_node_b_node_users.front().second;
-    i++;
+    if(common::GetEnv("ENABLE_break") == "1"){
+       break;
+    }
+    if(common::GetEnv("ENABLE_add") == "1"){
+       i++;
+    }
+    if(common::GetEnv("ENABLE_add_add") == "1"){
+       i++;
+       i++;
+       i++;
+    }
   }
 }
 
@@ -332,6 +342,13 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() == 1) {
     MicroInterleavedOrderControl(manager, origin_nodes_topological);
     MS_LOG(INFO) << "m3";
+    std::list<CNodePtr> new_orders = graph->GetOrderedCnodes();
+    std::vector<CNodePtr> new_nodes_topological(new_orders.cbegin(), new_orders.cend());
+    for (auto &cnode : new_nodes_topological) {
+      MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope();
+      MS_LOG(WARNING) << "cnode debug: " << cnode->DebugString();
+      MS_LOG(WARNING) << "cnode input size: " << cnode->size();
+    }
     return;
   }
   MicroInterleavedOrderControlPipeline(manager, origin_nodes_topological);
