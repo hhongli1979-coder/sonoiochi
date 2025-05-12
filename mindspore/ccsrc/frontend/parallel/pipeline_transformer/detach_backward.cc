@@ -15,6 +15,9 @@
  */
 
 #include <vector>
+#include <algorithm>
+#include <memory>
+#include <utility>
 #include "frontend/parallel/pipeline_transformer/detach_backward.h"
 #include "ir/func_graph.h"
 #include "ir/core_ops_primitive.h"
@@ -31,23 +34,21 @@ std::vector<PPInfo> InferNeedDetachInfo(int64_t stage, int64_t micro_size) {
   auto stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
   std::vector<PPInfo> need_detach_info;
   auto offset = common::GetEnv("ZBV_offset");
+  int64_t offset_int = 0;
   if (offset.empty()) {
     offset = "0";
   }
-  int64_t offset_int = 0;
   (void)StringToInt(&offset, &offset_int);
   // nB1W1
   for (int64_t i = 0; i < stage_num - stage - 1; ++i) {
     PPInfo info = {1, i};
     need_detach_info.emplace_back(info);
   }
-
   // phase 0
   for (int64_t i = 0; i < (stage + 1) / 2 - offset_int; ++i) {
     PPInfo info = {1, micro_size - 1 - i};
     need_detach_info.emplace_back(info);
   }
-
   // phase 1
   int64_t detach_num = stage_num - (stage + 1) / 2;
   for (int64_t i = 0; i < detach_num - offset_int; ++i) {
@@ -73,12 +74,8 @@ void DetachBackward::Init() {
 }
 
 bool DetachBackward::IsNeedDetach(int64_t chunk, int64_t micro) {
-  for (const auto &cur_info : need_detach_info_) {
-    if (cur_info.chunk == chunk && cur_info.micro == micro) {
-      return true;
-    }
-  }
-  return false;
+  return std::any_of(need_detach_info_.begin(), need_detach_info_.end(),
+                     [chunk, micro](const auto &info) { return info.chunk == chunk && info.micro == micro; });
 }
 
 void DetachBackward::GetChunkNumMicroSize() {
@@ -104,7 +101,7 @@ std::vector<size_t> DetachBackward::DetachDxAndDwGraph(const FuncGraphPtr &fg, b
   auto fg_output = fg->output()->cast<CNodePtr>();
   if (!IsPrimitiveCNode(fg_output, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION)
-      << "Currenly, it's not supported to detach the output of backward func_graphs that are not tuples. func_graph:"
+      << "Currently, it's not supported to detach the output of backward func_graphs that are not tuples. func_graph:"
       << fg->ToString();
   }
   std::vector<AnfNodePtr> dx_out_inputs;
@@ -118,13 +115,13 @@ std::vector<size_t> DetachBackward::DetachDxAndDwGraph(const FuncGraphPtr &fg, b
       continue;
     }
     auto depend_c = cur_input->cast<CNodePtr>();
-    if (!IsPrimitiveCNode(depend_c->input(2), prim::kPrimAssignAdd)) {
+    if (!IsPrimitiveCNode(depend_c->input(kIndex2), prim::kPrimAssignAdd)) {
       dx_out_inputs.emplace_back(cur_input);
       continue;
     }
-    auto assign_add_c = depend_c->input(2)->cast<CNodePtr>();
+    auto assign_add_c = depend_c->input(kIndex2)->cast<CNodePtr>();
     // case1: MatMul(Dw)->assign_add->depend
-    auto assign_add_input = assign_add_c->input(2);
+    auto assign_add_input = assign_add_c->input(kIndex2);
     if (!IsPrimitiveCNode(assign_add_input, prim::kPrimMatMul) &&
         !IsPrimitiveCNode(assign_add_input, prim::kPrimTupleGetItem)) {
       dx_out_inputs.emplace_back(cur_input);
@@ -138,9 +135,10 @@ std::vector<size_t> DetachBackward::DetachDxAndDwGraph(const FuncGraphPtr &fg, b
         dx_out_inputs.emplace_back(cur_input);
         continue;
       }
-      dw_c = get_item_c_input->cast<CNodePtr>()->input(2)->cast<CNodePtr>();
+      dw_c = get_item_c_input->cast<CNodePtr>()->input(kIndex2)->cast<CNodePtr>();
+      // Dw overlap depend
       while (IsPrimitiveCNode(dw_c, prim::kPrimDepend)) {
-	dw_c = dw_c->input(1)->cast<CNodePtr>();
+        dw_c = dw_c->input(kIndex1)->cast<CNodePtr>();
       }
     }
     dw_index.emplace_back(i - 1);
@@ -152,7 +150,8 @@ std::vector<size_t> DetachBackward::DetachDxAndDwGraph(const FuncGraphPtr &fg, b
       manager_->SetEdge(dw_c, 1, fg_new_param);
     }
   }
-  auto no_used_index = HandleBwdGraphOutputs(dx_out_inputs, dw_out_inputs, is_dw_fg, fg, fg_params);
+  auto no_used_index = HandleBwdGraphOutputs(std::make_pair(dx_out_inputs, dw_out_inputs), is_dw_fg, fg, fg_params,
+                                             new_partial_inputs->size());
   for (size_t i = 2; i < partial_cnode->inputs().size(); ++i) {
     if (std::find(no_used_index.begin(), no_used_index.end(), i) == no_used_index.end()) {
       new_partial_inputs->emplace_back(partial_cnode->input(i));
@@ -178,15 +177,16 @@ AnfNodePtr DetachBackward::CreateTupleGetItem(const FuncGraphPtr &fg, const AnfN
   return tuple_getitem;
 }
 
-std::vector<size_t> DetachBackward::HandleBwdGraphOutputs(const std::vector<AnfNodePtr> &dx_out_inputs,
-                                                          const std::vector<AnfNodePtr> &dw_out_inputs, bool is_dw_fg,
-                                                          const FuncGraphPtr &fg,
-                                                          const std::vector<AnfNodePtr> &parameters) {
+std::vector<size_t> DetachBackward::HandleBwdGraphOutputs(
+  const std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> &out_inputs, bool is_dw_fg, const FuncGraphPtr &fg,
+  const std::vector<AnfNodePtr> &parameters, size_t partial_input_size) {
   auto output = fg->output();
+  const auto &dx_out_inputs = out_inputs.first;
   if (!is_dw_fg && dx_out_inputs.size() > 1) {
     auto make_tuple = CreateMakeTuple(fg, dx_out_inputs);
     manager_->Replace(output, make_tuple);
   }
+  const auto &dw_out_inputs = out_inputs.second;
   if (is_dw_fg && dw_out_inputs.size() > 1) {
     auto make_tuple = CreateMakeTuple(fg, dw_out_inputs);
     manager_->Replace(output, make_tuple);
@@ -197,15 +197,22 @@ std::vector<size_t> DetachBackward::HandleBwdGraphOutputs(const std::vector<AnfN
   std::vector<AnfNodePtr> parameter_used;
   std::vector<size_t> no_used_index;
   auto node_users_map = manager_->node_users();
+  auto params_size = params.size();
+  auto num_diff = params_size - partial_input_size;
+
   for (size_t i = 0; i < params.size(); ++i) {
     auto cur_param = params.at(i);
+    if (i >= (params_size - num_diff) && !is_dw_fg) {
+      parameter_used.emplace_back(cur_param);
+      continue;
+    }
     const auto &iter = node_users_map.find(cur_param);
     if (iter == node_users_map.end()) {
-      no_used_index.emplace_back(i + 2);
+      no_used_index.emplace_back(i + kIndex2);
       continue;
     }
     if (node_users_map.at(cur_param).size() == 0) {
-      no_used_index.emplace_back(i + 2);
+      no_used_index.emplace_back(i + kIndex2);
       continue;
     }
     parameter_used.emplace_back(cur_param);
@@ -214,8 +221,8 @@ std::vector<size_t> DetachBackward::HandleBwdGraphOutputs(const std::vector<AnfN
   return no_used_index;
 }
 
-size_t DetachBackward::HandleMonadNode(const FuncGraphPtr &dx_fg, const FuncGraphPtr &dw_fg,
-                                       std::vector<size_t> *dw_index, size_t partial_dw_size) {
+size_t DetachBackward::HandleMonadNode(const FuncGraphPtr &dx_fg, const FuncGraphPtr &dw_fg, size_t partial_dw_size,
+                                       std::vector<size_t> *dw_index) {
   auto params_num = dw_fg->parameters().size();
   auto input_size = partial_dw_size + dw_index->size();
   if (params_num < input_size) {
@@ -229,7 +236,7 @@ size_t DetachBackward::HandleMonadNode(const FuncGraphPtr &dx_fg, const FuncGrap
     for (size_t i = 0; i < num_diff; ++i) {
       auto cur_param = dx_fg_params.at(dx_fg_params.size() - num_diff + i);
       dx_new_out_inputs.emplace_back(cur_param);
-      dw_index->insert(dw_index->begin() + i, dx_new_out_inputs.size() - 2);
+      dw_index->insert(dw_index->begin() + i, dx_new_out_inputs.size() - kIndex2);
     }
     auto dx_new_out = dx_fg->NewCNode(dx_new_out_inputs);
     manager_->Replace(dx_fg_output, dx_new_out);
@@ -240,7 +247,7 @@ size_t DetachBackward::HandleMonadNode(const FuncGraphPtr &dx_fg, const FuncGrap
 CNodePtr DetachBackward::CreateDwCallNode(const NodeUsersMap &node_users_map, const CNodePtr &dx_call_node,
                                           const CNodePtr &closure_call_node, std::vector<size_t> dw_index) {
   auto cur_fg = closure_call_node->func_graph();
-  auto dw_func = CreateTupleGetItem(cur_fg, closure_call_node, 3);
+  auto dw_func = CreateTupleGetItem(cur_fg, closure_call_node, INT64_THREE);
   std::vector<AnfNodePtr> dw_call_inputs = {dw_func};
   auto dx_call_users = node_users_map.at(dx_call_node);
   for (size_t i = 0; i < dw_index.size(); ++i) {
@@ -301,7 +308,7 @@ void DetachBackward::HandleDataDependency(const std::vector<size_t> &dw_index, c
           continue;
         }
         dx_call_node = dx_func_user.first->cast<CNodePtr>();
-        manager_->SetEdge(closure_call_user.first, 2, NewValueNode(MakeValue<int64_t>(2)));
+        (void)manager_->SetEdge(closure_call_user.first, 2, NewValueNode(MakeValue<int64_t>(2)));
         break;
       }
     }
@@ -323,19 +330,19 @@ void DetachBackward::HandleClosureGraph(const FuncGraphPtr &fg) {
   auto closure_output = fg->output()->cast<CNodePtr>();
   if (!IsPrimitiveCNode(closure_output, prim::kPrimMakeTuple)) {
     MS_LOG(EXCEPTION)
-      << "Currenly, it's not supported to detach the output of backward func_graphs that are not tuples. func_graph:"
+      << "Currently, it's not supported to detach the output of backward func_graphs that are not tuples. func_graph:"
       << fg->ToString();
   }
-  if (closure_output->inputs().size() < 3) {
-    MS_LOG(EXCEPTION) << "Currenly, closure graph's outputs size less than 3 is not supported. closure_graph:"
+  if (closure_output->inputs().size() < kIndex3) {
+    MS_LOG(EXCEPTION) << "Currently, closure graph's outputs size less than 3 is not supported. closure_graph:"
                       << fg->ToString();
   }
-  if (!IsPrimitiveCNode(closure_output->input(2), prim::kPrimPartial)) {
+  if (!IsPrimitiveCNode(closure_output->input(kIndex2), prim::kPrimPartial)) {
     MS_LOG(EXCEPTION) << "The Partial node was not found in the output of the closure graph. closure_graph:"
                       << fg->ToString();
   }
-  auto partial_node = closure_output->input(2)->cast<CNodePtr>();
-  auto bwd_fg = GetValueNode<FuncGraphPtr>(partial_node->input(1));
+  auto partial_node = closure_output->input(kIndex2)->cast<CNodePtr>();
+  auto bwd_fg = GetValueNode<FuncGraphPtr>(partial_node->input(kIndex1));
   MS_EXCEPTION_IF_NULL(bwd_fg);
   // detach dw fg
   auto dw_fg = BasicClone(bwd_fg);
@@ -352,13 +359,13 @@ void DetachBackward::HandleClosureGraph(const FuncGraphPtr &fg) {
   auto partial_dx_node = fg->NewCNode(partial_dx_inputs);
 
   // Replace closure fg output
-  std::vector<AnfNodePtr> closure_out_inputs = {closure_output->input(1), closure_output->input(2), partial_dx_node,
-                                                partial_dw_node};
+  std::vector<AnfNodePtr> closure_out_inputs = {closure_output->input(kIndex1), closure_output->input(kIndex2),
+                                                partial_dx_node, partial_dw_node};
   auto new_output = CreateMakeTuple(fg, closure_out_inputs);
   MS_EXCEPTION_IF_NULL(new_output);
   manager_->Replace(closure_output, new_output);
 
-  auto num_diff = HandleMonadNode(dx_fg, dw_fg, &dw_index, partial_dw_inputs.size() - 2);
+  auto num_diff = HandleMonadNode(dx_fg, dw_fg, partial_dw_inputs.size() - kIndex2, &dw_index);
 
   // Handle dx dw data dependency
   HandleDataDependency(dw_index, fg, num_diff);
