@@ -17,6 +17,7 @@
 import numpy as np
 from mindspore import context, jit, mutable
 from mindspore.common.tensor import Tensor
+import mindspore.common.dtype as mstype
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -190,3 +191,19 @@ def test_list_getitem_with_variable_bool_index_2():
     ret1, ret2 = foo(Tensor([1]), mutable(1))
     assert np.all(ret1.asnumpy() == np.array([2]))
     assert np.all(ret2.asnumpy() == np.array([1]))
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_list_getitem_with_tuple_bf16():
+    """
+    Feature: sequence getitem with tuple and bf16
+    Description: sequence getitem
+    Expectation: No exception
+    """
+
+    @jit(backend="ms_backend")
+    def foo(x):
+        return x[1, :]
+
+    ret = foo(Tensor([[1, 2], [3, 4]], mstype.bfloat16))
+    assert np.allclose(ret.float().asnumpy(), np.array([3, 4]))
