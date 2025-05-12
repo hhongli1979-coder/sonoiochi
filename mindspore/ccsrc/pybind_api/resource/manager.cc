@@ -75,6 +75,7 @@
 #endif
 
 #include "frontend/ir/py_execute_py.h"  // Only include one-time in the whole project.
+#include "pybind_api/utils/py_execute.h"
 #include "mindspore/ccsrc/pynative/op_function/auto_generate/tensor_func_utils.h"
 #include "backend/common/somas/somas.h"
 #include "include/common/utils/pyobj_manager.h"
