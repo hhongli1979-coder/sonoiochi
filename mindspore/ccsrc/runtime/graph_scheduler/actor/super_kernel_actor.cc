@@ -879,6 +879,7 @@ bool SuperKernelActor::FetchMsgInputAndConstValueForKernel(KernelRunner *kernel_
 }
 
 bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) {
+  auto start = std::chrono::high_resolution_clock::now();
   size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel_actor = kernel_actors_[i];
@@ -994,6 +995,12 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
   if (enable_infer_boost_) {
     first_step_for_inference_ = false;
   }
+  if (!WaitRuntimePipelineFinish(context, "")) {
+    return false;
+  }
+  auto end = std::chrono::high_resolution_clock::now();
+  auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  MS_LOG(WARNING) << "Time taken: "<<duration<<" us for "<<kernel_num<<" kernels";
 
   return true;
 }

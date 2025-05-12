@@ -33,6 +33,7 @@ void KernelAsyncLaunchActor::Initialize() {
 
 void KernelAsyncLaunchActor::LaunchKernel(OpContext<KernelTensor> *const context, KernelActor *kernel_actor) {
   try {
+    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelLaunch, "KernelActorExecuteLaunchKernelTask");
     kernel_actor->ExecuteLaunchKernelTask(context);
   } catch (const std::exception &e) {
     if (context->error_info_.empty()) {
@@ -46,6 +47,7 @@ void KernelAsyncLaunchActor::LaunchKernel(OpContext<KernelTensor> *const context
 
 void KernelAsyncLaunchActor::LaunchKernelV2(OpContext<KernelTensor> *const context, KernelRunner *kernel_runner) {
   try {
+    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelLaunch, "KernelRunnerExecuteLaunchKernelTask");
     kernel_runner->ExecuteLaunchKernelTask(context);
   } catch (const std::exception &e) {
     if (context->error_info_.empty()) {
