@@ -48,6 +48,7 @@ def test_avgpool1d_normal(mode):
     x1 = ms.Tensor(np.random.randint(0, 10, [1, 3, 6]), ms.float32)
     pool1 = Net(kernel_size=6, stride=1)
     output1 = pool1(x1)
+    print("this is a test log")
 
     x2 = ops.randn(6, 6, 8)
     pool2 = Net(4, stride=1, ceil_mode=True, pad_mode='pad', padding=2)

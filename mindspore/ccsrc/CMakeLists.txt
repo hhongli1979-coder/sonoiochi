@@ -82,7 +82,7 @@ target_link_libraries(mindspore_frontend PRIVATE mindspore_ms_backend mindspore_
                       mindspore_backend_common)
 # for PYBIND_SRC
 target_compile_definitions(mindspore_frontend PRIVATE FRONTEND_DLL BUILDING_ME_DLL BUILDING_NP_DTYPE_DLL)
-
+message("this is a test log")
 
 set(PROFILER_SUB_COMP
     debug/profiler

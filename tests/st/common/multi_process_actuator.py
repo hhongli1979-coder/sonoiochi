@@ -1,7 +1,7 @@
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import traceback
-
+import pytest
 
 def case_actuators(func, *args, **kwargs):
     """
@@ -48,6 +48,7 @@ def get_max_worker():
     Expectation: expect correct result int.
     """
     max_worker_cnt = os.getenv("MS_DEV_ST_PARALLEL_RUN_COUNT", "8")
+    print('this is a test case')
     return int(max_worker_cnt)
 
 

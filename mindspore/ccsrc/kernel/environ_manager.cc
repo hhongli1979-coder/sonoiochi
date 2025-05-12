@@ -77,6 +77,7 @@ bool EnvironMgr::CheckEnvInput(const CNodePtr &kernel_node) const {
   auto handle_shapes = AnfAlgo::GetInputDeviceShape(kernel_node, 0);
   if (!IsScalarTensor(handle_type, handle_shapes)) {
     MS_LOG(ERROR) << "The input handle checks invalid, kernel: " << kernel_node->fullname_with_scope();
+    MS_LOG(DEBUG) << "this is a test log";
     return false;
   }
 
@@ -105,6 +106,7 @@ bool EnvironMgr::CheckEnvInput(const PrimitivePtr &primitive, const std::vector<
   auto value_type_attr = TypeId(GetValue<int>(primitive->GetAttr(kEnvValueTypeAttr)));
   if ((value_type_attr != kObjectTypeTensorType) && (value_type_attr != kObjectTypeEnvType)) {
     MS_LOG(ERROR) << "The value type is not supported: " << value_type_attr << ", kernel: " << primitive->name();
+    MS_LOG(DEBUG) << "this is a test log";
     return false;
   }
 
