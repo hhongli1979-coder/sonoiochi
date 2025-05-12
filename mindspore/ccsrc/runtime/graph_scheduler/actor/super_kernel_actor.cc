@@ -44,6 +44,7 @@ std::vector<DeviceEventPtr> SuperKernelActor::events_;
 std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
 
 static SpinLock spin_lock;
+static std::mutex mtx;
 
 namespace {
 inline void UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
@@ -194,23 +195,26 @@ SuperKernelActor::~SuperKernelActor() { ClearParallelDispatchResource(); }
 void SuperKernelActor::Finalize() { ClearParallelDispatchResource(); }
 
 void SuperKernelActor::ClearParallelDispatchResource() {
-  if (!queues_.empty()) {
-    for (auto &q : queues_) {
-      q->WorkerJoin();
+  if (enable_parallel_dispatch_) {
+    std::unique_lock<std::mutex> lock(mtx);
+    if (!queues_.empty()) {
+      for (auto &q : queues_) {
+        q->WorkerJoin();
+      }
+      queues_.clear();
     }
-    queues_.clear();
-  }
-  if (!events_.empty()) {
-    events_.clear();
-  }
-  if (!serial_launch_kernels_to_events_.empty()) {
-    serial_launch_kernels_to_events_.clear();
-  }
-  if (!parallel_launch_kernels_.empty()) {
-    parallel_launch_kernels_.clear();
-  }
-  if (!serial_launch_kernels_.empty()) {
-    serial_launch_kernels_.clear();
+    if (!events_.empty()) {
+      events_.clear();
+    }
+    if (!serial_launch_kernels_to_events_.empty()) {
+      serial_launch_kernels_to_events_.clear();
+    }
+    if (!parallel_launch_kernels_.empty()) {
+      parallel_launch_kernels_.clear();
+    }
+    if (!serial_launch_kernels_.empty()) {
+      serial_launch_kernels_.clear();
+    }
   }
 }
 
@@ -450,6 +454,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
     MS_LOG(INFO) << "Run failed and early stop.";
     return;
   }
+
   FetchInputDeviceTensor(context);
   if (!already_fetch_persistent_device_tensor_) {
     FetchPersistentDeviceTensor();
@@ -772,8 +777,8 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
                                                        [kernel_input_index](const std::pair<size_t, size_t> &item) {
                                                          return item.first == kernel_input_index;
                                                        }) != iter->second.end());
-    auto device_tensor =
-      FetchParameter(parameter_index.second, context, kernel_actor->GetAID(), is_first_user, stream_id);
+    auto device_tensor = FetchParameter(parameter_index.second, context, kernel_actor->GetAID(), is_first_user,
+                                        stream_id, enable_parallel_dispatch_);
     MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
                   << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
                   << ", ref cnt: " << device_tensor->ref_count() << " new ref count:" << device_tensor->new_ref_count()
@@ -785,9 +790,6 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
   if (is_first_use_param_kernel_actor) {
     for (const auto &input_pair : iter->second) {
       auto actor_input_idx = input_pair.first;
-      if (memory_free_lists_.empty()) {
-        memory_free_lists_.push({});
-      }
       if (ActorDispatcher::enable_use_trace_memory()) {
         if (kernel_actor->input_device_tensors_[actor_input_idx]->new_ref_count() != SIZE_MAX) {
           std::lock_guard<SpinLock> locker(spin_lock);
@@ -801,7 +803,6 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
   }
 
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
-    kernel_actor->memory_free_list_[parameter_index.first] = kernel_actor->input_device_tensors_[parameter_index.first];
     kernel_actor->CopyParameterDeviceTensor(kernel_actor->input_device_tensors_[parameter_index.first],
                                             parameter_index.first, context);
   }
@@ -1130,6 +1131,9 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
   }
   if (!graph_->is_dynamic_shape()) {
     ActorDispatcher::set_enable_static_shape(false);
+  }
+  if (memory_free_lists_.empty()) {
+    memory_free_lists_.push({});
   }
 
   // 1. Fetch input data for this kernel graph and correct current ref count for input device address.

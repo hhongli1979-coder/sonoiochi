@@ -551,7 +551,7 @@ TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const K
 TensorPtr FetchInputTensorByArgForStore(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
 DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                              OpContext<DeviceTensor> *const context, const AID &from_aid, bool is_first_user = true,
-                             size_t stream_id = SIZE_MAX);
+                             size_t stream_id = SIZE_MAX, bool enable_parallel_dispatch = false);
 bool IsEmptySequenceTensor(tensor::Tensor *tensor);
 
 inline bool NeedRunMemTracker() {

@@ -344,14 +344,16 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
     std::vector<size_t> input_index;
     std::vector<ParameterPtr> parameters;
     for (size_t i = 0; i < graph_compiler_info->origin_parameters_order_.size(); ++i) {
+      // The input data is front of the parameter weight.
+      if (graph_parameter_store->IsWeight(i)) {
+        MS_LOG(DEBUG) << "Skip the prepare host data for parameter: "
+                      << graph_compiler_info->origin_parameters_order_[i]->fullname_with_scope();
+        continue;
+      }
       const auto &origin_parameter = graph_compiler_info->origin_parameters_order_[i];
       MS_EXCEPTION_IF_NULL(origin_parameter);
       const auto parameter = origin_parameter->cast<ParameterPtr>();
-      // The input data is front of the parameter weight.
-      if (graph_parameter_store->IsWeight(i)) {
-        MS_LOG(DEBUG) << "Skip the prepare host data for parameter: " << origin_parameter->fullname_with_scope();
-        continue;
-      }
+
       if (i >= args.size()) {
         MS_LOG(DEBUG) << "Arg index out of args range, index is " << i << " and args size is " << args.size();
         continue;

@@ -1186,14 +1186,14 @@ void SetNodeIndexForTensorAddress(const DeviceTensorPtr &device_tensor, const De
 
 DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                                  OpContext<DeviceTensor> *const context, const AID &from_aid, bool is_first_user,
-                                 size_t stream_id) {
+                                 size_t stream_id, bool enable_parallel_dispatch) {
   // Check parameter prepared for concurrent
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
   auto device_tensor = graph_parameter_store->Fetch(outer_index, inner_index);
   if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
-    if (is_first_user && EnableParallelDispatchKernel()) {
+    if (is_first_user && enable_parallel_dispatch) {
       const auto &copy_func = graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index);
       if (copy_func != nullptr) {
         copy_func(stream_id);
@@ -1222,18 +1222,6 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         }
         graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
         return tensor_address.get();
-      }
-
-      // Flatten weight need sync data from tensor.
-      if (IsNeedSync(tensor)) {
-        if (EnableParallelDispatchKernel()) {
-          MS_LOG(EXCEPTION) << "Can not sync a tensor which has sub data for parallel dispatch kernel mode currently.";
-        }
-        if (!tensor_address->AsyncHostToDevice(LongToSize(tensor->data().nbytes()), tensor->data_type(),
-                                               tensor->data_ptr(), tensor->device_info().host_format_)) {
-          MS_LOG(EXCEPTION) << "Sync tensor host to device failed.";
-        }
-        graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
       }
 
       MS_LOG(DEBUG) << "Set new ref count to max for device address:" << tensor_address;
@@ -1269,7 +1257,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
 
 DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                              OpContext<DeviceTensor> *const context, const AID &from_aid, bool is_first_user,
-                             size_t stream_id) {
+                             size_t stream_id, bool enable_parallel_dispatch) {
   auto front_node = parameter_index.first.first;
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
@@ -1285,7 +1273,7 @@ DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter
     if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
       MS_EXCEPTION_IF_NULL(device_tensor);
       // parallel dispatch kernel can not support multi graph parallel execute, no need lock.
-      if (is_first_user && EnableParallelDispatchKernel()) {
+      if (is_first_user && enable_parallel_dispatch) {
         const auto &copy_func = graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index);
         if (copy_func != nullptr) {
           copy_func(stream_id);
@@ -1295,7 +1283,8 @@ DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter
       return device_tensor.get();
     }
 
-    auto prepared_device_tensor = PrepareParameter(parameter_index, context, from_aid, is_first_user, stream_id);
+    auto prepared_device_tensor =
+      PrepareParameter(parameter_index, context, from_aid, is_first_user, stream_id, enable_parallel_dispatch);
     MS_EXCEPTION_IF_NULL(prepared_device_tensor);
     auto is_weight = graph_parameter_store->IsWeight(outer_index);
     if (!is_weight && prepared_device_tensor != nullptr && prepared_device_tensor->original_ref_count() == SIZE_MAX) {
@@ -1311,7 +1300,7 @@ DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter
   if (graph_parameter_store->GetDeviceTensorPrepared(outer_index, inner_index)) {
     MS_EXCEPTION_IF_NULL(device_tensor);
     // parallel dispatch kernel can not support multi graph parallel execute, no need lock.
-    if (is_first_user && EnableParallelDispatchKernel()) {
+    if (is_first_user && enable_parallel_dispatch) {
       const auto &copy_func = graph_parameter_store->GetAsyncMemcpyFun(outer_index, inner_index);
       if (copy_func != nullptr) {
         copy_func(stream_id);
@@ -1323,7 +1312,8 @@ DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter
 
   read_lock.unlock();
   std::unique_lock<std::shared_mutex> write_lock(mtx);
-  auto prepared_device_tensor = PrepareParameter(parameter_index, context, from_aid, is_first_user, stream_id);
+  auto prepared_device_tensor =
+    PrepareParameter(parameter_index, context, from_aid, is_first_user, stream_id, enable_parallel_dispatch);
   MS_EXCEPTION_IF_NULL(prepared_device_tensor);
   auto is_weight = graph_parameter_store->IsWeight(outer_index);
   if (!is_weight && prepared_device_tensor != nullptr && prepared_device_tensor->original_ref_count() == SIZE_MAX) {
