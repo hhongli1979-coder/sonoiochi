@@ -26,6 +26,7 @@
 #include <string>
 #include <functional>
 #include "utils/shape_utils.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace distributed::persistent {

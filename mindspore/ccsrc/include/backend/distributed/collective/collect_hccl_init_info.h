@@ -22,11 +22,11 @@
 #include <vector>
 #include <unordered_map>
 #include "utils/ms_utils.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 namespace mindspore {
 namespace distributed {
 namespace collective {
-class BACKEND_COMMON_EXPORT CollectHcclInitInfo {
+class DISTRIBUTED_EXPORT CollectHcclInitInfo {
  public:
   ~CollectHcclInitInfo() {}
   DISABLE_COPY_AND_ASSIGN(CollectHcclInitInfo);

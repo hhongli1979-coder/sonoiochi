@@ -22,7 +22,7 @@
 #include "runtime/collective/communication_group.h"
 #include "runtime/collective/collective_communication_lib.h"
 #include "utils/ms_context.h"
-#include "include/backend/visible.h"
+#include "runtime\device\res_manager\utils\visible.h"
 
 namespace mindspore {
 constexpr int kDecimalBase = 10;
@@ -55,7 +55,7 @@ class DummyCommunicationGroup : public CommunicationGroup {
 /// \brief DummyCollectiveCommunicationLib to maintain collective communication relationship without real device
 /// communication.
 ///
-class BACKEND_COMMON_EXPORT DummyCollectiveCommunicationLib : public CollectiveCommunicationLib {
+class RES_EXPORT DummyCollectiveCommunicationLib : public CollectiveCommunicationLib {
  public:
   DummyCollectiveCommunicationLib();
 

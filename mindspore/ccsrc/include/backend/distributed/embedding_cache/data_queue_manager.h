@@ -22,7 +22,7 @@
 #include <string>
 #include "include/backend/distributed/embedding_cache/blocking_queue.h"
 #include "include/backend/distributed/embedding_cache/embedding_cache_utils.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace distributed {
@@ -31,7 +31,7 @@ using IndicesDataQueue = BlockingQueue<IndexDataInfo>;
 using IdsAndIndicesDataQueuePair = std::pair<std::shared_ptr<IdsDataQueue>, std::shared_ptr<IndicesDataQueue>>;
 
 // This class is used to manage the Cache prefetch queue in the Embedding Cache mode.
-class BACKEND_COMMON_EXPORT DataQueueManager {
+class DISTRIBUTED_EXPORT DataQueueManager {
  public:
   static DataQueueManager &GetInstance();
 

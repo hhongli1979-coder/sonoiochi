@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-class BACKEND_COMMON_EXPORT AbstractPSNode : public AbstractNode {
+class DISTRIBUTED_EXPORT AbstractPSNode : public AbstractNode {
  public:
   AbstractPSNode() = default;
   ~AbstractPSNode() override = default;

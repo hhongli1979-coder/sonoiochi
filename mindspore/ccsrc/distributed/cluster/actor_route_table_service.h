@@ -25,6 +25,7 @@
 #include "proto/comm.pb.h"
 #include "utils/log_adapter.h"
 #include "include/backend/distributed/constants.h"
+#include "include/backend/visible.h"
 
 namespace mindspore {
 namespace distributed {
@@ -32,7 +33,7 @@ namespace cluster {
 using ps::core::ActorAddress;
 // Metadata of actor's route table is physically stored in scheduler node. It receives requests from other nodes like
 // workers and servers to update the actor route table.
-class ActorRouteTableService {
+class DISTRIBUTED_EXPORT ActorRouteTableService {
  public:
   ActorRouteTableService() = default;
   ~ActorRouteTableService() = default;

@@ -1,5 +1,6 @@
 file(GLOB_RECURSE _DISTRIBUTED_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 
+
 if(NOT ENABLE_CPU OR WIN32 OR APPLE)
     list(REMOVE_ITEM _DISTRIBUTED_SRC_FILES "cluster/cluster_context.cc")
     list(REMOVE_ITEM _DISTRIBUTED_SRC_FILES "cluster/actor_route_table_proxy.cc")
@@ -28,4 +29,19 @@ endif()
 
 set_property(SOURCE ${_DISTRIBUTED_SRC_FILES} PROPERTY COMPILE_DEFINITIONS
             SUBMODULE_ID=mindspore::SubModuleId::SM_DISTRIBUTED)
-add_library(_mindspore_distributed_obj OBJECT ${_DISTRIBUTED_SRC_FILES})
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    target_compile_definitions(_mindspore_ps_obj PRIVATE DISTRIBUTED_DLL)
+endif()
+add_library(mindspore_distributed SHARED ${_DISTRIBUTED_SRC_FILES} $<TARGET_OBJECTS:_mindspore_ps_obj>)
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+        target_compile_definitions(mindspore_distributed PRIVATE DISTRIBUTED_DLL)
+endif()
+target_link_libraries(mindspore_distributed PRIVATE mindspore_core mindspore_common mindspore_res_manager
+                      mindspore::protobuf proto_input securec mindspore_ops_kernel_common
+                      mindspore_backend_common mindspore_runtime_pipeline)
+
+if(ENABLE_CPU AND NOT WIN32)
+    target_link_libraries(mindspore_distributed PRIVATE mindspore::ssl mindspore::crypto 
+                          mindspore::event mindspore::event_pthreads
+                          mindspore::event_openssl mindspore::event_core)
+endif()

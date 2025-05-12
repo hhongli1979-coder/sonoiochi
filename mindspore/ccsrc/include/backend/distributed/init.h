@@ -25,29 +25,29 @@
 #else
 #include "include/backend/distributed/cluster/dummy_cluster_context.h"
 #endif
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace distributed {
 // The static methods of MindSpore distributed execution. They can be exported by Pybind.
 
 // Initialize and finalize distributed execution.
-BACKEND_COMMON_EXPORT bool Initialize();
-BACKEND_COMMON_EXPORT bool Finalize();
+DISTRIBUTED_EXPORT bool Initialize();
+DISTRIBUTED_EXPORT bool Finalize();
 
 // Initialize and finalize the cluster based on MindSpore communication framework.
-BACKEND_COMMON_EXPORT bool InitializeCluster();
-BACKEND_COMMON_EXPORT bool FinalizeCluster();
+DISTRIBUTED_EXPORT bool InitializeCluster();
+DISTRIBUTED_EXPORT bool FinalizeCluster();
 
 // Initialize and finalize collective communication for distributed execution.
-BACKEND_COMMON_EXPORT bool InitializeCollective();
-BACKEND_COMMON_EXPORT bool FinalizeCollective();
+DISTRIBUTED_EXPORT bool InitializeCollective();
+DISTRIBUTED_EXPORT bool FinalizeCollective();
 
 // Set and get whether this process in cluster exits with exception.
-BACKEND_COMMON_EXPORT void set_cluster_exit_with_exception();
-BACKEND_COMMON_EXPORT bool cluster_exit_with_exception();
+DISTRIBUTED_EXPORT void set_cluster_exit_with_exception();
+DISTRIBUTED_EXPORT bool cluster_exit_with_exception();
 
-BACKEND_COMMON_EXPORT void RegisterCallback(const std::string &name, const std::function<void()> &func);
+DISTRIBUTED_EXPORT void RegisterCallback(const std::string &name, const std::function<void()> &func);
 }  // namespace distributed
 }  // namespace mindspore
 

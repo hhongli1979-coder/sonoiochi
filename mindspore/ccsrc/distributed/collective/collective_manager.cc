@@ -34,6 +34,7 @@
 #include "distributed/persistent/storage/json_utils.h"
 #include "runtime/collective/dummy_collective_communication_lib.h"
 #include "availability/silent_check/silent_check.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace distributed {
@@ -51,7 +52,6 @@ CollectiveManager::CollectiveManager()
       finalized_(true),
       need_init_(false),
       need_reinit_(false),
-      host_ctx_(nullptr),
       device_ctx_(nullptr),
       host_comm_lib_instance_(nullptr),
       device_comm_lib_instance_(nullptr),
@@ -73,7 +73,6 @@ CollectiveManager::~CollectiveManager() {
     }
   }
   finalized_ = true;
-  host_ctx_ = nullptr;
   device_ctx_ = nullptr;
   host_comm_lib_instance_ = nullptr;
   device_comm_lib_instance_ = nullptr;
@@ -564,14 +563,14 @@ uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
 uint32_t CollectiveManager::local_rank_size() const { return local_rank_size_; }
 
 bool CollectiveManager::InitHostCommlib() {
-  device::DeviceContextKey host_key = {"CPU", 0};
-  host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
-  MS_EXCEPTION_IF_NULL(host_ctx_);
-  MS_EXCEPTION_IF_NULL(host_ctx_->device_res_manager_);
-  RETURN_IF_FALSE_WITH_LOG(host_ctx_->device_res_manager_->LoadCollectiveCommLib(),
+  device::ResKey res_key{device::GetDeviceTypeByName("CPU"), 0};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  res_manager->Initialize();
+  RETURN_IF_FALSE_WITH_LOG(res_manager->LoadCollectiveCommLib(),
                            "Failed to load communication library on the host side.");
 
-  host_comm_lib_instance_ = host_ctx_->device_res_manager_->collective_comm_lib();
+  host_comm_lib_instance_ = res_manager->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
 
   // For some communication libraries, global_rank_id_', 'global_rank_size_' should be set by caller, e.g., when using
@@ -609,16 +608,14 @@ bool CollectiveManager::InitDeviceCommLib() {
   if (!device_lib_supported_) {
     device_type = kCPUDevice;
   }
-  device::DeviceContextKey device_key = {device_type, device_id};
-  device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
-  MS_EXCEPTION_IF_NULL(device_ctx_);
   // We can initialize device context now because device id(local_rank_id_) is already assigned.
-  device_ctx_->Initialize();
-
-  MS_EXCEPTION_IF_NULL(device_ctx_->device_res_manager_);
-  RETURN_IF_FALSE_WITH_LOG(device_ctx_->device_res_manager_->LoadCollectiveCommLib(),
+  device::ResKey res_key{device::GetDeviceTypeByName(device_type), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  res_manager->Initialize();
+  RETURN_IF_FALSE_WITH_LOG(res_manager->LoadCollectiveCommLib(),
                            "Failed to load communication library on the device side.");
-  device_comm_lib_instance_ = device_ctx_->device_res_manager_->collective_comm_lib();
+  device_comm_lib_instance_ = res_manager->collective_comm_lib();
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
 
   MS_LOG(INFO) << "Start initializing communication library on device side...";
@@ -869,8 +866,6 @@ bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, con
     CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
     size_t root_info_size = 0;
     void *root_info = group->GenerateRootInfo(&root_info_size);
-    MS_EXCEPTION_IF_NULL(device_ctx_);
-    device_ctx_->Initialize();
     auto ret = group->Initialize(root_info);
     if (!ret) {
       MS_LOG(ERROR) << "Failed to create comm group on device side for " << group_name;
@@ -956,11 +951,7 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
   }
 
   // Step 3: Initialize communication group on the device side.
-  std::function<bool()> init_device_comm_group_func = [&, this]() {
-    MS_EXCEPTION_IF_NULL(device_ctx_);
-    device_ctx_->Initialize();
-    return group->Initialize(root_info);
-  };
+  std::function<bool()> init_device_comm_group_func = [&, this]() { return group->Initialize(root_info); };
   MS_LOG(WARNING) << "Begin initialize communication group on the device side: " << group_name;
   // Timeout limit in seconds to wait finish initializing device communication group.
   int64_t comm_init_timout = GetCommunicatorInitTimeout();

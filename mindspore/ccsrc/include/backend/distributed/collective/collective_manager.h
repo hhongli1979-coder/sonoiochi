@@ -35,7 +35,7 @@
 #include "include/backend/distributed/cluster/dummy_cluster_context.h"
 #endif
 #include "runtime/hardware/device_context_manager.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 #ifndef EXPORT_WRAPPER
 #define EXPORT_WRAPPER __attribute__((visibility("default")))
@@ -75,7 +75,7 @@ struct CreateGroupConfig {
 // The collective communication API.
 // MindSpore uses OpenMPI on CPU, NCCL on GPU, HCCL on Ascend, to achieve distributed training.
 // Besides, MindSpore also has its own communication library which is implemented on the CPU side.
-class BACKEND_COMMON_EXPORT CollectiveManager {
+class DISTRIBUTED_EXPORT CollectiveManager {
  public:
   ~CollectiveManager();
   DISABLE_COPY_AND_ASSIGN(CollectiveManager);

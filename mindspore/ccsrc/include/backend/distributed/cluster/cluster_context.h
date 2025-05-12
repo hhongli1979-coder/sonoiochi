@@ -28,7 +28,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "include/backend/distributed/cluster/topology/node_base.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace ps::core {
@@ -42,7 +42,7 @@ constexpr char kNodeId[] = "MS_NODE_ID";
 constexpr int kJsonIndentation = 4;
 class ActorRouteTableProxy;
 // Node role based cluster built by MindSpore communication framework.
-class BACKEND_COMMON_EXPORT ClusterContext {
+class DISTRIBUTED_EXPORT ClusterContext {
  public:
   ~ClusterContext();
   DISABLE_COPY_AND_ASSIGN(ClusterContext)

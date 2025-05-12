@@ -19,11 +19,11 @@
 #include <memory>
 #include <string>
 #include <condition_variable>
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace ps {
-class BACKEND_COMMON_EXPORT PsDataChannel {
+class DISTRIBUTED_EXPORT PsDataChannel {
  public:
   PsDataChannel(const std::string &channel_name, size_t step_num)
       : channel_name_(channel_name),

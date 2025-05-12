@@ -24,7 +24,7 @@
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
 #include "runtime/collective/collective_communication_lib.h"
-#include "include/backend/visible.h"
+#include "include/backend/distributed/visible.h"
 
 namespace mindspore {
 namespace distributed {
@@ -43,7 +43,7 @@ std::string RecoveryPath();
 
 // Used to save disaster recovery-related state quantities and provide disaster recovery-related
 // functions, such as reinitializing collective communication, etc.
-class BACKEND_COMMON_EXPORT RecoveryContext {
+class DISTRIBUTED_EXPORT RecoveryContext {
  public:
   static std::shared_ptr<RecoveryContext> &GetInstance() {
     if (instance_ == nullptr) {

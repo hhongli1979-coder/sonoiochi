@@ -55,6 +55,7 @@ install(
     TARGETS mindspore_core mindspore_ops mindspore_common mindspore_ms_backend mindspore_pyboost mindspore_pynative
         mindspore_backend_manager mindspore_res_manager mindspore_frontend mindspore_ops_kernel_common
         mindspore_profiler mindspore_memory_pool mindspore_runtime_pipeline mindspore_dump mindspore_backend_common
+        mindspore_distributed
     DESTINATION ${INSTALL_LIB_DIR}
     COMPONENT mindspore
 )
@@ -172,6 +173,11 @@ if(ENABLE_CPU)
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
         NAMELINK_SKIP
+    )
+    install(
+        TARGETS ms_collective
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
     )
 endif()
 

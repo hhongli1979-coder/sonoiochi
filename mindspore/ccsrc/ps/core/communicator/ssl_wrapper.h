@@ -39,7 +39,7 @@
 namespace mindspore {
 namespace ps {
 namespace core {
-class SSLWrapper {
+class DISTRIBUTED_EXPORT SSLWrapper {
  public:
   void InitSSL();
   static SSLWrapper &GetInstance() {
