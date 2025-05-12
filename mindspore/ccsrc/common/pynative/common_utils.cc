@@ -430,9 +430,9 @@ py::list HookUtils::GetRegisterHookList(const py::object &obj) {
   const auto &grad_node = grad_meta_data->UnsafeGetGradNodeImpl();
   const auto &backward_hooks = grad_node->backward_hooks();
   for (const auto &[id, hook] : backward_hooks) {
-    auto fn = hook->hook_;
+    auto fn = hook->hook_fn_;
     if (py::isinstance<py::none>(fn)) {
-      MS_LOG(DEBUG) << "Hook of Tensor[" << id << "] is None.";
+      MS_LOG(DEBUG) << "Hook of HookId[" << id << "] is None.";
       continue;
     }
     hook_fn_list.append(fn);

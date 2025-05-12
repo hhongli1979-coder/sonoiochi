@@ -17,20 +17,31 @@
 #ifndef MINDSPORE_CCSRC_PYBIND_API_IR_HOOK_PY_H_
 #define MINDSPORE_CCSRC_PYBIND_API_IR_HOOK_PY_H_
 
-#include <map>
 #include <memory>
-#include <utility>
-#include <string>
-#include <vector>
-#include <set>
+#include <unordered_map>
 #include "pybind11/pybind11.h"
-#include "pybind11/pytypes.h"
 #include "ir/tensor.h"
-#include "include/common/pynative/variable.h"
 #include "include/common/visible.h"
 
 namespace mindspore::pynative::autograd {
 namespace py = pybind11;
+
+struct BackwardNodePreHook {
+  virtual ~BackwardNodePreHook() = default;
+  virtual void operator()(ValuePtrList *grad) = 0;
+};
+
+struct PyTensorBackwardNodePreHook : public BackwardNodePreHook {
+  PyTensorBackwardNodePreHook(const py::function &hook_fn, size_t output_idx);
+  ~PyTensorBackwardNodePreHook() override;
+  void operator()(ValuePtrList *grad) override;
+  py::function hook_fn_;
+  size_t output_idx_;
+};
+
+class BackwardNode;
+using PyTensorHookMap = OrderedMap<uint64_t, std::unique_ptr<PyTensorBackwardNodePreHook>>;
+
 struct RegisterHook {
   /// \brief Register a backward hook
   ///
@@ -45,13 +56,11 @@ struct RegisterHook {
   PYNATIVE_EXPORT static void RemoveTensorBackwardHook(uint64_t handle_id);
   PYNATIVE_EXPORT static py::list GetHooks(const tensor::BaseTensorPtr &tensor);
 
-  static void ClearHookMap() { hook_meta_fn_map_.clear(); }
+  static void ClearHookMap() { hook_id_node_map_.clear(); }
 
   // For store hook
   inline static uint64_t unique_id_ = 0;
-  static std::map<uint64_t, std::vector<uint64_t>> tensor_id_with_unique_id_;
-  static std::map<uint64_t, std::weak_ptr<std::map<uint64_t, py::function>>> tensor_id_with_hook_map_;
-  static std::map<uint64_t, std::pair<std::weak_ptr<autograd::BackwardNode>, TensorBackwardHookPtr>> hook_meta_fn_map_;
+  static std::unordered_map<uint64_t, std::weak_ptr<BackwardNode>> hook_id_node_map_;
 };
 }  // namespace mindspore::pynative::autograd
 #endif  // MINDSPORE_CCSRC_PYBIND_API_IR_HOOK_PY_H_
