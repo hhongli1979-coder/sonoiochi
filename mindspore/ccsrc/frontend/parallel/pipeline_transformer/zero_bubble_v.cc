@@ -1,5 +1,5 @@
 /**
- * Copyright 2024-2025Huawei Technologies Co., Ltd
+ * Copyright 2025Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,42 +15,17 @@
  */
 
 #include <queue>
+#include <algorithm>
+#include <iterator>
+#include <string>
+#include <utility>
+#include <vector>
+#include <memory>
 #include "frontend/parallel/pipeline_transformer/zero_bubble_v.h"
-#include "frontend/parallel/step_parallel_utils.h"
 
 namespace mindspore {
 namespace parallel {
-constexpr size_t kTwo = 2;
-constexpr size_t kThree = 3;
 enum class BorderType { kSend, kReceive, kCallForward, kCallBackward, kOther };
-
-bool HasDataDependency(const AnfNodePtr &prior, const CNodePtr &next) {
-  MS_EXCEPTION_IF_NULL(prior);
-  MS_EXCEPTION_IF_NULL(next);
-  std::vector<AnfNodePtr> next_real_inputs;
-  const auto &next_inputs = next->inputs();
-  std::transform(next_inputs.begin() + 1, next_inputs.end(), std::back_inserter(next_real_inputs),
-                 [](const auto &input) { return GetRealInput(input); });
-  return std::any_of(next_real_inputs.begin(), next_real_inputs.end(),
-                     [&prior](const auto &input) { return prior == input; });
-}
-
-void ControlOrder(const AnfNodePtr &prior, const CNodePtr &last, const FuncGraphPtr &graph,
-                  const std::string &tags = "zero_bubble_v_control") {
-  MS_EXCEPTION_IF_NULL(prior);
-  MS_EXCEPTION_IF_NULL(last);
-  if (prior == last) {
-    return;
-  }
-  const auto &manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), last->input(1), prior};
-  auto depend = graph->NewCNode(depend_input);
-  depend->set_abstract(last->input(1)->abstract());
-  depend->AddPrimalAttr(tags, MakeValue(true));
-  manager->SetEdge(last, 1, depend);
-}
-
 bool CompareBorderPair(const BorderPair &bp1, const BorderPair &bp2) {
   auto compare_border = [](const Border &b1, const Border &b2) {
     return b1.chunk == b2.chunk && b1.micro == b2.micro && b1.seq_chunk == b2.seq_chunk && b1.border == b2.border;
@@ -58,40 +33,18 @@ bool CompareBorderPair(const BorderPair &bp1, const BorderPair &bp2) {
   return compare_border(bp1.first, bp2.first) && compare_border(bp1.second, bp2.second);
 }
 
-BorderPair GetBorder(const std::vector<Border> &borders, int64_t chunk, int64_t micro, int64_t stage) {
-  std::vector<Border> candidates;
-  std::copy_if(borders.begin(), borders.end(), std::back_inserter(candidates),
-               [&chunk, &micro](const auto &b) { return (b.chunk == chunk && b.micro == micro); });
-  if (candidates.empty()) {
-    MS_LOG(EXCEPTION) << "Can not find border of the pipeline, stage id:" << stage << ", chunk:" << chunk
-                      << ", micro:" << micro;
-  }
-  if (candidates.size() == 1) {
-    return std::make_pair(candidates.front(), candidates.back());
-  }
-  std::sort(candidates.begin(), candidates.end(), [](const auto &c1, const auto &c2) {
-    auto order1 = c1.border->GetPrimalAttr(ORDER);
-    auto order2 = c2.border->GetPrimalAttr(ORDER);
-    MS_EXCEPTION_IF_NULL(order1);
-    MS_EXCEPTION_IF_NULL(order2);
-    return GetValue<int64_t>(order1) < GetValue<int64_t>(order2);
-  });
-  return std::make_pair(candidates.front(), candidates.back());
-}
-
-void InsertCallControlEdge(const std::vector<BorderPair> &borders, const FuncGraphPtr &graph,
-                           const std::string &tags = "zero_bubble_v_control") {
+void ZeroBubbleV::InsertCallControlOrder(const std::vector<BorderPair> &borders, const std::string &tags) {
   size_t size = borders.size();
-  if (size < kThree) {
+  if (size < kIndexThree) {
     return;
   }
   for (size_t i = 0; i < size; i++) {
-    if (i + kTwo >= size) {
+    if (i + kIndexTwo >= size) {
       continue;
     }
     const auto &prior = borders[i];
-    const auto &last = borders[i + kTwo];
-    ControlOrder(prior.second.border, last.first.border, graph, tags);
+    const auto &last = borders[i + kIndexTwo];
+    ControlOrder(prior.second, last.first, tags);
   }
 }
 
@@ -104,12 +57,12 @@ void Add1b1fReceiveAttr(const BorderPair &recv, const std::string &tag, size_t i
   }
 }
 
-void InsertContorlOrder(const std::vector<BorderPair> &borders, const FuncGraphPtr &graph, size_t start, size_t end,
-                        const std::string &tags = "zero_bubble_v_control") {
+void ZeroBubbleV::InsertContorlOrder(const std::vector<BorderPair> &borders, size_t start, size_t end,
+                                     const std::string &tags) {
   while (start < end) {
     auto prior_border = borders[start].second;
     auto last_border = borders[start + 1].first;
-    ControlOrder(prior_border.border, last_border.border, graph, tags);
+    ControlOrder(prior_border, last_border, tags);
     start++;
   }
 }
@@ -158,15 +111,16 @@ void LabelFor1b1fOverlap(const std::vector<BorderPair> &borders, const std::pair
       auto prior_recv = borders[prior_cell_index - 1];
       const auto &prior_recv_border = prior_recv.second.border;
       MS_EXCEPTION_IF_NULL(prior_recv_border);
-      if (JudgeBorderType(prior_recv_border) == BorderType::kReceive &&
-          !HasDataDependency(prior_recv_border, prior_cell_border)) {
+      // only label advanced recv
+      if (JudgeBorderType(prior_recv_border) == BorderType::kReceive && index_1f1b > 1) {
         Add1b1fReceiveAttr(prior_recv, kCNodeAttr1f1bIndexRecv, index_1f1b);
       }
 
       auto next_recv = borders[inter_recv_index];
       const auto &next_recv_border = next_recv.second.border;
       MS_EXCEPTION_IF_NULL(next_recv_border);
-      if (inter_recv_index > prior_cell_index && !HasDataDependency(next_recv_border, next_cell_border)) {
+      // only label advanced recv
+      if (inter_recv_index > prior_cell_index && index_1f1b > 1) {
         Add1b1fReceiveAttr(next_recv, kCNodeAttr1f1bIndexInterRecv, index_1f1b);
       }
       index_1f1b++;
@@ -211,9 +165,10 @@ bool JudgeInsertControlEdge(const CNodePtr &pre, const CNodePtr &cur) {
   return true;
 }
 
-void ReorderInnerOverlap(const FuncGraphPtr &graph, const std::vector<BorderPair> borders,
-                         const std::vector<std::pair<size_t, size_t>> &overlap_border,
-                         const std::pair<size_t, size_t> &border_step4, const std::pair<size_t, size_t> &border_step5) {
+void ZeroBubbleV::ReorderInnerOverlap(const std::vector<BorderPair> &borders,
+                                      const std::vector<std::pair<size_t, size_t>> &overlap_border,
+                                      const std::pair<size_t, size_t> &border_step4,
+                                      const std::pair<size_t, size_t> &border_step5) {
   auto start_step4 = border_step4.first;
   auto end_step5 = border_step5.second;
   auto pre_index = start_step4;
@@ -228,50 +183,83 @@ void ReorderInnerOverlap(const FuncGraphPtr &graph, const std::vector<BorderPair
                  << ", overlap_border size: " << overlap_border.size();
     MS_LOG(INFO) << "ZeroBubbleV::ReorderInnerOverlap: start: " << start.second.border->ToString()
                  << ", end: " << end.first.border->ToString();
-    ControlOrder(start.second.border, end.first.border, graph, kPrimalAttr1b1fCallCall);
-    InsertContorlOrder(borders, graph, pre_index, start_index);
+    ControlOrder(start.second, end.first, kPrimalAttr1b1fCallCall);
+    InsertContorlOrder(borders, pre_index, start_index);
     pre_index = end_index;
     if (end_index - start_index <= 1) {
       continue;
     }
+    const auto &pre_overlap = borders[start_index - 1];
+    const auto &next_overlap = borders[end_index + 1];
     for (size_t j = start_index + 1; j <= end_index; j++) {
       const auto &pre_cur = borders[j - 1];
       const auto &cur = borders[j];
       const auto &pre_cur_border = pre_cur.second.border;
       const auto &cur_border = cur.first.border;
       if (JudgeInsertControlEdge(pre_cur_border, cur_border)) {
-        ControlOrder(pre_cur_border, cur_border, graph, "inner_overlap");
+        ControlOrder(pre_cur.second, cur.first, "inner_overlap");
       }
       const auto &cur_border_type = JudgeBorderType(cur_border);
       if (cur_border_type == BorderType::kSend) {
-        auto next_users = GetOutputNodesWithFilter(
-          end.first.border, [&](const AnfNodePtr &anode) { return IsPrimitiveCNode(anode, prim::kPrimTupleGetItem); });
-        for (const auto &next_user : next_users) {
-          if (IsPrimitiveCNode(next_user.first, prim::kPrimDepend)) {
-            ControlOrder(cur.second.border, next_user.first->cast<CNodePtr>(), graph, "send_out_1f1b");
-          }
-        }
+        ControlOrder(cur.second, next_overlap.first, "send_out_1f1b");
       }
       if (cur_border_type == BorderType::kReceive) {
-        auto cell_inputs = start.second.border->inputs();
-        for (const auto &cell_input : cell_inputs) {
-          if (IsPrimitiveCNode(cell_input, prim::kPrimDepend)) {
-            ControlOrder(cell_input, cur.first.border, graph, "input_recv_1f1b");
-          }
-        }
+        ControlOrder(pre_overlap.second, cur.first, "input_recv_1f1b");
       }
     }
   }
-  InsertContorlOrder(borders, graph, overlap_border.back().second, end_step5);
+  InsertContorlOrder(borders, overlap_border.back().second, end_step5);
+}
+
+void MarkDualPipePhase(const std::vector<BorderPair> &orders, const std::string &tag, size_t start, size_t end,
+                       size_t phase_id) {
+  for (size_t i = start; i < end; i++) {
+    const auto &order = orders[i];
+    const auto &first_border = order.first.border;
+    if (first_border != nullptr) {
+      first_border->AddAttr(tag, MakeValue<size_t>(phase_id));
+    }
+    const auto &second_border = order.second.border;
+    if (second_border != nullptr) {
+      second_border->AddAttr(tag, MakeValue<size_t>(phase_id));
+    }
+  }
+}
+
+std::vector<BorderPair> FilterExecOrder(const std::vector<BorderPair> &orders) {
+  std::vector<BorderPair> unique_exec_order;
+  std::copy_if(orders.begin(), orders.end(), std::back_inserter(unique_exec_order),
+               [](const auto &item) { return item.first.border != nullptr && item.second.border != nullptr; });
+  auto iter = std::unique(unique_exec_order.begin(), unique_exec_order.end(), CompareBorderPair);
+  unique_exec_order.erase(iter, unique_exec_order.end());
+  return unique_exec_order;
+}
+
+std::pair<size_t, size_t> FindBorderIndex(const std::vector<BorderPair> &orders, const std::string &phase_tag,
+                                          size_t phase_id) {
+  std::pair<size_t, size_t> index;
+  bool has_find = false;
+  for (size_t i = 0; i < orders.size(); i++) {
+    const auto &border = orders[i].first.border;
+    MS_EXCEPTION_IF_NULL(border);
+    if (border->HasAttr(phase_tag) && GetValue<size_t>(border->GetAttr(phase_tag)) == phase_id) {
+      if (!has_find) {
+        index.first = i;
+        has_find = true;
+      }
+      index.second = i;
+    }
+  }
+  if (!has_find) {
+    MS_LOG(EXCEPTION) << "Has not find border index, phase_id: " << phase_id;
+  }
+  index.second++;
+  return index;
 }
 
 bool ZeroBubbleV::IsDetachedBackward(int64_t chunk, int64_t micro) {
-  for (const auto &cur_info : need_detach_info_) {
-    if (cur_info.chunk == chunk && cur_info.micro == micro) {
-      return true;
-    }
-  }
-  return false;
+  return std::any_of(need_detach_info_.begin(), need_detach_info_.end(),
+                     [chunk, micro](const auto &info) { return info.chunk == chunk && info.micro == micro; });
 }
 
 void ZeroBubbleV::GetBackwardBorder(const CNodePtr &cnode) {
@@ -401,22 +389,13 @@ void ZeroBubbleV::GetBorderNode() {
   }
 }
 
-static bool SortInAscendingOrder(const BorderPair &a, const BorderPair &b) {
-  auto micro_a = a.first.micro;
-  auto micro_b = b.first.micro;
-  return micro_a < micro_b;
-}
-
 std::queue<BorderPair> ZeroBubbleV::GetTargetBorder(const std::vector<BorderPair> &ori_border, int64_t chunk) {
   std::queue<BorderPair> border_q;
   std::vector<BorderPair> border_v;
-  for (const auto &border : ori_border) {
-    if (border.first.chunk == chunk) {
-      border_v.emplace_back(border);
-    }
-  }
+  std::copy_if(ori_border.begin(), ori_border.end(), std::back_inserter(border_v),
+               [chunk](const auto &border) { return border.first.chunk == chunk; });
   std::sort(border_v.begin(), border_v.end(),
-            [](BorderPair a, BorderPair b) -> bool { return SortInAscendingOrder(a, b); });
+            [](BorderPair a, BorderPair b) -> bool { return a.first.micro < b.first.micro; });
 
   for (const auto &border : border_v) {
     border_q.push(border);
@@ -424,17 +403,122 @@ std::queue<BorderPair> ZeroBubbleV::GetTargetBorder(const std::vector<BorderPair
   return border_q;
 }
 
-std::vector<std::vector<BorderPair>> ZeroBubbleV::GetSortedBorder(const std::vector<Border> &borders) {
-  size_t chunk_num = LongToSize(chunk_num_);
-  size_t micro_size = LongToSize(micro_size_);
-  std::vector<std::vector<BorderPair>> sorted_borders(chunk_num, std::vector<BorderPair>(micro_size));
-  for (size_t chunk = 0; chunk < chunk_num; chunk++) {
-    for (size_t micro = 0; micro < micro_size; micro++) {
-      auto border = GetBorder(borders, chunk, micro, stage_);
-      sorted_borders[chunk][micro] = border;
+void ZeroBubbleV::ProcessStep1(const PipelineState &state, BorderVecPtr exec_order) {
+  // step1: nF0
+  const int64_t steps = (stage_num_ - stage_ - 1) * 2;
+  for (int64_t i = 0; i < steps; ++i) {
+    state.SafeAdd(exec_order, fwd_b_ph0_);
+    state.SafeAdd(exec_order, fwd_c_ph0_);
+    state.SafeAdd(exec_order, fwd_e_ph0_);
+  }
+}
+
+void ZeroBubbleV::ProcessStep2(const PipelineState &state, BorderVecPtr exec_order) {
+  // step2: nF0F1
+  const int64_t steps = stage_ + 1;
+  state.SafeAdd(exec_order, fwd_b_ph0_);
+  for (int64_t i = 0; i < steps; ++i) {
+    state.SafeAdd(exec_order, fwd_c_ph0_);
+    state.CondAdd(exec_order, fwd_b_ph0_, !state.is_first_stage);
+    state.SafeAdd(exec_order, fwd_b_ph1_);
+    state.SafeAdd(exec_order, fwd_c_ph1_);
+    state.CondAdd(exec_order, fwd_e_ph1_, !state.is_first_stage);
+    state.CondAdd(exec_order, fwd_e_ph0_, !state.is_last_stage);
+  }
+}
+
+void ZeroBubbleV::ProcessStep3(const PipelineState &state, BorderVecPtr exec_order) {
+  // step3: nB1W1F1
+  const int64_t steps = stage_num_ - stage_ - 1;
+  for (int64_t i = 0; i < steps; ++i) {
+    state.SafeAdd(exec_order, bwd_b_ph1_);
+    state.SafeAdd(exec_order, bwd_c_ph1_);
+    state.SafeAdd(exec_order, fwd_b_ph1_);
+    state.SafeAdd(exec_order, bwd_e_ph1_);
+    state.SafeAdd(exec_order, dw_ph1_);
+    state.SafeAdd(exec_order, fwd_c_ph1_);
+    state.SafeAdd(exec_order, fwd_e_ph1_);
+  }
+}
+
+void ZeroBubbleV::ProcessStep4(const PipelineState &state, BorderVecPtr exec_order) {
+  // step4: nB1F0B0F1
+  const int64_t steps = micro_size_ - stage_num_ * 2 + stage_ + 1;
+  for (int64_t i = 0; i < steps; ++i) {
+    // B1F0
+    if (i != 0) {
+      state.CondAdd(exec_order, fwd_b_ph0_, !state.is_first_stage);
+    } else {
+      state.SafeAdd(exec_order, bwd_b_ph1_);
+    }
+    state.SafeAdd(exec_order, bwd_c_ph1_);
+    state.CondAdd(exec_order, bwd_b_ph0_, !state.is_last_stage);
+    state.CondAdd(exec_order, bwd_e_ph1_, !state.is_last_stage);
+    state.SafeAdd(exec_order, fwd_c_ph0_);
+    state.CondAdd(exec_order, fwd_b_ph1_, !state.is_last_stage);
+    state.CondAdd(exec_order, fwd_e_ph0_, !state.is_last_stage);
+
+    // B0F1
+    state.SafeAdd(exec_order, bwd_c_ph0_);
+    state.CondAdd(exec_order, bwd_e_ph0_, !state.is_first_stage);
+    state.CondAdd(exec_order, bwd_b_ph1_, !state.is_first_stage);
+    state.SafeAdd(exec_order, fwd_c_ph1_);
+    state.SafeAdd(exec_order, fwd_e_ph1_);
+  }
+}
+
+void ZeroBubbleV::ProcessStep5(const PipelineState &state, BorderVecPtr exec_order) {
+  // step5: nB1B0F1
+  const int64_t steps = stage_num_ - stage_ - 1;
+  for (int64_t i = 0; i < steps; ++i) {
+    state.SafeAdd(exec_order, bwd_c_ph1_);
+    state.SafeAdd(exec_order, bwd_b_ph0_);
+    state.SafeAdd(exec_order, bwd_e_ph1_);
+    state.SafeAdd(exec_order, fwd_b_ph1_);
+    state.SafeAdd(exec_order, bwd_c_ph0_);
+    state.SafeAdd(exec_order, bwd_e_ph0_);
+    state.CondAdd(exec_order, bwd_b_ph1_, !state.is_first_stage);
+    state.SafeAdd(exec_order, fwd_c_ph1_);
+    state.SafeAdd(exec_order, fwd_e_ph1_);
+  }
+}
+
+void ZeroBubbleV::ProcessStep6(const PipelineState &state, BorderVecPtr exec_order) {
+  // step6: nB1B0
+  const int64_t steps = stage_ + 1;
+  for (int64_t i = 0; i < steps; ++i) {
+    state.SafeAdd(exec_order, bwd_c_ph1_);
+    state.CondAdd(exec_order, bwd_b_ph0_, !state.is_last_stage);
+    state.SafeAdd(exec_order, bwd_e_ph1_);
+    state.SafeAdd(exec_order, bwd_c_ph0_);
+    state.SafeAdd(exec_order, bwd_e_ph0_);
+    if (i != steps - 1) {
+      state.SafeAdd(exec_order, bwd_b_ph1_);
     }
   }
-  return sorted_borders;
+}
+
+void ZeroBubbleV::ProcessStep7(const PipelineState &state, BorderVecPtr exec_order) {
+  // step7: nWB0
+  const int64_t steps = stage_num_ - stage_ - 1;
+  for (int64_t i = 0; i < steps; ++i) {
+    if (i >= state.offset_int) {
+      state.SafeAdd(exec_order, dw_ph0_);
+    }
+    state.SafeAdd(exec_order, bwd_b_ph0_);
+    state.SafeAdd(exec_order, bwd_c_ph0_);
+    state.SafeAdd(exec_order, bwd_e_ph0_);
+  }
+}
+
+void ZeroBubbleV::ProcessStep8(const PipelineState &state, BorderVecPtr exec_order) {
+  // step8: nW
+  while (!dw_ph0_->empty()) {
+    state.SafeAdd(exec_order, dw_ph0_);
+  }
+  while (!dw_ph1_->empty()) {
+    state.SafeAdd(exec_order, dw_ph1_);
+  }
 }
 
 void ZeroBubbleV::ReorderFor1b1fOverlap(const std::vector<BorderPair> borders,
@@ -446,7 +530,7 @@ void ZeroBubbleV::ReorderFor1b1fOverlap(const std::vector<BorderPair> borders,
   auto end_step4 = border_step4.second;
   auto start_step5 = border_step5.first;
   auto end_step5 = border_step5.second;
-  InsertContorlOrder(borders, root_, 0, start_step4, "before_overlap");
+  InsertContorlOrder(borders, 0, start_step4, "before_overlap");
   std::vector<BorderPair> before_overlap(borders.begin(), borders.begin() + start_step4);
   std::vector<BorderPair> after_overlap(borders.begin() + end_step5, borders.end());
   std::vector<BorderPair> after_step4(borders.begin() + start_step5, borders.end());
@@ -489,58 +573,12 @@ void ZeroBubbleV::ReorderFor1b1fOverlap(const std::vector<BorderPair> borders,
       call_call_control(cur, is_step4);
     }
   }
-  ReorderInnerOverlap(root_, borders, overlap_border_index, border_step4, border_step5);
+  ReorderInnerOverlap(borders, overlap_border_index, border_step4, border_step5);
   call_call_step4.push_back(next_cell_step4);
   call_call_step5.push_back(next_cell_step5);
-  InsertCallControlEdge(call_call_step4, root_, "call_call_1f1b");
-  InsertCallControlEdge(call_call_step5, root_, "call_call_1f1b");
-  InsertContorlOrder(borders, root_, end_step5, borders.size() - 1, "after_overlap");
-}
-
-void MarkDualPipePhase(const std::vector<BorderPair> &orders, const std::string &tag, size_t start, size_t end,
-                       size_t phase_id) {
-  for (size_t i = start; i < end; i++) {
-    const auto &order = orders[i];
-    const auto &first_border = order.first.border;
-    if (first_border != nullptr) {
-      first_border->AddAttr(tag, MakeValue<size_t>(phase_id));
-    }
-    const auto &second_border = order.second.border;
-    if (second_border != nullptr) {
-      second_border->AddAttr(tag, MakeValue<size_t>(phase_id));
-    }
-  }
-}
-
-std::vector<BorderPair> FilterExecOrder(const std::vector<BorderPair> &orders) {
-  std::vector<BorderPair> unique_exec_order;
-  std::copy_if(orders.begin(), orders.end(), std::back_inserter(unique_exec_order),
-               [](const auto &item) { return item.first.border != nullptr && item.second.border != nullptr; });
-  auto iter = std::unique(unique_exec_order.begin(), unique_exec_order.end(), CompareBorderPair);
-  unique_exec_order.erase(iter, unique_exec_order.end());
-  return unique_exec_order;
-}
-
-std::pair<size_t, size_t> FindBorderIndex(const std::vector<BorderPair> &orders, const std::string &phase_tag,
-                                          size_t phase_id) {
-  std::pair<size_t, size_t> index;
-  bool has_find = false;
-  for (size_t i = 0; i < orders.size(); i++) {
-    const auto &border = orders[i].first.border;
-    MS_EXCEPTION_IF_NULL(border);
-    if (border->HasAttr(phase_tag) && GetValue<size_t>(border->GetAttr(phase_tag)) == phase_id) {
-      if (!has_find) {
-        index.first = i;
-        has_find = true;
-      }
-      index.second = i;
-    }
-  }
-  if (!has_find) {
-    MS_LOG(EXCEPTION) << "Has not find border index, phase_id: " << phase_id;
-  }
-  index.second++;
-  return index;
+  InsertCallControlOrder(call_call_step4, "call_call_1f1b");
+  InsertCallControlOrder(call_call_step5, "call_call_1f1b");
+  InsertContorlOrder(borders, end_step5, borders.size() - 1, "after_overlap");
 }
 
 void ZeroBubbleV::Reorder() {
@@ -551,342 +589,86 @@ void ZeroBubbleV::Reorder() {
   auto bwd_end = SortInsideMicro(bwd_end_);
   auto bwd_cell = SortInsideMicro(bwd_cell_);
 
-  auto fwd_begin_phase_0 = GetTargetBorder(fwd_begin, 0);
-  auto fwd_cell_phase_0 = GetTargetBorder(fwd_cell, 0);
-  auto fwd_end_phase_0 = GetTargetBorder(fwd_end, 0);
-  auto bwd_begin_phase_0 = GetTargetBorder(bwd_begin, 0);
-  auto bwd_cell_phase_0 = GetTargetBorder(bwd_cell, 0);
-  auto bwd_end_phase_0 = GetTargetBorder(bwd_end, 0);
-  auto dw_phase_0 = GetTargetBorder(dw_border_, 0);
+  fwd_b_ph0_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(fwd_begin, 0));
+  fwd_c_ph0_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(fwd_cell, 0));
+  fwd_e_ph0_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(fwd_end, 0));
+  bwd_b_ph0_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(bwd_begin, 0));
+  bwd_c_ph0_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(bwd_cell, 0));
+  bwd_e_ph0_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(bwd_end, 0));
+  dw_ph0_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(dw_border_, 0));
 
-  auto fwd_begin_phase_1 = GetTargetBorder(fwd_begin, 1);
-  auto fwd_cell_phase_1 = GetTargetBorder(fwd_cell, 1);
-  auto fwd_end_phase_1 = GetTargetBorder(fwd_end, 1);
-  auto bwd_begin_phase_1 = GetTargetBorder(bwd_begin, 1);
-  auto bwd_cell_phase_1 = GetTargetBorder(bwd_cell, 1);
-  auto bwd_end_phase_1 = GetTargetBorder(bwd_end, 1);
-  auto dw_phase_1 = GetTargetBorder(dw_border_, 1);
-
-  auto offset = common::GetEnv("ZBV_offset");
-  if (offset.empty()) {
-    offset = "0";
-  }
-  int64_t offset_int = 0;
-  (void)StringToInt(&offset, &offset_int);
-  if (stage_ == 0) {
-    offset_int = stage_num_ - 1;
-  }
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: fwd_cell_phase 1: " << fwd_cell_phase_1.size()
-               << ", fwd_cell_phase0: " << fwd_cell_phase_0.size() << ", bwd_cell_phase0: " << bwd_cell_phase_0.size()
-               << ", bwd_cell_phase1: " << bwd_cell_phase_1.size() << ", fwd_begin_phase0: " << fwd_begin_phase_0.size()
-               << ", fwd_begin_phase1: " << fwd_begin_phase_1.size()
-               << ", bwd_begin_phase0: " << bwd_begin_phase_0.size()
-               << ", bwd_begin_phase1: " << bwd_begin_phase_1.size() << ", fwd_end_phase0: " << fwd_end_phase_0.size()
-               << ", fwd_end_phase1: " << fwd_end_phase_1.size() << ", bwd_end_phase0: " << bwd_end_phase_0.size()
-               << ", bwd_end_phase1: " << bwd_end_phase_1.size();
-  auto fwd_cell_phase_1_bak = fwd_cell_phase_1;
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder fwd_cell_phase1 begin. fwd_cell_phase_1_bak size: "
-               << fwd_cell_phase_1_bak.size();
-  auto fsize = fwd_cell_phase_1_bak.size();
-  for (size_t i = 0; i < fsize; i++) {
-    const auto &border = fwd_cell_phase_1_bak.front();
-    fwd_cell_phase_1_bak.pop();
-    MS_LOG(INFO) << "border: " << border.first.border->ToString();
-  }
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder fwd_cell_phase1 end.";
-
-  auto fwd_end_phase_1_bak = fwd_end_phase_1;
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder fwd_end_phase1 begin. fwd_end_phase_1_bak size: " << fwd_end_phase_1_bak.size();
-  auto fesize = fwd_end_phase_1_bak.size();
-  for (size_t i = 0; i < fesize; i++) {
-    const auto &border = fwd_end_phase_1_bak.front();
-    fwd_end_phase_1_bak.pop();
-    MS_LOG(INFO) << "border: " << border.first.border->ToString();
-  }
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder fwd_end_phase1 end.";
-
-  std::vector<BorderPair> exec_order;
-  bool is_first_stage = stage_ == 0;
-  bool is_last_stage = stage_ == stage_num_ - 1;
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 0 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 0 exec_order size: " << exec_order.size();
+  fwd_b_ph1_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(fwd_begin, 1));
+  fwd_c_ph1_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(fwd_cell, 1));
+  fwd_e_ph1_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(fwd_end, 1));
+  bwd_b_ph1_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(bwd_begin, 1));
+  bwd_c_ph1_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(bwd_cell, 1));
+  bwd_e_ph1_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(bwd_end, 1));
+  dw_ph1_ = std::make_shared<std::queue<BorderPair>>(GetTargetBorder(dw_border_, 1));
+  PipelineState state(this);
+  BorderVecPtr exec_order = std::make_shared<std::vector<BorderPair>>();
 
   size_t start_index = 0;
   const std::string phase_tag = "dual_pipe_phase";
-  // step1: nF0
-  auto step_1 = (stage_num_ - stage_ - 1) * 2;
-  for (int64_t i = 0; i < step_1; ++i) {
-    exec_order.emplace_back(fwd_begin_phase_0.front());
-    fwd_begin_phase_0.pop();
-    exec_order.emplace_back(fwd_cell_phase_0.front());
-    fwd_cell_phase_0.pop();
-    exec_order.emplace_back(fwd_end_phase_0.front());
-    fwd_end_phase_0.pop();
-  }
-  size_t end_index = exec_order.size();
-  MarkDualPipePhase(exec_order, phase_tag, start_index, end_index, kIndex1);
-  start_index = exec_order.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 1 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 1 exec_order size: " << exec_order.size();
+  ProcessStep1(state, exec_order);
+  size_t end_index = exec_order->size();
+  MarkDualPipePhase(*exec_order, phase_tag, start_index, end_index, kIndex1);
 
-  // step2: nF0F1
-  auto step_2 = stage_ + 1;
-  exec_order.emplace_back(fwd_begin_phase_0.front());
-  fwd_begin_phase_0.pop();
-  for (int64_t i = 0; i < step_2; ++i) {
-    exec_order.emplace_back(fwd_cell_phase_0.front());
-    fwd_cell_phase_0.pop();
-    if (!is_first_stage) {
-      exec_order.emplace_back(fwd_begin_phase_0.front());
-    }
-    fwd_begin_phase_0.pop();
-    exec_order.emplace_back(fwd_begin_phase_1.front());
-    fwd_begin_phase_1.pop();
-    exec_order.emplace_back(fwd_cell_phase_1.front());
-    fwd_cell_phase_1.pop();
-    if (!is_first_stage) {
-      exec_order.emplace_back(fwd_end_phase_1.front());
-    }
-    fwd_end_phase_1.pop();
-    if (!is_last_stage) {
-      exec_order.emplace_back(fwd_end_phase_0.front());
-    }
-    fwd_end_phase_0.pop();
-  }
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 2 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 2 exec_order size: " << exec_order.size();
-  end_index = exec_order.size();
-  MarkDualPipePhase(exec_order, phase_tag, start_index, end_index, kIndex2);
-  start_index = exec_order.size();
+  start_index = exec_order->size();
+  ProcessStep2(state, exec_order);
+  end_index = exec_order->size();
+  MarkDualPipePhase(*exec_order, phase_tag, start_index, end_index, kIndex2);
 
-  // step3: nB1W1F1
-  auto step_3 = stage_num_ - stage_ - 1;
-  for (int64_t i = 0; i < step_3; ++i) {
-    exec_order.emplace_back(bwd_begin_phase_1.front());
-    bwd_begin_phase_1.pop();
-    exec_order.emplace_back(bwd_cell_phase_1.front());
-    bwd_cell_phase_1.pop();
-    // recv in advance
-    exec_order.emplace_back(fwd_begin_phase_1.front());
-    fwd_begin_phase_1.pop();
-    exec_order.emplace_back(bwd_end_phase_1.front());
-    bwd_end_phase_1.pop();
-    exec_order.emplace_back(dw_phase_1.front());
-    dw_phase_1.pop();
-    exec_order.emplace_back(fwd_cell_phase_1.front());
-    fwd_cell_phase_1.pop();
-    exec_order.emplace_back(fwd_end_phase_1.front());
-    fwd_end_phase_1.pop();
-  }
-  end_index = exec_order.size();
-  MarkDualPipePhase(exec_order, phase_tag, start_index, end_index, kIndex3);
-  start_index = exec_order.size();
+  start_index = exec_order->size();
+  ProcessStep3(state, exec_order);
+  end_index = exec_order->size();
+  MarkDualPipePhase(*exec_order, phase_tag, start_index, end_index, kIndex3);
 
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 3 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 3 exec_order size: " << exec_order.size();
-  // step4: nB1F0B0F1
-  auto step_4 = micro_size_ - stage_num_ * 2 + stage_ + 1;
-  for (int64_t i = 0; i < step_4; ++i) {
-    if (i == 0) {
-      // B1F0
-      exec_order.emplace_back(bwd_begin_phase_1.front());
-      bwd_begin_phase_1.pop();
-      exec_order.emplace_back(bwd_cell_phase_1.front());
-      bwd_cell_phase_1.pop();
-      exec_order.emplace_back(fwd_cell_phase_0.front());
-      fwd_cell_phase_0.pop();
-      exec_order.emplace_back(fwd_end_phase_0.front());
-      fwd_end_phase_0.pop();
-      // recv in advance
-      if (!is_last_stage) {
-        exec_order.emplace_back(fwd_begin_phase_1.front());
-        exec_order.emplace_back(bwd_end_phase_1.front());
-      }
-      fwd_begin_phase_1.pop();
-      bwd_end_phase_1.pop();
+  start_index = exec_order->size();
+  ProcessStep4(state, exec_order);
+  end_index = exec_order->size();
+  MarkDualPipePhase(*exec_order, phase_tag, start_index, end_index, kIndex4);
 
-      // B0F1
-      exec_order.emplace_back(bwd_begin_phase_0.front());
-      bwd_begin_phase_0.pop();
-      exec_order.emplace_back(bwd_cell_phase_0.front());
-      bwd_cell_phase_0.pop();
-      if (!is_first_stage) {
-        exec_order.emplace_back(bwd_begin_phase_1.front());
-      }
-      bwd_begin_phase_1.pop();
-      exec_order.emplace_back(fwd_cell_phase_1.front());
-      fwd_cell_phase_1.pop();
-      if (!is_first_stage) {
-        exec_order.emplace_back(fwd_end_phase_1.front());
-        exec_order.emplace_back(bwd_end_phase_0.front());
-      }
-      fwd_end_phase_1.pop();
-      bwd_end_phase_0.pop();
-    } else {
-      // nB1F0
-      if (!is_first_stage) {
-        exec_order.emplace_back(fwd_begin_phase_0.front());
-      }
-      fwd_begin_phase_0.pop();
-      exec_order.emplace_back(bwd_cell_phase_1.front());
-      bwd_cell_phase_1.pop();
-      // recv in advance
-      if (!is_last_stage) {
-        exec_order.emplace_back(bwd_begin_phase_0.front());
-        exec_order.emplace_back(bwd_end_phase_1.front());
-      }
-      bwd_begin_phase_0.pop();
-      bwd_end_phase_1.pop();
-      exec_order.emplace_back(fwd_cell_phase_0.front());
-      fwd_cell_phase_0.pop();
-      // recv in advance
-      if (!is_last_stage) {
-        exec_order.emplace_back(fwd_begin_phase_1.front());
-      }
-      fwd_begin_phase_1.pop();
-      exec_order.emplace_back(fwd_end_phase_0.front());
-      fwd_end_phase_0.pop();
+  start_index = exec_order->size();
+  ProcessStep5(state, exec_order);
+  end_index = exec_order->size();
+  MarkDualPipePhase(*exec_order, phase_tag, start_index, end_index, kIndex5);
 
-      // nB0F1
-      exec_order.emplace_back(bwd_cell_phase_0.front());
-      bwd_cell_phase_0.pop();
-      if (!is_first_stage) {
-        exec_order.emplace_back(bwd_end_phase_0.front());
-        exec_order.emplace_back(bwd_begin_phase_1.front());
-      }
-      bwd_end_phase_0.pop();
-      bwd_begin_phase_1.pop();
-      exec_order.emplace_back(fwd_cell_phase_1.front());
-      fwd_cell_phase_1.pop();
-      exec_order.emplace_back(fwd_end_phase_1.front());
-      fwd_end_phase_1.pop();
-    }
-  }
-  end_index = exec_order.size();
-  MarkDualPipePhase(exec_order, phase_tag, start_index, end_index, kIndex4);
-  start_index = exec_order.size();
+  start_index = exec_order->size();
+  ProcessStep6(state, exec_order);
+  end_index = exec_order->size();
+  MarkDualPipePhase(*exec_order, phase_tag, start_index, end_index, kIndex6);
 
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 4 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 4 exec_order size: " << exec_order.size();
-  // step5: nB1B0F1
-  auto step_5 = stage_num_ - stage_ - 1;
-  for (int64_t i = 0; i < step_5; ++i) {
-    exec_order.emplace_back(bwd_cell_phase_1.front());
-    bwd_cell_phase_1.pop();
-    // recv in advance
-    exec_order.emplace_back(bwd_begin_phase_0.front());
-    bwd_begin_phase_0.pop();
-    exec_order.emplace_back(bwd_end_phase_1.front());
-    bwd_end_phase_1.pop();
-    exec_order.emplace_back(fwd_begin_phase_1.front());
-    fwd_begin_phase_1.pop();
-    exec_order.emplace_back(bwd_cell_phase_0.front());
-    bwd_cell_phase_0.pop();
-    exec_order.emplace_back(bwd_end_phase_0.front());
-    bwd_end_phase_0.pop();
-    if (!is_first_stage) {
-      exec_order.emplace_back(bwd_begin_phase_1.front());
-    }
-    bwd_begin_phase_1.pop();
-    exec_order.emplace_back(fwd_cell_phase_1.front());
-    fwd_cell_phase_1.pop();
-    exec_order.emplace_back(fwd_end_phase_1.front());
-    fwd_end_phase_1.pop();
-  }
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 5 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 5 exec_order size: " << exec_order.size();
+  start_index = exec_order->size();
+  ProcessStep7(state, exec_order);
+  end_index = exec_order->size();
+  MarkDualPipePhase(*exec_order, phase_tag, start_index, end_index, kIndex7);
 
-  end_index = exec_order.size();
-  MarkDualPipePhase(exec_order, phase_tag, start_index, end_index, kIndex5);
-  start_index = exec_order.size();
-  // step6: nB1B0
-  auto step_6 = stage_ + 1;
-  for (int64_t i = 0; i < step_6; ++i) {
-    exec_order.emplace_back(bwd_cell_phase_1.front());
-    bwd_cell_phase_1.pop();
-    // recv in advance
-    if (!is_last_stage) {
-      exec_order.emplace_back(bwd_begin_phase_0.front());
-    }
-    bwd_begin_phase_0.pop();
-    exec_order.emplace_back(bwd_end_phase_1.front());
-    bwd_end_phase_1.pop();
-    exec_order.emplace_back(bwd_cell_phase_0.front());
-    bwd_cell_phase_0.pop();
-    exec_order.emplace_back(bwd_end_phase_0.front());
-    bwd_end_phase_0.pop();
-    if (i != step_6 - 1) {
-      exec_order.emplace_back(bwd_begin_phase_1.front());
-      bwd_begin_phase_1.pop();
-    }
-  }
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 6 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 6 exec_order size: " << exec_order.size();
-  end_index = exec_order.size();
-  MarkDualPipePhase(exec_order, phase_tag, start_index, end_index, kIndex6);
-  start_index = exec_order.size();
+  start_index = exec_order->size();
+  ProcessStep8(state, exec_order);
 
-  // step7: nWB0
-  auto step_7 = stage_num_ - stage_ - 1;
-  for (int64_t i = 0; i < step_7; ++i) {
-    if (i >= offset_int) {
-      exec_order.emplace_back(dw_phase_0.front());
-      dw_phase_0.pop();
-    }
-    exec_order.emplace_back(bwd_begin_phase_0.front());
-    bwd_begin_phase_0.pop();
-    exec_order.emplace_back(bwd_cell_phase_0.front());
-    bwd_cell_phase_0.pop();
-    exec_order.emplace_back(bwd_end_phase_0.front());
-    bwd_end_phase_0.pop();
-  }
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 7 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 7 exec_order size: " << exec_order.size();
-  end_index = exec_order.size();
-  MarkDualPipePhase(exec_order, phase_tag, start_index, end_index, kIndex7);
-  start_index = exec_order.size();
+  end_index = exec_order->size();
+  MarkDualPipePhase(*exec_order, phase_tag, start_index, end_index, kIndex8);
 
-  // step8: nW
-  while (!dw_phase_0.empty()) {
-    exec_order.emplace_back(dw_phase_0.front());
-    dw_phase_0.pop();
-  }
-  while (!dw_phase_1.empty()) {
-    exec_order.emplace_back(dw_phase_1.front());
-    dw_phase_1.pop();
-  }
-  end_index = exec_order.size();
-  MarkDualPipePhase(exec_order, phase_tag, start_index, end_index, kIndex8);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->get_param<std::string>(MS_CTX_PP_1F1B_OVERLAP).empty()) {
-    for (size_t i = 0; i < exec_order.size() - 1; ++i) {
-      auto prior_border = exec_order[i].second;
-      auto last_border = exec_order[i + 1].first;
+    for (size_t i = 0; i < exec_order->size() - 1; ++i) {
+      auto prior_border = exec_order->at(i).second;
+      auto last_border = exec_order->at(i + 1).first;
       ControlOrder(prior_border, last_border);
     }
     return;
   }
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 8 fwd_cell_phase 1: " << fwd_cell_phase_1.size();
-  MS_LOG(INFO) << "ZeroBubbleV::Reorder: step 8 exec_order size: " << exec_order.size();
-  const auto &unique_exec_order = FilterExecOrder(exec_order);
-  MS_LOG(INFO) << "print exec order after unique. exec order size: " << unique_exec_order.size();
+  const auto &unique_exec_order = FilterExecOrder(*exec_order);
   std::pair<size_t, size_t> border_step4 = FindBorderIndex(unique_exec_order, phase_tag, kIndex4);
   std::pair<size_t, size_t> border_step5;
+  bool is_last_stage = ((stage_num_ - 1) == stage_);
   if (is_last_stage) {
     border_step5.first = border_step4.second;
     border_step5.second = border_step4.second;
   } else {
     border_step5 = FindBorderIndex(unique_exec_order, phase_tag, kIndex5);
   }
-
-  for (size_t i = 0; i < unique_exec_order.size(); i++) {
-    const auto &border = unique_exec_order[i];
-    MS_LOG(INFO) << "border: " << border.first.border->ToString();
-  }
-  MS_LOG(INFO) << "print exec order end.";
-  MS_LOG(INFO) << "print exec order step4 index: " << border_step4.first << ", " << border_step4.second
-               << ", step5 index: " << border_step5.first << ", " << border_step5.second;
   LabelFor1b1fOverlap(unique_exec_order, border_step4, border_step5);
   ReorderFor1b1fOverlap(unique_exec_order, border_step4, border_step5);
 }

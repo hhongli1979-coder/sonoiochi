@@ -105,7 +105,7 @@ class PipelinePostProcess {
   void LabelInterleaveIndex();
   void RemoveMonadNode(const FuncGraphPtr &fg, int64_t chunk);
   std::vector<AnfNodePtr> PartitionChunkGraph(const FuncGraphPtr &fg, int64_t chunk);
-  std::vector<AnfNodePtr> PartitionVSahpeChunkGraph(const std::vector<AnfNodePtr> &sends);
+  std::vector<AnfNodePtr> PartitionVShapeChunkGraph(const std::vector<AnfNodePtr> &sends);
   void GetSendsRecvs(const FuncGraphPtr &fg, int64_t chunk, std::vector<AnfNodePtr> *recvs,
                      std::vector<AnfNodePtr> *sends, std::vector<AnfNodePtr> *temp);
   void SetNodeAbstract(const std::vector<AnfNodePtr> &nodes);
