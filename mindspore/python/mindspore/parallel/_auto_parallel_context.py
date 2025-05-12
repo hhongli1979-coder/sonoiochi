@@ -1001,8 +1001,7 @@ class _AutoParallelContext:
                                                                _PipelineScheduler.PIPELINE_SEQVPP,
                                                                _PipelineScheduler.PIPELINE_SEQSMARTVPP,
                                                                _PipelineScheduler.PIPELINE_ZBV])
-        scheduler_val = pipeline_config[pp_scheduler]
-        if not pipeline_config[pp_interleave] and scheduler_val != _PipelineScheduler.PIPELINE_1F1B:
+        if not pipeline_config[pp_interleave] and pipeline_config[pp_scheduler] != _PipelineScheduler.PIPELINE_1F1B:
             raise ValueError(f"When pipeline_interleave is False, {pp_scheduler} is not supported")
 
         self._context_handle.set_pipeline_scheduler(pipeline_config[pp_scheduler])
