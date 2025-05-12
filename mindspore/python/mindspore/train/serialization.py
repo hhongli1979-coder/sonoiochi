@@ -17,7 +17,6 @@
 from __future__ import absolute_import
 from __future__ import division
 
-
 import binascii
 import copy
 import json
@@ -359,7 +358,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
 
 
 def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False, crc_check=False,
-               format="ckpt"):
+               format="ckpt", remove_redundancy=False):
     """Execute the process of saving checkpoint into file."""
     try:
         with _ckpt_mutex:
@@ -429,6 +428,8 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                 save_dict = {}
                 crc_num = 0
                 meta_data = {"format": "ms"}
+                if remove_redundancy:
+                    meta_data["remove_redundancy"] = str(True)
                 for name in sorted(data_list.keys()):
                     value = data_list[name]
                     if isinstance(value[2], np.ndarray):
@@ -647,11 +648,11 @@ def _check_async_save(async_save):
 
 
 def _async_process_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False,
-                        crc_check=False, format="ckpt", cond=None):
+                        crc_check=False, format="ckpt", cond=None, remove_redundancy=False):
     """Check whether the process is pulled up successfully, execute the process of saving checkpoint into file."""
     with cond:
         cond.notify()
-    _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format)
+    _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format, remove_redundancy)
 
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
@@ -742,6 +743,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     map_param_inc = kwargs.get('incremental', False)
     logger.info("Execute the process of saving checkpoint files.")
     global_step_num = kwargs.get('global_step_num', None)
+    remove_redundancy = kwargs.get('remove_redundancy', False)
+    remove_redundancy = Validator.check_bool(remove_redundancy)
     _check_save_checkpoint_upsupported_param(format, enc_key, enc_mode, map_param_inc, global_step_num)
 
     if append_dict and "__exception_save__" in append_dict:
@@ -844,7 +847,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                 while process_flag:
                     process = ctx.Process(target=_async_process_save,
                                           args=(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check,
-                                                format, cond), daemon=True, name="asyn_save_ckpt")
+                                                format, cond, remove_redundancy), daemon=True,
+                                          name="asyn_save_ckpt")
                     process.start()
                     with cond:
                         wait_flag = cond.wait(timeout=5)
@@ -857,11 +861,12 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
             data_copy = copy.deepcopy(data_list)
             _wait_async_thread_save_ckpt()
             thr = Thread(target=_exec_save,
-                         args=(ckpt_file_name, data_copy, enc_key, enc_mode, map_param_inc, crc_check, format),
+                         args=(ckpt_file_name, data_copy, enc_key, enc_mode, map_param_inc, crc_check, format,
+                               remove_redundancy),
                          name="asyn_save_ckpt")
             thr.start()
     else:
-        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format)
+        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, crc_check, format, remove_redundancy)
 
     mstx.range_end(range_id)
     logger.info("Saving checkpoint process is finished.")
@@ -1222,7 +1227,7 @@ def _check_param_type(param_config, key, target_type, requested):
 
 
 def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter_prefix, choice_func, dec_key,
-                          dec_mode, crc_check, format):
+                          dec_mode, crc_check, format, remove_redundancy):
     """load parameter into parameter_dict"""
     ckpt_file_name = _check_ckpt_file_name(ckpt_file_name, format)
     if format == "safetensors":
@@ -1247,6 +1252,10 @@ def _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter
                 else:
                     parameter_dict[k] = Parameter(Tensor.from_numpy(value))
 
+            if f.metadata() is not None and "remove_redundancy" in f.metadata().keys():
+                if f.metadata()["remove_redundancy"] == "True" and not remove_redundancy:
+                    logger.warning("For 'load_checkpoint', the safetensors file is deduplicated, "
+                                   "but remove_redundancy is set to False.")
             vlog_print("1", "ME", __file__, sys._getframe().f_lineno,
                        f"Load safetensors io cost time:{total_io_cost_time}.")
             if crc_check:
@@ -1436,7 +1445,7 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                 parameter_dict[key] = Parameter(Tensor(value[0]), name=key)
     else:
         _load_into_param_dict(ckpt_file_name, parameter_dict, specify_prefix, filter_prefix, choice_func, dec_key,
-                              dec_mode, crc_check, format)
+                              dec_mode, crc_check, format, remove_redundancy)
 
     if not parameter_dict:
         raise ValueError(f"The loaded parameter dict is empty after filter or specify, please check whether "
@@ -1743,7 +1752,9 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
     remove_redundancy = Validator.check_isinstance('remove_redundancy', remove_redundancy, bool)
     logger.info("Execute the process of loading parameters into net.")
     param_not_load = []
+    param_loaded = set()
     ckpt_not_load = list(parameter_dict.keys())
+    is_parallel_mode = _is_auto_parallel_mode(net)
     for _, param in net.parameters_and_names():
         if param.name in parameter_dict:
             if isinstance(param, MapParameter):
@@ -1757,11 +1768,16 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
             if hasattr(param, "init_param") and not param.init_param:
                 param.init_param = True
             ckpt_not_load.remove(param.name)
+            param_loaded.add(param.name)
         else:
+            if param.param_info.is_pipeline_shared_param:
+                continue
+            if is_parallel_mode and not param.sliced:
+                continue
             param_not_load.append(param.name)
 
     if param_not_load and not strict_load:
-        _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load)
+        _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load, param_loaded)
 
     if remove_redundancy:
         if get_group_size() == 1:
@@ -1771,7 +1787,7 @@ def load_param_into_net(net, parameter_dict, strict_load=False, remove_redundanc
             raise ValueError("When loading a parameter dict that has removed redundancy, "
                              "the network should be compiled.")
         param_layout = net.parameter_layout_dict
-        _single_parameter_broadcast(net, param_layout, param_not_load)
+        _single_parameter_broadcast(net, param_layout, param_not_load, param_loaded)
         mindspore.hal.synchronize()
 
     logger.info("Loading parameters into net is finished.")
@@ -1850,7 +1866,7 @@ def _warm_up_host_cache_post_process(is_worker, net_dict, warm_up_dict):
     _set_checkpoint_load_status(True)
 
 
-def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
+def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load, param_loaded):
     """When some net parameter did not load, try to continue loading."""
     prefix_name = ""
     longest_name = param_not_load[0]
@@ -1876,6 +1892,7 @@ def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_loa
                     if hasattr(param, "init_param") and not param.init_param:
                         param.init_param = True
                     param_not_load.remove(param.name)
+                    param_loaded.add(param.name)
 
 
 def _save_graph(network, file_name):
