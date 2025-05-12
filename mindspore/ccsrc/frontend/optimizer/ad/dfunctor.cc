@@ -606,7 +606,7 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const AdjointPtr &node
   AccumulateInputGradients(cnode_morph, node_adjoint, bprop_app);
 }
 
-static void AddParallelAttrs(const AnfNodePtr &k_app, const AnfNodePtr &morph) {
+static void AddParallelAttrs(const CNodePtr &k_app_c, const CNodePtr &morph_c) {
   auto parallel_context = parallel::ParallelContext::GetInstance();
   if (parallel_context == nullptr) {
     return;
@@ -620,8 +620,6 @@ static void AddParallelAttrs(const AnfNodePtr &k_app, const AnfNodePtr &morph) {
     return;
   }
 
-  auto morph_c = morph->cast<CNodePtr>();
-  auto k_app_c = k_app->cast<CNodePtr>();
   if (morph_c->HasPrimalAttr(parallel::CHUNK)) {
     k_app_c->AddAttr(parallel::CHUNK, morph_c->GetPrimalAttr(parallel::CHUNK));
   }
@@ -682,7 +680,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   {
     TraceGuard guard(MakeTraceInfo<TraceGradFpropApp>(cnode_morph->debug_info()));
     k_app = k_graph_->NewCNode(inputs);
-    AddParallelAttrs(k_app, morph);
+    AddParallelAttrs(k_app, cnode_morph);
     const DebugInfoPtr &old_debug_info = cnode_morph->debug_info();
     if (old_debug_info != nullptr) {
       const auto &old_real_loc = old_debug_info->real_loc();

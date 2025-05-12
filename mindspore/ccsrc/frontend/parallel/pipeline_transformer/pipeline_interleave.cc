@@ -895,8 +895,10 @@ void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNo
     auto stage_num = ParallelContext::GetInstance()->pipeline_stage_split_num();
     auto node_chunk = stage_info->chunk();
     auto user_node_chunk = user_stage_info->chunk();
-    if (is_v_shape_ && node_chunk < user_node_chunk && stage_ == stage_num - 1) {
-      InsertSendReceive(node, user_node, *order, user_pair.second, true);
+    if (is_v_shape_ && node_chunk < user_node_chunk) {
+      if (stage_ == stage_num - 1) {
+        InsertSendReceive(node, user_node, *order, user_pair.second, true);
+      }
       (*order) += 1;
       continue;
     }
@@ -1651,7 +1653,11 @@ void PipelinePostProcess::RemoveMonadNode(const FuncGraphPtr &fg, int64_t chunk)
           monad_node = NewValueNode(kIOMonad);
           monad_node->set_abstract(kIOMonad->ToAbstract());
         }
+<<<<<<< HEAD
         manager_->SetEdge(user_node.first, user_node.second, monad_node);
+=======
+        (void)manager_->SetEdge(user_node.first, user_node.second, monad_node);
+>>>>>>> 598fb8d2be3 (zero bubble v)
       }
     }
   }
