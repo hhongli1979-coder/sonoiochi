@@ -31,11 +31,12 @@ class _Node:
 
     """
 
-    def __init__(self, worker_num, sched_host, sched_port, timeout, args_list, output_file, tail_worker_log,
+    def __init__(self, worker_num, sched_host, sched_port, timeout, node_rank, args_list, output_file, tail_worker_log,
                  join, is_simulation):
         self.worker_num = worker_num
         self.sched_host = sched_host
         self.sched_port = sched_port
+        self.node_rank = node_rank
         self.args_list = args_list
         self.output_file = output_file
         self.timeout = timeout
@@ -49,6 +50,7 @@ class _Node:
 
         """
         os.environ["MS_WORKER_NUM"] = str(self.worker_num)
+        os.environ["MS_NODE_RANK"] = str(self.node_rank)
         # If simulation level is set, environment variables for dynamic networking will not be set,
         # and scheduler will not be started.
         if not self.is_simulation:
@@ -79,9 +81,9 @@ class _ComputeGraphNode(_Node):
     Worker node for dynamic networking. Inherits from the Node class.
     """
 
-    def __init__(self, worker_num, sched_host, sched_port, timeout, node_id, args_list, output_file,
+    def __init__(self, worker_num, sched_host, sched_port, timeout, node_rank, node_id, args_list, output_file,
                  tail_worker_log, join, is_simulation):
-        super().__init__(worker_num, sched_host, sched_port, timeout, args_list, output_file,
+        super().__init__(worker_num, sched_host, sched_port, timeout, node_rank, args_list, output_file,
                          tail_worker_log, join, is_simulation)
         self.node_id = node_id
 
@@ -255,7 +257,7 @@ class _ProcessManager:
         """
         # For Scheduler, 'RANK_ID' is always 0.
         os.environ['RANK_ID'] = str(0)
-        msn = _MetaServerNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
+        msn = _MetaServerNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out, self.node_rank,
                               _generate_cmd_args_list(self.cmd, self.cmd_args),
                               os.path.join(self.log_dir, "scheduler.log"), self.tail_worker_log, self.join,
                               self.is_simulation)
@@ -301,7 +303,7 @@ class _ProcessManager:
                     cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
             else:
                 cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
-            cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
+            cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out, self.node_rank,
                                     node_id, cmd, log_name, self.tail_worker_log, self.join, self.is_simulation)
             process, tail_process = cgn.run()
             self.cgn_processes.append(process)

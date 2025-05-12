@@ -199,6 +199,7 @@ void HcclAdapter::FinalizePlugin() {
     return;
   }
   init_hcom_graph_adapter_ = nullptr;
+  set_hccl_global_comm_info_ = nullptr;
   init_hccl_global_comm_ranktable_ = nullptr;
   init_hccl_sub_comm_ranktable_ = nullptr;
   finalize_hcom_graph_adapter_ = nullptr;
@@ -636,6 +637,24 @@ bool HcclAdapter::FinalizeKernelInfoStore() {
   init_kernel_info_store_ = false;
   MS_LOG(INFO) << "Destroy hccl kernel info store success.";
   return true;
+}
+
+HcclResult HcclAdapter::HcclSetGlobalCommInfo(uint32_t masterIp, uint32_t masterPort, uint32_t totalRankSize,
+                                              uint32_t nodeId, uint32_t localRankSize) {
+  MS_LOG(WARNING) << "Start to HcclSetGlobalCommInfo, masterIp:" << masterIp << ", masterPort:" << masterPort
+                  << ", totalRankSize:" << totalRankSize << ", nodeId:" << nodeId
+                  << ", localRankSize:" << localRankSize;
+  if (set_hccl_global_comm_info_ == nullptr) {
+    MS_LOG(INFO) << "Start to load HcclSetGlobalCommInfo";
+    set_hccl_global_comm_info_ = DlsymFuncObj(HcclSetGlobalCommInfo, plugin_handle_);
+    MS_LOG(INFO) << "End to load HcclSetGlobalCommInfo";
+    if (set_hccl_global_comm_info_ == nullptr) {
+      MS_LOG(INFO) << "Func HcclSetGlobalCommInfo is not supported in CANN package.";
+      return HCCL_E_NOT_SUPPORT;
+    }
+  }
+  MS_LOG(INFO) << "Sucess to load HcclSetGlobalCommInfo";
+  return set_hccl_global_comm_info_(masterIp, masterPort, totalRankSize, nodeId, localRankSize);
 }
 
 HcclResult HcclAdapter::HcclCommInitClusterInfoConfig(const char *rank_table, uint32_t rank_id, HcclCommConfig *config,

@@ -26,6 +26,8 @@
 #include <csignal>
 #include <future>
 #include <memory>
+#include <cstdint>
+#include <arpa/inet.h>
 #include "utils/ms_context.h"
 #include "utils/device_manager_conf.h"
 #include "utils/distributed_meta.h"
@@ -915,7 +917,6 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
     SetCommBuffSize(group_name, buffsize);
   }
 
-  // Step 1: Generate device information of the root node.
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
   CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
   if (group_name.compare(kIndex0, kSizeFour, kPlatFormMccl) == 0 &&
@@ -924,6 +925,25 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
     MS_LOG(INFO) << "Begin to Create mccl group " << group_name;
   }
   MS_EXCEPTION_IF_NULL(group);
+
+  // hccl_world_group will call SetGlobalCommInfo.
+  if (group_name == "hccl_world_group") {
+    std::string master_addr = common::GetEnv("MS_SCHED_HOST");
+    struct sockaddr_in sa;
+    inet_pton(AF_INET, master_addr.c_str(), &(sa.sin_addr));
+    uint32_t master_ip = ntohl(sa.sin_addr.s_addr);
+    uint32_t master_port = static_cast<uint32_t>(std::stoi(common::GetEnv("MS_SCHED_PORT")));
+    uint32_t node_id = static_cast<uint32_t>(std::stoi(common::GetEnv("MS_NODE_RANK")));
+    MS_LOG(INFO) << "SetGlobalCommInfo, master_addr:" << master_addr << ", master_ip:" << master_ip
+                 << ", master_port:" << master_port << ", node_id:" << node_id
+                 << ", total_rank_size:" << global_rank_size_ << ", local_rank_size" << local_rank_size_;
+
+    if (!group->SetGlobalCommInfo(master_ip, master_port, global_rank_size_, node_id, local_rank_size_)) {
+      return false;
+    }
+  }
+
+  // Step 1: Generate device information of the root node.
   std::string rank_table_file_path = common::GetEnv("RANK_TABLE_FILE");
   bool ret = false;
   void *root_info;
