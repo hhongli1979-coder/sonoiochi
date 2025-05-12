@@ -520,6 +520,9 @@ size_t GetDefragMemoryStepFreq();
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
 
+// Use async copy should use callback to avoid src device tenor released.
+bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
+
 void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = false);
 // Update the reference count of device tensor by the output index of node.
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count = false);
@@ -552,8 +555,7 @@ mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::ve
 bool IsInferPhase(const std::string &phase);
 TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
 KernelTensorPtr FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
-                               OpContext<KernelTensor> *const context, const DeviceContext *device_context,
-                               const AID &from_aid);
+                               OpContext<KernelTensor> *const context, const AID &from_aid);
 bool IsEmptySequenceTensor(tensor::Tensor *tensor);
 
 inline bool NeedRunMemTracker() {

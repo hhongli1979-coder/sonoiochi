@@ -119,6 +119,8 @@ class KernelActor : public DebugAwareActor {
   }
   std::vector<KernelTensor *> GetOutputDeviceTensors() { return output_launch_tensors_; }
 
+  void set_insert_input_event(bool insert_input_event) { insert_input_event_ = insert_input_event; }
+
   // Reset state for UCE.
   void ResetState() override;
 
@@ -240,8 +242,10 @@ class KernelActor : public DebugAwareActor {
   bool is_stream_recv_actor_{false};
   // Flag for indicating if current actor is multi-thread safe, which was generate at compile time.
   bool is_multi_stream_safe_{false};
-  // Record kernel actor weight input for input optimize.
+  // Flag for record weight.
   std::vector<bool> is_weight_;
+  // Flag for kernel actor should insert event for parameter.
+  bool insert_input_event_{false};
 
  protected:
   friend class GraphScheduler;
@@ -266,6 +270,9 @@ class KernelActor : public DebugAwareActor {
   void FetchWorkspaceDeviceTensor();
   // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
   void CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index, OpContext<KernelTensor> *const context);
+  // Use for graph parameter.
+  void CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
+                                 OpContext<KernelTensor> *const context);
   void UpdateDeviceTensorCopyStore(DeviceTensor *const new_device_tensor, DeviceTensor *const input_device_tensor,
                                    size_t input_index);
   // The processing before kernel launch: update the info of kernel launch.
