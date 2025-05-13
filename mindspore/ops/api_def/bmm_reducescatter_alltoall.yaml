@@ -1,0 +1,8 @@
+bmm_reducescatter_alltoall:
+  op_yaml: bmm_reducescatter_alltoall_op.yaml
+  py_method: bmm_reducescatter_alltoall
+  kwonlyargs: bias, shard_type
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: function

@@ -414,6 +414,8 @@ CNodePtr AllToAllAllGatherBatchMatMulFusion::PreProcessAndCreateAllToAllAllGathe
   prim->AddAttr(kAttrOutputY2Flag, MakeValue<bool>(output_y2_flag));
   prim->AddAttr(kAttrOutputY3Flag, MakeValue<bool>(output_y3_flag));
 
+  // auto kernel_graph = func_graph->cast<std::shared_ptr<mindspore::session::KernelGraph>>();
+  // MS_EXCEPTION_IF_NULL(kernel_graph);
   auto x = alltoall_cnode_->input(kIndex1);
   MS_EXCEPTION_IF_NULL(x);
   auto weight = batch_matmul_cnode_->input(kIndex2);
@@ -425,7 +427,16 @@ CNodePtr AllToAllAllGatherBatchMatMulFusion::PreProcessAndCreateAllToAllAllGathe
     MS_EXCEPTION_IF_NULL(bias_input);
     inputs.push_back(bias_input);
   }
+  // inputs.push_back(kernel_graph->NewValueNode()
   auto alltoall_allgather_batch_matmul_cnode = func_graph->NewCNode(inputs);
+
+  // auto matmul_reduce_scatter_cnode = func_graph->NewCNode(
+  //   {NewValueNode(matmul_reduce_scatter_prim), input, x2,
+  //    kernel_graph->NewValueNode(reduce_scatter_prim->GetAttr(kAttrGroup)),
+  //    kernel_graph->NewValueNode(reduce_scatter_prim->GetAttr(kAttrRankSize)),
+  //    kernel_graph->NewValueNode(MakeValue<int64_t>(Reduction::REDUCTION_SUM)),
+  //    kernel_graph->NewValueNode(mindspore::kNone), kernel_graph->NewValueNode(MakeValue<int64_t>(0)),
+  //    kernel_graph->NewValueNode(MakeValue<bool>(trans_input)), kernel_graph->NewValueNode(MakeValue<bool>(trans_x2))});
 
   // Insert reshape for x and weight
   ShapeVector expect_x_shape = {expert_size_, capacity_size_, hidden_size_};
