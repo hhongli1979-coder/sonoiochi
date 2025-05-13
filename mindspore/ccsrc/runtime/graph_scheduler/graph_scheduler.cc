@@ -1050,6 +1050,7 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
 }
 
 void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
+  MS_LOG(WARNING) << "*************** GraphScheduler entering CheckUceBeforeGraphRun ***************";
   if (UCEException::IsEnableUCE() || UCEException::GetInstance().enable_arf()) {
     if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(INFO) << "Restart from step after a uce error occurs.";
@@ -1059,12 +1060,15 @@ void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
   }
   // Some exception could happen after one step is completed, need to check exception at the beginning to avoid thread
   // hanging.
+  MS_LOG(WARNING) << "*************** GraphScheduler::CheckUceBeforeGraphRun calling CheckException ***************";
   MsException::Instance().CheckException();
+  MS_LOG(WARNING) << "*************** GraphScheduler::CheckUceBeforeGraphRun finished CheckException ***************";
   // Check the actor set state.
   if (actor_set->is_execution_failed_) {
     MS_LOG(EXCEPTION) << "#umsg#Model execution error:#umsg#An error occurred in the previous step of this model "
                          "execution, and the current step cannot be executed.";
   }
+  MS_LOG(WARNING) << "*************** GraphScheduler exiting CheckUceBeforeGraphRun ***************";
 }
 
 template <typename T>
@@ -1190,7 +1194,9 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 
+  MS_LOG(WARNING) << "*************** GraphScheduler::Run calling CheckUceBeforeGraphRun ***************";
   CheckUceBeforeGraphRun(actor_set);
+  MS_LOG(WARNING) << "*************** GraphScheduler::Run finished CheckUceBeforeGraphRun ***************";
 
   // Create recorder actor in the running to support the profiler in callback scene.
   if (profiler::ProfilerManager::GetInstance()->GetProfilingEnableFlag() && (recorder_aid_ == nullptr)) {
@@ -1205,12 +1211,14 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
       actor_set->loop_count_actor_->recorder_aid_ = recorder_aid_;
     }
   }
+  MS_LOG(WARNING) << "*************** GraphScheduler::Run finished Create recorder actor ***************";
 
   // Construct OpContext.
   OpContext<KernelTensor> op_context;
   std::vector<Promise<int>> result(1);
   op_context.sequential_num_ = RandInt::Instance().Get();
   op_context.results_ = &result;
+  MS_LOG(WARNING) << "*************** GraphScheduler::Run finished Construct OpContext ***************";
 
 #ifdef ENABLE_RPC_ACTOR
   // Set OpContext to rpc node scheduler.
@@ -1238,6 +1246,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   double start_time = GetTime();
   ActorDispatcher::SendSync(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
                             args, &op_context, GraphExecutionStrategy::kPipeline);
+  MS_LOG(WARNING) << "*************** GraphScheduler::Run finished Store step parameter input ***************";
 
   // Get the run result.
   auto result_future = result[0].GetFuture();
@@ -1265,6 +1274,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     MsException::Instance().CheckException();
     MS_LOG(EXCEPTION) << op_context.error_info_;
   }
+  MS_LOG(WARNING) << "*************** GraphScheduler::Run finished Get the run result ***************";
 
   ResetPipelineAndTraceMemoryStatus();
   MsException::Instance().CheckException();
@@ -1282,6 +1292,8 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     runtime::Pipeline::Get().SetSpin(true);
     is_shut_spin_ = false;
   }
+
+  MS_LOG(WARNING) << "*************** GraphScheduler::Run finished ***************";
 }
 
 void GraphScheduler::ChildAfterFork() {
