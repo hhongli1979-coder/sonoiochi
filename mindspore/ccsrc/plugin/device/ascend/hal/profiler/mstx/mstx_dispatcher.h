@@ -36,7 +36,7 @@ enum class MstxTaskType { mark, start, end };
 const char MSTX_OP_NAME_MARK[] = "Mark";
 const char MSTX_OP_NAME_RANGE_START[] = "RangeStart";
 const char MSTX_OP_NAME_RANGE_END[] = "RangeEnd";
-const char DOMAIN_MSLEAKS[] = "msleaks";
+const char DOMAIN_MSLEAKS[] = "mindspore";
 class MstxDispatcher {
  public:
   MstxDispatcher() = default;

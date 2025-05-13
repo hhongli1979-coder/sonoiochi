@@ -509,40 +509,41 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
       }
     });
 #endif
-
-    instance_->SetMemoryMstxCallback(
-      [&](void *addr, size_t size) {
-        uint32_t device_id = GetDeviceId();
-        profiler::mstxDomainHandle_t msleaksDomain =
-          profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
-        profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(size)};
-        profiler::mstxMemRegionsRegisterBatch_t batch;
-        batch.regionCount = 1;
-        batch.regionDescArray = reinterpret_cast<const void *>(&desc);
-        profiler::ascend::MstxDispatcher::GetInstance().MemRegionsRegister(msleaksDomain, &batch);
-      },
-      [&](void *addr) {
-        profiler::mstxDomainHandle_t msleaksDomain =
-          profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
-        profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
-        unregisterBatch.refCount = 1;
-        profiler::mstxMemRegionRef_t regionRef[1] = {};
-        regionRef[0].refType = profiler::MSTX_MEM_REGION_REF_TYPE_POINTER;
-        regionRef[0].pointer = addr;
-        unregisterBatch.refArray = regionRef;
-        profiler::ascend::MstxDispatcher::GetInstance().MemRegionsUnregister(msleaksDomain, &unregisterBatch);
-      },
-      [&](void *addr) -> profiler::mstxMemHeapHandle_t {
-        uint32_t device_id = GetDeviceId();
-        profiler::mstxDomainHandle_t msleaksDomain =
-          profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
-        profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr,
-                                                 static_cast<int64_t>(instance_->TotalMemStatistics())};
-        profiler::mstxMemHeapDesc_t heapDesc;
-        heapDesc.typeSpecificDesc = reinterpret_cast<void const *>(&desc);
-        return profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
-      },
-      [&]() -> bool { return profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable(); });
+    if (profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable()) {
+      instance_->SetMemoryMstxCallback(
+        [&](void *addr, size_t size) {
+          uint32_t device_id = GetDeviceId();
+          profiler::mstxDomainHandle_t msleaksDomain =
+            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+          profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(size)};
+          profiler::mstxMemRegionsRegisterBatch_t batch;
+          batch.regionCount = 1;
+          batch.regionDescArray = reinterpret_cast<const void *>(&desc);
+          profiler::ascend::MstxDispatcher::GetInstance().MemRegionsRegister(msleaksDomain, &batch);
+        },
+        [&](void *addr) {
+          profiler::mstxDomainHandle_t msleaksDomain =
+            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+          profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
+          unregisterBatch.refCount = 1;
+          profiler::mstxMemRegionRef_t regionRef[1] = {};
+          regionRef[0].refType = profiler::MSTX_MEM_REGION_REF_TYPE_POINTER;
+          regionRef[0].pointer = addr;
+          unregisterBatch.refArray = regionRef;
+          profiler::ascend::MstxDispatcher::GetInstance().MemRegionsUnregister(msleaksDomain, &unregisterBatch);
+        },
+        [&](void *addr) -> profiler::mstxMemHeapHandle_t {
+          uint32_t device_id = GetDeviceId();
+          profiler::mstxDomainHandle_t msleaksDomain =
+            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+          profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr,
+                                                  static_cast<int64_t>(instance_->TotalMemStatistics())};
+          profiler::mstxMemHeapDesc_t heapDesc;
+          heapDesc.typeSpecificDesc = reinterpret_cast<void const *>(&desc);
+          return profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
+        },
+        [&]() -> bool { return profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable(); });
+    }
 
     enhanced_instance_->SetRankIdGetter([]() {
       size_t rank_id = SIZE_MAX;
