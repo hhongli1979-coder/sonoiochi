@@ -133,11 +133,11 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
   for (size_t i = 0; i < micro_interleaved_fp_bp_node_list0.size(); ++i) {
     std::vector<CNodePtr> fp_bp_node_same_id;
     MS_LOG(WARNING) << "m11";
-    if (micro_interleaved_fp_bp_node_list0[i].first.first != micro_interleaved_fp_bp_node_list1[i].first.first) {
-      MS_LOG(INFO) << "micro_interleaved_fp_bp_node_list0.first.first: " << micro_interleaved_fp_bp_node_list0[i].first.first << "; micro_interleaved_fp_bp_node_list1.first.first" << micro_interleaved_fp_bp_node_list1[i].first.first;
-      MS_LOG(INFO) << "0 node: " << micro_interleaved_fp_bp_node_list0[i].second->fullname_with_scope() << "1 node: " << micro_interleaved_fp_bp_node_list1[i].second->fullname_with_scope();
-      return false;
-    }
+    //if (micro_interleaved_fp_bp_node_list0[i].first.first != micro_interleaved_fp_bp_node_list1[i].first.first) {
+    //  MS_LOG(INFO) << "micro_interleaved_fp_bp_node_list0.first.first: " << micro_interleaved_fp_bp_node_list0[i].first.first << "; micro_interleaved_fp_bp_node_list1.first.first" << micro_interleaved_fp_bp_node_list1[i].first.first;
+    //  MS_LOG(INFO) << "0 node: " << micro_interleaved_fp_bp_node_list0[i].second->fullname_with_scope() << "1 node: " << micro_interleaved_fp_bp_node_list1[i].second->fullname_with_scope();
+    //  return false;
+    //}
     fp_bp_node_same_id.push_back(micro_interleaved_fp_bp_node_list0[i].second);
     fp_bp_node_same_id.push_back(micro_interleaved_fp_bp_node_list1[i].second);
     (*micro_interleaved_fp_bp_node_list)
