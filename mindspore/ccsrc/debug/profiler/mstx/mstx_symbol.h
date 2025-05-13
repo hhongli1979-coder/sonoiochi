@@ -113,12 +113,16 @@ bool IsCannSupportMstxApi();
 bool IsCannSupportMstxDomainApi();
 
 template <typename Ret, typename Function, typename... Args>
-typename std::enable_if<std::is_same<Ret, int>::value, Ret>::type RunMstxApiDispatch(Function f, const char *file,
-                                                                                     int line, const char *call_f,
-                                                                                     const char *func_name,
-                                                                                     Args... args) {
+typename std::enable_if<std::is_same<Ret, int>::value, Ret>::type RunMstxApiDispatch(
+    Function f,
+    const char* file,
+    int line,
+    const char* call_f,
+    const char* func_name,
+    Args... args) {
   auto ret = f(args...);
-  if ((mindspore::UCEException::IsEnableUCE() || mindspore::UCEException::GetInstance().enable_arf()) && ret == 0) {
+  if ((mindspore::UCEException::IsEnableUCE() || mindspore::UCEException::GetInstance().enable_arf()) &&
+      ret == 0) {
     MS_LOG(INFO) << "Call mstx api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
                  << " failed, return val [" << ret << "].";
   }
@@ -126,21 +130,30 @@ typename std::enable_if<std::is_same<Ret, int>::value, Ret>::type RunMstxApiDisp
 }
 
 template <typename Ret, typename Function, typename... Args>
-typename std::enable_if::value, Ret>::type RunMstxApiDispatch(Function f, const char *file, int line, const char *call_f,
-                                                              const char *func_name, Args... args) {
+typename std::enable_if<!std::is_same<Ret, int>::value, Ret>::type RunMstxApiDispatch(
+    Function f,
+    const char* file,
+    int line,
+    const char* call_f,
+    const char* func_name,
+    Args... args) {
   return f(args...);
 }
 
 template <typename Function, typename... Args>
-auto RunMstxApi(Function f, const char *file, int line, const char *call_f, const char *func_name, Args... args) ->
-  typename std::result_of<Function(Args...)>::type {
+auto RunMstxApi(Function f,
+                const char* file,
+                int line,
+                const char* call_f,
+                const char* func_name,
+                Args... args) -> typename std::result_of<Function(Args...)>::type {
   MS_LOG(DEBUG) << "Call mstx api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line;
   if (f == nullptr) {
     MS_LOG(EXCEPTION) << func_name << " is null.";
   }
 #ifndef BUILD_LITE
   using RetType = typename std::result_of<Function(Args...)>::type;
-  return RunMstxApiDispatch(f, file, line, call_f, func_name, args...);
+  return RunMstxApiDispatch<RetType>(f, file, line, call_f, func_name, args...);
 #else
   return f(args...);
 #endif
