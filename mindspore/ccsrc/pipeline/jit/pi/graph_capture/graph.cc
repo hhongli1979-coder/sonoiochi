@@ -16,6 +16,7 @@
 #include "pipeline/jit/pi/graph_capture/graph.h"
 #include <algorithm>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <regex>
 #include <utility>
@@ -64,7 +65,7 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
       co_(py::cast<py::object>(reinterpret_cast<PyObject *>(co))),
       f_globals_(py::cast<py::object>(globals)),
       conf_(conf),
-      prune_branch_count_(0),
+      side_effect_handler_(std::make_shared<SideEffectHandler>(this)),
       func_graph_builder_(nullptr) {
   guard_builder_ = std::make_unique<GuardBuilder>(
     // save config
@@ -188,9 +189,6 @@ bool Graph::PrepareParameter(ValueNode *node) {
   return false;
 }
 
-const std::shared_ptr<SideEffect> &Graph::GetSideEffect() const { return side_effect_; }
-void Graph::SetSideEffect(const std::shared_ptr<SideEffect> &handler) { side_effect_ = handler; }
-
 void Graph::AddNodeInfo(ValueNode *node, AObject *obj_info, const std::string &name) {
   Graph *graph = this;
 
@@ -253,7 +251,29 @@ CellVarNode *Graph::NewCellNode(AObject *obj_info, int op, int arg, const std::v
 ParamNode *Graph::NewParamNode(AObject *obj_info, int index, const std::string &name) {
   ParamNode *node = this->allocator().NewNode<ParamNode>(obj_info, index);
   AddNodeInfo(node, obj_info, name);
+  params_.push_back(node);
   return node;
+}
+
+void Graph::StopTraceAt(int bci, StopTraceReason reason, const std::vector<std::string> &hints) {
+  break_info_.bci_ = bci;
+  break_info_.reason_ = reason;
+
+  if (bci != -1 && conf_.GetBoolConfig(GraphJitConfig::kFullGraph)) {
+    std::ostringstream oss;
+    oss << GetStopTraceReasonDesc(reason);
+    if (!hints.empty()) {
+      std::for_each(hints.begin(), hints.end(), [&oss](const auto &hint) { oss << "\n  Hint: " << hint; });
+    }
+    oss << "\n\nFrom user code:\n";
+    const auto &trace_ctx_stack = TraceManager::trace_context_stack();
+    for (const auto &ctx : trace_ctx_stack) {
+      if (ctx.location() != nullptr) {
+        oss << ctx.location()->ToString();
+      }
+    }
+    throw GraphBreakException(oss.str());
+  }
 }
 
 /**
@@ -365,6 +385,14 @@ TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_d
   return g == nullptr ? GuardBuilder(strict, max_depth, print).GetTrace(node) : g->TraceValueNode(node);
 }
 
+static void HandleCallArgs(TraceVector *tv, const py::object &kw) {
+#if IS_PYTHON_3_11_PLUS
+  if (kw.ptr() != nullptr) {
+    tv->push_back(CreateOpTrace(kw.ptr(), LOAD_CONST, 0, {}));
+  }
+#endif
+}
+
 TracePtr GuardBuilder::GetTrace(ValueNode *node, int depth) {
   bool strict = strict_;
   bool print = print_;
@@ -402,16 +430,13 @@ TracePtr GuardBuilder::GetTrace(ValueNode *node, int depth) {
     case AbstractNode::Type::Call:
       if (!has_unsupported) {
         const std::string &func_name = node->input(0)->GetName();
+        HandleCallArgs(&tv, static_cast<CallNode *>(node)->kw_names());
         ret = CreateOpTrace(obj, opcode, oparg, tv, module_name, func_name, strict, print);
       }
       break;
     case AbstractNode::Type::Param:
-      if (oparg == -1) {
-        return nullptr;
-      }
-      ret = std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
+      ret = oparg == -1 ? nullptr : std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
       break;
-    case AbstractNode::Type::kUnbound:
     default:
       break;
   }
@@ -595,6 +620,10 @@ std::vector<ValueNode *> Graph::CollectAliveNode(int bci, std::vector<int> *ids)
   // alive locals must be original node
   for (auto &node : result) {
     auto new_node = this->GetSideEffect()->GetSource(node);
+    if (new_node->GetScope() == AbstractObjectBase::SCOPE_LOCAL ||
+        new_node->GetScope() == AbstractObjectBase::SCOPE_NOT_SPECIFIED) {
+      continue;
+    }
     if (new_node->GetOpcode() == LOAD_ATTR) {  // transform the alive attribute source
       auto &attr_source = new_node->getInputs()[0];
       attr_source = this->GetSideEffect()->GetSource(attr_source);
@@ -645,8 +674,8 @@ bool Graph::GuardSequenceNodeLength(ValueNode *sequence_node, Py_ssize_t sequenc
   PyObject *builtin_len = PyDict_GetItemString(PyEval_GetBuiltins(), "len");
   MS_EXCEPTION_IF_NULL(builtin_len);
   TracePtr len_func = CreateOpTrace(builtin_len, LOAD_CONST, -1, {}, "", "", strict);
-  TracePtr len_trace =
-    CreateOpTrace(py::int_(sequence_size).ptr(), CALL_FUNCTION, 1, {len_func, tr}, "", "len", strict);
+  TracePtr len_trace = CreateOpTrace(py::int_(sequence_size).ptr(), IS_PYTHON_3_11_PLUS ? CALL : CALL_FUNCTION, 1,
+                                     {len_func, tr}, "", "len", strict);
   guard->GuardOn(len_trace, GuardLevel::GEqual, true);
 
   sequence_node->MakeConstantInfo()->set_len(sequence_size);
@@ -859,7 +888,7 @@ static void TraceInferFailed(std::ostream *out, ValueNode *node, int depth = 0) 
   s << " object is ";
   PyObject *op = node->GetVobj() ? node->GetVobj()->GetPyObject().ptr() : nullptr;
   if (op != nullptr) {
-    s << AObject::ToString(op);
+    s << AObject::ToString(op) << std::endl;
     return;
   }
   s << "<NULL>:" << std::endl;
@@ -896,8 +925,7 @@ void Graph::DumpBreakInfo(std::ostream *out) const {
     Opcode op(instrs[break_bci]->op());
     int arg = instrs[break_bci]->arg();
     DumpUnsupportedByteCodeInfo(s, op, arg);
-    if (op == POP_JUMP_IF_FALSE || op == POP_JUMP_IF_TRUE || op == JUMP_IF_FALSE_OR_POP || op == JUMP_IF_TRUE_OR_POP ||
-        op == FOR_ITER || op == UNPACK_SEQUENCE || op == UNPACK_EX) {
+    if (op.IsConditionJump() || op == FOR_ITER || op == UNPACK_SEQUENCE || op == UNPACK_EX) {
       arg = 0;
     } else if (op == CALL_FUNCTION_EX) {
       arg = (arg & 0x01) + 1;
@@ -911,8 +939,9 @@ void Graph::DumpBreakInfo(std::ostream *out) const {
     }
   } else {
     auto iter = std::find_if(nodes.begin(), nodes.end(), [break_bci](ValueNode *n) { return n->bci() == break_bci; });
-    MS_EXCEPTION_IF_CHECK_FAIL(iter != nodes.end(), "can't find break info.");
-    parameters.push_back(*iter);
+    if (iter != nodes.end()) {
+      parameters.push_back(*iter);
+    }
   }
   // print traced value
   for (auto node : parameters) {
@@ -934,6 +963,16 @@ std::string FrameStates::ToString() const {
   std::for_each(cell_free.begin(), cell_free.end(), [&s](ValueNode *i) { s << i->ToString() << "\n"; });
   s << "\n";
   return s.str();
+}
+
+void GraphBreakException::set_error() const {
+  py::object exception_type = py::module::import("mindspore.common._pijit_context").attr("Unsupported");
+  if (exception_type.ptr() == nullptr || !PyType_Check(exception_type.ptr())) {
+    MS_LOG(WARNING) << "Cannot import 'Unsupported' from 'mindspore.common._pijit_context', use RuntimeError instead";
+    PyErr_SetString(PyExc_RuntimeError, what());
+  } else {
+    PyErr_SetString(exception_type.ptr(), what());
+  }
 }
 
 std::string GetFileName(const Graph *graph) { return PyUnicode_AsUTF8(graph->GetCodeObj()->co_filename); }

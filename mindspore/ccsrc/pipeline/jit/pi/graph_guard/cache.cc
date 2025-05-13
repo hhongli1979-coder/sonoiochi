@@ -85,7 +85,10 @@ void OptCode::SetPythonCode(const py::object &code) {
 
 PyCodeObject *OptCode::GetPythonCode() const { return reinterpret_cast<PyCodeObject *>(compiled_code_.ptr()); }
 
-void OptCode::SetGuard(OptGuardPtr guard) { guard_ = guard; }
+void OptCode::SetGuard(OptGuardPtr guard) {
+  guard->set_code_hub(guard_->code_hub());
+  guard_ = guard;
+}
 
 OptGuardPtr OptCode::GetGuard() { return guard_; }
 
@@ -120,11 +123,13 @@ OptCodePtr OptCodeHub::AddOptTarget(OptOptionPtr option) {
   for (auto &item : codeMap_) {
     if (*(item.first.get()) == *(option.get())) {
       ret = std::make_shared<OptCode>();
+      ret->GetGuard()->set_code_hub(shared_from_this());
       item.second.push_back(ret);
       return ret;
     }
   }
   ret = std::make_shared<OptCode>();
+  ret->GetGuard()->set_code_hub(shared_from_this());
   codeMap_[option].push_back(ret);
   ret->SetOption(option);
   return ret;
@@ -210,22 +215,11 @@ CodeCache::CodeCache(void *jcr)
     : jcr_(OptOption::CreateOptionByPoint(jcr)), code_hub_(std::make_shared<OptCodeHub>()) {}
 
 void CodeCache::CollectFailGuard() {
-  auto iter = code_hub_->codeMap_.find(jcr_);
-  if (iter == code_hub_->codeMap_.end()) {
-    return;
-  }
-  GuardItemSet set;
-  for (const auto &i : iter->second) {
-    for (const auto &j : i->GetGuard()->guard_list()) {
-      if (j->fail_count() != 0) {
-        set.emplace(j);
-        j->set_faile_count(0);
-      }
-    }
-  }
-  for (const auto &i : set) {
-    fail_guard_[i].count_++;
-  }
+  const auto &c = GuardContext::Data::GetInstance()->guard_cache();
+  // reverse iteration, most likely a last one
+  auto iter = std::find_if(c.rbegin(), c.rend(), [](const auto &i) { return i->fail_count(); });
+  MS_EXCEPTION_IF_CHECK_FAIL(iter != c.rend(), "can't find failed item");
+  fail_guard_[GuardItemKey((*iter)->shared_from_this())].count_++;
 }
 
 static bool MatchTracePath(const TracePtr &left, const TracePtr &right) {
@@ -275,6 +269,24 @@ void CodeCache::Clear() {
   code_ = nullptr;
   code_hub_->codeMap_[jcr_].clear();
   fail_guard_.clear();
+}
+
+GuardContext::Data *GuardContext::Data::GetInstance() {
+  static GuardContext::Data instance;
+  return &instance;
+}
+
+GuardContext::~GuardContext() {
+  auto &guard_cache = Data::GetInstance()->guard_cache();
+  auto &trace_cache = Data::GetInstance()->trace_cache();
+  for (const auto &item : guard_cache) {
+    item->ClearCache();
+  }
+  for (const auto &item : trace_cache) {
+    item->ClearCache();
+  }
+  guard_cache.clear();
+  trace_cache.clear();
 }
 
 }  // namespace pijit
