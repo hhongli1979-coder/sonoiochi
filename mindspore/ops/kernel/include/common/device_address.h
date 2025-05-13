@@ -32,7 +32,6 @@
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "common/device_type.h"
-#include "include/backend/device_synchronizer.h"
 
 namespace mindspore {
 namespace device {
@@ -406,7 +405,20 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   virtual bool AsyncDeviceToDevice(const DeviceAddress *) const { return true; }
   virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
   virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
-  virtual DeviceSynchronizerPtr NewDeviceSynchronizer() { MS_LOG(EXCEPTION) << "Not implemented."; }
+
+  // Copy device memory to host side synchronously.
+  virtual bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size, const std::string &device_name,
+                                uint32_t device_id, mindspore::Format format, const ShapeVector &shape,
+                                size_t stream_id, const UserDataPtr &user_data = nullptr) const {
+    return true;
+  }
+
+  // Copy host memory to device side synchronously.
+  virtual bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size, const std::string &device_name,
+                                uint32_t device_id, mindspore::Format format, const ShapeVector &shape,
+                                size_t stream_id, const UserDataPtr &user_data = nullptr) const {
+    return true;
+  }
 
   const void *GetPtr() const;
   void set_ptr(void *ptr);
