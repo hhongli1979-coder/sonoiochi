@@ -191,15 +191,17 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     }
     auto comm_node_a_output_node = comm_node_a_node_users.front().first;
     auto comm_node_b_output_node = comm_node_b_node_users.front().first;
-    
+    MS_LOG(WARNING) << "order: " << comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER);
 
     if(common::GetEnv("ENABLE_insert_diy") == "1"){
        std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a_input_node, comm_node_b};
        auto depend_node1 = comm_node_a_input_node->func_graph()->NewCNode(depend1_inputs);
+       MS_LOG(WARNING) << "depend_node1: " << depend_node1->DebugString();
        MS_EXCEPTION_IF_NULL(depend_node1);
        depend_node1->set_abstract(comm_node_a_input_node->abstract()->Clone());
        depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
        manager->SetEdge(comm_node_b_node_users.front().first, comm_node_b_node_users.front().second, depend_node1);
+       
     } else {
     // comm_node_b_input -> depend -> comm_node_a_output
     std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a, comm_node_b_input_node};
