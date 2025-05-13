@@ -194,7 +194,8 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     MS_LOG(WARNING) << "order: " << GetValue<size_t>(comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER));
 
     //if(common::GetEnv("ENABLE_insert_diy") == "1"){
-       std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, comm_node_a_input_node};
+       //std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, comm_node_a_input_node};
+       std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a_input_node, comm_node_b};
        auto depend_node1 = comm_node_a_input_node->func_graph()->NewCNode(depend1_inputs);
        MS_LOG(WARNING) << "depend_node1: " << depend_node1->DebugString();
        MS_EXCEPTION_IF_NULL(depend_node1);
@@ -364,10 +365,12 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() == 1) {
     MicroInterleavedOrderControl(manager, origin_nodes_topological);
     MS_LOG(INFO) << "m3";
-    std::list<CNodePtr> new_orders = graph->GetOrderedCnodes();
-    std::vector<CNodePtr> new_nodes_topological(new_orders.cbegin(), new_orders.cend());
-    for (auto &cnode : new_nodes_topological) {
-      MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope() << "; cnode debug: " << cnode->DebugString() << "; tagged index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
+    std::list<CNodePtr> orders = graph->GetOrderedCnodes();
+    std::vector<CNodePtr> nodes_topological(orders.cbegin(), orders.cend());
+    MS_LOG(INFO) << "m4";
+    for (size_t i = 0; i < origin_nodes_topological.size(); ++i) {
+	auto cnode = origin_nodes_topological[i];
+        MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope() << "; cnode debug: " << cnode->DebugString() << "; tagged index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
     }
     return;
   }
