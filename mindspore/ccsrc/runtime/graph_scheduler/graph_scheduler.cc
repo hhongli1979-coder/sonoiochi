@@ -40,6 +40,7 @@
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "include/common/runtime_conf/thread_bind_core.h"
 #include "runtime/pipeline/pipeline.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #include "debug/profiler/profiler.h"
 #include "actor/actormgr.h"
 #include "async/async.h"
@@ -987,22 +988,26 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
   if (ActorDispatcher::enable_async_launch_kernel()) {
     thread_pool->DisableOccupiedActorThread();
   }
-  if (!EnableRuntimeNewPipeline() && ActorDispatcher::enable_async_launch_kernel() &&
-      !already_spawn_kernel_async_launch_actor_) {
-    size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
-    MS_LOG(INFO) << "Enable runtime asynchronously launch kernel, default actor thread num "
-                 << default_actor_thread_num_ << ", current actor thread num: " << current_actor_thread_num;
-    if (current_actor_thread_num != default_actor_thread_num_) {
-      thread_pool->SetActorThreadNum(default_actor_thread_num_);
-      MS_LOG(DEBUG) << "Reset actor thread number to: " << default_actor_thread_num_;
+  if (ActorDispatcher::enable_async_launch_kernel() && !already_spawn_kernel_async_launch_actor_) {
+    if (!EnableRuntimeNewPipeline()) {
+      size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
+      MS_LOG(INFO) << "Enable runtime asynchronously launch kernel, default actor thread num "
+                   << default_actor_thread_num_ << ", current actor thread num: " << current_actor_thread_num;
+      if (current_actor_thread_num != default_actor_thread_num_) {
+        thread_pool->SetActorThreadNum(default_actor_thread_num_);
+        MS_LOG(DEBUG) << "Reset actor thread number to: " << default_actor_thread_num_;
+      }
+
+      auto &kernel_async_launch_actor = KernelAsyncLaunchActor::GetInstance();
+      MS_EXCEPTION_IF_NULL(kernel_async_launch_actor);
+      (void)actor_manager->Spawn(kernel_async_launch_actor, false);
+
+      kernel_async_launch_actor->Initialize();
+    } else {
+      // Early make worker_ to make sure get_thread_id safety. eg. InferShape GetValue for parameter.
+      RuntimePipeline::GetInstance().launch_queue().Init();
     }
-
-    auto &kernel_async_launch_actor = KernelAsyncLaunchActor::GetInstance();
-    MS_EXCEPTION_IF_NULL(kernel_async_launch_actor);
-    (void)actor_manager->Spawn(kernel_async_launch_actor, false);
     already_spawn_kernel_async_launch_actor_ = true;
-
-    kernel_async_launch_actor->Initialize();
   }
 
   // If enable runtime multi pipeline, async launch kernel will be enabled.
@@ -1010,28 +1015,32 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
     enable_runtime_pipeline && actor_set->has_dynamic_shape_ &&
     (EnableKbkSubGraphExecute() || !actor_set->kernel_actors_.empty()) &&
     default_actor_thread_num_ > kMultiPipelineThreadNum);
-  if (!EnableRuntimeNewPipeline() && ActorDispatcher::enable_runtime_multi_pipeline() &&
-      !already_spawn_kernel_async_infer_resize_actor_) {
-    size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
-    MS_LOG(INFO) << "Enable runtime multi pipeline, default actor thread num: " << default_actor_thread_num_
-                 << ", current actor thread num: " << current_actor_thread_num;
-    if (current_actor_thread_num != default_actor_thread_num_) {
-      thread_pool->SetActorThreadNum(default_actor_thread_num_);
-      MS_LOG(DEBUG) << "Reset actor thread number to: " << default_actor_thread_num_;
+  if (ActorDispatcher::enable_runtime_multi_pipeline() && !already_spawn_kernel_async_infer_resize_actor_) {
+    if (!EnableRuntimeNewPipeline()) {
+      size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
+      MS_LOG(INFO) << "Enable runtime multi pipeline, default actor thread num: " << default_actor_thread_num_
+                   << ", current actor thread num: " << current_actor_thread_num;
+      if (current_actor_thread_num != default_actor_thread_num_) {
+        thread_pool->SetActorThreadNum(default_actor_thread_num_);
+        MS_LOG(DEBUG) << "Reset actor thread number to: " << default_actor_thread_num_;
+      }
+
+      auto &kernel_async_infer_actor = KernelAsyncInferActor::GetInstance();
+      MS_EXCEPTION_IF_NULL(kernel_async_infer_actor);
+      (void)actor_manager->Spawn(kernel_async_infer_actor, false);
+
+      auto &kernel_async_resize_actor = KernelAsyncResizeActor::GetInstance();
+      MS_EXCEPTION_IF_NULL(kernel_async_resize_actor);
+      (void)actor_manager->Spawn(kernel_async_resize_actor, false);
+
+      kernel_async_infer_actor->Initialize();
+      kernel_async_resize_actor->Initialize();
+    } else {
+      // Early make worker_ to make sure get_thread_id safety. eg. InferShape GetValue for parameter.
+      RuntimePipeline::GetInstance().infer_queue().Init();
+      RuntimePipeline::GetInstance().resize_queue().Init();
     }
-
-    auto &kernel_async_infer_actor = KernelAsyncInferActor::GetInstance();
-    MS_EXCEPTION_IF_NULL(kernel_async_infer_actor);
-    (void)actor_manager->Spawn(kernel_async_infer_actor, false);
-
-    auto &kernel_async_resize_actor = KernelAsyncResizeActor::GetInstance();
-    MS_EXCEPTION_IF_NULL(kernel_async_resize_actor);
-    (void)actor_manager->Spawn(kernel_async_resize_actor, false);
-
     already_spawn_kernel_async_infer_resize_actor_ = true;
-
-    kernel_async_infer_actor->Initialize();
-    kernel_async_resize_actor->Initialize();
   }
 }
 

@@ -580,7 +580,7 @@ void KernelActor::RunWithMultiPipeline(OpContext<DeviceTensor> *const context) {
         }
       }
     };
-    RuntimePipeline::GetInstance().infer_queue().Push(new std::function<void()>(infer_task));
+    RuntimePipeline::GetInstance().infer_queue().Push(infer_task);
   } else {
     Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, this);
   }
@@ -614,7 +614,7 @@ void KernelActor::RunWithAsyncLaunchKernel(OpContext<DeviceTensor> *const contex
         }
       }
     };
-    RuntimePipeline::GetInstance().launch_queue().Push(new std::function<void()>(launch_task));
+    RuntimePipeline::GetInstance().launch_queue().Push(launch_task);
   } else {
     Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
   }
@@ -1173,7 +1173,7 @@ void KernelActor::ExecuteInferShapeTask(OpContext<DeviceTensor> *const context) 
         }
       }
     };
-    RuntimePipeline::GetInstance().resize_queue().Push(new std::function<void()>(resize_task));
+    RuntimePipeline::GetInstance().resize_queue().Push(resize_task);
   } else {
     Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
   }
@@ -1209,7 +1209,7 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
         }
       }
     };
-    RuntimePipeline::GetInstance().launch_queue().Push(new std::function<void()>(launch_task));
+    RuntimePipeline::GetInstance().launch_queue().Push(launch_task);
   } else {
     Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
   }

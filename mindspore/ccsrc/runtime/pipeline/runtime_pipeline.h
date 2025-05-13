@@ -21,11 +21,13 @@
 #include "runtime/pipeline/visible.h"
 #include "runtime/pipeline/async_rqueue.h"
 #include "runtime/pipeline/async_hqueue.h"
+#include "runtime/pipeline/async_hqueue_lf.h"
 
 namespace mindspore {
 namespace runtime {
 class RUNTIME_PIPELINE_EXPORT RuntimePipeline {
  public:
+  using AsyncHqueue = AsyncHqueueLF;
   static RuntimePipeline &GetInstance();
 
   AsyncHqueue &infer_queue() { return infer_queue_; }

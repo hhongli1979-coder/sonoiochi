@@ -386,7 +386,7 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
       }
 
       if (!enable_kbk_sub_graph_execute_ || ActorDispatcher::enable_use_trace_memory()) {
-        if (input_data->data_->dynamic_ref_count() != INT32_MAX) {
+        if (input_data->data_->new_ref_count() != SIZE_MAX) {
           (void)memory_free_list.emplace_back(input_data->data_);
         }
 
@@ -923,7 +923,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
             }
           }
         };
-        RuntimePipeline::GetInstance().infer_queue().Push(new std::function<void()>(infer_task));
+        RuntimePipeline::GetInstance().infer_queue().Push(infer_task);
       } else {
         Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, kernel_actor.get());
       }
@@ -961,7 +961,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
             }
           }
         };
-        RuntimePipeline::GetInstance().launch_queue().Push(new std::function<void()>(launch_task));
+        RuntimePipeline::GetInstance().launch_queue().Push(launch_task);
       } else {
         Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
       }
