@@ -269,6 +269,36 @@ bool GatherInfo::ShardBatchAndAxis(const Shape &param_strategy, const Shape &ind
   return true;
 }
 
+// return true: split the first&sec dimension of parameter and the first dimension of indices
+// Shape input (A, B, C) index (D, 1) dim 0
+// strategy ((a, b), (c,))
+// input (a, b), indices (c,)
+// output (D, B, C)
+// otherwise return false
+bool GatherInfo::ShardBatchAxisAndDp(const Shape &param_strategy, const Shape &indices_strategy) const {
+  // IndexSelect only support strategy ((a, b), (c,))
+  if ((param_strategy.size() != 2) || (indices_strategy.size() != 1)) {
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp return";
+    return false;
+  }
+
+  if (param_strategy[0] * param_strategy[1] * indices_strategy[0] != stage_device_size_ || indices_strategy[0] == 1) {
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp return";
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp param0:" << param_strategy[0];
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp param1:" << param_strategy[1];
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp strategy0:" << indices_strategy[0];
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp device_size:" << stage_device_size_;
+    return false;
+  }
+
+  if ((param_strategy[0] == stage_device_size_) || (indices_strategy[0] == stage_device_size_)) {
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp return";
+    return false;
+  }
+
+  return true;
+}
+
 GatherMode GatherInfo::GetGatherMode(const Shape &param_strategy, const Shape &indices_strategy) const {
   if (batch_dims_ > 0) {
     return BATCH;
@@ -289,6 +319,11 @@ GatherMode GatherInfo::GetGatherMode(const Shape &param_strategy, const Shape &i
     return SHARD_BATCH_AND_AXIS;
   }
 
+  if (ShardBatchAxisAndDp(param_strategy, indices_strategy)) {
+    MS_LOG(ERROR) << name_ << "GetGatherMode return ShardBatchAxisAndDp ";
+    return SHARD_BATCH_AXIS_1_AND_DP;
+  }
+  MS_LOG(ERROR) << name_ << "GetGatherMode not return ShardBatchAxisAndDp ";
   if (axis_ == 0 && param_strategy[0] != NO_SPLIT_STRATEGY) {
     const Shape &shape_to_check =
       (name_.find(EMBEDDING) != std::string::npos && name_.find(EMBEDDING_LOOKUP) == std::string::npos)
@@ -741,8 +776,8 @@ Status ShardBatchAndAxisImpl::InferBias() {
   MS_EXCEPTION_IF_ZERO("param_strategy_[0]", param_strategy_[0]);
   slice_size_ = input_shape[0] / param_strategy_[0];
   bias_ = rank % param_strategy_[0] * slice_size_;
-  MS_LOG(INFO) << name_ << ": Sharding batch and axis, the rank is " << rank << ", slice size is " << slice_size_
-               << ", bias is " << bias_;
+  MS_LOG(ERROR) << name_ << ": Sharding batch and axis, the rank is " << rank << ", slice size is " << slice_size_
+                << ", bias is " << bias_;
   return SUCCESS;
 }
 
@@ -779,6 +814,53 @@ Status ShardBatchAxisAndSpImpl::InferTensorMap() {
   (void)inputs_tensor_map_.emplace_back(std::move(param_tensor_map));    // param
   (void)inputs_tensor_map_.emplace_back(std::move(indices_tensor_map));  // indices
   (void)outputs_tensor_map_.emplace_back(std::move(out_tensor_map));     // output
+  return SUCCESS;
+}
+
+Status ShardBatchAxisAndDpImpl::InferDevMatrixShape() {
+  dev_matrix_shape_ = {indices_strategy_[0], param_strategy_[1], param_strategy_[0]};
+  MS_LOG(INFO) << name_ << ": Sharding index, dp and mp, the dev matrix is " << dev_matrix_shape_;
+  out_dev_matrix_shape_ = dev_matrix_shape_;
+  auto shard_product =
+    std::accumulate(dev_matrix_shape_.begin(), dev_matrix_shape_.end(), 1, std::multiplies<int64_t>());
+  auto stage_device_size = SizeToLong(g_device_manager->GetDeviceListInThisStage().size());
+  if (shard_product < stage_device_size) {
+    MS_EXCEPTION_IF_ZERO("shard_product", shard_product);
+    repeated_calculation_num_ = stage_device_size / shard_product;  // set repeated calculation num
+  }
+  for (const auto &elem : out_dev_matrix_shape_) {
+    MS_LOG(ERROR) << name_ << ": InferTensorMap out_dev_matrix_shape_ is " << elem;
+  }
+  MS_LOG(ERROR) << name_ << ": InferDevMatrixShape axis_split_forward_allreduce_ is " << axis_split_forward_allreduce_;
+  return SUCCESS;
+}
+
+Status ShardBatchAxisAndDpImpl::InferTensorMap() {
+  Shape param_tensor_map = {1, 0};
+  Shape indices_tensor_map = {2};
+  Shape out_tensor_map;
+  // axis_split_forward_allreduce_ is always true
+  if (axis_split_forward_allreduce_) {
+    out_tensor_map = {2, 1, 0};  // the dev matrix is (index_strategy[0], param_strategy[0])
+  } else {
+    out_tensor_map = {1, 0, MAP_NONE};  // the dev matrix is (index_strategy[0] * param_strategy[0])
+  }
+  out_tensor_map = {2, 1};                                               // axis = 0
+  (void)inputs_tensor_map_.emplace_back(std::move(param_tensor_map));    // param
+  (void)inputs_tensor_map_.emplace_back(std::move(indices_tensor_map));  // indices
+  (void)outputs_tensor_map_.emplace_back(std::move(out_tensor_map));     // output
+  for (const auto &elem : param_tensor_map) {
+    MS_LOG(ERROR) << name_ << ": Dp InferTensorMap param_tensor_map is " << elem;
+  }
+  for (const auto &elem : indices_tensor_map) {
+    MS_LOG(ERROR) << name_ << ": Dp InferTensorMap indices_tensor_map is " << elem;
+  }
+  for (const auto &elem : inputs_tensor_map_) {
+    MS_LOG(ERROR) << name_ << ": Dp InferTensorMap inputs_tensor_map_ is " << elem;
+  }
+  for (const auto &elem : outputs_tensor_map_) {
+    MS_LOG(ERROR) << name_ << ": Dp InferTensorMap outputs_tensor_map_ is " << elem;
+  }
   return SUCCESS;
 }
 
@@ -901,7 +983,9 @@ Status ShardAxisImpl::InferDevMatrixShape() {
       (void)out_dev_matrix_shape_.insert(out_dev_matrix_shape_.begin(), repeated_calculation_num_);
     }
   }
-
+  for (const auto &elem : out_dev_matrix_shape_) {
+    MS_LOG(ERROR) << name_ << ": ShardAxisImpl out_dev_matrix_shape_ is " << elem;
+  }
   return SUCCESS;
 }
 
@@ -927,6 +1011,12 @@ Status ShardAxisImpl::InferTensorMap() {
   (void)inputs_tensor_map_.emplace_back(std::move(first_tensor_map));
   (void)inputs_tensor_map_.emplace_back(std::move(second_tensor_map));
 
+  for (const auto &elem : first_tensor_map) {
+    MS_LOG(ERROR) << name_ << ": ShardAxisImpl input_ts_map first_tensor_map is " << elem;
+  }
+  for (const auto &elem : second_tensor_map) {
+    MS_LOG(ERROR) << name_ << ": ShardAxisImpl input_ts_map second_tensor_map is " << elem;
+  }
   // infer output tensor map
   Shape tensor_map_out;
   if (axis_ == 0) {
@@ -953,6 +1043,10 @@ Status ShardAxisImpl::InferTensorMap() {
     }
   }
   (void)outputs_tensor_map_.emplace_back(std::move(tensor_map_out));
+
+  for (const auto &elem : tensor_map_out) {
+    MS_LOG(ERROR) << name_ << ": ShardAxisImpl tensor_map_out is " << elem;
+  }
   return SUCCESS;
 }
 
@@ -977,6 +1071,7 @@ Status ShardAxisImpl::InferTensorInfo() {
   inputs_tensor_info_.push_back(input_tensor_info);
   inputs_tensor_info_.push_back(input_index_info);
   outputs_tensor_info_.push_back(output_tensor_info);
+
   return SUCCESS;
 }
 
@@ -994,7 +1089,7 @@ Status ShardAxisImpl::InferGroup() {
 
   if (gather_mode_ == SHARD_BATCH_AND_AXIS) {
     dim = 1;
-    MS_LOG(INFO) << name_ << ": Sharding batch and axis, the group dim is " << dim;
+    MS_LOG(INFO) << name_ << ": Sharding batch and axis or axis and dp, the group dim is " << dim;
   }
 
   if (gather_mode_ == SHARD_BATCH_AXIS_AND_SP) {
@@ -1010,7 +1105,9 @@ Status ShardAxisImpl::InferGroup() {
     MS_LOG(INFO) << name_ << ": The group is empty";
     return SUCCESS;
   }
-
+  for (const auto &elem : group_devices) {
+    MS_LOG(ERROR) << name_ << ": ShardAxisImpl group_devices is " << elem;
+  }
   MS_LOG(INFO) << name_ << ": The group ranks is " << group_devices;
   if (g_device_manager->CreateGroup(group_devices, &group_) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": create reduce group failed in table row split.";
@@ -1293,6 +1390,17 @@ Status GatherInfo::CheckStrategy(const StrategyPtr &strategy) {
         true);  // Sharding batch and axis, and the forward use allreduce
       break;
     }
+    case SHARD_BATCH_AXIS_1_AND_DP: {
+      gather_util_ = std::make_shared<ShardBatchAxisAndDpImpl>(name_, inputs_shape_clone_, outputs_shape_clone_, axis_);
+      auto shard_batch_and_axis_util = std::dynamic_pointer_cast<ShardBatchAxisAndDpImpl>(gather_util_);
+      shard_batch_and_axis_util->set_target(target_);
+      shard_batch_and_axis_util->set_dynamic_shape_indices(dynamic_shape_indices_);
+      shard_batch_and_axis_util->set_attrs(attrs_);
+      shard_batch_and_axis_util->set_replace_op_name(replace_op_name_);
+      shard_batch_and_axis_util->set_axis_split_forward_allreduce(
+        true);  // Sharding axis and dp, and the forward use allreduce
+      break;
+    }
     case SHARD_AXIS_0_DYNAMIC:
     case SHARD_AXIS_0_STATIC:
     case SHARD_AXIS_1: {
@@ -1380,7 +1488,8 @@ Status GatherInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
     return SUCCESS;
   } else if (out_stra == reduce_scatter_strategy) {
     if (gather_util_->gather_mode() != SHARD_AXIS_0_STATIC && gather_util_->gather_mode() != SHARD_BATCH_AND_AXIS &&
-        gather_util_->gather_mode() != SHARD_BATCH_AXIS_AND_SP) {
+        gather_util_->gather_mode() != SHARD_BATCH_AXIS_AND_SP &&
+        gather_util_->gather_mode() != SHARD_BATCH_AXIS_1_AND_DP) {
       MS_LOG(ERROR) << name_ << ": The output strategy " << out_stra << " for gather mode "
                     << gather_util_->GatherModeToString() << " is invalid, it must be " << allreduce_strategy;
       return FAILED;
