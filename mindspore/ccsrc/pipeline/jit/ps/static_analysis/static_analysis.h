@@ -86,7 +86,7 @@ class AnfNodeConfig final : public Config {
       // Non-FuncGraph ValueNodes will always get a DummyContext since `fg` is null.
       context_ = context->FindOwnOrParentContext(fg.get());
       if (context_ == nullptr) {
-        if (common::GetCompileConfig("STRICT_CHECK_PARENT_CONTEXT") != "1") {
+        if (common::GetMsJitConf("STRICT_CHECK_PARENT_CONTEXT") != "1") {
           MS_LOG(INFO) << "Failed to find context for: " << fg->ToString() << ", use dummy context instead.";
           context_ = AnalysisContext::DummyContext();
           return;
@@ -294,7 +294,7 @@ class AnalysisEngine : public std::enable_shared_from_this<AnalysisEngine> {
       : prim_constructors_(prim_evaluator_map),
         func_graph_manager_(func_graph_manager),
         forward_count_(0),
-        enable_recursive_eval_(common::GetCompileConfig("RECURSIVE_EVAL") == "1"),
+        enable_recursive_eval_(common::GetMsJitConf("RECURSIVE_EVAL") == "1"),
         check_side_effect_(false) {}
   virtual ~AnalysisEngine() = default;
 

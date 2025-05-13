@@ -203,7 +203,7 @@ bool EnableTupleBroaden(const ValuePtr &value, bool enable_tuple_broaden) {
 
 bool GradForScalar(const ValuePtr &value) {
   return (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) ||
-          common::GetCompileConfig("GRAD_FOR_SCALAR") == "1") &&
+          common::GetMsJitConf("GRAD_FOR_SCALAR") == "1") &&
          value->isa<Scalar>();
 }
 
@@ -521,7 +521,7 @@ void ResetId(const ResourcePtr &resource) {
 #ifdef ENABLE_DUMP_IR
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  auto need_dump = common::GetCompileConfig("DUMP_VALIDATE_BEFORE_RESET_ID");
+  auto need_dump = common::GetMsJitConf("DUMP_VALIDATE_BEFORE_RESET_ID");
   if (context->CanDump(kIntroductory) && need_dump == "1") {
     FuncGraphPtr graph = resource->func_graph();
     MS_EXCEPTION_IF_NULL(graph);
@@ -1649,7 +1649,7 @@ void Pipeline::Run() {
   FuncGraphPtr user_graph = nullptr;
   const std::string last_compile_action = kValidate;
   bool already_print_profile = false;
-  static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
+  static const auto compile_profile_finish_action = common::GetMsJitConf("COMPILE_PROFILE_FINISH_ACTION");
   ProfileExecute(MsProfile::GetProfile(), [this, &user_graph, &last_compile_action, &already_print_profile]() {
     size_t i = 0;
     for (auto &action : actions_) {
@@ -2471,7 +2471,7 @@ void InitPipeline() {
   mindspore::python_adapter::set_python_env_flag(true);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  CompileConfigManager::GetInstance().CollectCompileConfig();
+  MsJitConfManager::GetInstance().CollectCompileConfig();
 }
 
 void FinalizeBackend() { CloseTsd(); }

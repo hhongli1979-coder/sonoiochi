@@ -572,7 +572,7 @@ bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource, const std::stri
   graph_executor->SetJitPrimalFuncGraph(primal_fg, graph_phase_);
   bool is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
   auto jit_output_has_dict = JitOutputHasDict(jit_forward_graph->output()->abstract());
-  static bool enable_valuenode_replace = (common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1");
+  static bool enable_valuenode_replace = (common::GetMsJitConf("PYNATIVE_JIT_GRAD_MODE") == "1");
   set_eliminate_forward(!is_control_flow && !jit_output_has_dict && enable_valuenode_replace);
   // Using adgrad to generate fprop func graph for jit function in pynative mode
   // Using cloned jit_forward_graph --> primal_fg as input
@@ -643,7 +643,7 @@ py::object Jit::GradJit(const py::args &args) {
 
   // Process according to PYNATIVE_JIT_GRAD_MODE config
   py::object ret;
-  if (common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") != "1") {
+  if (common::GetMsJitConf("PYNATIVE_JIT_GRAD_MODE") != "1") {
     MS_LOG(INFO) << "Using parametrization grad jit methond under pynative mode.";
     const auto &op_run_info = GetOpRunInfo(args, graph_phase_, jit_forward_graph);
     MS_LOG(DEBUG) << "Start gradjit using forward primal graph and adgrad graph";

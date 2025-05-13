@@ -71,7 +71,7 @@ bool IsMetaTensorTuple(const ValuePtr &value) {
 bool EnableArgBroaden(const py::object &obj, const ValuePtr &value, bool enable_tuple_broaden) {
   return IsMutableArg(obj, value) || value->isa<tensor::MetaSparseTensor>() ||
          (value->isa<Scalar>() && (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) ||
-                                   common::GetCompileConfig("GRAD_FOR_SCALAR") == "1")) ||
+                                   common::GetMsJitConf("GRAD_FOR_SCALAR") == "1")) ||
          (enable_tuple_broaden && IsMetaTensorTuple(value));
 }
 
@@ -104,7 +104,7 @@ bool GraphUtils::IsTupleCanBroaden(const py::object &obj) {
 
 bool GraphUtils::IsGradForScalar(const py::object &obj) {
   return (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) ||
-          common::GetCompileConfig("GRAD_FOR_SCALAR") == "1") &&
+          common::GetMsJitConf("GRAD_FOR_SCALAR") == "1") &&
          (py::isinstance<py::int_>(obj) || py::isinstance<py::float_>(obj));
 }
 

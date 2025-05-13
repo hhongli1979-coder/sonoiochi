@@ -27,7 +27,7 @@ using mindspore::TraceInfoPtr;
 using mindspore::trace::TraceLabelType;
 
 bool *WithUniqueIdPtr() {
-  static bool with_unique_id = mindspore::common::GetCompileConfig("TRACE_LABEL_WITH_UNIQUE_ID") == "1";
+  static bool with_unique_id = mindspore::common::GetMsJitConf("TRACE_LABEL_WITH_UNIQUE_ID") == "1";
   return &with_unique_id;
 }
 
@@ -177,9 +177,9 @@ namespace trace {
 void SetWithUniqueId(bool enabled) { *WithUniqueIdPtr() = enabled; }
 
 TraceLabelType GetGlobalTraceLabelType() {
-  static const TraceLabelType global_trace_type =
-    (mindspore::common::GetCompileConfig("TRACE_LABEL_WITH_UNIQUE_ID") == "1") ? TraceLabelType::kWithUniqueId
-                                                                               : TraceLabelType::kShortSymbol;
+  static const TraceLabelType global_trace_type = (mindspore::common::GetMsJitConf("TRACE_LABEL_WITH_UNIQUE_ID") == "1")
+                                                    ? TraceLabelType::kWithUniqueId
+                                                    : TraceLabelType::kShortSymbol;
   return global_trace_type;
 }
 

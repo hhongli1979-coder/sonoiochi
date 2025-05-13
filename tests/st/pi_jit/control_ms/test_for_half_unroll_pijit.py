@@ -14,10 +14,11 @@
 # ============================================================================
 
 import numpy as np
+import os
 import mindspore.context as context
 from mindspore import Tensor, jit
 from mindspore.nn import Cell
-from mindspore._extends.parse import compile_config
+
 from tests.mark_utils import arg_mark
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='essential')
@@ -43,9 +44,9 @@ def test_for_half_unroll_basic():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = ForLoopBasic()
     x = Tensor(np.array(10).astype(np.int32))
-    compile_config.FOR_HALF_UNROLL = 1
+    os.environ['MS_JIT'] = 'FOR_HALF_UNROLL:1'
     res = net(x)
-    compile_config.FOR_HALF_UNROLL = ''
+    del os.environ["MS_JIT"]
     assert res == 25
 
 
@@ -73,7 +74,7 @@ def test_for_half_unroll_if():
     context.set_context(mode=context.PYNATIVE_MODE)
     net = ForLoopIf()
     x = Tensor(np.array(10).astype(np.int32))
-    compile_config.FOR_HALF_UNROLL = 1
+    os.environ['MS_JIT'] = 'FOR_HALF_UNROLL:1'
     res = net(x)
-    compile_config.FOR_HALF_UNROLL = ''
+    del os.environ["MS_JIT"]
     assert res == 15

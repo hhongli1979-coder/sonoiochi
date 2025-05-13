@@ -13,13 +13,14 @@
 # limitations under the License.
 # ============================================================================
 from tests.mark_utils import arg_mark
+import os
 from math import log
 import numpy as np
 from mindspore import context
 from mindspore.nn import Cell
 from mindspore.ops import functional as F
 from mindspore.common import mutable
-from mindspore._extends.parse import compile_config
+
 from sequence_help import TupleFactory, context_prepare
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -27,11 +28,11 @@ context_prepare()
 
 
 def setup_module():
-    compile_config.GRAD_FOR_SCALAR = 1
+    os.environ['MS_JIT'] = 'GRAD_FOR_SCALAR:1'
 
 
 def teardown_module():
-    compile_config.GRAD_FOR_SCALAR = ''
+    del os.environ["MS_JIT"]
 
 
 @arg_mark(plat_marks=['platform_ascend', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level2',

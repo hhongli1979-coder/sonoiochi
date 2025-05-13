@@ -107,7 +107,7 @@ bool ExistControlFlow(const FuncGraphPtr &func_graph) {
 bool EnableGradForScalar(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   return (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) ||
-          common::GetCompileConfig("GRAD_FOR_SCALAR") == "1") &&
+          common::GetMsJitConf("GRAD_FOR_SCALAR") == "1") &&
          abs->BuildType() != nullptr && abs->BuildType()->isa<Number>();
 }
 
@@ -355,7 +355,7 @@ abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engi
     auto manager = engine->func_graph_manager();
     MS_EXCEPTION_IF_NULL(manager);
     engine->Clear();
-    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
     for (auto &node : manager->all_nodes()) {
       MS_EXCEPTION_IF_NULL(node);
       // Handle previous inferred value for CNode if is loaded from MindIR
@@ -1078,7 +1078,7 @@ bool UsedByVmap(const FuncGraphPtr &func_graph) {
 }
 
 bool PreCConvAction(const ResourcePtr &resource) {
-  static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
+  static const bool enable_pre_lift = (common::GetMsJitConf("PRE_LIFT") == "1");
   if (!enable_pre_lift) {
     return true;
   }
@@ -2189,7 +2189,7 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
 
       // Notice: Temporary solution, to be implemented using Python Rewriter in the future.
       // Set mixed Precision flag in subgraph.
-      static bool enable_set_mixed_precision_flag = (common::GetCompileConfig("AMP_ENABLE_ALL_FG") == "1");
+      static bool enable_set_mixed_precision_flag = (common::GetMsJitConf("AMP_ENABLE_ALL_FG") == "1");
       if (enable_set_mixed_precision_flag) {
         (void)actions.emplace_back(std::make_pair(kSetMixedPrecisionFlag, SetMixedPrecisionAction));
       }
@@ -2199,8 +2199,8 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
       auto parallel_mode = parallel_context->parallel_mode();
       const bool is_parallel_mode =
         parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
-      static const auto combine_like_graphs = (common::GetCompileConfig("COMBINE_LIKE_GRAPHS") == "1");
-      static const auto force_disable_combine = (common::GetCompileConfig("COMBINE_LIKE_GRAPHS") == "0");
+      static const auto combine_like_graphs = (common::GetMsJitConf("COMBINE_LIKE_GRAPHS") == "1");
+      static const auto force_disable_combine = (common::GetMsJitConf("COMBINE_LIKE_GRAPHS") == "0");
       if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs) && !force_disable_combine) {
         (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
       }

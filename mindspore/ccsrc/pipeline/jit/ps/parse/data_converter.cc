@@ -705,7 +705,7 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &ar
     func_graph->set_attr(kAttrRandomOpSnapShot, value);
   }
 
-  if (common::GetCompileConfig("CELL_PARAMETERS_HOOK") == "1") {
+  if (common::GetMsJitConf("CELL_PARAMETERS_HOOK") == "1") {
     ConvertForwardHookToFuncGraph(obj);
     ConvertBackwardHookToFuncGraph(obj);
   }
@@ -1116,7 +1116,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
   FuncGraphPtr func_graph = nullptr;
   ValuePtr value = nullptr;
   bool is_debug = MsContext::GetInstance()->get_param<int>(MS_CTX_DEBUG_LEVEL) == kLevelDebug ||
-                  common::GetCompileConfig("DEBUG_LEVEL") == "1";
+                  common::GetMsJitConf("DEBUG_LEVEL") == "1";
   bool is_cache = data_converter::GetObjectValue(obj_id, &value);
   if (!is_debug && is_cache && value != nullptr && value->isa<FuncGraph>()) {
     func_graph = value->cast<FuncGraphPtr>();

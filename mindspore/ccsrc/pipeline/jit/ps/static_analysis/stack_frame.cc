@@ -181,7 +181,7 @@ EvalResultPtr StackFrame::Step(const AnalysisEnginePtr &engine) {
   MS_LOG(DEBUG) << "current_node: " << current_node->DebugString()
                 << ", current_context_: " << current_context_->ToString();
   auto current_context_fg = current_context_->func_graph();
-  if (current_context_fg == nullptr && common::GetCompileConfig("STRICT_CHECK_PARENT_CONTEXT") != "1") {
+  if (current_context_fg == nullptr && common::GetMsJitConf("STRICT_CHECK_PARENT_CONTEXT") != "1") {
     current_context_fg = engine->root_func_graph_backup();
   }
   AnfNodeConfigPtr node_conf = engine->MakeConfig(current_node, current_context_, current_context_fg);

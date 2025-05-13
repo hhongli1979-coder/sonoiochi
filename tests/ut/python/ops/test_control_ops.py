@@ -15,6 +15,7 @@
 """ test control ops """
 import numpy as np
 import pytest
+import os
 
 import mindspore as ms
 from mindspore import Tensor
@@ -26,7 +27,6 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common import jit
-from mindspore._extends.parse import compile_config
 
 context.set_context(mode=context.GRAPH_MODE)
 
@@ -904,12 +904,12 @@ def test_large_for_loop():
 
     t = Tensor(np.ones([2, 3], dtype=np.float32))
     net = Net()
-    compile_config.RECURSIVE_EVAL = 1
+    os.environ['MS_JIT'] = 'RECURSIVE_EVAL:1'
     ms.set_recursion_limit(60)
     with pytest.raises(RuntimeError) as err:
         net(t)
     ms.set_recursion_limit(1000)
-    compile_config.RECURSIVE_EVAL = 0
+    del os.environ["MS_JIT"]
     assert 'Exceed function call depth limit 60' in str(err.value)
 
 
@@ -938,11 +938,11 @@ def test_large_for_loop_case2():
 
     x = Tensor(np.ones([2, 3], dtype=np.float32))
     net = Menet(axis=0, flag_boottom=True, flag_top=True)
-    compile_config.RECURSIVE_EVAL = 1
+    os.environ['MS_JIT'] = 'RECURSIVE_EVAL:1'
     ms.set_recursion_limit(80)
     with pytest.raises(RuntimeError) as err:
         net(x)
-    compile_config.RECURSIVE_EVAL = 0
+    del os.environ["MS_JIT"]
     ms.set_recursion_limit(1000)
     assert 'Exceed function call depth limit 80' in str(err.value)
 
@@ -965,12 +965,12 @@ def test_large_for_loop_with_continue_break():
                 x = self.flatten(x + elem1)
             return x
 
-    compile_config.RECURSIVE_EVAL = 1
+    os.environ['MS_JIT'] = 'RECURSIVE_EVAL:1'
     ms.set_recursion_limit(2000)
     t = Tensor(np.ones([2, 3], dtype=np.float32))
     net = Net()
     net(t)
-    compile_config.RECURSIVE_EVAL = 0
+    del os.environ["MS_JIT"]
     ms.set_recursion_limit(1000)
 
 
@@ -1000,13 +1000,13 @@ def test_recursive_call():
             return out
 
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.RECURSIVE_EVAL = 1
+    os.environ['MS_JIT'] = 'RECURSIVE_EVAL:1'
     ms.set_recursion_limit(80)
     input_data = Tensor(np.identity(10).astype(np.float32))
     net = Net2()
     with pytest.raises(RuntimeError):
         net(input_data)
-    compile_config.RECURSIVE_EVAL = 0
+    del os.environ["MS_JIT"]
     ms.set_recursion_limit(1000)
 
 
@@ -1051,13 +1051,13 @@ def test_large_for_loop_with_continue_break_wih_set_context():
                 x = self.flatten(x + elem1)
             return x
 
-    compile_config.RECURSIVE_EVAL = 1
+    os.environ['MS_JIT'] = 'RECURSIVE_EVAL:1'
     old_max_call_depth = context.get_context('max_call_depth')
     context.set_context(max_call_depth=2000)
     t = Tensor(np.ones([2, 3], dtype=np.float32))
     net = Net()
     net(t)
-    compile_config.RECURSIVE_EVAL = 0
+    del os.environ["MS_JIT"]
     context.set_context(max_call_depth=old_max_call_depth)
 
 
@@ -1092,12 +1092,12 @@ def test_recursive_call_with_set_context():
             return out
 
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.RECURSIVE_EVAL = 1
+    os.environ['MS_JIT'] = 'RECURSIVE_EVAL:1'
     old_max_call_depth = context.get_context('max_call_depth')
     context.set_context(max_call_depth=80)
     input_data = Tensor(np.identity(10).astype(np.float32))
     net = Net2()
     with pytest.raises(RuntimeError):
         net(input_data)
-    compile_config.RECURSIVE_EVAL = 0
+    del os.environ["MS_JIT"]
     context.set_context(max_call_depth=old_max_call_depth)

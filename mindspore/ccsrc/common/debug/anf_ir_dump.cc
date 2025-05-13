@@ -266,7 +266,7 @@ void PrintTupleNodeUsedFlags(std::ostringstream &buffer, const abstract::Abstrac
   if (sequence_abs == nullptr || sequence_abs->sequence_nodes() == nullptr || sequence_abs->sequence_nodes()->empty()) {
     return;
   }
-  static const bool dump_dde_detail = (common::GetCompileConfig("DUMP_IR_DDE_DETAIL") == "1");
+  static const bool dump_dde_detail = (common::GetMsJitConf("DUMP_IR_DDE_DETAIL") == "1");
   if (dump_dde_detail) {
     buffer << ", sequence_nodes={";
     for (size_t i = 0; i < sequence_abs->sequence_nodes()->size(); ++i) {
@@ -1321,7 +1321,7 @@ DumpConfig GetDumpConfig() {
   }
   parsed = true;
   // Start parse config.
-  std::string str(common::GetCompileConfig("DUMP_IR_CONFIG"));
+  std::string str(common::GetMsJitConf("DUMP_IR_CONFIG"));
   auto constexpr max_string_len = 100;
   if (str.size() > max_string_len) {
     MS_LOG(WARNING) << "Dump ir config length exceed max length: " << max_string_len;

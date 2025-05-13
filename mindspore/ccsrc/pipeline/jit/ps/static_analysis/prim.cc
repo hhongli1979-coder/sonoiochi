@@ -2605,7 +2605,7 @@ TypePtr GetAnnotationType(const AnfNodePtr &node, const AbstractBasePtrList &arg
 
 TypePtr GetLocalArgsUniqueDtype(const AnfNodePtr &node, const AbstractBasePtrList &args_abs_list) {
   // If force to use ANY.
-  static const auto force_any = (common::GetCompileConfig("FALLBACK_FORCE_ANY") == "1");
+  static const auto force_any = (common::GetMsJitConf("FALLBACK_FORCE_ANY") == "1");
   if (force_any) {
     return nullptr;
   }
@@ -3328,7 +3328,7 @@ EvalResultPtr MakeTupleEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
       MS_EXCEPTION_IF_NULL(out_conf->node());
       MS_LOG(INFO) << "For MakeTuple, the inputs should not be empty. node: " << out_conf->node()->DebugString();
     }
-    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
     if (enable_eliminate_unused_element) {
       auto flags = GetSequenceNodeElementsUseFlags(out_conf->node());
       if (flags == nullptr) {
@@ -3363,7 +3363,7 @@ EvalResultPtr MakeListEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abstr
     if (args_abs_list.empty()) {
       MS_LOG(INFO) << "For MakeList, the inputs should not be empty. node: " << out_conf->node()->DebugString();
     }
-    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
     if (enable_eliminate_unused_element) {
       auto flags = GetSequenceNodeElementsUseFlags(out_conf->node());
       if (flags == nullptr) {

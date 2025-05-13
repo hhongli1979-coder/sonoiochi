@@ -15,9 +15,9 @@
 """Store the deprecated api temporarily."""
 from __future__ import absolute_import
 
-import os
 import types
 import time
+import os
 from functools import wraps
 from mindspore import log as logger
 from mindspore.common.tensor import Tensor as PythonTensor

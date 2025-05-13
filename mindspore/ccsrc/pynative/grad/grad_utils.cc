@@ -801,7 +801,7 @@ void AutoGradUtil::CreateHighOrderGraph(const FuncGraphPtr &func_graph, const Ve
   py::gil_scoped_acquire gil;
   first_grad_fg = pipeline::HighGradBpropGraphPass(resource);
   auto grad_graph = ad::Grad(first_grad_fg, opt);
-  grad_executor->jit()->set_eliminate_forward(true && common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1");
+  grad_executor->jit()->set_eliminate_forward(true && common::GetMsJitConf("PYNATIVE_JIT_GRAD_MODE") == "1");
   MS_EXCEPTION_IF_NULL(grad_graph);
   MS_LOG(INFO) << "Finish using adgrad generate second order graph of graph: " << first_grad_fg->ToString();
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info);

@@ -18,52 +18,56 @@
 #include <string>
 #include <utility>
 #include "utils/log_adapter.h"
+#include "include/utils/ms_utils.h"
 
 namespace mindspore {
-CompileConfigManager &CompileConfigManager::GetInstance() noexcept {
-  static CompileConfigManager instance;
+MsJitConfManager &MsJitConfManager::GetInstance() noexcept {
+  static MsJitConfManager instance;
   return instance;
 }
 
-void CompileConfigManager::CollectCompileConfig() {
+void MsJitConfManager::CollectCompileConfig() {
   if (collect_finished_) {
     return;
   }
-  if (collect_func_ == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Compile config not registered.";
+
+  MS_LOG(DEBUG) << "To collect MS_JIT configs.";
+  ms_jit_cfg_ = common::GetEnv("MS_JIT");
+  std::istringstream iss(ms_jit_cfg_);
+  std::string item;
+
+  while (std::getline(iss, item, ',')) {
+    size_t pos = item.find(':');
+    if (pos != std::string::npos) {
+      std::string key = item.substr(0, pos);
+      std::string value = item.substr(pos + 1);
+      compile_config_[key] = value;
+      MS_LOG(DEBUG) << "Key: " << key << ", Value: " << value;
+    }
   }
-  MS_LOG(DEBUG) << "To collect all compile configs.";
-  compile_config_ = collect_func_();
+
   collect_finished_ = true;
 }
 
-void CompileConfigManager::SetConfig(const std::string &config_name, const std::string &value, bool overwrite) {
+void MsJitConfManager::SetConfig(const std::string &config_name, const std::string &value, bool overwrite) {
   if (!overwrite && compile_config_.find(config_name) != compile_config_.end()) {
     return;
   }
   compile_config_.insert_or_assign(config_name, value);
 }
 
-std::string CompileConfigManager::GetConfig(const std::string &config_name) {
-  if (compile_config_.empty()) {
-    MS_LOG(INFO) << "The compile config is empty when getting config '" << config_name << "'.";
-    return "";
-  }
-  auto iter = compile_config_.find(config_name);
-  if (iter == compile_config_.end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "'" << config_name << "' is not a compile config.";
-  }
-  MS_LOG(DEBUG) << "Get Compile Config. " << config_name << ": " << iter->second;
-  return iter->second;
+std::string MsJitConfManager::GetConfig(const std::string &config_name) {
+  auto it = compile_config_.find(config_name);
+  return it != compile_config_.end() ? it->second : "";
 }
 
 namespace common {
-std::string GetCompileConfig(const std::string &config_name) {
-  return CompileConfigManager::GetInstance().GetConfig(config_name);
+std::string GetMsJitConf(const std::string &config_name) {
+  return MsJitConfManager::GetInstance().GetConfig(config_name);
 }
 
-void SetCompileConfig(const std::string &config_name, const std::string &value, bool overwrite) {
-  CompileConfigManager::GetInstance().SetConfig(config_name, value, overwrite);
+void SetMsJitConf(const std::string &config_name, const std::string &value, bool overwrite) {
+  MsJitConfManager::GetInstance().SetConfig(config_name, value, overwrite);
 }
 }  // namespace common
 }  // namespace mindspore

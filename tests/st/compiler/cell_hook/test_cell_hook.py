@@ -14,10 +14,10 @@
 # ============================================================================
 
 import pytest
+import os
 import numpy as np
 from mindspore import Tensor, ops, nn, Parameter, ParameterTuple
 from mindspore import dtype as mstype
-from mindspore._extends.parse import compile_config
 import mindspore.context as context
 from tests.mark_utils import arg_mark
 
@@ -171,7 +171,7 @@ def test_register_single_layer_hook(get_all, get_by_list, x, y, forward_hook, ba
     Note: WE DID NOT ASSERT WHETHER THE FORWARD hook HAS BEEN RUN HERE.
     """
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.CELL_PARAMETERS_HOOK = '1'
+    os.environ['MS_JIT'] = 'CELL_PARAMETERS_HOOK:1'
 
     # get original output
     net1 = Net1()
@@ -188,7 +188,7 @@ def test_register_single_layer_hook(get_all, get_by_list, x, y, forward_hook, ba
 
     weight_with_cb_idx = [] if backward_hook is None else [2, 3]
     check_outputs(get_all, get_by_list, original_output, after_hook_output, weight_with_cb_idx)
-    compile_config.CELL_PARAMETERS_HOOK = ''
+    del os.environ["MS_JIT"]
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_register_multi_hooks():
@@ -199,7 +199,7 @@ def test_register_multi_hooks():
     Note: WE DID NOT ASSERT WHETHER THE FORWARD hook HAS BEEN RUN HERE.
     """
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.CELL_PARAMETERS_HOOK = '1'
+    os.environ['MS_JIT'] = 'CELL_PARAMETERS_HOOK:1'
 
     net1 = Net1()
     net2 = Net2(net1)
@@ -214,7 +214,7 @@ def test_register_multi_hooks():
     after_hook_output = cb_grad_net(input_x, input_y)
 
     check_outputs(True, True, original_output, after_hook_output, [2, 3], quard_gradient)
-    compile_config.CELL_PARAMETERS_HOOK = ''
+    del os.environ["MS_JIT"]
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 def test_register_hook_for_all_cells():
@@ -225,7 +225,7 @@ def test_register_hook_for_all_cells():
     Note: WE DID NOT ASSERT WHETHER THE FORWARD hook HAS BEEN RUN HERE.
     """
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.CELL_PARAMETERS_HOOK = '1'
+    os.environ['MS_JIT'] = 'CELL_PARAMETERS_HOOK:1'
 
     net1 = Net1()
     net2 = Net2(net1)
@@ -239,7 +239,7 @@ def test_register_hook_for_all_cells():
     after_hook_output = cb_grad_net(input_x, input_y)
 
     check_outputs(True, True, original_output, after_hook_output, [0, 1, 2, 3], double_gradient)
-    compile_config.CELL_PARAMETERS_HOOK = ''
+    del os.environ["MS_JIT"]
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('net1_forward, net1_backward, net2_forward, net2_backward',
@@ -253,7 +253,7 @@ def test_register_multi_layer_hook(net1_forward, net1_backward, net2_forward, ne
     Note: WE DID NOT ASSERT WHETHER THE FORWARD hook HAS BEEN RUN HERE.
     """
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.CELL_PARAMETERS_HOOK = '1'
+    os.environ['MS_JIT'] = 'CELL_PARAMETERS_HOOK:1'
 
     net1 = Net1()
     net2 = Net2(net1)
@@ -268,7 +268,7 @@ def test_register_multi_layer_hook(net1_forward, net1_backward, net2_forward, ne
     after_hook_output = cb_grad_net(input_x, input_y)
 
     check_outputs(True, True, original_output, after_hook_output, [0, 1, 2, 3])
-    compile_config.CELL_PARAMETERS_HOOK = ''
+    del os.environ["MS_JIT"]
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
@@ -280,7 +280,7 @@ def test_grad_net_hook():
     Note: Generally, it is not common to register hook on grad net.
     """
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.CELL_PARAMETERS_HOOK = '1'
+    os.environ['MS_JIT'] = 'CELL_PARAMETERS_HOOK:1'
 
     net1 = Net1()
     net2 = Net2(net1)
@@ -294,7 +294,7 @@ def test_grad_net_hook():
     after_hook_output = cb_grad_net(input_x, input_y)
 
     check_outputs(True, True, original_output, after_hook_output, [0, 1, 2, 3])
-    compile_config.CELL_PARAMETERS_HOOK = ''
+    del os.environ["MS_JIT"]
 
 class NetNoParameter(nn.Cell):
     def __init__(self):
@@ -328,7 +328,7 @@ def test_no_parameter_net_hook():
     Note: WE DID NOT ASSERT WHETHER THE FORWARD hook HAS BEEN RUN HERE.
     """
     context.set_context(mode=context.GRAPH_MODE)
-    compile_config.CELL_PARAMETERS_HOOK = '1'
+    os.environ['MS_JIT'] = 'CELL_PARAMETERS_HOOK:1'
 
     net_no_param = NetNoParameter()
     grad_net_no_param = GradNetNoParameter(net_no_param)
@@ -344,4 +344,4 @@ def test_no_parameter_net_hook():
     assert np.allclose(original_output[0][0].asnumpy(), after_hook_output[0][0].asnumpy())
     assert np.allclose(original_output[0][1].asnumpy(), after_hook_output[0][1].asnumpy())
     assert not original_output[1] and not after_hook_output[1]
-    compile_config.CELL_PARAMETERS_HOOK = ''
+    del os.environ["MS_JIT"]

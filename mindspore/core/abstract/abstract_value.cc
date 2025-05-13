@@ -284,7 +284,7 @@ AbstractBasePtr AbstractScalar::Broaden() const {
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || common::GetCompileConfig("GRAD_FOR_SCALAR") == "1") {
+  if (context->get_param<bool>(MS_CTX_GRAD_FOR_SCALAR) || common::GetMsJitConf("GRAD_FOR_SCALAR") == "1") {
     return AbstractBase::Broaden();
   }
   auto type_id = GetTypeTrack()->type_id();
@@ -908,7 +908,7 @@ std::string AbstractSequence::ToString(bool verbose) const {
 
 AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &other) {
   AnfNodeWeakPtrList sequence_nodes;
-  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
   if (!enable_eliminate_unused_element || this->sequence_nodes() == nullptr) {
     return sequence_nodes;
   }
@@ -2897,7 +2897,7 @@ void SynchronizeSuccessiveInputs(const AbstractBasePtr &old_arg, const AbstractB
     new_arg->set_inplace_abstract(old_arg->inplace_abstract());
   }
   // Update sequence nodes info, if matched.
-  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
   if (enable_eliminate_unused_element) {
     auto new_sequence = dyn_cast<AbstractSequence>(new_arg);
     auto old_sequence = dyn_cast<AbstractSequence>(old_arg);

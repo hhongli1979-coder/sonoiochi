@@ -34,7 +34,7 @@ namespace irpass {
 class PartialDeferInline : public AnfVisitor {
  public:
   AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
+    static const bool enable_pre_lift = (common::GetMsJitConf("PRE_LIFT") == "1");
     if (!enable_pre_lift) {
       return nullptr;
     }

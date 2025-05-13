@@ -17,13 +17,14 @@
 
 import pytest
 import numpy as np
+import os
 import mindspore.context as context
 from mindspore import Tensor
 from mindspore.common.api import _cell_graph_executor
 from .resnet_example import resnet50
 from ..train_step_wrap import train_step_with_loss_warp
 from .ms_opt import set_optimize_config, clear_optimize_config
-from mindspore._extends.parse import compile_config
+
 from mindspore._c_expression import GraphExecutor_ as graph_exec
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -95,10 +96,10 @@ def test_auto_pass_optimize():
     Description: only apply the config passes to optimize the graph.
     Expectation: Null.
     """
-    compile_config.AUTO_PASSES_OPTIMIZE_PATH = "."
+    os.environ['MS_JIT'] = 'AUTO_PASSES_OPTIMIZE_PATH:.'
     net = train_step_with_loss_warp(resnet50())
     net.set_train()
     inp = Tensor(np.ones([1, 3, 224, 224], np.float32))
     label = Tensor(np.zeros([1, 10], np.float32))
     _cell_graph_executor.compile(net, inp, label)
-    compile_config.AUTO_PASSES_OPTIMIZE_PATH = ""
+    del os.environ["MS_JIT"]

@@ -769,7 +769,7 @@ static void InitCompileConfig() {
   static bool initialized = false;
   if (!initialized) {
     MS_LOG(INFO) << "Init compile config";
-    CompileConfigManager::GetInstance().CollectCompileConfig();
+    MsJitConfManager::GetInstance().CollectCompileConfig();
     initialized = true;
   }
 }

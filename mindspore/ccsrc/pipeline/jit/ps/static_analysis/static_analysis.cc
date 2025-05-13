@@ -177,7 +177,7 @@ AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
         new_elements.push_back(orig_elements[i]);
       }
     }
-    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
     AbstractBasePtr new_abs;
     if (orig_abs->isa<AbstractTuple>()) {
       new_abs = std::make_shared<AbstractTuple>(
@@ -623,7 +623,7 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
     AnalysisSchedule::GetInstance().Wait();
     MS_EXCEPTION_IF_NULL(root_context);
     auto root_context_fg = root_context->func_graph();
-    if (root_context_fg == nullptr && common::GetCompileConfig("STRICT_CHECK_PARENT_CONTEXT") != "1") {
+    if (root_context_fg == nullptr && common::GetMsJitConf("STRICT_CHECK_PARENT_CONTEXT") != "1") {
       MS_LOG(INFO) << "root_context_fg is NULL, use function graph for dummy context.";
       root_context_fg = root_func_graph_backup();
     }
@@ -1204,7 +1204,7 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
   if (IsPrimitiveEquals(prim, prim::kPrimPyExecute)) {
     return std::make_shared<PyExecuteEvaluator>();
   }
-  static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
+  static const bool enable_pre_lift = (common::GetMsJitConf("PRE_LIFT") == "1");
   if (enable_pre_lift && IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
     return std::make_shared<SwitchEvaluator>();
   }
@@ -1285,7 +1285,7 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbs
   }
   auto prim_without_tracking_id = std::make_shared<PrimitiveAbstractClosure>(primitive, 0);
   EvaluatorPtr prim_evaluator = _GetEvaluatorFor(prim_without_tracking_id);
-  static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
+  static const bool enable_pre_lift = (common::GetMsJitConf("PRE_LIFT") == "1");
   if (enable_pre_lift && IsPrimitiveEquals(primitive, prim::kPrimSwitch)) {
     auto result = evaluators_.emplace(func, prim_evaluator);
     return result.first->second;
@@ -1459,7 +1459,7 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
     MS_EXCEPTION_IF_NULL(eval);
     return eval->Run(shared_from_this(), args_conf_list, out_conf);
   }
-  static const bool enable_single_thread = (common::GetCompileConfig("SINGLE_EVAL") == "1");
+  static const bool enable_single_thread = (common::GetMsJitConf("SINGLE_EVAL") == "1");
   if (enable_single_thread) {
     return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
   }
@@ -1930,7 +1930,7 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
     MS_LOG(DEBUG) << "Attach python list object " << fallback::GetPyObjectPtrStr(py_list_obj)
                   << " to new abstract: " << abs->ToString();
     // Set sequence node for new AbstractSequence.
-    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetMsJitConf("ENABLE_DDE") != "0");
     if (enable_eliminate_unused_element) {
       auto sequence_abs = abs->cast<AbstractSequencePtr>();
       MS_EXCEPTION_IF_NULL(sequence_abs);
@@ -1992,7 +1992,7 @@ AnalysisContextPtr NewContext(const AnalysisContextPtr &current_context, const F
   MS_EXCEPTION_IF_NULL(fg);
   auto new_context = current_context->NewContext(fg, args_abs_list);
   if (new_context == nullptr) {  // Not obtain context for fg->parent() during create context.
-    if (common::GetCompileConfig("STRICT_CHECK_PARENT_CONTEXT") != "1") {
+    if (common::GetMsJitConf("STRICT_CHECK_PARENT_CONTEXT") != "1") {
       MS_LOG(INFO) << "Failed to find parent context in current context, use dummy context instead.";
       return AnalysisContext::DummyContext();
     }
