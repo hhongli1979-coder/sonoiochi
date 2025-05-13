@@ -181,6 +181,7 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
       continue;
     }
     auto next_comm_node_a_input_node = next_comm_node_a->input(kIndex1)->cast<CNodePtr>();
+    auto comm_node_a_input_node = comm_node_a->input(kIndex1)->cast<CNodePtr>();
     auto comm_node_b_input_node = comm_node_b->input(kIndex1)->cast<CNodePtr>();
     auto comm_node_a_node_users = manager->node_users()[comm_node_a];
     auto comm_node_b_node_users = manager->node_users()[comm_node_b];
@@ -190,6 +191,16 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     }
     auto comm_node_a_output_node = comm_node_a_node_users.front().first;
     auto comm_node_b_output_node = comm_node_b_node_users.front().first;
+    
+
+    if(common::GetEnv("ENABLE_insert_diy") == "1"){
+       std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a_input_node, comm_node_b};
+       auto depend_node1 = comm_node_a_input_node->func_graph()->NewCNode(depend1_inputs);
+       MS_EXCEPTION_IF_NULL(depend_node1);
+       depend_node1->set_abstract(comm_node_a_input_node->abstract()->Clone());
+       depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
+       manager->SetEdge(comm_node_b_node_users.front().first, comm_node_b_node_users.front().second, depend_node1);
+    } else {
     // comm_node_b_input -> depend -> comm_node_a_output
     std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a, comm_node_b_input_node};
     auto depend_node1 = comm_node_a_output_node->func_graph()->NewCNode(depend1_inputs);
@@ -220,6 +231,7 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
        i++;
        i++;
        i++;
+    }
     }
   }
 }
@@ -352,9 +364,7 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
     std::list<CNodePtr> new_orders = graph->GetOrderedCnodes();
     std::vector<CNodePtr> new_nodes_topological(new_orders.cbegin(), new_orders.cend());
     for (auto &cnode : new_nodes_topological) {
-      MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope();
-      MS_LOG(WARNING) << "cnode debug: " << cnode->DebugString();
-      MS_LOG(WARNING) << "cnode input size: " << cnode->size();
+      MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope() << "; cnode debug: " << cnode->DebugString() << "; tagged index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
     }
     return;
   }
