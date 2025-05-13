@@ -1,0 +1,15 @@
+#operator adaptive_max_pool3d_grad_ext
+adaptive_max_pool3d_grad_ext:
+  args:
+    grad_output:
+      dtype: tensor
+    input:
+      dtype: tensor
+    indices:
+      dtype: tensor
+  returns:
+    grad_input:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: AdaptiveMaxPool3DGradExtAscend

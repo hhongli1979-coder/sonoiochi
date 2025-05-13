@@ -1,0 +1,16 @@
+#operator adaptive_max_pool3d_ext
+adaptive_max_pool3d_ext:
+  args:
+    input:
+      dtype: tensor
+    output_size:
+      dtype: tuple[int]
+      type_cast: int, list[int]
+  returns:
+    output:
+      dtype: tensor
+    argmax:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: AdaptiveMaxPool3DExtAscend
