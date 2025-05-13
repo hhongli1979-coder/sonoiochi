@@ -19,7 +19,7 @@
 #include <set>
 #include <string>
 #include "pybind11/pybind11.h"
-#include "pipeline/jit/pi/python_adapter/pydef.h"
+#include "pipeline/jit/pi/python_adapter/py_frame.h"
 
 namespace mindspore {
 namespace pijit {
@@ -32,49 +32,35 @@ class GraphJitConfig {
     kAutoJitCell,
     kAutoJit,
     kPrintAfterAll,
-    kPrintTraceback,
     kPrintBB,
     kPrintBytecode,
     kInterpretCapturedCode,
-    kCompileWithoutCapture,
     kCompileWithTry,
     kGuardSpecializeScalar,
     kGuardSpecializeContainer,
     kGuardSpecializeTensor,
-    kGuardDetachObject,
     kPrintGuard,
-    kPruneCase,
     kLoopUnrolling,
-    kInferPrimitive,
+    kInferOnly,
     kStrictTrace,
     kPerfStatistics,
     kLogGraphBreak,
     kLogPerf,
     kLogGuardPerf,
-    kTestGraphIR,
-    kEnableEliminateUnusedOperation,
-    kEnableGeneratorExpressionToTuple,
-    kFeatureBreakAtInlinedFunction,
     kEnableDynamicShape,
-    kEnableMsApiInfer,
     kSkipException,
-    kPIJitContextMode,
     kExpandGraphInput,
     kExpandGraphOutput,
     kReCaptureLoopBody,
     kSubgraphBreakOpt,
+    kFullGraph,
     /* ------------------------------ */
     kIntConf,
     kSymbolic,
-    kMaxInlineDepth,
     kMaxTraceDepth,
-    kMaxPruneCase,
-    kMaxLoopUnrolling,
     kStaticGraphBytecodeMin,
     kPerfStatisticsCount,
     kPerfStatisticsScale10000x,
-    kInferPrimitiveMask,
-    kInferPrimitiveMax,
     kLimitGraphSize,
     kLimitGraphCount,
     kGuardRelaxCount,
@@ -87,7 +73,7 @@ class GraphJitConfig {
   int getIntConfig(Options o) const { return o > kIntConf && o < kOptionsCount ? int_conf[o - kIntConf] : 0; }
   const std::set<std::string> &allowed_inline_modules() const;
 
-  bool ShouldAutoJit(EvalFrameObject *f);
+  bool ShouldAutoJit(PyFrameWrapper f);
 
   void AddAllowedInlineModules(const std::string &module_name);
 

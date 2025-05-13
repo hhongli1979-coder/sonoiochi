@@ -61,7 +61,7 @@ bool JustCallAndSetRes(CallNode *call_node, GraphBuilder *unused) {
   std::vector<py::object> args;
   std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
                  [](ValueNode *n) { return n->GetVobj() ? n->GetVobj()->GetPyObject() : py::object(); });
-  auto pair = Utils::PackCallStackArgs(args, call_node->GetOpcode());
+  auto pair = Utils::PackCallStackArgs(args, call_node->GetOpcode(), call_node->kw_names());
   if (pair.first.ptr() == nullptr) {
     return SetCallResType<AObject::kTypeAnyValue>(call_node);
   }
@@ -87,7 +87,7 @@ bool JustCallAndSetResWithArgs(CallNode *call_node, const std::vector<py::object
     return SetCallResType<AObject::kTypeAnyValue>(call_node);
   }
 
-  auto pair = Utils::PackCallStackArgs(args, call_node->GetOpcode());
+  auto pair = Utils::PackCallStackArgs(args, call_node->GetOpcode(), call_node->kw_names());
   if (pair.first.ptr() == nullptr) {
     return SetCallResType<AObject::kTypeAnyValue>(call_node);
   }
@@ -223,7 +223,7 @@ void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param
     param_ready = stack_args.back().ptr() != nullptr;
   }
   if (param_ready) {
-    auto pair = Utils::PackCallStackArgs(stack_args, call_node->GetOpcode());
+    auto pair = Utils::PackCallStackArgs(stack_args, call_node->GetOpcode(), call_node->kw_names());
     args = pair.first;
     kwargs = pair.second;
     param_ready = pair.first.ptr() != nullptr;
@@ -672,6 +672,7 @@ static void TensorAssignValue(CallNode *call_node, GraphBuilder *parent, ValueNo
   auto new_node = parent->MakeTensorCopy(new_value);
 
   call_node->SetSubGraph(nullptr);
+  old_value->GetVobj()->SetNextVersion(new_node->GetVobj());
   call_node->SetVobj(new_node->GetVobj());
 
   // update frame status and record side-effect
@@ -692,7 +693,7 @@ static void TensorAssignValue(CallNode *call_node, GraphBuilder *parent, ValueNo
 bool InferTensorAssignValue(CallNode *call_node, GraphBuilder *parent) {
   bool is_not_method = false;
   ValueNode *self = GetSelfFromKnownMethod(call_node, &is_not_method);
-  if (self == nullptr || call_node->GetOpcode() != CALL_FUNCTION) {
+  if (self == nullptr || !Opcode(call_node->GetOpcode()).IsCallFunc()) {
     call_node->SetSubGraph(nullptr);
     return false;
   }
