@@ -168,19 +168,19 @@ void CreateGroupForMicroInterleaved(const CNodePtr &comm_cnode, size_t micro_int
 
 void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
                                   const interleaved_node_pair_vector &micro_interleaved_node_list) {
-  for (size_t i = 0; i < micro_interleaved_node_list.size() - 1; ++i) {
+  for (size_t i = 0; i < micro_interleaved_node_list.size(); ++i) {
     auto comm_node_list = micro_interleaved_node_list[i].second;
-    auto next_comm_node_list = micro_interleaved_node_list[i + 1].second;
+    //auto next_comm_node_list = micro_interleaved_node_list[i + 1].second;
     auto comm_node_a = comm_node_list[0];
     auto comm_node_b = comm_node_list[1];
-    auto next_comm_node_a = next_comm_node_list[0];
-    auto next_comm_node_b = next_comm_node_list[1];
-    if (next_comm_node_a->size() < node_size_two || !IsPrimitiveCNode(next_comm_node_a->input(kIndex1)) ||
-        comm_node_b->size() < node_size_two || !IsPrimitiveCNode(comm_node_b->input(kIndex1))) {
-      MS_LOG(WARNING) << "m7";
-      continue;
-    }
-    auto next_comm_node_a_input_node = next_comm_node_a->input(kIndex1)->cast<CNodePtr>();
+    //auto next_comm_node_a = next_comm_node_list[0];
+    //auto next_comm_node_b = next_comm_node_list[1];
+    //if (next_comm_node_a->size() < node_size_two || !IsPrimitiveCNode(next_comm_node_a->input(kIndex1)) ||
+    //  comm_node_b->size() < node_size_two || !IsPrimitiveCNode(comm_node_b->input(kIndex1))) {
+    //  MS_LOG(WARNING) << "m7";
+    //  continue;
+    //}
+    //auto next_comm_node_a_input_node = next_comm_node_a->input(kIndex1)->cast<CNodePtr>();
     auto comm_node_a_input_node = comm_node_a->input(kIndex1)->cast<CNodePtr>();
     auto comm_node_b_input_node = comm_node_b->input(kIndex1)->cast<CNodePtr>();
     auto comm_node_a_node_users = manager->node_users()[comm_node_a];
@@ -191,9 +191,9 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     }
     auto comm_node_a_output_node = comm_node_a_node_users.front().first;
     auto comm_node_b_output_node = comm_node_b_node_users.front().first;
-    MS_LOG(WARNING) << "order: " << comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER);
+    MS_LOG(WARNING) << "order: " << GetValue<size_t>(comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER));
 
-    if(common::GetEnv("ENABLE_insert_diy") == "1"){
+    //if(common::GetEnv("ENABLE_insert_diy") == "1"){
        std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a_input_node, comm_node_b};
        auto depend_node1 = comm_node_a_input_node->func_graph()->NewCNode(depend1_inputs);
        MS_LOG(WARNING) << "depend_node1: " << depend_node1->DebugString();
@@ -202,28 +202,28 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
        depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
        manager->SetEdge(comm_node_b_node_users.front().first, comm_node_b_node_users.front().second, depend_node1);
        
-    } else {
+    //} else {
     // comm_node_b_input -> depend -> comm_node_a_output
-    std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a, comm_node_b_input_node};
-    auto depend_node1 = comm_node_a_output_node->func_graph()->NewCNode(depend1_inputs);
-    MS_EXCEPTION_IF_NULL(depend_node1);
-    depend_node1->set_abstract(comm_node_a->abstract()->Clone());
-    depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
-    MS_LOG(WARNING) << "depend_node1: " << depend_node1->DebugString();
-    MS_LOG(WARNING) << "insert 1 before; comm_node_a: " << comm_node_a->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_input_node: " << comm_node_b_input_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b_input_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_a_output_node: " << comm_node_a_output_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_a_output_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_a_node_users.front().second: " << comm_node_a_node_users.front().second;
-    manager->SetEdge(comm_node_a_output_node, comm_node_a_node_users.front().second, depend_node1);
-    MS_LOG(WARNING) << "insert 1 before; comm_node_a: " << comm_node_a->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_input_node: " << comm_node_b_input_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b_input_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_a_output_node: " << comm_node_a_output_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_a_output_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_a_node_users.front().second: " << comm_node_a_node_users.front().second;
-    manager->SetEdge(comm_node_a_output_node, comm_node_a_node_users.front().second, depend_node1);
+    //std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a, comm_node_b_input_node};
+    //auto depend_node1 = comm_node_a_output_node->func_graph()->NewCNode(depend1_inputs);
+    //MS_EXCEPTION_IF_NULL(depend_node1);
+    //depend_node1->set_abstract(comm_node_a->abstract()->Clone());
+    //depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
+    //MS_LOG(WARNING) << "depend_node1: " << depend_node1->DebugString();
+    //MS_LOG(WARNING) << "insert 1 before; comm_node_a: " << comm_node_a->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_input_node: " << comm_node_b_input_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b_input_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_a_output_node: " << comm_node_a_output_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_a_output_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_a_node_users.front().second: " << comm_node_a_node_users.front().second;
+    //manager->SetEdge(comm_node_a_output_node, comm_node_a_node_users.front().second, depend_node1);
+    //MS_LOG(WARNING) << "insert 1 before; comm_node_a: " << comm_node_a->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_input_node: " << comm_node_b_input_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b_input_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_a_output_node: " << comm_node_a_output_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_a_output_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_a_node_users.front().second: " << comm_node_a_node_users.front().second;
+    //manager->SetEdge(comm_node_a_output_node, comm_node_a_node_users.front().second, depend_node1);
     // next_comm_node_a_input -> depend -> comm_node_b_output
-    std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, next_comm_node_a_input_node};
-    auto depend_node2 = next_comm_node_a_input_node->func_graph()->NewCNode(depend2_inputs);
-    MS_EXCEPTION_IF_NULL(depend_node2);
-    depend_node2->AddAttr("micro_interleaved_depend2", MakeValue(true));
-    depend_node2->set_abstract(comm_node_b->abstract()->Clone());
-    MS_LOG(WARNING) << "depend_node2: " << depend_node2->DebugString();
-    MS_LOG(WARNING) << "insert 2 before; comm_node_b: " << comm_node_b->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; next_comm_node_a_input_node: " << next_comm_node_a_input_node->DebugString() << "tagged index: " << GetValue<size_t>(next_comm_node_a_input_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_output_node: " << comm_node_b_output_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b_output_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_node_users.front().second: " << comm_node_b_node_users.front().second;
-    manager->SetEdge(comm_node_b_output_node, comm_node_b_node_users.front().second, depend_node2);
-    MS_LOG(WARNING) << "insert 2 before; comm_node_b: " << comm_node_b->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; next_comm_node_a_input_node: " << next_comm_node_a_input_node->DebugString() << "tagged index: " << GetValue<size_t>(next_comm_node_a_input_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_output_node: " << comm_node_b_output_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b_output_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_node_users.front().second: " << comm_node_b_node_users.front().second;
+    //std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, next_comm_node_a_input_node};
+    //auto depend_node2 = next_comm_node_a_input_node->func_graph()->NewCNode(depend2_inputs);
+    //MS_EXCEPTION_IF_NULL(depend_node2);
+    //depend_node2->AddAttr("micro_interleaved_depend2", MakeValue(true));
+    //depend_node2->set_abstract(comm_node_b->abstract()->Clone());
+    //MS_LOG(WARNING) << "depend_node2: " << depend_node2->DebugString();
+    //MS_LOG(WARNING) << "insert 2 before; comm_node_b: " << comm_node_b->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; next_comm_node_a_input_node: " << next_comm_node_a_input_node->DebugString() << "tagged index: " << GetValue<size_t>(next_comm_node_a_input_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_output_node: " << comm_node_b_output_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b_output_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_node_users.front().second: " << comm_node_b_node_users.front().second;
+    //manager->SetEdge(comm_node_b_output_node, comm_node_b_node_users.front().second, depend_node2);
+    //MS_LOG(WARNING) << "insert 2 before; comm_node_b: " << comm_node_b->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; next_comm_node_a_input_node: " << next_comm_node_a_input_node->DebugString() << "tagged index: " << GetValue<size_t>(next_comm_node_a_input_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_output_node: " << comm_node_b_output_node->DebugString() << "tagged index: " << GetValue<size_t>(comm_node_b_output_node->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) << "; comm_node_b_node_users.front().second: " << comm_node_b_node_users.front().second;
     if(common::GetEnv("ENABLE_break") == "1"){
        break;
     }
