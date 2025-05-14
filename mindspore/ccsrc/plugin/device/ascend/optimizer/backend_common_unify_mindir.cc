@@ -56,8 +56,9 @@
 #include "backend/common/pass/other/add_attr_to_dump.h"
 #include "backend/common/pass/other/getnext_for_ge.h"
 #include "backend/common/pass/ir_fusion/adaptive_max_pool2d_fusion.h"
-#include "plugin/device/ascend/optimizer/ir_fusion/flash_attention_fusion.h"
+#include "backend/common/pass/ir_fusion/flash_attention_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/grouped_matmul_assignadd_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion/matmul_assignadd_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/add_layer_norm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion/add_rms_norm_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/rms_norm_quant_fusion.h"
@@ -73,6 +74,9 @@
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_allreduce_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_matmul_split_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_swiglu_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_swiglu_fusion_v2.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/swiglu_dynamic_quant_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/swiglu_reshape_dynamic_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_add_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_allreduce_add_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/matmul_allreduce_add_rmsnorm_fusion.h"
@@ -164,6 +168,7 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<opt::MatMulAllReduceFusion>());
 #ifdef ENABLE_ATB
   pm->AddFusionPass(std::make_shared<opt::GroupedMatmulAssignaddFusion>(), false);
+  pm->AddFusionPass(std::make_shared<opt::MatmulAssignaddFusion>(), false);
 #endif
 
   auto ms_context = MsContext::GetInstance();
@@ -177,10 +182,14 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<opt::AddLayernormExtFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::QbmmAddFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::InferenceSwiGLUFusion>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::InferenceSwiGLUFusionV2>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::InferenceMatmulSplitFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddRmsNormDynamicQuantFusion>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::SwiGLUDynamicQuantFusion>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::SwiGLUReshapeDynamicQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddRmsNormQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddCastRmsNormCastQuantFusion>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::RmsNormAddQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::RmsNormQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddCastRmsNormCastFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::ShapeReshapeFusion>(), infer_boost);

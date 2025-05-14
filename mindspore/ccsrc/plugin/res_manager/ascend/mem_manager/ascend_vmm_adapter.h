@@ -71,6 +71,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
   size_t EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size);
   size_t GetAllocatedSize() { return physical_handle_size_ * kVmmAlignSize; }
 
+  size_t EmptyCache();
+
   static const bool IsEnabled() {
     static bool is_enable_vmm = IsVmmEnabled();
     return is_enable_vmm;
@@ -85,7 +87,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendVmmAdapter {
       return false;
     }
 
-    if (common::IsDryRun()) {
+    if (common::IsCompileSimulation()) {
       MS_LOG(INFO) << "Dry run, vmm is disabled.";
       return false;
     }

@@ -352,31 +352,37 @@ py::object CreatePrimitiveFunctionAdapterPyObj(const PrimitivePtr &prim_func) {
   return prim_func_adapter_obj;
 }
 
-AnfNodePtr GetVmapRule(const PrimitivePtr &prim, const pipeline::ResourceBasePtr &resource, const AnfNodePtr &node,
-                       int axis_size) {
-  // Set a child scope named "vmap_'PrimitiveName'" for the vmap rule function,
-  // and add "VmapRule" to the front.
-  constexpr char vmap_rule_scope[] = "VmapRule/";
-  constexpr char vmap_op_child_scope_prefix[] = "/vmap_";
-  MS_EXCEPTION_IF_NULL(prim);
-  auto scope = std::make_shared<Scope>(vmap_rule_scope + ScopeManager::GetInstance().GetCurrentScope()->name() +
-                                       vmap_op_child_scope_prefix + prim->name());
-  ScopeGuard scope_guard(scope);
-
-  // Firstly we parse the python VmapRules function registered for specific primitive. If failed, get
-  // the vmap general rule.
-  FuncGraphPtr vmap_rule_fg = nullptr;
-  AnfNodePtr vmap_rule_node = nullptr;
-  py::function vmap_rule_fn;
-  bool is_side_effect = false;
-  if (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM)) {
-    is_side_effect = true;
-  } else if (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO) && prim->name() != prim::kPrimPrint->name()) {
-    MS_LOG_WITH_NODE(EXCEPTION, node) << prim->name()
-                                      << " is a GRAPH_FLAG_SIDE_EFFECT_IO prim, vmap dont support currently.";
+AnfNodePtr GenerateVampRuleFnFg(const py::function &vmap_rule_fn, const PrimitivePtr &prim,
+                                const pipeline::ResourceBasePtr &resource, const AnfNodePtr &node) {
+  FuncGraphPtr vmap_rule_fg = parse::ParsePythonCode(vmap_rule_fn);
+  if (vmap_rule_fg == nullptr) {
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "Fail to parse vmap rule function for " << prim->name() << ".";
+  }
+  vmap_rule_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
+  pipeline::ResourceBasePtr res = (resource != nullptr) ? resource : std::make_shared<pipeline::Resource>();
+  (void)parse::ResolveFuncGraph(vmap_rule_fg, res);
+  AnfNodePtr vmap_rule_node = NewValueNode(vmap_rule_fg);
+  auto manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  const auto &users = manager->node_users()[node];
+  if (users.size() < 1) {
+    MS_EXCEPTION_WITH_NODE(ValueError, node)
+      << "vmap_node could used by at least one CNode, but got users.size() = " << users.size() << ".";
   }
 
-  // Get vmap rule for specific primitive.
+  for (const auto &user : users) {
+    auto vmap_app = user.first->cast<CNodePtr>();
+    const auto &params = vmap_rule_fg->parameters();
+    // Has monad input.
+    if (vmap_app->inputs().size() - 1 == params.size() + 1 && HasAbstractMonad(vmap_app->inputs().back())) {
+      vmap_rule_fg->add_parameter();
+    }
+  }
+  return vmap_rule_node;
+}
+
+py::function GetVmapRuleFn(const PrimitivePtr &prim, const AnfNodePtr &node, int axis_size, bool is_side_effect) {
+  py::function vmap_rule_fn;
   if (mindspore::ops::IsPrimitiveFunction(prim->name())) {
     auto new_prim_func_adapter_py_obj = CreatePrimitiveFunctionAdapterPyObj(prim);
     vmap_rule_fn = GetVmapRuleFunctionByObj(new_prim_func_adapter_py_obj, axis_size);
@@ -395,6 +401,34 @@ AnfNodePtr GetVmapRule(const PrimitivePtr &prim, const pipeline::ResourceBasePtr
   } else {
     MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "Unexpected prim:" << prim->ToString();
   }
+  return vmap_rule_fn;
+}
+
+AnfNodePtr GetVmapRule(const PrimitivePtr &prim, const pipeline::ResourceBasePtr &resource, const AnfNodePtr &node,
+                       int axis_size) {
+  // Set a child scope named "vmap_'PrimitiveName'" for the vmap rule function,
+  // and add "VmapRule" to the front.
+  constexpr char vmap_rule_scope[] = "VmapRule/";
+  constexpr char vmap_op_child_scope_prefix[] = "/vmap_";
+  MS_EXCEPTION_IF_NULL(prim);
+  auto scope = std::make_shared<Scope>(vmap_rule_scope + ScopeManager::GetInstance().GetCurrentScope()->name() +
+                                       vmap_op_child_scope_prefix + prim->name());
+  ScopeGuard scope_guard(scope);
+
+  // Firstly we parse the python VmapRules function registered for specific primitive. If failed, get
+  // the vmap general rule.
+  FuncGraphPtr vmap_rule_fg = nullptr;
+  AnfNodePtr vmap_rule_node = nullptr;
+  bool is_side_effect = false;
+  if (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_MEM)) {
+    is_side_effect = true;
+  } else if (GetPrimitiveFlag(prim, GRAPH_FLAG_SIDE_EFFECT_IO) && prim->name() != prim::kPrimPrint->name()) {
+    MS_LOG_WITH_NODE(EXCEPTION, node) << prim->name()
+                                      << " is a GRAPH_FLAG_SIDE_EFFECT_IO prim, vmap dont support currently.";
+  }
+
+  // Get vmap rule for specific primitive.
+  auto vmap_rule_fn = GetVmapRuleFn(prim, node, axis_size, is_side_effect);
 
   // If vmap rule for specific primitive not found, get vmap general rule.
   if (!vmap_rule_fn || py::isinstance<py::none>(vmap_rule_fn)) {
@@ -408,30 +442,7 @@ AnfNodePtr GetVmapRule(const PrimitivePtr &prim, const pipeline::ResourceBasePtr
   }
 
   if (vmap_rule_node == nullptr) {
-    vmap_rule_fg = parse::ParsePythonCode(vmap_rule_fn);
-    if (vmap_rule_fg == nullptr) {
-      MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node) << "Fail to parse vmap rule function for " << prim->name() << ".";
-    }
-    vmap_rule_fg->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
-    pipeline::ResourceBasePtr res = (resource != nullptr) ? resource : std::make_shared<pipeline::Resource>();
-    (void)parse::ResolveFuncGraph(vmap_rule_fg, res);
-    vmap_rule_node = NewValueNode(vmap_rule_fg);
-    auto manager = resource->manager();
-    MS_EXCEPTION_IF_NULL(manager);
-    const auto &users = manager->node_users()[node];
-    if (users.size() < 1) {
-      MS_EXCEPTION_WITH_NODE(ValueError, node)
-        << "vmap_node could used by at least one CNode, but got users.size() = " << users.size() << ".";
-    }
-
-    for (const auto &user : users) {
-      auto vmap_app = user.first->cast<CNodePtr>();
-      const auto &params = vmap_rule_fg->parameters();
-      // Has monad input.
-      if (vmap_app->inputs().size() - 1 == params.size() + 1 && HasAbstractMonad(vmap_app->inputs().back())) {
-        vmap_rule_fg->add_parameter();
-      }
-    }
+    vmap_rule_node = GenerateVampRuleFnFg(vmap_rule_fn, prim, resource, node);
   }
 
   return vmap_rule_node;
@@ -927,6 +938,7 @@ AnfNodePtr ExpandVmapPrim::PostProcessVmap(const AnfNodePtr &expanded_vmap_node,
   }
   if (IsValueNode<FuncGraph>(expanded_vmap_node)) {
     auto expanded_vmap_func = GetValueNode<FuncGraphPtr>(expanded_vmap_node);
+    MS_EXCEPTION_IF_NULL(expanded_vmap_func);
     const auto &params = expanded_vmap_func->parameters();
     if (exec_node_inputs.size() == params.size() && HasAbstractMonad(params.back())) {
       auto u_monad = NewValueNode(kUMonad);

@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,8 +37,6 @@
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
 #include "plugin/device/ascend/kernel/simu/simu_kernel_build.h"
-#include "plugin/device/ascend/kernel/ge/ge_kernel_build.h"
-#include "plugin/device/ascend/kernel/ge/ge_kernel_mod.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
 #include "kernel/graph_kernel/kernel_packet/kernel_packet_infer_functor.h"
 #include "plugin/device/ascend/kernel/graph_kernel/kernel_packet_ascend_kernel_mod.h"
@@ -82,7 +80,7 @@
 #include "kernel/ascend/acl/acl_kernel_mod.h"
 #include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
-#include "plugin/device/ascend/hal/hardware/ge_device_context.h"
+#include "plugin/device/ascend/hal/hardware/ascend_device_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
@@ -159,8 +157,7 @@ void RegisterSilentCheckForNode(const CNodePtr &kernel, const kernel::KernelModP
   silentcheck::ascend::SilentChecker::GetInstance().RegisterCheck(kernel_mod_ptr, input_kernel_tensors[0]);
 }
 
-bool GenerateKernelMod(const std::vector<CNodePtr> &kernels,
-                       backend::ge_backend::GeGraphExecutor *graph_executor = nullptr) {
+bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelMod(kernel)) {
@@ -190,8 +187,6 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels,
       kernel_mod_ptr = kernel::RtOpBuild(kernel);
     } else if (kernel_type == KernelType::INTERNAL_KERNEL) {
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
-    } else if (kernel_type == KernelType::GE_KERNEL) {
-      kernel_mod_ptr = kernel::GeOpBuild(kernel);
     } else if (kernel_type == KernelType::ATB_KERNEL) {
       kernel_mod_ptr = kernel::AtbKernelBuild(kernel);
     } else {
@@ -274,9 +269,13 @@ void SetAclOpPrecisionMode() {
   }
 }
 
-void SelectKernelInfo(const KernelGraphPtr &kernel_graph, const CNodePtr &kernel,
+void SelectKernelInfo(const KernelGraphPtr &kernel_graph, const CNodePtr &kernel, bool *is_aclop = nullptr,
                       std::vector<size_t> *op_selected_num = nullptr) {
-  auto [select_res, msg, etype] = device::ascend::SelectKernelInfoWithMsg(kernel_graph, kernel, op_selected_num);
+  auto [select_res, msg, etype, is_aclop_local] =
+    device::ascend::SelectKernelInfoWithMsg(kernel_graph, kernel, op_selected_num);
+  if (is_aclop != nullptr) {
+    *is_aclop = is_aclop_local;
+  }
   if (!select_res) {
     MS_LOG(INFO) << "node is " << kernel->fullname_with_scope() << " should backoff";
     std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
@@ -285,7 +284,7 @@ void SelectKernelInfo(const KernelGraphPtr &kernel_graph, const CNodePtr &kernel
 }
 
 void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *const memo,
-                  std::vector<size_t> *op_selected_num) {
+                  std::vector<size_t> *op_selected_num, bool *has_aclop = nullptr) {
   // select kernel
   MS_EXCEPTION_IF_NULL(memo);
   PROF_START(SelectKernel);
@@ -296,25 +295,25 @@ void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *
   kernel_graph->SetExecOrderByDefault();
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
-    SelectKernelInfo(kernel_graph, kernel, op_selected_num);
+    bool is_aclop = false;
+    SelectKernelInfo(kernel_graph, kernel, &is_aclop, op_selected_num);
+    if (has_aclop != nullptr) {
+      // cppcheck-suppress useStlAlgorithm
+      *has_aclop |= is_aclop;
+    }
   }
   if (!kernel_graph->is_from_single_op()) {
     kernel_graph->SetKernelObjectTypesForUnrealNodes();
   }
   for (auto &child_graph : kernel_graph->child_graph_order()) {
-    if (child_graph.lock()->has_flag(kFlagGeKernel)) {
-      continue;
-    }
     SelectKernel(child_graph.lock(), memo, op_selected_num);
   }
   PROF_END(SelectKernel);
 }
 
 inline void PrintOpSelectedNum(const std::vector<size_t> &op_selected_num) {
-  MS_LOG(INFO)
-    << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, ATB_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
-  MS_VLOG(VL_FLOW)
-    << "Number of GE_KERNEL, INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, ATB_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
+  MS_LOG(INFO) << "Number of INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, ATB_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
+  MS_VLOG(VL_FLOW) << "Number of INTERNAL_KERNEL, OPAPI_KERNEL, ACL_KERNEL, ATB_KERNEL, HCCL_KERNEL, HOST_KERNEL:";
   std::stringstream ss;
   for (const auto num : op_selected_num) {
     ss << num << " ";
@@ -1028,18 +1027,21 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  // GE graph run mode do optimize in ProcessBeforeRun
-  if (kernel_graph->is_graph_run_mode()) {
-    std::set<KernelGraphPtr> memo;
-    GEGraphOptimization::GetInstance().OptimizeGEGraph(kernel_graph, &memo);
-    return;
-  }
   uint64_t start_time = profiler::GetClockSyscnt();
   std::set<KernelGraphPtr> memo;
   GEGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph, &memo);
   memo.clear();
   std::vector<size_t> op_selected_num(device::ascend::SelectedKernelType::NUM_KERNLE_TYPE, 0);
-  SelectKernel(kernel_graph, &memo, &op_selected_num);
+  bool has_aclop = false;
+  SelectKernel(kernel_graph, &memo, &op_selected_num, &has_aclop);
+  if (has_aclop) {
+    static std::once_flag ge_init_flag_ = {};
+    std::call_once(ge_init_flag_, [&]() {
+      dynamic_cast<AscendDeviceContext *>(device_context_)->InitializeForAclop();
+      SetAclOpPrecisionMode();
+      res_manager_->SetAclDeterministic();
+    });
+  }
   PrintOpSelectedNum(op_selected_num);
   memo.clear();
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph, &memo);
@@ -1058,11 +1060,6 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   auto func_graph = nodes[0]->func_graph();
   auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(func_graph);
   MS_EXCEPTION_IF_NULL(kernel_graph);
-
-  // Not create kernel when use GE
-  if (!kernel_graph->is_from_single_op() && kernel_graph->is_graph_run_mode()) {
-    return;
-  }
 
   // build kernel mod
   MS_LOG(DEBUG) << "Status record: start create kernel.";
@@ -1166,19 +1163,6 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
 }
 
 namespace {
-void InitGeMemory(const KernelGraphPtr &kernel_graph) {
-  auto execution_order = kernel_graph->execution_order();
-  for (const auto &node : execution_order) {
-    if (!IsPrimitiveCNode(node, prim::kPrimGEGraphOp)) {
-      continue;
-    }
-    auto stream_id = AnfAlgo::GetStreamId(node);
-    auto ge_kernel_mod = dynamic_cast<kernel::GeKernelMod *>(AnfAlgo::GetKernelMod(node));
-    MS_EXCEPTION_IF_NULL(ge_kernel_mod);
-    ge_kernel_mod->InitGeMemory(stream_id);
-  }
-}
-
 void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto nodes = kernel_graph->execution_order();
@@ -1235,19 +1219,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     std::cout << "The size of all node: " << all_nodes.size() << std::endl;
   }
 
-  // use GE, delete when delete disable_ge_kernel
-  if (kernel_graph->is_graph_run_mode()) {
-    if (AnfAlgo::IsNoRealKernelGraph(kernel_graph)) {
-      return;
-    }
-    MS_EXCEPTION_IF_NULL(device_context_->graph_executor_);
-    dynamic_cast<backend::ge_backend::GeGraphExecutor *>(device_context_->graph_executor_.get())
-      ->CompileGraph(graph, {});
-    (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
-                                    profiler::GetClockSyscnt(), 1);
-    return;
-  }
-
   // nop op -> memcpy
   for (const auto &node : nodes) {
     auto op_name = common::AnfAlgo::GetCNodeName(node);
@@ -1273,7 +1244,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   }
   DoStreamAssign(kernel_graph, mock_exec_order);
   CreateEventKernelMod(kernel_graph);
-  InitGeMemory(kernel_graph);
   kernel_graph->PrintGraphExecuteOrder();
   DoSomas(NOT_NULL(graph));
   (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
@@ -1375,13 +1345,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
         return true;
       }
     }
-    if (!acl_option_initialized_ && dynamic_cast<kernel::AclKernelMod *>(kernel_mod) != nullptr) {
-      dynamic_cast<GeDeviceContext *>(device_context_)->GeInitialize();
-      // not check graph executor, may use in ascend device context
-      SetAclOpPrecisionMode();
-      res_manager_->SetAclDeterministic();
-      acl_option_initialized_ = true;
-    }
 
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     if (!ret) {
@@ -1472,6 +1435,9 @@ void CustomizeCopyAscendInner(device::DeviceContext *device_context, const devic
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "Contiguous", "");
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
                                                  output_addr->GetSize(), output_addr.get());
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsInput, "PyNative", input_addr->device_name(),
+                                                 input_addr->GetPtr(), input_addr->type_id(),
+                                                 input_addr->GetShapeVector(), input_addr->GetTensorStorageInfo());
   if (output_addr->GetPtr() == nullptr) {
     if (!device_context->device_res_manager_->AllocateMemory(output_addr.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
@@ -1486,6 +1452,9 @@ void CustomizeCopyAscendInner(device::DeviceContext *device_context, const devic
 
   // Inplace output need be front
   LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_id, output_addr, input_addr);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", output_addr->device_name(),
+                                                 output_addr->GetPtr(), output_addr->type_id(),
+                                                 output_addr->GetShapeVector(), output_addr->GetTensorStorageInfo());
   MS_LOG(DEBUG) << "Launch end";
 }
 

@@ -24,6 +24,7 @@
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/hash_map.h"
+#include "include/common/utils/utils.h"
 #include "backend/common/graph_kernel/model/lite_graph.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 
@@ -169,6 +170,8 @@ class GkUtils {
   static AnfNodePtrList GetGraphKernelNodes(const FuncGraphPtr &func_graph);
 
   static bool UseAkgCceLib(const AnfNodePtr &node);
+
+  static bool InplaceWithViewInputs(const AnfNodePtr &node);
 };
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_UTILS_H_

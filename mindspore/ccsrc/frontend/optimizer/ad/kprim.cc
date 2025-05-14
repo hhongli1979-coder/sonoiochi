@@ -32,6 +32,7 @@
 #include "pipeline/jit/ps/resource.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/operator/composite/composite.h"
+#include "frontend/operator/meta_dsl/common/meta_impl.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "frontend/expander/bprop/bprop_meta_func_graph.h"
 #include "include/common/utils/primitive_utils.h"
@@ -42,6 +43,7 @@
 #include "pipeline/jit/ps/debug/trace.h"
 #include "utils/anf_utils.h"
 #include "frontend/expander/utils.h"
+#include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_h.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
@@ -68,6 +70,11 @@ FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr 
                                        grad_op_child_scope_prefix + prim_name);
   ScopeGuard scope_guard(scope);
 
+  // Get bprop implemented by Meta Dsl.
+  FuncGraphPtr bprop_meta_impl_graph = prim::RegMetaImplFactory::GetInstance().GetBprop(prim);
+  if (bprop_meta_impl_graph != nullptr) {
+    return bprop_meta_impl_graph;
+  }
   // Firstly we get bprop from expander. If failed, try mindir. If still failed, try the python bprop function.
   FuncGraphPtr func_graph = expander::bprop::GetBpropMetaFuncGraph(prim, cnode);
   if (func_graph != nullptr) {
@@ -110,11 +117,14 @@ FuncGraphPtr GetBprop(const PrimitivePtr &prim, const pipeline::ResourceBasePtr 
 
 std::vector<size_t> GetNeedCloneInputIndex(const PrimitivePtr &prim) {
   MS_EXCEPTION_IF_NULL(prim);
-  std::vector<size_t> indexes;
   if (!prim->inplace_prim()) {
-    return indexes;
+    return {};
   }
-  return prim->rw_write_input_indexes();
+  auto handle = mindspore::expander::bprop::BpropIRBuilderFactory::Instance().GetBuilder(prim->name());
+  if (handle != nullptr && handle->clone_inplace_input_func != nullptr) {
+    return prim->rw_write_input_indexes();
+  }
+  return {};
 }
 
 AnfNodePtr InplaceArgsClone(const FuncGraphPtr &fprop, const FuncGraphPtr &bprop, const PrimitivePtr &prim,
@@ -226,12 +236,6 @@ MetaFuncGraphPtr KPrim::KMetaFuncGraph(const PrimitivePtr &prim, const AnfNodePt
     return meta;
   }
 
-  if (IsPrimitiveEquals(prim, prim::kPrimPrint)) {
-    MetaFuncGraphPtr meta = std::make_shared<prim::PrintGradient>("PrintGradient");
-    bprop_registry_meta_[prim::kPrimPrint] = meta;
-    return meta;
-  }
-
   MS_LOG_WITH_NODE(EXCEPTION, node) << "Fail to find bprop function for " << prim->name() << ".";
 }
 
@@ -331,8 +335,7 @@ FuncGraphPtr KPrim::KPrimitive(const CNodePtr &cnode, const ValueNodePtr &value_
     fprop->transforms().emplace("primal", FuncGraphTransform(prim::kPrimSwitchLayer));
     return fprop;
   } else if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList) ||
-             IsPrimitiveEquals(prim, prim::kPrimMakeDict) || IsPrimitiveEquals(prim, prim::kPrimMutable) ||
-             IsPrimitiveEquals(prim, prim::kPrimPrint)) {
+             IsPrimitiveEquals(prim, prim::kPrimMakeDict) || IsPrimitiveEquals(prim, prim::kPrimMutable)) {
     // Return null to use Meta bprop.
     return nullptr;
   }
@@ -590,12 +593,6 @@ void KPrim::CheckBprop(const FuncGraphPtr &bprop_fg, const string &prim_to_check
   constexpr int brprop_offset_size = 2;
   (void)inputs.insert(inputs.cbegin() + primitive_size, bprop_fg->parameters().cbegin(),
                       bprop_fg->parameters().cend() - brprop_offset_size);
-  if (bprop_fg->has_flag(kUMonadInOutput)) {
-    (void)inputs.emplace_back(NewValueNode(kUMonad));
-  }
-  if (bprop_fg->has_flag(kIOMonadInOutput)) {
-    (void)inputs.emplace_back(NewValueNode(kIOMonad));
-  }
   AnfNodePtr params = bprop_fg->NewCNode(inputs);
 
   inputs.clear();
@@ -705,18 +702,7 @@ FuncGraphPtr KPrim::FakeBprop(const ValueNodePtr &value_node, const pipeline::Re
     auto param = func_graph->add_parameter();
     // Mock derivatives for each inputs
     if (IsPrimitiveEquals(prim, prim::kPrimUpdateState)) {
-      auto input = cnode_first->input(i + 1);
-      MS_EXCEPTION_IF_NULL(input);
-      auto abs = input->abstract();
-      // Only do back propagate when the input is a tensor.
-      if (i == 0 || (abs != nullptr &&
-                     (abs->isa<abstract::AbstractTuple>() || abs->IsSameTypeId(abstract::AbstractTensor::kTypeId) ||
-                      abs->IsSameTypeId(abstract::AbstractRefTensor::kTypeId)))) {
-        (void)outputs.emplace_back(func_graph->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), param}));
-      } else {
-        // Add a placeholder.
-        (void)outputs.emplace_back(NewValueNode(MakeValue<int64_t>(0)));
-      }
+      outputs.push_back(func_graph->NewCNode({NewValueNode(prim::GetPythonOps("zeros_like")), param}));
     } else {
       outputs.push_back(func_graph->NewCNode({NewValueNode(fake_bprop), param}));
     }

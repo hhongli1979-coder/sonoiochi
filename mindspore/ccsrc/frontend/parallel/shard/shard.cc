@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2025Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,6 +38,8 @@
 #include "ir/anf.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace parallel {
@@ -418,8 +420,9 @@ static void SetInputLayout(const FuncGraphPtr &func_graph, const AnfNodePtr &in_
 
     auto execution_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
     if (to_insert_nodes_set.empty()) {
-      MS_LOG_WITH_NODE(EXCEPTION, parameter)
-        << "For input: \"" << parameter->fullname_with_scope() << "\", failed to find node to insert strategy.";
+      MS_LOG(INFO) << "For input: \"" << parameter->fullname_with_scope()
+                   << "\", failed to find node to insert strategy. This input may not be used in computation, skip it.";
+      continue;
     }
     for (auto &node : to_insert_nodes_set) {
       auto to_insert_cnode = node.first->cast<CNodePtr>();
@@ -652,7 +655,8 @@ bool Shard(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   // assertion
   auto parallel_mode = ParallelContext::GetInstance()->parallel_mode();
   if (parallel_mode != kSemiAutoParallel && parallel_mode != kAutoParallel) {
-    MS_LOG(EXCEPTION) << "Only auto_parallel and semi_auto_parallel support shard.";
+    MS_LOG(DEBUG) << "Only auto_parallel and semi_auto_parallel support shard.";
+    return change;
   }
 
   auto device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);

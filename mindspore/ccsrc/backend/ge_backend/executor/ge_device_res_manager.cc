@@ -36,10 +36,10 @@ void GeDeviceResManager::Initialize() {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   device::ResKey res_key{device::DeviceType::kAscend, device_id};
-  auto res_manager_ = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-  MS_EXCEPTION_IF_NULL(res_manager_);
-  res_manager_->Initialize();
-  mem_manager_ = res_manager_->mem_manager();
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  res_manager->Initialize();
+  mem_manager_ = res_manager->mem_manager();
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
   if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
@@ -52,11 +52,7 @@ void GeDeviceResManager::Destroy() {
   if (!initialized_) {
     return;
   }
-  // release runtime
-  if (res_manager_ != nullptr) {
-    res_manager_->Destroy();
-    res_manager_ = nullptr;
-  }
+
   // memory Released in res_manager_->Destroy.
   mem_manager_ = nullptr;
   initialized_ = false;
@@ -157,14 +153,6 @@ bool GeDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
-  static thread_local std::once_flag is_set;
-  std::call_once(is_set, [device_id]() {
-    auto ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(device_id));
-    if (ret != ACL_ERROR_NONE) {
-      MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtSetDevice failed, ret:" << static_cast<int>(ret);
-    }
-  });
-
   if (force_bind) {
     device::ascend::AscendHalManager::GetInstance().SetContextForce(device_id);
   } else {
@@ -209,18 +197,12 @@ bool GeDeviceResManager::SyncCopyStream() const {
   return device::ascend::AscendStreamMng::GetInstance().SyncStream(copy_stream);
 }
 
-device::DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const kernel::KernelTensorPtr &kernel_tensor) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-
-  if (kernel_tensor->device_name().empty()) {
-    kernel_tensor->set_device_name(kAscendDevice);
-    auto context_ptr = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context_ptr);
-    uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    kernel_tensor->set_device_id(device_id);
-  }
-  auto device_address = std::make_shared<device::ascend::AscendDeviceAddress>(kernel_tensor);
-  device_address->set_device_synchronizer(std::make_shared<device::ascend::AscendDeviceSynchronizer>());
+device::DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress() const {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_address = std::make_shared<device::ascend::AscendDeviceAddress>();
+  device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+  device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   return device_address;
 }
 

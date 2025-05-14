@@ -34,6 +34,7 @@
 #include "utils/distributed_meta.h"
 #include "utils/log_adapter.h"
 #include "utils/info.h"
+#include "utils/llm_manager.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/interpret_node_recorder.h"
 #include "include/common/debug/dump_proto.h"
@@ -142,10 +143,6 @@ void ClearResPart1() {
   abstract::ClearPrimEvaluatorMap();
   pipeline::GetMethodMap().clear();
   pipeline::GetAttrMap().clear();
-#ifdef WITH_BACKEND
-  pipeline::GraphExecutorPy::GetInstance()->ClearInfo();
-  pipeline::JitExecutorPy::GetInstance()->ClearInfo();
-#endif
   pipeline::GraphExecutorPy::ClearRes();
   pipeline::JitExecutorPy::ClearRes();
   pipeline::ReclaimOptimizer();
@@ -161,6 +158,10 @@ void ClearResPart2() {
   MS_LOG(INFO) << "End clear ConfigManager.";
 
   session::ExecutorManager::Instance().Clear();
+
+  MS_LOG(INFO) << "Start clear BackendManager...";
+  backend::BackendManager::GetInstance().Clear();
+  MS_LOG(INFO) << "End clear BackendManager...";
 
   MS_LOG(INFO) << "Start clear device context...";
   device::DeviceContextManager::GetInstance().ClearDeviceContexts();
@@ -217,14 +218,11 @@ void ClearResPart3() {
   parallel::entire_costgraph.reset();
   MS_LOG(INFO) << "End clear parallel::entire_costgraph...";
 
-  MS_LOG(INFO) << "Start clear ProtobufLibrary...";
-  google::protobuf::ShutdownProtobufLibrary();
-  MS_LOG(INFO) << "End clear ProtobufLibrary...";
-
   MS_LOG(INFO) << "Start clear ParserDefaultObjects ...";
   pynative::ParserDefaultObjects::GetInstance().ClearRes();
   MS_LOG(INFO) << "End clear ParserDefaultObjects...";
 
+  LLMManager::GetInstance().Clear();
   PyObjManager::Get().Clear();
 
   // ResetPythonScope after all py::object is freed.
@@ -245,7 +243,6 @@ void ClearSingleton() {
   device::DataQueueMgr::GetInstance().Clear();
   session::SessionFactory::Get().Clear();
   device::KernelRuntimeManager::Instance().Clear();
-  backend::BackendManager::GetInstance().Clear();
   ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
   DumpJsonParser::Finalize();

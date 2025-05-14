@@ -28,8 +28,7 @@ namespace device {
 namespace ascend {
 enum SelectedKernelType {
   KERNEL_TYPE_BEGIN,
-  GE_KERNEL = KERNEL_TYPE_BEGIN,
-  INTERNAL_KERNEL,
+  INTERNAL_KERNEL = KERNEL_TYPE_BEGIN,
   ACLNN_KERNEL,
   ACLOP_KERNEL,
   ATB_KERNEL,
@@ -42,8 +41,8 @@ enum SelectedKernelType {
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,
                                const std::pair<std::string, ExceptionType> &failure_info);
 
-std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const KernelGraphPtr &graph, const CNodePtr &node,
-                                                                     std::vector<size_t> *op_selected_num = nullptr);
+std::tuple<bool, std::string, ExceptionType, bool> SelectKernelInfoWithMsg(
+  const KernelGraphPtr &graph, const CNodePtr &node, std::vector<size_t> *op_selected_num = nullptr);
 
 bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node);
 

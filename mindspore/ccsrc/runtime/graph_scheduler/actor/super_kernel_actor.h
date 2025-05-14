@@ -26,7 +26,7 @@
 #include <set>
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
-#include "runtime/graph_scheduler/actor/kernel_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_runner.h"
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
@@ -75,22 +75,22 @@ class SuperKernelActor : public DebugAwareActor {
   ~SuperKernelActor() override;
 
   size_t FetchInputNodePosition(const AnfNodePtr &intput_node);
-  virtual void FetchInputDeviceTensor(OpContext<DeviceTensor> *const context);
+  virtual void FetchInputDeviceTensor(OpContext<KernelTensor> *const context);
   // The debug related operation interface.
-  void SendDebugReq(OpContext<DeviceTensor> *const context) override;
+  void SendDebugReq(OpContext<KernelTensor> *const context) override;
 
   // The memory related operation interface.
-  void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
+  void SendMemoryAllocReq(OpContext<KernelTensor> *const context) override;
   // The callback after memory alloc finished.
-  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
+  void OnMemoryAllocFinish(OpContext<KernelTensor> *const context) override;
   // The input may come from the control actor, so need free the input memory by the dynamic ref count.
-  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
-  bool CopyInputData(const OpContext<DeviceTensor> *context, const KernelGraphPtr &graph);
+  void SendMemoryFreeReq(OpContext<KernelTensor> *const context) override;
+  bool CopyInputData(const OpContext<KernelTensor> *context, const KernelGraphPtr &graph);
 
   const KernelGraphPtr &graph() const { return graph_; }
 
   void BuildAndLinkKernelActors();
-  const std::vector<KernelActorPtr> &kernel_actors() const { return kernel_actors_; }
+  const std::vector<KernelRunnerPtr> &kernel_actors() const { return kernel_actors_; }
   const std::vector<size_t> &input_param_static_use_cnt() const { return input_params_use_cnt_; }
   const std::vector<bool> &is_input_used() const { return is_input_used_; }
   bool enable_kbk_sub_graph_execute() const { return enable_kbk_sub_graph_execute_; }
@@ -107,50 +107,49 @@ class SuperKernelActor : public DebugAwareActor {
   }
   const std::set<std::pair<size_t, ParameterInfo>> &input_params_no_user() const { return input_params_no_user_; }
 
-  void IncreaseNewRefCounts(OpContext<DeviceTensor> *const context) override;
+  void IncreaseNewRefCounts(OpContext<KernelTensor> *const context) override;
   // Get the release position of the device address in the graph through static analysis of the input-output
   // relationship in the graph.
   void SetFreePositionForKernelActor();
   void SetInputFreePositionForKernelActor(
-    const KernelActorPtr &kernel_actor,
+    const KernelRunnerPtr &kernel_actor,
     const mindspore::HashMap<AnfNodePtr, device::DeviceContextKey> &kernel_to_context_key,
     const device::DeviceContextKey &graph_device_context_key,
     std::set<std::pair<KernelWithIndex, FreeNodeInfo>> *checked_nodes);
   void SetOutputFreePositionForKernelActor(
-    const KernelActorPtr &kernel_actor,
+    const KernelRunnerPtr &kernel_actor,
     const mindspore::HashMap<AnfNodePtr, device::DeviceContextKey> &kernel_to_context_key,
     const device::DeviceContextKey &graph_device_context_key,
     std::set<std::pair<KernelWithIndex, FreeNodeInfo>> *checked_nodes);
   void GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &output_data_nodes,
                                  const std::vector<DataArrowPtr> &output_data_arrows,
-                                 const mindspore::HashMap<AnfNodePtr, KernelActor *> &kernel_to_actor,
+                                 const mindspore::HashMap<AnfNodePtr, KernelRunner *> &kernel_to_actor,
                                  const std::map<uint32_t, std::vector<CNodePtr>> &inplace_groups,
                                  const std::string &actor_name);
 
  protected:
   void Init() override;
-  void Run(OpContext<DeviceTensor> *const context) override;
+  void Run(OpContext<KernelTensor> *const context) override;
   void Finalize() override;
-
   // The input device tensors for launch.
-  std::vector<DeviceTensor *> input_device_tensors_;
+  std::vector<KernelTensorPtr> input_kernel_tensors_;
   // The device tensors of graph input parameter, which used to compare the recv input data.
-  std::vector<DeviceTensorPtr> node_device_tensors_;
+  std::vector<KernelTensorPtr> node_kernel_tensors_;
   // The device tensors for memory alloc.
-  std::vector<DeviceTensor *> memory_alloc_list_;
+  std::vector<KernelTensorPtr> memory_alloc_list_;
   // The lists of device tensors which need free by dynamic ref count, will be cleared at the end of step.
-  std::queue<std::vector<DeviceTensor *>> memory_free_lists_;
+  std::queue<std::vector<KernelTensorPtr>> memory_free_lists_;
 
  protected:
   bool CopyInputDataPersistedHandle(const DeviceContext *device_context, DeviceTensor *input_device_tensor,
-                                    const DeviceTensorPtr &node_device_tensor, size_t i);
+                                    const KernelTensorPtr &node_kernel_tensor, size_t i);
 
   // Generate and initialize all kernel actors by execution order of graph_ for kerkel by kernl execute a sub garph
   // mode.
   void BuildKernelActors();
-  KernelActorPtr BuildInnerControlFlowActor(const CNodePtr &kernel, const DeviceContext *device_context,
-                                            GraphExecutionStrategy strategy, const std::set<size_t> &ref_input_indexes,
-                                            const std::set<size_t> &ref_output_indexes);
+  KernelRunnerPtr BuildInnerControlFlowActor(const CNodePtr &kernel, const DeviceContext *device_context,
+                                             GraphExecutionStrategy strategy, const std::set<size_t> &ref_input_indexes,
+                                             const std::set<size_t> &ref_output_indexes);
 
   // Parse all nodes dependence of graph_, record device tensor store key of every kernel, calculate original ref
   // count of CNode and Parameter, prepare input and heterogeneous output device address of all kernels.
@@ -161,56 +160,59 @@ class SuperKernelActor : public DebugAwareActor {
   void AnalyseNodesDependence(const HashMap<size_t, AnfNodePtr> &device_tensor_store_keys_map,
                               const HashMap<size_t, ParameterInfo> &parameter_indexs_map,
                               const HashMap<AnfNodePtr, std::vector<size_t>> &output_node_to_actor_output_index,
-                              std::vector<std::pair<KernelActorPtr, size_t>> *param_first_used_kernel_actors);
+                              std::vector<std::pair<KernelRunnerPtr, size_t>> *param_first_used_kernel_actors);
 
   void LinkKernelActor(const CNodePtr &kernel, size_t input_index, const AnfNodePtr &input_node, size_t output_index);
   void LinkKernelActorByDeviceType(const CNodePtr &kernel, size_t input_index, const AnfNodePtr &input_node,
                                    size_t output_index);
 
-  void RunGraphKernelByKernel(OpContext<DeviceTensor> *const context);
+  void RunGraphKernelByKernel(OpContext<KernelTensor> *const context);
   // Need to correct current ref count or dynamic ref count by the use count of the input node(parameter) in the graph.
   // From the outside, the input device address is used only once by the super kernel actor, origin ref count only +1 in
   // compile phase.
-  void CorrectRefCount(size_t input_index, DeviceTensor *device_tensor);
-  void CorrectRefCountByCondition(size_t index, DeviceTensor *device_tensor,
-                                  std::vector<DeviceTensor *> *memory_free_list);
+  void CorrectRefCount(size_t input_index, KernelTensor *kernel_tensor);
+  void CorrectRefCountByCondition(size_t index, const KernelTensorPtr &kernel_tensor,
+                                  std::vector<KernelTensorPtr> *memory_free_list);
 
   void FetchPersistentDeviceTensor();
 
-  void UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *const context);
-  void SetTraceMemoryForKernel(const KernelActorPtr &kernel_actor, bool safe_update = false);
+  void UpdateMemoryTraceMangerStatus(OpContext<KernelTensor> *const context);
+  void SetTraceMemoryForKernel(const KernelRunnerPtr &kernel_actor, bool safe_update = false);
   // Allocate block memory for use trace memory (run by static shape) step.
-  void AllocateTraceMemory(OpContext<DeviceTensor> *const context) const;
+  void AllocateTraceMemory(OpContext<KernelTensor> *const context) const;
   // Free block memory for use trace memory (run by static shape) step.
   void FreeTraceMemory() const;
-  void SetInputTraceMemory(const KernelActorPtr &kernel_actor) const;
+  void SetInputTraceMemory(const KernelRunnerPtr &kernel_actor) const;
 
   // Handle copy output for different device type kernel.
-  bool CopyHeterogeneousOutput(OpContext<DeviceTensor> *const context, const KernelActorPtr &kernel_actor) const;
+  bool CopyHeterogeneousOutput(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor) const;
 
   void UpdateOutputAddress(const std::vector<std::pair<size_t, std::vector<size_t>>> &kernel_inputs_to_actor_outputs,
-                           const KernelActorPtr &kernel_actor);
+                           const KernelRunnerPtr &kernel_actor);
 
   // Launch all kernels by execution order in kernel graph: graph_.
-  bool LaunchAllKernels(OpContext<DeviceTensor> *const context);
+  bool LaunchAllKernels(OpContext<KernelTensor> *const context);
 
   void TrackInputMemory();
 
-  void FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<DeviceTensor> *const context);
-  void FreeInputParamWithoutUser(OpContext<DeviceTensor> *const context);
+  void FetchParameterInput(const KernelRunnerPtr &kernel_actor, OpContext<KernelTensor> *const context);
+  void FreeInputParamWithoutUser(OpContext<KernelTensor> *const context);
   void RecordKernelActorWeight();
 
   // Prepare non top cell input, such as internal parameter msg input, control flow msg input and const value.
-  bool FetchMsgInputAndConstValueForKernel(KernelActor *kernel_actor, OpContext<DeviceTensor> *const context);
+  bool FetchMsgInputAndConstValueForKernel(KernelRunner *kernel_actor, OpContext<KernelTensor> *const context);
 
-  void ParallelDispatchKernels(OpContext<DeviceTensor> *const context);
+  void ParallelDispatchKernels(OpContext<KernelTensor> *const context);
   // Dispatch kernel which can parallel launch.
-  void DispatchParallelLaunchKernels(size_t index, OpContext<DeviceTensor> *const context);
+  void DispatchParallelLaunchKernels(size_t index, OpContext<KernelTensor> *const context);
   // Dispatch serial launch kernels: communication ops and the kernel need force resize.
-  void DispatchSerialLaunchKernels(OpContext<DeviceTensor> *const context);
+  void DispatchSerialLaunchKernels(OpContext<KernelTensor> *const context);
 
   void InitParallelDispatchResource();
   void PartitionParallelDispatchKernels();
+  // Recreate the communication group for the communication operators, ensuring that the communication group is the
+  // same for the communication operators on each concurrent thread.
+  void RecreateCommunicationGroup();
   void ClearParallelDispatchResource();
 
   friend class GraphScheduler;
@@ -230,7 +232,7 @@ class SuperKernelActor : public DebugAwareActor {
 
   // The received input device type and format may be different from the formal parameter in the control flow scenarios,
   // so it needs to be copied from the input data to real data that graph launch needs.
-  std::vector<DeviceTensorPtr> copy_input_device_tensors_;
+  std::vector<KernelTensorPtr> copy_input_kernel_tensors_;
   // Record the device address to the output node of graph.
   std::map<DeviceAddress *, OutputMemoryInfo> device_address_to_node_;
 
@@ -240,14 +242,14 @@ class SuperKernelActor : public DebugAwareActor {
   // Record the graph parameter without user.
   std::set<std::pair<size_t, ParameterInfo>> input_params_no_user_;
 
-  std::vector<DeviceTensor *> new_memory_free_list_;
+  std::vector<KernelTensorPtr> new_memory_free_list_;
 
   // Record whether the input is used by kernel actor.
   std::vector<bool> is_input_used_;
   // Record every param first used kernel actor to correct the ref count.
-  mindspore::HashMap<KernelActorPtr, std::vector<std::pair<size_t, size_t>>> kernel_actor_to_graph_parameters_map_;
+  mindspore::HashMap<KernelRunnerPtr, std::vector<std::pair<size_t, size_t>>> kernel_actor_to_graph_parameters_map_;
   // Record which kernel actor should insert event when fetch parameter on non-default stream.
-  mindspore::HashSet<KernelActor *> kernel_actors_insert_event_;
+  mindspore::HashSet<KernelRunner *> kernel_actors_insert_event_;
 
   // Record all parameter nodes of graph_ and their index positions in graph_'s input_nodes.
   mindspore::HashMap<AnfNode *, size_t> param_node_to_input_idx_;
@@ -255,8 +257,8 @@ class SuperKernelActor : public DebugAwareActor {
   // Kernel by kernel sub graph execute mode need not send actor message.
   bool enable_kbk_sub_graph_execute_;
   bool already_fetch_persistent_device_tensor_{false};
-  mindspore::HashMap<AnfNodePtr, KernelActor *> cnode_to_kernel_actor_;
-  std::vector<KernelActorPtr> kernel_actors_;
+  mindspore::HashMap<AnfNodePtr, KernelRunner *> cnode_to_kernel_actor_;
+  std::vector<KernelRunnerPtr> kernel_actors_;
   // Indices from other actor.
   mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, size_t>>> kernel_input_to_graph_input_indices_;
   mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, std::vector<size_t>>>>
@@ -271,9 +273,9 @@ class SuperKernelActor : public DebugAwareActor {
 
   // The variables for parallel dispatch kernel.
   bool enable_parallel_dispatch_{false};
-  std::vector<std::vector<KernelActorPtr>> parallel_launch_kernels_;
-  std::vector<KernelActorPtr> serial_launch_kernels_;
-  HashMap<KernelActor *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
+  std::vector<std::vector<KernelRunnerPtr>> parallel_launch_kernels_;
+  std::vector<KernelRunnerPtr> serial_launch_kernels_;
+  HashMap<KernelRunner *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
 
   static size_t parallel_dispatch_num_;
   static size_t parallel_slice_num_;

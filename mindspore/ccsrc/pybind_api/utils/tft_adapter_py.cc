@@ -92,11 +92,13 @@ std::string GetUceProcessStrategyForKbk(const DeviceMemInfo &persistent_mem_bloc
                                         const std::vector<std::pair<device::DeviceMemPtr, size_t>> &mem_uce_addr) {
   // Judge whether weights got uce error.
   MS_LOG(INFO) << "Start to get UCE process strategy for kbk.";
-  const auto &device_tensors = DeviceTensorStore::GetInstance().GetAll();
+  const auto &kernel_tensors = DeviceTensorStore::GetInstance().GetAll();
   try {
-    for (auto iter = device_tensors.begin(); iter != device_tensors.end(); ++iter) {
-      auto device_tensor_list = iter->second;
-      for (const auto &device_tensor : device_tensor_list) {
+    for (auto iter = kernel_tensors.begin(); iter != kernel_tensors.end(); ++iter) {
+      auto kernel_tensor_list = iter->second;
+      for (const auto &kernel_tensor : kernel_tensor_list) {
+        MS_EXCEPTION_IF_NULL(kernel_tensor);
+        const auto &device_tensor = kernel_tensor->device_address();
         MS_EXCEPTION_IF_NULL(device_tensor);
         void *device_tensor_start_addr = const_cast<void *>(device_tensor->GetPtr());
         void *device_tensor_end_addr =
@@ -176,6 +178,7 @@ void FinalizeCommunication() {
 
 void RebuildHcclWorldGroup() {
   MS_LOG(WARNING) << "Try to rebuild hccl world group communication";
+  UCEException::GetInstance().set_rebuild_group_flag(true);
   auto ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(kHcclWorldGroup);
   auto ret = distributed::collective::CollectiveManager::instance()->CreateCommunicationGroup(kHcclWorldGroup, ranks);
   if (!ret) {
@@ -187,6 +190,7 @@ void RebuildHcclWorldGroup() {
 void RebuildSubCommunication() {
   // rebuild sub comm
   MS_LOG(WARNING) << "Try to rebuild sub communication";
+  UCEException::GetInstance().set_rebuild_group_flag(true);
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
   for (const auto &item : group_info) {
     if (item.first == kHcclWorldGroup) {
@@ -202,6 +206,7 @@ void RebuildSubCommunication() {
   UCEException::GetInstance().clear_uce_error();
   MS_LOG(WARNING) << "Rebuild communication end";
 }
+bool IsRebootNode() { return UCEException::GetInstance().is_reboot_node(); }
 
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
@@ -223,5 +228,6 @@ void RegTFT(py::module *m) {
   (void)m->def("_finalize_comm", &FinalizeCommunication, "Finalize comm.");
   (void)m->def("_rebuild_sub_group", &RebuildSubCommunication, "Rebuild comm.");
   (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");
+  (void)m->def("is_reboot_node", &IsRebootNode, "Get reboot node flag.");
 }
 }  // namespace mindspore
