@@ -60,7 +60,7 @@ endif()
 
 if(ENABLE_CPU AND NOT WIN32)
     install(
-        TARGETS ps_cache
+        TARGETS ps_cache mindspore_cpu_res_manager
         DESTINATION ${INSTALL_LIB_DIR}
         COMPONENT mindspore
     )

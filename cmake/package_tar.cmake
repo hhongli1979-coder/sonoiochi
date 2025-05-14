@@ -53,9 +53,15 @@ endif()
 
 if(ENABLE_GPU)
     install(
-        TARGETS mindspore_gpu mindspore_gpu_res_manager
+        TARGETS mindspore_gpu
         DESTINATION ${INSTALL_PLUGIN_DIR}
         COMPONENT mindspore
+    )
+    install(
+        TARGETS mindspore_gpu_res_manager LIBRARY
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+        NAMELINK_SKIP
     )
 endif()
 
@@ -143,7 +149,7 @@ endif()
 # CPU mode
 if(ENABLE_CPU AND NOT WIN32)
     install(
-            TARGETS ps_cache
+            TARGETS ps_cache mindspore_cpu_res_manager
             DESTINATION ${INSTALL_LIB_DIR}
             COMPONENT mindspore
     )
