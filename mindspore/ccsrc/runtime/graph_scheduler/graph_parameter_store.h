@@ -185,7 +185,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::string GetParameterDeviceName(size_t outer_index, size_t inner_index) const;
 
   // Fetch Tensor with index from input_args_.
-  Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node) const;
+  Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node);
 
   // Record graph inputs and return whether is dynamic.
   bool RecordGraphInputsAndIsDyn(const std::vector<size_t> &input_index, const std::vector<ParameterPtr> &parameters);
@@ -199,6 +199,8 @@ class BACKEND_EXPORT GraphParameterStore {
 
   void SetPositionTensor(size_t outer_index, bool is_tensor);
   bool GetPositionTensor(size_t outer_index);
+
+  bool CheckBufferSize(size_t index);
 
   void Clear() {
     std::unique_lock<std::shared_mutex> lock(param_mutex_);

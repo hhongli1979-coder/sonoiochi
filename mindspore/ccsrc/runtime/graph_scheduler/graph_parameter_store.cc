@@ -71,14 +71,17 @@ void GraphParameterStore::SetFrontNodeToIndex(const AnfNodePtr &node, size_t ind
 }
 
 void GraphParameterStore::InsertTensorDataIntoCallback(const TensorDataPtr &tensor_data) {
+  std::unique_lock<std::shared_mutex> lock(param_mutex_);
   tensor_data_in_callback_.push_back(tensor_data);
 }
 
 void GraphParameterStore::InsertDeviceTensorIntoCallback(const DeviceTensorPtr &device_tensor) {
+  std::unique_lock<std::shared_mutex> lock(param_mutex_);
   device_tensor_in_callback_.push_back(device_tensor);
 }
 
 void GraphParameterStore::ResetPrepareState() {
+  std::unique_lock<std::shared_mutex> lock(param_mutex_);
   for (size_t i = 0; i < parameter_device_tensors_.size(); ++i) {
     auto &device_tensors = parameter_device_tensors_[i];
     for (size_t j = 0; j < device_tensors.size(); ++j) {
@@ -155,7 +158,12 @@ std::string GraphParameterStore::GetParameterDeviceName(size_t outer_index, size
   return parameter_device_names_[outer_index][inner_index];
 }
 
-Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node) const {
+bool GraphParameterStore::CheckBufferSize(size_t index) {
+  std::shared_lock<std::shared_mutex> lock(param_mutex_);
+  return buffers_[index].size() > 0;
+}
+
+Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithIndex &node){
   // Process tensor types that are frequently used to speed up fetchtensor performance.
   if (is_tensors_[args_index]) {
     auto tensor = utils::cast<tensor::TensorPtr>((*input_args_)[args_index]);
@@ -166,13 +174,15 @@ Tensor *GraphParameterStore::FetchTensor(size_t args_index, const KernelWithInde
     MS_LOG(EXCEPTION) << "Index " << args_index << " is out of buffers range " << buffers_.size() << ".";
   }
   TensorPtr tensor = nullptr;
-  if (buffers_[args_index].size() > 0) {
+  if (CheckBufferSize(args_index)) {
+    std::shared_lock<std::shared_mutex> lock(param_mutex_);
     if (node.second >= buffers_[args_index].size()) {
       MS_LOG(EXCEPTION) << "Node position " << node.second << " is out of buffers position "
                         << buffers_[args_index].size() << " range.";
     }
     tensor = buffers_[args_index][node.second];
   } else {
+    std::unique_lock<std::shared_mutex> lock(param_mutex_);
     tensor = FetchInputTensorByArgForStore(*input_args_, args_index, node);
   }
   MS_EXCEPTION_IF_NULL(tensor);
@@ -232,6 +242,7 @@ void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callba
 void GraphParameterStore::ReleaseData() {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kReleaseResource, "GraphParameterStore");
   // Add copy data callback to avoid release data before async copy finished.
+  std::unique_lock<std::shared_mutex> lock(param_mutex_);
   AddCopyDataCallBack(tensor_data_in_callback_, device_tensor_in_callback_);
   tensor_data_in_callback_.clear();
   device_tensor_in_callback_.clear();
@@ -272,6 +283,7 @@ void GraphParameterStore::FillBuffer(size_t idx, const std::vector<TensorPtr> &t
 
 std::pair<bool, std::pair<TypePtr, KernelWithIndex>> GraphParameterStore::GetReleasePositionInfo(
   const DeviceTensorPosition &position) {
+  std::unique_lock<std::shared_mutex> lock(param_mutex_);
   const auto &iter = release_data_info_.find({position});
   if (iter == release_data_info_.end()) {
     MS_LOG(INFO) << "Can not find type in store, where outer index: " << position.first
