@@ -158,7 +158,7 @@ class MS_CORE_API UCEException {
 
   void CheckUceARFEnv() {
     const auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
-    static const auto optARF = "ARF:1";
+    constexpr std::string_view optARF = "ARF:1";
     if (!tftEnv.empty() && (tftEnv.find(optARF) != std::string::npos)) {
       arf_env_ = true;
       MS_LOG(WARNING) << "ARF enabled.";
