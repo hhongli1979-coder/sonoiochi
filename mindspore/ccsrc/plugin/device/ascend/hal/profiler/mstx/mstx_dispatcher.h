@@ -36,7 +36,7 @@ enum class MstxTaskType { mark, start, end };
 const char MSTX_OP_NAME_MARK[] = "Mark";
 const char MSTX_OP_NAME_RANGE_START[] = "RangeStart";
 const char MSTX_OP_NAME_RANGE_END[] = "RangeEnd";
-
+const char DOMAIN_MSLEAKS[] = "mindspore";
 class MstxDispatcher {
  public:
   MstxDispatcher() = default;
@@ -50,6 +50,9 @@ class MstxDispatcher {
   void Mark(const char *message, void *stream, mstxDomainHandle_t domain = nullptr);
   uint64_t RangeStart(const char *message, void *stream, mstxDomainHandle_t domain = nullptr);
   void RangeEnd(uint64_t id, mstxDomainHandle_t domain = nullptr);
+  void MemRegionsRegister(mstxDomainHandle_t domain, mstxMemRegionsRegisterBatch_t const *desc);
+  void MemRegionsUnregister(mstxDomainHandle_t domain, mstxMemRegionsUnregisterBatch_t const *desc);
+  mstxMemHeapHandle_t MemHeapRegister(mstxDomainHandle_t domain, mstxMemHeapDesc_t const *desc);
 
   mstxDomainHandle_t DomainCreate(const char *name);
   void DomainDestroy(mstxDomainHandle_t domain);
@@ -60,6 +63,10 @@ class MstxDispatcher {
   void Enable();
   void Disable();
   bool IsEnable();
+
+  bool IsMsleaksEnable();
+  bool IsMsleaksEnableImpl();
+  std::string MstxRealPath(const std::string &path);
 
   inline bool GetRangeId() { return msRangeId_++; }
 

@@ -29,6 +29,7 @@
 #include "include/common/utils/comm_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/device/ascend/hal/profiler/mstx/mstx_dispatcher.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
@@ -213,6 +214,7 @@ DeviceMemPtr DefaultEnhancedAscendMemoryPool::AllocTensorMem(size_t size, bool f
   auto device_addr = mem_buf->addr_;
 
   instance_->ReportMemoryPoolInfo();
+  instance_->ReportMemoryPoolMallocInfoToMstx(device_addr, align_size);
 
   // Adapt for dry run.
   if (IsNeedProfilieMemoryLog()) {
@@ -286,6 +288,7 @@ bool DefaultEnhancedAscendMemoryPool::DoFreeTensorMem(const DeviceMemPtr &device
   bool ret = instance_->DoFreeTensorMem(device_addr);
   if (ret) {
     instance_->ReportMemoryPoolInfo();
+    instance_->ReportMemoryPoolFreeInfoToMstx(device_addr);
 
     // Adapt for dry run.
     if (IsNeedProfilieMemoryLog()) {
@@ -532,6 +535,41 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
       }
     });
 #endif
+    if (profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable()) {
+      instance_->SetMemoryMstxCallback(
+        [&](void *addr, size_t size) {
+          uint32_t device_id = GetDeviceId();
+          profiler::mstxDomainHandle_t msleaksDomain =
+            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+          profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(size)};
+          profiler::mstxMemRegionsRegisterBatch_t batch;
+          batch.regionCount = 1;
+          batch.regionDescArray = reinterpret_cast<const void *>(&desc);
+          profiler::ascend::MstxDispatcher::GetInstance().MemRegionsRegister(msleaksDomain, &batch);
+        },
+        [&](void *addr) {
+          profiler::mstxDomainHandle_t msleaksDomain =
+            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+          profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
+          unregisterBatch.refCount = 1;
+          profiler::mstxMemRegionRef_t regionRef[1] = {};
+          regionRef[0].refType = profiler::MSTX_MEM_REGION_REF_TYPE_POINTER;
+          regionRef[0].pointer = addr;
+          unregisterBatch.refArray = regionRef;
+          profiler::ascend::MstxDispatcher::GetInstance().MemRegionsUnregister(msleaksDomain, &unregisterBatch);
+        },
+        [&](void *addr) -> profiler::mstxMemHeapHandle_t {
+          uint32_t device_id = GetDeviceId();
+          profiler::mstxDomainHandle_t msleaksDomain =
+            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+          profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr,
+                                                   static_cast<int64_t>(instance_->TotalMemStatistics())};
+          profiler::mstxMemHeapDesc_t heapDesc;
+          heapDesc.typeSpecificDesc = reinterpret_cast<void const *>(&desc);
+          return profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
+        },
+        [&]() -> bool { return profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable(); });
+    }
 
     enhanced_instance_->SetRankIdGetter([]() {
       size_t rank_id = SIZE_MAX;
@@ -581,7 +619,8 @@ bool AscendMemoryPool::UseEnhancedMemoryPool() {
   bool enable_debug_log = common::GetEnv("GLOG_v") == "0";
   bool enable_memory_vlog = IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY);
   return enable_debugger || enable_debug_log || enable_memory_vlog ||
-         common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsCompileSimulation();
+         common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsCompileSimulation() ||
+         profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
 }
 
 std::string AscendMemoryPool::ParseDebugConfig(std::string input, std::string config) {
