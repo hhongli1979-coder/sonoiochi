@@ -390,8 +390,15 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
     return true;
   }
 
-  virtual bool AsyncHostToDevice(size_t size, const tensor::TensorDataPtr &tensor_data) const { return true; }
+  virtual bool AsyncHostToDevice(size_t size, const DeviceAddress *src_ptr,
+                                 const tensor::TensorDataPtr &tensor_data = nullptr) const {
+    return true;
+  }
   virtual bool AsyncDeviceToHost(size_t size, void *host_ptr) const { return true; }
+  virtual bool H2DSync(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
+                       const DeviceAddressPtr &src_ptr, const tensor::TensorDataPtr &tensor_data) const {
+    return true;
+  }
 
   // Asynchronously copy host memory to device side.
   virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }

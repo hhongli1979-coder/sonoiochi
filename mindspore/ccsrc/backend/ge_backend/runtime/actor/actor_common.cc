@@ -258,7 +258,7 @@ bool AsyncCopy(tensor::Tensor *tensor, const DeviceTensor *dst_device_tensor, co
     return dst_device_tensor->AsyncDeviceToDevice(src_device_tensor);
   } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // CPU device tensor copy to other device tensor.
-    return dst_device_tensor->AsyncHostToDevice(copy_size, tensor->data_ptr());
+    return dst_device_tensor->AsyncHostToDevice(copy_size, src_device_tensor, tensor->data_ptr());
   } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // Other device tensor copy to CPU device tensor.
     // Use Sync instead of Async because cpu ops may use host ptr immediately.

@@ -72,9 +72,12 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddre
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
                         const tensor::TensorDataPtr &tensor_data) const override;
 
-  bool AsyncHostToDevice(size_t size, const tensor::TensorDataPtr &tensor_data) const override;
+  bool AsyncHostToDevice(size_t size, const DeviceAddress *src_ptr,
+                         const tensor::TensorDataPtr &tensor_data) const override;
 
   bool AsyncDeviceToHost(size_t size, void *host_ptr) const override;
+  bool H2DSync(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
+               const DeviceAddressPtr &src_ptr, const tensor::TensorDataPtr &tensor_data) const override;
 
   bool AsyncDeviceToDevice(const DeviceAddress *src_device_addr) const override;
   bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,

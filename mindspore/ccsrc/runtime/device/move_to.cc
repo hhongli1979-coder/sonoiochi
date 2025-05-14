@@ -65,11 +65,11 @@ void MoveToH2D(const tensor::TensorPtr &src_tensor, const DeviceAddressPtr &src_
   auto ret = true;
   std::string status;
   if (blocking) {
-    ret = dst_device_ptr->SyncHostToDevice(shape, size, type_id, "DefaultFormat", src_tensor->data_ptr());
     status = "SyncHostToDevice";
+    ret = dst_device_ptr->H2DSync(shape, size, type_id, "DefaultFormat", src_device_ptr, src_tensor->data_ptr());
   } else {
-    ret = dst_device_ptr->AsyncHostToDevice(size, src_tensor->data_ptr());
     status = "AsyncHostToDevice";
+    ret = dst_device_ptr->AsyncHostToDevice(size, src_device_ptr.get(), src_tensor->data_ptr());
   }
   if (!ret) {
     MS_LOG(EXCEPTION) << status << " failed.";
@@ -116,15 +116,17 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
   }
   // H2D src_device_ptr: CPU; dst_device_ptr: GPU/ASCEND.
   auto dst_addr = std::dynamic_pointer_cast<device::DeviceAddress>(dst_tensor->device_address());
+  device::DeviceContext *target_context = nullptr;
+  size_t stream_id = kDefaultStreamIndex;
   if (dst_addr == nullptr) {
     auto size = src_device_ptr != nullptr ? src_device_ptr->GetSize() : src_tensor->Size();
     auto type_id = src_device_ptr != nullptr ? src_device_ptr->type_id() : src_tensor->data_type();
     auto host_shape = src_tensor->shape();
     auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto target_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({to, device_id});
+    target_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({to, device_id});
     MS_EXCEPTION_IF_NULL(target_context);
     target_context->Initialize();
-    auto stream_id = target_context->device_res_manager_->GetCurrentStreamId();
+    stream_id = target_context->device_res_manager_->GetCurrentStreamId();
     if (target_context->device_res_manager_->GetStream(stream_id) == nullptr) {
       stream_id = kDefaultStreamIndex;
     }
@@ -141,6 +143,19 @@ void MoveTo(const tensor::TensorPtr &src_tensor, const tensor::TensorPtr &dst_te
     dst_tensor->set_device_address(dst_addr);
   }
   MoveToH2D(src_tensor, src_device_ptr, dst_addr, blocking);
+  if (blocking) {
+    if (target_context == nullptr) {
+      auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+      target_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({to, device_id});
+      MS_EXCEPTION_IF_NULL(target_context);
+      target_context->Initialize();
+      stream_id = target_context->device_res_manager_->GetCurrentStreamId();
+      if (target_context->device_res_manager_->GetStream(stream_id) == nullptr) {
+        stream_id = kDefaultStreamIndex;
+      }
+    }
+    target_context->device_res_manager_->SyncStream(stream_id);
+  }
   dst_tensor->set_sync_status(kNeedSyncDeviceToHost);
 }
 }  // namespace device
