@@ -166,7 +166,7 @@ void CreateGroupForMicroInterleaved(const CNodePtr &comm_cnode, size_t micro_int
   comm_cnode->set_input(0, NewValueNode(new_comm_prim));
 }
 
-void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager, const FuncGraphPtr &graph
+void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager, const FuncGraphPtr &graph,
                                   const interleaved_node_pair_vector &micro_interleaved_node_list) {
   for (size_t i = 0; i < micro_interleaved_node_list.size(); ++i) {
     auto comm_node_list = micro_interleaved_node_list[i].second;
@@ -327,7 +327,7 @@ void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager, const Func
   //InsertInterleavedNodesDepend(manager, micro_interleaved_backward_node_list);
 }
 
-void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager, const AnfNodePtr &graph,
+void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager, const FuncGraphPtr &graph,
                                           const std::vector<CNodePtr> &origin_nodes_topological) {
   // 1 order forward_node, and the node with same MICRO_INTERLEAVED_FORWARD_COMM_ORDER is the micro interleaved pair
   // nodes.
