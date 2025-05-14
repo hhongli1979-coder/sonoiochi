@@ -122,12 +122,12 @@ auto RunMstxApi(Function f, const char *file, int line, const char *call_f, cons
     auto ret = f(args...);
     if ((mindspore::UCEException::IsEnableUCE() || mindspore::UCEException::GetInstance().enable_arf()) && ret == 0) {
       MS_LOG(INFO) << "Call mstx api <" << func_name << "> in <" << call_f << "> at " << file << ":" << line
-                  << " failed, return val [" << ret << "].";
+                   << " failed, return val [" << ret << "].";
     }
     return ret;
-} else {
-  return f(args...);
-}
+  } else {
+    return f(args...);
+  }
 #else
   return f(args...);
 #endif
