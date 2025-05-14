@@ -23,18 +23,19 @@
 #include <tuple>
 #include <unordered_map>
 #include "include/backend/visible.h"
+#include "mindspore/ccsrc/pyboost/op_runner.h"
 #include "ir/anf.h"
 
 namespace mindspore {
 
 struct OrderInfo {
-  std::string index;
-  std::string node_name;
-  std::string logic_id;
-  std::string stream_id;
-  std::string node_info;
-  std::string event_id;
-  std::string group;
+  std::string index = "";
+  std::string node_name = "";
+  std::string logic_id = "";
+  std::string stream_id = "";
+  std::string node_info = "";
+  std::string event_id = "";
+  std::string group = "";
 
   OrderInfo() = default;
 };
@@ -43,19 +44,19 @@ using OrderInfoPtr = std::shared_ptr<OrderInfo>;
 
 struct CommOrderInfo {
   // Same as index in OrderInfo
-  std::string index;
-  std::string group;
-  std::string comm_rank;
-  std::string primitive;
-  std::string src_rank;
-  std::string dest_rank;
-  std::string root_rank;
-  std::string input_shape;
-  std::string input_type;
-  std::string output_shape;
-  std::string output_type;
-  std::string input_size;
-  std::string output_size;
+  std::string index = "";
+  std::string group = "";
+  std::string comm_rank = "";
+  std::string primitive = "";
+  std::string src_rank = "";
+  std::string dest_rank = "";
+  std::string root_rank = "";
+  std::string input_shape = "";
+  std::string input_type = "";
+  std::string output_shape = "";
+  std::string output_type = "";
+  std::string input_size = "";
+  std::string output_size = "";
 
   CommOrderInfo() = default;
 };
@@ -66,9 +67,18 @@ BACKEND_COMMON_EXPORT bool EnableExecuteOrderDump();
 
 class BACKEND_COMMON_EXPORT ExecuteOrderTracker {
  public:
+  static const char kDistCommSendPrimName[];
+  static const char kInnerCommSendPrimName[];
+  static const char kDistCommRecvPrimName[];
+  static const char kInnerCommRecvPrimName[];
+
   static ExecuteOrderTracker &GetInstance();
 
   void ProcessNode(const CNodePtr &cnode);
+
+  void ProcessPyboostCommOp(const std::shared_ptr<kernel::pyboost::OpRunner> &op, const std::string &group,
+                            size_t comm_stream_id, const tensor::TensorPtr &input_tensor,
+                            const tensor::TensorPtr &output_tensor, int64_t rank);
 
   // Data is written to disk and cleaned up
   void Clear();
@@ -92,6 +102,8 @@ class BACKEND_COMMON_EXPORT ExecuteOrderTracker {
 
   std::tuple<std::string, std::string, std::string> GetCommunicationRanks(
     const CNodePtr &cnode, const std::vector<uint32_t> &comm_ranks) const;
+
+  std::string GetCommunicationRanks(int64_t rank, const std::vector<uint32_t> &comm_ranks) const;
 
   std::mutex mutex_;
   std::string order_path_;
