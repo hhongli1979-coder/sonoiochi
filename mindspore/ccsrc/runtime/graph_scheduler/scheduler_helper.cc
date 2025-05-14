@@ -192,16 +192,27 @@ bool SchedulerHelper::HasMonadControl(const AnfNodePtr &input_node, const Kernel
 void SchedulerHelper::AddDeviceTensorStore(const AnfNodePtr &anf_node, const DeviceTensorPtr &device_tensor) {
   MS_EXCEPTION_IF_NULL(anf_node);
   MS_EXCEPTION_IF_NULL(device_tensor);
-  // Intercept, parameter-weight is not placed into device tensor store
   if (EnableInputOptimize()) {
-    // std::shared_ptr<AnfNode> &cur_ptr(anf_node);
     auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl({anf_node, 0}).first;
     MS_EXCEPTION_IF_NULL(real_node);
     if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
       auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
       MS_EXCEPTION_IF_NULL(graph_parameter_store);
       auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(anf_node.get());
-      graph_parameter_store->Push(outer_idx, 0, device_tensor, device_tensor->GetDeviceType(), SIZE_MAX);
+      auto store_device_tensor = graph_parameter_store->Fetch(outer_idx, 0);
+
+      // Push kernel tensor of weight into parameter store.
+      // Push the kernel tensor if store of the position has no one.
+      // If there are heterogeneous kernel tensors, push non cpu device address into store.
+      if (store_device_tensor == nullptr) {
+        graph_parameter_store->Push(outer_idx, 0, device_tensor, SIZE_MAX);
+      } else if (store_device_tensor->GetDeviceType() != device_tensor->GetDeviceType() &&
+                 device_tensor->GetDeviceType() != device::DeviceType::kCPU) {
+        graph_parameter_store->Push(outer_idx, 0, device_tensor, SIZE_MAX);
+      } else {
+        return;
+      }
+
       MS_LOG(DEBUG) << "Add graph parameter store:" << device_tensor << " for node:" << anf_node.get()->DebugString()
                     << " node addr:" << anf_node.get() << " device type:" << device_tensor->GetDeviceType()
                     << ", outer idx:" << outer_idx;
@@ -552,17 +563,21 @@ void SchedulerHelper::InsertParameterIndexsForActor(AbstractActor *const to_acto
   auto real_node = common::AnfAlgo::FetchRealNodeSkipMonadControl(from_kernel_with_output_idx).first;
   MS_EXCEPTION_IF_NULL(real_node);
   if (real_node->isa<Parameter>() && common::AnfAlgo::IsParameterWeight(real_node->cast<ParameterPtr>())) {
-    cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX, cur_device_tensor->GetDeviceType());
+    cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX);
   } else if (graph->IsRefOutputMapValue(from_kernel_with_output_idx)) {
     MS_LOG(INFO) << "Ref input: " << from_kernel_with_output_idx.first->DebugString()
                  << ", index: " << from_kernel_with_output_idx.second;
-    cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX, cur_device_tensor->GetDeviceType());
+    cur_graph_parameter_store->SetUserCnt(real_outer_idx, real_inner_idx, SIZE_MAX);
   } else if (IsOnlyShapeDepend(to_actor, to_kernel_with_input_idx.second)) {
     MS_LOG(DEBUG) << "Is only shape depend to actor:" << to_actor->GetAID()
                   << " and skip increase user count for outer index:" << real_outer_idx
                   << " and inner index:" << real_inner_idx;
   } else {
-    cur_graph_parameter_store->IncreaseUserCnt(real_outer_idx, real_inner_idx, cur_device_tensor->GetDeviceType());
+    MS_LOG(DEBUG) << "Insert parameter store user count to actor:" << to_actor->GetAID()
+                  << " front node:" << front_node_with_idx.first->DebugString() << " out index:" << real_outer_idx
+                  << " inner index:" << real_inner_idx << " device address:" << cur_device_tensor->PrintInfo();
+    cur_graph_parameter_store->IncreaseUserCnt(real_outer_idx, real_inner_idx);
+    cur_device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
   }
   if (IsControlFlowActor(to_actor->type())) {
     cur_device_tensor->SetNodeIndex(from_kernel_with_output_idx.first, from_kernel_with_output_idx.second);
@@ -593,14 +608,14 @@ void SchedulerHelper::AddResultParameter(AbstractActor *const from_actor, Output
   auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(from_kernel.get());
   ParameterInfo parameter_info{front_node_with_index, outer_idx};
   to_actor->InsertParameterIndexs(output_position, parameter_info);
-  graph_parameter_store->SetUserCnt(outer_idx, front_node_with_index.second, SIZE_MAX, device_context->GetDeviceType());
+  graph_parameter_store->SetUserCnt(outer_idx, front_node_with_index.second, SIZE_MAX);
 
   auto device_tensor =
-    graph_parameter_store->Fetch(outer_idx, front_node_with_index.second, device_context->GetDeviceType());
+    graph_parameter_store->Fetch(outer_idx, front_node_with_index.second);
   if (device_tensor != nullptr) {
     device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
     // The device tensor of graph out need be taken over by host tensor, so set the max reference count.
-    UpdateRefCount(device_tensor, true);
+    UpdateRefCount(device_tensor.get(), true);
     MS_LOG(DEBUG) << "Add result arrow from actor:" << (from_actor != nullptr ? from_actor->GetAID().Name() : "null")
                   << " to actor:" << to_actor->GetAID() << " from kernel"
                   << (from_kernel == nullptr ? "null" : from_kernel->DebugString())

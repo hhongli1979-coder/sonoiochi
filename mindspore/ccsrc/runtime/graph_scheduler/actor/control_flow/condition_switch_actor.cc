@@ -265,7 +265,7 @@ void ConditionSwitchActor::FetchParameterInput(OpContext<DeviceTensor> *const co
   }
 
   for (auto &parameter_index : parameter_indexs_) {
-    auto device_tensor = FetchParameter(parameter_index.second, context, device_contexts_[0], GetAID());
+    auto device_tensor = FetchParameter(parameter_index.second, context, GetAID());
     if (device_tensor == nullptr) {
       std::string error_info =
         GetAID().Name() + " get graph parameter store failed: " + parameter_index.second.first.first->DebugString() +

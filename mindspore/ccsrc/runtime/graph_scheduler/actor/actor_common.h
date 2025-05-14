@@ -35,6 +35,7 @@
 #include "ir/tensor.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "debug/profiler/profiler.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
@@ -512,6 +513,10 @@ size_t GetDefragMemoryStepFreq();
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);
 
+// Use async copy should use callback to avoid src device tenor released.
+bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor,
+               size_t stream_id = SIZE_MAX);
+
 void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = false);
 // Update the reference count of device tensor by the output index of node.
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count = false);
@@ -543,10 +548,19 @@ mindspore::HashMap<size_t, size_t> GetRepeatDeviceAddressIndexPair(const std::ve
 // Check a graph is from inference phase.
 bool IsInferPhase(const std::string &phase);
 TensorPtr FetchInputTensorByArg(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
+TensorPtr FetchInputTensorByArgForStore(const VectorRef &args, size_t arg_index, const KernelWithIndex &front_node);
 DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
-                             OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
-                             const AID &from_aid);
+                             OpContext<DeviceTensor> *const context, const AID &from_aid, bool is_first_user = true,
+                             size_t stream_id = SIZE_MAX, bool enable_parallel_dispatch = false);
 bool IsEmptySequenceTensor(tensor::Tensor *tensor);
+
+inline bool NeedRunMemTracker() {
+  static bool is_enable_mem_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
+  if (is_enable_mem_tracker) {
+    return true;
+  }
+  return device::tracker::MemTrackerManager::GetInstance().enable_memory_debug_info();
+}
 }  // namespace runtime
 }  // namespace mindspore
 

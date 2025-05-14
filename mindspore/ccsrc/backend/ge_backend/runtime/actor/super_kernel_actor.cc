@@ -345,7 +345,8 @@ void SuperKernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
 bool SuperKernelActor::CopyInputDataPersistedHandle(DeviceTensor *input_device_tensor,
                                                     const DeviceTensorPtr &node_device_tensor, size_t i) {
   if ((input_device_tensor->GetDeviceType() == node_device_tensor->GetDeviceType()) &&
-      AnfAlgo::IsEquivalentFormat(input_device_tensor->format(), node_device_tensor->format())) {
+      AnfAlgo::IsEquivalentFormat(kernel::GetFormatFromStrToEnum(input_device_tensor->format()),
+                                  kernel::GetFormatFromStrToEnum(node_device_tensor->format()))) {
     MS_LOG(DEBUG) << "Not need copy for device tensor:" << node_device_tensor << " ptr:" << node_device_tensor->GetPtr()
                   << " index:" << i << " for actor:" << GetAID();
     // Set the ptr from input_device_tensor and set mem pool false to avoid memory double management for
