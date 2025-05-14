@@ -55,8 +55,8 @@ struct PyDataToValueRegister {
 
 using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
-using BaseTensor = mindspore::tensor::BaseTensor;
-using BaseTensorPtr = mindspore::tensor::BaseTensorPtr;
+using Tensor = mindspore::tensor::Tensor;
+using TensorPtr = mindspore::tensor::TensorPtr;
 using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
 using CSRTensor = mindspore::tensor::CSRTensor;
@@ -224,6 +224,35 @@ FuncGraphPtr ConvertToBpropCut(const py::object &obj) {
   bprop_graph->set_output(bprop_graph->NewCNode(std::move(outputs)));
   data_converter::SetObjGraphValue(obj_key, bprop_graph);
   return bprop_graph;
+}
+
+ValuePtr ConvertSlice(const py::object &obj) {
+  MS_LOG(DEBUG) << "Converting slice object";
+
+  auto convert_func = [obj](const std::string &attr) -> ValuePtr {
+    auto py_attr = py::getattr(obj, attr.c_str());
+    if (py::isinstance<py::none>(py_attr)) {
+      return kNone;
+    }
+    if (py::isinstance<py::int_>(py_attr)) {
+      auto value = py::cast<int64_t>(py_attr);
+      return MakeValue(value);
+    }
+
+    if (tensor::IsTensorPy(py_attr)) {
+      return tensor::ConvertToTensor(py_attr);
+    }
+
+    if (IsStubTensor(py_attr)) {
+      return ConvertStubTensor(py_attr);
+    }
+    MS_LOG(EXCEPTION) << "Attribute '" << attr << "' of " << py::str(obj)
+                      << " should be int or Tensor with Int type but got " << py::str(py_attr);
+  };
+  ValuePtr start = convert_func(kSliceStart);
+  ValuePtr stop = convert_func(kSliceStop);
+  ValuePtr step = convert_func(kSliceStep);
+  return std::make_shared<ValueSlice>(start, stop, step);
 }
 
 namespace {
@@ -482,35 +511,6 @@ ValuePtr ConvertFuncGraph(const py::object &obj) {
   return func_graph;
 }
 
-ValuePtr ConvertSlice(const py::object &obj) {
-  MS_LOG(DEBUG) << "Converting slice object";
-
-  auto convert_func = [obj](const std::string &attr) -> ValuePtr {
-    auto py_attr = py::getattr(obj, attr.c_str());
-    if (py::isinstance<py::none>(py_attr)) {
-      return kNone;
-    }
-    if (py::isinstance<py::int_>(py_attr)) {
-      auto value = py::cast<int64_t>(py_attr);
-      return MakeValue(value);
-    }
-
-    if (tensor::IsTensorPy(py_attr)) {
-      return tensor::ConvertToTensor(py_attr);
-    }
-
-    if (IsStubTensor(py_attr)) {
-      return ConvertStubTensor(py_attr);
-    }
-    MS_LOG(EXCEPTION) << "Attribute '" << attr << "' of " << py::str(obj)
-                      << " should be int or Tensor with Int type but got " << py::str(py_attr);
-  };
-  ValuePtr start = convert_func(kSliceStart);
-  ValuePtr stop = convert_func(kSliceStop);
-  ValuePtr step = convert_func(kSliceStep);
-  return std::make_shared<ValueSlice>(start, stop, step);
-}
-
 FuncGraphPtr ConvertHookToFuncGraph(const py::object &obj, const std::string &cb_name) {
   if (!py::hasattr(obj, py::str(cb_name))) {
     MS_LOG(DEBUG) << "Python object " << py::str(obj) << " has no forward hook function " << cb_name << ".";
@@ -745,7 +745,7 @@ void CheckJITForbiddenAPI(const py::object &obj) {
         << "Try to use the " << obj_type << " '" << obj_module << "." << obj_name << "' externally "
         << "such as initialized in the method '__init__' before assigning"
         << ".\nFor more details, please refer to "
-        << "https://www.mindspore.cn/docs/zh-CN/master/model_train/program_form/overview.html \n";
+        << "https://www.mindspore.cn/docs/zh-CN/master/features/program_form/overview.html \n";
     // Check if the API is decoratored by @jit_forbidden_register.
     bool is_jit_forbidden_register = data_converter::IsJITForbiddenAPI(obj);
     if (is_jit_forbidden_register) {
@@ -1414,8 +1414,8 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
     auto value = stub->WaitValue();
     auto tensor = value->cast<TensorPtr>();
     if (tensor == nullptr) {
-      // BaseTensor should convert to Tensor for Graph mode
-      auto base_tensor = value->cast<BaseTensorPtr>();
+      // Tensor should convert to Tensor for Graph mode
+      auto base_tensor = value->cast<TensorPtr>();
       auto real_tensor = std::make_shared<Tensor>(*base_tensor);
       stub->SetValue(real_tensor);
       return real_tensor;

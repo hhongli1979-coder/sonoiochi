@@ -200,6 +200,7 @@ mindspore.Tensor
     mindspore.Tensor.expand_as
     mindspore.Tensor.expand_dims
     mindspore.Tensor.expm1
+    mindspore.Tensor.exponential_
     mindspore.Tensor.fill_
     mindspore.Tensor.fill_diagonal
     mindspore.Tensor.flatten
@@ -329,6 +330,7 @@ mindspore.Tensor
     mindspore.Tensor.nelement
     mindspore.Tensor.new_ones
     mindspore.Tensor.new_zeros
+    mindspore.Tensor.new_full
     mindspore.Tensor.nextafter
     mindspore.Tensor.nonzero
     mindspore.Tensor.norm

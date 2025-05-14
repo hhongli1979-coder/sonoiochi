@@ -121,11 +121,9 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE,
   MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE,
   MS_CTX_ENABLE_MEM_OFFLOAD,
-  MS_CTX_ENABLE_HYBRID_MODE,
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
-  MS_CTX_RECOMPUTE_COMM_OVERLAP,
   MS_CTX_GRAD_COMM_OVERLAP,
   MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD,
   MS_CTX_ENABLE_TASK_OPT,
@@ -215,6 +213,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_EXEC_ORDER,
   MS_CTX_OP_DEBUG_OPTION,
   MS_CTX_PP_1F1B_OVERLAP,
+  MS_CTX_RECOMPUTE_COMM_OVERLAP,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -451,9 +450,6 @@ inline void MsContext::decrease_param<uint32_t>(MsCtxParam param) {
 }
 
 MS_CORE_API bool UseSimulationApi();
-
-// The UseNewBackend will delete when new backend switch.
-MS_CORE_API bool UseNewBackend();
 
 #define MSCONTEXT_REGISTER_INIT_FUNC(name, func)                          \
   class name##InitFuncRegister {                                          \

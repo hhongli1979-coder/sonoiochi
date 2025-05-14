@@ -1,5 +1,5 @@
 /**
- * Copyright 2024-2025Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -143,8 +143,6 @@ CNodePtrPair FindAlltoallPair(const FuncGraphManagerPtr &manager, const CNodePtr
     CNodePtrPair null_alltoall_pair(nullptr, nullptr);
     return null_alltoall_pair;
   }
-
-  MS_LOG(INFO) << "check if keynode has expert_num and pe_num " << GetCNodePrimitive(marked_node)->name();
 
   CNodePtrPair alltoall_pair(front_alltoall, back_alltoall);
   return alltoall_pair;

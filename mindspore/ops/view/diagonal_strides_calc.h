@@ -22,8 +22,9 @@
 namespace mindspore {
 namespace ops {
 
-TensorStorageInfoPtrList DiagonalCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
-
+OPS_API TensorStorageInfoPtrList DiagonalCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs);
+OPS_API TensorStorageInfoPtrList DiagonalStridesCalc(const OldTensorInfoPtr old_tensor_info, const int64_t &offset,
+                                                     const int64_t &dim_1, const int64_t &dim_2);
 }  // namespace ops
 }  // namespace mindspore
 

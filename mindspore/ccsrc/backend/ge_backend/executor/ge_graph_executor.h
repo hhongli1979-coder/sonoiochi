@@ -35,13 +35,13 @@ namespace backend {
 namespace ge_backend {
 struct GeInputData {
   std::vector<GeTensor> ge_inputs;
-  std::vector<device::DeviceAddress *> device_addrs;
+  std::vector<kernel::KernelTensor *> kernel_tensors;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> need_update_input;
 };
 
 struct GeOutputData {
   std::vector<GeTensor> ge_outputs;
-  std::vector<device::DeviceAddress *> device_addrs;
+  std::vector<kernel::KernelTensor *> kernel_tensors;
   std::vector<std::pair<AnfNodeWeakPtr, size_t>> graph_outputs;
 };
 
@@ -89,7 +89,6 @@ class BACKEND_EXPORT GeGraphExecutor : public device::GraphExecutor {
  public:
   ~GeGraphExecutor() override = default;
   void Initialize() override;
-  void InitializeGe();
   void Finalize() override;
   void OptimizeBeforeCompileGraph(const KernelGraphPtr &graph);
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;

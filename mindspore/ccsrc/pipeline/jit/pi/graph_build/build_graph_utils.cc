@@ -35,8 +35,11 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "frontend/ir/primitive_py.h"
-#include "pynative/grad/variable.h"
+#include "include/common/pynative/variable.h"
 #include "frontend/operator/composite/auto_generate/functional_map.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 
 namespace mindspore {
 namespace pijit {
@@ -158,7 +161,7 @@ AbstractBasePtr BuildNodeAbstract(const AnfNodePtr &node) {
 
 void SyncStubTensor(const py::handle &obj) {
   if (tensor::IsTensorPy(obj)) {
-    auto tensor = tensor::ConvertToBaseTensor(obj);
+    auto tensor = tensor::ConvertToTensor(obj);
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->data_sync();
     return;

@@ -568,7 +568,6 @@ bool MsContext::IsKByKExecutorMode() {
     is_jit_level_changed = true;
     jit_level_log = jit_level;
     CheckHcclBufferSize(jit_level);
-    set_param<bool>(MS_CTX_ENABLE_HYBRID_MODE, false);
   }
 
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
@@ -580,19 +579,6 @@ bool MsContext::IsKByKExecutorMode() {
   if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor by mem offload.");
     return true;
-  }
-
-  static bool is_hybrid_mode = false;
-  if (get_param<bool>(MS_CTX_ENABLE_HYBRID_MODE)) {
-    if (!is_hybrid_mode) {
-      is_hybrid_mode = true;
-      MS_LOG(INFO) << "Enable kernelbykernel executor by hybrid mode.";
-    }
-    return true;
-  }
-  if (is_hybrid_mode) {
-    MS_LOG(INFO) << "Disable hybrid mode.";
-    is_hybrid_mode = false;
   }
 
   if (mode == kPynativeMode) {
@@ -648,12 +634,10 @@ void MsContext::InitBoolTypeDefaultValue() {
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE, false);
   set_param<bool>(MS_CTX_ENABLE_PYNATIVE_OP_GRAPH_CACHE, true);
   set_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD, false);
-  set_param<bool>(MS_CTX_ENABLE_HYBRID_MODE, false);
   set_param<bool>(MS_CTX_ENABLE_PROF_MEM, false);
   set_param<bool>(MS_CTX_ENABLE_RECOVERY, false);
   set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   set_param<bool>(MS_CTX_DISABLE_FORMAT_TRANSFORM, false);
-  set_param<bool>(MS_CTX_RECOMPUTE_COMM_OVERLAP, false);
   set_param<bool>(MS_CTX_GRAD_COMM_OVERLAP, false);
   set_param<bool>(MS_CTX_ENABLE_OPT_SHARD_COMM_OPT, false);
   set_param<bool>(MS_CTX_ENABLE_TASK_OPT, false);
@@ -698,6 +682,7 @@ void MsContext::InitStringTypeDefaultValue() {
   set_param<std::string>(MS_CTX_PROF_MEM_OUTPUT_PATH, "");
   set_param<std::string>(MS_CTX_EXEC_ORDER, "bfs");
   set_param<std::string>(MS_CTX_PP_1F1B_OVERLAP, "");
+  set_param<std::string>(MS_CTX_RECOMPUTE_COMM_OVERLAP, "");
 }
 
 void MsContext::InitDigitalTypeDefaultValue() {
@@ -743,7 +728,8 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
   const std::string kDefaultEnabledOpList =
     "MatMul,RmsNorm,Add,Sub,FlashAttentionScore,PagedAttention,PagedAttentionMask,AddRmsNorm,AddLayerNorm,"
     "MatMulAllReduce,InferenceMatmulSplit,AddRmsNormQuantV2,InferenceSwiGLU,QbmmAllReduceAdd,QbmmAdd,"
-    "AddRmsNormDynamicQuant,MatMulElemwise,RmsNormQuant,MatMulSigmoidCastAdd,TransposeBatchMatmulTranspose";
+    "AddRmsNormDynamicQuant,MatMulElemwise,RmsNormQuant,MatMulSigmoidCastAdd,TransposeBatchMatmulTranspose,"
+    "FusedAddTopKDiv,SwiGLUDynamicQuant,SwiGLUReshapeDynamicQuant,QbmmAllReduceConvertBias";
   const std::string k310pDefaultEnabledOpList = "MatMul,QuantBatchMatmul,QuantLinearSparse,QbmmAllReduceAdd,QbmmAdd";
   auto internal_op_boost_env = common::GetEnv("MS_ENABLE_INTERNAL_BOOST");
   bool is_enable_internal_op = true;
@@ -783,29 +769,23 @@ void MsContext::SetMsInternalEnableCustomKernelList() {
 }
 
 bool MsContext::IsEnableInferBoost() {
+  enable_infer_boost_ = false;
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   auto iter = jit_config.find("infer_boost");
-  if (iter != jit_config.end() && iter->second == "on") {
-    enable_infer_boost_ = true;
-    MS_LOG(INFO) << "MSContext enable ms infer boost from JitConfig";
-    SetMsInternalEnableCustomKernelList();
-    return enable_infer_boost_.value();
-  }
-
   auto global_infer_boost = get_param<std::string>(MS_CTX_INFER_BOOST);
-  if (global_infer_boost == "on") {
-    enable_infer_boost_ = true;
-    MS_LOG(INFO) << "MSContext enable ms infer boost from Global Context JitConfig";
-    SetMsInternalEnableCustomKernelList();
-    return enable_infer_boost_.value();
-  }
-
   if (common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "on") {
     enable_infer_boost_ = true;
-    MS_LOG(INFO) << "MSContext enable ms infer boost from Env";
+    MS_LOG(INFO) << "'MS_ENABLE_INTERNAL_KERNELS' will be deprecated in the next version. Please use "
+                    "`set_context(jit_config={'jit_level': 'O0', 'infer_boost': 'on'})` instead";
+  } else if ((iter != jit_config.end() && iter->second == "on") || global_infer_boost == "on") {
+    enable_infer_boost_ = true;
+  }
+
+  if (enable_infer_boost_) {
+    MS_LOG(INFO) << "MSContext enable ms infer boost";
     SetMsInternalEnableCustomKernelList();
-  } else {
-    enable_infer_boost_ = false;
+    common::SetEnv("ASDOPS_LOG_LEVEL", "ERROR", 0);
+    common::SetEnv("ASDOPS_LOG_TO_STDOUT", "1", 0);
   }
 
   return enable_infer_boost_.value();
@@ -831,16 +811,5 @@ bool UseSimulationApi() {
   static auto kbyk = context_ptr->IsKByKExecutorMode();
   static bool use_simu_api = (simu_level == kSimulationLevel0 || (simu_level == kSimulationLevel1 && kbyk));
   return use_simu_api;
-}
-
-bool UseNewBackend() {
-  static auto backend_env = common::GetEnv("MS_OLD_BACKEND");
-  if (backend_env.empty()) {
-    MS_LOG(INFO) << "Use the new backend.";
-    return true;
-  } else {
-    MS_LOG(INFO) << "Use the old backend.";
-    return false;
-  }
 }
 }  // namespace mindspore

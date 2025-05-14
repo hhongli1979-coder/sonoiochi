@@ -105,7 +105,7 @@ void MoveBackMappedHandle(std::map<DeviceMemPtr, aclrtDrvMemHandle> *mapped_vmm_
 };  // namespace
 
 size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr addr, const size_t max_size) {
-  if (common::IsDryRun()) {
+  if (common::IsCompileSimulation()) {
     MS_LOG(EXCEPTION) << "VMM is not supported in dry run mode.";
   }
   MS_EXCEPTION_IF_NULL(addr);
@@ -217,7 +217,7 @@ size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
 }
 
 size_t AscendVmmAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_t size) {
-  if (common::IsDryRun()) {
+  if (common::IsCompileSimulation()) {
     MS_LOG(EXCEPTION) << "VMM is not supported in dry run mode.";
   }
   MS_LOG(DEBUG) << "Eager free device mem addr :" << addr << ", size :" << size
@@ -262,6 +262,23 @@ size_t AscendVmmAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_
   MS_LOG(DEBUG) << "After eager free, cached_handle_sets_ size : " << cached_handle_sets_.size()
                 << ", expected free size : " << size << ", real size : " << ret_size << ".";
   return ret_size;
+}
+
+size_t AscendVmmAdapter::EmptyCache() {
+  size_t empty_size = 0L;
+  for (auto iter = cached_handle_sets_.begin(); iter != cached_handle_sets_.end(); iter++) {
+    auto ret = CALL_ASCEND_API(aclrtFreePhysical, *iter);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(EXCEPTION) << "Free physical memory failed.";
+    }
+  }
+
+  size_t cache_handle_size = cached_handle_sets_.size();
+  physical_handle_size_ -= cache_handle_size;
+  empty_size += cache_handle_size * kVmmAlignSize;
+  cached_handle_sets_.clear();
+  MS_LOG(INFO) << "Empty cache size : " << empty_size << ".";
+  return empty_size;
 }
 }  // namespace ascend
 }  // namespace device

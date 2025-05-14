@@ -311,10 +311,10 @@ FuncGraphPtr GkUtils::LiteGraph2AnfGraph(const inner::LiteGraphPtr &lite_graph, 
   return func_graph;
 }
 
-tensor::BaseTensorPtr InputValue2Tensor(ValuePtr input_value) {
+tensor::TensorPtr InputValue2Tensor(ValuePtr input_value) {
   // input value of a cnode can be one of tensor, valuesequence and int,
   // in order to emit litegraph node by gb.Value, convert the type of value to tensor anyway
-  tensor::BaseTensorPtr input_tensor = nullptr;
+  tensor::TensorPtr input_tensor = nullptr;
   if (input_value->isa<Int32Imm>() || input_value->isa<Int64Imm>()) {
     auto input_num = AnfUtils::GetIntValue(input_value);
     input_tensor = std::make_shared<tensor::Tensor>(input_num);
@@ -324,8 +324,8 @@ tensor::BaseTensorPtr InputValue2Tensor(ValuePtr input_value) {
     (void)std::transform(input_seq.begin(), input_seq.end(), std::back_inserter(input_vec),
                          [](auto v) { return AnfUtils::GetIntValue(v); });
     input_tensor = std::make_shared<tensor::Tensor>(input_vec);
-  } else if (input_value->isa<tensor::BaseTensor>()) {
-    input_tensor = input_value->cast<tensor::BaseTensorPtr>();
+  } else if (input_value->isa<tensor::Tensor>()) {
+    input_tensor = input_value->cast<tensor::TensorPtr>();
   } else if (input_value->isa<BoolImm>()) {
     auto input_bool = GetValue<bool>(input_value);
     input_tensor = std::make_shared<tensor::Tensor>(input_bool);
@@ -493,6 +493,27 @@ bool GkUtils::UseAkgCceLib(const AnfNodePtr &node) {
       return false;
     }
     return cnode->HasAttr("use_akg_cce");
+  }
+  return false;
+}
+
+bool GkUtils::InplaceWithViewInputs(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    return false;
+  }
+  if (!common::AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, cnode)) {
+    return false;
+  }
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    auto input = common::AnfAlgo::GetPrevNodeOutput(node, i - 1, true);
+    auto input_node = input.first;
+    if (input_node != nullptr && input_node->isa<CNode>() && common::AnfAlgo::IsViewNode(input_node)) {
+      MS_LOG(DEBUG) << "node " << node->fullname_with_scope() << " input[" << (i - 1) << "] is view "
+                    << input_node->fullname_with_scope();
+      return true;
+    }
   }
   return false;
 }

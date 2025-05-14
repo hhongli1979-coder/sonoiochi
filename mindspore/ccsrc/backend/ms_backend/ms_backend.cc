@@ -66,8 +66,7 @@ namespace backend {
 namespace ms_backend {
 namespace {
 ValuePtr GetInputofBpropCut(const std::shared_ptr<GraphCompiler> &graph_compiler, const CNodePtr &parent_node,
-                            const AnfNodePtr &input_node,
-                            const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output,
+                            const AnfNodePtr &input_node, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                             const std::map<AnfNodePtr, size_t> &parameter_index,
                             const std::vector<TensorPtr> &graph_inputs, InputInfo *input_info, size_t input_index) {
   if (!IsPrimitiveCNode(input_node, prim::kPrimMakeTuple)) {
@@ -123,7 +122,7 @@ ValuePtr GetFrontArgByParameter(const std::vector<AnfNodePtr> &origin_paramters,
 void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler,
                        const std::vector<AnfNodePtr> &origin_paramters, const VectorRef &front_args,
                        const CNodePtr &front_cnode, const CNodePtr &backend_cnode,
-                       const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output_map,
+                       const std::map<KernelWithIndex, tensor::TensorPtr> &op_output_map,
                        const std::map<AnfNodePtr, size_t> &parameter_index,
                        const std::vector<tensor::TensorPtr> &graph_inputs, InputInfo *input_info, VectorRef *args) {
   MS_EXCEPTION_IF_NULL(front_cnode);
@@ -156,7 +155,7 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler,
 void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler,
                         const std::vector<AnfNodePtr> &origin_paramters, const VectorRef &front_args,
                         const KernelGraphPtr &graph, const CNodePtr &kernel,
-                        const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output_map,
+                        const std::map<KernelWithIndex, tensor::TensorPtr> &op_output_map,
                         const std::map<AnfNodePtr, size_t> &parameter_index,
                         const std::vector<tensor::TensorPtr> &graph_inputs, InputInfo *input_info,
                         VectorRef *op_outputs) {
@@ -210,65 +209,6 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler,
 }
 }  // namespace
 
-void CreateKernelTensor(const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
-                        std::vector<DeviceContext *> device_contexts) {
-  if (input_tensors.size() < device_contexts.size()) {
-    MS_LOG(EXCEPTION) << "Invalid input_tensors size " << input_tensors.size() << " device_contexts size "
-                      << device_contexts.size();
-  }
-  for (size_t i = 0; i < device_contexts.size(); ++i) {
-    const auto &tensors = input_tensors[i];
-    const auto &device_context = device_contexts[i];
-    MS_EXCEPTION_IF_NULL(device_context);
-    for (const auto &tensor : tensors) {
-      if (tensor != nullptr && tensor->device_address() != nullptr) {
-        auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
-        MS_EXCEPTION_IF_NULL(device_address);
-        if (device_address->kernel_tensor() == nullptr) {
-          runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
-        }
-      }
-    }
-  }
-}
-
-void CreateKernelTensor(const BaseRef &arg) {
-  if (utils::isa<tensor::BaseTensor>(arg)) {
-    auto tensor = utils::cast<tensor::BaseTensorPtr>(arg);
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
-    if (device_address != nullptr) {
-      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
-    }
-  } else if (utils::isa<ValueSequencePtr>(arg)) {
-    auto value_sequence = utils::cast<ValueSequencePtr>(arg);
-    MS_EXCEPTION_IF_NULL(value_sequence);
-    const auto &sequence_value = value_sequence->value();
-    for (const auto &value : sequence_value) {
-      CreateKernelTensor(value);
-    }
-  } else if (utils::isa<stub::TensorNode>(arg)) {
-    auto tensor_stub = utils::cast<std::shared_ptr<stub::TensorNode>>(arg);
-    MS_EXCEPTION_IF_NULL(tensor_stub);
-    auto value = tensor_stub->WaitValue();
-    MS_EXCEPTION_IF_NULL(value);
-    auto tensor = value->cast<tensor::BaseTensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
-    if (device_address != nullptr) {
-      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor.get());
-    }
-  } else {
-    MS_LOG(DEBUG) << "Only tensor need create KernelTensor";
-  }
-}
-
-void CreateKernelTensor(const VectorRef &args) {
-  for (const auto &arg : args) {
-    CreateKernelTensor(arg);
-  }
-}
-
 MSBackend::~MSBackend() {
   GilReleaseWithCheck gil_release;
   runtime::Pipeline::Get().frontend_stage()->Wait();
@@ -279,11 +219,10 @@ runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId grap
                                                              const VectorRef &args, bool no_multi_graph) {
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
-  ContiguousArgs(args, graph_compiler_info);
+  CreateTensorArgs(args, graph_compiler_info);
   WaitTaskFinish();
   auto graphs = graph_compiler_info.graphs_;
   auto device_contexts = graph_compiler_info.device_contexts_;
-  CreateKernelTensor(args);
 
   for (size_t i = 0; i < graphs.size(); ++i) {
     const auto &graph = graphs[i];
@@ -340,7 +279,6 @@ runtime::ActorSet *MSBackend::RealCompileGraphBeforeRunActor(BackendGraphId grap
     MS_LOG(INFO) << "Actor Multithreading is turned off!";
   }
   runtime::GraphScheduler::GetInstance().Schedule(actor_set);
-  runtime::GraphScheduler::GetInstance().RemoveNodeAddr(graph_compiler_info);
 
   for (size_t i = 0; i < graphs.size(); ++i) {
     pynative::GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(graphs[i], device_contexts[i]);
@@ -411,7 +349,6 @@ void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_se
                             VectorRef *outputs) {
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
-  ContiguousArgs(args, graph_compiler_info);
   WaitTaskFinish();
 
   auto graphs = graph_compiler_info.graphs_;
@@ -428,14 +365,13 @@ void MSBackend::RunActorSet(BackendGraphId graph_id, runtime::ActorSet *actor_se
   MS_LOG(INFO) << "Start to run graph, args size: " << args.size() << ", graph: " << actor_set->name_;
   runtime::ActorDispatcher::set_enable_sub_graph_execute_for_cur_actor_set(actor_set->enable_kbk_sub_graph_execute_);
   runtime::ActorDispatcher::set_enable_input_optimize_for_cur_actor_set(actor_set->enable_input_optimize_);
-  if (!runtime::EnableInputOptimize()) {
+  if (!runtime::EnableInputOptimize() && !runtime::EnableParallelDispatchKernel()) {
     input_tensors = GetRunGraphInputs(graph_compiler_info, args);
     if (graphs.size() > input_tensors.size()) {
       MS_LOG(EXCEPTION) << "The actor_set " << actor_set->name_ << " graphs size " << graphs.size()
                         << " should less than or equal to inputs size " << input_tensors.size();
     }
     pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts, actor_set);
-    CreateKernelTensor(input_tensors, device_contexts);
     // Release GIL and run actor DAG.
     GilReleaseWithCheck release_gil;
     VectorRef empty_args;
@@ -477,7 +413,7 @@ void MSBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info,
                                    VectorRef *outputs) {
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
-  ContiguousArgs(args, graph_compiler_info);
+  CreateTensorArgs(args, graph_compiler_info);
   WaitTaskFinish();
 
   MS_LOG(INFO) << "Status record: begin run graph by single op";
@@ -487,7 +423,7 @@ void MSBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_info,
   for (size_t graph_index = 0; graph_index < graphs.size(); ++graph_index) {
     const auto &graph = graphs[graph_index];
     MS_EXCEPTION_IF_NULL(graph);
-    std::map<KernelWithIndex, tensor::BaseTensorPtr> op_output_map;
+    std::map<KernelWithIndex, tensor::TensorPtr> op_output_map;
     std::map<AnfNodePtr, size_t> parameter_index;
     GraphOutputInfo graph_output_info;
     graph_output_info.graph_outputs = outputs;

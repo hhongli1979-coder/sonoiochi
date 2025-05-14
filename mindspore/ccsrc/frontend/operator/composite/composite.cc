@@ -277,15 +277,14 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<List> &type, const FuncGraph
                               const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(type);
-  const auto list_type = type->cast<ListPtr>();
   if (type->dynamic_len()) {
-    return HyperMapDynamicConverter<List>(func_graph, fn_arg, arg_map, list_type->dynamic_element_type());
+    return HyperMapDynamicConverter<List>(func_graph, fn_arg, arg_map, type->dynamic_element_type());
   }
   size_t size = type->elements().size();
   bool contains_dynamic = false;
   CheckArgsInSequence<List>(arg_map, kObjectTypeList, size, &contains_dynamic);
   if (contains_dynamic) {
-    return HyperMapDynamicConverter<List>(func_graph, fn_arg, arg_map, list_type->elements()[0]);
+    return HyperMapDynamicConverter<List>(func_graph, fn_arg, arg_map, type->elements()[0]);
   }
   // Cannot use shared_from_base() also known as this, as it will make a reference cycle on
   // hypermap and graph generated, it will cause memory leak.
@@ -296,15 +295,14 @@ AnfNodePtr HyperMap::FullMake(const std::shared_ptr<Tuple> &type, const FuncGrap
                               const AnfNodePtr &fn_arg, const ArgsPairList &arg_map) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(type);
-  const auto tuple_type = type->cast<TuplePtr>();
   if (type->dynamic_len()) {
-    return HyperMapDynamicConverter<Tuple>(func_graph, fn_arg, arg_map, tuple_type->dynamic_element_type());
+    return HyperMapDynamicConverter<Tuple>(func_graph, fn_arg, arg_map, type->dynamic_element_type());
   }
   size_t size = type->elements().size();
   bool contains_dynamic = false;
   CheckArgsInSequence<Tuple>(arg_map, kObjectTypeTuple, size, &contains_dynamic);
   if (contains_dynamic) {
-    return HyperMapDynamicConverter<Tuple>(func_graph, fn_arg, arg_map, tuple_type->elements()[0]);
+    return HyperMapDynamicConverter<Tuple>(func_graph, fn_arg, arg_map, type->elements()[0]);
   }
   // Cannot use shared_from_base() also known as this, as it will make a reference cycle on
   // hypermap and graph generated, it will cause memory leak.
@@ -482,53 +480,6 @@ abstract::AbstractBasePtrList HyperMap::NormalizeArgs(const AbstractBasePtrList 
                          return arg->Broaden();
                        });
   return broadened;
-}
-
-FuncGraphPtr PrintGradient::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
-  size_t inputs_size = args_abs_list.size();
-  std::ostringstream ss;
-  // ▶print_
-  ss << "\u25B8print_" << inputs_size;
-  FuncGraphPtr fg = std::make_shared<FuncGraph>();
-  if (fg->debug_info() != nullptr) {
-    fg->debug_info()->set_name(ss.str());
-  }
-
-  std::vector<AnfNodePtr> params;
-  params.push_back(NewValueNode(prim::kPrimPrint));
-  for (size_t i = 0; i < inputs_size; ++i) {
-    params.push_back(fg->add_parameter());
-  }
-
-  // Make fprop first result, Print's forward result.
-  AnfNodePtr out = fg->NewCNodeInOrder(params);
-
-  // Make fprop second result, Print's backward function.
-  FuncGraphPtr bprop = std::make_shared<FuncGraph>();
-
-  ss.str(std::string());
-  ss.clear();
-  // ◀print_
-  ss << "\u25C2print_" << inputs_size;
-  if (bprop->debug_info() != nullptr) {
-    bprop->debug_info()->set_name(ss.str());
-  }
-  (void)bprop->add_parameter();
-
-  std::vector<AnfNodePtr> grads;
-  grads.push_back(NewValueNode(prim::kPrimMakeTuple));
-  grads.push_back(NewEnviron(bprop));
-  std::transform(params.begin() + 1, params.end(), std::back_inserter(grads), [&bprop](const auto &param) {
-    return bprop->NewCNodeInOrder({NewValueNode(prim::GetPythonOps("zeros_like")), param});
-  });
-
-  bprop->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  bprop->set_output(bprop->NewCNodeInOrder(grads));
-
-  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
-  fg->set_output(fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), out, NewValueNode(bprop)}));
-  (void)fg->transforms().emplace("primal", FuncGraphTransform(prim::kPrimPrint));
-  return fg;
 }
 
 FuncGraphPtr MakeTupleGradient::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {

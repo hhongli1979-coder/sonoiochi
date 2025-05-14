@@ -25,7 +25,7 @@
 #include <unordered_set>
 #include "utils/log_adapter.h"
 #include "include/backend/visible.h"
-#include "common/device_address.h"
+#include "common/kernel.h"
 #include "ir/device_event.h"
 #include "include/common/utils/anfalgo.h"
 
@@ -41,6 +41,8 @@ namespace mindspore {
 namespace device {
 constexpr auto kDefaultStreamIndex = 0;
 constexpr auto kWorldGroupStreamIndex = 1;
+
+using KernelTensor = kernel::KernelTensor;
 
 class RES_EXPORT HalResBase {
  public:
@@ -81,6 +83,7 @@ class RES_EXPORT HalResBase {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
     return false;
   }
+
   virtual void FreeMemory(DeviceAddress *const &address) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
     return;
@@ -107,6 +110,8 @@ class RES_EXPORT HalResBase {
   virtual void ResetMaxMemoryReserved() {}
   virtual void ResetMaxMemoryAllocated() {}
 
+  virtual size_t EmptyCache() { return -1L; }
+
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {
     return std::shared_ptr<void>(::malloc(size), ::free);
@@ -128,13 +133,12 @@ class RES_EXPORT HalResBase {
   }
 
   // Create concrete device address according different device type using KernelTensor.
-  virtual DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-  }
+  virtual DeviceAddressPtr CreateDeviceAddress() const { MS_LOG(EXCEPTION) << "Unimplemented interface."; }
 
   virtual DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                const Format &format, TypeId type_id, const std::string &device_name,
-                                               uint32_t device_id, uint32_t stream_id) const {
+                                               uint32_t device_id, uint32_t stream_id,
+                                               const UserDataPtr &user_data = nullptr) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
@@ -233,17 +237,17 @@ class RES_EXPORT HalResBase {
   virtual std::shared_ptr<SwapManager> swap_manager() const { return nullptr; }
 
   virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
-    const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
+    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  virtual tensor::BaseTensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::BaseTensorPtr> &tensor_list,
-                                                                const std::vector<size_t> &before_padding_size,
-                                                                const std::vector<size_t> &after_padding_size,
-                                                                size_t start, size_t end) {
+  virtual tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                            const std::vector<size_t> &before_padding_size,
+                                                            const std::vector<size_t> &after_padding_size, size_t start,
+                                                            size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
-  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
+  virtual tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
                                                          size_t end) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
@@ -271,6 +275,8 @@ class RES_EXPORT HalResBase {
   virtual bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id) { return false; }
 
   virtual bool SyncAllEvents() { return false; }
+
+  virtual void InitializeForGe() const {}
 
  protected:
   ResKey res_key_;

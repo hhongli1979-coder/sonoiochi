@@ -209,7 +209,7 @@ AbstractBasePtr InferOperation::GetInputValueAbs(const FrontendOpRunInfoPtr &op_
                                                  size_t input_index) {
   // Get tuple or list abs
   MS_EXCEPTION_IF_NULL(input_value);
-  if (input_value->isa<tensor::BaseTensor>()) {
+  if (input_value->isa<tensor::Tensor>()) {
     op_run_info->input_value_id[input_index] = PyNativeAlgo::Common::GetIdByValue(input_value);
   }
   if (input_value->isa<ValueSequence>()) {
@@ -231,7 +231,7 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
   abstract::AbstractBasePtrList abs_list(tuple_value_size);
   for (size_t i = 0; i < tuple_value_size; ++i) {
     const auto &item = tuple_value->value()[i];
-    const auto &item_id = (item->isa<tensor::BaseTensor>() ? PyNativeAlgo::Common::GetIdByValue(item) : "");
+    const auto &item_id = (item->isa<tensor::Tensor>() ? PyNativeAlgo::Common::GetIdByValue(item) : "");
     abs_list[i] = GetAbstractByValue(item, input_index, item_id);
   }
   // Create output abstract by value type.
@@ -249,7 +249,7 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
 AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t input_index,
                                                    const std::string &input_id) {
   MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<tensor::BaseTensor>()) {
+  if (value->isa<tensor::Tensor>()) {
     auto cache_abs = GetNodeAbsById(input_id);
     if (cache_abs != nullptr) {
       MS_LOG(DEBUG) << "The abstract of input " << input_index << " hits cache.";
@@ -259,7 +259,7 @@ AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t
 
   // Get abstract by input value.
   const auto &abs = value->ToAbstract();
-  if (value->isa<tensor::BaseTensor>()) {
+  if (value->isa<tensor::Tensor>()) {
     SetNodeAbsById(input_id, CommonUtils::SetAbstractValueToAnyValue(abs));
   }
   return abs;
@@ -332,6 +332,17 @@ void InferOperation::SaveOutputAbstractToCache(const FrontendOpRunInfoPtr &op_ru
   out[op_run_info->op_grad_info->input_abs].attrs = prim->evaluate_added_attrs();
 }
 
+void InferOperation::ClearHalfAbsCacheOnThreshold() {
+  // If Just call run op and have no cell or function running, node_abs_cache_ will not be clear.
+  // So, set a threshold for clear it.
+  if (node_abs_cache_.size() > kCacheThreshold) {
+    std::unique_lock lock(abs_mutex_);
+    auto half_it = node_abs_cache_.begin();
+    std::advance(half_it, kHalfThreshold);
+    node_abs_cache_.erase(node_abs_cache_.begin(), half_it);
+  }
+}
+
 void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_info) {
   SetNodeAbsById(op_run_info->out_value_id,
                  CommonUtils::SetAbstractValueToAnyValue(op_run_info->base_op_run_info.abstract));
@@ -353,14 +364,7 @@ void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_i
       SetNodeAbsById(PyNativeAlgo::Common::GetIdByValue(value_elems[i]), abs_elems[i]);
     }
   }
-  // If Just call run op and have no cell or function running, node_abs_cache_ will not be clear.
-  // So, set a threshold for clear it.
-  if (node_abs_cache_.size() > kCacheThreshold) {
-    std::unique_lock lock(abs_mutex_);
-    auto half_it = node_abs_cache_.begin();
-    std::advance(half_it, kHalfThreshold);
-    node_abs_cache_.erase(node_abs_cache_.begin(), half_it);
-  }
+  ClearHalfAbsCacheOnThreshold();
 }
 
 void InferOperation::SaveSpecifiedOutputToCache(const std::string &op_name, const ValuePtrList &value_list,
@@ -379,6 +383,7 @@ void InferOperation::SetNodeAbsCacheById(const std::string &id, const abstract::
 }
 
 void InferOperation::UpdateNodeAbsCacheById(const std::string &id, const abstract::AbstractBasePtr &abs) {
+  ClearHalfAbsCacheOnThreshold();
   std::unique_lock lock(abs_mutex_);
   (void)node_abs_cache_.erase(id);
   node_abs_cache_[id] = abs;
@@ -396,6 +401,7 @@ AbstractBasePtr InferOperation::GetNodeAbsById(const std::string &id) const {
 }
 
 void InferOperation::SetNodeAbsById(const std::string &id, const abstract::AbstractBasePtr &abs) {
+  ClearHalfAbsCacheOnThreshold();
   std::unique_lock lock(abs_mutex_);
   node_abs_cache_[id] = abs;
 }

@@ -91,7 +91,7 @@ bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint3
 }
 
 bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,
-                                             mindspore::kernel::HeterogeneousInfoPtr hete_info) const {
+                                             mindspore::HeterogeneousInfoPtr hete_info) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->AllocateForHete(address, hete_info);
 }
@@ -111,7 +111,7 @@ size_t AscendDeviceResManager::GetMaxUsedMemorySize() const {
   return ascend_res_manager_->GetMaxUsedMemorySize();
 }
 
-void AscendDeviceResManager::FreeForHete(mindspore::kernel::HeterogeneousInfoPtr hete_info) const {
+void AscendDeviceResManager::FreeForHete(mindspore::HeterogeneousInfoPtr hete_info) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->FreeForHete(hete_info);
 }
@@ -199,6 +199,11 @@ void AscendDeviceResManager::ResetMaxMemoryAllocated() {
   return ascend_res_manager_->ResetMaxMemoryAllocated();
 }
 
+size_t AscendDeviceResManager::EmptyCache() {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  return ascend_res_manager_->EmptyCache();
+}
+
 void AscendDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->SwapIn(host_ptr, device_ptr, mem_size, stream);
@@ -215,18 +220,18 @@ std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::
   return ascend_res_manager_->AllocateContinuousMemory(size_list, stream_id);
 }
 
-DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
+DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress() const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->CreateDeviceAddress(kernel_tensor);
+  return ascend_res_manager_->CreateDeviceAddress();
 }
 
 DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                              const Format &format, TypeId type_id,
                                                              const std::string &device_name, uint32_t device_id,
-                                                             uint32_t stream_id) const {
+                                                             uint32_t stream_id, const UserDataPtr &user_data) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->CreateDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                                  stream_id);
+                                                  stream_id, user_data);
 }
 
 bool AscendDeviceResManager::LoadCollectiveCommLib() {
@@ -374,20 +379,20 @@ size_t AscendDeviceResManager::DefaultStream() const {
 }
 
 std::pair<std::vector<size_t>, std::vector<size_t>> AscendDeviceResManager::AllocDeviceMemoryForTensorList(
-  const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
+  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->AllocDeviceMemoryForTensorList(tensor_list, enable_mem_align);
 }
 
-tensor::BaseTensorPtr AscendDeviceResManager::GetSliceByTensorListIndexHandle(
-  const std::vector<tensor::BaseTensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
+tensor::TensorPtr AscendDeviceResManager::GetSliceByTensorListIndexHandle(
+  const std::vector<tensor::TensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
   const std::vector<size_t> &after_padding_size, size_t start, size_t end) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->GetSliceByTensorListIndexHandle(tensor_list, before_padding_size, after_padding_size,
                                                               start, end);
 }
 
-TensorPtr AscendDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
+TensorPtr AscendDeviceResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
                                                                size_t end) {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->GetSliceByPaddingShapeHandle(first_tensor, start, end);

@@ -44,6 +44,7 @@ using mindspore::profiler::ProfilerManager;
 #include "mindspore/ccsrc/pyboost/auto_generate/contiguous.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "include/common/utils/tensor_py.h"
+#include "mindspore/ccsrc/frontend/expander/bprop/bprop.h"
 
 namespace mindspore {
 namespace pynative {
@@ -65,8 +66,8 @@ ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePt
   }
   auto new_shape = tensor_abs->BuildShape()->cast<abstract::ShapePtr>();
   MS_EXCEPTION_IF_NULL(new_shape);
-  if (value->isa<mindspore::tensor::BaseTensor>()) {
-    auto tensor_value = value->cast<mindspore::tensor::BaseTensorPtr>();
+  if (value->isa<mindspore::tensor::Tensor>()) {
+    auto tensor_value = value->cast<mindspore::tensor::TensorPtr>();
     return std::make_shared<mindspore::tensor::Tensor>(tensor_value->data_type(), new_shape->shape(),
                                                        tensor_value->data_c(), tensor_value->Size());
   }
@@ -81,7 +82,7 @@ ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePt
 }
 
 #ifndef ENABLE_TEST
-void CreateDeviceAddressForTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::BaseTensorPtr &tensor) {
+void CreateDeviceAddressForTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->device_address() != nullptr) {
@@ -116,8 +117,8 @@ void CreateDeviceAddressForTensor(const FrontendOpRunInfoPtr &op_run_info, const
 ValuePtr CopyTensorValueWithNewId(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(v);
-  if (v->isa<tensor::BaseTensor>()) {
-    auto tensor = v->cast<tensor::BaseTensorPtr>();
+  if (v->isa<tensor::Tensor>()) {
+    auto tensor = v->cast<tensor::TensorPtr>();
 #ifndef ENABLE_TEST
     // Preallocate device memory for the tensor to prevent the device memory of the same tensor
     // from being allocated multiple times
@@ -208,7 +209,7 @@ bool IsDynamicInputs(const FrontendOpRunInfoPtr &op_run_info) {
     if (tuple_inputs.empty()) {
       continue;
     }
-    if (tuple_inputs[0]->isa<tensor::BaseTensor>() || tuple_inputs[0]->isa<stub::TensorNode>()) {
+    if (tuple_inputs[0]->isa<tensor::Tensor>() || tuple_inputs[0]->isa<stub::TensorNode>()) {
       return true;
     }
   }
@@ -322,7 +323,7 @@ bool GetMixprecisionTypeFromStrategy(const FrontendOpRunInfoPtr &op_run_info) {
   return true;
 }
 
-tensor::BaseTensorPtr TensorContiguous(const tensor::BaseTensorPtr &tensor) {
+tensor::TensorPtr TensorContiguous(const tensor::TensorPtr &tensor) {
   if (tensor == nullptr || tensor->storage_info() == nullptr) {
     return tensor;
   }
@@ -341,10 +342,10 @@ void ContiguousInputByRunInfo(const BackendOpRunInfoPtr &op_run_info) {
   auto &inputs = op_run_info->base_op_run_info.expanded_input_values;
   for (size_t i = 0; i < inputs.size(); ++i) {
     const auto &input = inputs[i];
-    if (!input->isa<tensor::BaseTensor>()) {
+    if (!input->isa<tensor::Tensor>()) {
       continue;
     }
-    auto tensor = input->cast<tensor::BaseTensorPtr>();
+    auto tensor = input->cast<tensor::TensorPtr>();
     if (tensor->storage_info() == nullptr) {
       continue;
     }
@@ -372,12 +373,7 @@ void ForwardExecutor::InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
   Init();
   // Used for async run
   op_run_info->requires_grad = GradState::Get().RequiresGrad();
-  if (op_run_info->requires_grad) {
-    op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->use_dynamic_shape_process();
-  } else {
-    op_run_info->base_op_run_info.use_dynamic_shape_process =
-      grad()->forward_use_dynamic_shape_process() || grad()->use_dynamic_shape_process();
-  }
+  op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->forward_use_dynamic_shape_process();
   op_run_info->base_op_run_info.device_target = GetCurrentDeviceTarget(op_run_info->op_grad_info->op_prim);
   auto device_context = runtime::OpRunner::GetDeviceContext(op_run_info->base_op_run_info.device_target);
   op_run_info->base_op_run_info.stream_id = device_context->device_res_manager_->GetCurrentStreamId();
@@ -452,8 +448,7 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
 }
 
 void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
-                                          const tensor::BaseTensorPtr &view_input_tensor,
-                                          runtime::KernelTaskType task_type,
+                                          const tensor::TensorPtr &view_input_tensor, runtime::KernelTaskType task_type,
                                           const TensorStorageInfoPtrList &storage_infos, bool is_tuple_output) {
   const bool is_single_tensor_output = storage_infos.size() == 1 && !is_tuple_output;
   // Generate output abs by storage_info.
@@ -505,11 +500,11 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   // Only split and chunk has mul outputs, and input tensor is first input.
   auto view_value = op_run_info->op_grad_info->input_value[0];
   MS_EXCEPTION_IF_NULL(view_value);
-  if (!view_value->isa<tensor::BaseTensor>()) {
+  if (!view_value->isa<tensor::Tensor>()) {
     MS_EXCEPTION(TypeError) << "For primitive[" << op_run_info->base_op_run_info.op_name
                             << "],  the input[0] should be Tensor, but got:" << view_value->ToString();
   }
-  auto view_input_tensor = view_value->cast<tensor::BaseTensorPtr>();
+  auto view_input_tensor = view_value->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(view_input_tensor);
 
   auto storage_infos = strides_calc_func(op_run_info->op_grad_info->op_prim, op_run_info->op_grad_info->input_value);
@@ -529,7 +524,7 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     const auto &top_cell = op_run_info->requires_grad ? grad()->top_cell() : nullptr;
     for (size_t index = 0; index < op_run_info->input_size; ++index) {
       const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
-      PyNativeAlgo::DataConvert::MarkInputs(op_run_info, input_object, index, top_cell);
+      PyNativeAlgo::DataConvert::MarkInputs(op_run_info, input_object, index);
     }
   }
 
@@ -726,12 +721,7 @@ FrontendOpRunInfoPtr ForwardExecutor::GenerateOpRunInfo(const py::args &args, bo
   // Used for async run
   op_run_info->base_op_run_info.op_name = args[static_cast<size_t>(RunOpArgsEnum::PY_NAME)].cast<std::string>();
   op_run_info->requires_grad = GradState::Get().RequiresGrad();
-  if (op_run_info->requires_grad) {
-    op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->use_dynamic_shape_process();
-  } else {
-    op_run_info->base_op_run_info.use_dynamic_shape_process =
-      grad()->forward_use_dynamic_shape_process() || grad()->use_dynamic_shape_process();
-  }
+  op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->forward_use_dynamic_shape_process();
   PyNativeAlgo::PyParser::SetPrim(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_PRIM)]);
   OpRunInfoUsePrimC(op_run_info);
   PyNativeAlgo::PyParser::ParseOpInputByPythonObj(op_run_info, args[static_cast<size_t>(RunOpArgsEnum::PY_INPUTS)],
@@ -836,7 +826,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   if (op_run_info->requires_grad) {
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       op_run_info->op_grad_info->input_value_grad_type[i] =
-        PyNativeAlgo::AutoGradUtil::SetValueGradInfo(op_run_info->op_grad_info->input_value[i], InputType::kConstant);
+        AutoGradUtil::SetValueGradInfo(op_run_info->op_grad_info->input_value[i], InputType::kConstant);
       (void)op_run_info->base_op_run_info.expanded_input_values.emplace_back(op_run_info->op_grad_info->input_value[i]);
     }
   }
@@ -848,7 +838,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     auto result_v = ConstructOutputInVM(result);
     if (op_run_info->requires_grad) {
       // Later we need modify hook op to view op.
-      (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(result_v, InputType::kOpOutput);
+      (void)AutoGradUtil::SetValueGradInfo(result_v, InputType::kOpOutput);
     }
     MS_LOG(DEBUG) << "RunOpInVM end";
     return result_v;
@@ -872,7 +862,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     result_v = std::make_shared<ValueTuple>(std::vector{result_v});
   }
   if (op_run_info->requires_grad) {
-    (void)PyNativeAlgo::AutoGradUtil::SetValueGradInfo(result_v, InputType::kOpOutput);
+    (void)AutoGradUtil::SetValueGradInfo(result_v, InputType::kOpOutput);
   }
   MS_LOG(DEBUG) << "RunOpInVM end";
   return result_v;
@@ -932,7 +922,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
   return RunOpInMsInner(op_run_info, backend_op_run_info);
 }
 
-void ForwardExecutor::CreateInputAddressForViewOp(const tensor::BaseTensorPtr &input_tensor,
+void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input_tensor,
                                                   const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   bool is_cpu_address_exist = false;
@@ -957,14 +947,14 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::BaseTensorPtr &i
   if (!is_cpu_address_exist) {
     MS_LOG(DEBUG) << "Input_tensor address is nullptr, need create address.";
     auto address_size = GetTypeByte(input_tensor->Dtype()) * static_cast<size_t>(input_tensor->ElementsNum());
-    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
+    auto kernel_tensor = AnfAlgo::CreateKernelTensor(
       nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
     kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));
     kernel_tensor->set_stream_id(op_run_info->base_op_run_info.stream_id);
 
-    auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    auto device_address = kernel_tensor->device_address();
     input_tensor->set_device_address(device_address);
   }
 
@@ -988,16 +978,16 @@ device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceS
 
 void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
-  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info, op_run_info->requires_grad ? grad()->top_cell() : nullptr);
+  PyNativeAlgo::DataConvert::GetInputTensor(op_run_info);
   for (const auto &value : op_run_info->base_op_run_info.expanded_input_values) {
-    if (!value->isa<tensor::BaseTensor>()) {
+    if (!value->isa<tensor::Tensor>()) {
       continue;
     }
   }
 }
 
 void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info,
-                                             const tensor::BaseTensorPtr &input_tensor,
+                                             const tensor::TensorPtr &input_tensor,
                                              const TensorStorageInfoPtr &storage_info,
                                              runtime::KernelTaskType task_type, bool is_multi_output) {
   MS_EXCEPTION_IF_NULL(input_tensor);
@@ -1011,11 +1001,12 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
   if (task_type == runtime::KernelTaskType::kCOPY_TASK) {
-    input_device_address->kernel_tensor()->set_tensor_storage_info(storage_info);
+    input_device_address->set_tensor_storage_info(storage_info);
   }
 
   // Create view output address
-  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
+
+  auto kernel_tensor = AnfAlgo::CreateKernelTensor(
     nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
     output_tensor->shape(), input_device_address->device_name(), input_device_address->device_id());
   if (input_device_address->GetDeviceType() != device::DeviceType::kAscend) {
@@ -1027,9 +1018,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   kernel_tensor->set_size(input_device_address->GetSize());
   kernel_tensor->set_stream_id(input_device_address->stream_id());
 
-  const auto &device_context = runtime::OpRunner::GetDeviceContext(input_device_address->device_name());
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+  auto output_device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(output_device_address);
 
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
@@ -1038,8 +1027,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
     is_multi_output
       ? autograd::CreationType::kMultiOutput
       : (op_run_info->requires_grad ? autograd::CreationType::kDefault : autograd::CreationType::kNoGradMode);
-  size_t op_index = op_run_info->requires_grad ? grad()->top_cell()->op_index() : 0;
-  PyNativeAlgo::AutoGradUtil::BuildViewAutoGradMeta(input_tensor, output_tensor, op_index, creationType);
+  AutoGradUtil::BuildViewAutoGradMeta(input_tensor, output_tensor, creationType, op_run_info->requires_grad);
   (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
 }
 
@@ -1048,9 +1036,7 @@ ValuePtr ForwardExecutor::RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info
   const auto &outputs = RunOpBackendInner(op_run_info, backend_op_run_info);
   bool is_out_sequence = (op_run_info->base_op_run_info.abstract == nullptr ||
                           op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>());
-  const auto &result_v =
-    PyNativeAlgo::AutoGradUtil::VectorRefToValue(outputs, op_run_info->requires_grad, is_out_sequence,
-                                                 op_run_info->requires_grad ? grad()->top_cell()->op_index() : 0);
+  const auto &result_v = AutoGradUtil::VectorRefToValue(outputs, op_run_info->requires_grad, is_out_sequence);
   MS_LOG(DEBUG) << "RunOpInMs end";
   return result_v;
 }

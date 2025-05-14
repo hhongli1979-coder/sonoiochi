@@ -283,6 +283,38 @@ const std::pair<size_t, size_t> MemBufAllocator::FreeIdleMemsByEagerFree() {
   return std::make_pair(eager_free_size, real_free_size);
 }
 
+size_t MemBufAllocator::ReleaseFreeBlocks() {
+  size_t release_size = 0;
+  for (auto iter = mem_blocks_.begin(); iter != mem_blocks_.end();) {
+    auto mem_block = *iter;
+    MemBuf mem_buf(mem_block->size_, mem_block->addr_, mem_block->stream_id_, mem_block, MemBufStatus::kMemBufIdle);
+    // Judge if mem block in free mem bufs.
+    auto &&it = free_mem_bufs_.find(&mem_buf);
+    if (it == free_mem_bufs_.end()) {
+      iter++;
+      continue;
+    }
+    auto mem_buf_it = *it;
+    if (mem_buf_it->addr_ == mem_block->addr_ && mem_buf_it->size_ == mem_block->size_) {
+      MS_LOG(INFO) << "Release mem block : " << mem_block->ToJson() << ".";
+      bool ret = mem_block_cleaner_(mem_block);
+      if (!ret) {
+        MS_LOG(WARNING) << "Clean mem block : " << mem_block->ToJson() << " failed.";
+        iter++;
+        continue;
+      }
+      free_mem_bufs_.erase(it);
+      delete mem_buf_it;
+      release_size += mem_block->size_;
+      delete mem_block;
+      iter = mem_blocks_.erase(iter);
+    } else {
+      iter++;
+    }
+  }
+  return release_size;
+}
+
 std::string MemBufAllocator::DumpStateInfo() const {
   std::stringstream ss;
   ss << "Dump state info for " << BriefInfo() << "\n";
@@ -634,11 +666,12 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
   std::set<size_t> processed_keep_addrs;
   for (size_t i = 0; i < keep_addrs.size(); i++) {
     auto keep_addr = keep_addrs[i];
-    if (processed_keep_addrs.count((size_t)keep_addr) > 0) {
+    size_t keep_addr_to_size = reinterpret_cast<size_t>(keep_addr);
+    if (processed_keep_addrs.count(keep_addr_to_size) > 0) {
       MS_LOG(INFO) << "Duplicate keep address : " << keep_addr << ".";
       continue;
     }
-    (void)processed_keep_addrs.insert((size_t)keep_addr);
+    (void)processed_keep_addrs.insert(keep_addr_to_size);
     auto &&it = candidates.upper_bound(keep_addr);
     if (it == candidates.begin()) {
       MS_LOG(WARNING) << "Locate keep addr : " << keep_addr << " failed.";
@@ -647,10 +680,10 @@ std::vector<MemBuf *> AbstractDynamicMemPool::DoFreePartTensorMems(const std::ve
     auto iter = --it;
     auto mem_buf = iter->second.first;
     auto allocator = iter->second.second;
-    size_t base_start = (size_t)mem_buf->addr_;
+    size_t base_start = reinterpret_cast<size_t>(mem_buf->addr_);
     size_t base_end = base_start + mem_buf->size_;
-    size_t keep_start = (size_t)keep_addr;
-    size_t keep_end = keep_start + (size_t)keep_addr_sizes[i];
+    size_t keep_start = keep_addr_to_size;
+    size_t keep_end = keep_start + keep_addr_sizes[i];
     // Since free part tensor mem may double free keep addr, continue for these keep addrs.
     if (keep_start >= base_end) {
       MS_LOG(WARNING) << "Check range error, base start : " << base_start << ", base end : " << base_end
@@ -1038,6 +1071,11 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
 }
 
 const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree() {
+  if (!IsEnableVmm() && !IsEnableEagerFree()) {
+    MS_LOG(WARNING) << "FreeIdleMemsByEagerFree is not allowed since vmm is not enabled.";
+    return std::make_pair(0L, 0L);
+  }
+
   MS_LOG(INFO) << "Free idle mems by eager free start, allocator size : " << stream_id_allocators_.size() << ".";
   eager_free_count_++;
 
@@ -1061,6 +1099,16 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
 
   mem_stat_.eager_free_size_ += total_eager_free_size;
   return {total_eager_free_size, total_real_free_size};
+}
+
+size_t AbstractDynamicMemPool::ReleaseFreeBlocks() {
+  MS_LOG(INFO) << "Release free blocks start.";
+  size_t release_free_size = 0;
+  for (auto &stream_id_allocator : stream_id_allocators_) {
+    release_free_size += stream_id_allocator.second->ReleaseFreeBlocks();
+  }
+  MS_LOG(INFO) << "Release free blocks size : " << release_free_size << ".";
+  return release_free_size;
 }
 
 // The statistics information.

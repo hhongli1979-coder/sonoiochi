@@ -90,6 +90,7 @@ const char kRuntimeMultiStream[] = "multi_stream";
 const char kRuntimePipeline[] = "pipeline";
 const char kRuntimeGraphPipeline[] = "graph_pipeline";
 const char kRuntimeKbkSubGraphMode[] = "kbk_sub_graph_mode";
+const char kRuntimeCommunicationLaunchGroup[] = "communication_launch_group";
 const char kRuntimeView[] = "view";
 const char kRuntimeInsertTensorMove[] = "insert_tensormove";
 const char kRuntimeAllfinite[] = "all_finite";
@@ -291,13 +292,6 @@ inline bool IsExecuteSimulation() {
   static const auto simulation_level = common::GetEnv(kSimulationLevel);
   static const auto simu_execute = (simulation_level == kSimulationLevelExecute);
   return simu_execute;
-}
-
-inline bool IsDryRun() {
-  static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
-  static const auto launch_skipped = GetEnv(kLaunchSkippedEnv);
-  static const bool skip_launch = (launch_skipped == "all" || launch_skipped == "ALL" || IsCompileSimulation());
-  return skip_launch;
 }
 
 inline void SplitString(const std::string &str, char delim, std::set<std::string> *output_list) {

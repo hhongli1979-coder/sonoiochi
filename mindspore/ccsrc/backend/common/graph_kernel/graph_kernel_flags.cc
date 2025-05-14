@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2024 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,7 +25,7 @@
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "utils/file_utils.h"
-#include "include/common/utils/utils.h"
+#include "ops_utils/op_constants.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -386,6 +386,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("disable_matmul_post_fusion", &disable_matmul_post_fusion);
   reg.AddFlag("enable_allreduce_prologue_fusion", &enable_allreduce_prologue_fusion);
   reg.AddFlag("enable_allreduce_epilogue_fusion", &enable_allreduce_epilogue_fusion);
+  reg.AddFlag("exact_precision_mode", &exact_precision_mode);
 
   // Integer flags
   reg.AddFlag("reduce_fuse_depth", &reduce_fuse_depth);
@@ -468,6 +469,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_lite_conv_tuning"] = enable_lite_conv_tuning;
   json["enable_vectorization"] = enable_vectorization;
   json["enable_dynamic_shape_fusion"] = enable_dynamic_shape_fusion;
+  json["exact_precision_mode"] = exact_precision_mode;
 
   json["opt_level"] = opt_level;
   json["fusion_ops_level"] = fusion_ops_level;
