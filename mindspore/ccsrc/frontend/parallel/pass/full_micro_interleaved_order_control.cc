@@ -166,7 +166,7 @@ void CreateGroupForMicroInterleaved(const CNodePtr &comm_cnode, size_t micro_int
   comm_cnode->set_input(0, NewValueNode(new_comm_prim));
 }
 
-void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
+void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager, const FuncGraphPtr &graph
                                   const interleaved_node_pair_vector &micro_interleaved_node_list) {
   for (size_t i = 0; i < micro_interleaved_node_list.size(); ++i) {
     auto comm_node_list = micro_interleaved_node_list[i].second;
@@ -193,15 +193,16 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager,
     auto comm_node_b_output_node = comm_node_b_node_users.front().first;
     MS_LOG(WARNING) << "order: " << GetValue<size_t>(comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER));
 
+    common::AnfAlgo::InsertDepend(comm_node_b, comm_node_a_input_node, manager, graph, "insert depend 1");
     //if(common::GetEnv("ENABLE_insert_diy") == "1"){
        //std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, comm_node_a_input_node};
-       std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a_input_node, comm_node_b};
-       auto depend_node1 = comm_node_a_input_node->func_graph()->NewCNode(depend1_inputs);
-       MS_LOG(WARNING) << "depend_node1: " << depend_node1->DebugString();
-       MS_EXCEPTION_IF_NULL(depend_node1);
-       depend_node1->set_abstract(comm_node_a_input_node->abstract()->Clone());
-       depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
-       manager->SetEdge(comm_node_b_node_users.front().first, comm_node_b_node_users.front().second, depend_node1);
+       //std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a_input_node, comm_node_b};
+       //auto depend_node1 = comm_node_a_input_node->func_graph()->NewCNode(depend1_inputs);
+      MS_LOG(WARNING) << "depend_node1: ";
+       //MS_EXCEPTION_IF_NULL(depend_node1);
+       //depend_node1->set_abstract(comm_node_a_input_node->abstract()->Clone());
+       //depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
+       //manager->SetEdge(comm_node_b_node_users.front().first, comm_node_b_node_users.front().second, depend_node1);
        
     //} else {
     // comm_node_b_input -> depend -> comm_node_a_output
@@ -279,7 +280,7 @@ void CreateExtraGroupForModelParallelCommNode(const std::vector<CNodePtr> &origi
   }
 }
 
-void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager,
+void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager, const FuncGraphPtr &graph,
                                   const std::vector<CNodePtr> &origin_nodes_topological, int pipeline_micro = -1) {
   // 1 order forward_node, and the node with same MICRO_INTERLEAVED_FORWARD_COMM_ORDER is the micro interleaved pair
   // nodes.
@@ -322,7 +323,7 @@ void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager,
     CreateExtraGroupForModelParallelCommNode(origin_nodes_topological, micro_interleaved_forward_node_list);
     CreateExtraGroupForModelParallelCommNode(origin_nodes_topological, micro_interleaved_backward_node_list);
   }
-  InsertInterleavedNodesDepend(manager, micro_interleaved_forward_node_list);
+  InsertInterleavedNodesDepend(manager, graph, micro_interleaved_forward_node_list);
   //InsertInterleavedNodesDepend(manager, micro_interleaved_backward_node_list);
 }
 
@@ -363,7 +364,7 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
   std::list<CNodePtr> orders = graph->GetOrderedCnodes();
   std::vector<CNodePtr> origin_nodes_topological(orders.cbegin(), orders.cend());
   if (parallel::ParallelContext::GetInstance()->pipeline_stage_split_num() == 1) {
-    MicroInterleavedOrderControl(manager, origin_nodes_topological);
+    MicroInterleavedOrderControl(manager, graph, origin_nodes_topological);
     MS_LOG(INFO) << "m3";
 //    std::list<CNodePtr> orders = graph->GetOrderedCnodes();
 //    std::vector<CNodePtr> nodes_topological(orders.cbegin(), orders.cend());
