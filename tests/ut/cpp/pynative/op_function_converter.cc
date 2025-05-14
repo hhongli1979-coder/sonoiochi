@@ -28,6 +28,7 @@
 namespace mindspore {
 namespace pynative {
 class PyBoostConverterTest : public PyCommon {};
+class PyBoostPythonArgParser : public PyCommon {};
 
 /// Feature: Test Pyboost Converter.
 /// Description: Test ToBasicInt for pyboost input converter.

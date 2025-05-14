@@ -1250,7 +1250,7 @@ def deprecated_tensor_unique(input, sorted=True, return_inverse=False, return_co
     """
     if not F.isconstant(return_inverse) or not F.isconstant(return_counts):
         raise ValueError(
-            f"For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
+            "For 'unique_ext', 'return_inverse' and 'return_counts' cannot be mutable")
     if dim is None:
         y, inverse_, counts = unique2_(
             input, sorted, return_inverse, return_counts)
@@ -1633,7 +1633,7 @@ def deprecated_tensor_addmm(input, mat1, mat2, *, beta=1, alpha=1):
 
 # 543
 def tensor_put_(input, index, source, accumulate=False):
-    raise RuntimeError(f"There is no branch to go function tensor_put_!")
+    raise RuntimeError("There is no branch to go function tensor_put_!")
 
 
 # 790
@@ -1758,6 +1758,11 @@ def tensor_hardshrink(input, lambd=0.5):
 # 931
 def deprecated_tensor_nansum(input, axis=(), keepdims=False, *, dtype=None):
     return nansum(input, axis, keepdims, dtype=dtype)
+
+
+# 974
+def tensor_as_strided(input, size, stride, storage_offset=None):
+    raise NotImplementedError("as_strided not support CPU and GPU.")
 
 
 # 244 log1p
