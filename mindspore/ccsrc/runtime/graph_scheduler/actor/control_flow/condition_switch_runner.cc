@@ -133,9 +133,14 @@ void ConditionSwitchRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *con
     return;
   }
   MS_EXCEPTION_IF_NULL(input_kernel_tensors_[0]);
-  bool index = input_kernel_tensors_[0]->GetValueWithCheck<bool>();
+
+  bool index_bool = input_kernel_tensors_[0]->GetValueWithCheck<bool>();
   if (common::IsDryRun()) {
-    index = true;
+    index_bool = true;
+  }
+  int index = 0;
+  if (index_bool) {
+    index = 1;
   }
   MS_LOG(DEBUG) << "Index:" << index << " for actor:" << GetAID();
   if (index >= branch_names_.size()) {

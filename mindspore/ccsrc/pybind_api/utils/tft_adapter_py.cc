@@ -164,6 +164,7 @@ void FinalizeCommunication() {
   MS_LOG(WARNING) << "Finalize sub communication";
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
   for (const auto &item : group_info) {
+    distributed::collective::CollectiveManager::instance()->ClearUniqueID(item.first);
     if (item.first == kHcclWorldGroup) {
       continue;
     }
