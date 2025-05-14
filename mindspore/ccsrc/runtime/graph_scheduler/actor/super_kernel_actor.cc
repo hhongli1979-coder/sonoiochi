@@ -777,7 +777,6 @@ void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, O
   if (!enable_input_optimize_) {
     return;
   }
-  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FetchParameterInput");
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
     size_t kernel_input_index = parameter_index.first;
     bool is_first_user = kernel_actor->is_first_used_params_[kernel_input_index];
