@@ -205,6 +205,13 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager, const Func
        depend_node1->set_abstract(comm_node_a_input_node->abstract()->Clone());
        depend_node1->AddAttr("micro_interleaved_depend1", MakeValue(true));
        manager->SetEdge(comm_node_a_input_node, kIndex1, depend_node1);
+
+       std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_node_a_input_node->input(kIndex2), comm_node_b};
+       auto depend_node2 = comm_node_a_input_node->func_graph()->NewCNode(depend2_inputs);
+       MS_EXCEPTION_IF_NULL(depend_node2);
+       depend_node2->set_abstract(comm_node_a_input_node->abstract()->Clone());
+       depend_node1->AddAttr("micro_interleaved_depend2", MakeValue(true));
+       manager->SetEdge(comm_node_a_input_node, kIndex2, depend_node2);
        
     //} else {
     // comm_node_b_input -> depend -> comm_node_a_output
