@@ -1225,6 +1225,30 @@ void AbstractEnhancedDynamicMemPool::ReportMemoryPoolInfo() {
   }
 }
 
+void AbstractEnhancedDynamicMemPool::ReportMemoryPoolMallocInfoToMstx(void *addr, size_t size) {
+  if (memory_mstx_is_enabled_callback_ && memory_mstx_is_enabled_callback_()) {
+    // Report memory data to mstx.
+    if (memory_mstx_region_callback_) {
+      memory_mstx_region_callback_(addr, size);
+    }
+    if (memory_mstx_heap_callback_) {
+      memory_mstx_heap_callback_(addr);
+    }
+  }
+}
+
+void AbstractEnhancedDynamicMemPool::ReportMemoryPoolFreeInfoToMstx(void *addr) {
+  if (memory_mstx_is_enabled_callback_ && memory_mstx_is_enabled_callback_()) {
+    // Report memory data to mstx.
+    if (memory_mstx_unregion_callback_) {
+      memory_mstx_unregion_callback_(addr);
+    }
+    if (memory_mstx_heap_callback_) {
+      memory_mstx_heap_callback_(addr);
+    }
+  }
+}
+
 MemoryTimeEventPtr AbstractEnhancedDynamicMemPool::GenAllocateMemoryTimeEvent(const void *addr, size_t size,
                                                                               uint32_t stream_id, bool from_persistent,
                                                                               bool is_persistent) {

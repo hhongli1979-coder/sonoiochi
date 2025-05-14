@@ -254,6 +254,16 @@ class BACKEND_EXPORT DynamicMemPool {
     memory_profiler_callback_ = memory_profiler_callback;
   }
 
+  void SetMemoryMstxCallback(const std::function<void(void *, size_t)> memory_mstx_region_callback,
+                             const std::function<void(void *)> memory_mstx_unregion_callback,
+                             const std::function<void *(void *)> memory_mstx_heap_callback,
+                             const std::function<bool()> memory_mstx_is_enabled_callback) {
+    memory_mstx_region_callback_ = memory_mstx_region_callback;
+    memory_mstx_unregion_callback_ = memory_mstx_unregion_callback;
+    memory_mstx_heap_callback_ = memory_mstx_heap_callback;
+    memory_mstx_is_enabled_callback_ = memory_mstx_is_enabled_callback;
+  }
+
   // Set rank id getter for memory pool to generate dump path.
   virtual void SetRankIdGetter(const std::function<size_t()> &rank_id_getter) {
     if (rank_id_getter != nullptr) {
@@ -267,6 +277,10 @@ class BACKEND_EXPORT DynamicMemPool {
   std::function<void()> memory_profiler_callback_{nullptr};
   std::function<size_t()> rank_id_getter_ = []() { return SIZE_MAX; };
   std::function<void()> pipeline_callback_{nullptr};
+  std::function<void(void *, size_t)> memory_mstx_region_callback_{nullptr};
+  std::function<void(void *)> memory_mstx_unregion_callback_{nullptr};
+  std::function<void *(void *)> memory_mstx_heap_callback_{nullptr};
+  std::function<bool()> memory_mstx_is_enabled_callback_{nullptr};
 };
 
 // Recording information for debugging the memory allocator.
