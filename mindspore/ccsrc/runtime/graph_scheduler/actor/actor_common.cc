@@ -233,6 +233,9 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
   if (common::IsCompileSimulation()) {
     return true;
   }
+  if (EnableSkipLaunchKernel()){
+    return true;
+  }
   static std::string launch_skipped = "";
   static bool first_get_launch_skipped_env = true;
   static const char kLaunchSkippedEnv[] = "MS_KERNEL_LAUNCH_SKIP";
@@ -375,6 +378,14 @@ bool EnableRuntimePipeline() {
 #endif
 
   return true;
+}
+
+bool EnableSkipLaunchKernel() {
+  static const bool skip_launch_kernel = common::IsEnableRuntimeConfig(common::kRuntimeSkipLaunchKernel);
+  if (skip_launch_kernel) {
+    return true;
+  }
+  return false;
 }
 
 bool EnableParallelDispatchKernel() {
