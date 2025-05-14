@@ -231,6 +231,18 @@ mstxDomainHandle_t MstxDispatcher::DomainCreate(const char *name) {
 
 void MstxDispatcher::DomainDestroy(mstxDomainHandle_t domain) { MstxImpl::GetInstance().DomainDestroyImpl(domain); }
 
+void MstxDispatcher::MemRegionsRegister(mstxDomainHandle_t domain, mstxMemRegionsRegisterBatch_t const *desc) {
+  MstxImpl::GetInstance().MemRegionsRegisterImpl(domain, desc);
+}
+
+void MstxDispatcher::MemRegionsUnregister(mstxDomainHandle_t domain, mstxMemRegionsUnregisterBatch_t const *desc) {
+  MstxImpl::GetInstance().MemRegionsUnregisterImpl(domain, desc);
+}
+
+mstxMemHeapHandle_t MstxDispatcher::MemHeapRegister(mstxDomainHandle_t domain, mstxMemHeapDesc_t const *desc) {
+  return MstxImpl::GetInstance().MemHeapRegisterImpl(domain, desc);
+}
+
 void MstxDispatcher::Enable() {
   MS_LOG(INFO) << "enable mstx";
   MstxImpl::GetInstance().ProfEnable();
@@ -243,6 +255,40 @@ void MstxDispatcher::Disable() {
 
 bool MstxDispatcher::IsEnable() { return MstxImpl::GetInstance().IsEnable(); }
 
+bool MstxDispatcher::IsMsleaksEnable() {
+  static bool isEnable = IsMsleaksEnableImpl();
+  return isEnable;
+}
+
+bool MstxDispatcher::IsMsleaksEnableImpl() {
+  bool ret = false;
+  const char *envVal = std::getenv("LD_PRELOAD");
+  if (envVal == nullptr) {
+    return ret;
+  }
+  static const std::string soName = "libascend_kernel_hook.so";
+  std::stringstream ss(envVal);
+  std::string path;
+  while (std::getline(ss, path, ':')) {
+    path = MstxRealPath(path);
+    if ((path.size() > soName.size()) && (path.substr(path.size() - soName.size()) == soName)) {
+      ret = true;
+      break;
+    }
+  }
+  return ret;
+}
+
+std::string MstxDispatcher::MstxRealPath(const std::string &path) {
+  if (path.empty() || path.size() > 4096) {
+    return "";
+  }
+  char realPath[4096] = {0};
+  if (realpath(path.c_str(), realPath) == nullptr) {
+    return "";
+  }
+  return std::string(realPath);
+}
 }  // namespace ascend
 }  // namespace profiler
 }  // namespace mindspore
