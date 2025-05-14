@@ -563,7 +563,7 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
           profiler::mstxDomainHandle_t msleaksDomain =
             profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
           profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr,
-                                                  static_cast<int64_t>(instance_->TotalMemStatistics())};
+                                                   static_cast<int64_t>(instance_->TotalMemStatistics())};
           profiler::mstxMemHeapDesc_t heapDesc;
           heapDesc.typeSpecificDesc = reinterpret_cast<void const *>(&desc);
           return profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
