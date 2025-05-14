@@ -41,6 +41,7 @@ struct AscendProfilerConfig {
   bool pcie{false};
   bool sysIo{false};
   bool sysInterconnection{false};
+  std::string hostSys;
   bool withStack{false};
   bool mstx{false};
   bool parallelStrategy{false};
@@ -53,9 +54,10 @@ struct AscendProfilerConfig {
 
   AscendProfilerConfig() = default;
   AscendProfilerConfig(uint32_t deviceId, uint32_t rankId, bool profileMemory, bool l2Cache, bool hbmDdr, bool sysIo,
-                       bool sysInterconnection, bool withStack, bool mstx, bool parallelStrategy, bool pcie,
-                       const std::string &profilerLevel, const std::string &aicoreMetrics,
-                       const std::string &outputPath, const std::string &frameworkDataPath)
+                       bool sysInterconnection, const std::string &hostSys, bool withStack, bool mstx,
+                       bool parallelStrategy, bool pcie, const std::string &profilerLevel,
+                       const std::string &aicoreMetrics, const std::string &outputPath,
+                       const std::string &frameworkDataPath)
       : deviceId(deviceId),
         rankId(rankId),
         profileMemory(profileMemory),
@@ -64,6 +66,7 @@ struct AscendProfilerConfig {
         pcie(pcie),
         sysIo(sysIo),
         sysInterconnection(sysInterconnection),
+        hostSys(hostSys),
         withStack(withStack),
         mstx(mstx),
         parallelStrategy(parallelStrategy),
@@ -81,6 +84,7 @@ struct AscendProfilerConfig {
     pcie = false;
     sysIo = false;
     sysInterconnection = false;
+    hostSys.clear();
     withStack = false;
     parallelStrategy = false;
     cpuTrace = false;

@@ -205,6 +205,7 @@ class JitLevel:
 
 
 class ExportType(Enum):
+    """export type"""
     Db = "db"
     Text = "text"
 
@@ -212,3 +213,11 @@ class ExportType(Enum):
 class CannLibName:
     """CANN lib name"""
     CANN_MSPTI = "libmspti.so"
+
+class HostSystem(Enum):
+    """host system"""
+    CPU = "cpu"
+    MEM = "mem"
+    DISK = "disk"
+    NET_WORK = "network"
+    OSRT = "osrt"
