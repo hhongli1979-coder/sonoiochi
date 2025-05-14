@@ -34,7 +34,6 @@
 #include "include/backend/mem_reuse/mem_pool_util.h"
 #include "include/common/utils/stream_util.h"
 #include "ir/device_event.h"
-#include "debug/profiler/mstx/mstx_symbol.h"
 
 namespace mindspore {
 namespace device {
@@ -253,7 +252,7 @@ class BACKEND_EXPORT DynamicMemPool {
 
   void SetMemoryMstxCallback(const std::function<void(void *, size_t)> memory_mstx_region_callback,
                              const std::function<void(void *)> memory_mstx_unregion_callback,
-                             const std::function<profiler::mstxMemHeapHandle_t(void *)> memory_mstx_heap_callback,
+                             const std::function<void *(void *)> memory_mstx_heap_callback,
                              const std::function<bool()> memory_mstx_is_enabled_callback) {
     memory_mstx_region_callback_ = memory_mstx_region_callback;
     memory_mstx_unregion_callback_ = memory_mstx_unregion_callback;
@@ -276,7 +275,7 @@ class BACKEND_EXPORT DynamicMemPool {
   std::function<void()> pipeline_callback_{nullptr};
   std::function<void(void *, size_t)> memory_mstx_region_callback_{nullptr};
   std::function<void(void *)> memory_mstx_unregion_callback_{nullptr};
-  std::function<profiler::mstxMemHeapHandle_t(void *)> memory_mstx_heap_callback_{nullptr};
+  std::function<void *(void *)> memory_mstx_heap_callback_{nullptr};
   std::function<bool()> memory_mstx_is_enabled_callback_{nullptr};
 };
 
