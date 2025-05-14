@@ -2918,7 +2918,7 @@ void AnfAlgo::InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_
   MS_EXCEPTION_IF_NULL(post_cnode);
   //MS_LOG(INFO) << "post_node_input_index: " << GetValue<int64_t>(post_node_input_index);
   MS_LOG(INFO) << "post node: " << post_node->cast<CNodePtr>()->DebugString();
-  MS_LOG(INFO) << "post node input: " << post_node->input(post_node_input_index)->cast<CNodePtr>()->DebugString();
+  MS_LOG(INFO) << "post node input: " << post_cnode->input(post_node_input_index)->cast<CNodePtr>()->DebugString();
   std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(post_node_input_index),
                                           prior_node};
   auto depend_node = root->NewCNode(depend_input);
