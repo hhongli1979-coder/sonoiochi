@@ -327,7 +327,7 @@ void MicroInterleavedOrderControl(const FuncGraphManagerPtr &manager, const Func
   //InsertInterleavedNodesDepend(manager, micro_interleaved_backward_node_list);
 }
 
-void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager,
+void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager, const AnfNodePtr &graph,
                                           const std::vector<CNodePtr> &origin_nodes_topological) {
   // 1 order forward_node, and the node with same MICRO_INTERLEAVED_FORWARD_COMM_ORDER is the micro interleaved pair
   // nodes.
@@ -335,7 +335,7 @@ void MicroInterleavedOrderControlPipeline(const FuncGraphManagerPtr &manager,
   size_t pipeline_micro_size = parallel::ParallelContext::GetInstance()->pipeline_micro_size();
   MS_LOG(INFO) << "The pipeline micro size in micro interleaved is: " << pipeline_micro_size;
   for (size_t pipeline_micro_id = 0; pipeline_micro_id < pipeline_micro_size; ++pipeline_micro_id) {
-    MicroInterleavedOrderControl(manager, origin_nodes_topological, pipeline_micro_id);
+    MicroInterleavedOrderControl(manager, graph, origin_nodes_topological, pipeline_micro_id);
   }
   return;
 }
@@ -375,7 +375,7 @@ void FullMicroInterleavedOrderControl(const FuncGraphPtr &graph) {
 //    }
     return;
   }
-  MicroInterleavedOrderControlPipeline(manager, origin_nodes_topological);
+  MicroInterleavedOrderControlPipeline(manager, graph, origin_nodes_topological);
 }
 }  // namespace parallel
 }  // namespace mindspore
