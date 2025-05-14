@@ -56,7 +56,9 @@ Tensor
     mindspore.mint.chunk
     mindspore.mint.concat
     mindspore.mint.count_nonzero
+    mindspore.mint.dstack
     mindspore.mint.gather
+    mindspore.mint.hstack
     mindspore.mint.index_add
     mindspore.mint.index_select
     mindspore.mint.masked_select
