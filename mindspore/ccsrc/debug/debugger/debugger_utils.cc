@@ -686,7 +686,7 @@ inline string TensorToString(mindspore::tensor::TensorPtr tensor) {
   if (!tensor) {
     return "null";
   }
-  return tensor->data().ToString(tensor->data_type(), tensor->shape(), false);
+  return tensor->DataToString(false);
 }
 
 inline string ShapeToString(const ShapeVector &shape) {

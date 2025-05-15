@@ -438,7 +438,7 @@ py::tuple TensorPybind::GetPyTupleShape(const Tensor &tensor) {
 
 py::tuple TensorPybind::GetPyTupleStrides(const Tensor &tensor) {
   std::vector<ssize_t> shape(tensor.shape().begin(), tensor.shape().end());
-  std::vector<ssize_t> strides = GetStrides(shape, tensor.data().itemsize());
+  std::vector<ssize_t> strides = GetStrides(shape, tensor.DataItemSize());
   py::tuple py_strides(strides.size());
   for (size_t i = 0; i < strides.size(); ++i) {
     py_strides[i] = py::int_(strides[i]);
@@ -446,7 +446,7 @@ py::tuple TensorPybind::GetPyTupleStrides(const Tensor &tensor) {
   return py_strides;
 }
 
-py::int_ TensorPybind::GetPyItemSize(const Tensor &tensor) { return tensor.data().itemsize(); }
+py::int_ TensorPybind::GetPyItemSize(const Tensor &tensor) { return tensor.DataItemSize(); }
 
 py::int_ TensorPybind::GetPyNBytes(const Tensor &tensor) { return tensor.DataNBytes(); }
 
@@ -639,7 +639,7 @@ py::object TensorPybind::ToList(const TensorPtr &tensor) {
 }
 
 py::object TensorPybind::Item(const TensorPtr &tensor) {
-  auto tensor_element_count = tensor->data().size();
+  auto tensor_element_count = tensor->DataSize();
   if (tensor_element_count != 1) {
     MS_EXCEPTION(ValueError) << "The tensor should have only one element, but got " << tensor_element_count << ","
                              << " more than one element is ambiguous.";

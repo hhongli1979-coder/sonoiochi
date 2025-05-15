@@ -2384,7 +2384,7 @@ void SetScalarToTensor(const std::vector<ValuePtr> &values, const tensor::Tensor
   MS_LOG(DEBUG) << "Set scalar tuple to tensor, dst size:" << tensor->DataNBytes();
   for (size_t i = 0; i < values.size(); ++i) {
     // Check mem size.
-    if (SizeToLong(abstract::TypeIdSize(tensor_type_id) * (i + 1)) > tensor->DataNBytes()) {
+    if (abstract::TypeIdSize(tensor_type_id) * (i + 1) > tensor->DataNBytes()) {
       MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Value size:" << values.size()
                                  << " type:" << tensor_type_id << " out of range:" << tensor->DataNBytes();
     }
@@ -2508,8 +2508,8 @@ tensor::TensorPtr AnfRuntimeAlgorithm::SequenceToTensor(const ValuePtr &value) {
       const auto &src_tensor = sub_value->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(src_tensor);
       MS_EXCEPTION_IF_NULL(src_tensor->data_c());
-      auto ret = memcpy_s((reinterpret_cast<char *>(dst_ptr)) + i * size,
-                          static_cast<size_t>(new_tensor->DataNBytes()), src_tensor->data_c(), size);
+      auto ret = memcpy_s((reinterpret_cast<char *>(dst_ptr)) + i * size, static_cast<size_t>(new_tensor->DataNBytes()),
+                          src_tensor->data_c(), size);
       if (ret != EOK) {
         MS_LOG(INTERNAL_EXCEPTION)
           << "#dmsg#Runtime error info:#dmsg#Failed to copy data into tensor, memcpy_s errorno: " << ret;

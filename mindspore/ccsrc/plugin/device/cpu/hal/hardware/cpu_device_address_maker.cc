@@ -30,8 +30,10 @@ DeviceSyncPtr MakeCPUDeviceAddress(TypeId data_type, const ShapeVector &shape, v
   auto data_size = SizeOf(shape) * abstract::TypeIdSize(data_type);
   auto device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({"CPU", device_id});
 
-  return device_context->device_res_manager_->CreateDeviceAddress(data_ptr, data_size, shape, Format::DEFAULT_FORMAT,
-                                                                  data_type, "CPU", device_id, 0);
+  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    data_ptr, data_size, shape, Format::DEFAULT_FORMAT, data_type, "CPU", device_id, 0);
+  device_address->set_deleter(deleter);
+  return device_address;
 }
 
 REGISTER_DEVICE_ADDRESS_MAKER(device::DeviceType::kCPU, [](TypeId data_type, const ShapeVector &shape, void *data_ptr,

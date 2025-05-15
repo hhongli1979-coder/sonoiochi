@@ -164,7 +164,7 @@ static PyObject *TensorPython_get_size(PyObject *self, void *) {
 static PyObject *TensorPython_get_itemsize(PyObject *self, void *) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  ssize_t itemsize = obj->value.GetTensor()->data().itemsize();
+  ssize_t itemsize = obj->value.GetTensor()->DataItemSize();
   return PyLong_FromSsize_t(itemsize);
   HANDLE_MS_EXCEPTION_END
 }

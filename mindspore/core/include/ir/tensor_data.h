@@ -580,8 +580,8 @@ class TensorDataImpl : public TensorData {
   std::string file_path_{""};
 };
 
-std::string GetTensorDataString(TypeId data_type, const ShapeVector &shape, void *data, size_t size, size_t ndim,
-                                bool use_comma);
+MS_CORE_API std::string GetTensorDataString(TypeId data_type, const ShapeVector &shape, void *data, size_t size,
+                                            size_t ndim, bool use_comma);
 
 template <template <class> class ImplClass = TensorDataImpl, typename... Args>
 TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {

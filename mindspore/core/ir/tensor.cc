@@ -488,7 +488,7 @@ std::string Tensor::ToStringRepr() const {
   auto dtype = Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
   buf << "Tensor(shape=" << ShapeToString(shape_) << ", dtype=" << dtype->ToString()
-      << ", value=" << ((data().ndim() > 1) ? '\n' : ' ') << DataToString(true) << ')';
+      << ", value=" << ((DataNDim() > 1) ? '\n' : ' ') << DataToString(true) << ')';
   return buf.str();
 }
 
