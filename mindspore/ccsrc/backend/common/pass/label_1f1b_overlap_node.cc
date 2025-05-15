@@ -32,7 +32,39 @@
 namespace mindspore {
 namespace opt {
 namespace {
-void LabelBpBegin(const std::vector<CNodePtr> &begin_cnodes, const std::string &output_tags) {
+void LabelInputNodes(const CNodePtr& first_all2all) {
+  std::queue<AnfNodePtr> anf_queue;
+  anf_queue.push(first_all2all);
+  std::unordered_set<AnfNodePtr> visited;
+  while (!anf_queue.empty()) {
+    auto queue_end = anf_queue.front();
+    anf_queue.pop();
+    if (visited.find(queue_end) != visited.end()) {
+      continue;
+    }
+    (void)visited.insert(queue_end);
+    if (!IsPrimitiveCNode(queue_end)) {
+      continue;
+    }
+    auto cnode_queue_end = queue_end->cast<CNodePtr>();
+    cnode_queue_end->AddAttr("last_all2all_node_input", MakeValue(true));
+    for (size_t i = 1; i < cnode_queue_end->size(); ++i) {
+      anf_queue.push(cnode_queue_end->input(i));
+    }
+  }
+}
+
+void LabelBpBegin(const CNodePtr& first_all2all,
+                  const std::vector<CNodePtr> &begin_origin_cnodes, const std::string &output_tags) {
+  std::vector<CNodePtr> begin_cnodes;
+  if (first_all2all != nullptr) {
+    LabelInputNodes(first_all2all);
+    std::copy_if(begin_origin_cnodes.begin(), begin_origin_cnodes.end(),
+                 std::back_inserter(begin_cnodes), [](const CNodePtr &node) { return node->HasAttr("last_all2all_node_input"); });
+  } else {
+    begin_cnodes = begin_origin_cnodes;
+  }
+
   if (!begin_cnodes.empty()) {
     size_t middle_cnode_index = begin_cnodes.size() / kSizeTwo;
     auto first_cnode = begin_cnodes[middle_cnode_index];
@@ -134,6 +166,7 @@ void LabelAll2AllInputOutput(const FuncGraphPtr &cur_graph, const std::string &i
   size_t all2all_input_index = 0;
   size_t all2all_output_index = 1;
   size_t last_a2a_index = 0;
+  CNodePtr first_all2all_node = nullptr;
   for (size_t idx = 0; idx < order_cnode_list.size(); ++idx) {
     auto cnode = order_cnode_list[idx];
     if (IsPrimitiveCNode(cnode) && AnfUtils::IsRealKernel(cnode) && !common::AnfAlgo::IsNopNode(cnode) &&
@@ -147,6 +180,9 @@ void LabelAll2AllInputOutput(const FuncGraphPtr &cur_graph, const std::string &i
     }
     if (cnode->HasAttr(kAttrDuplicated)) {
       continue;
+    }
+    if (first_all2all_node != nullptr) {
+      first_all2all_node = cnode;
     }
     last_a2a_index = idx;
     cnode->AddAttr(input_tags, MakeValue<size_t>(all2all_input_index));
@@ -162,7 +198,7 @@ void LabelAll2AllInputOutput(const FuncGraphPtr &cur_graph, const std::string &i
       push_begin_cnode = false;
     }
   }
-  LabelBpBegin(begin_cnodes, output_tags);
+  LabelBpBegin(first_all2all_node, begin_cnodes, output_tags);
   if (last_a2a_index > 0) {
     LabelEndCNode(order_cnode_list, input_tags, all2all_input_index, last_a2a_index);
   }
