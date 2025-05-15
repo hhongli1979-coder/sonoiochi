@@ -34,7 +34,7 @@ const char MSTX_STAGE_RANGE[] = "Range";
 
 const char MSTX_DOMAIN_COMMUNICATION[] = "communication";
 const char MSTX_DOMAIN_DEFAULT[] = "default";
-const char MSLEAKS_DOMAIN[] = "mindspore";
+const char MSTX_DOMAIN_MSLEAKS[] = "mindspore";
 const char MSTX_GETNEXT[] = "GetNext";
 
 class PROFILER_EXPORT MstxImpl {
@@ -60,6 +60,7 @@ class PROFILER_EXPORT MstxImpl {
   void ProfEnable();
   void ProfDisable();
   bool IsEnable();
+  bool IsMsleaksEnable();
 
  private:
   bool IsMsptiEnable();
