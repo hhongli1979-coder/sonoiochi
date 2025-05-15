@@ -34,7 +34,7 @@ const char MSTX_STAGE_RANGE[] = "Range";
 
 const char MSTX_DOMAIN_COMMUNICATION[] = "communication";
 const char MSTX_DOMAIN_DEFAULT[] = "default";
-const char MSTX_DOMAIN_MSLEAKS[] = "mindspore";
+const char MSTX_DOMAIN_MSLEAKS[] = "mindsporeMemPool";
 const char MSTX_GETNEXT[] = "GetNext";
 
 class PROFILER_EXPORT MstxImpl {
