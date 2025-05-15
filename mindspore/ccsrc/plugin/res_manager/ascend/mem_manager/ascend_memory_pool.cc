@@ -624,7 +624,7 @@ bool AscendMemoryPool::UseEnhancedMemoryPool() {
   bool enable_debug_log = common::GetEnv("GLOG_v") == "0";
   bool enable_memory_vlog = IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY);
   return enable_debugger || enable_debug_log || enable_memory_vlog ||
-         common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsDryRun() ||
+         common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsCompileSimulation() ||
          profiler::MstxImpl::GetInstance().IsMsleaksEnable();
 }
 
