@@ -1,5 +1,5 @@
 topprouter:
-    description: |
+    description:  |
       TopPRouter implementation in MOE.
 
       Inputs:
