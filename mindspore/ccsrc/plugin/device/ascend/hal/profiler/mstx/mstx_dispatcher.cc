@@ -231,18 +231,6 @@ mstxDomainHandle_t MstxDispatcher::DomainCreate(const char *name) {
 
 void MstxDispatcher::DomainDestroy(mstxDomainHandle_t domain) { MstxImpl::GetInstance().DomainDestroyImpl(domain); }
 
-void MstxDispatcher::MemRegionsRegister(mstxDomainHandle_t domain, mstxMemRegionsRegisterBatch_t const *desc) {
-  MstxImpl::GetInstance().MemRegionsRegisterImpl(domain, desc);
-}
-
-void MstxDispatcher::MemRegionsUnregister(mstxDomainHandle_t domain, mstxMemRegionsUnregisterBatch_t const *desc) {
-  MstxImpl::GetInstance().MemRegionsUnregisterImpl(domain, desc);
-}
-
-mstxMemHeapHandle_t MstxDispatcher::MemHeapRegister(mstxDomainHandle_t domain, mstxMemHeapDesc_t const *desc) {
-  return MstxImpl::GetInstance().MemHeapRegisterImpl(domain, desc);
-}
-
 void MstxDispatcher::Enable() {
   MS_LOG(INFO) << "enable mstx";
   MstxImpl::GetInstance().ProfEnable();
