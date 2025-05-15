@@ -57,9 +57,7 @@ void LoadMstxApiSymbol(const std::string &ascend_path) {
   mstxMemRegionsUnregister_ = DlsymAscendFuncObj(mstxMemRegionsUnregister, handler);
   mstxMemHeapRegister_ = DlsymAscendFuncObj(mstxMemHeapRegister, handler);
 #endif
-  g_mstx_support = mstxMarkA_ != nullptr && mstxRangeStartA_ != nullptr && mstxRangeEnd_ != nullptr &&
-                   mstxMemRegionsRegister_ != nullptr && mstxMemRegionsUnregister_ != nullptr &&
-                   mstxMemHeapRegister_ != nullptr;
+  g_mstx_support = mstxMarkA_ != nullptr && mstxRangeStartA_ != nullptr && mstxRangeEnd_ != nullptr;
   g_mstx_domain_support = mstxDomainCreateA_ != nullptr && mstxDomainDestroy_ != nullptr &&
                           mstxDomainMarkA_ != nullptr && mstxDomainRangeStartA_ != nullptr &&
                           mstxDomainRangeEnd_ != nullptr && mstxMemRegionsRegister_ != nullptr &&
