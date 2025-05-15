@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,44 +14,38 @@
  * limitations under the License.
  */
 
-#include "infer/apply_add_sign.h"
+#include "infer/ops_func_impl/apply_add_sign.h"
 
+#include <memory>
 #include <map>
 #include <set>
-#include <utility>
+#include <string>
+#include <vector>
 
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "abstract/utils.h"
 #include "base/base.h"
+#include "base/float16.h"
 #include "ir/anf.h"
-#include "ir/dtype/container.h"
-#include "ir/dtype/number.h"
 #include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "mindapi/base/type_id.h"
 #include "mindapi/helper.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "utils/shape_utils.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::TupleShapePtr ApplyAddSignInferShape(const PrimitivePtr &primitive,
-                                               const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr ApplyAddSignInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const int64_t kInputNum = 7;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto var_shape = input_args[kInputIndex0]->GetShape();
   auto m_shape = input_args[kInputIndex1]->GetShape();
   auto var_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(var_shape)[kShape];
@@ -61,6 +55,7 @@ abstract::TupleShapePtr ApplyAddSignInferShape(const PrimitivePtr &primitive,
     abstract::ShapePtr m_shape_dyn = std::make_shared<abstract::Shape>(std::vector<int64_t>{-2});
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape_dyn, m_shape_dyn});
   }
+
   auto lr_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex2]->GetShape())[kShape];
   auto alpha_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex3]->GetShape())[kShape];
   auto sign_decay_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex4]->GetShape())[kShape];
@@ -107,18 +102,13 @@ abstract::TupleShapePtr ApplyAddSignInferShape(const PrimitivePtr &primitive,
   if (beta_shape_rank == 1 && beta_shape[0] > 0) {
     (void)CheckAndConvertUtils::CheckInteger("beta_shape[0]", beta_shape[0], kEqual, kShapeSize, prim_name);
   }
+
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{var_shape, m_shape});
 }
 
-TuplePtr ApplyAddSignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr ApplyAddSignInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(prim);
   auto prim_name = prim->name();
-  const int64_t kInputNum = 7;
-  (void)CheckAndConvertUtils::CheckInteger("Input number", SizeToLong(input_args.size()), kGreaterEqual, kInputNum,
-                                           prim_name);
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto var_type = input_args[kInputIndex0]->GetType();
   auto m_type = input_args[kInputIndex1]->GetType();
   auto lr_type = input_args[kInputIndex2]->GetType();
@@ -144,36 +134,19 @@ TuplePtr ApplyAddSignInferType(const PrimitivePtr &prim, const std::vector<Abstr
   std::map<std::string, TypePtr> args_beta;
   (void)args_beta.insert(std::make_pair("beta_type", beta_type));
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_beta, valid_types, prim_name);
+
   return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, m_type});
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(ApplyAddSign, BaseOperator);
-AbstractBasePtr ApplyAddSignInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                  const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto infer_type = ApplyAddSignInferType(primitive, input_args);
-  auto infer_shape = ApplyAddSignInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
+BaseShapePtr ApplyAddSignFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyAddSignInferShape(primitive, input_args);
 }
 
-// AG means auto generated
-class OPS_API AGApplyAddSignInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAddSignInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAddSignInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAddSignInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(ApplyAddSign, prim::kPrimApplyAddSign, AGApplyAddSignInfer, false);
+TypePtr ApplyAddSignFuncImpl::InferType(const PrimitivePtr &primitive,
+                                        const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyAddSignInferType(primitive, input_args);
+}
 }  // namespace ops
 }  // namespace mindspore

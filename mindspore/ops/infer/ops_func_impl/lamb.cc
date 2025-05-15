@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,29 +14,31 @@
  * limitations under the License.
  */
 
-#include "infer/lamb.h"
+#include "infer/ops_func_impl/lamb.h"
 
+#include <memory>
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "abstract/utils.h"
 #include "base/base.h"
+#include "base/float16.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
 #include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "mindapi/base/type_id.h"
 #include "mindapi/helper.h"
 #include "mindspore/ops/op_def/math_ops.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 
 namespace mindspore {
 namespace ops {
@@ -63,19 +65,21 @@ TypePtr LambInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
                                 kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   (void)CheckAndConvertUtils::CheckTensorTypeSame(type_dict, num_type, prim_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("grad", gradient_type, num_type, prim_name);
+
   std::map<std::string, TypePtr> type_dict1;
-  (void)type_dict1.emplace("beta1", beta1_type);
-  (void)type_dict1.emplace("beta2", beta2_type);
-  (void)type_dict1.emplace("epsilon", epsilon_type);
-  (void)type_dict1.emplace("lr", lr_type);
-  (void)type_dict1.emplace("decay", decay_type);
-  std::set<TypePtr> float_set = {kFloat32};
+  type_dict1.emplace("lr", lr_type);
+  type_dict1.emplace("beta1", beta1_type);
+  type_dict1.emplace("beta2", beta2_type);
+  type_dict1.emplace("epsilon", epsilon_type);
+  type_dict1.emplace("decay", decay_type);
+  const std::set<TypePtr> float_set = {kFloat32};
   (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(type_dict1, float_set, prim_name, true);
 
   (void)CheckAndConvertUtils::CheckTypeValid("global_step", global_step_type, num_type, prim_name);
 
   return var_type;
 }
+
 BaseShapePtr LambInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
@@ -105,39 +109,13 @@ BaseShapePtr LambInferShape(const PrimitivePtr &primitive, const std::vector<Abs
 }
 }  // namespace
 
-MIND_API_OPERATOR_IMPL(Lamb, BaseOperator);
-
-AbstractBasePtr LambInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  for (auto item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  const int64_t kInputNum = 10;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, prim_name);
-  auto infer_type = LambInferType(primitive, input_args);
-  auto infer_shape = LambInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
+BaseShapePtr LambFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                      const std::vector<AbstractBasePtr> &input_args) const {
+  return LambInferShape(primitive, input_args);
 }
 
-// AG means auto generated
-class OPS_API AGLambInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return LambInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return LambInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return LambInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(Lamb, prim::kPrimLamb, AGLambInfer, false);
+TypePtr LambFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  return LambInferType(primitive, input_args);
+}
 }  // namespace ops
 }  // namespace mindspore

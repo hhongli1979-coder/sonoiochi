@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,35 +14,36 @@
  * limitations under the License.
  */
 
-#include "infer/apply_adadelta.h"
+#include "infer/ops_func_impl/apply_adadelta.h"
 
+#include <memory>
 #include <map>
 #include <set>
-#include <utility>
+#include <string>
+#include <vector>
 
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
-#include "abstract/utils.h"
 #include "base/base.h"
+#include "base/float16.h"
 #include "ir/anf.h"
-#include "ir/dtype/container.h"
-#include "ir/dtype/number.h"
 #include "ir/primitive.h"
+#include "ir/tensor.h"
+#include "mindapi/base/type_id.h"
 #include "mindapi/helper.h"
-#include "mindspore/ops/op_def/nn_optimizer_ops.h"
-#include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
+#include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-abstract::TupleShapePtr ApplyAdadeltaInferShape(const PrimitivePtr &primitive,
-                                                const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr ApplyAdadeltaInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
 
   auto var_shape = input_args[kInputIndex0]->GetShape();
@@ -85,7 +86,7 @@ abstract::TupleShapePtr ApplyAdadeltaInferShape(const PrimitivePtr &primitive,
     std::vector<abstract::BaseShapePtr>{var_shape, accum_shape, accum_update_shape});
 }
 
-TuplePtr ApplyAdadeltaInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr ApplyAdadeltaInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto prim_name = primitive->name();
   auto var_type = input_args[kInputIndex0]->GetType();
   auto accum_type = input_args[kInputIndex1]->GetType();
@@ -105,45 +106,27 @@ TuplePtr ApplyAdadeltaInferType(const PrimitivePtr &primitive, const std::vector
 
   std::map<std::string, TypePtr> args_lr;
   (void)args_lr.insert(std::make_pair("lr_type", lr_type));
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_lr, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_lr, valid_types, prim_name);
 
   std::map<std::string, TypePtr> args_rho;
   (void)args_rho.insert(std::make_pair("rho_type", rho_type));
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_rho, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_rho, valid_types, prim_name);
 
   std::map<std::string, TypePtr> args_epsilon;
   (void)args_epsilon.insert(std::make_pair("epsilon_type", epsilon_type));
-  (void)CheckAndConvertUtils::CheckScalarOrTensorTypesSame(args_epsilon, valid_types, prim_name);
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(args_epsilon, valid_types, prim_name);
 
   return std::make_shared<Tuple>(std::vector<TypePtr>{var_type, accum_type, accum_update_type});
 }
 }  // namespace
-
-MIND_API_OPERATOR_IMPL(ApplyAdadelta, BaseOperator);
-AbstractBasePtr ApplyAdadeltaInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                   const std::vector<AbstractBasePtr> &input_args) {
-  auto infer_type = ApplyAdadeltaInferType(primitive, input_args);
-  auto infer_shape = ApplyAdadeltaInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
+BaseShapePtr ApplyAdadeltaFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyAdadeltaInferShape(primitive, input_args);
 }
 
-// AG means auto generated
-class OPS_API AGApplyAdadeltaInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAdadeltaInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAdadeltaInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return ApplyAdadeltaInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(ApplyAdadelta, prim::kPrimApplyAdadelta, AGApplyAdadeltaInfer, false);
+TypePtr ApplyAdadeltaFuncImpl::InferType(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) const {
+  return ApplyAdadeltaInferType(primitive, input_args);
+}
 }  // namespace ops
 }  // namespace mindspore

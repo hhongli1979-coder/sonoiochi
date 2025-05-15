@@ -20,4 +20,5 @@ inplace_threshold:
   dispatch:
     enable: True
     Ascend: InplaceThresholdAscend
-  
+    CPU: None
+    GPU: None

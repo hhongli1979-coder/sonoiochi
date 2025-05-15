@@ -209,6 +209,7 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &SparseApplyProximalAdag
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
        .AddOutputAttr(kNumberTypeFloat32)
        .AddOutputAttr(kNumberTypeFloat32)
        .AddOutInRef(0, 0),
@@ -221,6 +222,7 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &SparseApplyProximalAdag
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
        .AddOutputAttr(kNumberTypeFloat32)
        .AddOutputAttr(kNumberTypeFloat32)
        .AddOutInRef(0, 0),
