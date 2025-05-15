@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@
 #include "ir/anf.h"
 #include "mindspore/ccsrc/backend/common/somas/somas_solver_pre.h"
 #include "mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
+#include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace gpto {  // Graph Parallel Topology Optimizer
@@ -41,7 +42,7 @@ using Memory = uint64_t;
 using GptoTaskId = size_t;
 using PeId = size_t;
 using GptoTaskType = size_t;  // kVec, kCube, kComm, kComm2, ..., kCommN (arbitrary number of comm streams)
-enum GptoTensorType { kSimple = 0, kWorkspace, kGraphOutput, kGraphInput };
+enum GptoTensorType { kSimple = 0, kWorkspace, kGraphOutput, kGraphInput, kNumTensorTypes };
 enum class PEsSort { kSortByLoad = 0, kSortByValidStart, kNumPEsSort };
 enum GPTO_MODE { kComp = 1, kCompComm = 2, kCompCubeComm = 3, kCompCommGroup = 4, kNumModes = 5 };
 enum TaskSort {
@@ -133,20 +134,15 @@ class GptoTask {
     depth_ = 0;
     succ_diff_type_ = 0;
     weighted_length_ = 0.0;
-    start_ = SIZE_MAX;
-    end_ = 0;
     pred_comm_ = 0;
     pred_cube_ = 0;
     name_ = name;
     initial_mem_impact_ = 0;
-    minus_mem_impact_ = 0;
     workspace_memory_ = 0;
-    lower_bound_ = 0;
     subgraph_id_ = SIZE_MAX;
     subgraph_id_parent_ = SIZE_MAX;
     condition_switch_ = false;
     condition_gather_ = false;
-    position_ = 0;
     s_value_ = 0;
     a_value_ = 0.0;
     m_value_ = 0;
@@ -178,12 +174,10 @@ class GptoTask {
     initial_mem_impact_ = t.initial_mem_impact_;
     minus_mem_impact_ = t.minus_mem_impact_;
     workspace_memory_ = t.workspace_memory_;
-    lower_bound_ = t.lower_bound_;
     subgraph_id_ = t.subgraph_id_;
     subgraph_id_parent_ = t.subgraph_id_parent_;
     condition_switch_ = t.condition_switch_;
     condition_gather_ = t.condition_gather_;
-    post_order_time_ = t.post_order_time_;
     position_ = t.position_;
     s_value_ = t.s_value_;
     a_value_ = t.a_value_;
@@ -194,12 +188,25 @@ class GptoTask {
     cost_s_value_ = t.cost_s_value_;
     cost_a_value_ = t.cost_a_value_;
     cost_m_value_ = t.cost_m_value_;
+    post_order_time_ = t.post_order_time_;
     parents_ = t.parents_;
+    mw_parents_ = t.mw_parents_;
     children_ = t.children_;
     in_tensors_ = t.in_tensors_;
     out_tensors_ = t.out_tensors_;
     workspace_tensors_ = t.workspace_tensors_;
     recv_events_ = t.recv_events_;
+  }
+
+  ~GptoTask() {
+    parents_.clear();
+    mw_parents_.clear();
+    children_.clear();
+    in_tensors_.clear();
+    out_tensors_.clear();
+    workspace_tensors_.clear();
+    in_weights_.clear();
+    recv_events_.clear();
   }
 
   GptoTaskId id() const { return id_; }
@@ -212,22 +219,24 @@ class GptoTask {
   size_t depth() const { return depth_; }
   size_t succ_diff_type() const { return succ_diff_type_; }
   double weighted_length() const { return weighted_length_; }
-  Time start() const { return start_; }
-  Time end() const { return end_; }
+  Time start(const size_t &task_sort, const size_t &pes_sort) { return start_[task_sort][pes_sort]; }
+  Time end(const size_t &task_sort, const size_t &pes_sort) { return end_[task_sort][pes_sort]; }
   size_t pred_comm() const { return pred_comm_; }
   size_t pred_cube() const { return pred_cube_; }
   std::string name() const { return name_; }
   Memory initial_mem_impact() const { return initial_mem_impact_; }
-  Memory minus_mem_impact() const { return minus_mem_impact_; }
+  Memory minus_mem_impact(const size_t &task_sort, const size_t &pes_sort) {
+    return minus_mem_impact_[task_sort][pes_sort];
+  }
+  Memory minus_mem_impact_greedy_height() { return minus_mem_impact_greedy_height_; }
   Memory workspace_memory() const { return workspace_memory_; }
-  Time lower_bound() const { return lower_bound_; }
   size_t subgraph_id() const { return subgraph_id_; }
   size_t subgraph_id_parent() const { return subgraph_id_parent_; }
   bool condition_switch() const { return condition_switch_; }
   bool condition_gather() const { return condition_gather_; }
   size_t post_order_time() const { return post_order_time_; }
 
-  size_t position() const { return position_; }
+  size_t position(const size_t &task_sort, const size_t &pes_sort) { return position_[task_sort][pes_sort]; }
   size_t s_value() const { return s_value_; }
   double a_value() const { return a_value_; }
   size_t m_value() const { return m_value_; }
@@ -240,53 +249,56 @@ class GptoTask {
 
   std::set<std::weak_ptr<GptoTask>, SortByIdWeak> &parents() { return parents_; }
   std::set<std::shared_ptr<GptoTask>, SortByIdShared> &children() { return children_; }
+  std::vector<std::weak_ptr<GptoTask>> &mw_parents() { return mw_parents_; }
   std::set<std::shared_ptr<GptoTensor>> &in_tensors() { return in_tensors_; }
   std::vector<std::shared_ptr<GptoTensor>> &out_tensors() { return out_tensors_; }
   std::vector<std::shared_ptr<GptoTensor>> &workspace_tensors() { return workspace_tensors_; }
   std::set<std::weak_ptr<GptoTask>, SortByTypeWeak> &recv_events() { return recv_events_; }
 
-  void set_id(GptoTaskId id) { id_ = id; }
-  void set_real_type(GptoTaskType real_type) { real_type_ = real_type; }
-  void set_gpto_type(GptoTaskType gpto_type) { gpto_type_ = gpto_type; }
-  void set_cnode(CNodePtr cnode) { cnode_ = cnode; }
-  void set_cost(Time cost) { cost_ = cost; }
-  void set_bottom_level(Time bottom_level) { bottom_level_ = bottom_level; }
-  void set_top_level(Time top_level) { top_level_ = top_level; }
-  void set_depth(size_t depth) { depth_ = depth; }
-  void set_succ_diff_type(size_t succ_diff_type) { succ_diff_type_ = succ_diff_type; }
-  void set_weighted_length(double weighted_length) { weighted_length_ = weighted_length; }
-  void set_start(Time start) { start_ = start; }
-  void set_end(Time end) { end_ = end; }
-  void set_pred_comm(size_t pred_comm) { pred_comm_ = pred_comm; }
-  void set_pred_cube(size_t pred_cube) { pred_cube_ = pred_cube; }
-  void set_name(std::string name) { name_ = name; }
-  void set_initial_mem_impact(Memory mem_add) { initial_mem_impact_ = mem_add; }
-  void set_minus_mem_impact(Memory mem_add) { minus_mem_impact_ = mem_add; }
-  void set_workspace_memory(Memory workspace_memory) { workspace_memory_ = workspace_memory; }
-  void set_lower_bound(Time lb) { lower_bound_ = lb; }
-  void set_subgraph_id(size_t id) { subgraph_id_ = id; }
-  void set_subgraph_id_parent(size_t id_parent) { subgraph_id_parent_ = id_parent; }
-  void set_condition_switch(bool cond) { condition_switch_ = cond; }
-  void set_condition_gather(bool cond) { condition_gather_ = cond; }
-  void set_post_order_time(size_t post) { post_order_time_ = post; }
-  void set_position(size_t pos) { position_ = pos; }
-  void set_s_value(size_t s) { s_value_ = s; }
-  void set_a_value(double a) { a_value_ = a; }
-  void set_m_value(size_t m) { m_value_ = m; }
-  void set_sw_value(Memory sw) { weighted_s_value_ = sw; }
-  void set_aw_value(double aw) { weighted_a_value_ = aw; }
-  void set_mw_value(Memory mw) { weighted_m_value_ = mw; }
-  void set_sc_value(Time sc) { cost_s_value_ = sc; }
-  void set_ac_value(double ac) { cost_a_value_ = ac; }
-  void set_mc_value(Time mc) { cost_m_value_ = mc; }
+  void set_id(const GptoTaskId &id) { id_ = id; }
+  void set_real_type(const GptoTaskType &real_type) { real_type_ = real_type; }
+  void set_gpto_type(const GptoTaskType &gpto_type) { gpto_type_ = gpto_type; }
+  void set_cnode(const CNodePtr &cnode) { cnode_ = cnode; }
+  void set_cost(const Time &cost) { cost_ = cost; }
+  void set_bottom_level(const Time &bottom_level) { bottom_level_ = bottom_level; }
+  void set_top_level(const Time &top_level) { top_level_ = top_level; }
+  void set_depth(const size_t &depth) { depth_ = depth; }
+  void set_succ_diff_type(const size_t &succ_diff_type) { succ_diff_type_ = succ_diff_type; }
+  void set_weighted_length(const double &weighted_length) { weighted_length_ = weighted_length; }
+  void set_start(const Time &start, const size_t &task_sort, const size_t &pes_sort) {
+    start_[task_sort][pes_sort] = start;
+  }
+  void set_end(const Time &end, const size_t &task_sort, const size_t &pes_sort) { end_[task_sort][pes_sort] = end; }
+  void set_pred_comm(const size_t &pred_comm) { pred_comm_ = pred_comm; }
+  void set_pred_cube(const size_t &pred_cube) { pred_cube_ = pred_cube; }
+  void set_name(const std::string &name) { name_ = name; }
+  void set_initial_mem_impact(const Memory &mem_add) { initial_mem_impact_ = mem_add; }
+  void set_minus_mem_impact(const Memory &mem_add, const size_t &task_sort, const size_t &pes_sort) {
+    minus_mem_impact_[task_sort][pes_sort] = mem_add;
+  }
+  void set_minus_mem_impact_greedy_height(const Memory &mem) { minus_mem_impact_greedy_height_ = mem; }
+  void set_workspace_memory(const Memory &workspace_memory) { workspace_memory_ = workspace_memory; }
+  void set_subgraph_id(const size_t &id) { subgraph_id_ = id; }
+  void set_subgraph_id_parent(const size_t &id_parent) { subgraph_id_parent_ = id_parent; }
+  void set_condition_switch(const bool &cond) { condition_switch_ = cond; }
+  void set_condition_gather(const bool &cond) { condition_gather_ = cond; }
+  void set_post_order_time(const size_t &post) { post_order_time_ = post; }
+  void set_position(const size_t &pos, const size_t &task_sort, const size_t &pes_sort) {
+    position_[task_sort][pes_sort] = pos;
+  }
+  void set_s_value(const size_t &s) { s_value_ = s; }
+  void set_a_value(const double &a) { a_value_ = a; }
+  void set_m_value(const size_t &m) { m_value_ = m; }
+  void set_sw_value(const Memory &sw) { weighted_s_value_ = sw; }
+  void set_aw_value(const double &aw) { weighted_a_value_ = aw; }
+  void set_mw_value(const Memory &mw) { weighted_m_value_ = mw; }
+  void set_sc_value(const Time &sc) { cost_s_value_ = sc; }
+  void set_ac_value(const double &ac) { cost_a_value_ = ac; }
+  void set_mc_value(const Time &mc) { cost_m_value_ = mc; }
 
-  void AddParent(std::weak_ptr<GptoTask> parent) { parents_.insert(parent); }
-  void RemoveParent(std::weak_ptr<GptoTask> parent) { parents_.erase(parent); }
-  void ClearParents() { parents_.clear(); }
-
-  void AddChild(std::shared_ptr<GptoTask> child) { children_.insert(child); }
-  void RemoveChild(std::shared_ptr<GptoTask> child) { children_.erase(child); }
-  void ClearChildren() { children_.clear(); }
+  void AddParent(const std::weak_ptr<GptoTask> &parent) { parents_.insert(parent); }
+  void AddMWParent(const std::weak_ptr<GptoTask> &mw_parent) { mw_parents_.push_back(mw_parent); }
+  void AddChild(const std::shared_ptr<GptoTask> &child) { children_.insert(child); }
 
   void AssignCost(Time cost) {
     if (cost == 0) {
@@ -298,10 +310,6 @@ class GptoTask {
     weighted_length_ = cost_;
   }
 
-  void ResetStartEnd() {
-    start_ = SIZE_MAX;
-    end_ = 0;
-  }
   std::unordered_map<std::shared_ptr<GptoTask>, Memory> &in_weights() { return in_weights_; }
   Memory &in_weights_sum() { return in_weights_sum_; }
   void set_in_weights(std::unordered_map<std::shared_ptr<GptoTask>, Memory> in_weights) { in_weights_ = in_weights; }
@@ -319,21 +327,21 @@ class GptoTask {
   size_t depth_;
   size_t succ_diff_type_;
   double weighted_length_;
-  Time start_;
-  Time end_;
+  std::unordered_map<size_t, std::unordered_map<size_t, Time>> start_;  // for multi-threading
+  std::unordered_map<size_t, std::unordered_map<size_t, Time>> end_;    // for multi-threading
   size_t pred_comm_;
   size_t pred_cube_;
   std::string name_;
   Memory initial_mem_impact_;
-  Memory minus_mem_impact_;
+  std::unordered_map<size_t, std::unordered_map<size_t, Memory>> minus_mem_impact_;  // for multi-threading
+  Memory minus_mem_impact_greedy_height_;  // for simple multi-threading dynamic greedy height task sorting
   Memory workspace_memory_;
-  Time lower_bound_;
 
   size_t subgraph_id_;
   size_t subgraph_id_parent_;
   bool condition_switch_;
   bool condition_gather_;
-  size_t position_;
+  std::unordered_map<size_t, std::unordered_map<size_t, size_t>> position_;  // for multi-threading
   size_t s_value_;
   double a_value_;
   size_t m_value_;
@@ -346,8 +354,10 @@ class GptoTask {
   size_t post_order_time_;
 
   std::set<std::weak_ptr<GptoTask>, SortByIdWeak> parents_;
+  std::vector<std::weak_ptr<GptoTask>> mw_parents_;
   std::set<std::shared_ptr<GptoTask>, SortByIdShared> children_;
-  std::set<std::shared_ptr<GptoTensor>> in_tensors_;
+  std::set<std::shared_ptr<GptoTensor>>
+    in_tensors_;  // keep ordered set for fusion and communication node process support
   std::vector<std::shared_ptr<GptoTensor>> out_tensors_;
   std::vector<std::shared_ptr<GptoTensor>> workspace_tensors_;
   std::unordered_map<std::shared_ptr<GptoTask>, Memory> in_weights_;
@@ -359,7 +369,7 @@ using TaskSortFunction = bool (*)(GptoTaskPtr const &, GptoTaskPtr const &);
 using KernelWithIndex = session::KernelWithIndex;
 
 struct TaskDepthSort {
-  bool operator()(const GptoTaskPtr t1, const GptoTaskPtr t2) const {
+  inline bool operator()(const GptoTaskPtr &t1, const GptoTaskPtr &t2) const {
     return t1->depth() < t2->depth() || (t1->depth() == t2->depth() && t1->id() < t2->id());
   }
 };
@@ -373,8 +383,9 @@ class GptoTensor {
   std::weak_ptr<GptoTask> source_;
   GptoTensorType type_;
   std::set<std::weak_ptr<GptoTask>, GptoTask::SortByIdWeak> consumers_;
-  Time lifetime_end_;
-  std::weak_ptr<GptoTask> last_consumer_;
+  std::unordered_map<size_t, std::unordered_map<size_t, Time>> lifetime_end_;  // for multi-threading
+  std::unordered_map<size_t, std::unordered_map<size_t, std::weak_ptr<GptoTask>>>
+    last_consumer_;  // for multi-threading
   bool contiguous_;
 
  public:
@@ -395,6 +406,8 @@ class GptoTensor {
     source_ = t.source_;
     type_ = t.type_;
     consumers_ = t.consumers_;
+    lifetime_end_ = t.lifetime_end_;
+    last_consumer_ = t.last_consumer_;
     contiguous_ = t.contiguous_;
   }
 
@@ -406,21 +419,23 @@ class GptoTensor {
   const std::weak_ptr<GptoTask> &source() { return source_; }
   const GptoTensorType &type() const { return type_; }
   std::set<std::weak_ptr<GptoTask>, GptoTask::SortByIdWeak> &consumers() { return consumers_; }
-  const Time &lifetime_end() const { return lifetime_end_; }
-  const std::weak_ptr<GptoTask> &last_consumer() { return last_consumer_; }
+  const Time &lifetime_end(const size_t &t, const size_t &p) { return lifetime_end_[t][p]; }
+  const std::weak_ptr<GptoTask> &last_consumer(const size_t &t, const size_t &p) { return last_consumer_[t][p]; }
   const bool &contiguous() { return contiguous_; }
 
-  void set_type(GptoTensorType type) { type_ = type; }
-  void set_original_weight(Memory original_weight) { original_weight_ = original_weight; }
-  void set_weight(Memory weight) { weight_ = weight; }
-  void set_lifetime_end(Time le) { lifetime_end_ = le; }
-  void set_last_consumer(std::weak_ptr<GptoTask> lc) { last_consumer_ = lc; }
+  void set_type(const GptoTensorType &type) { type_ = type; }
+  void set_original_weight(const Memory &original_weight) { original_weight_ = original_weight; }
+  void set_weight(const Memory &weight) { weight_ = weight; }
+  void set_lifetime_end(const Time &le, const size_t &t, const size_t &p) { lifetime_end_[t][p] = le; }
+  void set_last_consumer(const std::weak_ptr<GptoTask> &lc, const size_t &t, const size_t &p) {
+    last_consumer_[t][p] = lc;
+  }
   void set_contiguous(const bool &cont) { contiguous_ = cont; }
 };
 using GptoTensorPtr = std::shared_ptr<GptoTensor>;
 
 struct GptoTensorIdSort {
-  bool operator()(const GptoTensorPtr t1, const GptoTensorPtr t2) const { return t1->id() < t2->id(); }
+  bool operator()(const GptoTensorPtr &t1, const GptoTensorPtr &t2) const { return t1->id() < t2->id(); }
 };
 
 struct Interval {  // Information extracted by scheduling
@@ -507,12 +522,70 @@ bool SortByCostAValue(const GptoTaskPtr &, const GptoTaskPtr &);
 bool SortByCostMValue(const GptoTaskPtr &, const GptoTaskPtr &);
 bool SortByReversePostOrder(const GptoTaskPtr &, const GptoTaskPtr &);
 
+inline constexpr TaskSortFunction TASK_SORT[] = {SortByCostMax,
+                                                 SortByCostMin,
+                                                 SortBySuccDiff,
+                                                 SortByBottomLevelMax,
+                                                 SortByBottomLevelMin,
+                                                 SortByTopLevelMax,
+                                                 SortByTopLevelMin,
+                                                 SortByBottomTopLevelMaxSum,
+                                                 SortByBottomTopLevelMinSum,
+                                                 SortByBottomTopLevelComposite,
+                                                 SortByWeightedLength,
+                                                 SortByDepthMax,
+                                                 SortByDepthMin,
+                                                 SortByPredComm,
+                                                 SortByPredCommDepth,
+                                                 SortByPredCube,
+                                                 SortByGreedyHeight,
+                                                 SortBySValue,
+                                                 SortByAValue,
+                                                 SortByMValue,
+                                                 SortByWeightedSValue,
+                                                 SortByWeightedAValue,
+                                                 SortByWeightedMValue,
+                                                 SortByCostSValue,
+                                                 SortByCostAValue,
+                                                 SortByCostMValue,
+                                                 SortByReversePostOrder};
+
+inline constexpr std::string_view TASK_SORT_NAMES[] = {"SortByCostMax",
+                                                       "SortByCostMin",
+                                                       "SortBySuccDiff",
+                                                       "SortByBottomLevelMax",
+                                                       "SortByBottomLevelMin",
+                                                       "SortByTopLevelMax",
+                                                       "SortByTopLevelMin",
+                                                       "SortByBottomTopLevelMaxSum",
+                                                       "SortByBottomTopLevelMinSum",
+                                                       "SortByBottomTopLevelComposite",
+                                                       "SortByWeightedLength",
+                                                       "SortByDepthMax",
+                                                       "SortByDepthMin",
+                                                       "SortByPredComm",
+                                                       "SortByPredCommDepth",
+                                                       "SortByPredCube",
+                                                       "SortByGreedyHeight",
+                                                       "SortBySValue",
+                                                       "SortByAValue",
+                                                       "SortByMValue",
+                                                       "SortByWeightedSValue",
+                                                       "SortByWeightedAValue",
+                                                       "SortByWeightedMValue",
+                                                       "SortByCostSValue",
+                                                       "SortByCostAValue",
+                                                       "SortByCostMValue",
+                                                       "SortByReversePostOrder"};
+
+inline constexpr std::string_view PE_NAME_SORT[] = {"SortByLoad", "SortByValidStart"};
+
 // Scheduling to dependencies (events) functions
 bool Overlap(const Time &, const Time &, const Time &, const Time &);
 size_t ScheduleToEvents(const SchedulingOutput &);
 size_t MemorySafetyEvents(const SchedulingOutput &);
 void MockExecutionOrder(const SchedulingOutput &,
-                        std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> *, size_t);
+                        std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> *, const size_t &);
 void UpdateExecutionOrder(const KernelGraphPtr &, const SchedulingOutput &);
 
 // Task-related functions
@@ -532,7 +605,7 @@ void StandardInputCase(const GptoTaskPtr &GptoTask, std::unordered_set<void *> *
                        std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_gpto_map_ptr);
 void CleanOutput(size_t index, CNodePtr pre_node, GptoTaskPtr pre_task, const GptoTaskPtr &GptoTask);
 void CleanWorkspace(CNodePtr pre_node, const GptoTaskPtr &pre_task, const GptoTaskPtr &task);
-void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, const std::vector<GptoTaskPtr> &tasks);
+void ExtractOutputWorkspaceTensors(const std::vector<GptoTaskPtr> &tasks);
 KernelWithIndex GetVisitKernelWithReturnType(const AnfNodePtr &ori_node, size_t ori_index,
                                              std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_map_ptr);
 void GraphOutputProcess(const KernelGraphPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *);
@@ -548,47 +621,52 @@ void UpdateRefNodeGpto(const KernelGraphPtr &, std::unordered_map<CNodePtr, Gpto
 SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *, const KernelGraphPtr &,
                                        std::unordered_map<CNodePtr, GptoTaskPtr> *, bool *);
 SchedulingOutput MemAwareScheduler(const SchedulingInput &, [[maybe_unused]] std::map<std::string, size_t> *);
+void MemAwareSchedulerPre(const std::vector<GptoTaskPtr> &);
+void MemAwareSchedulerLockFreeThreadSafe(std::unordered_map<size_t, std::unordered_map<size_t, SchedulingOutput>> *,
+                                         const std::vector<GptoTaskPtr> &, const bool &);
 SchedulingOutput MemAwareSchedulerCore(const std::vector<GptoTaskPtr> &, const std::map<GptoTaskType, int32_t> &,
-                                       const TaskSortFunction &, bool);
+                                       const size_t &, const size_t &);
 std::tuple<GptoTaskPtr, Time, PeId> ScheduleTaskLoad(
   std::set<GptoTaskPtr, TaskSortFunction> *,
   std::unordered_map<GptoTaskType, std::set<ProcessingElement, SortByLoad>> *, std::unordered_map<GptoTaskId, Time> *,
-  std::map<Time, Memory> *, size_t *);
+  std::map<Time, Memory> *, size_t *, const size_t &, const size_t &);
 std::tuple<GptoTaskPtr, Time, PeId> ScheduleTaskStart(
   std::set<GptoTaskPtr, TaskSortFunction> *, std::unordered_map<GptoTaskType, std::vector<ProcessingElement>> *,
-  std::unordered_map<GptoTaskId, Time> *, std::map<Time, Memory> *, size_t *);
+  std::unordered_map<GptoTaskId, Time> *, std::map<Time, Memory> *, size_t *, const size_t &, const size_t &);
 void AddMemory(const GptoTaskPtr &, const Time &, std::map<Time, Memory> *);
 void SubtractMemory(const GptoTaskPtr &,
                     std::unordered_map<size_t, std::set<std::weak_ptr<GptoTask>, GptoTask::SortByIdWeak>> *,
-                    std::map<Time, Memory> *);
-bool MemoryViolated(const GptoTaskPtr &, const Time &, std::map<Time, Memory> *, size_t *, bool *);
-bool MemoryViolatedCore(const GptoTaskPtr &, const Time &, std::map<Time, Memory> *);
+                    std::map<Time, Memory> *, const size_t &task_sort, const size_t &pes_sort);
+bool MemoryViolated(const GptoTaskPtr &, const Time &, std::map<Time, Memory> *, size_t *, bool *, const size_t &,
+                    const size_t &);
+bool MemoryViolatedCore(const GptoTaskPtr &, const Time &, std::map<Time, Memory> *, const size_t &, const size_t &);
 void UpdateCandidates(std::set<GptoTaskPtr, TaskSortFunction> *, const GptoTaskPtr &,
                       std::unordered_map<GptoTaskId, size_t> *, std::unordered_map<GptoTaskId, Time> *, Time *, Time *,
-                      std::unordered_set<GptoTaskPtr> *, const TaskSortFunction &, const size_t &);
+                      std::unordered_set<GptoTaskPtr> *, const size_t &, const size_t &, const size_t &);
 
+std::tuple<size_t, size_t, size_t, size_t> GetBestSolutions(
+  std::unordered_map<size_t, std::unordered_map<size_t, SchedulingOutput>> *, std::string *,
+  std::pair<std::string, Memory> *);
 void PrintBestSolutionStats(const SchedulingOutput &, const std::vector<GptoTaskPtr> &,
                             const std::map<GptoTaskType, int32_t> &, const std::string &,
                             const std::pair<std::string, Memory> &);
-void UpdateBestSolution(SchedulingOutput *, const SchedulingOutput &, const std::vector<GptoTaskPtr> &, std::string *,
-                        std::unordered_map<GptoTaskPtr, Time> *, std::unordered_map<GptoTaskPtr, Time> *, size_t,
-                        size_t);
-void UpdateBestMemorySolution(const std::string &, const SchedulingOutput &, std::pair<std::string, Memory> *, size_t,
-                              size_t);
-// Scheduling auxiliary functions
+
+// Scheduling: auxiliary functions
 void SetGPTOMode();
 void InitializeTasks(const std::vector<GptoTaskPtr> &, std::unordered_map<GptoTaskId, Time> *,
                      std::unordered_map<GptoTaskId, size_t> *, std::set<GptoTaskPtr, TaskSortFunction> *,
                      std::unordered_set<GptoTaskPtr> *,
-                     std::unordered_map<size_t, std::set<std::weak_ptr<GptoTask>, GptoTask::SortByIdWeak>> *);
+                     std::unordered_map<size_t, std::set<std::weak_ptr<GptoTask>, GptoTask::SortByIdWeak>> *,
+                     const size_t &, const size_t &);
 void InsertEdges(const KernelGraphPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *);
 std::map<GptoTaskType, int32_t> GetPEs([[maybe_unused]] std::map<std::string, size_t> *);
 void MakeRootGetNext(const GptoTaskPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *);
 void InitializeProcessingElements(const std::map<GptoTaskType, int32_t> &,
                                   std::unordered_map<GptoTaskType, const std::set<ProcessingElement, SortByLoad>> *,
-                                  std::unordered_map<GptoTaskType, const std::vector<ProcessingElement>> *, bool);
+                                  std::unordered_map<GptoTaskType, const std::vector<ProcessingElement>> *,
+                                  const size_t &);
 void PushTasksToVisit(std::queue<GptoTaskPtr> *, std::unordered_map<size_t, size_t> *, std::weak_ptr<GptoTask> &,
-                      GptoTaskPtr, size_t);
+                      GptoTaskPtr, const size_t &);
 void InitializeTaskInlineCondition(const CNodePtr &, GptoTaskPtr *,
                                    std::unordered_map<GptoTaskPtr, std::pair<size_t, size_t>> *,
                                    std::unordered_map<GptoTaskPtr, std::pair<size_t, size_t>> *);
@@ -598,13 +676,14 @@ void ExtractSwitchGather(std::map<GptoTaskPtr, GptoTaskPtr, TaskDepthSort> *,
 void UpdateTasksInlineCondition(std::unordered_map<CNodePtr, GptoTaskPtr> *,
                                 std::map<GptoTaskPtr, GptoTaskPtr, TaskDepthSort> *);
 void UpdateExecutionOrder(const KernelGraphPtr &, const SchedulingOutput &);
-bool SkipAlgorithm(size_t, size_t);
+bool SkipAlgorithm(const size_t &, const size_t &, const bool &);
 
 // Compute auxiliary values for task sorting criteria
 void ComputeBottomLevelAndWeightedLength(const std::vector<GptoTaskPtr> &);
 void ComputeDepthAndTopLevel(const std::vector<GptoTaskPtr> &);
 void ComputePredComm(const std::vector<GptoTaskPtr> &);
 void ComputePredCube(const std::vector<GptoTaskPtr> &);
+void ComputeSuccDiffType(const std::vector<GptoTaskPtr> &);
 void ComputePostOrder(const std::vector<GptoTaskPtr> &);
 
 // Memory-aware scheduling
@@ -626,9 +705,10 @@ Time LowerBoundPEs(const std::vector<GptoTaskPtr> &, const std::map<GptoTaskType
 Time TotalTime(const std::vector<GptoTaskPtr> &);
 
 // Verification functions
+bool VerifyAll(const std::vector<GptoTaskPtr> &, std::map<Time, Memory> *, const size_t &, const size_t &);
 bool VerifyDAG(const std::vector<GptoTaskPtr> &);
-bool VerifyScheduling(const std::vector<GptoTaskPtr> &);
-bool VerifyMemory(const std::vector<GptoTaskPtr> &, std::map<Time, Memory> *);
+bool VerifyScheduling(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
+bool VerifyMemory(const std::vector<GptoTaskPtr> &, std::map<Time, Memory> *, const size_t &, const size_t &);
 
 // Printing log files
 [[maybe_unused]] void LogSchedulingOutput(const SchedulingInput &, const SchedulingOutput &,
@@ -648,62 +728,74 @@ bool IsGptoDebug();
 // SAM sorting
 void InitializeInTensorsWeight(const GptoTaskPtr &);
 
-void InitializeS(const GptoTaskPtr &, const size_t &);
-void InitializeSW(const GptoTaskPtr &, const size_t &);
-void InitializeSC(const GptoTaskPtr &, const size_t &);
+void InitializeS(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
+void InitializeSW(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
+void InitializeSC(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
 
-void InitializeA(const GptoTaskPtr &, const size_t &);
-void InitializeAW(const GptoTaskPtr &, const size_t &);
-void InitializeAC(const GptoTaskPtr &, const size_t &);
+void InitializeA(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
+void InitializeAW(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
+void InitializeAC(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
 
-void InitializeM(const GptoTaskPtr &, const size_t &);
-void InitializeMW(const GptoTaskPtr &, const size_t &);
-void InitializeMC(const GptoTaskPtr &, const size_t &);
+void InitializeM(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
+void InitializeMW(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
+void InitializeMC(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
 
-void UpdateS(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
-void UpdateSW(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
-void UpdateSC(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
+void UpdateS(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+             [[maybe_unused]] const size_t &);
+void UpdateSW(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+              [[maybe_unused]] const size_t &);
+void UpdateSC(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+              [[maybe_unused]] const size_t &);
 
-void UpdateA(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
-void UpdateAW(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
-void UpdateAC(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
+void UpdateA(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+             [[maybe_unused]] const size_t &);
+void UpdateAW(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+              [[maybe_unused]] const size_t &);
+void UpdateAC(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+              [[maybe_unused]] const size_t &);
 
-void UpdateM(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
-void UpdateMW(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
-void UpdateMC(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
+void UpdateM(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+             [[maybe_unused]] const size_t &);
+void UpdateMW(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+              [[maybe_unused]] const size_t &);
+void UpdateMC(const GptoTaskPtr &, [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &,
+              [[maybe_unused]] const size_t &);
 
-bool VerifyS(const std::vector<GptoTaskPtr> &);
-bool VerifySW(const std::vector<GptoTaskPtr> &);
-bool VerifySC(const std::vector<GptoTaskPtr> &);
+bool VerifyS(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
+bool VerifySW(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
+bool VerifySC(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
 
-bool VerifyA(const std::vector<GptoTaskPtr> &);
-bool VerifyAW(const std::vector<GptoTaskPtr> &);
-bool VerifyAC(const std::vector<GptoTaskPtr> &);
+bool VerifyA(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
+bool VerifyAW(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
+bool VerifyAC(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
 
-bool VerifyM(const std::vector<GptoTaskPtr> &);
-bool VerifyMW(const std::vector<GptoTaskPtr> &);
-bool VerifyMC(const std::vector<GptoTaskPtr> &);
+bool VerifyM(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
+bool VerifyMW(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
+bool VerifyMC(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
 
-using UpdateFunctionSAM = void (*)(const GptoTaskPtr &, [[maybe_unused]] const size_t &);
-using InitializeFunctionSAM = void (*)(const GptoTaskPtr &, const size_t &);
-using VerifyFunctionSAM = bool (*)(const std::vector<GptoTaskPtr> &);
+using UpdateFunctionSAM = void (*)(const GptoTaskPtr &, [[maybe_unused]] const size_t &,
+                                   [[maybe_unused]] const size_t &, [[maybe_unused]] const size_t &);
+using InitializeFunctionSAM = void (*)(const GptoTaskPtr &, const size_t &, const size_t &, const size_t &);
+using VerifyFunctionSAM = bool (*)(const std::vector<GptoTaskPtr> &, const size_t &, const size_t &);
 
-inline std::unordered_map<TaskSortFunction, UpdateFunctionSAM> UPDATE_SAM = {
-  {SortBySValue, UpdateS},          {SortByAValue, UpdateA},          {SortByMValue, UpdateM},
-  {SortByWeightedSValue, UpdateSW}, {SortByWeightedAValue, UpdateAW}, {SortByWeightedMValue, UpdateMW},
-  {SortByCostSValue, UpdateSC},     {SortByCostAValue, UpdateAC},     {SortByCostMValue, UpdateMC},
+inline std::unordered_map<std::string_view, UpdateFunctionSAM> UPDATE_SAM = {
+  {"SortBySValue", UpdateS},          {"SortByAValue", UpdateA},          {"SortByMValue", UpdateM},
+  {"SortByWeightedSValue", UpdateSW}, {"SortByWeightedAValue", UpdateAW}, {"SortByWeightedMValue", UpdateMW},
+  {"SortByCostSValue", UpdateSC},     {"SortByCostAValue", UpdateAC},     {"SortByCostMValue", UpdateMC},
 };
 
-inline std::unordered_map<TaskSortFunction, InitializeFunctionSAM> INIT_SAM = {
-  {SortBySValue, InitializeS},          {SortByAValue, InitializeA},          {SortByMValue, InitializeM},
-  {SortByWeightedSValue, InitializeSW}, {SortByWeightedAValue, InitializeAW}, {SortByWeightedMValue, InitializeMW},
-  {SortByCostSValue, InitializeSC},     {SortByCostAValue, InitializeAC},     {SortByCostMValue, InitializeMC},
+inline std::unordered_map<std::string_view, InitializeFunctionSAM> INIT_SAM = {
+  {"SortBySValue", InitializeS},          {"SortByAValue", InitializeA},
+  {"SortByMValue", InitializeM},          {"SortByWeightedSValue", InitializeSW},
+  {"SortByWeightedAValue", InitializeAW}, {"SortByWeightedMValue", InitializeMW},
+  {"SortByCostSValue", InitializeSC},     {"SortByCostAValue", InitializeAC},
+  {"SortByCostMValue", InitializeMC},
 };
 
-inline std::unordered_map<TaskSortFunction, VerifyFunctionSAM> VERIFY_SAM = {
-  {SortBySValue, VerifyS},          {SortByAValue, VerifyA},          {SortByMValue, VerifyM},
-  {SortByWeightedSValue, VerifySW}, {SortByWeightedAValue, VerifyAW}, {SortByWeightedMValue, VerifyMW},
-  {SortByCostSValue, VerifySC},     {SortByCostAValue, VerifyAC},     {SortByCostMValue, VerifyMC},
+inline std::unordered_map<std::string_view, VerifyFunctionSAM> VERIFY_SAM = {
+  {"SortBySValue", VerifyS},          {"SortByAValue", VerifyA},          {"SortByMValue", VerifyM},
+  {"SortByWeightedSValue", VerifySW}, {"SortByWeightedAValue", VerifyAW}, {"SortByWeightedMValue", VerifyMW},
+  {"SortByCostSValue", VerifySC},     {"SortByCostAValue", VerifyAC},     {"SortByCostMValue", VerifyMC},
 };
 
 // Integration function
