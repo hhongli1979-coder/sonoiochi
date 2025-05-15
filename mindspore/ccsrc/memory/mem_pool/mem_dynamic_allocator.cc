@@ -229,15 +229,9 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   if (memory_profiler_callback_) {
     memory_profiler_callback_();
   }
-
-  if (memory_mstx_is_enabled_callback_ && memory_mstx_is_enabled_callback_()) {
-    // Report memory data to mstx.
-    if (memory_mstx_region_callback_) {
-      memory_mstx_region_callback_(device_addr, align_size);
-    }
-    if (memory_mstx_heap_callback_) {
-      memory_mstx_heap_callback_(device_addr);
-    }
+  // report memory data to mstx
+  if (memory_malloc_mstx_callback_) {
+    memory_malloc_mstx_callback_(device_addr, align_size);
   }
 
   if (IsNeedProfilieMemoryLog()) {
@@ -858,15 +852,9 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
   if (memory_profiler_callback_) {
     memory_profiler_callback_();
   }
-
-  if (memory_mstx_is_enabled_callback_ && memory_mstx_is_enabled_callback_()) {
-    // Report memory data to mstx.
-    if (memory_mstx_unregion_callback_) {
-      memory_mstx_unregion_callback_(mem_buf->device_addr_);
-    }
-    if (memory_mstx_heap_callback_) {
-      memory_mstx_heap_callback_(mem_buf->device_addr_);
-    }
+  // report memory data to mstx
+  if (memory_free_mstx_callback_) {
+    memory_free_mstx_callback_(mem_buf->device_addr_);
   }
 
   if (IsNeedProfilieMemoryLog()) {
