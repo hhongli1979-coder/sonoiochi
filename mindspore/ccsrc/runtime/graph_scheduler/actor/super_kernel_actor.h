@@ -33,6 +33,7 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/pipeline/async_rqueue.h"
 #include "ir/anf.h"
+#include "ir/mind_graph.h"
 
 namespace mindspore {
 namespace runtime {
@@ -276,6 +277,8 @@ class SuperKernelActor : public DebugAwareActor {
   std::vector<std::vector<KernelActorPtr>> parallel_launch_kernels_;
   std::vector<KernelActorPtr> serial_launch_kernels_;
   HashMap<KernelActor *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
+
+  MindGraphPtr mind_graph_{nullptr};
 
   static size_t parallel_dispatch_num_;
   static size_t parallel_slice_num_;

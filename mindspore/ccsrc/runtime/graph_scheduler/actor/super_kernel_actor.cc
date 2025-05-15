@@ -43,6 +43,9 @@ std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_;
 std::vector<DeviceEventPtr> SuperKernelActor::events_;
 std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
 
+bool enable_acl_graph = false;
+bool first_step = true;
+
 namespace {
 inline void UpdateShape(const AnfNodePtr &input_node, const KernelTensorPtr &node_device_kernel_tensor,
                         const KernelTensorPtr &input_kernel_tensor, const KernelTransformType &type) {
@@ -177,6 +180,10 @@ SuperKernelActor::~SuperKernelActor() { ClearParallelDispatchResource(); }
 void SuperKernelActor::Finalize() { ClearParallelDispatchResource(); }
 
 void SuperKernelActor::ClearParallelDispatchResource() {
+  if (enable_acl_graph) {
+    mind_graph_ = nullptr;
+  }
+
   if (!queues_.empty()) {
     for (auto &q : queues_) {
       q->WorkerJoin();
@@ -209,6 +216,12 @@ void SuperKernelActor::Init() {
 
   if (enable_parallel_dispatch_) {
     InitParallelDispatchResource();
+  }
+
+  enable_acl_graph = common::GetEnv("MS_ENABLE_ACL_GRAPH") == "1";
+  if (enable_acl_graph) {
+    mind_graph_ = device_contexts_[0]->device_res_manager_->CreateMindGraph();
+    MS_EXCEPTION_IF_NULL(mind_graph_);
   }
 
   // Init the output data.
@@ -422,6 +435,7 @@ void SuperKernelActor::Run(OpContext<KernelTensor> *const context) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
       }
     }
+    return;
   }
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "SuperKernelActor", graph_->ToString(),
@@ -1190,10 +1204,49 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
   if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
     ParallelDispatchKernels(context);
   } else {
+    if (enable_acl_graph) {
+      device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
+      mind_graph_->CaptureBegin(0);
+    }
     // 3. Launch all kernels by execution order in kernel graph.
     if (!LaunchAllKernels(context)) {
       MS_INTERNAL_EXCEPTION(RuntimeError)
         << "Launch kernels by execution order failed for graph: " << graph_->ToString();
+    }
+    if (enable_acl_graph) {
+      WaitRuntimePipelineFinish(context, GetAID().Name());
+      mind_graph_->CaptureEnd(0);
+
+      auto ret = device_contexts_[0]->device_res_manager_->SyncStream(0);
+      if (!ret) {
+        MS_LOG(EXCEPTION) << "SyncStream failed.";
+      }
+
+      MS_LOG(WARNING) << "lzylog begin run acl graph.";
+      for (size_t i = 0; i < 100; i++) {
+        auto start_time1 = std::chrono::steady_clock::now();
+        {
+          ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kGraphLaunch, GetAID().Name(), false);
+          mind_graph_->ExecuteCaptureGraph(0);
+        }
+        auto start_time2 = std::chrono::steady_clock::now();
+        {
+          ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kStreamSync, GetAID().Name(), false);
+          auto ret = device_contexts_[0]->device_res_manager_->SyncStream(0);
+          if (!ret) {
+            MS_LOG(EXCEPTION) << "SyncStream failed.";
+          }
+        }
+        auto start_time3 = std::chrono::steady_clock::now();
+
+        auto elapse_time_launch_graph =
+          std::chrono::duration_cast<std::chrono::microseconds>(start_time2 - start_time1).count();
+        auto elapse_time_sync_stream =
+          std::chrono::duration_cast<std::chrono::microseconds>(start_time3 - start_time2).count();
+        MS_LOG(WARNING) << "lzylog launch graph elapsed time " << elapse_time_launch_graph
+                        << " us, sync stream: " << elapse_time_sync_stream << " us.";
+      }
+      MS_LOG(WARNING) << "lzylog begin run acl graph.";
     }
   }
 
@@ -1215,7 +1268,9 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
 
   if (ActorDispatcher::enable_use_trace_memory()) {
     // Free block memory for use trace memory (run by static shape) step.
+    // if (!enable_acl_graph) {
     FreeTraceMemory();
+    // }
   }
 
   // Free input data for use trace memory (run by static shape) step.
