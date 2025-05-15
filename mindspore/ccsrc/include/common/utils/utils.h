@@ -68,6 +68,7 @@ constexpr auto kFlagIsControlFlow = "is_control_flow";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
+constexpr auto kCustomTypeOPPlugin = "op_plugin";
 constexpr auto kCustomTypeJULIA = "julia";
 constexpr auto kCustomTypePyfunc = "pyfunc";
 constexpr auto kCustomTypeTbe = "tbe";
