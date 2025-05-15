@@ -25,11 +25,11 @@
 
 #include "debug/profiler/profiling_data_dumper.h"
 #include "debug/profiler/profiling.h"
+#include "debug/profiler/mstx/mstx_impl.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/common/utils/comm_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
-#include "plugin/device/ascend/hal/profiler/mstx/mstx_dispatcher.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
@@ -535,40 +535,40 @@ AbstractAscendMemoryPoolSupport &AscendMemoryPool::GetInstance() {
       }
     });
 #endif
-    if (profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable()) {
+    if (profiler::MstxImpl::GetInstance().IsMsleaksEnable()) {
       instance_->SetMemoryMstxCallback(
         [&](void *addr, size_t size) {
           uint32_t device_id = GetDeviceId();
           profiler::mstxDomainHandle_t msleaksDomain =
-            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+            profiler::MstxImpl::GetInstance().DomainCreateAImpl(profiler::MSTX_DOMAIN_MSLEAKS);
           profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr, static_cast<int64_t>(size)};
           profiler::mstxMemRegionsRegisterBatch_t batch;
           batch.regionCount = 1;
           batch.regionDescArray = reinterpret_cast<const void *>(&desc);
-          profiler::ascend::MstxDispatcher::GetInstance().MemRegionsRegister(msleaksDomain, &batch);
+          profiler::MstxImpl::GetInstance().MemRegionsRegisterImpl(msleaksDomain, &batch);
         },
         [&](void *addr) {
           profiler::mstxDomainHandle_t msleaksDomain =
-            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+            profiler::MstxImpl::GetInstance().DomainCreateAImpl(profiler::MSTX_DOMAIN_MSLEAKS);
           profiler::mstxMemRegionsUnregisterBatch_t unregisterBatch;
           unregisterBatch.refCount = 1;
           profiler::mstxMemRegionRef_t regionRef[1] = {};
           regionRef[0].refType = profiler::MSTX_MEM_REGION_REF_TYPE_POINTER;
           regionRef[0].pointer = addr;
           unregisterBatch.refArray = regionRef;
-          profiler::ascend::MstxDispatcher::GetInstance().MemRegionsUnregister(msleaksDomain, &unregisterBatch);
+          profiler::MstxImpl::GetInstance().MemRegionsUnregisterImpl(msleaksDomain, &unregisterBatch);
         },
         [&](void *addr) -> profiler::mstxMemHeapHandle_t {
           uint32_t device_id = GetDeviceId();
           profiler::mstxDomainHandle_t msleaksDomain =
-            profiler::ascend::MstxDispatcher::GetInstance().DomainCreate(profiler::ascend::DOMAIN_MSLEAKS);
+            profiler::MstxImpl::GetInstance().DomainCreateAImpl(profiler::MSTX_DOMAIN_MSLEAKS);
           profiler::mstxMemVirtualRangeDesc_t desc{device_id, addr,
                                                    static_cast<int64_t>(instance_->TotalMemStatistics())};
           profiler::mstxMemHeapDesc_t heapDesc;
           heapDesc.typeSpecificDesc = reinterpret_cast<void const *>(&desc);
-          return profiler::ascend::MstxDispatcher::GetInstance().MemHeapRegister(msleaksDomain, &heapDesc);
+          return profiler::MstxImpl::GetInstance().MemHeapRegisterImpl(msleaksDomain, &heapDesc);
         },
-        [&]() -> bool { return profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable(); });
+        [&]() -> bool { return profiler::MstxImpl::GetInstance().IsMsleaksEnable(); });
     }
 
     enhanced_instance_->SetRankIdGetter([]() {
@@ -620,7 +620,7 @@ bool AscendMemoryPool::UseEnhancedMemoryPool() {
   bool enable_memory_vlog = IS_VLOG_ON(VL_RUNTIME_FRAMEWORK_MEMORY);
   return enable_debugger || enable_debug_log || enable_memory_vlog ||
          common::IsEnableAllocConfig(common::kAllocMemoryTracker) || common::IsCompileSimulation() ||
-         profiler::ascend::MstxDispatcher::GetInstance().IsMsleaksEnable();
+         profiler::MstxImpl::GetInstance().IsMsleaksEnable();
 }
 
 std::string AscendMemoryPool::ParseDebugConfig(std::string input, std::string config) {
