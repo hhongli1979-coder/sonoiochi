@@ -231,7 +231,7 @@ mstxMemHeapHandle_t MstxImpl::MemHeapRegisterImpl(mstxDomainHandle_t domain, mst
     return NULL;
   }
   if (!IsSupportMstxApi(domain != DomainCreateAImpl(MSTX_DOMAIN_MSLEAKS))) {
-    return;
+    return NULL;
   }
   return CALL_MSTX_API(mstxMemHeapRegister, domain, desc);
 }
