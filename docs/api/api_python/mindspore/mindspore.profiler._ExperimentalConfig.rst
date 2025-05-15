@@ -32,6 +32,13 @@ mindspore.profiler._ExperimentalConfig
           - ExportType.Db：导出db类型的数据。
         - **sys_io** (bool, 可选) - （仅限Ascend）是否收集NIC和RoCE数据，当值为 ``True`` 时，收集这些数据。默认值： ``False`` 。
         - **sys_interconnection** (bool, 可选) - （仅限Ascend）是否收集系统互连数据，包括集合通信带宽数据（HCCS）、PCIe数据以及片间传输带宽信息，当值为 ``True`` 时，收集这些数据。默认值： ``False`` 。
+        - **host_sys** (list, 可选) - 表示采集host侧系统类调用类、存储类、cpu占用率数据。默认值： ``[]`` ，表示不采集host侧系统类数据。
+
+          - HostSystem.CPU：收集进程级别的CPU利用率。
+          - HostSystem.MEM：收集进程级别的内存利用率。
+          - HostSystem.DISK：收集进程级别的磁盘I/O利用率。
+          - HostSystem.NET_WORK：收集系统级别的网络I/O利用率。
+          - HostSystem.OSRT：收集系统级别的syscall和pthreadcall。
 
     异常：
         - **RuntimeError** - 当CANN的版本与MindSpore版本不匹配时，MindSpore无法解析生成的ascend_job_id目录结构。

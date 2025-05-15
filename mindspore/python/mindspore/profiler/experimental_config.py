@@ -74,6 +74,14 @@ class _ExperimentalConfig:
         sys_io (bool, optional): (Ascend only) Whether to collect NIC and RoCE data. Default: ``False``.
         sys_interconnection (bool, optional): (Ascend only) Whether to collect system interconnection data, including
             HCCS data, PCIe data, and Stars Chip Trans. Default: ``False``.
+        host_sys (list, optional): Collect the data of system call classes on the host side.
+            Default: ``[]``.
+
+            - HostSystem.CPU: Collect the CPU utilization at the process level.
+            - HostSystem.MEM: Collect the memory utilization at the process level.
+            - HostSystem.DISK: Collect the disk I/O utilization at the process level.
+            - HostSystem.NET_WORK: Collect the network I/O utilization at the system level.
+            - HostSystem.OSRT: Collect system-level syscall and pthreadcall.
 
     Raises:
         RuntimeError: When the version of CANN does not match the version of MindSpore,
@@ -144,7 +152,8 @@ class _ExperimentalConfig:
                  data_simplification: bool = True,
                  export_type: list = None,
                  sys_io: bool = False,
-                 sys_interconnection: bool = False
+                 sys_interconnection: bool = False,
+                 host_sys: list = None
                  ):
         self._profiler_level = profiler_level
         self._aic_metrics = aic_metrics
@@ -154,6 +163,7 @@ class _ExperimentalConfig:
         self._export_type = export_type
         self._sys_io = sys_io
         self._sys_interconnection = sys_interconnection
+        self._host_sys = host_sys
 
     @property
     def profiler_level(self) -> ProfilerLevel:
@@ -187,6 +197,11 @@ class _ExperimentalConfig:
     def sys_interconnection(self) -> bool:
         return self._sys_interconnection
 
+    @property
+    def host_sys(self) -> list:
+        """Get host_sys."""
+        return self._host_sys
+
     # Setters
     @profiler_level.setter
     def profiler_level(self, value: ProfilerLevel):
@@ -219,3 +234,7 @@ class _ExperimentalConfig:
     @sys_interconnection.setter
     def sys_interconnection(self, value: bool):
         self._sys_interconnection = value
+
+    @host_sys.setter
+    def host_sys(self, value: list):
+        self._host_sys = value
