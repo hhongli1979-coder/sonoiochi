@@ -32,13 +32,8 @@
 #include <stack>
 #include <tuple>
 
-#include "op_def/math_ops.h"
-#include "op_def/conv_pool_op_name.h"
 #include "op_def/ascend_op_name.h"
-#include "op_def/other_op_name.h"
 #include "utils/anf_utils.h"
-#include "utils/convert_utils_base.h"
-#include "utils/misc.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/kernel_graph.h"
 #include "include/backend/optimizer/helper.h"
@@ -47,8 +42,8 @@
 #include "include/common/debug/common.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_adapter.h"
 #include "include/common/runtime_conf/runtime_conf.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "include/common/utils/parallel_context.h"
+#include "frontend/parallel/ops_info/ops_utils.h"
 
 namespace mindspore {
 namespace gpto {
@@ -233,6 +228,16 @@ bool SortByDepthMin(const GptoTaskPtr &task1, const GptoTaskPtr &task2) {
            (task1->depth() == task2->depth() && task1->cost() == task2->cost() && task1->id() < task2->id())));
 }
 
+// Sort by type (prioritize comm)
+bool SortByTypePriority(const GptoTaskPtr &task1, const GptoTaskPtr &task2) {
+  return task1->subgraph_id() < task2->subgraph_id() ||
+         (task1->subgraph_id() == task2->subgraph_id() &&
+          (task1->type_priority() > task2->type_priority() ||
+           (task1->type_priority() == task2->type_priority() && task1->bottom_level() > task2->bottom_level()) ||
+           (task1->type_priority() == task2->type_priority() && task1->bottom_level() == task2->bottom_level() &&
+            task1->id() < task2->id())));
+}
+
 // Sort by predecessor to comm
 bool SortByPredComm(const GptoTaskPtr &task1, const GptoTaskPtr &task2) {
   return task1->subgraph_id() < task2->subgraph_id() ||
@@ -341,22 +346,10 @@ bool SortByCostMValue(const GptoTaskPtr &task1, const GptoTaskPtr &task2) {
 }
 
 // Get PEs description
-std::map<GptoTaskType, int32_t> GetPEs([[maybe_unused]] std::map<std::string, size_t> *group_to_id) {
-  std::map<GptoTaskType, int32_t> new_pem;
-  if (gpto_mode == kComp) {
-    new_pem[kVec] = 1;
-  } else if (gpto_mode == kCompComm) {
-    new_pem[kVec] = 1;
-    new_pem[kCommTrue] = 1;
-  } else if (gpto_mode == kCompCubeComm) {
-    new_pem[kVec] = 1;
-    new_pem[kCube] = 1;
-    new_pem[kCommGroup] = 1;
-  } else if (gpto_mode == kCompCommGroup) {
-    new_pem[kVec] = 1;
-    for (auto &group : *group_to_id) {
-      new_pem[group.second] = 1;
-    }
+std::map<GptoTaskType, size_t> GetPEs(std::unordered_set<size_t> *stream_ids) {
+  std::map<GptoTaskType, size_t> new_pem;
+  for (auto const &stream_id : *stream_ids) {
+    new_pem[stream_id] = 1;
   }
   return new_pem;
 }
@@ -512,8 +505,7 @@ Time TotalTime(const std::vector<GptoTaskPtr> &tasks) {
                          [](Time acc, const auto &task) { return acc + task->cost(); });
 }
 
-Time LowerBoundPEs(const std::vector<GptoTaskPtr> &tasks,
-                   const std::map<GptoTaskType, int32_t> &type_to_num_cores_map) {
+Time LowerBoundPEs(const std::vector<GptoTaskPtr> &tasks, const std::map<GptoTaskType, size_t> &type_to_num_cores_map) {
   double lower_bound = 0;
 
   std::unordered_map<GptoTaskType, Time> type_task_sum;
@@ -544,6 +536,7 @@ constexpr TaskSortFunction TASK_SORT[] = {SortByCostMax,
                                           SortByWeightedLength,
                                           SortByDepthMax,
                                           SortByDepthMin,
+                                          SortByTypePriority,
                                           SortByPredComm,
                                           SortByPredCommDepth,
                                           SortByPredCube,
@@ -572,6 +565,7 @@ constexpr std::string_view TASK_SORT_NAMES[] = {"SortByCostMax",
                                                 "SortByWeightedLength",
                                                 "SortByDepthMax",
                                                 "SortByDepthMin",
+                                                "SortByTypePriority",
                                                 "SortByPredComm",
                                                 "SortByPredCommDepth",
                                                 "SortByPredCube",
@@ -590,8 +584,20 @@ constexpr std::string_view TASK_SORT_NAMES[] = {"SortByCostMax",
 constexpr std::string_view PE_NAME_SORT[] = {"SortByLoad", "SortByValidStart"};
 
 bool SkipAlgorithm(size_t task_sort, size_t pes_sort) {
-  if (common::GetEnv("MS_ENABLE_GPTO_ALGO") != "" &&
-      common::GetEnv("MS_ENABLE_GPTO_ALGO") != TASK_SORT_NAMES[task_sort]) {
+  std::string gpto_algo = common::GetEnv("MS_ENABLE_GPTO_ALGO");
+  if (gpto_algo != "" && gpto_algo != TASK_SORT_NAMES[task_sort]) {
+    return true;
+  }
+
+  std::stringstream gpto_algo_stage;
+  gpto_algo_stage << "MS_ENABLE_GPTO_ALGO_STAGE_";
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  auto stages = parallel_context->pipeline_stage_split_num();
+  auto stage_device_num = parallel_context->device_num() / stages;
+  auto stage_id = parallel_context->global_rank() / stage_device_num;
+  gpto_algo_stage << stage_id;
+  gpto_algo = common::GetEnv(gpto_algo_stage.str());
+  if (gpto_algo != "" && gpto_algo != TASK_SORT_NAMES[task_sort]) {
     return true;
   }
 
@@ -608,11 +614,13 @@ bool SkipAlgorithm(size_t task_sort, size_t pes_sort) {
   return false;
 }
 
-SchedulingOutput MemAwareScheduler(const SchedulingInput &input,
-                                   [[maybe_unused]] std::map<std::string, size_t> *group_to_id) {
+SchedulingOutput MemAwareScheduler(const SchedulingInput &input, std::unordered_set<size_t> *stream_ids) {
   const std::vector<GptoTaskPtr> *tasks = &(input.tasks);
-  auto type_to_num_cores_map = GetPEs(group_to_id);
+  auto type_to_num_cores_map = GetPEs(stream_ids);
   SchedulingOutput output{{}, SIZE_MAX, MEMORY_LIMIT};
+  if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
+    output.memory_peak = static_cast<Memory>(0);
+  }
   output.task_times.reserve(input.tasks.size());
 
   // Optional: verify input task graph is a DAG
@@ -682,8 +690,10 @@ void UpdateBestSolution(SchedulingOutput *output, const SchedulingOutput &soluti
                         const std::vector<GptoTaskPtr> &tasks, std::string *best_solution,
                         std::unordered_map<GptoTaskPtr, Time> *best_start,
                         std::unordered_map<GptoTaskPtr, Time> *best_end, size_t task_sort, size_t pe_sort) {
-  if ((solution.makespan < output->makespan ||
-       (solution.makespan == output->makespan && solution.memory_peak < output->memory_peak)) &&
+  if (((common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1" && solution.memory_peak > output->memory_peak) ||
+       (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") != "1" &&
+        (solution.makespan < output->makespan ||
+         (solution.makespan == output->makespan && solution.memory_peak < output->memory_peak)))) &&
       solution.memory_peak + PARAMETER_SIZE <= MEMORY_LIMIT) {
     *output = solution;
     *best_solution = std::string(TASK_SORT_NAMES[task_sort]) + " and " + std::string(PE_NAME_SORT[pe_sort]);
@@ -704,7 +714,7 @@ void UpdateBestMemorySolution(const std::string &best_solution, const Scheduling
 }
 
 void PrintBestSolutionStats(const SchedulingOutput &output, const std::vector<GptoTaskPtr> &tasks,
-                            const std::map<GptoTaskType, int32_t> &type_to_num_cores_map,
+                            const std::map<GptoTaskType, size_t> &type_to_num_cores_map,
                             const std::string &best_solution,
                             const std::pair<std::string, Memory> &best_memory_solution) {
   const size_t kPrecision = 5;
@@ -733,6 +743,7 @@ void PrintBestSolutionStats(const SchedulingOutput &output, const std::vector<Gp
   MS_LOG(INFO) << "Best solution for memory is: " << best_memory_solution.first << " with peak memory estimate "
                << best_memory_solution.second;
 }
+
 void InitializeTasks(
   const std::vector<GptoTaskPtr> &tasks, std::unordered_map<GptoTaskId, Time> *can_start,
   std::unordered_map<GptoTaskId, size_t> *unprocessed_parents, std::set<GptoTaskPtr, TaskSortFunction> *candidate_tasks,
@@ -760,7 +771,7 @@ void InitializeTasks(
   }
 }
 
-void InitializeProcessingElements(const std::map<GptoTaskType, int32_t> &type_to_num_cores_map,
+void InitializeProcessingElements(const std::map<GptoTaskType, size_t> &type_to_num_cores_map,
                                   std::unordered_map<GptoTaskType, std::set<ProcessingElement, SortByLoad>> *PEs_load,
                                   std::unordered_map<GptoTaskType, std::vector<ProcessingElement>> *PEs_start,
                                   bool pe_load_sort) {
@@ -771,7 +782,7 @@ void InitializeProcessingElements(const std::map<GptoTaskType, int32_t> &type_to
   for (const auto &type_to_num : type_to_num_cores_map) {
     const auto &type = type_to_num.first;
     const auto &num_cores = type_to_num.second;
-    for (int i = 0; i < num_cores; ++i) {
+    for (size_t i = 0; i < num_cores; ++i) {
       ProcessingElement new_pe;
       new_pe.id = count + i;
       new_pe.gpto_type = type;
@@ -854,6 +865,13 @@ void UpdateCandidates(std::set<GptoTaskPtr, TaskSortFunction> *candidate_tasks, 
     (*can_start)[candidate->id()] = std::max((*can_start)[candidate->id()], static_cast<Time>(*last_end));
   }
 
+  // Special case for GPTO topological sorting
+  if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
+    for (const auto &candidate : *candidate_tasks) {
+      (*can_start)[candidate->id()] = std::max((*can_start)[candidate->id()], static_cast<Time>(*last_end));
+    }
+  }
+
   // SAM update values
   const bool SAM_algo = (sortPtr >= SortBySValue && sortPtr <= SortByCostMValue);
   if (SAM_algo) {
@@ -867,10 +885,14 @@ void UpdateCandidates(std::set<GptoTaskPtr, TaskSortFunction> *candidate_tasks, 
 
   for (auto successor : selected_task->children()) {
     const auto &succ_id = successor->id();
-    (*can_start)[succ_id] = std::max((*can_start)[succ_id], static_cast<Time>(selected_task->end()));
-    (*can_start)[succ_id] = std::max((*can_start)[succ_id], static_cast<Time>(*last_gather_end));
-    if (successor->condition_switch()) {
+    if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
       (*can_start)[succ_id] = std::max((*can_start)[succ_id], static_cast<Time>(*last_end));
+    } else {
+      (*can_start)[succ_id] = std::max((*can_start)[succ_id], static_cast<Time>(selected_task->end()));
+      (*can_start)[succ_id] = std::max((*can_start)[succ_id], static_cast<Time>(*last_gather_end));
+      if (successor->condition_switch()) {
+        (*can_start)[succ_id] = std::max((*can_start)[succ_id], static_cast<Time>(*last_end));
+      }
     }
     (*unprocessed_parents)[succ_id] -= 1;
     if ((*unprocessed_parents)[succ_id] == 0) {
@@ -1209,7 +1231,7 @@ bool VerifyMC(const std::vector<GptoTaskPtr> &tasks) {
 }
 
 SchedulingOutput MemAwareSchedulerCore(const std::vector<GptoTaskPtr> &tasks,
-                                       const std::map<GptoTaskType, int32_t> &type_to_num_cores_map,
+                                       const std::map<GptoTaskType, size_t> &type_to_num_cores_map,
                                        const TaskSortFunction &sortPtr, bool pe_load_sort) {
   SchedulingOutput output{{}, 0, 0};
   output.task_times.reserve(tasks.size());
@@ -1316,7 +1338,6 @@ SchedulingOutput MemAwareSchedulerCore(const std::vector<GptoTaskPtr> &tasks,
       }
     }
   }
-
   return output;
 }
 
@@ -1669,9 +1690,9 @@ bool VerifyMemory(const std::vector<GptoTaskPtr> &tasks, std::map<Time, Memory> 
 void LogSchedulingOutput(const SchedulingInput &scheduling_input, const SchedulingOutput &output,
                          const std::unordered_map<CNodePtr, GptoTaskPtr> &cnode_to_task,
                          const KernelGraphPtr &kernel_graph, const std::set<GptoTensorPtr, GptoTensorIdSort> &tensors,
-                         const Memory memory_lower_bound, [[maybe_unused]] std::map<std::string, size_t> *group_to_id) {
+                         const Memory memory_lower_bound, std::unordered_set<size_t> *stream_ids) {
   auto lower_makespan =
-    std::max(LowerBoundBottomLevel(scheduling_input.tasks), LowerBoundPEs(scheduling_input.tasks, GetPEs(group_to_id)));
+    std::max(LowerBoundBottomLevel(scheduling_input.tasks), LowerBoundPEs(scheduling_input.tasks, GetPEs(stream_ids)));
   const size_t graph_id = kernel_graph->graph_id();
   std::stringstream ss;
   std::ostringstream oss;
@@ -1809,67 +1830,19 @@ void InsertEdges(const KernelGraphPtr &kernel_graph, std::unordered_map<CNodePtr
   }
 }
 
-bool IsCubeKernel(const CNodePtr &node) {
-  static const std::unordered_set<std::string> kCubeKernelSet = {
-    // matmul
-    kMatMulOpName, kMatMulV2OpName, kBatchMatMulOpName, kBatchMatMulV2OpName,
-    // conv
-    kConv2DOpName, kConv3DOpName,
-    // conv dx
-    kConv2DBackpropInputOpName, kConv2DBackpropInputDOpName, kConv2DTransposeOpName, kConv2DTransposeDOpName,
-    kDepthwiseConv2DBackpropInputOpName, kDepthwiseConv2DBackpropInputDOpName, kConv3DBackpropInputOpName,
-    kConv3DBackpropInputDOpName, kConv3DTransposeOpName, kConv3DTransposeDOpName,
-    // conv dw
-    kConv2DBackpropFilterOpName, kConv2DBackpropFilterDOpName, kDepthwiseConv2DBackpropFilterOpName,
-    kDepthwiseConv2DBackpropFilterDOpName, kConv3DBackpropFilterOpName, kConv3DBackpropFilterDOpName};
-
-  auto op_name = common::AnfAlgo::GetCNodeName(node);
-  return kCubeKernelSet.find(op_name) != kCubeKernelSet.end();
-}
-
-GptoTaskType GetType(mindspore::device::DeviceResManager *device_res_manager, const CNodePtr cnode,
-                     [[maybe_unused]] std::map<std::string, size_t> *group_to_id) {
-  if (gpto_mode == kComp) {
-    return kVec;
-  } else if (gpto_mode == kCompComm) {
-    return common::AnfAlgo::IsCommunicationOp(cnode) ? kCommTrue : kVec;
-  } else if (gpto_mode == kCompCubeComm) {
-    if (common::AnfAlgo::IsCommunicationOp(cnode)) {
-      return kCommGroup;
-    } else {
-      return IsCubeKernel(cnode) ? kCube : kVec;
+GptoTaskType GetType(const CNodePtr cnode, std::unordered_set<size_t> *stream_ids) {
+  if (common::AnfAlgo::HasNodeAttr(kAttrStreamId, cnode)) {
+    const auto prim = GetCNodePrimitive(cnode);
+    MS_EXCEPTION_IF_NULL(prim);
+    const auto stream_id_attr = prim->GetAttr(kAttrStreamId);
+    if (stream_id_attr == nullptr) {
+      MS_LOG(EXCEPTION) << "stream_id is nullptr, node: " << cnode->fullname_with_scope();
     }
-  } else {  // kCompCommGroup
-    if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-      return kVec;
-    } else {
-      const auto prim = GetCNodePrimitive(cnode);
-      MS_EXCEPTION_IF_NULL(prim);
-      const auto group_value = prim->GetAttr(kAttrGroup);
-      if (group_value == nullptr) {
-        MS_LOG(EXCEPTION) << "Group value is nullptr, node: " << cnode->fullname_with_scope();
-      }
-      if (group_value->isa<StringImm>()) {
-        const auto &group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
-        size_t comm_group = device_res_manager->GetCommunicationStreamIDByGroup(group_name);
-        if (group_to_id->find(group_name) == group_to_id->end()) {
-          (*group_to_id)[group_name] = comm_group;
-        }
-        return comm_group;
-      } else {
-        return kVec;
-      }
-    }
-  }
-}
-
-GptoTaskType GetRealType(const CNodePtr cnode) {
-  if (common::AnfAlgo::IsCommunicationOp(cnode)) {
-    return kCommTrue;
-  } else if (IsCubeKernel(cnode)) {
-    return kCube;
+    size_t stream_id = static_cast<size_t>(common::AnfAlgo::GetNodeAttr<int32_t>(cnode, kAttrStreamId));
+    stream_ids->insert(stream_id);
+    return stream_id;
   } else {
-    return kComp;
+    MS_LOG(EXCEPTION) << "Stream id value is nullptr, node: " << cnode->fullname_with_scope();
   }
 }
 
@@ -1900,37 +1873,133 @@ KernelWithIndex GetVisitKernelWithReturnType(const AnfNodePtr &ori_node, size_t 
   return prenode;
 }
 
-void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, const std::vector<GptoTaskPtr> &tasks) {
+std::tuple<std::unordered_map<std::string, std::vector<Memory>>, std::unordered_map<std::string, std::vector<Memory>>>
+GetTensorsWeight() {
+  std::unordered_map<std::string, std::vector<Memory>> offline_out_tensors_map;
+  std::unordered_map<std::string, std::vector<Memory>> offline_work_tensors_map;
+  std::string enable_gpto_tensors = common::GetEnv("MS_ENABLE_GPTO_TENSORS");
+  if (enable_gpto_tensors == "") {
+    return std::make_tuple(offline_out_tensors_map, offline_work_tensors_map);
+  }
+  std::ifstream file(enable_gpto_tensors);
+  if (!file.is_open()) {
+    MS_LOG(EXCEPTION) << "Unable to open file " << enable_gpto_tensors;
+  }
+  std::string line;
+  while (std::getline(file, line)) {
+    if (line.empty()) continue;
+    std::istringstream iss(line);
+    std::string op_name, out_tensors_str, work_tensors_str;
+    std::getline(iss, op_name, ',');           // get op name
+    std::getline(iss, out_tensors_str, ',');   // get output tensors
+    std::getline(iss, work_tensors_str, ',');  // get workspace tensors
+    // Helper lambda to split a string into numbers (by spaces)
+    auto parse_numbers = [](const std::string &s) {
+      std::vector<size_t> nums;
+      std::istringstream num_stream(s);
+      size_t num;
+      while (num_stream >> num) {
+        nums.push_back(num);
+      }
+      return nums;
+    };
+    // Parse output tensors
+    std::vector<size_t> out_tensors = parse_numbers(out_tensors_str);
+    if (!out_tensors.empty()) {
+      offline_out_tensors_map[op_name] = out_tensors;
+    }
+    // Parse workspace tensors
+    std::vector<size_t> work_tensors = parse_numbers(work_tensors_str);
+    if (!work_tensors.empty()) {
+      offline_work_tensors_map[op_name] = work_tensors;
+    }
+  }
+
+  if (IsGptoDebug()) {
+    std::stringstream tensors_debug_str;
+    // Print the tensors from file
+    tensors_debug_str << "=== Output Tensors ===" << std::endl;
+    for (const auto &[op, vals] : offline_out_tensors_map) {
+      tensors_debug_str << op << ": ";
+      for (size_t v : vals) tensors_debug_str << v << " ";
+      tensors_debug_str << std::endl;
+    }
+    tensors_debug_str << "\n=== Workspace Tensors ===" << std::endl;
+    for (const auto &[op, vals] : offline_work_tensors_map) {
+      tensors_debug_str << op << ": ";
+      for (size_t v : vals) tensors_debug_str << v << " ";
+      tensors_debug_str << std::endl;
+    }
+    MS_LOG(INFO) << tensors_debug_str.str();
+  }
+  return std::make_tuple(offline_out_tensors_map, offline_work_tensors_map);
+}
+
+void ExtractOutputWorkspaceTensors(const std::vector<GptoTaskPtr> &tasks) {
   size_t tensor_count = 0;
+  // Fill output and workspace tensor maps to handle dynamic shape operators
+  auto [offline_out_tensors_map, offline_work_tensors_map] = GetTensorsWeight();
+
   // Looping over tasks to obtain output and workspace tensors (somas style)
   for (auto &task : tasks) {
     const auto &kernel_mod = AnfAlgo::GetKernelMod(task->cnode());
     MS_EXCEPTION_IF_NULL(kernel_mod);
+    MS_LOG(DEBUG) << "Current task: " << task->name();
 
-    // Extract each node's output tensors
-    task->out_tensors().reserve(kernel_mod->GetOutputSizeList().size());
-    for (const auto &size : kernel_mod->GetOutputSizeList()) {
-      Memory weight = GetAlignedSize(size);
-      if (weight == 0) {
-        weight = GetAlignedSize(1);
+    bool is_dynamic = common::AnfAlgo::IsDynamicShape(task->cnode());
+    std::vector<size_t> out_sizes;
+    std::vector<size_t> work_sizes;
+
+    if (is_dynamic) {
+      if (offline_out_tensors_map.find(task->name()) != offline_out_tensors_map.end()) {
+        out_sizes = offline_out_tensors_map[task->name()];
+      } else {
+        MS_LOG(WARNING) << "Did not find output tensor for node: " << task->name();
+      }
+      if (offline_work_tensors_map.find(task->name()) != offline_work_tensors_map.end()) {
+        work_sizes = offline_work_tensors_map[task->name()];
+      } else {
+        MS_LOG(WARNING) << "Did not find workspace tensor for node: " << task->name();
+      }
+    } else {
+      out_sizes = kernel_mod->GetOutputSizeList();
+      work_sizes = kernel_mod->GetWorkspaceSizeList();
+    }
+
+    task->out_tensors().reserve(out_sizes.size());
+    for (const auto &size : out_sizes) {
+      Memory weight;
+      if (is_dynamic) {
+        weight = size;
+      } else {
+        weight = GetAlignedSize(size);
+        if (weight == 0) {
+          weight = GetAlignedSize(1);
+        }
       }
       GptoTensorPtr new_tensor = std::make_shared<GptoTensor>(tensor_count, size, weight, task,
                                                               kWorkspace);  // initially kWorkspace, since no consumers
       task->out_tensors().push_back(new_tensor);
-      MS_LOG(DEBUG) << "New output tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
+      MS_LOG(DEBUG) << "New output tensor " << tensor_count << " source id " << task->id() << " weight " << weight
+                    << " - " << task->name() << " - is dynamic: " << is_dynamic;
       tensor_count++;
     }
 
-    // Extract each node's workspace tensor
-    task->workspace_tensors().reserve(kernel_mod->GetWorkspaceSizeList().size());
-    for (const auto &size : kernel_mod->GetWorkspaceSizeList()) {
-      Memory weight = GetAlignedSize(size);
-      if (weight == 0) {
-        weight = GetAlignedSize(1);
+    task->workspace_tensors().reserve(work_sizes.size());
+    for (const auto &size : work_sizes) {
+      Memory weight;
+      if (is_dynamic) {
+        weight = size;
+      } else {
+        weight = GetAlignedSize(size);
+        if (weight == 0) {
+          weight = GetAlignedSize(1);
+        }
       }
       GptoTensorPtr new_tensor = std::make_shared<GptoTensor>(tensor_count, size, weight, task, kWorkspace);
       task->workspace_tensors().push_back(new_tensor);
-      MS_LOG(DEBUG) << "New workspace tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
+      MS_LOG(DEBUG) << "New workspace tensor " << tensor_count << " source id " << task->id() << " weight " << weight
+                    << " - " << task->name() << " - is dynamic: " << is_dynamic;
       tensor_count++;
     }
   }
@@ -1973,9 +2042,7 @@ void CleanOutput(size_t index, CNodePtr pre_node, GptoTaskPtr pre_task, const Gp
 void StandardInputCase(const GptoTaskPtr &task, std::unordered_set<void *> *parameter_set, const CNodePtr &kernel,
                        std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_gpto_map_ptr) {
   MS_EXCEPTION_IF_NULL(parameter_set);
-
   MS_EXCEPTION_IF_NULL(cnode_to_task_gpto_map_ptr);
-
   const auto &input_size_list = AnfAlgo::GetNodeInputSizeList(kernel);
   auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
   MS_LOG(DEBUG) << "StandardInputCase Task " << task->id() << " " << task->cnode()->fullname_with_scope();
@@ -2032,7 +2099,8 @@ void StandardInputCase(const GptoTaskPtr &task, std::unordered_set<void *> *para
     MS_EXCEPTION_IF_NULL(input_tensor);
     input_tensor->consumers().insert(task);
     task->in_tensors().insert(input_tensor);
-    MS_LOG(DEBUG) << "GptoTensor " << input_tensor->id() << " has new consumer " << task->id();
+    MS_LOG(DEBUG) << "GptoTensor " << input_tensor->id() << " has new consumer " << task->id() << " "
+                  << task->cnode()->fullname_with_scope();
     if (input_tensor->type() == GptoTensorType::kWorkspace) {
       input_tensor->set_type(GptoTensorType::kSimple);
     }
@@ -2044,7 +2112,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
   MS_EXCEPTION_IF_NULL(cnode_to_task_gpto_map_ptr);
   const auto &tasks = scheduling_input.tasks;
 
-  ExtractOutputWorkspaceTensors(scheduling_input, tasks);
+  ExtractOutputWorkspaceTensors(tasks);
 
   // Looping over tasks to obtain input tensors after all outputs have been saved
   static std::unordered_set<void *> parameter_set;
@@ -2086,139 +2154,8 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
   parameter_set.clear();
 }
 
-size_t CalculateVectorCost(const CNodePtr &cnode) {
-  Time cost = 0;
-  if (common::AnfAlgo::GetInputTensorNum(cnode) == 0) {
-    return cost;
-  }
-  KernelWithIndex kernel_with_index_1 = common::AnfAlgo::GetPrevNodeOutput(cnode, 0);
-  ShapeVector shape_1 = common::AnfAlgo::GetOutputInferShape(kernel_with_index_1.first, kernel_with_index_1.second);
-  const TypeId type_1 = common::AnfAlgo::GetOutputInferDataType(kernel_with_index_1.first, 0);
-  size_t type_size_1 = GetDataTypeSize(type_1);
-  size_t compute_count = std::accumulate(shape_1.cbegin(), shape_1.cend(), 1, std::multiplies<size_t>{});
-  const double kLatency = 0.5;
-  const size_t kParallel = 128;
-  cost = kLatency + (compute_count * type_size_1 / kParallel);
-  return cost;
-}
-
-size_t CalculateCubeCost(const CNodePtr &cnode) {
-  Time cost = 0;
-  // Get info of input 1
-  size_t batch = 1;
-  KernelWithIndex kernel_with_index_1 = common::AnfAlgo::GetPrevNodeOutput(cnode, 0);
-  ShapeVector shape_1 = common::AnfAlgo::GetOutputInferShape(kernel_with_index_1.first, kernel_with_index_1.second);
-
-  // Get info of input 2
-  KernelWithIndex kernel_with_index_2 = common::AnfAlgo::GetPrevNodeOutput(cnode, 1);
-  ShapeVector shape_2 = common::AnfAlgo::GetOutputInferShape(kernel_with_index_2.first, kernel_with_index_2.second);
-
-  // Get info of output
-  ShapeVector shape_out = common::AnfAlgo::GetOutputInferShape(cnode, 0);
-
-  // Remove batch if operator is batchmatmul
-  const size_t kShapeSizeFour = 4;
-  if (IsPrimitiveCNode(cnode, prim::kPrimBatchMatMul) || IsPrimitiveCNode(cnode, prim::kPrimBatchMatMulV2)) {
-    batch = shape_1.front();
-    if (shape_1.size() == kShapeSizeFour) {
-      shape_1.erase(shape_1.begin());
-      shape_1.erase(shape_1.begin());
-      shape_out.erase(shape_out.begin());
-      shape_out.erase(shape_out.begin());
-    } else {
-      shape_1.erase(shape_1.begin());
-      shape_2.erase(shape_2.begin());
-      shape_out.erase(shape_out.begin());
-    }
-  }
-
-  // Find MKN
-  size_t k = 0;
-  size_t m = 0;
-  size_t n = 0;
-  std::vector<size_t> tmp;
-  std::copy(shape_1.begin(), shape_1.end(), back_inserter(tmp));
-  for (auto dim : shape_2) {
-    bool found_in_input = std::find(tmp.begin(), tmp.end(), dim) != tmp.end();
-    bool found_in_output = std::find(shape_out.begin(), shape_out.end(), dim) != shape_out.end();
-    if (found_in_input && k == 0 && !found_in_output) {
-      k = dim;
-      tmp.erase(std::remove(tmp.begin(), tmp.end(), dim), tmp.end());
-    } else if (found_in_input && k == 0 && found_in_output && n != 0) {
-      k = dim;
-    } else {
-      n = dim;
-    }
-  }
-  m = tmp[0];
-
-  // Get info of dtype
-  const TypeId type_1 = common::AnfAlgo::GetOutputInferDataType(kernel_with_index_1.first, 0);
-  size_t type_size_1 = GetDataTypeSize(type_1);
-  const Time kLatency = 21;
-  const Time kParallel = 8192;
-  cost = kLatency + batch * m * k * n * type_size_1 / kParallel;
-  return cost;
-}
-
-size_t CalculateCommCost(const CNodePtr &cnode) {
-  Time cost = 0;
-  size_t output_num = AnfUtils::GetOutputTensorNum(cnode);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
-
-  // For each operator we get the inputs and outputs
-  // For each inputs, we multiply the shape to have the total size and we multiply the size by the data type
-  // We then sum all inputs
-  // If there is more than 1 output, we do the same for the outputs
-  // If output == 1 then cost is 0. We then sum all outputs
-  // We sum inputs cost + outputs cost
-  for (size_t j = 0; j < input_num; j++) {
-    KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, j);
-    if (dyn_cast<abstract::BaseShape>(kernel_with_index.first->Shape()) == nullptr ||
-        dyn_cast<Type>(kernel_with_index.first->Type()) == nullptr) {
-      MS_LOG(DEBUG) << "shape or type is nullptr, ignore";
-      continue;
-    }
-    ShapeVector shape = common::AnfAlgo::GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
-    if (shape.size() <= 0) {
-      continue;
-    }
-
-    const TypeId type = common::AnfAlgo::GetOutputInferDataType(kernel_with_index.first, 0);
-    if (type == kObjectTypeUMonad || type == kObjectTypeMonad || type == kObjectTypeFunction) {
-      continue;
-    }
-
-    size_t type_size = GetDataTypeSize(type);
-    cost += std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>()) * type_size;
-  }
-
-  if (output_num > 1) {
-    for (size_t j = 0; j < output_num; j++) {
-      ShapeVector shape = common::AnfAlgo::GetOutputInferShape(cnode, j);
-      if (shape.size() <= 0) {
-        continue;
-      }
-
-      const TypeId type = common::AnfAlgo::GetOutputInferDataType(cnode, j);
-      if (type == kObjectTypeUMonad || type == kObjectTypeMonad || type == kObjectTypeFunction) {
-        continue;
-      }
-
-      size_t type_size = GetDataTypeSize(type);
-      cost += std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<size_t>()) * type_size;
-    }
-  }
-
-  return cost;
-}
-
-bool IsGptoDebug() { return common::GetEnv("MS_ENABLE_GPTO_VERIFICATION") == "1"; }
-
-std::pair<Time, Memory> LogBaseline(std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_gpto_map_ptr,
+std::pair<Time, Memory> LogBaseline(const std::unordered_map<CNodePtr, GptoTaskPtr> &cnode_to_task_gpto_map,
                                     const KernelGraphPtr &kernel_graph, bool print_log_file) {
-  MS_EXCEPTION_IF_NULL(cnode_to_task_gpto_map_ptr);
-
   const size_t graph_id = kernel_graph->graph_id();
   std::ostringstream oss;
   std::string filename;
@@ -2237,14 +2174,14 @@ std::pair<Time, Memory> LogBaseline(std::unordered_map<CNodePtr, GptoTaskPtr> *c
   for (size_t i = 0; i < execution_order.size(); i++) {
     const auto &cnode = execution_order[i];
 
-    GptoTaskPtr current_task = (*cnode_to_task_gpto_map_ptr)[cnode];
+    GptoTaskPtr current_task = cnode_to_task_gpto_map.at(cnode);
 
     // Find the latest executed task which has the same type as the current task
     GptoTaskPtr last_task = nullptr;
     MS_LOG(DEBUG) << "Current value loop: " << i << " with node: " << execution_order[i]->UniqueName();
     for (int j = i - 1; j >= 0; j--) {
       MS_LOG(DEBUG) << "Current value loop j: " << j;
-      GptoTaskPtr tmp_task = (*cnode_to_task_gpto_map_ptr)[execution_order[j]];
+      GptoTaskPtr tmp_task = cnode_to_task_gpto_map.at(execution_order[j]);
       MS_LOG(DEBUG) << "With node: " << tmp_task->name();
       if (tmp_task->gpto_type() == current_task->gpto_type()) {
         MS_LOG(DEBUG) << "Found node same type";
@@ -2254,7 +2191,7 @@ std::pair<Time, Memory> LogBaseline(std::unordered_map<CNodePtr, GptoTaskPtr> *c
     }
 
     // Find the latest parent of the current task
-    for (const auto &parent : (*cnode_to_task_gpto_map_ptr)[cnode]->parents()) {
+    for (const auto &parent : cnode_to_task_gpto_map.at(cnode)->parents()) {
       if (last_task == nullptr || taskid_to_end_value[parent.lock()->id()] >= taskid_to_end_value[last_task->id()]) {
         last_task = parent.lock();
         MS_LOG(DEBUG) << "Found parent " << last_task->name();
@@ -2289,26 +2226,26 @@ std::pair<Time, Memory> LogBaseline(std::unordered_map<CNodePtr, GptoTaskPtr> *c
   }
 
   Memory memory =
-    MemoryEstimateBaseline(execution_order, cnode_to_task_gpto_map_ptr, &taskid_to_start_value, &taskid_to_end_value);
+    MemoryEstimateBaseline(execution_order, cnode_to_task_gpto_map, &taskid_to_start_value, &taskid_to_end_value);
   return std::make_pair(makespan, memory);
 }
 
 Memory MemoryEstimateBaseline(const std::vector<CNodePtr> &execution_order,
-                              std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_gpto_map_ptr,
+                              const std::unordered_map<CNodePtr, GptoTaskPtr> &cnode_to_task_gpto_map,
                               std::unordered_map<GptoTaskId, Time> *taskid_to_start_value_ptr,
                               std::unordered_map<GptoTaskId, Time> *taskid_to_end_value_ptr) {
   std::map<Time, Memory> mem_peak;
   Memory graph_output_mem = 0;
   for (size_t i = 0; i < execution_order.size(); i++) {
     const auto &cnode = execution_order[i];
-    GptoTaskPtr task = (*cnode_to_task_gpto_map_ptr)[cnode];
+    GptoTaskPtr task = cnode_to_task_gpto_map.at(cnode);
     mem_peak[(*taskid_to_start_value_ptr)[task->id()]] = 0;
     mem_peak[(*taskid_to_end_value_ptr)[task->id()]] = 0;
   }
 
   for (size_t i = 0; i < execution_order.size(); i++) {
     const auto &cnode = execution_order[i];
-    const GptoTaskPtr task = (*cnode_to_task_gpto_map_ptr)[cnode];
+    const GptoTaskPtr task = cnode_to_task_gpto_map.at(cnode);
     std::vector<GptoTensorPtr> tensors;
     tensors.reserve(task->out_tensors().size() + task->workspace_tensors().size());
     std::copy(task->out_tensors().begin(), task->out_tensors().end(), std::back_inserter(tensors));
@@ -2485,7 +2422,18 @@ void UpdateTasksInlineCondition(std::unordered_map<CNodePtr, GptoTaskPtr> *cnode
 std::unordered_map<std::string, Time> GetProfCost() {
   std::unordered_map<std::string, Time> profiling_map;
   std::ifstream file;
-  file.open(common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST"));
+
+  std::stringstream filename;
+  filename << common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST");
+  if (common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST_CLOUD") == "1") {
+    auto parallel_context = parallel::ParallelContext::GetInstance();
+    auto stages = parallel_context->pipeline_stage_split_num();
+    auto stage_device_num = parallel_context->device_num() / stages;
+    auto stage_id = parallel_context->global_rank() / stage_device_num;
+    filename << "_stage_" << stage_id << ".csv";
+  }
+
+  file.open(filename.str());
   std::string line;
   while (std::getline(file, line)) {
     std::istringstream s(line);
@@ -2505,13 +2453,12 @@ std::unordered_map<std::string, Time> GetProfCost() {
 SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *device_res_manager,
                                        const KernelGraphPtr &kernel_graph,
                                        std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_map_ptr,
-                                       [[maybe_unused]] std::map<std::string, size_t> *group_to_id,
-                                       bool *has_dynamic_shape) {
+                                       std::unordered_set<size_t> *stream_ids) {
   MS_EXCEPTION_IF_NULL(cnode_to_task_map_ptr);
   SchedulingInput scheduling_input;  // to fill in and return
   std::unordered_map<GptoTaskPtr, std::pair<size_t, size_t>> switch_attribute_ids;
   std::unordered_map<GptoTaskPtr, std::pair<size_t, size_t>> gather_attribute_ids;
-  GptoTaskPtr getnext_task;
+  GptoTaskPtr root_task;
 
   // Create a task per node
   MS_LOG(INFO) << "Start Extract GPTO Tasks";
@@ -2519,45 +2466,43 @@ SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *devi
   scheduling_input.tasks.reserve(real_kernels.size());
 
   std::unordered_map<std::string, Time> profiling_map;
-  if (common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST") != "") {
+  std::string enable_profile_as_cost = common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST");
+  if (enable_profile_as_cost != "") {
     profiling_map = GetProfCost();
   }
 
   for (size_t i = 0; i < real_kernels.size(); ++i) {
     const auto &cnode = real_kernels[i];
-
-    if (common::AnfAlgo::IsDynamicShape(cnode) || common::AnfAlgo::IsDynamicSequence(cnode) ||
-        common::AnfAlgo::IsDynamicValue(cnode)) {
-      MS_LOG(INFO) << "Node " << cnode->fullname_with_scope() << " has dynamic shape";
-      *has_dynamic_shape = true;
-    }
-
-    GptoTaskPtr task = std::make_shared<GptoTask>(
-      i, GetRealType(cnode), GetType(device_res_manager, cnode, group_to_id), cnode->fullname_with_scope());
+    const std::string cnode_name = AnfUtils::GetCNodeName(cnode);
+    GptoTaskPtr task = std::make_shared<GptoTask>(i, GetType(cnode, stream_ids), cnode->fullname_with_scope());
     task->set_cnode(cnode);
-    Time cost = 0;
 
-    if (cnode->UniqueName().find("GetNext") != std::string::npos) {
-      getnext_task = task;
+    // Find root node of graph
+    if (root_task == nullptr) {
+      if (cnode_name == parallel::GET_NEXT || cnode_name == parallel::BROADCAST) {
+        root_task = task;
+      }
     }
 
-    if (common::GetEnv("MS_ENABLE_GPTO_NO_COST") == "1") {
-      cost = 1;
-    } else if (common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST") != "") {
+    // Assign priority to task
+    if (cnode_name == parallel::SEND) {
+      task->set_type_priority(static_cast<size_t>(SIZE_MAX));
+    } else if (cnode_name == parallel::RECEIVE) {
+      task->set_type_priority(static_cast<size_t>(SIZE_MAX - 1));
+    } else {
+      task->set_type_priority(static_cast<size_t>(task->gpto_type()));
+    }
+
+    // Assign cost to task
+    Time cost = 0;
+    if (enable_profile_as_cost != "") {
       std::string node_name(cnode->UniqueName().substr(0, cnode->UniqueName().rfind("_")));
       if (profiling_map.find(node_name) != profiling_map.end()) {
         cost = profiling_map[node_name];
       } else {
         MS_LOG(WARNING) << "Node " << node_name << " not found in profiling file";
       }
-    } else if (task->real_type() == kComp) {  // comp node of type Vector
-      cost = CalculateVectorCost(cnode);
-    } else if (task->real_type() == kCube) {  // comp node of type Cube
-      cost = CalculateCubeCost(cnode);
-    } else {  // comm node
-      cost = CalculateCommCost(cnode);
     }
-
     task->AssignCost(cost);
 
     // Start Step 1 ConditionSwitch/Gather for inline: save attributes
@@ -2570,14 +2515,11 @@ SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *devi
     (*cnode_to_task_map_ptr)[cnode] = task;
   }
 
-  if (gpto_mode == kCompCommGroup) {
-    for (auto &group : *group_to_id) {
-      MS_LOG(INFO) << "Get group id " << group.second << " with name " << group.first;
-    }
-    MS_LOG(INFO) << "End Extract GPTO Tasks with " << group_to_id->size() << " comm groups";
-  } else {
-    MS_LOG(INFO) << "End Extract GPTO Tasks";
+  for (auto &stream_id : *stream_ids) {
+    MS_LOG(INFO) << "Get stream id " << stream_id;
   }
+
+  MS_LOG(INFO) << "End Extract GPTO Tasks with " << stream_ids->size() << " streams";
 
   MS_LOG(INFO) << "Start Extract GPTO Edges";
   InsertEdges(kernel_graph, cnode_to_task_map_ptr);
@@ -2603,24 +2545,23 @@ SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *devi
   MS_LOG(INFO) << "End Update Inline";
   // End Step 3 ConditionSwitch/Gather for inline
 
-  MakeRootGetNext(getnext_task, cnode_to_task_map_ptr);
+  MakeRootGetNext(root_task, cnode_to_task_map_ptr);
 
   return scheduling_input;
 }
 
-void MakeRootGetNext(const GptoTaskPtr &getnext_task,
-                     std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_map_ptr) {
-  if (getnext_task == nullptr) {
+void MakeRootGetNext(const GptoTaskPtr &root_task, std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_map_ptr) {
+  if (root_task == nullptr) {
     return;
   }
 
   for (const auto &key_val : *cnode_to_task_map_ptr) {
     auto &task = key_val.second;
-    if (task->parents().size() != 0 || task == getnext_task) {
+    if (task->parents().size() != 0 || task == root_task) {
       continue;
     }
-    task->AddParent(getnext_task);
-    getnext_task->AddChild(task);
+    task->AddParent(root_task);
+    root_task->AddChild(task);
   }
 }
 
@@ -2867,30 +2808,21 @@ std::vector<std::pair<GptoTensorPtr, GptoTensorPtr>> RefNodeProcess(
 
   // Loop to obtain ref node pairs
   for (const auto &kernel : kernel_cnodes) {
-    auto mod = AnfAlgo::GetKernelMod(kernel);
-    if (mod == nullptr) {
-      MS_LOG(WARNING) << "Null mod for kernel " << kernel->fullname_with_scope();
-      continue;
-    }
     size_t index = 0;
-    for (const auto &size : mod->GetOutputSizeList()) {
+    for (GptoTensorPtr &output_tensor : cnode_to_task_map[kernel]->out_tensors()) {
+      const auto &size = output_tensor->weight();
       auto out_index = index++;
       session::AnfWithOutIndex out_pair(kernel, out_index);
       if (graph->IsInRefOutputMap(out_pair)) {
         auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
         MS_EXCEPTION_IF_NULL(origin_pair.first);
-        auto &node = cnode_to_task_map[kernel];
-        MS_EXCEPTION_IF_NULL(node);
-        auto output_tensor = node->out_tensors()[out_index];
         MS_EXCEPTION_IF_NULL(output_tensor);
         total_output_size += size;
-
         if (!AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
           output_tensor->set_type(kGraphInput);
           output_tensor->set_weight(0);
           continue;
         }
-
         if (cnode_to_task_map.find(origin_pair.first->cast<CNodePtr>()) == cnode_to_task_map.end()) {
           auto cnode = origin_pair.first->cast<CNodePtr>();
           if (!common::AnfAlgo::IsNopNode(cnode)) {
@@ -2936,7 +2868,8 @@ std::vector<std::vector<GptoTensorPtr>> CommunicationNodeProcess(
   for (const auto &cnode_task : cnode_to_task_map) {
     const auto &task = cnode_task.second;
     MS_EXCEPTION_IF_NULL(task);
-    if (task->gpto_type() < kCommTrue || task->name().find(kMatMulAllReduceOpName) != std::string::npos) {
+
+    if (!common::AnfAlgo::IsCommunicationOp(cnode_task.first)) {
       continue;
     }
 
@@ -2994,20 +2927,20 @@ std::vector<std::vector<GptoTensorPtr>> CommunicationNodeProcess(
   return contiguous_tensors_list;
 }
 
-void UpdateRefNodeGpto(const KernelGraphPtr &graph, std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_map_ptr,
-                       const bool &has_dynamic_shape) {
+void UpdateRefNodeGpto(const KernelGraphPtr &graph, std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_map_ptr) {
   // Retrieve necessary ref node and contiguous info
   auto in_out_vector = RefNodeProcess(graph, cnode_to_task_map_ptr);
   std::vector<std::vector<GptoTensorPtr>> ref_node_vector =
     GetRegularUnionTensorsList(MAX_TENSOR_ID + 1, in_out_vector);
   std::vector<std::vector<GptoTensorPtr>> contiguous_tensors_list;
-  if (has_dynamic_shape) {
+  std::map<size_t, size_t> contiguous_ref_index_map;
+  if (graph->is_dynamic_shape()) {
     MS_LOG(WARNING)
       << "CommunicationNodeProcess is skipped as some nodes have dynamic shape, contiguous tensors list will be empty";
   } else {
     contiguous_tensors_list = CommunicationNodeProcess(cnode_to_task_map_ptr);
+    contiguous_ref_index_map = GetContiguousRefIndexMap(ref_node_vector, contiguous_tensors_list);
   }
-  auto contiguous_ref_index_map = GetContiguousRefIndexMap(ref_node_vector, contiguous_tensors_list);
 
   // Loop to update ref node tensor sizes and gpto graph logic
   for (auto &union_list : ref_node_vector) {
@@ -3098,8 +3031,9 @@ void MockExecutionOrder(const SchedulingOutput &scheduling_output,
 void SetGPTOMode() {
   gpto_mode = kCompComm;  // default mode
 
-  if (common::GetEnv("MS_ENABLE_GPTO_MODE") != "") {
-    gpto_mode = static_cast<GPTO_MODE>(stoll(common::GetEnv("MS_ENABLE_GPTO_MODE")));
+  std::string enable_gpto_mode = common::GetEnv("MS_ENABLE_GPTO_MODE");
+  if (enable_gpto_mode != "") {
+    gpto_mode = static_cast<GPTO_MODE>(stoll(enable_gpto_mode));
     if (gpto_mode >= kNumModes) {
       MS_LOG(WARNING) << "Wrong mode input, exiting GPTO...";
       return;
@@ -3127,10 +3061,49 @@ void UpdateExecutionOrder(const KernelGraphPtr &kernel_graph, const SchedulingOu
   kernel_graph->set_execution_order(new_exec_order);
 }
 
+void CalculateMemoryLimit(const KernelGraphPtr &kernel_graph, const std::pair<Time, Memory> &baseline,
+                          const std::unordered_map<CNodePtr, GptoTaskPtr> &cnode_to_task) {
+  std::string enable_memory_bias = common::GetEnv("MS_ENABLE_GPTO_MEMORY_RELAX");
+  if (common::GetEnv("MS_ENABLE_GPTO_SWITCH_INLINE") == "0") {
+    if (IsGptoDebug()) {
+      MEMORY_LIMIT = baseline.second;
+    } else {
+      MEMORY_LIMIT = LogBaseline(cnode_to_task, kernel_graph, false).second;
+    }
+    float memory_relax;
+    if (enable_memory_bias != "") {
+      memory_relax = stof(enable_memory_bias);
+    } else {
+      memory_relax = 1.02;
+    }
+    MEMORY_LIMIT = static_cast<Memory>(memory_relax * MEMORY_LIMIT + PARAMETER_SIZE);
+    MS_LOG(INFO) << "PARAMETER_SIZE: " << PARAMETER_SIZE;
+    MS_LOG(INFO) << "MEMORY_RELAX: " << memory_relax;
+    MS_LOG(INFO) << "MEMORY_LIMIT: " << MEMORY_LIMIT;
+  } else {  // MS_ENABLE_GPTO_SWITCH_INLINE = 1 or no value => default
+    std::string enable_memory_limit = common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT");
+    if (enable_memory_limit != "") {
+      MEMORY_LIMIT = static_cast<Memory>(stof(enable_memory_limit) * kGBToByte);
+    } else {
+      float memory_safety;
+      if (enable_memory_bias != "") {
+        memory_safety = stof(enable_memory_bias);
+      } else {
+        memory_safety = 0.98;
+      }
+      MEMORY_LIMIT =
+        static_cast<Memory>(runtime::RuntimeConf::GetInstance()->mem_max_size() * kGBToByte * memory_safety);
+    }
+  }
+  MS_LOG(INFO) << "Memory Limit value: " << MEMORY_LIMIT;
+}
+
+bool IsGptoDebug() { return common::GetEnv("MS_ENABLE_GPTO_VERIFICATION") == "1"; }
+
 void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelGraphPtr &kernel_graph,
           std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> *mock_exec_order) {
-  if (kernel_graph->is_from_single_op() || kernel_graph->is_dynamic_shape()) {
-    MS_LOG(INFO) << "GPTO is not used when pynative forward or can't parse graph with dynamic shape now.";
+  if (kernel_graph->is_from_single_op()) {
+    MS_LOG(INFO) << "GPTO is not used when pynative forward now.";
     return;
   }
 
@@ -3142,12 +3115,11 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
                << " and Execution order size " << kernel_graph->execution_order().size();
 
   std::unordered_map<CNodePtr, GptoTaskPtr> cnode_to_task;
-  std::map<std::string, size_t> group_to_id;
-  bool has_dynamic_shape = false;
+  std::unordered_set<size_t> stream_ids;
   MS_LOG(INFO) << "Start ExtractSchedulingInput";
   PARAMETER_SIZE = 0;
   SchedulingInput scheduling_input =
-    ExtractSchedulingInput(device_res_manager, kernel_graph, &cnode_to_task, &group_to_id, &has_dynamic_shape);
+    ExtractSchedulingInput(device_res_manager, kernel_graph, &cnode_to_task, &stream_ids);
   MS_LOG(INFO) << "Parameter size: " << PARAMETER_SIZE;
   MS_LOG(INFO) << "End ExtractSchedulingInput";
 
@@ -3163,7 +3135,7 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
   MS_LOG(INFO) << "End Graph Output Process";
 
   MS_LOG(INFO) << "Start Update Ref Node for Gpto";
-  UpdateRefNodeGpto(kernel_graph, &cnode_to_task, has_dynamic_shape);
+  UpdateRefNodeGpto(kernel_graph, &cnode_to_task);
   MS_LOG(INFO) << "End Update Ref Node for Gpto";
 
   Memory memory_lower_bound = 0;
@@ -3183,7 +3155,7 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
 
     // Baseline log
     MS_LOG(INFO) << "Start Baseline Greedy Scheduling";
-    baseline = LogBaseline(&cnode_to_task, kernel_graph, true);
+    baseline = LogBaseline(cnode_to_task, kernel_graph, true);
     MS_LOG(INFO) << "End Baseline Greedy Scheduling";
 
     const size_t kPrecision = 5;
@@ -3191,29 +3163,10 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
                  << 1.0 * TotalTime(scheduling_input.tasks) / baseline.first;
   }
 
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->CellReuseLevel() == CellReuseLevel::kNoInline) {
-    if (IsGptoDebug()) {
-      MEMORY_LIMIT = baseline.second;
-    } else {
-      MEMORY_LIMIT = LogBaseline(&cnode_to_task, kernel_graph, false).second;
-    }
-    const float memory_relax_no_inline = 1.02;
-    MEMORY_LIMIT = static_cast<Memory>(memory_relax_no_inline * MEMORY_LIMIT + PARAMETER_SIZE);
-  } else {
-    if (common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT") != "") {
-      MEMORY_LIMIT = static_cast<Memory>(stof(common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT")) * kGBToByte);
-    } else {
-      const float memory_safety = 0.98;
-      MEMORY_LIMIT =
-        static_cast<Memory>(runtime::RuntimeConf::GetInstance()->mem_max_size() * kGBToByte * memory_safety);
-    }
-  }
-  MS_LOG(INFO) << "Memory Limit value: " << MEMORY_LIMIT;
+  CalculateMemoryLimit(kernel_graph, baseline, cnode_to_task);
 
   MS_LOG(INFO) << "Start GPTO Process";
-  auto scheduling_output = MemAwareScheduler(scheduling_input, &group_to_id);
+  auto scheduling_output = MemAwareScheduler(scheduling_input, &stream_ids);
   MS_LOG(INFO) << "End GPTO Process";
 
   if (scheduling_output.makespan == SIZE_MAX) {
@@ -3223,7 +3176,7 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
 
   if (common::GetEnv("MS_ENABLE_OFFLINE_GPTO") != "1") {
     // If online mode, generate appropriate events to impose schedule, memory safety, and execution order
-    if (common::GetEnv("MS_ENABLE_GPTO_NO_COST") == "1") {
+    if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
       // Update execution order and trigger default data dependency events
       UpdateExecutionOrder(kernel_graph, scheduling_output);
     } else {
@@ -3241,7 +3194,7 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
     // GPTO log
     MS_LOG(INFO) << "Start printing output log file";
     LogSchedulingOutput(scheduling_input, scheduling_output, cnode_to_task, kernel_graph, tensors, memory_lower_bound,
-                        &group_to_id);
+                        &stream_ids);
     MS_LOG(INFO) << "End printing output log file";
   }
 }

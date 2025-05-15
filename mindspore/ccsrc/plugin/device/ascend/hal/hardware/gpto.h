@@ -58,6 +58,7 @@ enum TaskSort {
   kSortByWeightedLength,
   kSortByDepthMax,
   kSortByDepthMin,
+  kSortByTypePriority,
   kSortByPredComm,
   kSortByPredCommDepth,
   kSortByPredCube,
@@ -121,10 +122,8 @@ class GptoTask {
     }
   };
 
-  GptoTask(const GptoTaskId &id, const GptoTaskType &real_type, const GptoTaskType &gpto_type,
-           const std::string &name) {
+  GptoTask(const GptoTaskId &id, const GptoTaskType &gpto_type, const std::string &name) {
     id_ = id;
-    real_type_ = real_type;
     gpto_type_ = gpto_type;
     cnode_ = nullptr;
     cost_ = 1;
@@ -135,6 +134,7 @@ class GptoTask {
     weighted_length_ = 0.0;
     start_ = SIZE_MAX;
     end_ = 0;
+    type_priority_ = 0;
     pred_comm_ = 0;
     pred_cube_ = 0;
     name_ = name;
@@ -161,7 +161,6 @@ class GptoTask {
 
   GptoTask(const GptoTask &t) {
     id_ = t.id_;
-    real_type_ = t.real_type_;
     gpto_type_ = t.gpto_type_;
     cnode_ = t.cnode_;
     cost_ = t.cost_;
@@ -172,6 +171,7 @@ class GptoTask {
     weighted_length_ = t.weighted_length_;
     start_ = t.start_;
     end_ = t.end_;
+    type_priority_ = t.type_priority_;
     pred_comm_ = t.pred_comm_;
     pred_cube_ = t.pred_cube_;
     name_ = t.name_;
@@ -203,7 +203,6 @@ class GptoTask {
   }
 
   GptoTaskId id() const { return id_; }
-  GptoTaskType real_type() const { return real_type_; }
   GptoTaskType gpto_type() const { return gpto_type_; }
   CNodePtr cnode() const { return cnode_; }
   Time cost() const { return cost_; }
@@ -214,6 +213,7 @@ class GptoTask {
   double weighted_length() const { return weighted_length_; }
   Time start() const { return start_; }
   Time end() const { return end_; }
+  size_t type_priority() const { return type_priority_; }
   size_t pred_comm() const { return pred_comm_; }
   size_t pred_cube() const { return pred_cube_; }
   std::string name() const { return name_; }
@@ -246,7 +246,6 @@ class GptoTask {
   std::set<std::weak_ptr<GptoTask>, SortByTypeWeak> &recv_events() { return recv_events_; }
 
   void set_id(GptoTaskId id) { id_ = id; }
-  void set_real_type(GptoTaskType real_type) { real_type_ = real_type; }
   void set_gpto_type(GptoTaskType gpto_type) { gpto_type_ = gpto_type; }
   void set_cnode(CNodePtr cnode) { cnode_ = cnode; }
   void set_cost(Time cost) { cost_ = cost; }
@@ -257,6 +256,7 @@ class GptoTask {
   void set_weighted_length(double weighted_length) { weighted_length_ = weighted_length; }
   void set_start(Time start) { start_ = start; }
   void set_end(Time end) { end_ = end; }
+  void set_type_priority(const size_t &type_pr) { type_priority_ = type_pr; }
   void set_pred_comm(size_t pred_comm) { pred_comm_ = pred_comm; }
   void set_pred_cube(size_t pred_cube) { pred_cube_ = pred_cube; }
   void set_name(std::string name) { name_ = name; }
@@ -309,7 +309,6 @@ class GptoTask {
 
  private:
   GptoTaskId id_;
-  GptoTaskType real_type_;
   GptoTaskType gpto_type_;
   CNodePtr cnode_;
 
@@ -321,6 +320,7 @@ class GptoTask {
   double weighted_length_;
   Time start_;
   Time end_;
+  size_t type_priority_;
   size_t pred_comm_;
   size_t pred_cube_;
   std::string name_;
@@ -516,15 +516,12 @@ void MockExecutionOrder(const SchedulingOutput &,
 void UpdateExecutionOrder(const KernelGraphPtr &, const SchedulingOutput &);
 
 // Task-related functions
-size_t CalculateCommCost(const CNodePtr &);
-size_t CalculateCubeCost(const CNodePtr &);
-size_t CalculateVectorCost(const CNodePtr &);
-GptoTaskType GetRealType(const CNodePtr cnode);
-GptoTaskType GetType(mindspore::device::DeviceResManager *, const CNodePtr cnode,
-                     [[maybe_unused]] std::map<std::string, size_t> *);
-bool IsCubeKernel(const CNodePtr &node);
+GptoTaskType GetType(const CNodePtr, std::unordered_set<size_t> *);
+std::unordered_map<std::string, Time> GetProfCost();
 
 // Tensor-related functions
+std::tuple<std::unordered_map<std::string, std::vector<Memory>>, std::unordered_map<std::string, std::vector<Memory>>>
+GetTensorsWeight();
 size_t GetAlignedSize(size_t original_size);
 void ExtractRealTensors(const SchedulingInput &scheduling_input,
                         std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_gpto_map_ptr);
@@ -532,7 +529,7 @@ void StandardInputCase(const GptoTaskPtr &GptoTask, std::unordered_set<void *> *
                        std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_gpto_map_ptr);
 void CleanOutput(size_t index, CNodePtr pre_node, GptoTaskPtr pre_task, const GptoTaskPtr &GptoTask);
 void CleanWorkspace(CNodePtr pre_node, const GptoTaskPtr &pre_task, const GptoTaskPtr &task);
-void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, const std::vector<GptoTaskPtr> &tasks);
+void ExtractOutputWorkspaceTensors(const std::vector<GptoTaskPtr> &tasks);
 KernelWithIndex GetVisitKernelWithReturnType(const AnfNodePtr &ori_node, size_t ori_index,
                                              std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_map_ptr);
 void GraphOutputProcess(const KernelGraphPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *);
@@ -542,13 +539,13 @@ std::vector<std::vector<GptoTensorPtr>> CommunicationNodeProcess(std::unordered_
 std::map<GptoTensorPtr, GptoTensorPtr> GetRefTensorsInContiguousList(const std::vector<std::vector<GptoTensorPtr>> &);
 std::map<size_t, size_t> GetContiguousRefIndexMap(const std::vector<std::vector<GptoTensorPtr>> &,
                                                   const std::vector<std::vector<GptoTensorPtr>> &);
-void UpdateRefNodeGpto(const KernelGraphPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *, const bool &);
+void UpdateRefNodeGpto(const KernelGraphPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *);
 
 // Scheduling main functions
 SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *, const KernelGraphPtr &,
                                        std::unordered_map<CNodePtr, GptoTaskPtr> *, bool *);
-SchedulingOutput MemAwareScheduler(const SchedulingInput &, [[maybe_unused]] std::map<std::string, size_t> *);
-SchedulingOutput MemAwareSchedulerCore(const std::vector<GptoTaskPtr> &, const std::map<GptoTaskType, int32_t> &,
+SchedulingOutput MemAwareScheduler(const SchedulingInput &, std::unordered_set<size_t> *);
+SchedulingOutput MemAwareSchedulerCore(const std::vector<GptoTaskPtr> &, const std::map<GptoTaskType, size_t> &,
                                        const TaskSortFunction &, bool);
 std::tuple<GptoTaskPtr, Time, PeId> ScheduleTaskLoad(
   std::set<GptoTaskPtr, TaskSortFunction> *,
@@ -568,7 +565,7 @@ void UpdateCandidates(std::set<GptoTaskPtr, TaskSortFunction> *, const GptoTaskP
                       std::unordered_set<GptoTaskPtr> *, const TaskSortFunction &, const size_t &);
 
 void PrintBestSolutionStats(const SchedulingOutput &, const std::vector<GptoTaskPtr> &,
-                            const std::map<GptoTaskType, int32_t> &, const std::string &,
+                            const std::map<GptoTaskType, size_t> &, const std::string &,
                             const std::pair<std::string, Memory> &);
 void UpdateBestSolution(SchedulingOutput *, const SchedulingOutput &, const std::vector<GptoTaskPtr> &, std::string *,
                         std::unordered_map<GptoTaskPtr, Time> *, std::unordered_map<GptoTaskPtr, Time> *, size_t,
@@ -582,9 +579,9 @@ void InitializeTasks(const std::vector<GptoTaskPtr> &, std::unordered_map<GptoTa
                      std::unordered_set<GptoTaskPtr> *,
                      std::unordered_map<size_t, std::set<std::weak_ptr<GptoTask>, GptoTask::SortByIdWeak>> *);
 void InsertEdges(const KernelGraphPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *);
-std::map<GptoTaskType, int32_t> GetPEs([[maybe_unused]] std::map<std::string, size_t> *);
+std::map<GptoTaskType, size_t> GetPEs(std::unordered_set<size_t> *);
 void MakeRootGetNext(const GptoTaskPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *);
-void InitializeProcessingElements(const std::map<GptoTaskType, int32_t> &,
+void InitializeProcessingElements(const std::map<GptoTaskType, size_t> &,
                                   std::unordered_map<GptoTaskType, const std::set<ProcessingElement, SortByLoad>> *,
                                   std::unordered_map<GptoTaskType, const std::vector<ProcessingElement>> *, bool);
 void PushTasksToVisit(std::queue<GptoTaskPtr> *, std::unordered_map<size_t, size_t> *, std::weak_ptr<GptoTask> &,
@@ -608,6 +605,8 @@ void ComputePredCube(const std::vector<GptoTaskPtr> &);
 void ComputePostOrder(const std::vector<GptoTaskPtr> &);
 
 // Memory-aware scheduling
+void CalculateMemoryLimit(const KernelGraphPtr &, const std::pair<Time, Memory> &,
+                          const std::unordered_map<CNodePtr, GptoTaskPtr> &);
 void ComputeInitialMemoryImpact(const std::vector<GptoTaskPtr> &);
 [[maybe_unused]] void ExtractTensors(const std::vector<GptoTaskPtr> &, std::set<GptoTensorPtr, GptoTensorIdSort> *);
 [[maybe_unused]] void ComputeAncestorsDescendants(
@@ -622,7 +621,7 @@ Memory CalculateTaskLowerBound(const GptoTaskPtr &, const std::set<GptoTensorPtr
 
 // Makespan lower bounds
 Time LowerBoundBottomLevel(const std::vector<GptoTaskPtr> &);
-Time LowerBoundPEs(const std::vector<GptoTaskPtr> &, const std::map<GptoTaskType, int32_t> &);
+Time LowerBoundPEs(const std::vector<GptoTaskPtr> &, const std::map<GptoTaskType, size_t> &);
 Time TotalTime(const std::vector<GptoTaskPtr> &);
 
 // Verification functions
@@ -634,11 +633,11 @@ bool VerifyMemory(const std::vector<GptoTaskPtr> &, std::map<Time, Memory> *);
 [[maybe_unused]] void LogSchedulingOutput(const SchedulingInput &, const SchedulingOutput &,
                                           const std::unordered_map<CNodePtr, GptoTaskPtr> &, const KernelGraphPtr &,
                                           const std::set<GptoTensorPtr, GptoTensorIdSort> &, const Memory,
-                                          [[maybe_unused]] std::map<std::string, size_t> *);
-[[maybe_unused]] std::pair<Time, Memory> LogBaseline(std::unordered_map<CNodePtr, GptoTaskPtr> *,
+                                          std::unordered_set<size_t> *);
+[[maybe_unused]] std::pair<Time, Memory> LogBaseline(const std::unordered_map<CNodePtr, GptoTaskPtr> &,
                                                      const KernelGraphPtr &, bool);
 [[maybe_unused]] Memory MemoryEstimateBaseline(const std::vector<CNodePtr> &,
-                                               std::unordered_map<CNodePtr, GptoTaskPtr> *,
+                                               const std::unordered_map<CNodePtr, GptoTaskPtr> &,
                                                std::unordered_map<GptoTaskId, Time> *,
                                                std::unordered_map<GptoTaskId, Time> *);
 

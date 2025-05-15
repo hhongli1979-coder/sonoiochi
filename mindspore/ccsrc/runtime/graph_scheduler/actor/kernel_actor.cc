@@ -1574,6 +1574,20 @@ bool KernelActor::LaunchKernel(OpContext<KernelTensor> *const context, bool is_s
     cache.Add(kernel_);
   }
 
+  if (common::GetEnv("MS_ENABLE_GPTO_DUMP_TENSORS") == "1" &&
+      common::AnfAlgo::IsDynamicShape(kernel_->cast<CNodePtr>())) {
+    std::stringstream gpto_dump;
+    gpto_dump << "GPTO tensor dump:" << kernel_->fullname_with_scope() << ";";
+    for (const auto &size : kernel_mod_->GetOutputSizeList()) {
+      gpto_dump << size << " ";
+    }
+    gpto_dump << ";";
+    for (const auto &size : kernel_mod_->GetWorkspaceSizeList()) {
+      gpto_dump << size << " ";
+    }
+    MS_LOG(INFO) << gpto_dump.str();
+  }
+
   if (EnableExecuteOrderDump()) {
     auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
     execute_order_tracker.ProcessNode(kernel_);
