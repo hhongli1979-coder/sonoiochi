@@ -44,6 +44,7 @@
 #include "frontend/parallel/step_auto_parallel.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_scheduler.h"
+#include "frontend/parallel/pipeline_transformer/detach_backward.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_interleave.h"
 #include "frontend/parallel/pipeline_transformer/gpipe_interleave_scheduler.h"
 #include "frontend/parallel/pass/merge_comm.h"
@@ -115,6 +116,7 @@
 #include "frontend/optimizer/irpass/symbol_engine_optimizer.h"
 #include "frontend/optimizer/irpass/add_forward_monad_depend.h"
 #include "pipeline/jit/ps/pass_config.h"
+#include "pipeline/jit/ps/graph_circle_handler.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
@@ -1081,6 +1083,7 @@ bool GroupedPairwiseExchangeAllToAllPass(const ResourcePtr &resource) {
 bool OffloadingPackedExpertFrontPass2(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
+  circle_handler::SetAttrToDepend(func_graph);
   bool res = parallel::SetOffloadingPackedExpert(func_graph);
   if (res) {
     abstract::AbstractBasePtrList args_abs;
@@ -1091,7 +1094,7 @@ bool OffloadingPackedExpertFrontPass2(const ResourcePtr &resource) {
     resource->set_func_graph(new_fg);
     resource->set_args_abs(args_abs);
   }
-
+  circle_handler::DetectAndRevertGraphCircle(func_graph, resource->manager(), "OffloadingPackedExpertFrontPass2");
   return true;
 }
 
@@ -1133,7 +1136,10 @@ bool OverlapGradRingAttentionPass(const ResourcePtr &resource) {
   if (IsPassDisableForGPTO()) {
     return true;
   }
-  parallel::OverlapGradRingAttention(resource->func_graph());
+  const auto &graph = resource->func_graph();
+  circle_handler::SetAttrToDepend(graph);
+  parallel::OverlapGradRingAttention(graph);
+  circle_handler::DetectAndRevertGraphCircle(graph, resource->manager(), "OverlapGradRingAttentionPass");
   return true;
 }
 
@@ -1142,11 +1148,12 @@ bool OverlapGradFlashSP(const ResourcePtr &resource) {
   if (IsPassDisableForGPTO()) {
     return true;
   }
-  if (parallel::OverlapGradFlashSP(resource->func_graph())) {
-    FuncGraphPtr func_graph = resource->func_graph();
-    FuncGraphPtr new_fg = LiftingClone(func_graph);
+  const auto &graph = resource->func_graph();
+  if (parallel::OverlapGradFlashSP(graph)) {
+    FuncGraphPtr new_fg = LiftingClone(graph);
     resource->set_func_graph(new_fg);
   }
+  circle_handler::DetectAndRevertGraphCircle(graph, resource->manager(), "OverlapGradFlashSP");
   return true;
 }
 
@@ -1338,12 +1345,14 @@ bool BeginEndOverlapInlinePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   FuncGraphPtr func_graph = resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
+  circle_handler::SetAttrToDepend(func_graph);
   parallel::BeginEndOverlapInlineOpt(resource->func_graph());
   opt::irpass::OptimizeIRPassLib irpass;
   opt::OptPassConfig get_item_eliminator_pass = opt::OptPassConfig({irpass.tuple_list_get_item_eliminator_});
   OptPassGroupMap map({{"get_item_eliminator", get_item_eliminator_pass}});
   auto get_item_eliminator = opt::Optimizer::MakeOptimizer("get_item_eliminator", resource, map);
   (void)get_item_eliminator->step(func_graph, false);
+  circle_handler::DetectAndRevertGraphCircle(func_graph, resource->manager(), "BeginEndOverlapInlinePass");
   return true;
 }
 
@@ -1388,7 +1397,10 @@ bool OverlapRecomputeAndGradModelParallel(const ResourcePtr &resource) {
   if (IsPassDisableForGPTO()) {
     return true;
   }
-  parallel::OverlapRecomputeAndGradModelParallel(resource->func_graph());
+  const auto &graph = resource->func_graph();
+  circle_handler::SetAttrToDepend(graph);
+  parallel::OverlapRecomputeAndGradModelParallel(graph);
+  circle_handler::DetectAndRevertGraphCircle(graph, resource->manager(), "OverlapRecomputeAndGradModelParallel");
   return true;
 }
 
@@ -1494,10 +1506,12 @@ bool ControlDataBroadcastOrderPass(const ResourcePtr &resource) {
     return true;
   }
   auto graph = resource->func_graph();
+  circle_handler::SetAttrToDepend(graph);
   parallel::FreezeParallelOptimizerCommOrder(graph);
   parallel::ReplaceGetnextWithBroadcast(graph);
   parallel::ControlOptShardCommAndDataBroadcastOrder(graph);
   parallel::ControlPipelineCommAndDataBroadcastOrder(graph);
+  circle_handler::DetectAndRevertGraphCircle(graph, resource->manager(), "ControlDataBroadcastOrderPass");
   return true;
 }
 
@@ -1523,6 +1537,36 @@ bool DatasetRepeatReaderOptPass(const ResourcePtr &resource) {
 bool PipelineSplitPass(const ResourcePtr &resource) { return PipelineSplit(resource); }
 
 bool ParallelVirtualDatasetPass(const ResourcePtr &resource) { return ParallelVirtualDataset(resource); }
+
+bool DetachBackward(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  auto parallel_mode = parallel_context->parallel_mode();
+  if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
+    MS_LOG(INFO) << "Only auto_parallel and semi_auto_parallel support detach backward graph.";
+    return true;
+  }
+  auto pp_scheduler = parallel_context->pipeline_scheduler();
+  auto stage_num = parallel_context->pipeline_stage_split_num();
+  if (pp_scheduler == parallel::ZBV && stage_num > 1) {
+    auto manager = resource->manager();
+    auto root = resource->func_graph();
+    auto stage = parallel::InferStage();
+    std::shared_ptr<parallel::DetachBackward> processor =
+      std::make_shared<parallel::DetachBackward>(manager, root, stage);
+    processor->Init();
+    processor->Run();
+    abstract::AbstractBasePtrList args_abs;
+    auto parameters = root->parameters();
+    (void)std::transform(parameters.begin(), parameters.end(), std::back_inserter(args_abs),
+                         [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+    FuncGraphPtr new_fg = pipeline::Renormalize(resource, root, args_abs);
+    resource->set_func_graph(new_fg);
+    resource->set_args_abs(args_abs);
+  }
+  return true;
+}
 
 bool PipelineParallelScheduler(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
