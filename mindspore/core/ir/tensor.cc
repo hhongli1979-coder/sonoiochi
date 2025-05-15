@@ -698,7 +698,7 @@ static std::map<TypeId, std::vector<TensorChunk>> GroupingTensors(const TensorPt
   std::map<TypeId, std::vector<TensorChunk>> group_info;
   for (auto &tensor : tensors) {
     MS_EXCEPTION_IF_NULL(tensor);
-    auto tensor_bytes = static_cast<size_t>(tensor->data().nbytes());
+    auto tensor_bytes = static_cast<size_t>(tensor->DataNBytes());
     if ((fusion_size != 0) && (tensor_bytes > fusion_size)) {
       MS_LOG(EXCEPTION) << "Fusion size " << fusion_size << " is too small for a tensor size " << tensor_bytes << ".";
     }
@@ -805,7 +805,7 @@ size_t Tensor::GetFusionSize(const TensorPtrList &flat_tensors) {
   std::map<TypeId, size_t> type_groups;
   for (auto &tensor : flat_tensors) {
     MS_EXCEPTION_IF_NULL(tensor);
-    auto tensor_bytes = static_cast<size_t>(tensor->data().nbytes());
+    auto tensor_bytes = static_cast<size_t>(tensor->DataNBytes());
     if (tensor_bytes > fusion_size) {
       fusion_size = tensor_bytes;
     }
@@ -876,13 +876,13 @@ abstract::AbstractBasePtr CSRTensor::ToAbstract() {
 const size_t CSRTensor::GetSizeAt(size_t index) const {
   if (index == kIndptrIdx) {
     MS_EXCEPTION_IF_NULL(indptr_);
-    return indptr_->data().nbytes();
+    return indptr_->DataNBytes();
   } else if (index == kIndicesIdx) {
     MS_EXCEPTION_IF_NULL(indices_);
-    return indices_->data().nbytes();
+    return indices_->DataNBytes();
   } else if (index == kValuesIdx) {
     MS_EXCEPTION_IF_NULL(values_);
-    return values_->data().nbytes();
+    return values_->DataNBytes();
   } else if (index >= kIndicesIdx && index < kShapeIdx + shape().size()) {
     return sizeof(int64_t);
   }

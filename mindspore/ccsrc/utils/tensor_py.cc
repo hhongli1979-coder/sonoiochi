@@ -141,7 +141,7 @@ py::tuple TensorPy::GetPyTupleShape() {
 
 py::int_ TensorPy::GetPyItemSize() { return GetTensor()->data().itemsize(); }
 
-py::int_ TensorPy::GetPyNBytes() { return GetTensor()->data().nbytes(); }
+py::int_ TensorPy::GetPyNBytes() { return GetTensor()->DataNBytes(); }
 
 static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_t item_size) {
   std::vector<ssize_t> strides;
