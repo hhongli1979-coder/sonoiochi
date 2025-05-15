@@ -53,11 +53,16 @@ def compare(out, expect, dtype):
     return True
 
 
-def matmul(m, k, n, trans_a=False, trans_b=False, with_bias=False, mstype=ms.float16, is_dyn=False, profiling=False):
+def matmul(m, k, n, trans_a=False, trans_b=False, with_bias=False, mstype=ms.float16,
+           mode='kbk', is_dyn=False, profiling=False):
     if "ASCEND_HOME_PATH" not in os.environ:
         os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
-    context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
+    if mode == 'kbk':
+        ms.set_context(device_target="Ascend", mode=context.GRAPH_MODE)
+        ms.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
+    elif mode == 'pynative':
+        ms.set_context(device_target="Ascend", mode=context.PYNATIVE_MODE,
+                       jit_config={"infer_boost": "on"})
 
     if ms.float16 == mstype:
         np_type = np.float16
@@ -120,10 +125,11 @@ def matmul(m, k, n, trans_a=False, trans_b=False, with_bias=False, mstype=ms.flo
 @pytest.mark.parametrize('trans_a', [False, True])
 @pytest.mark.parametrize('trans_b', [False, True])
 @pytest.mark.parametrize('dim_m', [1, 32, 1024, 4096])
-def test_matmul(ms_dtype, is_dynamic, trans_a, trans_b, dim_m):
+@pytest.mark.parametrize('mode', ['kbk', 'pynative'])
+def test_matmul(ms_dtype, is_dynamic, trans_a, trans_b, dim_m, mode):
     """
-    Feature: test MatMul
+    Feature: test MatMul in kbk and pynative
     Description: test matmul.
     Expectation: the result is correct
     """
-    matmul(dim_m, 4096, 4096, trans_a=trans_a, trans_b=trans_b, mstype=ms_dtype, is_dyn=is_dynamic)
+    matmul(dim_m, 4096, 4096, trans_a=trans_a, trans_b=trans_b, mstype=ms_dtype, is_dyn=is_dynamic, mode=mode)
