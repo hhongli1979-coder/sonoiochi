@@ -81,6 +81,7 @@ class OptGuard : public std::enable_shared_from_this<OptGuard> {
   virtual std::vector<PyObject *> ApplyDynamicShape(EvalFrameObject *frame);
   virtual void RevertDynamicShape(EvalFrameObject *frame, const std::vector<PyObject *> &backup);
   const auto &guard_list() const { return guardList_; }
+  void RemoveAllGuardItems() { guardList_.clear(); }
 
   bool Erase(const GuardItemPtr &last_item);
 
