@@ -81,6 +81,7 @@ const char kValidate[] = "validate";
 const char kLoadMindir[] = "load_mindir";
 const char kInferMindir[] = "infer_mindir";
 const char kModifyMindirGraph[] = "modify_mindir_graph";
+const char kMindirConvertScalarDtype[] = "mindir_convert_scalar_dtype";
 const char kDistributedSplit[] = "distribtued_split";
 const char kTaskEmit[] = "task_emit";
 const char kExecute[] = "execute";
