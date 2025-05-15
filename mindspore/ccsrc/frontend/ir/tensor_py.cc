@@ -422,9 +422,9 @@ static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_
 
 static py::buffer_info GetPyBufferInfo(const Tensor &tensor) {
   std::vector<ssize_t> shape(tensor.shape().begin(), tensor.shape().end());
-  std::vector<ssize_t> strides = GetStrides(shape, tensor.ItemSize());
+  std::vector<ssize_t> strides = GetStrides(shape, tensor.DataItemSize());
   return py::buffer_info{
-    tensor.data_c(), tensor.ItemSize(), GetPyTypeFormat(tensor.data_type()), tensor.DataDim(), shape, strides};
+    tensor.data_c(), tensor.DataItemSize(), GetPyTypeFormat(tensor.data_type()), tensor.DataDim(), shape, strides};
 }
 
 py::tuple TensorPybind::GetPyTupleShape(const Tensor &tensor) {
@@ -731,12 +731,7 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
   // by other operations such as AssignValue().
   py::gil_scoped_acquire acquire;
   py::object owner = py::cast(tensor.device_address());
-  auto data_numpy = dynamic_cast<const TensorDataNumpy *>(&tensor.data());
-  if (data_numpy != nullptr) {
-    // Return internal numpy array if tensor data is implemented base on it.
-    return data_numpy->py_array(owner);
-  }
-  // Otherwise, create numpy array by buffer protocol.
+  // Create numpy array by buffer protocol.
   auto info = GetPyBufferInfo(tensor);
   py::dtype np_dtype = (tensor.data_type() == kNumberTypeBFloat16)
                          ? py::detail::npy_format_descriptor<bfloat16>::dtype()

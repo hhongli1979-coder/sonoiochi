@@ -385,7 +385,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get Tensor data byte-size for c++ type
   ///
   /// \return byte size of Tensor data
-  size_t Size() const { return NBytes(); }
+  size_t Size() const { return DataNBytes(); }
 
   /// \brief To synchronize data with the device, you need to wait for the data to be valid.
   ///
@@ -393,9 +393,11 @@ class MS_CORE_API Tensor : public MetaTensor {
 
   size_t DataSize() const { return SizeOf(shape_); }
 
-  ssize_t ItemSize() const { return static_cast<ssize_t>(abstract::TypeIdSize(data_type_)); }
+  ssize_t DataItemSize() const { return static_cast<ssize_t>(abstract::TypeIdSize(data_type_)); }
 
-  size_t NBytes() const { return DataSize() * ItemSize(); }
+  size_t DataNBytes() const { return DataSize() * DataItemSize(); }
+
+  ssize_t DataNDim() const { return shape_.size(); }
 
   std::string DataToString(bool use_comma) const {
     return GetTensorDataString(data_type_, shape_, device_sync_->GetMutablePtr(), DataSize(), DataDim(), use_comma);
@@ -405,21 +407,26 @@ class MS_CORE_API Tensor : public MetaTensor {
   ///
   /// \return The reference to internal data object.
   TensorData &data() {
-    MS_EXCEPTION_IF_NULL(data_);
-    return *data_;
+    MS_LOG(EXCEPTION) << "Not support!";
   }
 
   /// \brief Get the internal data shared pointer.
   ///
   /// return The reference to internal data object.
-  const TensorDataPtr &data_ptr() const { return data_; }
+  const TensorDataPtr &data_ptr() const {
+    MS_LOG(EXCEPTION) << "Not support!";
+  }
 
   /// \brief Get the internal data object.
   ///
   /// \return The reference to internal data object.
-  const TensorData &data() const { return *data_; }
+  const TensorData &data() const {
+    MS_LOG(EXCEPTION) << "Not support!";
+  }
 
-  void set_data(const TensorDataPtr &data) { data_ = data; }
+  void set_data(const TensorDataPtr &data) {
+    MS_LOG(EXCEPTION) << "Not support";
+  }
 
   TypeId set_data_type(TypeId data_type) override;
 
@@ -853,7 +860,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   mutable DeviceSyncPtr device_sync_{nullptr};
   AutoGradMetaInterfacePtr auto_grad_meta_data_{nullptr};
   TensorStorageInfoPtr storage_info_;
-  TensorDataPtr data_{nullptr};
   // Tensor base shape which contain dynamic shape info.
   BaseShapePtr base_shape_ptr_{nullptr};
   std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
