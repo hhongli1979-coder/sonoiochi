@@ -116,7 +116,7 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
 }
 
 inline MemBuf *MemBufAllocator::SearchAvaliableMemBuf(size_t size) {
-  if (!enable_eager_free_ || has_do_eager_free_) {
+  if (!enable_eager_free_) {
     return nullptr;
   }
   // Search from back to front, because the free mem buf is sorted by size.
