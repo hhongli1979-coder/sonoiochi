@@ -30,12 +30,6 @@ ShapeArray DistCommReduceScatterFuncImpl::InferShape(const PrimitivePtr &primiti
   auto &value = input_infos[kIndex2];
   (void)CheckRankSize(primitive->name(), value);
   const auto &output_shape = input_infos[kIndex0]->GetShape();
-  auto x_list = input_infos[kIndex1]->GetSequenceElements();
-  for (size_t i = 0; i < x_list.size(); i++) {
-    const auto &input_shape = x_list[i]->GetShape();
-    CheckInferShape(primitive->name(), input_shape, output_shape);
-  }
-
   return {output_shape};
 }
 
