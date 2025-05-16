@@ -26,3 +26,4 @@ softmax:
             >>> output = softmax(input)
             >>> print(output)
             [0.01165623 0.03168492 0.08612854 0.23412167 0.6364086 ]
+
