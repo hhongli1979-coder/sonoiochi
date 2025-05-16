@@ -28,6 +28,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace parallel {
@@ -50,12 +51,14 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
   std::queue<CNodePtr> node_queue;
   node_queue.push(input_node);
   size_t forward_order = 0;
+  MS_LOG(WARNING) << "pipeline_micro: " << pipeline_micro;
   while (!node_queue.empty()) {
     auto cnode = node_queue.front();
     node_queue.pop();
     auto cnode_inputs = cnode->inputs();
     auto spread_size = cnode_inputs.size();
     if (IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
+      MS_LOG(WARNING) << "IsPrimitiveCNode(cnode) kPrimDepend || kPrimLoad: " << cnode->fullname_with_scope();
       spread_size = node_size_two;
     }
     for (size_t i = 1; i < spread_size; ++i) {
@@ -64,6 +67,7 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
         continue;
       }
       if (IsBpropNode(input) || IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
+	MS_LOG(WARNING) << "kPrimUpdateState: " << cnode->fullname_with_scope();
         continue;
       }
       auto input_cnode = input->cast<CNodePtr>();
@@ -75,15 +79,21 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
         continue;
       }
       input_cnode->AddAttr(MICRO_INTERLEAVED_TAG, MakeValue<size_t>(micro_interleaved_index));
+      input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_INDEX, MakeValue<size_t>(micro_interleaved_index));
+      if(common::AnfAlgo::IsCommunicationOp(input_cnode)){
+         input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER, MakeValue<size_t>(forward_order));
+         forward_order++;
+      }
       node_queue.push(input_cnode);
       if (input_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
+	MS_LOG(WARNING) << "HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)";
         if (pipeline_micro >= 0 && !input_cnode->HasPrimalAttr(parallel::MICRO)) {
           MS_LOG(INFO) << "node :" << input_cnode->DebugString() << " dose not contain micro tag.";
           continue;
         }
         input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_INDEX, MakeValue<size_t>(micro_interleaved_index));
         input_cnode->AddAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER, MakeValue<size_t>(forward_order));
-        forward_order++;
+        //forward_order++;
       }
     }
   }
@@ -127,21 +137,42 @@ void LabelMicroInterleavedIndexForBackwardCommNodes(const std::vector<CNodePtr> 
 void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
   CNodePtr micro_interleaved_add = nullptr;
   for (auto &cnode : all_nodes) {
+    MS_LOG(WARNING) << "cnode name: " << common::AnfAlgo::GetCNodeName(cnode); //cnode->fullname_with_scope();
+    MS_LOG(WARNING) << "cnode debug: " << cnode->DebugString();
+    MS_LOG(WARNING) << "cnode input size: " << cnode->size();
+    MS_LOG(WARNING) << "cnode IsPrimitiveCNode: " << IsPrimitiveCNode(cnode);
+    MS_LOG(WARNING) << "cnode has enable_micro_batch_infer 1: " << GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer");
+    if(GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer")){
+      auto input_cnode = cnode->input(kIndex1)->cast<CNodePtr>();
+      MS_LOG(WARNING) << "debug input node name: " << input_cnode->fullname_with_scope();
+      MS_LOG(WARNING) << "debug input node debug: " << input_cnode->DebugString();
+    }
     if (!IsPrimitiveCNode(cnode)) {
       continue;
     }
-    if (GetCNodePrimitive(cnode)->HasAttr("micro_interleaved_add_flag")) {
-      micro_interleaved_add = cnode;
+    if (GetCNodePrimitive(cnode)->HasAttr("micro_interleaved_add_flag") || GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer")) {
+      MS_LOG(WARNING) << "micro_interleaved_add_flag";
+      micro_interleaved_add = cnode->input(kIndex1)->cast<CNodePtr>();
       break;
     }
   }
   if (micro_interleaved_add == nullptr || micro_interleaved_add->size() != node_size_three) {
+    MS_LOG(WARNING) << "micro_interleaved_add nullptr";
     return;
   }
   for (size_t i = 1; i < micro_interleaved_add->size(); ++i) {
     auto input_cnode = micro_interleaved_add->input(i)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(input_cnode);
     SpreadMicroInterleavedIndexForForwardCommNodes(input_cnode, i - 1);
+  }
+  for (auto &cnode : all_nodes) {
+    if(cnode->HasAttr(MICRO_INTERLEAVED_TAG)){
+      MS_LOG(WARNING) << "taged cnode name: " << cnode->fullname_with_scope() << " | " << common::AnfAlgo::GetCNodeName(cnode);
+      MS_LOG(WARNING) << "tagged index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
+      if(common::AnfAlgo::IsCommunicationOp(cnode)){
+	  MS_LOG(WARNING) << "tagged cnode is_comm_op: " << common::AnfAlgo::GetCNodeName(cnode);
+      }
+    }
   }
   LabelMicroInterleavedIndexForBackwardCommNodes(all_nodes);
 }
@@ -158,6 +189,7 @@ void LabelMicroInterleavedIndexLastStage(const std::vector<CNodePtr> &all_nodes)
   }
   parallel::ParallelContext::GetInstance()->set_pipeline_micro_size(micro_interleaved_add_list.size());
   for (auto &micro_interleaved_add : micro_interleaved_add_list) {
+    MS_LOG(WARNING) << "cnode parallel::MICRO: " << GetValue<int64_t>(micro_interleaved_add->GetPrimalAttr(parallel::MICRO));
     auto pipeline_micro = GetValue<int64_t>(micro_interleaved_add->GetPrimalAttr(parallel::MICRO));
     for (size_t i = 1; i < micro_interleaved_add->size(); ++i) {
       auto input_cnode = micro_interleaved_add->input(i)->cast<CNodePtr>();
@@ -222,10 +254,12 @@ void LabelMicroInterleavedIndexPipelineStage(const std::vector<CNodePtr> &all_no
 //      -> A1 -> B1 -> C1 -> D1 ->
 void LabelMicroInterleavedIndex(const FuncGraphPtr &graph) {
   if (parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kSemiAutoParallel &&
-      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel) {
+      parallel::ParallelContext::GetInstance()->parallel_mode() != parallel::kAutoParallel &&
+      common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {
     return;
   }
-  if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved()) {
+  if (!parallel::ParallelContext::GetInstance()->enable_micro_interleaved() &&
+      common::GetEnv("ENABLE_MICRO_BATCH_INFER") != "1") {      
     return;
   }
   auto context = MsContext::GetInstance();
