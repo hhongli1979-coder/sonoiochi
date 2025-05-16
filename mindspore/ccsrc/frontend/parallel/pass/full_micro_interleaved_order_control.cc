@@ -194,7 +194,7 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager, const Func
     MS_LOG(WARNING) << "order: " << GetValue<size_t>(comm_node_a->cast<CNodePtr>()->GetAttr(parallel::MICRO_INTERLEAVED_FORWARD_COMM_ORDER));
 
     MS_LOG(WARNING) << "depend_node1: ";
-    common::AnfAlgo::InsertDepend(comm_node_b_input_node, comm_node_a_output, manager, graph, "insert depend 1", kIndex1);
+    common::AnfAlgo::InsertDepend(comm_node_b_input_node, comm_node_a_output_node, manager, graph, "insert depend 1", kIndex1);
     //if(common::GetEnv("ENABLE_insert_diy") == "1"){
        //std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, comm_node_a_input_node};
        //std::vector<AnfNodePtr> depend1_inputs{NewValueNode(prim::kPrimDepend), comm_node_a_input_node->input(kIndex1), comm_node_b};
