@@ -585,8 +585,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   void set_ref_count_without_hold(const PointerRefCountPtr &ptr_ref_cnt);
 
-  void set_is_view(bool is_view);
-  bool is_view() const;
   AddressCommonPtr address_common() const;
   void set_address_common(const AddressCommonPtr &address_common);
   ContinuousDeviceAddressesPtr continuous_device_addresses() const;
@@ -622,10 +620,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   // The device address flag.
   size_t flag_{0};
-
-  // Indicating whether the address is the input of view op.
-  // If yes, the device address cannot be reused with the host address in CPU.
-  bool is_view_{false};
 
   // The flag identify where data is stored
   mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};

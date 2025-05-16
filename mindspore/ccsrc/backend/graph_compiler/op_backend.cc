@@ -645,7 +645,6 @@ void ViewBackend::AllocateMemForTensor(const tensor::TensorPtr &tensor, DeviceCo
 
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_is_view(true);
   if (is_cpu_address_exist) {
     if (device_address->from_mem_pool()) {
       // If CPU address is exit, and address from pool, no need to copy.
