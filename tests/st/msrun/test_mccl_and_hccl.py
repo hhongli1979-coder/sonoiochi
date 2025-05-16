@@ -13,42 +13,15 @@
 # limitations under the License.
 # ============================================================================
 
-import os
-import argparse
-
-import mindspore.context as context
-import mindspore.dataset as ds
-import mindspore.dataset.transforms as C
-import mindspore.dataset.vision as CV
-import mindspore.nn as nn
 import numpy as np
+import mindspore.context as context
+import mindspore.nn as nn
 import mindspore as ms
 from mindspore.common import dtype as mstype
 from mindspore import Tensor
 from mindspore.ops import operations as P
-from mindspore.dataset.vision import Inter
-from mindspore.train import Model, LossMonitor, Accuracy
-from mindspore.common.initializer import TruncatedNormal
 from mindspore.communication import init, get_rank, get_group_size, create_group
-import mindspore.communication.comm_func as comm_func
-from mindspore.mint.distributed.distributed import barrier
-from mindspore.mint.distributed.distributed import (
-    init_process_group,
-    get_rank,
-    get_world_size,
-    get_backend,
-    new_group,
-    get_global_rank,
-    get_process_group_ranks,
-    broadcast,
-    gather,
-    scatter,
-    all_gather,
-    send,
-    recv,
-    barrier,
-    all_reduce,
-)
+from mindspore.mint.distributed.distributed import send, recv
 
 context.set_context(mode=context.GRAPH_MODE, device_target='Ascend')
 
@@ -73,6 +46,11 @@ if rank in hccl_rank_list2:
 
 
 class AllReduceNet(nn.Cell):
+    """
+    Feature: MCCL
+    Description: Simulate communication among 3 Ascend cards in a distributed training environment.
+    Expectation: All cards communicate normally, data transmission is accurate and error-free.
+    """
     def __init__(self):
         super(AllReduceNet, self).__init__()
         self.mul = P.Mul()
@@ -90,10 +68,10 @@ class AllReduceNet(nn.Cell):
         z = self.add(x, self.y1)
         z = self.add(z, self.y1)
         z = self.all_reduce(z)
-        out = self.add(z, self.y2)
-        out = self.all_reduce(out)
-        out = self.mul(out, 2)
-        return out
+        add_out = self.add(z, self.y2)
+        allreduce_out = self.all_reduce(add_out)
+        mul_out = self.mul(allreduce_out, 2)
+        return mul_out
 
 net = AllReduceNet()
 input_x = np.ones([3, 4]).astype(np.float32)

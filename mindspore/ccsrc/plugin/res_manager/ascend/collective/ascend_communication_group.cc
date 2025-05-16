@@ -29,7 +29,6 @@
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/collective/collect_hccl_init_info.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
-#include "include/backend/distributed/collective/collective_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -64,10 +63,10 @@ bool AscendCommunicationGroup::Initialize(void *root_info) {
   }
 
   if (common::IsEnableRuntimeConfig(common::kRuntimeOnlyInitLocalMachine) && !isGroupWithinLocalMachine(group_ranks_)) {
-    MS_LOG(WARNING)<<"This group "<<name_<<" is inter-node, do not initialize rank list: "<<group_ranks_;
+    MS_LOG(WARNING) << "This group " << name_ << " is inter-node, do not initialize rank list: " << group_ranks_;
     return true;
   }
-  
+
   if (hccl::HcclAdapter::GetInstance().UseHcclCM()) {
     // If using hccl CM envs to launch distributed job, no need to call HcclCommInitRootInfo. The group will be
     // initialized in rank table way.
