@@ -1370,7 +1370,7 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
                                                double execution_time) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   ++actor_set->execution_count_;
-  MS_LOG(INFO) << actor_set->name_ << " execution count: " << actor_set->execution_count_
+  MS_LOG(ERROR) << actor_set->name_ << " execution count: " << actor_set->execution_count_
                << ", execution time: " << execution_time
                << " ms in multi thread or not: " << actor_set->is_multi_thread_execution_ << ".";
 
