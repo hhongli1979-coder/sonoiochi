@@ -208,6 +208,84 @@ static bool PipelineInterleaved(const FuncGraphManagerPtr &mng, const FuncGraphP
   return true;
 }
 
+bool ValidateParallelContext(const ResourcePtr &res, int64_t *device_num, const int64_t &global_rank) {
+  MS_EXCEPTION_IF_NULL(res);
+  const auto parallel_context = parallel::ParallelContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(parallel_context);
+  const auto parallel_mode = parallel_context->parallel_mode();
+  if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
+    MS_LOG(INFO) << "Only auto_parallel and semi_auto_parallel support pipeline split.";
+    return false;
+  }
+
+  const auto world_group = mindspore::parallel::GetWorldGroup();
+  uint32_t world_rank_size = 0;
+  if (!parallel_context->device_num_is_set()) {
+    if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
+      MS_LOG(EXCEPTION) << "Get rank size failed";
+    }
+    *device_num = UintToInt(world_rank_size);
+    MS_LOG(INFO) << "Get device num from communication model, the device num is  " << *device_num;
+  } else {
+    *device_num = parallel_context->device_num();
+  }
+  if (*device_num < 1) {
+    MS_LOG(ERROR)
+      << "For 'PipelineSplit', the argument 'device_num' must be positive, but got the value of device_num: "
+      << *device_num;
+    return false;
+  }
+  if (global_rank < 0) {
+    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'global_rank' must be nonnegative, but got " << global_rank;
+    return false;
+  }
+  return true;
+}
+
+bool HandleStageNumLessEqualOne(const ResourcePtr &res, const int64_t global_rank, const bool gen_mask_not_fusion) {
+  const auto parallel_context = parallel::ParallelContext::GetInstance();
+  const auto stage_num = parallel_context->pipeline_stage_split_num();
+  if (stage_num > 1) {
+    return false;
+  }
+  MS_LOG(INFO) << "The parameter 'stage_num' is: " << stage_num << ". No need Pipeline split.";
+  const auto manager = res->manager();
+  const auto root = res->func_graph();
+  auto tmp_transformer = std::make_shared<parallel::PipelineTransformer>(manager, 0, root, global_rank, global_rank);
+  if (!tmp_transformer->MainGraph()) {
+    return true;
+  }
+  // static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
+  if (!gen_mask_not_fusion) {
+    tmp_transformer->LabelGenMaskFusion();
+  }
+  return true;
+}
+
+bool HandleInterleavedPipeline(const ResourcePtr &res, const bool gen_mask_not_fusion) {
+  if (parallel::ParallelInit() != parallel::SUCCESS) {
+    MS_LOG(EXCEPTION) << "parallel init failed.";
+  }
+
+  const auto parallel_context = parallel::ParallelContext::GetInstance();
+  const auto is_pp_interleave = parallel_context->pipeline_interleave();
+  const auto manager = res->manager();
+  const auto root = res->func_graph();
+  const auto stage = parallel::InferStage();
+  const auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
+  const auto no_interleave_train = (!is_pp_interleave && parallel::IsTraining(manager) && cell_reuse);
+  if (is_pp_interleave || no_interleave_train) {
+    if (no_interleave_train) {
+      parallel_context->set_pipeline_interleave(true);
+      parallel_context->set_pipeline_scheduler(parallel::kPipelineSeqpipe);
+    }
+    return PipelineInterleaved(manager, root, stage, gen_mask_not_fusion);
+  }
+  return false;
+}
+
 // Only auto_parallel and semi_auto_parallel support PipelineSplit
 bool PipelineSplit(const ResourcePtr &res) {
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -215,63 +293,29 @@ bool PipelineSplit(const ResourcePtr &res) {
     return true;
   }
 #endif
-  MS_EXCEPTION_IF_NULL(res);
-  auto parallel_context = parallel::ParallelContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(parallel_context);
-  auto parallel_mode = parallel_context->parallel_mode();
-  if (parallel_mode != parallel::kSemiAutoParallel && parallel_mode != parallel::kAutoParallel) {
-    MS_LOG(INFO) << "Only auto_parallel and semi_auto_parallel support pipeline split.";
-    return true;
-  }
-
-  auto manager = res->manager();
-  auto root = res->func_graph();
-
-  auto global_rank = parallel::GetRank();
-  auto world_group = mindspore::parallel::GetWorldGroup();
-  uint32_t world_rank_size = 0;
+  const auto global_rank = parallel::GetRank();
   int64_t device_num = 0;
-  if (!parallel_context->device_num_is_set()) {
-    if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
-      MS_LOG(EXCEPTION) << "Get rank size failed";
-    }
-    device_num = UintToInt(world_rank_size);
-    MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
-  } else {
-    device_num = parallel_context->device_num();
-  }
-  if (device_num < 1) {
-    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'device_num' must be positive, "
-                     "but got the value of device_num: "
-                  << device_num;
-  }
-  if (global_rank < 0) {
-    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'global_rank' must be nonnegative, "
-                     "but got the value of global_rank: "
-                  << global_rank;
-  }
   static const auto gen_mask_not_fusion = (common::GetEnv("GENMASK_NOT_FUSION") == "1");
-  auto stage_num = parallel_context->pipeline_stage_split_num();
-  if (stage_num <= 1) {
-    MS_LOG(INFO) << "The parameter 'stage_num' is: " << stage_num << ". No need Pipeline split.";
-    auto tmp_transformer = std::make_shared<parallel::PipelineTransformer>(manager, 0, root, global_rank, global_rank);
-    if (!tmp_transformer->MainGraph()) {
-      return true;
-    }
-    if (!gen_mask_not_fusion) {
-      tmp_transformer->LabelGenMaskFusion();
-    }
+
+  if (!ValidateParallelContext(res, &device_num, global_rank)) {
     return true;
   }
-  auto stage = parallel::InferStage();
-  auto per_stage_rank_num = device_num / stage_num;
-  if (parallel::ParallelInit() != parallel::SUCCESS) {
-    MS_LOG(EXCEPTION) << "parallel init failed.";
+
+  if (HandleStageNumLessEqualOne(res, global_rank, gen_mask_not_fusion)) {
+    return true;
   }
-  auto is_pp_interleave = parallel_context->pipeline_interleave();
-  if (is_pp_interleave) {
-    return PipelineInterleaved(manager, root, stage, gen_mask_not_fusion);
+
+  if (HandleInterleavedPipeline(res, gen_mask_not_fusion)) {
+    return true;
   }
+
+  // standard pp
+  const auto manager = res->manager();
+  const auto root = res->func_graph();
+  const auto stage = parallel::InferStage();
+  const auto parallel_context = parallel::ParallelContext::GetInstance();
+  const auto stage_num = parallel_context->pipeline_stage_split_num();
+  const auto per_stage_rank_num = device_num / stage_num;
   auto transformer =
     std::make_shared<parallel::PipelineTransformer>(manager, stage, root, global_rank, per_stage_rank_num);
   if (parallel_context->enable_fold_pipeline()) {
