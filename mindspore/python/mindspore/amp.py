@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """ms function for mixed precision."""
+
+
 from __future__ import absolute_import
 
 import os
@@ -35,6 +37,7 @@ from .common.tensor import Tensor
 from .train.loss_scale_manager import DynamicLossScaleManager, LossScaleManager, FixedLossScaleManager
 from .train.amp import build_train_network, auto_mixed_precision, custom_mixed_precision, \
     get_white_list, get_black_list
+
 
 _hypermap = ops.HyperMap()
 _partial = ops.Partial()
