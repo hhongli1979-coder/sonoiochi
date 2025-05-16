@@ -539,6 +539,7 @@ Neural Network
     mindspore.ops.max_unpool3d
     mindspore.ops.moe_token_permute
     mindspore.ops.moe_token_unpermute
+    mindspore.ops.moe_distribute_combine
     mindspore.ops.incre_flash_attention
     mindspore.ops.prompt_flash_attention
     mindspore.ops.flash_attention_score
