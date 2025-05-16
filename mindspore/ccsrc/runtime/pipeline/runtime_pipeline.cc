@@ -26,34 +26,41 @@ RuntimePipeline &RuntimePipeline::GetInstance() {
 }
 
 RuntimePipeline::RuntimePipeline()
-    : infer_queue_("infer_queue"), resize_queue_("resize_queue"), launch_queue_("launch_queue") {}
+    : infer_queue_(std::make_unique<AsyncLFQueue>("infer_queue")),
+      resize_queue_(std::make_unique<AsyncLFQueue>("resize_queue")),
+      launch_queue_(std::make_unique<AsyncLFQueue>("launch_queue")) {}
+
+void RuntimePipeline::PauseAll() {
+  infer_queue_->Pause();
+  resize_queue_->Pause();
+  launch_queue_->Pause();
+}
+
+void RuntimePipeline::ContinueAll() {
+  infer_queue_->Continue();
+  resize_queue_->Continue();
+  launch_queue_->Continue();
+}
 
 void RuntimePipeline::WaitAll() {
   // GilReleaseWithCheck gil_release;
-  infer_queue_.Wait();
-  resize_queue_.Wait();
-  launch_queue_.Wait();
+  infer_queue_->Wait();
+  resize_queue_->Wait();
+  launch_queue_->Wait();
 }
 
 void RuntimePipeline::WorkerJoin() {
-  infer_queue_.WorkerJoin();
-  resize_queue_.WorkerJoin();
-  launch_queue_.WorkerJoin();
-}
-
-void RuntimePipeline::SetSpin(bool spin) {
-  // infer_queue_.SetSpin(spin);
-  // resize_queue_.SetSpin(spin);
-  // launch_queue_.SetSpin(spin);
-  // launch_stage_->SetSpin(spin);
+  infer_queue_->WorkerJoin();
+  resize_queue_->WorkerJoin();
+  launch_queue_->WorkerJoin();
 }
 
 void RuntimePipeline::ChildAfterFork() {
   MS_LOG(DEBUG) << "RuntimePipeline reinitialize after fork start.";
   // AsyncHqueue::ChildAfterForkPre();
-  infer_queue_.ChildAfterFork();
-  resize_queue_.ChildAfterFork();
-  launch_queue_.ChildAfterFork();
+  infer_queue_->ChildAfterFork();
+  resize_queue_->ChildAfterFork();
+  launch_queue_->ChildAfterFork();
   MS_LOG(DEBUG) << "RuntimePipeline reinitialize after fork end.";
 }
 
@@ -61,9 +68,9 @@ void RuntimePipeline::ParentBeforeFork() {
   WaitAll();
   // GilReleaseWithCheck gil_release;
   MS_LOG(DEBUG) << "ParentBeforeFork start";
-  infer_queue_.ParentBeforeFork();
-  resize_queue_.ParentBeforeFork();
-  launch_queue_.ParentBeforeFork();
+  infer_queue_->ParentBeforeFork();
+  resize_queue_->ParentBeforeFork();
+  launch_queue_->ParentBeforeFork();
   MS_LOG(DEBUG) << "ParentBeforeFork end";
 }
 }  // namespace runtime

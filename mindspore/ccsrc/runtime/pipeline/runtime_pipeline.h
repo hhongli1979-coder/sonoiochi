@@ -21,20 +21,20 @@
 #include "runtime/pipeline/visible.h"
 #include "runtime/pipeline/async_rqueue.h"
 #include "runtime/pipeline/async_hqueue.h"
-#include "runtime/pipeline/async_hqueue_lf.h"
+#include "runtime/pipeline/async_lf_queue.h"
 
 namespace mindspore {
 namespace runtime {
 class RUNTIME_PIPELINE_EXPORT RuntimePipeline {
  public:
-  using AsyncHqueue = AsyncHqueueLF;
   static RuntimePipeline &GetInstance();
 
-  AsyncHqueue &infer_queue() { return infer_queue_; }
-  AsyncHqueue &resize_queue() { return resize_queue_; }
-  AsyncHqueue &launch_queue() { return launch_queue_; }
+  AsyncLFQueuePtr &infer_queue() { return infer_queue_; }
+  AsyncLFQueuePtr &resize_queue() { return resize_queue_; }
+  AsyncLFQueuePtr &launch_queue() { return launch_queue_; }
 
-  void SetSpin(bool spin);
+  void PauseAll();
+  void ContinueAll();
 
   void WaitAll();
 
@@ -49,9 +49,9 @@ class RUNTIME_PIPELINE_EXPORT RuntimePipeline {
   ~RuntimePipeline() = default;
   DISABLE_COPY_AND_ASSIGN(RuntimePipeline);
 
-  AsyncHqueue infer_queue_;
-  AsyncHqueue resize_queue_;
-  AsyncHqueue launch_queue_;
+  AsyncLFQueuePtr infer_queue_;
+  AsyncLFQueuePtr resize_queue_;
+  AsyncLFQueuePtr launch_queue_;
 };
 }  // namespace runtime
 }  // namespace mindspore

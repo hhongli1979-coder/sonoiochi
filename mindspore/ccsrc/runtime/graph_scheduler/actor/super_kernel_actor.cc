@@ -923,7 +923,8 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
             }
           }
         };
-        RuntimePipeline::GetInstance().infer_queue().Push(infer_task);
+        // MS_LOG(WARNING) << "lzylog push task for kernel: " << kernel_actor->kernel()->fullname_with_scope();
+        RuntimePipeline::GetInstance().infer_queue()->Push(std::move(infer_task));
       } else {
         Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, kernel_actor.get());
       }
@@ -961,7 +962,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<DeviceTensor> *const context) 
             }
           }
         };
-        RuntimePipeline::GetInstance().launch_queue().Push(launch_task);
+        RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
       } else {
         Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, kernel_actor.get());
       }

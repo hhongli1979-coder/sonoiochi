@@ -429,8 +429,8 @@ bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, const std
 
   if (ActorDispatcher::enable_runtime_multi_pipeline()) {
     if (EnableRuntimeNewPipeline()) {
-      RuntimePipeline::GetInstance().infer_queue().Wait();
-      RuntimePipeline::GetInstance().resize_queue().Wait();
+      RuntimePipeline::GetInstance().infer_queue()->Wait();
+      RuntimePipeline::GetInstance().resize_queue()->Wait();
     } else {
       KernelAsyncInferActor::GetInstance()->Wait();
       KernelAsyncResizeActor::GetInstance()->Wait();
@@ -439,7 +439,7 @@ bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, const std
 
   if (ActorDispatcher::enable_async_launch_kernel() && wait_kernel_launch_finish) {
     if (EnableRuntimeNewPipeline()) {
-      RuntimePipeline::GetInstance().launch_queue().Wait();
+      RuntimePipeline::GetInstance().launch_queue()->Wait();
     } else {
       KernelAsyncLaunchActor::GetInstance()->Wait();
     }

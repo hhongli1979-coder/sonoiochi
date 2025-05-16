@@ -40,13 +40,13 @@ void WaitAsyncResizeAndLaunchFinish() {
   if (runtime::ActorDispatcher::enable_runtime_multi_pipeline()) {
     const auto &cur_thread_id = std::this_thread::get_id();
     if (runtime::EnableRuntimeNewPipeline()) {
-      if (cur_thread_id != runtime::RuntimePipeline::GetInstance().resize_queue().thread_id() &&
-          cur_thread_id != runtime::RuntimePipeline::GetInstance().launch_queue().thread_id()) {
-        runtime::RuntimePipeline::GetInstance().infer_queue().Wait();
+      if (cur_thread_id != runtime::RuntimePipeline::GetInstance().resize_queue()->thread_id() &&
+          cur_thread_id != runtime::RuntimePipeline::GetInstance().launch_queue()->thread_id()) {
+        runtime::RuntimePipeline::GetInstance().infer_queue()->Wait();
       }
 
-      if (cur_thread_id != runtime::RuntimePipeline::GetInstance().launch_queue().thread_id()) {
-        runtime::RuntimePipeline::GetInstance().resize_queue().Wait();
+      if (cur_thread_id != runtime::RuntimePipeline::GetInstance().launch_queue()->thread_id()) {
+        runtime::RuntimePipeline::GetInstance().resize_queue()->Wait();
       }
     } else {
       if (cur_thread_id != runtime::KernelAsyncResizeActor::GetInstance()->actor_thread_id() &&
@@ -62,7 +62,7 @@ void WaitAsyncResizeAndLaunchFinish() {
 
   if (runtime::ActorDispatcher::enable_async_launch_kernel()) {
     if (runtime::EnableRuntimeNewPipeline()) {
-      runtime::RuntimePipeline::GetInstance().launch_queue().Wait();
+      runtime::RuntimePipeline::GetInstance().launch_queue()->Wait();
     } else {
       runtime::KernelAsyncLaunchActor::GetInstance()->Wait();
     }

@@ -1309,10 +1309,24 @@ void GeKernelExecutor::DoAsyncCkpt(const CNodePtr &kernel) const {
   }
 }
 
+auto time_start = std::chrono::system_clock::now();
+auto time_end = std::chrono::system_clock::now();
+size_t total_time = 0;
+size_t cnt = 0;
+
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &workspace,
                                     const std::vector<KernelTensor *> &outputs, KernelMod *kernel_mod,
                                     void *stream) const {
+  time_start = std::chrono::system_clock::now();
+  auto time_gap = std::chrono::duration_cast<std::chrono::nanoseconds>(time_start - time_end).count();  // ns
+  if (time_gap < 30000 && time_gap > 10) {
+    total_time += time_gap;
+    cnt++;
+  }
+  if (cnt % 500 == 0 && cnt > 0) {
+    MS_LOG(WARNING) << "lzylog launch kernel mod gap ave: " << (float)total_time / cnt << " ns, cnt: " << cnt;
+  }
   // launch kernel
   uint64_t start_time = 0;
   PROFILER_START(start_time);
@@ -1370,6 +1384,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
   }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
                kernel->fullname_with_scope(), false);
+  time_end = std::chrono::system_clock::now();
   return true;
 }
 

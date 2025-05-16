@@ -736,6 +736,10 @@ void GraphScheduler::Initialize() {
   size_t actor_thread_num = 0;
   size_t actor_and_kernel_thread_num = 0;
   ComputeThreadNums(&actor_thread_num, &actor_and_kernel_thread_num);
+  if (actor_thread_num > kMultiPipelineThreadNum && EnableRuntimePipeline() && EnableRuntimeNewPipeline()) {
+    actor_thread_num -= kMultiPipelineThreadNum;
+    actor_and_kernel_thread_num -= kMultiPipelineThreadNum;
+  }
   auto actor_manager = ActorMgr::GetActorMgrRef();
   MS_EXCEPTION_IF_NULL(actor_manager);
   size_t actor_queue_size = 81920;
@@ -771,7 +775,7 @@ void GraphScheduler::Initialize() {
   if (runtime::RuntimeConf::GetInstance()->IsDispatchThreadsNumConfigured()) {
     runtime_threads_num = runtime::RuntimeConf::GetInstance()->dispatch_threads_num();
   }
-  if (default_actor_thread_num_ <= kAsyncLaunchThreadNum && EnableRuntimePipeline() &&
+  if (default_actor_thread_num_ <= kAsyncLaunchThreadNum && EnableRuntimePipeline() && !EnableRuntimeNewPipeline() &&
       runtime_threads_num == static_cast<uint32_t>(1)) {
     MS_LOG(WARNING)
       << "The number of actor threads is only: " << default_actor_thread_num_
@@ -791,7 +795,8 @@ void GraphScheduler::Initialize() {
   BuildAndScheduleGlobalActor();
 
   // Runtime pipeline optimization must enable when executing graph kernel by kernel mode.
-  bool disable_kbk_sub_graph_execute = (default_actor_thread_num_ <= kAsyncLaunchThreadNum) || !EnableRuntimePipeline();
+  bool disable_kbk_sub_graph_execute =
+    ((default_actor_thread_num_ <= kAsyncLaunchThreadNum) && !EnableRuntimeNewPipeline()) || !EnableRuntimePipeline();
   if (disable_kbk_sub_graph_execute) {
     ActorDispatcher::set_disable_kbk_sub_graph_execute(true);
   }
@@ -982,22 +987,22 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
   MS_EXCEPTION_IF_NULL(actor_manager);
 
   bool enable_runtime_pipeline = EnableRuntimePipeline();
-  ActorDispatcher::set_enable_async_launch_kernel(enable_runtime_pipeline &&
-                                                  (EnableKbkSubGraphExecute() || !actor_set->kernel_actors_.empty()) &&
-                                                  default_actor_thread_num_ > kAsyncLaunchThreadNum);
+  ActorDispatcher::set_enable_async_launch_kernel(
+    enable_runtime_pipeline && (EnableKbkSubGraphExecute() || !actor_set->kernel_actors_.empty()) &&
+    (EnableRuntimeNewPipeline() || (default_actor_thread_num_ > kAsyncLaunchThreadNum)));
   if (ActorDispatcher::enable_async_launch_kernel()) {
     thread_pool->DisableOccupiedActorThread();
   }
   if (ActorDispatcher::enable_async_launch_kernel() && !already_spawn_kernel_async_launch_actor_) {
-    if (!EnableRuntimeNewPipeline()) {
-      size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
-      MS_LOG(INFO) << "Enable runtime asynchronously launch kernel, default actor thread num "
-                   << default_actor_thread_num_ << ", current actor thread num: " << current_actor_thread_num;
-      if (current_actor_thread_num != default_actor_thread_num_) {
-        thread_pool->SetActorThreadNum(default_actor_thread_num_);
-        MS_LOG(DEBUG) << "Reset actor thread number to: " << default_actor_thread_num_;
-      }
+    size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
+    MS_LOG(INFO) << "Enable runtime asynchronously launch kernel, default actor thread num "
+                 << default_actor_thread_num_ << ", current actor thread num: " << current_actor_thread_num;
+    if (current_actor_thread_num != default_actor_thread_num_) {
+      thread_pool->SetActorThreadNum(default_actor_thread_num_);
+      MS_LOG(DEBUG) << "Reset actor thread number to: " << default_actor_thread_num_;
+    }
 
+    if (!EnableRuntimeNewPipeline()) {
       auto &kernel_async_launch_actor = KernelAsyncLaunchActor::GetInstance();
       MS_EXCEPTION_IF_NULL(kernel_async_launch_actor);
       (void)actor_manager->Spawn(kernel_async_launch_actor, false);
@@ -1005,7 +1010,7 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
       kernel_async_launch_actor->Initialize();
     } else {
       // Early make worker_ to make sure get_thread_id safety. eg. InferShape GetValue for parameter.
-      RuntimePipeline::GetInstance().launch_queue().Init();
+      RuntimePipeline::GetInstance().launch_queue()->Init();
     }
     already_spawn_kernel_async_launch_actor_ = true;
   }
@@ -1014,17 +1019,17 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
   ActorDispatcher::set_enable_runtime_multi_pipeline(
     enable_runtime_pipeline && actor_set->has_dynamic_shape_ &&
     (EnableKbkSubGraphExecute() || !actor_set->kernel_actors_.empty()) &&
-    default_actor_thread_num_ > kMultiPipelineThreadNum);
+    (EnableRuntimeNewPipeline() || (default_actor_thread_num_ > kMultiPipelineThreadNum)));
   if (ActorDispatcher::enable_runtime_multi_pipeline() && !already_spawn_kernel_async_infer_resize_actor_) {
-    if (!EnableRuntimeNewPipeline()) {
-      size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
-      MS_LOG(INFO) << "Enable runtime multi pipeline, default actor thread num: " << default_actor_thread_num_
-                   << ", current actor thread num: " << current_actor_thread_num;
-      if (current_actor_thread_num != default_actor_thread_num_) {
-        thread_pool->SetActorThreadNum(default_actor_thread_num_);
-        MS_LOG(DEBUG) << "Reset actor thread number to: " << default_actor_thread_num_;
-      }
+    size_t current_actor_thread_num = thread_pool->GetActorThreadNum();
+    MS_LOG(INFO) << "Enable runtime multi pipeline, default actor thread num: " << default_actor_thread_num_
+                 << ", current actor thread num: " << current_actor_thread_num;
+    if (current_actor_thread_num != default_actor_thread_num_) {
+      thread_pool->SetActorThreadNum(default_actor_thread_num_);
+      MS_LOG(DEBUG) << "Reset actor thread number to: " << default_actor_thread_num_;
+    }
 
+    if (!EnableRuntimeNewPipeline()) {
       auto &kernel_async_infer_actor = KernelAsyncInferActor::GetInstance();
       MS_EXCEPTION_IF_NULL(kernel_async_infer_actor);
       (void)actor_manager->Spawn(kernel_async_infer_actor, false);
@@ -1037,8 +1042,8 @@ void GraphScheduler::SpawnMultiPipelineActor(ActorSet *const actor_set, ActorThr
       kernel_async_resize_actor->Initialize();
     } else {
       // Early make worker_ to make sure get_thread_id safety. eg. InferShape GetValue for parameter.
-      RuntimePipeline::GetInstance().infer_queue().Init();
-      RuntimePipeline::GetInstance().resize_queue().Init();
+      RuntimePipeline::GetInstance().infer_queue()->Init();
+      RuntimePipeline::GetInstance().resize_queue()->Init();
     }
     already_spawn_kernel_async_infer_resize_actor_ = true;
   }
@@ -1083,7 +1088,10 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
 
-  auto calculate_runtime_pipeline_thread_num = [this]() {
+  auto calculate_runtime_pipeline_thread_num = [this]() -> size_t {
+    if (EnableRuntimeNewPipeline()) {
+      return 0;
+    }
     return already_spawn_kernel_async_infer_resize_actor_
              ? kMultiPipelineThreadNum
              : (already_spawn_kernel_async_launch_actor_ ? kAsyncLaunchThreadNum : 0);
@@ -1277,6 +1285,9 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   ActorDispatcher::set_is_multi_thread_execution(actor_set->is_multi_thread_execution_);
   ActorDispatcher::set_enable_multi_stream(actor_set->enable_multi_stream_);
   ActorDispatcher::set_has_kernel_need_user_data(actor_set->has_kernel_need_user_data_);
+  if (EnableRuntimeNewPipeline()) {
+    RuntimePipeline::GetInstance().ContinueAll();
+  }
   double start_time = GetTime();
   ActorDispatcher::SendSync(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
                             args, &op_context, GraphExecutionStrategy::kPipeline);
@@ -1299,6 +1310,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     const int64_t kTimeToWait = 3;
     (void)thread_blocker.wait_for(locker, std::chrono::seconds(kTimeToWait));
     WaitRuntimePipelineFinish(&op_context, "GraphSchedulerRun");
+    RuntimePipeline::GetInstance().PauseAll();
     ResetPipelineAndTraceMemoryStatus();
 
     // Reset actor state and throw uce exception.
@@ -1309,6 +1321,9 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
     MS_LOG(EXCEPTION) << op_context.error_info_;
   }
 
+  if (EnableRuntimeNewPipeline()) {
+    RuntimePipeline::GetInstance().PauseAll();
+  }
   ResetPipelineAndTraceMemoryStatus();
   MsException::Instance().CheckException();
   double end_time = GetTime();
@@ -1334,13 +1349,17 @@ void GraphScheduler::ChildAfterFork() {
 
   if (already_spawn_kernel_async_infer_resize_actor_) {
     already_spawn_kernel_async_infer_resize_actor_ = false;
-    actor_manager->ResetActorAfterFork(KernelAsyncInferActor::GetInstance());
-    actor_manager->ResetActorAfterFork(KernelAsyncResizeActor::GetInstance());
+    if (!EnableRuntimeNewPipeline()) {
+      actor_manager->ResetActorAfterFork(KernelAsyncInferActor::GetInstance());
+      actor_manager->ResetActorAfterFork(KernelAsyncResizeActor::GetInstance());
+    }
   }
 
   if (already_spawn_kernel_async_launch_actor_) {
     already_spawn_kernel_async_launch_actor_ = false;
-    actor_manager->ResetActorAfterFork(KernelAsyncLaunchActor::GetInstance());
+    if (!EnableRuntimeNewPipeline()) {
+      actor_manager->ResetActorAfterFork(KernelAsyncLaunchActor::GetInstance());
+    }
   }
 
   MS_LOG(DEBUG) << "GraphScheduler reinitialize after fork done.";
@@ -1379,9 +1398,9 @@ void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphE
                                                double execution_time) const {
   MS_EXCEPTION_IF_NULL(actor_set);
   ++actor_set->execution_count_;
-  MS_LOG(INFO) << actor_set->name_ << " execution count: " << actor_set->execution_count_
-               << ", execution time: " << execution_time
-               << " ms in multi thread or not: " << actor_set->is_multi_thread_execution_ << ".";
+  MS_LOG(ERROR) << actor_set->name_ << " execution count: " << actor_set->execution_count_
+                << ", execution time: " << execution_time
+                << " ms in multi thread or not: " << actor_set->is_multi_thread_execution_ << ".";
 
   if (!CheckSingleThreadRunningCondition(actor_set, strategy)) {
     return;

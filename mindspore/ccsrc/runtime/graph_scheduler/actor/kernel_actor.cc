@@ -580,7 +580,7 @@ void KernelActor::RunWithMultiPipeline(OpContext<DeviceTensor> *const context) {
         }
       }
     };
-    RuntimePipeline::GetInstance().infer_queue().Push(infer_task);
+    RuntimePipeline::GetInstance().infer_queue()->Push(std::move(infer_task));
   } else {
     Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShape, context, this);
   }
@@ -614,7 +614,7 @@ void KernelActor::RunWithAsyncLaunchKernel(OpContext<DeviceTensor> *const contex
         }
       }
     };
-    RuntimePipeline::GetInstance().launch_queue().Push(launch_task);
+    RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
   } else {
     Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
   }
@@ -1173,7 +1173,7 @@ void KernelActor::ExecuteInferShapeTask(OpContext<DeviceTensor> *const context) 
         }
       }
     };
-    RuntimePipeline::GetInstance().resize_queue().Push(resize_task);
+    RuntimePipeline::GetInstance().resize_queue()->Push(std::move(resize_task));
   } else {
     Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
   }
@@ -1209,27 +1209,27 @@ void KernelActor::ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const cont
         }
       }
     };
-    RuntimePipeline::GetInstance().launch_queue().Push(launch_task);
+    RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
   } else {
     Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
   }
 }
 
-auto time_start = std::chrono::system_clock::now();
-auto time_end = std::chrono::system_clock::now();
-size_t total_time = 0;
-size_t cnt = 0;
+// auto time_start = std::chrono::system_clock::now();
+// auto time_end = std::chrono::system_clock::now();
+// size_t total_time = 0;
+// size_t cnt = 0;
 
 void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context) {
-  time_start = std::chrono::system_clock::now();
-  auto time_gap = std::chrono::duration_cast<std::chrono::nanoseconds>(time_start - time_end).count();  // ns
-  if (time_gap < 4000 && time_gap > 10) {
-    total_time += time_gap;
-    cnt++;
-  }
-  if (cnt % 500 == 0 && cnt > 0) {
-    MS_LOG(WARNING) << "lzylog launch gap ave: " << (float)total_time / cnt << " ns, cnt: " << cnt;
-  }
+  // time_start = std::chrono::system_clock::now();
+  // auto time_gap = std::chrono::duration_cast<std::chrono::nanoseconds>(time_start - time_end).count();  // ns
+  // if (time_gap < 4000 && time_gap > 10) {
+  //   total_time += time_gap;
+  //   cnt++;
+  // }
+  // if (cnt % 500 == 0 && cnt > 0) {
+  //   MS_LOG(WARNING) << "lzylog launch gap ave: " << (float)total_time / cnt << " ns, cnt: " << cnt;
+  // }
 
   if (IsRunningFailed(context)) {
     MS_LOG(DEBUG) << "Run failed and early stop launch kernel: " << kernel_->fullname_with_scope();
@@ -1296,7 +1296,8 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
       SendMemoryFreeReq(context);
     }
   }
-  time_end = std::chrono::system_clock::now();
+  // MS_LOG(WARNING) << "lzylog begin ExecuteLaunchKernelTask for kernel: " << kernel_->fullname_with_scope();
+  // time_end = std::chrono::system_clock::now();
 }
 
 void KernelActor::InferAndUpdateDeviceTensorSize(OpContext<DeviceTensor> *const context) {
