@@ -238,6 +238,7 @@ void MstxImpl::MemRegionsRegisterImpl(mstxDomainHandle_t domain, mstxMemRegionsR
   }
   CALL_MSTX_API(mstxMemRegionsRegister, domain, desc);
 }
+
 void MstxImpl::MemRegionsUnregisterImpl(mstxDomainHandle_t domain, mstxMemRegionsUnregisterBatch_t const *desc) {
   if (domain == nullptr) {
     return;
@@ -247,6 +248,7 @@ void MstxImpl::MemRegionsUnregisterImpl(mstxDomainHandle_t domain, mstxMemRegion
   }
   CALL_MSTX_API(mstxMemRegionsUnregister, domain, desc);
 }
+
 mstxMemHeapHandle_t MstxImpl::MemHeapRegisterImpl(mstxDomainHandle_t domain, mstxMemHeapDesc_t const *desc) {
   if (domain == nullptr) {
     return nullptr;
@@ -255,6 +257,8 @@ mstxMemHeapHandle_t MstxImpl::MemHeapRegisterImpl(mstxDomainHandle_t domain, mst
     return nullptr;
   }
   return CALL_MSTX_API(mstxMemHeapRegister, domain, desc);
+}
+
 void MstxImpl::SetDomainImpl(const std::vector<std::string> &domainInclude,
                              const std::vector<std::string> &domainExclude) {
   if (!IsSupportMstxApi(true)) {
