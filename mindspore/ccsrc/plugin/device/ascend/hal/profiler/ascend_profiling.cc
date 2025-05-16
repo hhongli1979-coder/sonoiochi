@@ -97,6 +97,7 @@ void AscendProfiler::InitAscendProfilerConfig(const std::string &profiling_path,
   config_.pcie = options["pcie"];
   config_.sysIo = options["sys_io"];
   config_.sysInterconnection = options["sys_interconnection"];
+  config_.hostSys = options["host_sys"];
   config_.withStack = options["with_stack"];
   config_.parallelStrategy = options["parallel_strategy"];
   config_.profilerLevel = options["profiler_level"];
@@ -138,6 +139,14 @@ void AscendProfiler::InitAclConfig() {
     if (sysIoRet != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Failed call aclprofSetConfig to ACL_PROF_SYS_IO_FREQ. error_code : "
                         << static_cast<int>(sysIoRet);
+    }
+  }
+
+  if (!config_.hostSys.empty()) {
+    aclError hostSysRet = aclprofSetConfig(ACL_PROF_HOST_SYS, config_.hostSys.c_str(), strlen(config_.hostSys.c_str()));
+    if (hostSysRet != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Failed call aclprofSetConfig to ACL_PROF_HOST_SYS. error_code : "
+                        << static_cast<int>(hostSysRet);
     }
   }
 
