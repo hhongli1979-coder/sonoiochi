@@ -27,9 +27,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr NarrowAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                            const Int64ImmPtr &dim, const Int64ImmPtr &start,
-                                            const Int64ImmPtr &length);
+tensor::TensorPtr NarrowAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                                        const Int64ImmPtr &dim, const Int64ImmPtr &start, const Int64ImmPtr &length);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

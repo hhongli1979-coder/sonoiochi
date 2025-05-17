@@ -21,8 +21,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr BroadcastToAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor,
-                                                 const ValueTuplePtr &shape) {
+tensor::TensorPtr BroadcastToAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                                             const ValueTuplePtr &shape) {
   MS_LOG(DEBUG) << "BroadcastTo Call start";
   OpRunner::InferOpOutput(op, input_tensor, shape);
 
