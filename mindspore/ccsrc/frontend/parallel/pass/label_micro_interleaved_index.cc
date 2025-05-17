@@ -71,6 +71,11 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
         continue;
       }
       auto input_cnode = input->cast<CNodePtr>();
+      if (input_cnode->HasAttr(MICRO_INTERLEAVED_TAG)) {
+        MS_LOG(WARNING) << "Cross node: " << cnode->DebugString();
+        continue;
+      }
+
       if (input_cnode->HasAttr(MICRO_INTERLEAVED_TAG) || input_cnode->HasAttr(INTERLEAVED_NUM)) {
         continue;
       }
