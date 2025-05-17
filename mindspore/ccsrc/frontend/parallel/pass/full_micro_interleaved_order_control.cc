@@ -178,10 +178,17 @@ void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager, const Func
   if (common::GetEnv("ENABLE_comm_3") == "1"){
     tmp = 3;
   }
-  if (common::GetEnv("ENABLE_comm_7") == "1"){
-    tmp = 7;
+  if (common::GetEnv("ENABLE_comm_4") == "1"){
+    tmp = 4;
   }
+  if (common::GetEnv("ENABLE_comm_5") == "1"){
+    tmp = 5;
+  }
+
   if (common::GetEnv("ENABLE_comm_6") == "1"){
+    tmp = 6;
+  }
+  if (common::GetEnv("ENABLE_comm_7") == "1"){
     tmp = 7;
   }
   for (size_t i = tmp; i < micro_interleaved_node_list.size(); ++i) {
