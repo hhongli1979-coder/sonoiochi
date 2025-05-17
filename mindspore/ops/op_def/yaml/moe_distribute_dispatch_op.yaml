@@ -66,6 +66,6 @@ moe_distribute_dispatch:
     expand_scales:
       dtype: tensor
   dispatch:
-    is_common_op: True
+    is_comm_op: True
     enable: True
     Ascend: MoeDistributeDispatchAscend
