@@ -74,6 +74,8 @@ void SpreadMicroInterleavedIndexForForwardCommNodes(const CNodePtr &input_node, 
       if (input_cnode->HasAttr(MICRO_INTERLEAVED_TAG)) {
 	if (GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX)) != micro_interleaved_index){
 	  MS_LOG(WARNING) << "Cross node: " << cnode->DebugString() << "; cur_index: " << micro_interleaved_index << "; self_index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
+	} else{
+	  MS_LOG(WARNING) << "Cross node ??: " << cnode->DebugString() << "; cur_index: " << micro_interleaved_index << "; self_index: " << GetValue<size_t>(cnode->GetAttr(parallel::MICRO_INTERLEAVED_INDEX));
 	}
         continue;
       }
