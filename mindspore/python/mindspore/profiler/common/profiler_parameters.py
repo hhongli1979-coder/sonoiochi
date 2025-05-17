@@ -51,6 +51,7 @@ class ProfilerParameters:
         "host_sys": (list, None),
         "sync_enable": (bool, True),
         "data_simplification": (bool, True),
+        "record_shapes": (bool, False),
         "export_type": (list, [ExportType.Text]),
         "mstx": (bool, False),
         "mstx_domain_include": (list, []),
@@ -113,6 +114,7 @@ class ProfilerParameters:
             "parallel_strategy": self.parallel_strategy,
             "profiler_level": self.profiler_level.value,
             "with_stack": self.with_stack,
+            "record_shapes": self.record_shapes,
             "mstx": self.mstx,
             "mstx_domain_include": self.mstx_domain_include,
             "mstx_domain_exclude": self.mstx_domain_exclude,
@@ -247,6 +249,11 @@ class ProfilerParameters:
                 f"mstx_domain_exclude has been reset to {self.mstx_domain_exclude}."
             )
 
+        if self.__dict__.get('record_shapes', False) and ProfilerActivity.CPU not in self.__dict__.get('activities'):
+            self.record_shapes = False
+            warnings.warn("when 'ProfilerActivity.CPU' is not set in 'activities', 'Record_shapes' cannot be set to "
+                          "True, reset to 'False'.")
+
     @staticmethod
     def _check_and_get_export_type(export_type) -> list:
         """
@@ -283,6 +290,7 @@ class ProfilerParameters:
                 logger.warning(f"{list_name} has value {domain_name} is not str or is empty, reset to [].")
                 return []
         return list(set(domain_list))
+
     def _check_and_get_host_sys(self, host_sys, expected_type, default_value):
         """
         Check host system.
