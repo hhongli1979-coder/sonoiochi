@@ -48,7 +48,7 @@ class ProfilerParameters:
         "pcie": (bool, False),
         "sys_io": (bool, False),
         "sys_interconnection": (bool, False),
-        "host_sys": (list, None),
+        "host_sys": (list, []),
         "sync_enable": (bool, True),
         "data_simplification": (bool, True),
         "export_type": (list, [ExportType.Text]),
@@ -80,11 +80,8 @@ class ProfilerParameters:
         for param, (_, _) in self.PARAMS.items():
             if param in ["profiler_level", "aic_metrics"]:
                 params[param] = getattr(self, param).value
-            elif param in ["activities", "export_type"]:
+            elif param in ["activities", "export_type", "host_sys"]:
                 params[param] = [item.value for item in getattr(self, param)]
-            elif param == "host_sys":
-                if getattr(self, param):
-                    params[param] = [item.value for item in getattr(self, param)]
             elif param == "schedule":
                 params[param] = getattr(self, param).to_dict()
             elif param == "on_trace_ready":
@@ -156,7 +153,7 @@ class ProfilerParameters:
                 elif key == "mstx_domain_include" or key == "mstx_domain_exclude":
                     setattr(self, key, self._check_and_get_mstx_domain(key, value))
                 elif key == "host_sys":
-                    setattr(self, key, self. _check_and_get_host_sys(value, expected_type, default_value))
+                    setattr(self, key, self._check_and_get_host_sys(value, expected_type, default_value))
                 # 检查可迭代类型
                 elif isinstance(expected_type, type) and issubclass(expected_type, (list, tuple, set)):
                     if not (isinstance(value, expected_type) and
@@ -227,14 +224,14 @@ class ProfilerParameters:
                           "reset to 'ProfilerLevel.Level0'.")
 
         if self.__dict__.get('profiler_level') in (ProfilerLevel.LevelNone, ProfilerLevel.Level0) and \
-            self.__dict__.get('aic_metrics') != AicoreMetrics.AiCoreNone:
+                self.__dict__.get('aic_metrics') != AicoreMetrics.AiCoreNone:
             self.aic_metrics = AicoreMetrics.AiCoreNone
             warnings.warn(f"when 'profiler_level' is set to '{self.__dict__.get('profiler_level')}', "
                           f"'aic_metrics' cannot be set to other value except 'AicoreMetrics.AiCoreNone', "
                           f"reset to 'AicoreMetrics.AiCoreNone'.")
 
         if self.__dict__.get('profiler_level') in (ProfilerLevel.Level1, ProfilerLevel.Level2) and \
-            self.__dict__.get('aic_metrics') == AicoreMetrics.AiCoreNone:
+                self.__dict__.get('aic_metrics') == AicoreMetrics.AiCoreNone:
             self.aic_metrics = AicoreMetrics.PipeUtilization
             warnings.warn(f"when 'profiler_level' is set to '{self.__dict__.get('profiler_level')}', "
                           f"'aic_metrics' cannot be set to 'AicoreMetrics.AiCoreNone', "

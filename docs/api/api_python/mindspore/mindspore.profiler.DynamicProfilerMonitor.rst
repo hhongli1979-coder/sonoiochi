@@ -22,6 +22,7 @@ mindspore.profiler.DynamicProfilerMonitor
           - data_simplification (bool, 可选) - 设置开启数据精简，true代表开启，false代表不开启。默认值true，表示开启数据精简。
           - mstx_domain_include (list, 可选) - mstx开关打开时设置使能的domain名称集合，且名称必须是str类型。默认值：``[]`` ，表示不使用该参数控制domain。该参数与mstx_domain_exclude参数互斥，不能同时设置。如果都设置，只有mstx_domain_include参数生效。
           - mstx_domain_exclude (list, 可选) - mstx开关打开时设置不使能的domain名称集合，且名称必须是str类型。默认值：``[]`` ，表示不使用该参数控制domain。
+          - host_sys(list, 可选) - 采集host侧系统类调用类、存储类、cpu占用率数据，传入list类型，支持传入 ``"cpu"`` 、 ``"mem"`` 、 ``"disk"`` 、 ``"network"`` 、 ``"osrt"`` 中的一个或多个，其中 ``"cpu"`` 代表进程级别的cpu利用率， ``"mem"`` 代表进程级别的内存利用率， ``"disk"`` 代表进程级别的磁盘I/O利用率， ``"network"`` 代表系统级别的网络I/O利用率， ``"osrt"`` 代表系统级别的syscall和pthreadcall。默认值： ``[]`` ，表示不采集host侧系统类数据。
 
         - **output_path** (str, 可选) - （仅限Ascend）动态Profiler的输出文件路径。默认值：``"./dyn_profile_data"`` 。
         - **poll_interval** (int, 可选) - （仅限Ascend）监控进程的轮询周期，单位为秒。默认值：``2``。
