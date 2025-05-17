@@ -582,6 +582,14 @@ if sys.version_info >= (3, 8):
                 - mstx_domain_exclude (list, optional) - Set the set of domain names that are not enabled when the
                   mstx switch is turned on. The name must be of str type. Default value: ``[]``, indicating that this
                   parameter is not used to control the domain.
+                - host_sys (list, optional): - Collect the data of system class calls, storage classes and cpu usage
+                  rate on the host side, and pass in the list type. It supports passing in one or more of ``"cpu"``,
+                  ``"mem"``, ``"disk"``, ``"network"`` and ``"osrt"``. Among them, ``"cpu"`` represents the cpu
+                  utilization at the process level, ``"mem"`` represents the memory utilization at the process level,
+                  ``"disk"`` represents the disk I/O utilization at the process level, and ``"network"`` represents the
+                  network I/O utilization at the system level. ``"osrt"`` represents system-level syscall and
+                  pthreadcall. Default value: ``[]``, indicating that system class data on the host side is
+                  not collected.
 
             output_path (str, optional): (Ascend only) Output data path. Default: ``"./dyn_profile_data"`` .
             poll_interval (int, optional): (Ascend only) The polling period of the monitoring process, in seconds.
