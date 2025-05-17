@@ -34,6 +34,7 @@
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "pipeline/jit/ps/static_analysis/prim_utils.h"
+#include "frontend/operator/composite/do_trans_primitive.h"
 #include "frontend/operator/composite/auto_generate/functional_map.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
@@ -737,8 +738,8 @@ AnfNodePtr ConvertFunctionalToPrimitive(const std::string &functional_name, cons
   MS_EXCEPTION_IF_NULL(func_graph);
   AnfNodePtrList prim_inputs_list;
   if (prim->isa<Primitive>()) {
-    auto do_trans = std::make_shared<prim::DoTransPrimitiveFunction>(prim->cast<PrimitivePtr>());
-    (void)prim_inputs_list.emplace_back(NewValueNode(do_trans));
+    auto do_trans_prim = std::make_shared<prim::DoTransPrimitive>(prim->cast<PrimitivePtr>());
+    (void)prim_inputs_list.emplace_back(NewValueNode(do_trans_prim));
   } else {
     (void)prim_inputs_list.emplace_back(NewValueNode(prim));
   }

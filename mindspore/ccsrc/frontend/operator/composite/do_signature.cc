@@ -23,6 +23,7 @@
 #include "abstract/param_validator.h"
 #include "frontend/operator/cc_implementations.h"
 #include "frontend/optimizer/opt.h"
+#include "frontend/operator/composite/do_trans_primitive.h"
 #include "include/common/utils/primfunc_utils.h"
 #include "include/common/amp/amp.h"
 #include "include/common/utils/convert_utils.h"
@@ -175,21 +176,16 @@ void CheckPrimInputType(const ValuePtr &function, const AbstractBasePtrList &arg
                             << "], the number of inputs should be less than or equal to " << op_call_args.size()
                             << ", but got " << args_size << ".";
   }
-  for (size_t i = 0; i < args_abs_list.size(); ++i) {
+  for (size_t i = 0; i < args_size; ++i) {
     auto abs = args_abs_list[i];
     auto op_arg = op_call_args[i];
-    if (!op_arg.arg_handler_.empty()) {
-      continue;
-    }
-    if (abs->isa<abstract::AbstractKeywordArg>()) {
-      continue;
-    }
-    if (abstract::ValidateArgSpecialType(prim_name, abs, op_arg)) {
+    if (!op_arg.arg_handler_.empty() || abs->isa<abstract::AbstractKeywordArg>() ||
+        MatchPrimitiveArgType(abs, op_arg)) {
       continue;
     }
     auto cast_dtypes = op_arg.cast_dtype_;
     bool match = std::any_of(cast_dtypes.cbegin(), cast_dtypes.cend(),
-                             [&abs](const ops::OP_DTYPE &dtype) { return ops::ValidateArgsType(abs, dtype); });
+                             [&abs](const ops::OP_DTYPE &dtype) { return prim::ValidateArgsType(abs, dtype); });
     if (!match) {
       MS_EXCEPTION(TypeError) << ops::BuildOpInputsErrorMsg(op_def, op_arg.arg_name_, abs->BuildType());
     }

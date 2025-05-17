@@ -41,6 +41,7 @@
 #include "include/common/utils/primfunc_utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
+#include "frontend/operator/composite/do_trans_primitive.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
@@ -445,11 +446,9 @@ ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
     return class_type;
   }
   py::object adapter_obj = obj;
-  if (py::hasattr(obj, "__setattr_flag__")) {
-    if (py::hasattr(obj, "_clone")) {
-      auto clone_fn = obj.attr("_clone");
-      adapter_obj = clone_fn();
-    }
+  if (py::hasattr(obj, "__setattr_flag__") && py::hasattr(obj, "_clone")) {
+    auto clone_fn = obj.attr("_clone");
+    adapter_obj = clone_fn();
   }
   auto prim_adapter = adapter_obj.cast<PrimitivePyAdapterPtr>();
   MS_EXCEPTION_IF_NULL(prim_adapter);
@@ -476,7 +475,7 @@ ValuePtr ConvertPrimitiveFunction(const py::object &obj) {
   auto cpp_primitive_func = prim_func_adapter->attached_primitive_function();
   if (cpp_primitive_func == nullptr) {
     auto prim_name = py::getattr(obj, "name").cast<std::string>();
-    return std::make_shared<prim::DoTransPrimitiveFunction>(std::make_shared<Primitive>(prim_name));
+    return std::make_shared<prim::DoTransPrimitive>(std::make_shared<Primitive>(prim_name));
   }
   return cpp_primitive_func;
 }

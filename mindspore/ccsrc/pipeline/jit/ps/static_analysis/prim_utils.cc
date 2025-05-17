@@ -36,6 +36,8 @@
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "utils/flags.h"
 #include "utils/log_adapter.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace abstract {
@@ -509,49 +511,6 @@ AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dic
   return res_spec;
 }
 
-AnfNodePtrList GetPrimitiveInitArgs(const PrimitivePyPtr &prim_py, const ops::OpDef *op_def) {
-  MS_EXCEPTION_IF_NULL(prim_py);
-  MS_EXCEPTION_IF_NULL(op_def);
-
-  std::vector<AnfNodePtr> prim_init_arg_nodes;
-  auto obj = prim_py->GetPyObj();
-
-  for (const auto &op_arg : op_def->args_) {
-    if (op_arg.as_init_arg_) {
-      auto arg_name = op_arg.arg_name_;
-      py::object arg_value = py::getattr(obj, common::SafeCStr(arg_name));
-      ValuePtr converted_ret = nullptr;
-      bool converted = parse::ConvertData(arg_value, &converted_ret);
-      if (!converted) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Cannot convert initialization arg: (" << arg_name << ": " << py::str(arg_value)
-                                   << ") in Primitive '" << prim_py->name() << "'.";
-      }
-      (void)prim_init_arg_nodes.emplace_back(NewValueNode(converted_ret));
-    }
-  }
-  MS_LOG(DEBUG) << "PrimitivePy " << prim_py->name() << " has " << prim_init_arg_nodes.size() << " __init__() args";
-  return prim_init_arg_nodes;
-}
-
-bool ValidateArgOptional(const AbstractBasePtr &abs_arg, const ops::OpInputArg &input_arg) {
-  if (!input_arg.is_optional_) {
-    return false;
-  }
-
-  auto abs_type = abs_arg->BuildType();
-  MS_EXCEPTION_IF_NULL(abs_type);
-  return abs_type->isa<TypeNone>();
-}
-
-bool ValidateArgSpecialType(const std::string &op_name, const AbstractBasePtr &abs, const ops::OpInputArg &op_arg) {
-  if (abs->isa<abstract::AbstractKeywordArg>()) {
-    MS_EXCEPTION(TypeError) << "For Primitive[" << op_name
-                            << "], only positional arguments as inputs are supported, but got " << abs->ToString();
-  }
-  return fallback::ContainsSequenceAnyType(abs) || ValidateArgOptional(abs, op_arg) ||
-         ops::ValidateArgsType(abs, op_arg.arg_dtype_);
-}
-
 void GetKeywordArgsMap(const AbstractBasePtr &input_abs, const std::vector<ops::OpInputArg> &op_args,
                        const AnfNodePtr &input, const FuncGraphPtr &graph, std::map<std::string, AnfNodePtr> *key_map) {
   auto input_kwarg_abs = input_abs->cast<AbstractKeywordArgPtr>();
@@ -617,206 +576,28 @@ AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const st
   return nodes;
 }
 
-namespace {
-
-inline int64_t OpDtypeToInt(ops::OP_DTYPE dtype) { return static_cast<int64_t>(dtype); }
-
-AnfNodePtr GetNodeAfterTypeConversion(const AnfNodePtr &node, const ops::OpInputArg &op_arg, const FuncGraphPtr &fg) {
-  MS_EXCEPTION_IF_NULL(fg);
-  // If src_cast_dtype is empty, do no need to do type conversion.
-  if (op_arg.cast_dtype_.empty()) {
-    return node;
-  }
-  const auto convert_func =
-    prim::GetPythonOps(parse::PYTHON_MOD_PRIMITIVE_OP_TYPE_CAST, parse::PYTHON_MOD_PRIMITIVE_ARG_DTYPE_CAST_MODULE);
-  auto convert_fg = dyn_cast<FuncGraph>(convert_func);
-  MS_EXCEPTION_IF_NULL(convert_fg);
-  convert_fg->set_manager(fg->manager());
-  auto res = fg->NewCNodeInOrder({NewValueNode(convert_fg), node, NewValueNode(OpDtypeToInt(op_arg.arg_dtype_))});
-  res->set_debug_info(node->debug_info());
-  return res;
-}
-
-bool ValidateAndConvertArgsType(const std::string &op_name, const std::vector<ops::OpInputArg> &op_args,
-                                const AbstractBasePtrList &abs_list, const FuncGraphPtr &fg,
-                                std::vector<AnfNodePtr> *nodes) {
-  bool exist_undetermined_arg = false;
-  for (size_t i = 0; i < op_args.size(); ++i) {
-    auto op_arg = op_args[i];
-    auto abs_arg = abs_list[i];
-    if (HasAbstractType<AbstractUndetermined>(abs_arg)) {
-      exist_undetermined_arg = true;
-    }
-    if (ValidateArgSpecialType(op_name, abs_arg, op_arg)) {
-      continue;
-    }
-    bool match = false;
-    auto cast_dtypes = op_arg.cast_dtype_;
-    for (size_t j = 0; j < cast_dtypes.size(); ++j) {
-      if (ops::ValidateArgsType(abs_arg, cast_dtypes[j])) {
-        (*nodes)[i] = GetNodeAfterTypeConversion((*nodes)[i], op_arg, fg);
-        match = true;
-        break;
-      }
-    }
-    if (!match && !exist_undetermined_arg) {
-      return false;
-    }
-  }
-  return true;
-}
-
-AnfNodePtr GetNodeAfterArgHandler(const AnfNodePtr &node, const std::string &op_name, const ops::OpInputArg &op_arg,
-                                  const AbstractBasePtr &abs, const FuncGraphPtr &fg) {
-  if (op_arg.arg_handler_.empty()) {
-    return node;
-  }
-  if (op_arg.is_optional_ && abs->isa<AbstractNone>()) {
-    return node;
-  }
-  const auto arg_handler_func = prim::GetPythonOps(op_arg.arg_handler_, parse::PYTHON_MOD_PRIMITIVE_ARG_HANDLER_MODULE);
-  MS_LOG(DEBUG) << "The arg handler function for '" << op_arg.arg_name_ << "' of Primitive[" << op_name << "] is "
-                << arg_handler_func->ToString() << ".";
-  if (arg_handler_func->isa<Primitive>()) {
-    auto arg_handler_fg = dyn_cast<Primitive>(arg_handler_func);
-    MS_EXCEPTION_IF_NULL(arg_handler_fg);
-    auto res =
-      fg->NewCNodeInOrder({NewValueNode(arg_handler_fg), NewValueNode(op_name), NewValueNode(op_arg.arg_name_), node});
-    res->set_debug_info(node->debug_info());
-    return res;
-  }
-  auto arg_handler_fg = dyn_cast<FuncGraph>(arg_handler_func);
-  MS_EXCEPTION_IF_NULL(arg_handler_fg);
-  arg_handler_fg->set_manager(fg->manager());
-  auto res =
-    fg->NewCNodeInOrder({NewValueNode(arg_handler_fg), NewValueNode(op_name), NewValueNode(op_arg.arg_name_), node});
-  res->set_debug_info(node->debug_info());
-  return res;
-}
-
-CNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim, const FuncGraphPtr &graph,
-                                      const std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> &args_pair,
-                                      const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
-                                      bool is_preprocessed, const AnfNodePtr &old_cnode = nullptr) {
-  auto init_args_list = args_pair.first;
-  auto call_args_list = args_pair.second;
-  auto prim_name = prim->name();
-  auto op_def = mindspore::ops::GetOpDef(prim_name);
-  MS_EXCEPTION_IF_NULL(op_def);
-  MS_EXCEPTION_IF_NULL(graph);
-  // Check args size.
-  std::vector<ops::OpInputArg> op_call_args;
-  std::vector<ops::OpInputArg> op_init_args;
-  auto op_args = op_def->args_;
-  for (const auto &op_arg : op_args) {
-    if (op_arg.as_init_arg_) {
-      (void)op_init_args.emplace_back(op_arg);
-    } else {
-      (void)op_call_args.emplace_back(op_arg);
-    }
-  }
-
-  MS_LOG(DEBUG) << "For Primitive[" << prim_name << "], the number of init args is expected to be "
-                << op_init_args.size() << ", and the number of call args is expected to be " << op_call_args.size();
-  // Generate primitive default args.
-  MS_LOG(DEBUG) << "For Primitive[ " << prim_name << "], before processing default args, the number of init args is "
-                << init_args_list.size() << " and the number of call args is " << call_args_list.size();
-  auto call_nodes = GeneratePrimitiveDefaultArgs(prim_name, call_args_list, op_call_args, eval_func, graph);
-  auto init_nodes = GeneratePrimitiveDefaultArgs(prim_name, init_args_list, op_init_args, eval_func, graph);
-  MS_LOG(DEBUG) << "For Primitive[ " << prim_name << "], after processing default args, the number of init args is "
-                << init_args_list.size() << " and the number of call args is " << call_args_list.size();
-  // If it is not preprocessed, signatures and need to be processed.
-  if (!is_preprocessed) {
-    // Process signatures.
-    MS_LOG(DEBUG) << "Process signatures for Primitive[" << prim_name << "].";
-    AbstractBasePtrList call_abs_list;
-    (void)std::transform(call_nodes.cbegin(), call_nodes.cend(), std::back_inserter(call_abs_list), eval_func);
-    call_nodes = prim::GetNewInputsBySignatures(graph, prim_name, prim, call_abs_list, call_nodes, old_cnode);
-    // Process arg_handler.
-    for (size_t i = 0; i < op_init_args.size(); ++i) {
-      auto abs_node = eval_func(init_nodes[i]);
-      if (!prim->HasAttr("Converted")) {
-        init_nodes[i] = GetNodeAfterArgHandler(init_nodes[i], prim_name, op_init_args[i], abs_node, graph);
-      }
-    }
-  }
-  for (size_t i = 0; i < op_call_args.size(); ++i) {
-    auto abs_node = eval_func(call_nodes[i]);
-    if (!prim->HasAttr("Converted")) {
-      call_nodes[i] = GetNodeAfterArgHandler(call_nodes[i], prim_name, op_call_args[i], abs_node, graph);
-    }
-  }
-
-  // Check args type and do type conversion.
-  AbstractBasePtrList call_abs_list;
-  AbstractBasePtrList init_abs_list;
-  (void)std::transform(call_nodes.cbegin(), call_nodes.cend(), std::back_inserter(call_abs_list), eval_func);
-  (void)std::transform(init_nodes.cbegin(), init_nodes.cend(), std::back_inserter(init_abs_list), eval_func);
-  MS_LOG(DEBUG) << "For Primitive[" << prim_name << "], the number of init args is " << init_nodes.size()
-                << " and the number of call args is " << call_nodes.size();
-  if (!ValidateAndConvertArgsType(prim_name, op_call_args, call_abs_list, graph, &call_nodes) ||
-      !ValidateAndConvertArgsType(prim_name, op_init_args, init_abs_list, graph, &init_nodes)) {
-    std::vector<std::string> op_type_list;
-    (void)std::transform(call_abs_list.cbegin(), call_abs_list.cend(), std::back_inserter(op_type_list),
-                         [](const AbstractBasePtr &op_abs) { return prim::BuildArgsTypeString(op_abs->BuildType()); });
-    (void)std::transform(init_abs_list.cbegin(), init_abs_list.cend(), std::back_inserter(op_type_list),
-                         [](const AbstractBasePtr &op_abs) { return prim::BuildArgsTypeString(op_abs->BuildType()); });
-    MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
-  }
-
-  // Create New node.
-  AnfNodePtrList input_nodes{NewValueNode(prim)};
-  (void)std::copy(call_nodes.cbegin(), call_nodes.cend(), std::back_inserter(input_nodes));
-  (void)std::copy(init_nodes.cbegin(), init_nodes.cend(), std::back_inserter(input_nodes));
-  auto new_cnode = graph->NewCNodeInOrder(input_nodes);
-  return new_cnode;
-}
-}  // namespace
-
-AnfNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim,
-                                        const std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> &args_pair,
-                                        const AnalysisEnginePtr &engine, const AnfNodeConfigPtr &out_conf,
-                                        bool is_preprocessed) {
-  auto node = out_conf->node();
-  MS_EXCEPTION_IF_NULL(node);
-  auto graph = node->func_graph();
-  MS_EXCEPTION_IF_NULL(graph);
-
-  auto eval_func = [&engine, &out_conf](const AnfNodePtr &node) {
-    AnfNodeConfigPtr config = engine->MakeConfig(node, out_conf->context(), out_conf->func_graph());
-    MS_EXCEPTION_IF_NULL(config);
-    const auto &eval_result = config->ObtainEvalResult();
-    MS_EXCEPTION_IF_NULL(eval_result);
-    return eval_result->abstract();
-  };
-
-  auto new_cnode = CheckAndConvertPrimitiveArgs(prim, graph, args_pair, eval_func, is_preprocessed, node);
-  MS_LOG(DEBUG) << "Convert primitive args: " << prim->name() << ". node: " << node->DebugString()
-                << ", new_node: " << new_cnode->DebugString();
-  new_cnode->set_debug_info(node->debug_info());
-  return new_cnode;
-}
-
-CNodePtr GeneratePrimitiveCNode(const PrimitivePtr &primitive, const ops::OpDef *op_def, const FuncGraphPtr &graph,
-                                const AnfNodePtrList &init_args_nodes, const AnfNodePtrList &call_args_nodes,
-                                const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  MS_EXCEPTION_IF_NULL(op_def);
-
-  auto args_pair = std::make_pair(init_args_nodes, call_args_nodes);
-
-  // Follow the implementations in PrimitiveArgsToInputsEvaluator, convert to base Primitive, and is_preprocessed=true
-  auto new_prim = std::make_shared<Primitive>(*primitive);
-  auto new_cnode = CheckAndConvertPrimitiveArgs(new_prim, graph, args_pair, eval_func, true);
-
-  MS_LOG(INFO) << "Convert primitive args: " << primitive->name() << ", new node: " << new_cnode->DebugString();
-  return new_cnode;
-}
-
 std::shared_ptr<Functional> BuildMethodFunctional(const std::string &name) {
   auto functional = std::make_shared<Functional>(name);
   functional->set_is_method(true);
   return functional;
+}
+
+bool IsGetAttrNode(const AnfNodePtr &op_node) {
+  if (IsPrimitiveCNode(op_node, prim::kPrimGetAttr) ||
+      IsPrimitiveCNodeWithoutDoSignature(op_node, prim::kPrimGetAttr)) {
+    return true;
+  }
+  constexpr size_t index_op = 0;
+  constexpr size_t index_symbol = 2;
+  parse::SymbolPtr symbol_node = nullptr;
+  if (op_node->isa<CNode>()) {
+    auto inner_op_node = op_node->cast<CNodePtr>()->input(index_op);
+    if (IsPrimitiveCNode(inner_op_node, prim::kPrimResolve)) {
+      auto resolve_node = inner_op_node->cast<CNodePtr>();
+      symbol_node = GetValueNode<parse::SymbolPtr>(resolve_node->input(index_symbol));
+    }
+  }
+  return symbol_node != nullptr && symbol_node->symbol() == "getattr";
 }
 
 namespace {
@@ -923,15 +704,5 @@ bool IsSubtype(const AbstractBasePtr x, const TypePtr model) {
       MS_LOG(EXCEPTION) << "Invalid model type: " << model->ToString() << ".";
   }
 }
-
-template <typename T>
-bool HasAbstractType(const AbstractBasePtr &abs) {
-  if (abs->isa<AbstractSequence>()) {
-    auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
-    return std::any_of(abs_seq->elements().cbegin(), abs_seq->elements().cend(), HasAbstractType<T>);
-  }
-  return abs->IsSameTypeId(T::kTypeId);
-}
-
 }  // namespace abstract
 }  // namespace mindspore

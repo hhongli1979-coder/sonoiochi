@@ -37,6 +37,7 @@
 #include "ir/anf.h"
 #include "frontend/operator/composite/unpack_call.h"
 #include "frontend/operator/composite/auto_generate/functional_map.h"
+#include "frontend/operator/composite/do_trans_primitive.h"
 #include "include/common/utils/tensor_py.h"
 #include "pipeline/jit/pi/graph_build/build_graph_utils.h"
 #include "pipeline/jit/pi/graph_build/parameter_manager.h"
@@ -826,22 +827,17 @@ CNodePtr FuncGraphBuilder::AddPrimitiveCNode(const PrimitivePtr &primitive, cons
       return graph_->NewCNodeInOrder(new_node_list);
     }
   } else if (primitive->isa<PrimitivePy>()) {
-    // Follow the implementations in PrimitiveArgsToInputsEvaluator and DoTransPrimitiveFunctionEvaluator
-    auto arg_signatures = op_def->signatures_;
-    primitive->set_signatures(arg_signatures);
-    primitive->set_has_signature(!arg_signatures.empty());
-
-    const AnfNodePtrList &init_args = abstract::GetPrimitiveInitArgs(primitive->cast<PrimitivePyPtr>(), op_def);
-
     AnfNodePtrList call_args(input_node_list.cbegin() + 1, input_node_list.cend());
     AbstractBasePtrList call_abs_list;
     (void)std::transform(call_args.cbegin(), call_args.cend(), std::back_inserter(call_abs_list),
                          [](const AnfNodePtr &node) { return BuildNodeAbstract(node); });
-    const AnfNodePtrList &new_call_args =
-      prim::GetNewInputsBySignatures(graph_, primitive->name(), primitive, call_abs_list, call_args);
+    auto new_call_args = prim::GetNewInputsBySignatures(graph_, primitive->name(), primitive, call_abs_list, call_args);
+    (void)new_call_args.insert(new_call_args.begin(), input_node_list[0]);
+    auto origin_cnode = graph_->NewCNodeInOrder(new_call_args);
 
-    return abstract::GeneratePrimitiveCNode(primitive, op_def, graph_, init_args, new_call_args,
-                                            [](const AnfNodePtr &node) { return BuildNodeAbstract(node); });
+    auto eval_func = [](const AnfNodePtr &node) { return BuildNodeAbstract(node); };
+    auto do_trans_prim = std::make_shared<prim::DoTransPrimitive>(primitive);
+    return do_trans_prim->Run(origin_cnode, eval_func, graph_);
   }
   MS_LOG(DEBUG) << "Primitive " << primitive->name() << " no need to process signatures and OpDef";
   return graph_->NewCNodeInOrder(input_node_list);

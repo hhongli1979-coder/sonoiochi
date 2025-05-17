@@ -39,11 +39,6 @@ namespace abstract {
 FRONTEND_EXPORT py::tuple PreparePyInputs(const AbstractBasePtrList &args);
 FRONTEND_EXPORT AbstractBasePtr PyInferRes2Abstract(const PrimitivePyPtr &prim_py, const py::dict &output);
 
-// Get the __init__() arguments of the PrimitivePy object.
-AnfNodePtrList GetPrimitiveInitArgs(const PrimitivePyPtr &prim_py, const ops::OpDef *op_def);
-
-bool ValidateArgSpecialType(const std::string &op_name, const AbstractBasePtr &abs, const ops::OpInputArg &op_arg);
-
 AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const std::vector<AnfNodePtr> &args_list,
                                             const std::vector<ops::OpInputArg> &op_args,
                                             const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
@@ -52,27 +47,12 @@ AnfNodePtrList GeneratePrimitiveDefaultArgs(const std::string &op_name, const st
 void GetKeywordArgsMap(const AbstractBasePtr &input_abs, const std::vector<ops::OpInputArg> &op_args,
                        const AnfNodePtr &input, const FuncGraphPtr &graph, std::map<std::string, AnfNodePtr> *key_map);
 
-AnfNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim,
-                                        const std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> &args_pair,
-                                        const AnalysisEnginePtr &engine, const AnfNodeConfigPtr &out_conf,
-                                        bool is_preprocessed);
-
-// Process the primitive's arguments (such as dtype auto-cast, add argument with default-value...),
-// then generate the primitive CNode and add it to graph.
-// (The returned CNode is without abstract, need to evaluate its abstract manually).
-CNodePtr GeneratePrimitiveCNode(const PrimitivePtr &primitive, const ops::OpDef *op_def, const FuncGraphPtr &graph,
-                                const AnfNodePtrList &init_args_nodes, const AnfNodePtrList &call_args_nodes,
-                                const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func);
-
 std::shared_ptr<Functional> BuildMethodFunctional(const std::string &name);
+
+bool IsGetAttrNode(const AnfNodePtr &op_node);
 
 // Check whether type x is a subtype of model.
 bool IsSubtype(const AbstractBasePtr x, const TypePtr model);
-
-bool ValidateArgOptional(const AbstractBasePtr &abs_arg, const ops::OpInputArg &input_arg);
-
-template <typename T>
-bool HasAbstractType(const AbstractBasePtr &abs);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  //  MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_PRIM_UTILS_H_

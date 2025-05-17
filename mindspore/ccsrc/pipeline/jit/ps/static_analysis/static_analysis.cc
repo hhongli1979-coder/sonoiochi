@@ -1209,16 +1209,16 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
     return std::make_shared<SwitchEvaluator>();
   }
 
-  if (prim->isa<prim::DoTransPrimitiveFunction>()) {
-    return std::make_shared<DoTransPrimitiveFunctionEvaluator>(prim);
+  if (prim->isa<prim::DoTransPrimitive>()) {
+    return std::make_shared<DoTransPrimitiveEvaluator>(prim);
   }
   // Primitive is defined in OpTable.
   if (mindspore::ops::IsPrimitiveFunction(prim->name())) {
-    if (prim->isa<PrimitivePy>()) {
-      return std::make_shared<PrimitiveArgsToInputsEvaluator>(prim);
-    }
     if (prim::RegMetaImplFactory::GetInstance().IsMetaImpl(prim->name())) {
       return std::make_shared<PrimitiveToMetaEvaluator>(prim);
+    }
+    if (prim->isa<PrimitivePy>()) {
+      return std::make_shared<DoTransPrimitiveEvaluator>(std::make_shared<prim::DoTransPrimitive>(prim));
     }
     return std::make_shared<PrimitiveFunctionEvaluator>(prim);
   }

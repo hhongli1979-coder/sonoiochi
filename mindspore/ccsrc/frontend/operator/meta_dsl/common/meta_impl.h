@@ -28,6 +28,7 @@
 #include <unordered_map>
 #include "ir/manager.h"
 #include "ops/op_def.h"
+#include "frontend/operator/composite/do_trans_primitive.h"
 #include "frontend/operator/meta_dsl/common/utils.h"
 #include "frontend/operator/meta_dsl/common/meta_func_builder.h"
 #include "mindspore/ops/op_def/structure_ops.h"
@@ -96,7 +97,7 @@ class MetaImpl : public MetaFuncGraph {
   inline NodePtr Call(const PrimitivePtr &prim, const TArgs &... args) {
     NodePtr prim_node = nullptr;
     if (ops::IsPrimitiveFunction(prim->name())) {
-      prim_node = NewValueNode(std::make_shared<prim::DoTransPrimitiveFunction>(prim));
+      prim_node = NewValueNode(std::make_shared<prim::DoTransPrimitive>(prim));
     } else {
       prim_node = NewValueNode(prim);
     }

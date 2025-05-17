@@ -228,25 +228,12 @@ class SwitchEvaluator final : public Evaluator {
   }
 };
 
-class PrimitiveArgsToInputsEvaluator final : public TransitionPrimEvaluator {
+class DoTransPrimitiveEvaluator : public TransitionPrimEvaluator {
  public:
-  explicit PrimitiveArgsToInputsEvaluator(const PrimitivePtr primitive)
-      : TransitionPrimEvaluator("PrimitiveArgsToInputsEvaluator"), prim_(primitive) {}
-  ~PrimitiveArgsToInputsEvaluator() override = default;
-  MS_DECLARE_PARENT(PrimitiveArgsToInputsEvaluator, TransitionPrimEvaluator)
-  EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
-                         const AnfNodeConfigPtr &out_conf) override;
-
- private:
-  PrimitivePtr prim_;
-};
-
-class DoTransPrimitiveFunctionEvaluator final : public TransitionPrimEvaluator {
- public:
-  explicit DoTransPrimitiveFunctionEvaluator(const PrimitivePtr primitive)
-      : TransitionPrimEvaluator("DoTransPrimitiveFunctionEvaluator"), prim_(primitive) {}
-  ~DoTransPrimitiveFunctionEvaluator() override = default;
-  MS_DECLARE_PARENT(DoTransPrimitiveFunctionEvaluator, TransitionPrimEvaluator)
+  explicit DoTransPrimitiveEvaluator(const PrimitivePtr primitive)
+      : TransitionPrimEvaluator("DoTransPrimitiveEvaluator"), prim_(primitive) {}
+  ~DoTransPrimitiveEvaluator() override = default;
+  MS_DECLARE_PARENT(DoTransPrimitiveEvaluator, TransitionPrimEvaluator)
   EvalResultPtr EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                          const AnfNodeConfigPtr &out_conf) override;
 
