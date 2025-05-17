@@ -42,6 +42,20 @@
 namespace mindspore {
 namespace ops {
 namespace {
+void Tranpose1d(int64_t rank_size, std::vector<int64_t> &list_1d) {
+  int64_t size = list_1d.size();
+  if (rank_size * rank_size != size) {
+    MS_EXCEPTION(ValueError) << "The size of the one-dimensional array cannot form a square matrix.";
+  }
+  for (int64_t i = 0; i < rank_size; ++i) {
+    for (int64_t j = 0; j < rank_size; ++j) {
+      auto temp = list_1d[i * rank_size + j];
+      list_1d[i * rank_size + j] = list_1d[j * rank_size + i];
+      list_1d[j * rank_size + i] = temp;
+    }
+  }
+}
+
 int64_t GetOutputNumel(int64_t block_size, int64_t rank_id, int64_t rank_size, const std::vector<int64_t> &list_1d) {
   int64_t size = list_1d.size();
   if (rank_size * rank_size != size) {
@@ -88,7 +102,14 @@ class AlltoAllVCInfer : public abstract::OpInferBase {
           << "], there are unknown values in input1, please handle this case before calling this function.";
       }
       auto block_size = GetValue<int64_t>(primitive->GetAttr(kAttrBlockSize));
-      output_numel = GetOutputNumel(block_size, rank_id, rank_size, value.value().ToVector());
+      auto transpose_ptr = primitive->GetAttr(kAttrTransPose);
+      std::vector<int64_t> list_1d = value.value().ToVector();
+      auto transpose = GetValue<bool>(transpose_ptr);
+      MS_LOG(DEBUG) << "For '" << prim_name << "', input transpose : " << transpose << ".";
+      if (transpose) {
+        Tranpose1d(rank_size, list_1d);
+      }
+      output_numel = GetOutputNumel(block_size, rank_id, rank_size, list_1d);
     } else {
       MS_LOG(EXCEPTION) << "AlltoAllVC input numbers must be 2.";
     }

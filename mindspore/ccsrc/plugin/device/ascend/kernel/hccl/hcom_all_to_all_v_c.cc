@@ -18,6 +18,21 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+void Tranpose1d(int64_t rank_size, std::vector<int64_t> &list_1d) {
+  if (rank_size * rank_size != size) {
+    MS_LOG(INTERNAL_EXCEPTION) << "The size of the one-dimensional array cannot form a square matrix.";
+  }
+  int64_t output_numel = 0;
+  for (int64_t i = 0; i < rank_size; ++i) {
+    for (int64_t j = 0; j < rank_size; ++j) {
+      auto temp = list_1d[i * rank_size + j];
+      list_1d[i * rank_size + j] = list_1d[j * rank_size + i];
+      list_1d[j * rank_size + i] = temp;
+    }
+  }
+}
+}  // namespace
 int64_t HcomAlltoAllVCKernel::GetOutputNumel(int64_t block_size, const std::vector<int64_t> &list_1d) {
   int64_t size = list_1d.size();
   if (rank_size_ * rank_size_ != size) {
@@ -60,6 +75,10 @@ int HcomAlltoAllVCKernel::Resize(const std::vector<KernelTensor *> &inputs,
     MS_LOG(INTERNAL_EXCEPTION) << "Invalid hccl AlltoAllVC input size " << inputs.size();
   }
   auto block_size = GetValue<int64_t>(primitive_->GetAttr(kAttrBlockSize));
+  auto transpose = GetValue<bool>(primitive_->GetAttr(kAttrTransPose));
+  if (transpose) {
+    Tranpose1d(rank_size_, send_count_matrix);
+  }
   int64_t output_numel = GetOutputNumel(block_size, send_count_matrix);
   ShapeVector shape;
   if (output_numel != 0) {

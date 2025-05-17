@@ -2078,7 +2078,7 @@ class AlltoAllVC(PrimitiveWithInfer):
     """
 
     @prim_attr_register
-    def __init__(self, group=GlobalComm.WORLD_COMM_GROUP, block_size=1):
+    def __init__(self, group=GlobalComm.WORLD_COMM_GROUP, block_size=1, transpose=False):
         self.group = GlobalComm.WORLD_COMM_GROUP if group is None else _get_group(group)
         self.rank_size = get_group_size(self.group)
         self.add_prim_attr('rank_size', self.rank_size)
@@ -2087,6 +2087,7 @@ class AlltoAllVC(PrimitiveWithInfer):
         self.add_prim_attr('rank_id', self.rank_id)
         validator.check_value_type("block_size", block_size, [int], self.name)
         self.add_prim_attr('block_size', self.block_size)
+        self.add_prim_attr('transpose', self.transpose)
 
 
 class AllGatherV(PrimitiveWithInfer):
