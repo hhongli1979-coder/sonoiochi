@@ -933,7 +933,6 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input
     if (tensor_address->GetDeviceType() != device::DeviceType::kCPU) {
       // If the address is a cpu address, need to check if the device-ptr is from pool in device thread(flag is not set
       // yet). If the device-ptr is not from pool, need to recopy.
-      tensor_address->set_is_view(true);
       return;
     }
     is_cpu_address_exist = true;

@@ -243,7 +243,6 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
-  input_device_address->set_is_view(true);
 
   // Create view output address
   auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(

@@ -101,7 +101,7 @@ std::string DeviceAddress::PrintInfo() const {
     ofs << " " << address_common_->PrintInfo();
   }
   ofs << " device address deleter:" << (deleter_ != nullptr) << " flag:" << flag_
-      << " need sync user data:" << need_sync_user_data_ << " is view:" << is_view_;
+      << " need sync user data:" << need_sync_user_data_;
   return ofs.str();
 }
 
@@ -112,7 +112,6 @@ void DeviceAddress::CloneDeviceAddress(const DeviceAddressPtr &device_address) {
   device_address->set_need_recycle(need_recycle_);
   device_address->set_padding_type(padding_type_);
   device_address->set_flag(flag_);
-  device_address->set_is_view(is_view_);
   device_address->set_status(status_);
   device_address->set_deleter(deleter_);
   device_address->set_continuous_device_addresses(continuous_device_addresses_);
@@ -420,10 +419,6 @@ void DeviceAddress::set_pointer_ref_count(const PointerRefCountPtr &ptr_ref_cnt)
   MS_EXCEPTION_IF_NULL(ptr_ref_cnt);
   address_common_->pointer_ref_count_ = ptr_ref_cnt;
 }
-
-void DeviceAddress::set_is_view(bool is_view) { is_view_ = is_view; }
-
-bool DeviceAddress::is_view() const { return is_view_; }
 
 AddressCommonPtr DeviceAddress::address_common() const { return address_common_; }
 void DeviceAddress::set_address_common(const AddressCommonPtr &address_common) { address_common_ = address_common; }

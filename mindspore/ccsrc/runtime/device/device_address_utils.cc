@@ -1002,7 +1002,6 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
   const auto &device_sync = tensor->device_address();
   auto device_address = std::static_pointer_cast<device::DeviceAddress>(device_sync);
   MS_EXCEPTION_IF_NULL(device_address);
-  device_address->set_is_view(is_view);
 
   auto mem_type =
     tensor->is_parameter() ? memory::mem_pool::MemType::kWeight : memory::mem_pool::MemType::kPyNativeInput;
