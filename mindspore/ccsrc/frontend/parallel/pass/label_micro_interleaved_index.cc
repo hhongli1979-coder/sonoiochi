@@ -145,9 +145,13 @@ void LabelMicroInterleavedIndex(const std::vector<CNodePtr> &all_nodes) {
     MS_LOG(WARNING) << "cnode name: " << common::AnfAlgo::GetCNodeName(cnode); //cnode->fullname_with_scope();
     MS_LOG(WARNING) << "cnode debug: " << cnode->DebugString();
     MS_LOG(WARNING) << "cnode input size: " << cnode->size();
-    MS_LOG(WARNING) << "cnode IsPrimitiveCNode: " << IsPrimitiveCNode(cnode);
-    MS_LOG(WARNING) << "cnode has enable_micro_batch_infer 1: " << GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer");
-    if(GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer")){
+    //MS_LOG(WARNING) << "cnode IsPrimitiveCNode: " << IsPrimitiveCNode(cnode);
+    
+    //MS_LOG(WARNING) << "cnode has enable_micro_batch_infer 1: " << GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer");
+    if(!IsPrimitiveCNode(cnode)){
+      continue;
+    }
+    if(IsPrimitiveCNode(cnode) && GetCNodePrimitive(cnode)->HasAttr("enable_micro_batch_infer")){
       auto input_cnode = cnode->input(kIndex1)->cast<CNodePtr>();
       MS_LOG(WARNING) << "debug input node name: " << input_cnode->fullname_with_scope();
       MS_LOG(WARNING) << "debug input node debug: " << input_cnode->DebugString();
