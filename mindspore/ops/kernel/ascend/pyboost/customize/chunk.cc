@@ -21,9 +21,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-std::vector<tensor::BaseTensorPtr> ChunkAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                        const BaseTensorPtr &input_tensor, const Int64ImmPtr &chunks,
-                                                        const Int64ImmPtr &dim) {
+std::vector<tensor::TensorPtr> ChunkAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                                                    const Int64ImmPtr &chunks, const Int64ImmPtr &dim) {
   MS_LOG(DEBUG) << "Chunk Call start";
   OpRunner::InferOpOutput(op, input_tensor, chunks, dim);
 
