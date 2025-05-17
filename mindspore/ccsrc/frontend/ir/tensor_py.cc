@@ -740,23 +740,28 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
   if (release) {
     const auto &device_sync = tensor->device_address();
     if (device_sync == nullptr) {
+      MS_LOG(WARNING) << "Tensor without DeviceAddress can not be offloaded";
       return;
     }
     const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
     if (device_address == nullptr) {
+      MS_LOG(WARNING) << "Tensor without DeviceAddress can not be offloaded";
       return;
     }
     if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
-      MS_LOG(INFO) << "Tensor with CPUDeviceAddress can not be offloaded.";
+      MS_LOG(WARNING) << "Tensor with CPUDeviceAddress can not be offloaded.";
       return;
     }
     if (device_address->GetPtr() == nullptr) {
-      MS_LOG(INFO) << "For Offload, this tensor's device_ptr is nullptr, it may have been offloaded or released by"
-                   << " the framework.";
+      MS_LOG(WARNING) << "For Offload, this tensor's device_ptr is nullptr, it may have been offloaded or released by"
+                      << " the framework.";
       return;
     }
-    MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get()
-                 << ", the tensor's size is : " << device_address->GetSize();
+    if (tensor->data_ptr()->const_data() == nullptr) {
+      MS_LOG(INFO) << "Tensor has no tensor data, allocate new tensor data for offload.";
+    }
+    MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get() << "["
+                 << device_address->device_name() << "], the tensor's size is : " << device_address->GetSize();
     device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c());
     device_address->ClearDeviceMemory();
   } else {
@@ -778,18 +783,26 @@ void TensorPybind::Load(const Tensor &tensor) {
     MS_LOG(WARNING) << "Tensor has no DeviceAddress, can not be loaded.";
     return;
   }
+  const auto device = device_address->device_name();
+  if (device == kCPUDevice) {
+    MS_LOG(WARNING) << "Tensor with CPUDeviceAddress can not be loaded.";
+    return;
+  }
+  if (device_address->GetPtr() != nullptr) {
+    MS_LOG(WARNING) << "DeviceAddress has ptr already, tensor can not be Loaded.";
+    return;
+  }
   if (tensor.data_c() == nullptr) {
     MS_LOG(WARNING) << "Tensor has no cpu data, can not be loaded.";
     return;
   }
-  const auto device = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   // make sure op execute end before data copy
   runtime::Pipeline::Get().WaitForward();
   device_ctx->device_res_manager_->AllocateMemory(device_address.get());
-  MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
-               << ", the tensor's size is : " << device_address->GetSize();
+  MS_LOG(INFO) << "Tensor Load start, the tensor's device_address is : " << device_address.get() << "[" << device
+               << "], the tensor's size is : " << device_address->GetSize();
   device_address->SyncHostToDevice(device_address->GetSize(), tensor.data_c());
 }
 
