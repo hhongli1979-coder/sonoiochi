@@ -15,7 +15,6 @@
 """
 log module
 """
-
 import warnings
 import sys
 import os
@@ -28,7 +27,6 @@ import traceback
 import threading
 import platform
 from datetime import datetime
-
 
 if platform.system() != "Windows":
     import fcntl
