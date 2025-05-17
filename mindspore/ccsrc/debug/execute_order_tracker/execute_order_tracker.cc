@@ -78,7 +78,7 @@ bool EnableExecuteOrderDump() {
     const bool is_dry_run = !common::GetEnv(kSimulationLevel).empty();
     return is_dry_run;
   }();
-  return should_dump;
+  return false && should_dump;
 }
 
 std::string GetExecuteOrderFilePath(const std::string &file_name) {
