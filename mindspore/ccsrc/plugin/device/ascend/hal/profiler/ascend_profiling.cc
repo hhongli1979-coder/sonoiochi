@@ -107,6 +107,7 @@ void AscendProfiler::InitAscendProfilerConfig(const std::string &profiling_path,
   config_.mstx = options["mstx"];
   config_.mstxDomainInclude = options["mstx_domain_include"].get<std::vector<std::string>>();
   config_.mstxDomainExclude = options["mstx_domain_exclude"].get<std::vector<std::string>>();
+  config_.recordShapes = options["record_shapes"];
   config_.outputPath = profiling_path;
 
   is_parallel_strategy = config_.parallelStrategy;
@@ -386,6 +387,8 @@ void AscendProfiler::MstxRangeEnd(int range_id, const std::string &domain_name) 
   MS_LOG(INFO) << "Ascend mstx range end, range_id: " << range_id;
   MstxDispatcher::GetInstance().RangeEnd(range_id, domain_name);
 }
+
+bool AscendProfiler::EnableRecordShapes() { return config_.recordShapes; }
 
 }  // namespace ascend
 }  // namespace profiler
