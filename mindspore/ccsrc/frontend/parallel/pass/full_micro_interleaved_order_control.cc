@@ -168,7 +168,23 @@ void CreateGroupForMicroInterleaved(const CNodePtr &comm_cnode, size_t micro_int
 
 void InsertInterleavedNodesDepend(const FuncGraphManagerPtr &manager, const FuncGraphPtr &graph,
                                   const interleaved_node_pair_vector &micro_interleaved_node_list) {
-  for (size_t i = 0; i < micro_interleaved_node_list.size(); ++i) {
+  size_t tmp=0;
+  if (common::GetEnv("ENABLE_comm_1") == "1"){
+    tmp = 1;
+  }
+  if (common::GetEnv("ENABLE_comm_2") == "1"){
+    tmp = 2;
+  }
+  if (common::GetEnv("ENABLE_comm_3") == "1"){
+    tmp = 3;
+  }
+  if (common::GetEnv("ENABLE_comm_7") == "1"){
+    tmp = 7;
+  }
+  if (common::GetEnv("ENABLE_comm_6") == "1"){
+    tmp = 7;
+  }
+  for (size_t i = tmp; i < micro_interleaved_node_list.size(); ++i) {
     auto comm_node_list = micro_interleaved_node_list[i].second;
     //auto next_comm_node_list = micro_interleaved_node_list[i + 1].second;
     auto comm_node_a = comm_node_list[0];
