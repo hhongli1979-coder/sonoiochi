@@ -72,6 +72,5 @@ moe_distribute_combine:
     output:
       dtype: tensor
   dispatch:
-    is_comm_op: True
     enable: True
     Ascend: MoeDistributeCombineAscend
