@@ -219,5 +219,14 @@ TEST_F(SchedulerHelperTest, AddMemoryFreeSign) {
   ASSERT_NE(from_actor->memory_free_insert_position(), nullptr);
   ASSERT_EQ(from_actor->memory_free_insert_position(), to_actor.get());
 }
+
+/// Feature: device address data size.
+/// Description: test device address data size.
+/// Expectation: As expected.
+TEST_F(SchedulerHelperTest, DeviceAddressDataSize) {
+  const size_t expected_size = 288;
+  auto real_size = sizeof(DeviceAddress);
+  ASSERT_TRUE(real_size <= expected_size);
+}
 }  // namespace runtime
 }  // namespace mindspore
