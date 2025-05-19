@@ -289,7 +289,6 @@ class Parameter(Tensor_):
         # this flag for tensor copy data.
         self.init_flag = False
         # this flag is for ge variable copy data.
-        self.is_init = False
         self._inited_param = None
         self._sliced = False
         self.is_param_ps = False
@@ -636,7 +635,6 @@ class Parameter(Tensor_):
         self.param_info = info
         param_info_clone.obj = x
         x.param_info = param_info_clone
-        x.is_init = False
         x.init = self.init
         x.is_param_ps = self.is_param_ps
         x.init_in_server = self.init_in_server
