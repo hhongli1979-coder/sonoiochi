@@ -308,6 +308,7 @@ size_t AscendTdtQueue::QueryQueueSize() const {
 bool AscendTdtQueue::IsOpen() const { return !tdt_handle::IsClosed(); }
 
 DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-Translate START";
   MS_LOG(DEBUG) << "TDT channel name is " << channel_name_ << ".";
   acltdtDataset *acl_dataset = nullptr;
   auto ret = Translate(data, &acl_dataset);
@@ -316,15 +317,26 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
     MS_LOG(ERROR) << "Converting into TDT tensor failed!";
     return DataQueueStatus::INTERNAL_ERROR;
   }
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-Translate END";
 
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-acltdtGetDatasetSize/acltdtGetDataItem/acltdtGetDataTypeFromItem START";
   // Data prefetch only when PS mode enables cache.
   if (CALL_ASCEND_API(acltdtGetDatasetSize, acl_dataset) > 0) {
     acltdtDataItem *item0 = CALL_ASCEND_API(acltdtGetDataItem, acl_dataset, 0);
     std::string item_type;
     ParseType(CALL_ASCEND_API(acltdtGetDataTypeFromItem, item0), &item_type);
   }
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-acltdtGetDatasetSize/acltdtGetDataItem/acltdtGetDataTypeFromItem END";
+
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-acltdtSendTensor START";
   auto status = CALL_ASCEND_API(acltdtSendTensor, acl_handle_, acl_dataset, -1);
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-acltdtSendTensor END";
+
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-DestroyAclDataset START";
   DestroyAclDataset(acl_dataset);
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-DestroyAclDataset END";
+
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-others START";
   if (status != ACL_SUCCESS) {
     // if the device_queue thread had been interrupted by master, just print warning and return success
     if (tdt_handle::IsClosed()) {
@@ -342,6 +354,7 @@ DataQueueStatus AscendTdtQueue::Push(std::vector<DataQueueItem> data) {
   if (wingman != nullptr && wingman->IsOpen() && !data.empty()) {
     (void)wingman->Push(data);
   }
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push-others END";
   return DataQueueStatus::SUCCESS;
 }
 
