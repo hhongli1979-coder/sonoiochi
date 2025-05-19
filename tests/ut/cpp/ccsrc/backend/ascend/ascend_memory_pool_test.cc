@@ -402,11 +402,11 @@ TEST_F(TestAscendMemoryPool, test_default_enhanced_ascend_memory_pool_proxy) {
   enhanced_pool->FreeTensorMem(nullptr);
   EXPECT_EQ(pool->free_tensor_mem_, 0);
   EXPECT_EQ(pool->do_free_tensor_mem_, 1);
-  EXPECT_EQ(pool->report_free_memory_pool_info_to_mstx_, 1);
 
   enhanced_pool->DoFreeTensorMem(nullptr);
   EXPECT_EQ(pool->do_free_tensor_mem_, 2);
   EXPECT_EQ(pool->actual_peak_statistics_.Get(), 0);
+  EXPECT_EQ(pool->report_free_memory_pool_info_to_mstx_, 1);
 
   enhanced_pool->FreePartTensorMems({}, {}, {});
   EXPECT_EQ(pool->free_part_tensor_mems_, 0);
