@@ -279,14 +279,21 @@ bool GatherInfo::ShardBatchAndAxis(const Shape &param_strategy, const Shape &ind
 bool GatherInfo::ShardBatchAxisAndDp(const Shape &param_strategy, const Shape &indices_strategy) const {
   // IndexSelect only support strategy ((a, b), (c,))
   if ((param_strategy.size() != 2) || (indices_strategy.size() != 1)) {
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp return";
     return false;
   }
 
   if (param_strategy[0] * param_strategy[1] * indices_strategy[0] != stage_device_size_ || indices_strategy[0] == 1) {
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp return";
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp param0:" << param_strategy[0];
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp param1:" << param_strategy[1];
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp strategy0:" << indices_strategy[0];
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp device_size:" << stage_device_size_;
     return false;
   }
 
   if ((param_strategy[0] == stage_device_size_) || (indices_strategy[0] == stage_device_size_)) {
+    MS_LOG(ERROR) << name_ << "ShardBatchAxisAndDp return";
     return false;
   }
 
@@ -314,8 +321,10 @@ GatherMode GatherInfo::GetGatherMode(const Shape &param_strategy, const Shape &i
   }
 
   if (ShardBatchAxisAndDp(param_strategy, indices_strategy)) {
+    MS_LOG(ERROR) << name_ << "GetGatherMode return ShardBatchAxisAndDp ";
     return SHARD_BATCH_AXIS_1_AND_DP;
   }
+  MS_LOG(ERROR) << name_ << "GetGatherMode not return ShardBatchAxisAndDp ";
   if (axis_ == 0 && param_strategy[0] != NO_SPLIT_STRATEGY) {
     const Shape &shape_to_check =
       (name_.find(EMBEDDING) != std::string::npos && name_.find(EMBEDDING_LOOKUP) == std::string::npos)
@@ -768,8 +777,8 @@ Status ShardBatchAndAxisImpl::InferBias() {
   MS_EXCEPTION_IF_ZERO("param_strategy_[0]", param_strategy_[0]);
   slice_size_ = input_shape[0] / param_strategy_[0];
   bias_ = rank % param_strategy_[0] * slice_size_;
-  MS_LOG(INFO) << name_ << ": Sharding batch and axis, the rank is " << rank << ", slice size is " << slice_size_
-               << ", bias is " << bias_;
+  MS_LOG(ERROR) << name_ << ": Sharding batch and axis, the rank is " << rank << ", slice size is " << slice_size_
+                << ", bias is " << bias_;
   return SUCCESS;
 }
 
@@ -824,6 +833,10 @@ Status ShardBatchAxisAndDpImpl::InferDevMatrixShape() {
     MS_EXCEPTION_IF_ZERO("shard_product", shard_product);
     repeated_calculation_num_ = stage_device_size / shard_product;  // set repeated calculation num
   }
+  for (const auto &elem : out_dev_matrix_shape_) {
+    MS_LOG(ERROR) << name_ << ": InferTensorMap out_dev_matrix_shape_ is " << elem;
+  }
+  MS_LOG(ERROR) << name_ << ": InferDevMatrixShape axis_split_forward_allreduce_ is " << axis_split_forward_allreduce_;
   return SUCCESS;
 }
 
@@ -840,6 +853,18 @@ Status ShardBatchAxisAndDpImpl::InferTensorMap() {
   (void)inputs_tensor_map_.emplace_back(std::move(param_tensor_map));    // param
   (void)inputs_tensor_map_.emplace_back(std::move(indices_tensor_map));  // indices
   (void)outputs_tensor_map_.emplace_back(std::move(out_tensor_map));     // output
+  for (const auto &elem : param_tensor_map) {
+    MS_LOG(ERROR) << name_ << ": Dp InferTensorMap param_tensor_map is " << elem;
+  }
+  for (const auto &elem : indices_tensor_map) {
+    MS_LOG(ERROR) << name_ << ": Dp InferTensorMap indices_tensor_map is " << elem;
+  }
+  for (const auto &elem : inputs_tensor_map_) {
+    MS_LOG(ERROR) << name_ << ": Dp InferTensorMap inputs_tensor_map_ is " << elem;
+  }
+  for (const auto &elem : outputs_tensor_map_) {
+    MS_LOG(ERROR) << name_ << ": Dp InferTensorMap outputs_tensor_map_ is " << elem;
+  }
   return SUCCESS;
 }
 
@@ -989,6 +1014,13 @@ Status ShardAxisImpl::InferTensorMap() {
 
   (void)inputs_tensor_map_.emplace_back(std::move(first_tensor_map));
   (void)inputs_tensor_map_.emplace_back(std::move(second_tensor_map));
+
+  for (const auto &elem : first_tensor_map) {
+    MS_LOG(ERROR) << name_ << ": ShardAxisImpl input_ts_map first_tensor_map is " << elem;
+  }
+  for (const auto &elem : second_tensor_map) {
+    MS_LOG(ERROR) << name_ << ": ShardAxisImpl input_ts_map second_tensor_map is " << elem;
+  }
   // infer output tensor map
   Shape tensor_map_out;
   if (axis_ == 0) {
@@ -1062,7 +1094,7 @@ Status ShardAxisImpl::InferGroup() {
 
   if (gather_mode_ == SHARD_BATCH_AXIS_AND_SP || gather_mode_ == SHARD_BATCH_AXIS_1_AND_DP) {
     dim = 2;
-    MS_LOG(INFO) << name_ << ": Sharding batch, axis and sp, the group dim is " << dim;
+    MS_LOG(ERROR) << name_ << ": Sharding batch, axis and sp, the group dim is " << dim;
   }
 
   if (dev_matrix.GetDevicesAlongDim(SizeToUlong(dim), &group_devices) != SUCCESS) {
@@ -1073,11 +1105,15 @@ Status ShardAxisImpl::InferGroup() {
     MS_LOG(INFO) << name_ << ": The group is empty";
     return SUCCESS;
   }
+  for (const auto &elem : group_devices) {
+    MS_LOG(ERROR) << name_ << ": ShardAxisImpl group_devices is " << elem;
+  }
   MS_LOG(INFO) << name_ << ": The group ranks is " << group_devices;
   if (g_device_manager->CreateGroup(group_devices, &group_) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": create reduce group failed in table row split.";
     return FAILED;
   }
+  MS_LOG(ERROR) << name_ << ": Sharding batch, the group dim is " << dim;
   return SUCCESS;
 }
 
@@ -1126,6 +1162,7 @@ Status ShardAxisImpl::InferBias() {
   // params_size=1, axis=0
   if ((input_shape.size() == 1) && (axis_ == 0)) {
     MS_EXCEPTION_IF_ZERO("param_strategy_.at(0)", param_strategy_.at(0));
+    MS_LOG(ERROR) << name_ << ": InferBias:axis_ == 0:";
     slice_size_ = input_shape.at(0) / param_strategy_.at(0);
     // if repeated calculation, because the repeated num in the right of dev-matrix, so rank need to div repeated num
     if (repeated_calculation_num_ > 1) {
@@ -1160,10 +1197,14 @@ Status ShardAxisImpl::InferBias() {
     }
 #endif
     bias_ = rank / param_strategy_.at(1) * slice_size_;
+    MS_LOG(ERROR) << name_ << ": InferBias: input_shape_size" << input_shape.size() << " axis:" << axis_;
+    MS_LOG(ERROR) << name_ << ": InferBias:rank:" << rank << " param_strategy_.at(1):" << param_strategy_.at(1)
+                  << "slice_size_:" << slice_size_ << "bias_:" << bias_;
     return SUCCESS;
   }
   // params_size=2, axis=1
   if ((input_shape.size() == 2) && (axis_ == 1)) {
+    MS_LOG(ERROR) << name_ << ": InferBias:axis_ == 1:";
     MS_EXCEPTION_IF_ZERO("param_strategy_.at(1)", param_strategy_.at(1));
     slice_size_ = input_shape.at(1) / param_strategy_.at(1);
     bias_ = rank % param_strategy_.at(1) * slice_size_;
