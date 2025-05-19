@@ -42,16 +42,16 @@
 namespace mindspore {
 namespace ops {
 namespace {
-void Tranpose1d(int64_t rank_size, std::vector<int64_t> &list_1d) {
-  int64_t size = list_1d.size();
+void Tranpose1d(int64_t rank_size, std::vector<int64_t> *list_1d) {
+  int64_t size = list_1d->size();
   if (rank_size * rank_size != size) {
     MS_EXCEPTION(ValueError) << "The size of the one-dimensional array cannot form a square matrix.";
   }
   for (int64_t i = 0; i < rank_size; ++i) {
     for (int64_t j = 0; j < rank_size; ++j) {
-      auto temp = list_1d[i * rank_size + j];
-      list_1d[i * rank_size + j] = list_1d[j * rank_size + i];
-      list_1d[j * rank_size + i] = temp;
+      auto temp = (*list_1d)[i * rank_size + j];
+      (*list_1d)[i * rank_size + j] = (*list_1d)[j * rank_size + i];
+      (*list_1d)[j * rank_size + i] = temp;
     }
   }
 }
@@ -107,7 +107,7 @@ class AlltoAllVCInfer : public abstract::OpInferBase {
       auto transpose = GetValue<bool>(transpose_ptr);
       MS_LOG(DEBUG) << "For '" << prim_name << "', input transpose : " << transpose << ".";
       if (transpose) {
-        Tranpose1d(rank_size, list_1d);
+        Tranpose1d(rank_size, &list_1d);
       }
       output_numel = GetOutputNumel(block_size, rank_id, rank_size, list_1d);
     } else {
