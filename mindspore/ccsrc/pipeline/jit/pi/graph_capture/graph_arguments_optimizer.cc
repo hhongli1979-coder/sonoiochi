@@ -32,6 +32,7 @@
 #include "pipeline/jit/ps/pipeline_jit.h"
 
 namespace mindspore {
+
 namespace pijit {
 GraphArgumentOptimizerPtr GraphArgumentOptimizer::GetNewInstance(Graph *graph) {
   ArgsStatusMap status;
