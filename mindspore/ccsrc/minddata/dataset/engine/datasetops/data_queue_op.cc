@@ -487,7 +487,9 @@ Status DataQueueOp::SendDataToAscend() {
   batch_record_start = ProfilingTime::GetCurMilliSecond();
   TensorRow curr_row;
   row_timer_start = GetMilliTimeStamp();
+  MS_LOG(WARNING) << "=====> FetchNextTensorRow TIME START";
   RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+  MS_LOG(WARNING) << "=====> FetchNextTensorRow TIME END";
   curr_row.TimerRecord(NameWithID(), RowTimer::kThroughputTime, {GetMilliTimeStamp() - row_timer_start});
   first_fetch_flag_ = true;
 
@@ -519,14 +521,20 @@ Status DataQueueOp::SendDataToAscend() {
         continue;
       }
       uint64_t start_time = GetSyscnt();
+      double RecordDeviceQueue_start = GetMilliTimeStamp();
+      MS_LOG(WARNING) << "=====> PushToAscend TIME START";
       if (!enable_prefetch_cache_pipeline_) {
 #ifdef ENABLE_DUMP_IR
         if (ascend_data_queue_->QueueType() == "Ascend_MBUF") {
+          MS_LOG(WARNING) << "=====> RecordDeviceQueue START";
           RETURN_IF_NOT_OK(md_channel_info_->RecordDeviceQueue(ascend_data_queue_->QueryQueueSize()));
+          MS_LOG(WARNING) << "=====> RecordDeviceQueue END";
         }
         MS_LOG(INFO) << md_channel_info_->ToFormatString();
 #endif
+        MS_LOG(WARNING) << "=====> SendRowToTdt START";
         RETURN_IF_NOT_OK(SendRowToTdt(&curr_row, is_profiling_enable, &tdt_cost));
+        MS_LOG(WARNING) << "=====> SendRowToTdt END";
       } else {
         RETURN_IF_NOT_OK(PushDataToAscendCacheQueue(curr_row));
       }
@@ -538,6 +546,7 @@ Status DataQueueOp::SendDataToAscend() {
 #endif
       RETURN_IF_NOT_OK(
         CollectOpInfo(this->NameWithID(), "PushToAscend", start_time, {{"TensorRowFlags", curr_row.FlagName()}}));
+      MS_LOG(WARNING) << "=====> RecordDeviceQueue END, record:" << GetMilliTimeStamp() - RecordDeviceQueue_start;
       if (curr_row.Timer()->Enabled()) {
         // VL_MD is 10900
         VLOG_MD(curr_row.Timer()->Summary());
@@ -564,7 +573,9 @@ Status DataQueueOp::SendDataToAscend() {
 
       RecordProfilingData(is_profiling_enable, false, &connector_size, &connector_capacity, &send_batch);
       row_timer_start = GetMilliTimeStamp();
+      MS_LOG(WARNING) << "=====> FetchNextTensorRow TIME START";
       RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+      MS_LOG(WARNING) << "=====> FetchNextTensorRow TIME END";
       curr_row.TimerRecord(NameWithID(), RowTimer::kThroughputTime, {GetMilliTimeStamp() - row_timer_start});
       uint64_t batch_fetch_end = ProfilingTime::GetCurMilliSecond();
       if (ascend_data_queue_->QueueType() == "Ascend_MBUF") {
@@ -585,7 +596,9 @@ Status DataQueueOp::SendDataToAscend() {
     UpdateRepeatAndEpochCounter();
     RecordProfilingData(is_profiling_enable, true, &connector_size, &connector_capacity, &send_batch);
     row_timer_start = GetMilliTimeStamp();
+    MS_LOG(WARNING) << "=====> FetchNextTensorRow TIME START";
     RETURN_IF_NOT_OK(child_iterator_->FetchNextTensorRow(&curr_row));
+    MS_LOG(WARNING) << "=====> FetchNextTensorRow TIME END";
     curr_row.TimerRecord(NameWithID(), RowTimer::kThroughputTime, {GetMilliTimeStamp() - row_timer_start});
   }
 
@@ -671,13 +684,18 @@ void DataQueueOp::LimitSendingBatches(int64_t send_batch, int64_t *sending_num,
 }
 
 Status DataQueueOp::SendRowToTdt(TensorRow *curr_row, bool is_profiling_enable, int32_t *tdt_cost) {
+  MS_LOG(WARNING) << "=====> SendRowToTdt-ConvertTensorRowToDataQueueItem START";
   std::vector<device::DataQueueItem> items = ConvertTensorRowToDataQueueItem(*curr_row);
+  MS_LOG(WARNING) << "=====> SendRowToTdt-ConvertTensorRowToDataQueueItem END";
   double start_time = 0;
   if (is_profiling_enable) {
     start_time = ProfilingTime::GetCurMilliSecond();
   }
   double row_timer_start = GetMilliTimeStamp();
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push START";
   auto status = ascend_data_queue_->Push(items);
+  MS_LOG(WARNING) << "=====> SendRowToTdt-Push END";
+  MS_LOG(WARNING) << "=====> SendRowToTdt-others START";
   curr_row->TimerRecord(NameWithID(), RowTimer::kPushToDeviceTime, {GetMilliTimeStamp() - row_timer_start});
   if (is_profiling_enable) {
     double end_time = ProfilingTime::GetCurMilliSecond();
@@ -701,6 +719,7 @@ Status DataQueueOp::SendRowToTdt(TensorRow *curr_row, bool is_profiling_enable, 
                          [](const std::shared_ptr<Tensor> &ts) { return std::make_pair(ts->type(), ts->shape()); });
     RETURN_IF_NOT_OK(data_info_queue_ptr_->Add(std::move(data_info)));
   }
+  MS_LOG(WARNING) << "=====> SendRowToTdt-others END";
   return Status::OK();
 }
 
