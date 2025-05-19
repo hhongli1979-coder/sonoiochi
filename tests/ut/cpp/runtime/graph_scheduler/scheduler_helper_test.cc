@@ -219,5 +219,14 @@ TEST_F(SchedulerHelperTest, AddMemoryFreeSign) {
   ASSERT_NE(from_actor->memory_free_insert_position(), nullptr);
   ASSERT_EQ(from_actor->memory_free_insert_position(), to_actor.get());
 }
+
+/// Feature: Test kernel tensor size.
+/// Description: Test kernel tensor size.
+/// Expectation: As expected.
+TEST_F(SchedulerHelperTest, CalKernelTensorSize) {
+  size_t kernel_tensor_size = sizeof(KernelTensor);
+  size_t expected_size = 232;
+  ASSERT_TRUE(kernel_tensor_size <= expected_size);
+}
 }  // namespace runtime
 }  // namespace mindspore
