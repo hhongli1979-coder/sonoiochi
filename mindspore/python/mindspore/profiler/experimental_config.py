@@ -88,7 +88,7 @@ class _ExperimentalConfig:
             - HostSystem.CPU: Collect the CPU utilization at the process level.
             - HostSystem.MEM: Collect the memory utilization at the process level.
             - HostSystem.DISK: Collect the disk I/O utilization at the process level.
-            - HostSystem.NET_WORK: Collect the network I/O utilization at the system level.
+            - HostSystem.NETWORK: Collect the network I/O utilization at the system level.
             - HostSystem.OSRT: Collect system-level syscall and pthreadcall.
 
     Raises:

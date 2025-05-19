@@ -39,7 +39,7 @@ mindspore.profiler._ExperimentalConfig
           - HostSystem.CPU：收集进程级别的CPU利用率。
           - HostSystem.MEM：收集进程级别的内存利用率。
           - HostSystem.DISK：收集进程级别的磁盘I/O利用率。
-          - HostSystem.NET_WORK：收集系统级别的网络I/O利用率。
+          - HostSystem.NETWORK：收集系统级别的网络I/O利用率。
           - HostSystem.OSRT：收集系统级别的syscall和pthreadcall。
 
     异常：

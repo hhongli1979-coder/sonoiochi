@@ -21,7 +21,7 @@ import pandas as pd
 
 import mindspore
 import mindspore.dataset as ds
-from mindspore.profiler import ProfilerLevel, AicoreMetrics, ExportType
+from mindspore.profiler import ProfilerLevel, AicoreMetrics, ExportType, HostSystem
 from mindspore import Tensor, context, nn
 from mindspore.profiler.profiler_interface import ProfilerInterface
 
@@ -57,6 +57,7 @@ def train(add):
     x = np.random.randn(1, 3, 3, 4).astype(np.float32)
     y = np.random.randn(1, 3, 3, 4).astype(np.float32)
     add(Tensor(x), Tensor(y))
+
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_dynamic_step_multi_active_kbk_profiler():
@@ -120,11 +121,26 @@ def test_dynamic_step_multi_active_kbk_profiler():
             ],
             fuzzy_match=True
         )
+        # Check host_cpu_usage.csv
+        host_cpu_usage_path = glob.glob(f"{tmpdir}/*_ascend_ms/"
+                                        f"ASCEND_PROFILER_OUTPUT/host_cpu_usage.csv")[0]
+        FileChecker.check_csv_headers(host_cpu_usage_path, ["Device_id",
+                                                            "Total Cpu Numbers",
+                                                            "Occupied Cpu Numbers",
+                                                            "Recommend Cpu Numbers"])
+        # Check host_mem_usage.csv
+        host_mem_usage_path = glob.glob(f"{tmpdir}/*_ascend_ms/"
+                                        f"ASCEND_PROFILER_OUTPUT/host_mem_usage.csv")[0]
+        FileChecker.check_csv_headers(host_mem_usage_path, ["Device_id",
+                                                            "Total Memory(KB)",
+                                                            "Peak Used Memory(KB)",
+                                                            "Recommend Memory(KB)"])
         # Check profiler.log
         profiler_log_paths = glob.glob(f"{tmpdir}/*_ascend_ms/"
                                        f"logs/profiler_*.log")
         for profiler_log_path in profiler_log_paths:
             FileChecker.check_file_for_keyword(profiler_log_path, "error")
+
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_dynamic_step_single_active_kbk_profiler():
@@ -191,6 +207,7 @@ def test_dynamic_step_single_active_kbk_profiler():
                                        f"logs/profiler_*.log")
         for profiler_log_path in profiler_log_paths:
             FileChecker.check_file_for_keyword(profiler_log_path, "error")
+
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_dynamic_step_single_active_py_native_profiler():
@@ -280,6 +297,7 @@ def test_dynamic_step_single_active_py_native_profiler():
         for profiler_log_path in profiler_log_paths:
             FileChecker.check_file_for_keyword(profiler_log_path, "error")
 
+
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_dynamic_step_single_active_profiler_db():
     """
@@ -323,6 +341,7 @@ def test_dynamic_step_single_active_profiler_db():
         for profiler_log_path in profiler_log_paths:
             FileChecker.check_file_for_keyword(profiler_log_path, "error")
 
+
 def _dynamic_step_train_profiler(tmpdir, net, step_num, schedule, context_mode, jit_level=None):
     """ Collect performance data according to step"""
     context.set_context(mode=context_mode, device_target="Ascend")
@@ -332,7 +351,8 @@ def _dynamic_step_train_profiler(tmpdir, net, step_num, schedule, context_mode, 
     experimental_config = mindspore.profiler._ExperimentalConfig(profiler_level=ProfilerLevel.Level0,
                                                                  aic_metrics=AicoreMetrics.AiCoreNone,
                                                                  l2_cache=True,
-                                                                 export_type=[ExportType.Text])
+                                                                 export_type=[ExportType.Text],
+                                                                 host_sys=[HostSystem.CPU, HostSystem.MEM])
     with mindspore.profiler.profile(data_process=False,
                                     schedule=schedule,
                                     on_trace_ready=mindspore.profiler.tensorboard_trace_handler(dir_name=tmpdir),
