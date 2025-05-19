@@ -27,6 +27,7 @@
 #include "include/common/utils/tensor_py.h"
 #include "include/common/np_dtype/np_dtypes.h"
 #include "include/common/visible.h"
+#include "frontend/ir/storage_py.h"
 
 namespace py = pybind11;
 namespace pybind11 {
@@ -186,6 +187,7 @@ class FRONTEND_EXPORT TensorPybind {
 
   static uintptr_t DataPtr(const TensorPtr &tensor);
 
+  static std::shared_ptr<hal::StoragePy> GetStorage(const BaseTensorPtr &tensor);
   struct TensorPyUserData {
     py::object obj;
     ~TensorPyUserData() {
