@@ -1479,6 +1479,7 @@ AbstractBasePtr PrimitiveFunctionEvaluator::CheckAndInfer(const AbstractBasePtrL
 }
 
 EvalResultPtr PrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
+  MS_LOG(ERROR) << "=============EvalPrim 1";
   MS_EXCEPTION_IF_NULL(prim_func_);
   CheckArgsSizeAndType(args);
   // To check tuple/list operations with a white list of Python primitive.
@@ -1487,28 +1488,34 @@ EvalResultPtr PrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePtr &engi
   bool need_infer_value = std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
     MS_EXCEPTION_IF_NULL(abs);
     auto value = abs->BuildValue();
+    MS_LOG(ERROR) << "=============EvalPrim 1.5";
     return (value != nullptr && !value->isa<Monad>() && !value->isa<FuncGraph>());
   });
+  MS_LOG(ERROR) << "=============EvalPrim 2";
 
   AbstractBasePtr abs_base = nullptr;
   prim_func_->BeginRecordAddAttr();
   if (need_infer_value && frontend_func_impl_ != nullptr) {
     auto value = frontend_func_impl_->InferValue(prim_func_, args);
     if (value != nullptr && !value->ContainsValueAny()) {
+      MS_LOG(ERROR) << "=============EvalPrim 2.5";
       abs_base = value->ToAbstract();
       prim_func_->EndRecordAddAttr();
       auto added_attrs = prim_func_->evaluate_added_attrs();
       return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
     }
   }
+  MS_LOG(ERROR) << "=============EvalPrim 3";
   abs_base = CheckAndInfer(args);
   MS_EXCEPTION_IF_NULL(abs_base);
   prim_func_->EndRecordAddAttr();
   const auto &added_attrs = prim_func_->evaluate_added_attrs();
+  MS_LOG(ERROR) << "=============EvalPrim 4";
   return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
 }
 
 EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args) {
+  MS_LOG(ERROR) << "=============EvalPrim 1";
   // To check tuple/list operations with a white list of Python primitive.
   CheckSequenceArgumentForCppPrimitive(prim_, args);
   MS_EXCEPTION_IF_NULL(prim_);
@@ -1516,18 +1523,23 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
     auto res_abstract = EvalUndeterminedArgs(args);
     if (res_abstract != nullptr) {
       MS_LOG(DEBUG) << "StandardPrimEvaluator eval Undetermined";
+      MS_LOG(ERROR) << "=============EvalPrim 1.5";
       return res_abstract;
     }
   }
+  MS_LOG(ERROR) << "=============EvalPrim 2";
   if (prim_->prim_type() == PrimType::kPrimTypePyCheck) {
+    MS_LOG(ERROR) << "=============EvalPrim 2.5";
     return EvalPyCheckPrim(engine, args);
   }
   bool need_infer_value = std::all_of(args.begin(), args.end(), [](const AbstractBasePtr &abs) -> bool {
     MS_EXCEPTION_IF_NULL(abs);
     auto value = abs->BuildValue();
+    MS_LOG(ERROR) << "=============EvalPrim 3";
     return (value != nullptr && !value->ContainsValueAny() && !value->isa<None>() && !value->isa<Monad>() &&
             !value->isa<FuncGraph>());
   });
+  MS_LOG(ERROR) << "=============EvalPrim 4";
 
   AbstractBasePtr abs_base = nullptr;
   ValuePtr value = nullptr;
@@ -1535,12 +1547,14 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   if (need_infer_value && eval_impl_.IsImplInferValue()) {
     value = eval_impl_.InferValue(prim_, args);
     if (value != nullptr) {
+      MS_LOG(ERROR) << "=============EvalPrim 4.5";
       abs_base = value->ToAbstract();
       prim_->EndRecordAddAttr();
       auto added_attrs = prim_->evaluate_added_attrs();
       return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
     }
   }
+  MS_LOG(ERROR) << "=============EvalPrim 5";
   auto output_abs = eval_impl_.InferShapeAndType(nullptr, prim_, args);
   const auto &rw_write_indexes = rw_write_input_indexes();
   const auto &inplace_indexes = inplace_input_indexes();
@@ -1548,6 +1562,7 @@ EvalResultPtr StandardPrimEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
   MS_EXCEPTION_IF_NULL(abs_base);
   prim_->EndRecordAddAttr();
   const auto &added_attrs = prim_->evaluate_added_attrs();
+  MS_LOG(ERROR) << "=============EvalPrim 6";
   return std::make_shared<EvalResult>(abs_base, std::make_shared<AttrValueMap>(added_attrs));
 }
 
@@ -3199,6 +3214,7 @@ EvalResultPtr PrimInstanceEvaluator::EvalPrim(const AnalysisEnginePtr &engine, c
 
 EvalResultPtr FunctionalEvaluator::EvalPrim(const AnalysisEnginePtr &engine, const AbstractBasePtrList &args_abs_list,
                                             const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  MS_LOG(ERROR) << "=============EvalPrim 1";
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
   auto cnode = out_conf->node()->cast<CNodePtr>();
@@ -3416,6 +3432,7 @@ AbstractBasePtr CreateRealAbstract(const TypePtr &preset_type, const BaseShapePt
 
 EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const AbstractBasePtrList &args_abs_list,
                                            const ConfigPtr &, const AnfNodeConfigPtr &out_conf) {
+  MS_LOG(ERROR) << "=============EvalPrim 1";
   MS_EXCEPTION_IF_NULL(out_conf);
   if (args_abs_list.empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "'args_abs_list' should not be empty";

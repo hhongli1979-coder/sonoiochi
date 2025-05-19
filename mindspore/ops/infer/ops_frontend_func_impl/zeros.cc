@@ -24,8 +24,10 @@ namespace ops {
 class ZerosFrontendFuncImpl : public OpFrontendFuncImpl {
  public:
   ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_LOG(ERROR) << "=============value infer 1";
     auto shape_value = GetArrayValue<int64_t>(input_args[kInputIndex0]);
     if (!shape_value.has_value() || shape_value.value().HasUnknownValue()) {
+      MS_LOG(ERROR) << "=============value infer 2";
       return nullptr;
     }
     auto out_shape = shape_value.value().ToVector();
@@ -33,12 +35,14 @@ class ZerosFrontendFuncImpl : public OpFrontendFuncImpl {
       MS_LOG(EXCEPTION) << "For '" << primitive->name() << "', the output elements num can not larger than " << INT_MAX
                         << "(INT_MAX), but got " << SizeOf(out_shape);
     }
+    MS_LOG(ERROR) << "=============value infer 3";
     for (size_t i = 0; i < out_shape.size(); i++) {
       const auto shape_i = out_shape[i];
       MS_CHECK_VALUE(shape_i >= 0, CheckAndConvertUtils::FormatCheckIntegerMsg(
                                      "the " + std::to_string(i) + "th dimension of input shape", shape_i, kGreaterEqual,
                                      0, primitive));
     }
+    MS_LOG(ERROR) << "=============value infer 4";
     TypePtr out_type = nullptr;
     auto dtype_type = input_args[kInputIndex1]->GetType();
     if (dtype_type->isa<TypeNone>()) {
@@ -49,6 +53,7 @@ class ZerosFrontendFuncImpl : public OpFrontendFuncImpl {
       auto val = GetValue<int64_t>(dtype_ptr);
       out_type = TypeIdToType(static_cast<TypeId>(val));
     }
+    MS_LOG(ERROR) << "=============value infer 5";
     MS_EXCEPTION_IF_NULL(out_type);
     return TensorConstructUtils::CreateZerosTensor(out_type, out_shape);
   }
