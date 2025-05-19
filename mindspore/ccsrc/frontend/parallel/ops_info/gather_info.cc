@@ -818,6 +818,23 @@ Status ShardBatchAxisAndSpImpl::InferTensorMap() {
   return SUCCESS;
 }
 
+Status ShardBatchAxisAndDpImpl::InferBias() {
+  CheckGlobalDeviceManager();
+  int64_t rank = g_device_manager->rank_index_in_stage();
+  Shape input_shape;
+  if (name_.find(EMBEDDING) != std::string::npos && name_.find(EMBEDDING_LOOKUP) == std::string::npos) {
+    input_shape = inputs_shape_.at(1);
+  } else {
+    input_shape = inputs_shape_.at(0);
+  }
+  MS_EXCEPTION_IF_ZERO("param_strategy_[0]", param_strategy_[0]);
+  slice_size_ = input_shape[0] / param_strategy_[0];
+  bias_ = rank % (param_strategy_[0] * param_strategy_[1]) / param_strategy_[1] * slice_size_;
+  MS_LOG(ERROR) << name_ << ": Sharding batch and axis, the rank is " << rank << ", slice size is " << slice_size_
+                << ", bias is " << bias_;
+  return SUCCESS;
+}
+
 Status ShardBatchAxisAndDpImpl::InferDevMatrixShape() {
   dev_matrix_shape_ = {indices_strategy_[0], param_strategy_[0], param_strategy_[1]};
   MS_LOG(INFO) << name_ << ": Sharding index, dp and mp, the dev matrix is " << dev_matrix_shape_;
@@ -1092,7 +1109,7 @@ Status ShardAxisImpl::InferGroup() {
     MS_LOG(INFO) << name_ << ": Sharding batch and axis or axis and dp, the group dim is " << dim;
   }
 
-  if (gather_mode_ == SHARD_BATCH_AXIS_AND_SP || gather_mode_ == SHARD_BATCH_AXIS_1_AND_DP) {
+  if (gather_mode_ == SHARD_BATCH_AXIS_AND_SP) {
     dim = 2;
     MS_LOG(ERROR) << name_ << ": Sharding batch, axis and sp, the group dim is " << dim;
   }

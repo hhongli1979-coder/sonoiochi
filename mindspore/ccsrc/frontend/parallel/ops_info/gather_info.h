@@ -340,6 +340,7 @@ class ShardBatchAxisAndDpImpl : public ShardBatchAndAxisImpl {
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
   Status InferTensorInfo() override { return ShardAxisImpl::InferTensorInfo(); }
+  Status InferBias() override;
 };
 
 class GatherInfo : public OperatorInfo {
