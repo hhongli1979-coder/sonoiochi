@@ -36,10 +36,9 @@
 #include "frontend/operator/ops_front_infer_function.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
-#include "include/common/utils/anfalgo.h"
 #include "include/common/fallback.h"
-#include "include/common/utils/primfunc_utils.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/primfunc_utils.h"
 #include "ir/anf.h"
 #include "ir/cell.h"
 #include "mindspore/ops/op_def/array_op_name.h"
@@ -2028,7 +2027,7 @@ TypePtr GetAnnotationType(const AnfNodePtr &node, const AbstractBasePtrList &arg
                    << " CNode. node: " << node->DebugString() << ", key: " << type_var_str << ", type value is null.";
       return nullptr;
     }
-    const auto &py_type = (type_value == nullptr ? py::none() : ValueToPyData(type_value));
+    const auto &py_type = ValueToPyData(type_value);
 
     MS_LOG(DEBUG) << "type_value: " << type_value->ToString() << ", py_type: " << py_type;
     if (!py::isinstance<py::none>(py_type)) {

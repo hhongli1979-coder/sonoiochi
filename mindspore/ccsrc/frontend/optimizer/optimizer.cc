@@ -281,15 +281,27 @@ void Optimizer::OptProcess(OptPass *opt) {
       return;
     }
     auto resource = std::dynamic_pointer_cast<pipeline::Resource>(resource_);
-    if (resource == nullptr) {
-      return;
-    }
-
-    // StepParallel may replace the AbstractValue of the parameters of func_graph,
-    // So generate the args_abs from parameters.
-    abstract::AbstractBasePtrList maybe_new_args;
-    if (is_watch_renormalize_) {
-      if (is_untyped_generated_) {
+    if (resource != nullptr) {
+      // StepParallel may replace the AbstractValue of the parameters of func_graph,
+      // So generate the args_abs from parameters.
+      abstract::AbstractBasePtrList maybe_new_args;
+      if (is_watch_renormalize_) {
+        if (is_untyped_generated_) {
+          std::transform(func_graph_->parameters().begin(), func_graph_->parameters().end(),
+                         std::back_inserter(maybe_new_args),
+                         [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
+          if (common::GetCompileConfig("CHECK_PASS_NODE_SCOPE") == "1") {
+            const auto &all_nodes = TopoSort(func_graph_->return_node(), SuccDeeperSimple);
+            for (const auto &node : all_nodes) {
+              validator::ValidateScope(node, "before_renormalize");
+            }
+          }
+          func_graph_ = pipeline::Renormalize(resource, func_graph_, maybe_new_args);
+          clear_is_untyped_generated();
+        } else {
+          MS_LOG(DEBUG) << "Optimizer::step: Skipping Renormalize because is_untyped_generated_ is False.";
+        }
+      } else {
         std::transform(func_graph_->parameters().begin(), func_graph_->parameters().end(),
                        std::back_inserter(maybe_new_args),
                        [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
@@ -300,23 +312,8 @@ void Optimizer::OptProcess(OptPass *opt) {
           }
         }
         func_graph_ = pipeline::Renormalize(resource, func_graph_, maybe_new_args);
-        clear_is_untyped_generated();
-      } else {
-        MS_LOG(DEBUG) << "Optimizer::step: Skipping Renormalize because is_untyped_generated_ is False.";
       }
-    } else {
-      std::transform(func_graph_->parameters().begin(), func_graph_->parameters().end(),
-                     std::back_inserter(maybe_new_args),
-                     [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
-      if (common::GetCompileConfig("CHECK_PASS_NODE_SCOPE") == "1") {
-        const auto &all_nodes = TopoSort(func_graph_->return_node(), SuccDeeperSimple);
-        for (const auto &node : all_nodes) {
-          validator::ValidateScope(node, "before_renormalize");
-        }
-      }
-      func_graph_ = pipeline::Renormalize(resource, func_graph_, maybe_new_args);
     }
-
     changes_since_last_renorm_ = false;
     opt->set_alreay_run(true);
   } else if ((*opt)(func_graph_, shared_from_this())) {

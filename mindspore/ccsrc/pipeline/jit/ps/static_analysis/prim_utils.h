@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <utility>
 
 #include "utils/hash_map.h"
 #include "pipeline/jit/ps/static_analysis/evaluator.h"

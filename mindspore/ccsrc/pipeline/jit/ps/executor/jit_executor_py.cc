@@ -24,6 +24,7 @@
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/jit/ps/silent_check.h"
 #include "pipeline/jit/ps/event_message_print.h"
+#include "pipeline/jit/ps/validator.h"
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/ad/prim_bprop_optimizer.h"
 #include "utils/phase.h"

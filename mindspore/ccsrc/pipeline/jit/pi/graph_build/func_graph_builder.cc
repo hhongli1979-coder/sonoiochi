@@ -15,10 +15,12 @@
  */
 
 #include "pipeline/jit/pi/graph_build/func_graph_builder.h"
+
 #include <algorithm>
 #include <utility>
 #include <set>
 #include <queue>
+
 #include "frontend/operator/composite/do_signature.h"
 #include "pipeline/jit/ps/static_analysis/prim_utils.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
@@ -39,7 +41,6 @@
 #include "pipeline/jit/pi/graph_build/build_graph_utils.h"
 #include "pipeline/jit/pi/graph_build/parameter_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
-#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace pijit {

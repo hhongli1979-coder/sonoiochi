@@ -18,8 +18,6 @@
 
 #include "pipeline/jit/ps/executor/graph_executor_py.h"
 
-#include "pipeline/jit/ps/pipeline.h"
-
 #include <memory>
 #include <map>
 #include <cstdlib>
@@ -59,6 +57,7 @@
 
 #include "pipeline/jit/ps/event_message_print.h"
 #include "pipeline/jit/ps/pass_config.h"
+#include "pipeline/jit/ps/pipeline.h"
 
 #include "pybind_api/pybind_patch.h"
 #include "pybind11/pybind11.h"
@@ -702,9 +701,6 @@ void GraphExecutorPy::ConvertObjectToTensors(const py::dict &dict,
     } else if (tensor::IsTensorPy(item.second.attr("data"))) {
       // cast tensor
       tensor = tensor::ConvertToTensor(item.second.attr("data"));
-    } else if (IsStubTensor(item.second.attr("data"))) {
-      // cast stub_tensor
-      tensor = ConvertStubTensor(item.second.attr("data"));
     }
 
     if (tensor == nullptr) {

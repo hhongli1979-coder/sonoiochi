@@ -110,13 +110,15 @@ class PYNATIVE_EXPORT ForwardExecutor {
   }
   ValuePtr RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) const;
   ValuePtr RunOpInMs(const FrontendOpRunInfoPtr &op_run_info, const compile::BackendOpRunInfoPtr &backend_op_run_info);
-  ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info, const compile::BackendOpRunInfoPtr &backend_op_run_info);
+  ValuePtr RunOpInMsInner(const FrontendOpRunInfoPtr &op_run_info,
+                          const compile::BackendOpRunInfoPtr &backend_op_run_info);
   ValuePtr RunOpWithBackendPolicy(const FrontendOpRunInfoPtr &op_run_info,
                                   const compile::BackendOpRunInfoPtr &backend_op_run_info);
   void RunOpBackend(const FrontendOpRunInfoPtr &op_run_info, const compile::BackendOpRunInfoPtr &backend_op_run_info);
   void RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info);
 
-  VectorRef RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_info, const compile::BackendOpRunInfoPtr &backend_op_run_info);
+  VectorRef RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_info,
+                              const compile::BackendOpRunInfoPtr &backend_op_run_info);
   // Infer output abstract
   void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const;
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);

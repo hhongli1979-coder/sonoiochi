@@ -18,8 +18,6 @@
 
 #include "pipeline/jit/ps/executor/executor_py.h"
 
-#include "pipeline/jit/ps/pipeline.h"
-
 #include <memory>
 #include <map>
 #include <cstdlib>
@@ -35,6 +33,7 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 
 #include "pipeline/jit/ps/compile_cache_manager.h"
+#include "pipeline/jit/ps/pipeline.h"
 
 #include "include/common/utils/config_manager.h"
 #include "include/common/utils/python_utils.h"
@@ -44,6 +43,7 @@
 #include "include/common/debug/dump_proto.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "debug/profiler/profiling.h"
+#include "debug/profiler/profiler.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "include/common/utils/tensor_py_wrapper.h"
 
@@ -268,7 +268,6 @@ py::object ExecutorPy::GenerateArgumentsKey(const py::object &obj, const py::tup
   }
   return py::int_(key_counter++);
 }
-
 
 void ExecutorPy::ClearCompileArgumentsResource() {
   // Clear global converted args saved in GenerateArgumentsKey.
