@@ -39,6 +39,7 @@ std::shared_ptr<KernelPlugin> GetKernelPLugin() {
   std::string cur_so_path;
   auto ret = plugin_loader::PluginLoader::GetPluginPath(&cur_so_path);
   MS_LOG(INFO) << "get so path " << cur_so_path << " return " << ret;
+  MS_LOG(INFO) << "zhanghan version";
   auto targe_so_path = cur_so_path + "/ascend/" + "libmindspore_internal_kernels.so";
 
   std::stringstream dlopen_error_msg;
