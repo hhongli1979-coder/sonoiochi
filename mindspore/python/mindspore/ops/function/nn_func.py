@@ -54,7 +54,7 @@ from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d
                                          upsample_linear1d_op, upsample_bilinear2d_op, upsample_bicubic2d_op,
                                          upsample_trilinear3d_impl, fill_scalar_op, floor_op, nllloss_2d_op,
                                          masked_fill_op, masked_select, ones, flatten_ext, conv_transpose2d,
-                                         cross_entropy_loss_op)
+                                         cross_entropy_loss_op, dropout_add_layer_norm_op)
 # 2
 
 # 3
@@ -132,6 +132,7 @@ minimum_ = P.Minimum()
 mish_ = NN_OPS.Mish()
 mul_ = P.Mul()
 neg_ = P.Neg()
+ones_ = P.Ones()
 ones_like_ = P.OnesLike()
 reduce_mean_ = P.ReduceMean()
 reduce_sum_ = P.ReduceSum()
@@ -6869,6 +6870,29 @@ def add_layer_norm(x1, x2, gamma, beta, epsilon=1e-5, additional_output=False):
     return add_layernorm_v2_op(x1, x2, gamma, beta, epsilon, additional_output)
 
 
+def dropout_add_layer_norm(x0, residual, weight, bias, dropout_p, epsilon, rowscale=None, layerscale=None,
+                           prenorm=False, residual_in_fp32=False, return_dropout_mask=False):
+    seed, offset = default_generator._step(generator_step_)  # pylint: disable=protected-access
+    # print(f"WZB Debug: nn.func.dropout_add_layer_norm", flush=True)
+    # print(f"WZB Debug: the seed is {seed}, the offset is {offset}", flush=True)
+    out, pre_norm, dmask = dropout_add_layer_norm_op(x0, weight, seed, offset, residual, bias, rowscale, layerscale,
+                                                     dropout_p, epsilon, prenorm, residual_in_fp32, return_dropout_mask)
+    if not return_dropout_mask:
+        return (
+            out.view(x0.shape) if not prenorm else (out.view(x0.shape), pre_norm.view(x0.shape))
+        )
+    else:
+        dmask = (
+            dmask.view(x0.shape)
+            if dropout_p > 0.0
+            else ones_(x0.shape, dtype=mstype.uint8)
+        )
+        return (
+            (out.view(x0.shape), dmask)
+            if not prenorm
+            else (out.view(x0.shape), pre_norm.view(x0.shape), dmask)
+        )
+
 def group_norm(input, num_groups, weight=None, bias=None, eps=1e-5):
     r"""Group Normalization over a mini-batch of inputs.
 
@@ -9714,6 +9738,7 @@ __all__ = [
     'channel_shuffle',
     'hardsigmoid',
     'add_layer_norm',
+    'dropout_add_layer_norm',
     'group_norm',
     'rms_norm',
     'add_rms_norm',
