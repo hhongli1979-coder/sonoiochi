@@ -71,7 +71,6 @@ INSTANTIATE_TEST_CASE_P(
     KvScaleCacheShapeParams{
       {3, 4, 20}, kFloat32, {3, 4, 20}, kFloat32, {3, 4, 20}, kFloat32, {12}, kInt32, CreateScalar<int32_t>(1)},
     KvScaleCacheShapeParams{
-      {3, 4, 20}, kFloat32, {3, 4, 20}, kFloat32, {3, 4, 20}, kFloat32, {12}, kInt32, CreateScalar<int32_t>(0)}
-  ));
+      {3, 4, 20}, kFloat32, {3, 4, 20}, kFloat32, {3, 4, 20}, kFloat32, {12}, kInt32, CreateScalar<int32_t>(0)}));
 }  // namespace ops
 }  // namespace mindspore

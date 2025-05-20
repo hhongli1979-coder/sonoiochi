@@ -27,7 +27,7 @@ namespace ops {
 namespace {
 static constexpr int32_t prefill_mode = 1;
 static constexpr int32_t incremental_mode = 0;
-}
+}  // namespace
 BaseShapePtr KvScaleCacheFuncImpl::InferShape(const PrimitivePtr &primitive,
                                               const std::vector<AbstractBasePtr> &input_args) const {
   auto op_name = primitive->name();
@@ -52,34 +52,41 @@ BaseShapePtr KvScaleCacheFuncImpl::InferShape(const PrimitivePtr &primitive,
   const int64_t input_num_dims = 2;
   MS_CHECK_VALUE(key_scale_shape_ptr->GetShapeVector().size() == input_num_dims,
                  CheckAndConvertUtils::FormatCommMsg("rank of kscale must be 2, but got:",
-                                                   key_scale_shape_ptr->GetShapeVector().size()));
+                                                     key_scale_shape_ptr->GetShapeVector().size()));
   MS_CHECK_VALUE(value_scale_shape_ptr->GetShapeVector().size() == input_num_dims,
                  CheckAndConvertUtils::FormatCommMsg("rank of vscale must be 2, but got:",
-                                                    value_scale_shape_ptr->GetShapeVector().size()));
+                                                     value_scale_shape_ptr->GetShapeVector().size()));
   const size_t batch_valid_size = batch_valid_shape.size();
-  (void)CheckAndConvertUtils::CheckInteger(batch_valid_size + "batch_valid_size must be greater than 0, but got:", batch_valid_size, kGreaterEqual, 0,
-                                               op_name);
+  (void)CheckAndConvertUtils::CheckInteger(batch_valid_size + "batch_valid_size must be greater than 0, but got:",
+                                           batch_valid_size, kGreaterEqual, 0, op_name);
 
   if (!IsDynamic(key_scale_cache_shape) && !IsDynamic(batch_valid_shape)) {
     const size_t key_scale_cache_dim = key_scale_cache_shape[0];
     const size_t max_batch_size = key_scale_cache_shape[1];
     // max_batch_size 约束
-    MS_CHECK_VALUE(batch_valid_size <= max_batch_size, CheckAndConvertUtils::FormatCommMsg("The batch_size must not bigger than max_batch_size, but got batch_valid_size: ", batch_valid_size, ", max_batch_size: ", max_batch_size));
-    MS_CHECK_VALUE(key_scale_cache_dim == input_num_dims, CheckAndConvertUtils::FormatCheckIntegerMsg("key_scale_cache_dim", SizeToLong(key_scale_cache_dim), kEqual, 2, primitive));
-    MS_CHECK_VALUE(max_batch_size != 0, CheckAndConvertUtils::FormatCheckIntegerMsg("max_batch_size", SizeToLong(max_batch_size), kNotEqual, 0, primitive));
+    MS_CHECK_VALUE(batch_valid_size <= max_batch_size,
+                   CheckAndConvertUtils::FormatCommMsg(
+                     "The batch_size must not bigger than max_batch_size, but got batch_valid_size: ", batch_valid_size,
+                     ", max_batch_size: ", max_batch_size));
+    MS_CHECK_VALUE(key_scale_cache_dim == input_num_dims,
+                   CheckAndConvertUtils::FormatCheckIntegerMsg("key_scale_cache_dim", SizeToLong(key_scale_cache_dim),
+                                                               kEqual, 2, primitive));
+    MS_CHECK_VALUE(max_batch_size != 0, CheckAndConvertUtils::FormatCheckIntegerMsg(
+                                          "max_batch_size", SizeToLong(max_batch_size), kNotEqual, 0, primitive));
     // max_seqlens约束
     const size_t max_seqlens = key_scale_cache_shape[2];
-    MS_CHECK_VALUE(max_seqlens != 0, CheckAndConvertUtils::FormatCheckIntegerMsg("max_seqlens", SizeToLong(max_seqlens), kNotEqual, 0, primitive));
+    MS_CHECK_VALUE(max_seqlens != 0, CheckAndConvertUtils::FormatCheckIntegerMsg("max_seqlens", SizeToLong(max_seqlens),
+                                                                                 kNotEqual, 0, primitive));
     auto batch_valid_tensor = input_args[KvScaleCacheInputBatchVaildLengthIndex];
-    //获取 batch_valid_length 的最大值
+    // 获取 batch_valid_length 的最大值
     if (batch_valid_tensor->GetValue() != nullptr) {
       auto shape_ptr = batch_valid_tensor->GetShape()->cast<abstract::ShapePtr>();
       MS_EXCEPTION_IF_NULL(shape_ptr);
       const auto &shape = shape_ptr->shape();
       auto max_value = *std::max_element(shape.begin(), shape.end());
-      MS_CHECK_VALUE(max_value <= static_cast<long>(max_seqlens), CheckAndConvertUtils::FormatCommMsg(
-                      "Max seqlen in batch exceeds limit:", max_value,
-                      " > max_seqlens:", max_seqlens));
+      MS_CHECK_VALUE(static_cast<int64_t>(max_value) <= static_cast<int64_t>(max_seqlens),
+                     CheckAndConvertUtils::FormatCommMsg("Max seqlen in batch exceeds limit:", max_value,
+                                                         " > max_seqlens:", max_seqlens));
     }
   }
 
@@ -90,15 +97,16 @@ BaseShapePtr KvScaleCacheFuncImpl::InferShape(const PrimitivePtr &primitive,
   if (cache_mode_scalar.has_value()) {
     auto cache_mode = static_cast<int32_t>(cache_mode_scalar.value());
     MS_LOG(INFO) << "cache_mode: " << cache_mode;
-    if (cache_mode != incremental_mode && cache_mode != prefill_mode && cache_mode != -1){
+    if (cache_mode != incremental_mode && cache_mode != prefill_mode && cache_mode != -1) {
       MS_LOG(EXCEPTION) << "this cache_mode is not supported, but got cache_mode: " << cache_mode;
     }
     if (cache_mode == incremental_mode) {
-      MS_CHECK_VALUE((decode_batch >= batch_valid_size) && (seqlens == 1),
-                  CheckAndConvertUtils::FormatCommMsg(
-                    "For ", op_name,
-                    ", decode_batch must be more than or equal to batch_valid_size, seqlens must be 1, but got decode_batch: ", decode_batch, ", batch_valid_size: ", batch_valid_size, "seqlens: ", seqlens)
-                    );
+      MS_CHECK_VALUE(
+        (decode_batch >= batch_valid_size) && (seqlens == 1),
+        CheckAndConvertUtils::FormatCommMsg(
+          "For ", op_name,
+          ", decode_batch must be more than or equal to batch_valid_size, seqlens must be 1, but got decode_batch: ",
+          decode_batch, ", batch_valid_size: ", batch_valid_size, "seqlens: ", seqlens));
     }
   }
 
