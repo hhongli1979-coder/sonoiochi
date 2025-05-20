@@ -127,12 +127,7 @@ enum class LshProjectionType : int64_t {
   DENSE = 2,
 };
 
-enum PaddingMode : int64_t {
-  CONSTANT = 0,
-  REFLECT = 1,
-  SYMMETRIC = 2,
-  MODE_RESERVED = 3,
-};
+enum PaddingMode : int64_t { CONSTANT = 0, REFLECT = 1, SYMMETRIC = 2, MODE_RESERVED = 3, EDGE = 4, CIRCULAR = 5 };
 
 enum PoolMode : int64_t {
   MAX_POOLING = 0,

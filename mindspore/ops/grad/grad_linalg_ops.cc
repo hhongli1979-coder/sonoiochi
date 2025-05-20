@@ -480,7 +480,7 @@ REG_BPROP_BUILDER("LinalgQr").SetBody(BODYFUNC(ib) {
   }
 
   int64_t mode_imm = mode.value();
-  if (mode_imm == ops::LinalgQrMode::R) {
+  if (mode_imm == ops::Mode::R) {
     MS_LOG_EXCEPTION << "In LinalgQr backward, 'r' mode is unsupported. Please use 'reduced' or 'complete'.";
   }
 
@@ -492,7 +492,7 @@ REG_BPROP_BUILDER("LinalgQr").SetBody(BODYFUNC(ib) {
   auto dr = ib->TupleGetItem(dout, 1);
   auto q_shape = ib->GetShape(q_mat);
   auto r_shape = ib->GetShape(r_mat);
-  if (!IsDynamic(a_shape) && mode_imm == ops::LinalgQrMode::COMPLETE &&
+  if (!IsDynamic(a_shape) && mode_imm == ops::Mode::COMPLETE &&
       q_shape[q_shape.size() - 2] > r_shape[r_shape.size() - 1]) {
     MS_LOG_EXCEPTION << "The QR decomposition for A(*, M, N) is not differentiable when 'mode=complete' and dimension "
                         "'M > N'. Please input 'A' which 'M <= N'.";

@@ -28,6 +28,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/core/include/mindapi/base/types.h"
+#include "mindspore/ops/op_def/op_enum.h"
 
 namespace mindspore {
 namespace expander {
@@ -490,15 +491,15 @@ REG_FALLBACK_BUILDER("ConstantPadND").SetBody(BODYFUNC(ib) {
   if (is_expand) {
     input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
   }
-  auto out = ib->Emit("PadV3", {input_x, padding_tensor, value_tensor},
-                      {{"mode", MakeValue<string>("constant")}, {"paddings_contiguous", MakeValue(true)}});
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, value_tensor,
+                                ib->Value<int64_t>(mindspore::ops::Mode::CONSTANT), ib->Value(true)});
   if (is_expand) {
     out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
   }
   return {out};
 });
 
-NodePtrList PadExpanderBase(FallbackIRBuilder *ib, const string &mode) {
+NodePtrList PadExpanderBase(FallbackIRBuilder *ib, const mindspore::ops::Mode mode) {
   auto input_x = ib->GetInput(kIndex0);
   auto padding = ib->GetInput(kIndex1);
 
@@ -507,27 +508,39 @@ NodePtrList PadExpanderBase(FallbackIRBuilder *ib, const string &mode) {
   if (is_expand) {
     input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
   }
-  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
-                      {{"mode", MakeValue<string>(mode)}, {"paddings_contiguous", MakeValue(true)}});
+  auto out =
+    ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone), ib->Value<int64_t>(mode), ib->Value(true)});
   if (is_expand) {
     out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
   }
   return {out};
 }
 
-REG_FALLBACK_BUILDER("ReflectionPad1D").SetBody(BODYFUNC(ib) { return PadExpanderBase(ib, "reflect"); });
+REG_FALLBACK_BUILDER("ReflectionPad1D").SetBody(BODYFUNC(ib) {
+  return PadExpanderBase(ib, mindspore::ops::Mode::REFLECT);
+});
 
-REG_FALLBACK_BUILDER("ReflectionPad2D").SetBody(BODYFUNC(ib) { return PadExpanderBase(ib, "reflect"); });
+REG_FALLBACK_BUILDER("ReflectionPad2D").SetBody(BODYFUNC(ib) {
+  return PadExpanderBase(ib, mindspore::ops::Mode::REFLECT);
+});
 
-REG_FALLBACK_BUILDER("ReflectionPad3D").SetBody(BODYFUNC(ib) { return PadExpanderBase(ib, "reflect"); });
+REG_FALLBACK_BUILDER("ReflectionPad3D").SetBody(BODYFUNC(ib) {
+  return PadExpanderBase(ib, mindspore::ops::Mode::REFLECT);
+});
 
-REG_FALLBACK_BUILDER("ReplicationPad1D").SetBody(BODYFUNC(ib) { return PadExpanderBase(ib, "edge"); });
+REG_FALLBACK_BUILDER("ReplicationPad1D").SetBody(BODYFUNC(ib) {
+  return PadExpanderBase(ib, mindspore::ops::Mode::EDGE);
+});
 
-REG_FALLBACK_BUILDER("ReplicationPad2D").SetBody(BODYFUNC(ib) { return PadExpanderBase(ib, "edge"); });
+REG_FALLBACK_BUILDER("ReplicationPad2D").SetBody(BODYFUNC(ib) {
+  return PadExpanderBase(ib, mindspore::ops::Mode::EDGE);
+});
 
-REG_FALLBACK_BUILDER("ReplicationPad3D").SetBody(BODYFUNC(ib) { return PadExpanderBase(ib, "edge"); });
+REG_FALLBACK_BUILDER("ReplicationPad3D").SetBody(BODYFUNC(ib) {
+  return PadExpanderBase(ib, mindspore::ops::Mode::EDGE);
+});
 
-NodePtrList PadGradExpanderBase(FallbackIRBuilder *ib, const string &mode) {
+NodePtrList PadGradExpanderBase(FallbackIRBuilder *ib, const mindspore::ops::Mode mode) {
   auto input_x = ib->GetInput(kIndex0);
   auto padding = ib->GetInput(kIndex2);
 
@@ -536,25 +549,36 @@ NodePtrList PadGradExpanderBase(FallbackIRBuilder *ib, const string &mode) {
   if (is_expand) {
     input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
   }
-  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
-                      {{"mode", MakeValue<string>(mode)}, {"paddings_contiguous", MakeValue(true)}});
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor, ib->Value<int64_t>(mode), ib->Value(true)});
   if (is_expand) {
     out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
   }
   return {out};
 }
 
-REG_FALLBACK_BUILDER("ReflectionPad1DGrad").SetBody(BODYFUNC(ib) { return PadGradExpanderBase(ib, "reflect"); });
+REG_FALLBACK_BUILDER("ReflectionPad1DGrad").SetBody(BODYFUNC(ib) {
+  return PadGradExpanderBase(ib, mindspore::ops::Mode::REFLECT);
+});
 
-REG_FALLBACK_BUILDER("ReflectionPad2DGrad").SetBody(BODYFUNC(ib) { return PadGradExpanderBase(ib, "reflect"); });
+REG_FALLBACK_BUILDER("ReflectionPad2DGrad").SetBody(BODYFUNC(ib) {
+  return PadGradExpanderBase(ib, mindspore::ops::Mode::REFLECT);
+});
 
-REG_FALLBACK_BUILDER("ReflectionPad3DGrad").SetBody(BODYFUNC(ib) { return PadGradExpanderBase(ib, "reflect"); });
+REG_FALLBACK_BUILDER("ReflectionPad3DGrad").SetBody(BODYFUNC(ib) {
+  return PadGradExpanderBase(ib, mindspore::ops::Mode::REFLECT);
+});
 
-REG_FALLBACK_BUILDER("ReplicationPad1DGrad").SetBody(BODYFUNC(ib) { return PadGradExpanderBase(ib, "edge"); });
+REG_FALLBACK_BUILDER("ReplicationPad1DGrad").SetBody(BODYFUNC(ib) {
+  return PadGradExpanderBase(ib, mindspore::ops::Mode::EDGE);
+});
 
-REG_FALLBACK_BUILDER("ReplicationPad2DGrad").SetBody(BODYFUNC(ib) { return PadGradExpanderBase(ib, "edge"); });
+REG_FALLBACK_BUILDER("ReplicationPad2DGrad").SetBody(BODYFUNC(ib) {
+  return PadGradExpanderBase(ib, mindspore::ops::Mode::EDGE);
+});
 
-REG_FALLBACK_BUILDER("ReplicationPad3DGrad").SetBody(BODYFUNC(ib) { return PadGradExpanderBase(ib, "edge"); });
+REG_FALLBACK_BUILDER("ReplicationPad3DGrad").SetBody(BODYFUNC(ib) {
+  return PadGradExpanderBase(ib, mindspore::ops::Mode::EDGE);
+});
 
 REG_FALLBACK_BUILDER("Embedding").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);

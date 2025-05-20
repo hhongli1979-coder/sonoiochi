@@ -145,11 +145,8 @@ const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputD
   {prim::kPrimApplyCamePart2->name(), {{7, kNumberTypeFloat32}}},
   {prim::kPrimApplyCamePart3->name(), {{3, kNumberTypeFloat32}, {4, kNumberTypeFloat32}, {5, kNumberTypeFloat32}}},
   {prim::kPrimApplyCamePart4->name(), {{7, kNumberTypeFloat32}}},
-  {prim::kPrimApplyAdamW->name(), {{7, kNumberTypeFloat32}, {10, kNumberTypeFloat32}}},
   {prim::kPrimFFTFreq->name(), {{2, kNumberTypeFloat32}}},
-  {prim::kPrimRFFTFreq->name(), {{2, kNumberTypeFloat32}}},
-  {prim::kPrimTopPRouter->name(), {{5, kNumberTypeFloat32}}},
-};
+  {prim::kPrimRFFTFreq->name(), {{2, kNumberTypeFloat32}}}};
 
 // {node name | {{attr_name, dst_type}...}}
 const std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransAttrDTypeMap = {

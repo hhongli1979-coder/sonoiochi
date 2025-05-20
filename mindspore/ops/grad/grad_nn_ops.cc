@@ -4149,21 +4149,22 @@ REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogitsV2").FreeUselessValues_IO(
   return {grad, ib->OutZeros(labels)};
 });
 
-REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i2, i5}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
   auto paddings = ib->GetInput(kIndex1);
-  bool has_constant_values = ib->GetInputs().size() == kDim5;
-  auto dout = has_constant_values ? ib->GetInput(kIndex4) : ib->GetInput(kIndex3);
-  auto mode = GetValue<std::string>(ib->GetAttr("mode"));
-  NodePtr dx;
-
-  if (mode == "constant") {
+  auto constant_value = ib->GetInput(kIndex2);
+  auto mode = ib->GetInput(kIndex3);
+  auto paddings_contiguous = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto mode_value = static_cast<mindspore::ops::Mode>(GetValue<int64_t>(mode->BuildValue()));
+  NodePtr dx{nullptr};
+  if (mode_value == mindspore::ops::Mode::CONSTANT) {
     MS_EXCEPTION_IF_NULL(paddings);
     auto pad_value = GetIntList(paddings);
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
       (void)CheckAndConvertUtils::CheckPositiveVector("paddings", pad_value, "PadV3Grad");
-      auto x = ib->GetInput(kIndex0);
       auto x_shape = ib->GetShape(x);
       std::vector<std::vector<int64_t>> ordered_paddings(x_shape.size(), {0, 0});
       const size_t step_2 = 2;
@@ -4178,20 +4179,14 @@ REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
       dx = ib->Slice(dout, ib->EmitValue(MakeValue(begin)), ib->EmitValue(MakeValue(x_shape)));
     } else {
       (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
-      auto constant_values = ib->GetInput(kIndex2);
-      dx = ib->Emit("PadV3", {dout, ib->Tensor(pad_value), ib->ZerosLike(constant_values)},
-                    {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
+      dx = ib->Emit("PadV3", {dout, ib->Tensor(pad_value), ib->ZerosLike(constant_value), mode, paddings_contiguous});
     }
   } else {
-    dx = ib->Emit("PadV3Grad", {dout, paddings},
-                  {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
+    dx = ib->Emit("PadV3Grad", {dout, paddings, mode, paddings_contiguous});
   }
-  if (has_constant_values) {
-    auto constant_values = ib->GetInput(kIndex2);
-    return {dx, ib->OutZeros(paddings), ib->OutZeros(constant_values)};
-  } else {
-    return {dx, ib->OutZeros(paddings)};
-  }
+
+  return {dx, ib->OutZeros(paddings), ib->OutZeros(constant_value), ib->OutZeros(mode),
+          ib->OutZeros(paddings_contiguous)};
 });
 
 REG_BPROP_BUILDER("ConstantPadND").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib) {
