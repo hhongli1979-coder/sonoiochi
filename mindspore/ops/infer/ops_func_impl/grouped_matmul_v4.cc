@@ -88,7 +88,13 @@ TypeIdList GroupedMatmulV4FuncImpl::InferType(const PrimitivePtr &primitive,
   const auto &x_tensors = input_infos[idxes_.x]->GetSequenceElements();
   const auto &scale_infos = input_infos[scale_idx_];
   TypeIdList output_types;
-  if (scale_infos->IsNone()) {
+  const auto &w_tensors = input_infos[idxes_.weight] -> GetSequenceElements();
+  TypeId x_type = x_tensors[0]->GetType();
+  TypeId w_type = w_tensors[0]->GetType();
+  if (x_type == kNumberTypeInt8 && w_type == kNumberTypeInt4) {
+    std::transform(x_tensors.begin(), x_tensors.end(), std::back_inserter(output_types),
+  [](const InferInfoPtr & info) {return kNumberTypeFloat16;});
+  } else if (scale_infos->IsNone()) {
     std::transform(x_tensors.begin(), x_tensors.end(), std::back_inserter(output_types),
                    [](const InferInfoPtr &info) { return info->GetType(); });
   } else {
