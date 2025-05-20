@@ -160,11 +160,20 @@ CNodePtr AllToAllUnifyMindIR::CreateSplitNodeWithSplitDim(const KernelGraphPtr &
   return CreateSplitNode(graph, all_to_all, all_to_all_input, split_count, split_dim);
 }
 
-CNodePtr AllToAllUnifyMindIR::CreateSplitNodeWithDim0(const KernelGraphPtr &graph, const CNodePtr &all_to_all,
-                                                      const CNodePtr &input_node) const {
-  MS_EXCEPTION_IF_NULL(all_to_all);
-  int64_t split_count = common::AnfAlgo::GetNodeAttr<int64_t>(all_to_all, kAttrSplitCount);
-  return CreateSplitNode(graph, all_to_all, input_node, split_count, 0);
+const CNodePtr AllToAllUnifyMindIR::CreateTransposeNode(const KernelGraphPtr &graph, const AnfNodePtr &input_node,
+                                                        ShapeVector shape, ShapeVector dims) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(input_node);
+  auto prim = std::make_shared<Primitive>(kTransposeOpName);
+  MS_EXCEPTION_IF_NULL(prim);
+  auto transpose_perm_node = CreateValueNodeWithKernelInfo(graph, MakeValue(dims));
+  MS_EXCEPTION_IF_NULL(transpose_perm_node);
+  std::vector<AnfNodePtr> transpose_inputs = {NewValueNode(prim), input_node, transpose_perm_node};
+  auto transpose_node = NewCNode(transpose_inputs, graph);
+  MS_EXCEPTION_IF_NULL(transpose_node);
+  common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(input_node, 0)}, {shape},
+                                              transpose_node.get());
+  return transpose_node;
 }
 
 CNodePtr AllToAllUnifyMindIR::CreateAlltoAllVNode(const KernelGraphPtr &graph, const CNodePtr &all_to_all,
@@ -274,13 +283,6 @@ CNodePtr AllToAllUnifyMindIR::CreateConcatNodeWithConcatDim(const KernelGraphPtr
   return CreateConcatNode(graph, all_to_all, input_node, split_count, concat_dim);
 }
 
-CNodePtr AllToAllUnifyMindIR::CreateConcatNodeWithDim0(const KernelGraphPtr &graph, const CNodePtr &all_to_all,
-                                                       const CNodePtr &input_node) const {
-  MS_EXCEPTION_IF_NULL(all_to_all);
-  int64_t split_count = common::AnfAlgo::GetNodeAttr<int64_t>(all_to_all, kAttrSplitCount);
-  return CreateConcatNode(graph, all_to_all, input_node, split_count, 0);
-}
-
 const CNodePtr AllToAllUnifyMindIR::CreateReshapeNode(const FuncGraphPtr &graph, const AnfNodePtr &input_node,
                                                       const ShapeVector &shape) const {
   auto prim = std::make_shared<Primitive>(kReshapeOpName);
@@ -368,8 +370,39 @@ const AnfNodePtr AllToAllUnifyMindIR::Process(const FuncGraphPtr &graph, const A
       auto reshape_node = CreateReshapeNode(kernel_graph, all_to_all_input, new_shape);
       all_to_all_input = reshape_node;
     } else if (split_dim != 0) {
-      auto split = CreateSplitNodeWithSplitDim(kernel_graph, all_to_all);
-      auto concat_dim0 = CreateConcatNodeWithDim0(kernel_graph, all_to_all, split);
+      ShapeVector new_shape;
+      for (size_t i = 0; i < shape.size(); i++) {
+        if (i == (size_t)split_dim) {
+          new_shape.push_back(split_count);
+          new_shape.push_back(shape[i] / split_count);
+        } else {
+          new_shape.push_back(shape[i]);
+        }
+      }
+      auto reshape_node = CreateReshapeNode(kernel_graph, all_to_all_input, new_shape);
+      ShapeVector new_shape1;
+      new_shape1.push_back(split_count);
+      for (size_t i = 0; i < new_shape.size(); i++) {
+        if (i != (size_t)split_dim) {
+          new_shape1.push_back(new_shape[i]);
+        }
+      }
+
+      ShapeVector split_dims;
+      split_dims.push_back(split_dim);
+      for (size_t i = 0; i < new_shape.size(); i++) {
+        if (i != (size_t)split_dim) {
+          split_dims.push_back(i);
+        }
+      }
+      auto transpose = CreateTransposeNode(kernel_graph, reshape_node, new_shape1, split_dims);
+
+      ShapeVector new_shape2;
+      new_shape2.push_back(new_shape1[0] * new_shape1[1]);
+      for (size_t i = 2; i < new_shape1.size(); i++) {
+        new_shape2.push_back(new_shape1[i]);
+      }
+      auto concat_dim0 = CreateReshapeNode(kernel_graph, transpose, new_shape2);
       all_to_all_input = concat_dim0;
       OptimizerUtils::MoveContrlDepend(graph, all_to_all->input(1), concat_dim0);
     }
@@ -386,8 +419,38 @@ const AnfNodePtr AllToAllUnifyMindIR::Process(const FuncGraphPtr &graph, const A
       if (!moved_depends.empty()) {
         pre_node = moved_depends[0];
       }
-      auto split_dim0 = CreateSplitNodeWithDim0(kernel_graph, all_to_all, pre_node);
-      auto concat = CreateConcatNodeWithConcatDim(kernel_graph, all_to_all, split_dim0);
+      auto in_shape = common::AnfAlgo::GetOutputInferShape(new_ata, kIndex0);
+      ShapeVector new_shape;
+      for (size_t i = 0; i < in_shape.size(); i++) {
+        if (i == 0) {
+          new_shape.push_back(split_count);
+          new_shape.push_back(in_shape[i] / split_count);
+        } else {
+          new_shape.push_back(in_shape[i]);
+        }
+      }
+      auto reshape_node = CreateReshapeNode(kernel_graph, new_ata, new_shape);
+      ShapeVector new_shape1;
+      for (size_t i = 1; i < new_shape.size(); i++) {
+        if (i == (size_t)(concat_dim + 1)) {
+          new_shape1.push_back(new_shape[0]);
+          new_shape1.push_back(new_shape[i]);
+        } else {
+          new_shape1.push_back(new_shape[i]);
+        }
+      }
+      ShapeVector concat_dims;
+      
+      for (size_t i = 1; i < new_shape1.size(); i++) {
+        if (i != (size_t)(concat_dim + 1)) {
+          concat_dims.push_back(i);
+        } else {
+          concat_dims.push_back(0);
+          concat_dims.push_back(i);
+        }
+      }
+      auto transpose = CreateTransposeNode(kernel_graph, reshape_node, new_shape1, concat_dims);
+      auto concat = CreateReshapeNode(kernel_graph, transpose, out_shape);
       OptimizerUtils::ReplaceDataDepend(graph, moved_depends, concat);
       ret_node = concat;
     }
@@ -411,3 +474,4 @@ const AnfNodePtr AllToAllUnifyMindIR::Process(const FuncGraphPtr &graph, const A
 }
 }  // namespace opt
 }  // namespace mindspore
+
