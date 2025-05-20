@@ -139,7 +139,7 @@ def memory_stats():
     """
     device_target = ms.context.get_context("device_target")
     if not _is_initialized(device_target):
-        logger.warning(f"Backend {device_target} is not initialized yet. Return empty dict.")
+        logger.warning(f"Backend {device_target} is not initialized yet. Return empty dict {device_target}.")
         return {}
     return _memory_stats(device_target)
 
