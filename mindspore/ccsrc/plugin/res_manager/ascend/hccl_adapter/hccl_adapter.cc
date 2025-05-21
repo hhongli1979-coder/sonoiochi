@@ -188,6 +188,7 @@ void HcclAdapter::InitPlugin() {
   hccl_exec_finalize_ = DlsymFuncObj(HcomExecFinalize, plugin_handle_);
   hccl_exec_enqueue_op_ = DlsymFuncObj(HcomExecEnqueueOperation, plugin_handle_);
   hccl_exec_enqueue_all_to_all_v_ = DlsymFuncObj(HcomExecEnqueueAllToAllV, plugin_handle_);
+  // hccl_comm_switch_nic_ = DlsymFuncObj(HcclCommSwitchNic, plugin_handle_);
   launch_hccl_all_to_allv_ = DlsymFuncObj(HcclAlltoAllV, plugin_handle_);
   launch_hccl_all_to_all_ = DlsymFuncObj(HcclAlltoAll, plugin_handle_);
   launch_hccl_comm_resume_ = DlsymAscendFuncObj(HcclCommResume, plugin_handle_);
@@ -228,6 +229,7 @@ void HcclAdapter::FinalizePlugin() {
   hccl_exec_finalize_ = nullptr;
   hccl_exec_enqueue_op_ = nullptr;
   hccl_exec_enqueue_all_to_all_v_ = nullptr;
+  hccl_comm_switch_nic_ = nullptr;
   launch_hccl_all_to_allv_ = nullptr;
   launch_hccl_comm_resume_ = nullptr;
   hcom_destroy_ = nullptr;
@@ -782,6 +784,12 @@ HcclResult HcclAdapter::HcclGetGroupRankFromWorldRank(uint32_t world_rank, const
     CHECK_SYMBOL_NULL(hccl_get_group_rank_by_world_rank_);
     return hccl_get_group_rank_by_world_rank_(world_rank, group.c_str(), local_rank);
   }
+}
+
+HcclResult HcclAdapter::HcclCommSwitchNic(HcclComm comm, uint32_t nRanks, uint32_t *ranks, bool *use_backup) const {
+  return HcclResult::HCCL_SUCCESS;
+  // CHECK_SYMBOL_NULL(hccl_comm_switch_nic_);
+  // return hccl_comm_switch_nic_(comm, nRanks, ranks, use_backup);
 }
 
 bool HcclAdapter::InitHcclExec() {

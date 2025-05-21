@@ -23,7 +23,7 @@ import mindspore.dataset.vision as CV
 import mindspore.nn as nn
 from mindspore.common import dtype as mstype
 from mindspore.dataset.vision import Inter
-from mindspore.train import Model, LossMonitor, Accuracy
+from mindspore.train import Model, LossMonitor, Accuracy, TrainFaultTolerance
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.communication import init, get_rank, get_group_size
 import mindspore.communication.comm_func as comm_func
@@ -122,6 +122,22 @@ def create_dataset(data_path, batch_size=32, repeat_size=1,
 
     return mnist_ds
 
+from mindspore.train import Callback
+from mindspore.communication.management import _comm_switch_nic
+class CommSwitchNic(Callback):
+
+    def on_train_step_end(self, run_context):
+        """
+        Print training loss at the end of step.
+
+        Args:
+            run_context (RunContext): Include some information of the model.  For more details,
+                    please refer to :class:`mindspore.train.RunContext`.
+        """
+        _comm_switch_nic([1, 3, 4, 5, 6], [False, True, False, True, False])
+
+
+
 if __name__ == "__main__":
     init()
     # Run Barrier in pynative mode.
@@ -134,7 +150,7 @@ if __name__ == "__main__":
     model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()})
 
     ds_train = create_dataset(os.path.join(dataset_path, "train"), 32, 1)
-    model.train(5, ds_train, callbacks=[LossMonitor()], dataset_sink_mode=True)
+    model.train(5, ds_train, callbacks=[LossMonitor(), TrainFaultTolerance(), CommSwitchNic()], dataset_sink_mode=True)
 
     ds_eval = create_dataset(os.path.join(dataset_path, "test"), 32, 1)
     acc = model.eval(ds_eval, dataset_sink_mode=True)

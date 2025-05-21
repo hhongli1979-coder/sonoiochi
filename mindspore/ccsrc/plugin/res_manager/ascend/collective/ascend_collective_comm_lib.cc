@@ -359,6 +359,46 @@ uint32_t AscendCollectiveCommLib::GetGroupRankFromWorldRank(uint32_t world_rank,
   return local_rank_id;
 }
 
+std::vector<uint32_t> vectors_intersection(std::vector<uint32_t> v1, std::vector<uint32_t> v2) {
+  std::vector<uint32_t> v;
+  std::sort(v1.begin(), v1.end());
+  std::sort(v2.begin(), v2.end());
+  std::set_intersection(v1.begin(), v1.end(), v2.begin(), v2.end(), back_inserter(v));
+  return v;
+}
+
+bool AscendCollectiveCommLib::CommSwitchNic(const std::vector<uint32_t> &global_ranks,
+                                            const std::vector<bool> &use_backup) {
+  for (const auto &kv : groups_) {
+    std::vector<uint32_t> sec = vectors_intersection(kv.second->group_ranks(), global_ranks);
+    if (!sec.empty()) {
+      std::vector<uint32_t> sec_group_ranks;
+      bool *sec_use_backup = new bool[sec.size()];
+      for (size_t i = 0; i < sec.size(); i++) {
+        sec_group_ranks.push_back(this->GetGroupRankFromWorldRank(sec[i], kv.first));
+        auto it = std::find(global_ranks.begin(), global_ranks.end(), sec[i]);
+        if (it != global_ranks.end()) {
+          sec_use_backup[i] = use_backup[std::distance(global_ranks.begin(), it)];
+        }
+      }
+
+      std::vector<bool> sec_use_backup_v;
+      for (size_t i = 0; i < sec.size(); i++) {
+        sec_use_backup_v.push_back(sec_use_backup[i]);
+      }
+      MS_LOG(ERROR) << "group: " << kv.first << ", group ranks: " << kv.second->group_ranks()
+                    << ", global ranks: " << global_ranks << ", sec group ranks: " << sec_group_ranks
+                    << ", sec use backup: " << sec_use_backup_v;
+
+      HCCL_RUN_CHECK(std::string("switch network interface card"), kv.first,
+                     hccl::HcclAdapter::GetInstance().HcclCommSwitchNic(GetHcomByGroup(kv.first), sec.size(),
+                                                                        sec_group_ranks.data(), sec_use_backup));
+      delete sec_use_backup;
+    }
+  }
+  return true;
+}
+
 bool AscendCollectiveCommLib::ResumeHcclComm() {
   for (auto &group : groups_) {
     auto hccl_comm = HcclCommunicator(group.first);
