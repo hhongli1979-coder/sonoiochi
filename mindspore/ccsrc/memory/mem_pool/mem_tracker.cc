@@ -657,8 +657,15 @@ auto task_list_to_str = [](const std::vector<TaskInfoPtr> &task_list) -> std::st
       std::next(task_list.begin()), task_list.end(), std::to_string(task_list.front()->time_stamp),
       [](const std::string &ss, TaskInfoPtr task) { return ss + "-" + std::to_string(task->time_stamp); });
   }
+  MS_LOG(WARNING) << "tl result - " << result;
   ss << result;
   ss << "}";
+
+  for (auto task : task_list) {
+    MS_LOG(WARNING) << "tl - " << task->time_stamp;
+  }
+  MS_LOG(WARNING) << "tl str - " << ss.str();
+
   return ss.str();
 };
 
@@ -730,6 +737,7 @@ const std::vector<std::pair<std::string, std::function<void(const MemBlockInfoPt
      auto mem_info = mem_block->mem_info.lock();
      if (mem_info) {
        oss << task_list_to_str(mem_info->user_tasks);
+       MS_LOG(WARNING) << "tl user - " << task_list_to_str(mem_info->user_tasks);
      }
    }},
   {"last_user_task",
