@@ -429,4 +429,5 @@ def memory_replay(file_path):
         >>> import mindspore as ms
         >>> ms.runtime.memory_replay("/data/memory_block.csv")
     """
+    logger.info("Start to replay memory operation.")
     _memory_replay(os.path.realpath(file_path))
