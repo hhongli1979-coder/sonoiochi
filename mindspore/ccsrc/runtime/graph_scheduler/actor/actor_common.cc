@@ -456,7 +456,7 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   }
 }
 
-bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
+bool AsyncCopy(tensor::Tensor *tensor, const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor) {
   MS_EXCEPTION_IF_NULL(dst_device_tensor);
   MS_EXCEPTION_IF_NULL(src_device_tensor);
   if (src_device_tensor->GetSize() != dst_device_tensor->GetSize()) {
@@ -471,7 +471,7 @@ bool AsyncCopy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_de
     return dst_device_tensor->AsyncDeviceToDevice(src_device_tensor);
   } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // CPU device tensor copy to other device tensor.
-    return dst_device_tensor->AsyncHostToDevice(copy_size, src_device_tensor->GetPtr());
+    return dst_device_tensor->AsyncHostToDevice(copy_size, src_device_tensor, tensor->data_ptr());
   } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
     // Other device tensor copy to CPU device tensor.
     // Use Sync instead of Async because cpu ops may use host ptr immediately.
@@ -1101,7 +1101,7 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
       continue;
     }
 
-    if (!AsyncCopy(device_tensor, tensor_address.get())) {
+    if (!AsyncCopy(tensor, device_tensor, tensor_address.get())) {
       MS_LOG(EXCEPTION) << "Sync src addr: " << tensor_address.get() << ", to dst addr: " << device_tensor
                         << " failed.";
     }

@@ -234,8 +234,10 @@ bool GPUDeviceAddress::AsyncDeviceToDevice(const ShapeVector &, size_t size, Typ
   return true;
 }
 
-bool GPUDeviceAddress::AsyncHostToDevice(size_t size, const void *host_ptr) const {
-  MS_ERROR_IF_NULL(host_ptr);
+bool GPUDeviceAddress::AsyncHostToDevice(size_t size, const DeviceAddress *src_ptr,
+                                         const tensor::TensorDataPtr &tensor_data) const {
+  MS_ERROR_IF_NULL(tensor_data);
+  auto host_ptr = src_ptr != nullptr ? src_ptr->GetPtr() : tensor_data->data();
   if (GetDevicePtr() == host_ptr) {
     MS_LOG(INFO) << "Dst addr is same with src addr, no need copy data.";
     return true;
@@ -278,6 +280,14 @@ bool GPUDeviceAddress::AsyncDeviceToHost(size_t size, void *host_ptr) const {
   CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyDeviceMemToHostAsync(host_ptr, GetDevicePtr(), size, stream),
                               "CopyHostMemToDeviceAsync failed");
   return true;
+}
+
+bool GPUDeviceAddress::H2DSync(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
+                               const DeviceAddressPtr &src_ptr, const tensor::TensorDataPtr &tensor_data) const {
+  if (src_ptr != nullptr) {
+    return SyncHostToDevice(shape, size, type, src_ptr->GetPtr(), format);
+  }
+  return SyncHostToDevice(shape, size, type, tensor_data->data(), format);
 }
 
 bool GPUDeviceAddress::AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
