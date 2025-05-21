@@ -68,8 +68,8 @@ class Event(Event_):
                 "WARN_DEPRECATED: The usage of mindspore.hal.Event(enable_timing=True) is deprecated."
                 " Please use mindspore.runtime.Event(enable_timing=True)")
         # pylint: disable=useless-super-delegation
-        Validator.check_bool(enable_timing, "enable_timing", "Event")
-        Validator.check_bool(blocking, "blocking", "Event")
+        # Validator.check_bool(enable_timing, "enable_timing", "Event")
+        # Validator.check_bool(blocking, "blocking", "Event")
         super().__init__(enable_timing, blocking)
 
     def record(self, stream=None):

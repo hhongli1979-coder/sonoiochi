@@ -72,8 +72,8 @@ class Event(Event_):
             if not _is_supported():
                 return
         # pylint: disable=useless-super-delegation
-        Validator.check_bool(enable_timing, "enable_timing", "Event")
-        Validator.check_bool(blocking, "blocking", "Event")
+        # Validator.check_bool(enable_timing, "enable_timing", "Event")
+        # Validator.check_bool(blocking, "blocking", "Event")
         super().__init__(enable_timing, blocking)
 
     def record(self, stream=None):
