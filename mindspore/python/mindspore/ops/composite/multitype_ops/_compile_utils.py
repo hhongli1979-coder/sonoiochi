@@ -441,6 +441,7 @@ def _tensor_setitem(self, index, value):
     return self
 
 
+# used to get ms package
 setattr(tensor_operator_registry, "_tensor_getitem", _tensor_getitem)
 setattr(tensor_operator_registry, "_tensor_setitem", _tensor_setitem)
 
