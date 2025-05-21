@@ -273,7 +273,7 @@ class DynamicProfilerMonitorBase(Callback):
         start_step = args.start_step
         stop_step = args.stop_step
 
-        if not self._is_valid_start_stop_step(start_step, stop_step):
+        if not self._is_valid_start_stop_step(self._step_num, start_step, stop_step):
             return
 
         if self._start_step != start_step or self._stop_step != stop_step:
@@ -318,16 +318,17 @@ class DynamicProfilerMonitorBase(Callback):
 
             self._profiler = Profiler(**profiler_config)
 
-    def _is_valid_start_stop_step(self, start_step, stop_step):
+    def _is_valid_start_stop_step(self, step_num, start_step, stop_step):
         """Verify whether start_step and stop_step are valid parameters."""
         if start_step < 0 or stop_step < 0:
             return False
 
-        if self._step_num < start_step:
+        if step_num < start_step:
             return False
 
-        if self._step_num > stop_step:
-            logger.warning("stop_step must be greater than step_num, but get stop_step = %d", stop_step)
+        if step_num > stop_step != self._stop_step:
+            logger.warning("stop_step must be greater than step_num, "
+                           "but get start_step = %d, stop_step = %d, step_num = %d", start_step, stop_step, step_num)
             return False
 
         return True
