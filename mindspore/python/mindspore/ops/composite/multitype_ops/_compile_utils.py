@@ -349,6 +349,7 @@ def _check_type_of_list_index(index_list):
             return True
     return False
 
+
 def _wrap_index_to_tuple(index):
     """Wrap index to tuple"""
     if isinstance(index, tuple):
@@ -396,6 +397,7 @@ def do_copy(dst, src):
     if F.shape(src) == (1,):
         src = src.squeeze()
     return inplace_copy_op(dst, src)
+
 
 def _tensor_setitem(self, index, value):
     """Handle tensor setitem"""
