@@ -150,7 +150,7 @@ class KernelRunner {
   // Update the input device tensors to the memory free list.
   void UpdateMemoryFreeList(OpContext<KernelTensor> *const context);
 
-  void ResizeKernelMod();
+  void ResizeKernelMod(OpContext<KernelTensor> *const context);
 
   // Infer shape(and type) and resize kernel mod for dynamic shape or dynamic value, and update memory size from kernel
   // mod to output/workspace device tensors.
@@ -160,10 +160,10 @@ class KernelRunner {
   void InferAndResize(OpContext<KernelTensor> *const context);
 
   // Re-Infer shape, type and resize before kernel launch in dynamic scenarios.
-  void InferShapeAndType();
+  void InferShapeAndType(OpContext<KernelTensor> *const context);
 
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
-  void InferShape();
+  void InferShape(OpContext<KernelTensor> *const context);
 
   // Record the output and workspace memory pointer and size to optimize memory allocate/free performance in next step.
   // Note: only use in inference case.

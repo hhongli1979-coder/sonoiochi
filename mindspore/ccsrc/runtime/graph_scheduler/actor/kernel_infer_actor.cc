@@ -70,16 +70,18 @@ void KernelInferActor::Run(OpContext<KernelTensor> *const context) {
     // 2. InferShape or InferShapeAndType and update output shape(and type).
     if (is_dynamic_type_) {
       // For dynamic type case, need Re-Infer shape and type.
-      InferShapeAndType();
+      InferShapeAndType(context);
     } else if (is_dynamic_shape_) {
       // For dynamic shape case, need Re-Infer shape.
-      InferShape();
+      InferShape(context);
     }
   } catch (const std::exception &e) {
-    MsException::Instance().SetException();
-    std::string error_info =
-      "Run infer shape actor failed for kernel: " + kernel_->fullname_with_scope() + ", exception: " + e.what();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), error_info);
+    if (context->error_info_.empty()) {
+      MsException::Instance().SetException();
+      std::string error_info =
+        "Run infer shape actor failed for kernel: " + kernel_->fullname_with_scope() + ", exception: " + e.what();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), error_info);
+    }
   }
 
   // PostRun
