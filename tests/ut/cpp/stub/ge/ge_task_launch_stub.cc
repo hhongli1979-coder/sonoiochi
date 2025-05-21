@@ -75,5 +75,9 @@ bool HcclAdapter::UseHcclCM() const { return false; }
 bool HcclAdapter::IsSameServer(const std::vector<uint32_t> &rank_ids) const { return false; }
 
 std::string HcclAdapter::GetHcomGroup(const CNodePtr &) const { return ""; }
+
+HcclResult HcclAdapter::HcclCommSwitchNic(HcclComm comm, uint32_t nRanks, uint32_t *ranks, bool *use_backup) const {
+  return HCCL_SUCCESS;
+}
 }  // namespace hccl
 }  // namespace mindspore

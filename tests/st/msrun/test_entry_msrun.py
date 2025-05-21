@@ -30,8 +30,8 @@ def test_msrun():
     ms.set_context(jit_level='O0')
     return_code = os.system(
         "msrun --worker_num=4 --local_worker_num=4 --master_addr=127.0.0.1 "\
-        "--master_port=10969 --join=True "\
-        "test_msrun.py --device_target=Ascend --dataset_path=/home/workspace/mindspore_dataset/mnist"
+        "--master_port=8082 --join=True "\
+        "test_msrun.py --device_target=Ascend --dataset_path=/home/zbx/dataset/mnist"
     )
     assert return_code == 0
 
