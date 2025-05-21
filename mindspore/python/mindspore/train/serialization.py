@@ -879,6 +879,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     logger.info("Saving checkpoint process is finished.")
     end_save_time = time.time()
     save_checkpoint_cost_time = end_save_time - start_save_time
+
     vlog_print("1", "ME", __file__, sys._getframe().f_lineno, f"Save checkpoint cost time {save_checkpoint_cost_time}.")
 
 
