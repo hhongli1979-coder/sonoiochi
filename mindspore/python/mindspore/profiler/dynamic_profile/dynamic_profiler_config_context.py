@@ -641,7 +641,7 @@ class DynamicProfilerConfigContext:
 
     def _convert_host_sys(self, host_systems):
         """ Convert host_sys to real args in Profiler."""
-        if host_systems is None:
+        if not host_systems:
             return None
 
         converted_host_systems = []
