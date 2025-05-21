@@ -45,6 +45,7 @@
 #endif
 #include "runtime/pipeline/pipeline.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "debug/profiler/profiler.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -1012,6 +1013,8 @@ void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, con
   auto tensor_size = LongToSize(tensor->data().nbytes());
   if (device_address->GetDeviceType() == device::DeviceType::kAscend) {
     OpExecutor::DispatchLaunchTask([=]() {
+      runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
+                                         "H2D", false, false);
       if (!device_address->SyncHostToDevice(tensor->shape(), tensor_size, tensor->data_type(), device_address->format(),
                                             tensor->data_ptr())) {
         MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
