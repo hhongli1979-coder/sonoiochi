@@ -299,6 +299,10 @@ class TrainFaultTolerance(Callback):
 
     def __init__(self, ckpt_save_path=None, **kwargs):
         super(TrainFaultTolerance, self).__init__()
+        if self._only_enable_nice():
+            self.tft = _tft_handler.get_tft()
+            self._check_init()
+            return
         self.save_cb = kwargs.get("ckpt_save_fn", None)
         self.ckpt_save_path = ckpt_save_path
         if self.save_cb is None and self.ckpt_save_path is None:
@@ -313,10 +317,12 @@ class TrainFaultTolerance(Callback):
         # `def load_checkpoint() -> tuple(dict, bool)`, the return value is a tuple containing 2 values,
         # i.e. (param_dict, remove_redundancy)
         self.ckpt_load_func = kwargs.get("ckpt_load_fn", None)
-        self.tft = _tft_handler.get_tft()
         if self._only_enable_tre():
             return
+        self.tft = _tft_handler.get_tft()
         self._check_init()
+        if self._only_enable_tre_and_nice():
+            return
         self.global_step = None
         self.learning_rate = None
         self.has_init_replica = False
@@ -336,6 +342,22 @@ class TrainFaultTolerance(Callback):
         if any(flag in env_enable for flag in non_tre_flags):
             return False
         return "TRE:1" in env_enable
+
+    def _only_enable_nice(self):
+        """Check if only configured MS_ENABLE_TFT='{NICE:1}'"""
+        env_enable = os.getenv("MS_ENABLE_TFT", "")
+        non_nice_flags = ["TTP:1", "UCE:1", "ARF:1", "TRE:1"]
+        if any(flag in env_enable for flag in non_nice_flags):
+            return False
+        return "NICE:1" in env_enable
+
+    def _only_enable_tre_and_nice(self):
+        """Check if only configured MS_ENABLE_TFT='{TRE:1, NICE:1}'"""
+        env_enable = os.getenv("MS_ENABLE_TFT", "")
+        other_flags = ["TTP:1", "UCE:1", "ARF:1"]
+        if any(flag in env_enable for flag in other_flags):
+            return False
+        return "TRE:1" in env_enable and "NICE:1" in env_enable
 
     def _check_init(self):
         """Check if the mindio-ttp had inited"""
@@ -454,13 +476,16 @@ class TrainFaultTolerance(Callback):
         self._clear_unique_id()
         if self._only_enable_tre():
             return
-        if self.has_init_replica is False:
-            self.has_init_replica = True
-            self._set_tft_optimizer_replica(run_context)
         cb_params = run_context.original_args()
         logger.info("START Set optimizer finish step status to TFT. step: {}".format(cb_params.cur_step_num))
         self.cur_step_num = cb_params.cur_step_num
         self.cur_epoch_num = cb_params.cur_epoch_num
+        if self._only_enable_nice() or self._only_enable_tre_and_nice():
+            self.tft.tft_pause_train(self.cur_step_num)
+            return
+        if self.has_init_replica is False:
+            self.has_init_replica = True
+            self._set_tft_optimizer_replica(run_context)
         if cb_params.optimizer is not None:
             self.global_step = cb_params.optimizer.global_step.clone()
             self.assign(cb_params.optimizer.tft_g_one_flag, self.g_one)
@@ -471,6 +496,8 @@ class TrainFaultTolerance(Callback):
             raise ValueError("TFT feature need optimizer or network's optimizer!")
         self.tft.tft_end_updating_os(cb_params.cur_step_num + self.initial_step)
         logger.info("END Set optimizer finish step status to TFT.")
+        if "NICE:1" in os.getenv("MS_ENABLE_TFT", ""):
+            self.tft.tft_pause_train(self.cur_step_num)
 
     def on_train_begin(self, run_context):
         """
@@ -480,6 +507,8 @@ class TrainFaultTolerance(Callback):
             run_context (RunContext): Context of the train running. Refer to
                                       :class:`mindspore.train.RunContext` for detail.
         """
+        if self._only_enable_nice():
+            return
         cb_params = run_context.original_args()
         if self._only_enable_tre():
             self.cb_params = cb_params
@@ -499,6 +528,6 @@ class TrainFaultTolerance(Callback):
             run_context (RunContext): Context of the train running. Refer to
                                       :class:`mindspore.train.RunContext` for detail.
         """
-        if self._only_enable_tre():
+        if self._only_enable_tre() or self._only_enable_nice() or self._only_enable_tre_and_nice():
             return
         _tft_handler.unregister_tft()
