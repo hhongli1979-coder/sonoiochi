@@ -3963,6 +3963,7 @@ void GraphBuilder::AddVarInput(ValueNode *cur, bool is_var_keywords) {
   GetGraph()->GuardParameter(cur);
 }
 
+
 void GraphBuilder::AddInput(ValueNode *node) {
   auto obj = node->GetVobj()->GetPyObject();
   if (obj.ptr() == nullptr) {
