@@ -582,11 +582,11 @@ if sys.version_info >= (3, 8):
                 - mstx_domain_exclude (list, optional) - Set the set of domain names that are not enabled when the
                   mstx switch is turned on. The name must be of str type. Default value: ``[]``, indicating that this
                   parameter is not used to control the domain.
-                - sys_io (bool, optional) - Collect NIC and RoCE data. The default value is ``False`` ,
+                - sys_io (bool, optional) - Set whether to collect NIC and RoCE data. Default value: ``False`` ,
                   indicating that these data are not collected.
-                - sys_interconnection (bool, optional) - Collect system interconnection data, including pooled
-                  communication bandwidth data (HCCS), PCIe data, and inter-chip transmission bandwidth information.
-                  The default value: ``False`` indicates that these data are not collected.
+                - sys_interconnection (bool, optional) - Set whether to collect system interconnection data,
+                  including aggregate collective communication statistics (HCCS), PCIe data, and inter-chip transmission
+                  bandwidth information. Default value: ``False`` , indicating that these data are not collected.
                 - host_sys (list, optional) - Collect the data of system class calls, storage classes and cpu usage
                   rate on the host side, and pass in the list type. It supports passing in one or more of ``"cpu"``,
                   ``"mem"``, ``"disk"``, ``"network"`` and ``"osrt"``. Among them, ``"cpu"`` represents the cpu
