@@ -425,6 +425,8 @@ class DynamicProfilerConfigContext:
         not_supported_args = ['_is_valid']
         res = {}
         for key, value in self.__dict__.items():
+            if key in ['_json_dict', '_is_dyno']:
+                continue
             if key not in not_supported_args:
                 res[key.replace('_', '', 1)] = value
         return res
