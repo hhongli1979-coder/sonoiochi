@@ -40,6 +40,8 @@
 #include "debug/profiler/profiler.h"
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
+#include "pybind_api/pybind_patch.h"
+
 namespace mindspore {
 namespace runtime {
 using mindspore::session::KernelWithIndex;
@@ -179,6 +181,104 @@ enum class KernelTransformType {
     }                                                                                                              \
     (op_context).SetFailed(kFailure);                                                                              \
     return;                                                                                                        \
+  } while (0);
+
+#define CATCH_WITH_ERROR_LINE_FOR_INFER(exception_type, cnode, context, error, strategy)      \
+  do {                                                                                        \
+    try {                                                                                     \
+      MS_EXCEPTION_IF_NULL(cnode);                                                            \
+      MS_EXCEPTION_IF_NULL(context);                                                          \
+      MS_EXCEPTION_WITH_NODE(exception_type, cnode) << error.what();                          \
+    } catch (const std::exception &error_with_line) {                                         \
+      if (context->error_info_.empty()) {                                                     \
+        MsException::Instance().SetException();                                               \
+        MS_LOG(INFO) << "Failed to execute in kernel actor: " << cnode->fullname_with_scope() \
+                     << " and catch exception: " << error_with_line.what();                   \
+        if ((strategy) == GraphExecutionStrategy::kStep) {                                    \
+          MS_LOG(EXCEPTION) << error_with_line.what();                                        \
+        }                                                                                     \
+        if ((*context).error_info_.empty()) {                                                 \
+          (*context).error_info_ = error_with_line.what();                                    \
+        }                                                                                     \
+        (*context).SetFailed(kFailure);                                                       \
+        return;                                                                               \
+      }                                                                                       \
+    }                                                                                         \
+  } while (0);
+
+#define CATCH_WITH_ERROR_LINE_FOR_RESIZE(exception_type, cnode, context, error, strategy) \
+  CATCH_WITH_ERROR_LINE_FOR_INFER(exception_type, cnode, context, error, strategy)
+
+#define CATCH_WITH_ERROR_LINE_FOR_LAUNCH(exception_type, cnode, context, error, strategy)     \
+  do {                                                                                        \
+    try {                                                                                     \
+      MS_EXCEPTION_IF_NULL(cnode);                                                            \
+      MS_EXCEPTION_IF_NULL(context);                                                          \
+      MS_EXCEPTION_WITH_NODE(exception_type, cnode) << error.what();                          \
+    } catch (const std::exception &error_with_line) {                                         \
+      if (context->error_info_.empty()) {                                                     \
+        MsException::Instance().SetException();                                               \
+        MS_LOG(INFO) << "Failed to execute in kernel actor: " << cnode->fullname_with_scope() \
+                     << " and catch exception: " << error_with_line.what();                   \
+        if ((strategy) == GraphExecutionStrategy::kStep) {                                    \
+          MS_LOG(EXCEPTION) << error_with_line.what();                                        \
+        }                                                                                     \
+        if ((*context).error_info_.empty()) {                                                 \
+          (*context).error_info_ = error_with_line.what();                                    \
+        }                                                                                     \
+        (*context).SetFailed(kFailure);                                                       \
+        return false;                                                                         \
+      }                                                                                       \
+    }                                                                                         \
+  } while (0);
+
+#define CHECK_FUNC_WITH_ERROR_LINE(func, cnode, context, strategy, name)                  \
+  do {                                                                                    \
+    try {                                                                                 \
+      func;                                                                               \
+    } catch (const py::assertion_error &e) {                                              \
+      CATCH_WITH_ERROR_LINE_FOR_##name(AssertionError, cnode, context, e, strategy);      \
+    } catch (const py::type_error &e) {                                                   \
+      CATCH_WITH_ERROR_LINE_FOR_##name(TypeError, cnode, context, e, strategy);           \
+    } catch (const py::value_error &e) {                                                  \
+      CATCH_WITH_ERROR_LINE_FOR_##name(ValueError, cnode, context, e, strategy);          \
+    } catch (const py::index_error &e) {                                                  \
+      CATCH_WITH_ERROR_LINE_FOR_##name(IndexError, cnode, context, e, strategy);          \
+    } catch (const py::key_error &e) {                                                    \
+      CATCH_WITH_ERROR_LINE_FOR_##name(KeyError, cnode, context, e, strategy);            \
+    } catch (const py::attribute_error &e) {                                              \
+      CATCH_WITH_ERROR_LINE_FOR_##name(AttributeError, cnode, context, e, strategy);      \
+    } catch (const py::name_error &e) {                                                   \
+      CATCH_WITH_ERROR_LINE_FOR_##name(NameError, cnode, context, e, strategy);           \
+    } catch (const py::base_exception &e) {                                               \
+      CATCH_WITH_ERROR_LINE_FOR_##name(BaseException, cnode, context, e, strategy);       \
+    } catch (const py::keyboard_interrupt &e) {                                           \
+      CATCH_WITH_ERROR_LINE_FOR_##name(KeyboardInterrupt, cnode, context, e, strategy);   \
+    } catch (const py::stop_iteration &e) {                                               \
+      CATCH_WITH_ERROR_LINE_FOR_##name(StopIteration, cnode, context, e, strategy);       \
+    } catch (const py::overflow_error &e) {                                               \
+      CATCH_WITH_ERROR_LINE_FOR_##name(OverflowError, cnode, context, e, strategy);       \
+    } catch (const py::zero_division_error &e) {                                          \
+      CATCH_WITH_ERROR_LINE_FOR_##name(ZeroDivisionError, cnode, context, e, strategy);   \
+    } catch (const py::environment_error &e) {                                            \
+      CATCH_WITH_ERROR_LINE_FOR_##name(EnvironmentError, cnode, context, e, strategy);    \
+    } catch (const py::io_error &e) {                                                     \
+      CATCH_WITH_ERROR_LINE_FOR_##name(IOError, cnode, context, e, strategy);             \
+    } catch (const py::os_error &e) {                                                     \
+      CATCH_WITH_ERROR_LINE_FOR_##name(OSError, cnode, context, e, strategy);             \
+    } catch (const py::memory_error &e) {                                                 \
+      CATCH_WITH_ERROR_LINE_FOR_##name(MemoryError, cnode, context, e, strategy);         \
+    } catch (const py::unbound_local_error &e) {                                          \
+      CATCH_WITH_ERROR_LINE_FOR_##name(UnboundLocalError, cnode, context, e, strategy);   \
+    } catch (const py::not_implemented_error &e) {                                        \
+      CATCH_WITH_ERROR_LINE_FOR_##name(NotImplementedError, cnode, context, e, strategy); \
+    } catch (const py::indentation_error &e) {                                            \
+      CATCH_WITH_ERROR_LINE_FOR_##name(IndentationError, cnode, context, e, strategy);    \
+    } catch (const py::runtime_warning &e) {                                              \
+      CATCH_WITH_ERROR_LINE_FOR_##name(RuntimeWarning, cnode, context, e, strategy);      \
+    } catch (const std::exception &e) {                                                   \
+      CATCH_WITH_ERROR_LINE_FOR_##name(RuntimeError, cnode, context, e, strategy);        \
+    }                                                                                     \
   } while (0);
 
 enum MemoryType {

@@ -963,7 +963,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
     } else if (ActorDispatcher::enable_async_launch_kernel()) {
       auto &llm_manager = LLMManager::GetInstance();
       if (llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name())) {
-        kernel_actor->ResizeKernelMod();
+        kernel_actor->ResizeKernelMod(context);
         kernel_actor->FetchOutputDeviceTensor(context);
         kernel_actor->FetchWorkspaceDeviceTensor();
       } else if (!ActorDispatcher::enable_static_shape()) {
@@ -1099,7 +1099,7 @@ void SuperKernelActor::DispatchSerialLaunchKernels(OpContext<KernelTensor> *cons
     auto &llm_manager = LLMManager::GetInstance();
     bool need_force_resize = llm_manager.need_force_resize(kernel_actor->kernel_mod_->kernel_name());
     if (need_force_resize) {
-      kernel_actor->ResizeKernelMod();
+      kernel_actor->ResizeKernelMod(context);
       kernel_actor->FetchOutputDeviceTensor(nullptr);
       kernel_actor->FetchWorkspaceDeviceTensor();
     }
