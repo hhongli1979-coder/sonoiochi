@@ -36,14 +36,32 @@ void AdamWAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
   eps_ = device::ascend::ConvertKernelTensor<float>(inputs[kIndex10]);
   amsgrad_ = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex11]);
   maximize_ = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex12]);
-  // Infer function has confirmed the actual dtype of output
-  if (amsgrad_) {
-    GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
-                          inputs[kIndex5], lr_, beta1_, beta2_, decay_, eps_, amsgrad_, maximize_);
-  } else {
-    GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], nullptr, inputs[kIndex4], inputs[kIndex5],
-                          lr_, beta1_, beta2_, decay_, eps_, amsgrad_, maximize_);
+
+  var_s = device::ascend::ConvertKernelTensor<std::vector<KernelTensorPtr>>(inputs[kIndex0]);
+  m_s = device::ascend::ConvertKernelTensor<std::vector<KernelTensorPtr>>(inputs[kIndex1]);
+  v_s = device::ascend::ConvertKernelTensor<std::vector<KernelTensorPtr>>(inputs[kIndex2]);
+  max_v_s = device::ascend::ConvertKernelTensor<std::vector<KernelTensorPtr>>(inputs[kIndex3]);
+  grads = device::ascend::ConvertKernelTensor<std::vector<KernelTensorPtr>>(inputs[kIndex4]);
+
+  for (size_t i = 0; i < var_s.size(); i++) {
+    if (amsgrad_) {
+      GetWorkspaceForResize(var_s[i], m_s[i], v_s[i], max_v_s[i], grads[i],
+                            inputs[kIndex5], lr_, beta1_, beta2_, decay_, eps_, amsgrad_, maximize_);
+    } else {
+      GetWorkspaceForResize(var_s[i], m_s[i], v_s[i], nullptr, grads[i], inputs[kIndex5],
+                            lr_, beta1_, beta2_, decay_, eps_, amsgrad_, maximize_);
+    }
   }
+
+
+  // Infer function has confirmed the actual dtype of output
+  // if (amsgrad_) {
+  //   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
+  //                         inputs[kIndex5], lr_, beta1_, beta2_, decay_, eps_, amsgrad_, maximize_);
+  // } else {
+  //   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], nullptr, inputs[kIndex4], inputs[kIndex5],
+  //                         lr_, beta1_, beta2_, decay_, eps_, amsgrad_, maximize_);
+  // }
 }
 
 bool AdamWAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,

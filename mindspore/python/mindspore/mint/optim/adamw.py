@@ -52,7 +52,7 @@ def _check_param_value(betas, eps, weight_decay, lr, amsgrad, maximize, prim_nam
     validator.check_value_type("betas[1]", betas[1], [float], prim_name)
     validator.check_value_type("eps", eps, [float], prim_name)
     validator.check_value_type("weight_decay", weight_decay, [float], prim_name)
-    validator.check_value_type("lr", lr, [float], prim_name)
+    validator.check_value_type("lr", lr, [float, Tensor], prim_name)
     validator.check_value_type("amsgrad", amsgrad, [bool], prim_name)
     validator.check_value_type("maximize", maximize, [bool], prim_name)
 
@@ -154,7 +154,10 @@ class AdamW(Optimizer):
     """
 
     def __init__(self, params, lr=1e-3, betas=(0.9, 0.999), eps=1e-8,
-                 weight_decay=1e-2, amsgrad=False, *, maximize=False):
+                 weight_decay=1e-2, amsgrad=False, *, maximize=False, fused=None):
+        # 暂时不支持fused不等于True 
+        if not fused:
+            raise ValueError("For AdamW, the value of fused can only be True.")
         _check_param_value(betas, eps, weight_decay, lr, amsgrad, maximize, self.cls_name)
         if lr < 0.0:
             raise ValueError("Invalid learning rate: {}".format(lr))
@@ -188,18 +191,27 @@ class AdamW(Optimizer):
             end_id = self.group_start_id[group_id + 1]
             lr = group.get("lr")
             grads = tuple(gradients[start_id: end_id])
+            state_step_list = (self.state_step for i in range(end_id - start_id))
 
             if group.get("amsgrad"):
-                self.hyper_map(F.partial(_run_optim_adamw_amsgrad_opt, self.adamw_opt, beta1, beta2, float(lr),
-                                         group.get("eps"), group.get("weight_decay"), self.state_step,
-                                         group.get("amsgrad"), maximize),
-                               self.parameters[start_id: end_id], grads, self.exp_avg[start_id: end_id],
-                               self.exp_avg_sq[start_id: end_id], group.get("max_exp_avg_sq"))
+                self.adamw_opt(self.parameters[start_id: end_id], self.exp_avg[start_id: end_id],
+                               self.exp_avg_sq[start_id: end_id], group.get("max_exp_avg_sq"), grads, state_step_list,
+                               lr, beta1, beta2, group.get("weight_decay"), group.get("eps"), group.get("amsgrad"),
+                               maximize)
+                # self.hyper_map(F.partial(_run_optim_adamw_amsgrad_opt, self.adamw_opt, beta1, beta2, float(lr),
+                #                          group.get("eps"), group.get("weight_decay"), self.state_step,
+                #                          group.get("amsgrad"), maximize),
+                #                self.parameters[start_id: end_id], grads, self.exp_avg[start_id: end_id],
+                #                self.exp_avg_sq[start_id: end_id], group.get("max_exp_avg_sq"))
             else:
-                self.hyper_map(F.partial(_run_optim_adamw_opt, self.adamw_opt, beta1, beta2, float(lr),
-                                         group.get("eps"), group.get("weight_decay"), self.state_step,
-                                         group.get("amsgrad"), maximize),
-                               self.parameters[start_id: end_id], grads, self.exp_avg[start_id: end_id],
-                               self.exp_avg_sq[start_id: end_id])
+                self.adamw_opt(self.parameters[start_id: end_id], self.exp_avg[start_id: end_id],
+                               self.exp_avg_sq[start_id: end_id], grads, state_step_list,
+                               lr, beta1, beta2, group.get("weight_decay"), group.get("eps"), group.get("amsgrad"),
+                               maximize)
+                # self.hyper_map(F.partial(_run_optim_adamw_opt, self.adamw_opt, beta1, beta2, float(lr),
+                #                          group.get("eps"), group.get("weight_decay"), self.state_step,
+                #                          group.get("amsgrad"), maximize),
+                #                self.parameters[start_id: end_id], grads, self.exp_avg[start_id: end_id],
+                #                self.exp_avg_sq[start_id: end_id])
 
         return True

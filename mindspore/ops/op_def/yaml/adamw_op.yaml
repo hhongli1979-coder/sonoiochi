@@ -2,17 +2,17 @@
 adamw:
   args:
     var:
-      dtype: tensor
+      dtype: tuple(tensor)
     m:
-      dtype: tensor
+      dtype: tuple(tensor)
     v:
-      dtype: tensor
+      dtype: tuple(tensor)
     max_v:
-      dtype: tensor
+      dtype: tuple(tensor)
     gradient:
-      dtype: tensor
+      dtype: tuple(tensor)
     step:
-      dtype: tensor
+      dtype: tuple(tensor)
     lr:
       dtype: float
       type_cast: tensor
@@ -41,13 +41,6 @@ adamw:
     side_effect_mem: True
   function:
     disable: True
-  returns:
-    var:
-      dtype: tensor
-    m:
-      dtype: tensor
-    v:
-      dtype: tensor
   class:
     name: AdamW
   dispatch:
