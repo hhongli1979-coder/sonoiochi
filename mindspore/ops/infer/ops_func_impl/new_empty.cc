@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include <set>
 #include "infer/ops_func_impl/new_empty.h"
+
+#include <set>
+
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "utils/check_convert_utils.h"
 
