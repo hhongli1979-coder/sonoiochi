@@ -45,7 +45,7 @@ namespace mindspore {
 namespace abstract {
 namespace {
 constexpr auto kDependInputAbs = "depend_input_abs";
-
+constexpr auto kReplaceFlag = "replace_flag";
 EvalResultPtr GetEvalResult(const AnfNodeConfigPtr &conf) {
   try {
     MS_EXCEPTION_IF_NULL(conf);
@@ -391,6 +391,7 @@ void UpdateInplaceAbstract(const AnfNodePtr &node) {
   if (old_abs->inplace_abstract() != nullptr) {
     node->set_abstract(old_abs->inplace_abstract());
   }
+  old_abs->set_user_data<bool>(kReplaceFlag, std::make_shared<bool>(true));
   // Update for inplace abstract in a sequence.
   auto sequence_abs = dyn_cast<abstract::AbstractSequence>(old_abs);
   if (sequence_abs != nullptr) {
@@ -2024,6 +2025,23 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     // Keep primitive 'PyExecute' not to be optimized
     if (IsPrimitiveCNode(origin_node, prim::kPrimPyExecute)) {
       return nullptr;
+    }
+    // Do not replace for inputs of view operator or inplace operator.
+    if (abstract->isa<AbstractRefTensor>()) {
+      auto ref = abstract->cast<abstract::AbstractRefPtr>();
+      if (ref->is_view() || ref->is_inplace()) {
+        MS_LOG(DEBUG) << "Do not replace for origin_node: " << origin_node->DebugString();
+        return nullptr;
+      }
+    }
+    // During the first derivation, do not perform constant folding on Tensors
+    // as they may serve as inputs for view or inplace operators, and therefore cannot be treated as constants.
+    if (abstract->isa<AbstractTensor>()) {
+      auto replace_flag = abstract->user_data<bool>(kReplaceFlag);
+      if (replace_flag == nullptr || !(*replace_flag)) {
+        MS_LOG(DEBUG) << "Do not replace for origin_node: " << origin_node->DebugString();
+        return nullptr;
+      }
     }
     return BuildValueNode(val, origin_node, abstract);
   }
