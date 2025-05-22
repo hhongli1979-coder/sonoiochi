@@ -180,7 +180,7 @@ bool ModelInfer::Inference(const std::vector<mindspore::MSTensor> &inputs, std::
   }
   MS_LOG(WARNING) << "outputs size: " << outputs->size();
   auto ret = model_process_.PredictFromHost(inputs, outputs);
-  if (ret != kSuccess) {
+  if (!ret) {
     MS_LOG(ERROR) << "Model predict failed";
     return false;
   }
@@ -195,7 +195,7 @@ bool ModelInfer::UpdateWeights(const std::vector<MSTensor> &inputs) {
     return false;
   }
   auto ret = model_process_.UpdateWeights(inputs);
-  if (ret != kSuccess) {
+  if (!ret) {
     MS_LOG(ERROR) << "Model UpdateWeights failed";
     return false;
   }
@@ -216,7 +216,7 @@ bool ModelInfer::Resize(const std::vector<std::vector<int64_t>> &new_shapes) {
     return false;
   }
   auto ret = model_process_.Resize(new_shapes);
-  if (ret != kSuccess) {
+  if (!ret) {
     MS_LOG(ERROR) << "model resize failed.";
     return false;
   }

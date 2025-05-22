@@ -21,14 +21,6 @@ if(NOT MSLITE_ENABLE_ACL)
     )
 endif()
 
-if(NOT BUILD_LITE AND ENABLE_D)
-set(DVPP_UTILS_SRC
-    ${DVPP_UTILS_SRC}
-    # Ascend910B
-    dvpp_image_utils.cc
-    )
-endif()
-
 add_library(dvpp_utils SHARED ${DVPP_UTILS_SRC})
 enable_target_when_only_build_plugins(dvpp_utils)
 

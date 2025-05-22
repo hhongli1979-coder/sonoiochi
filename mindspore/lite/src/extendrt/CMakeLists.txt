@@ -35,7 +35,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     file(GLOB DELEGATE_OPS ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ops/*.cc)
 
     set(MSLITE_EXTEND_RUNTIME_SRC
-        ${MSLITE_KERNEL_PLUGIN}
+        # ${MSLITE_KERNEL_PLUGIN}
         ${MSLITE_EXTEND_NNACL_KERNEL_LIB_SRC}
         ${MSLITE_GRAPH_KERNEL_FLAGS_SRC}
         ${MSLITE_EXTEND_DEFAULT_KERNEL_LIB_SRC}
@@ -43,12 +43,12 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         ${CMAKE_CURRENT_SOURCE_DIR}/subgraph_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/numa_adapter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/model_manager.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/transpose_kernel_mod.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/less_test_kernel_mod.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/kernel/cpu/transpose_kernel_mod.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/base_kernel.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/infer_session.cc
 #        ${CMAKE_CURRENT_SOURCE_DIR}/session/single_op_session.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/session/memory_offload_session.cc
+        # ${CMAKE_CURRENT_SOURCE_DIR}/session/memory_offload_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/delegate_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/default_session.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/session/factory.cc
@@ -93,41 +93,41 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             ${CMAKE_CURRENT_SOURCE_DIR}/dynamic_mem_manager.cc
             )
     endif()
-    if(MSLITE_ENABLE_ACL)
-        set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/../train/opt_allocator.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/kernel/base_kernel.cc
-        )
-        if(MSLITE_ASCEND_TARGET)
-            set(ASCEND_NATIVE_PLUGIN
-                ${CMAKE_CURRENT_SOURCE_DIR}/session/ascend_native_session.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_composite_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_copy_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_registration_factory.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_add_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_matmul_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_layernorm_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_gather_kernel.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_encoder_kernel.cc
-                ${CCSRC_DIR}/plugin/res_manager/ascend/hccl_adapter/hccl_adapter.cc
-                ${CCSRC_DIR}/utils/config_manager.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/mock/ge_mock.cc
-                ${CMAKE_CURRENT_SOURCE_DIR}/mock/transform_mock.cc
-            )
-            add_library(ascend_native_plugin SHARED ${ASCEND_NATIVE_PLUGIN})
-            find_library(ge_graph libgraph.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
-            target_link_libraries(ascend_native_plugin ${ge_graph})
-            target_include_directories(ascend_native_plugin PRIVATE ${CMAKE_BINARY_DIR}/proto/ge)
-            add_subdirectory(delegate/ascend_native)
-            if(TARGET ascend_native_kernels_impl)
-                set(ASCEND_NATIVE_KERNELS_IMPL ascend_native_kernels_impl)
-            endif()
-            target_link_libraries(ascend_native_plugin ${ASCEND_NATIVE_KERNELS_IMPL} ascend_native_mid)
-            set(ASCEND_TOOLKIT_PLUGIN_PATH ${ASCEND_TOOLKIT_RUNTIME_PATH}/plugin/opskernel)
-            include_directories(${CCSRC_DIR}/plugin/res_manager/ascend/hccl_adapter/)
-            add_subdirectory(${CCSRC_DIR}/plugin/res_manager/ascend/hccl_adapter/plugin build)
-        endif()
-    endif()
+    # if(MSLITE_ENABLE_ACL)
+    #     set(MSLITE_EXTEND_RUNTIME_SRC ${MSLITE_EXTEND_RUNTIME_SRC}
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/../train/opt_allocator.cc
+    #         ${CMAKE_CURRENT_SOURCE_DIR}/kernel/base_kernel.cc
+    #     )
+    #     if(MSLITE_ASCEND_TARGET)
+    #         set(ASCEND_NATIVE_PLUGIN
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/session/ascend_native_session.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_composite_kernel.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/kernel/ascend_native/ascend_native_copy_kernel.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_registration_factory.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_add_kernel.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_matmul_kernel.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_layernorm_kernel.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_gather_kernel.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/delegate/ascend_native/ascend_native_encoder_kernel.cc
+    #             ${CCSRC_DIR}/plugin/res_manager/ascend/hccl_adapter/hccl_adapter.cc
+    #             ${CCSRC_DIR}/utils/config_manager.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/mock/ge_mock.cc
+    #             ${CMAKE_CURRENT_SOURCE_DIR}/mock/transform_mock.cc
+    #         )
+    #         add_library(ascend_native_plugin SHARED ${ASCEND_NATIVE_PLUGIN})
+    #         find_library(ge_graph libgraph.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
+    #         target_link_libraries(ascend_native_plugin ${ge_graph})
+    #         target_include_directories(ascend_native_plugin PRIVATE ${CMAKE_BINARY_DIR}/proto/ge)
+    #         add_subdirectory(delegate/ascend_native)
+    #         if(TARGET ascend_native_kernels_impl)
+    #             set(ASCEND_NATIVE_KERNELS_IMPL ascend_native_kernels_impl)
+    #         endif()
+    #         target_link_libraries(ascend_native_plugin ${ASCEND_NATIVE_KERNELS_IMPL} ascend_native_mid)
+    #         set(ASCEND_TOOLKIT_PLUGIN_PATH ${ASCEND_TOOLKIT_RUNTIME_PATH}/plugin/opskernel)
+    #         include_directories(${CCSRC_DIR}/plugin/res_manager/ascend/hccl_adapter/)
+    #         add_subdirectory(${CCSRC_DIR}/plugin/res_manager/ascend/hccl_adapter/plugin build)
+    #     endif()
+    # endif()
 
     include(${LITE_DIR}/cmake/ccsrc_extendrt.cmake)
     include(${TOP_DIR}/cmake/external_libs/pocketfft.cmake)

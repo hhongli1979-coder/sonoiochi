@@ -24,6 +24,7 @@ if(MSLITE_ENABLE_CONVERTER)
             ${OPS_DIR}/kernel/common/kernel_factory.cc
             ${OPS_DIR}/kernel/common/format_utils.cc
             ${CCSRC_DIR}/utils/convert_utils.cc
+            ${CCSRC_DIR}/common/env_vars.cc
             )
 
     if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)

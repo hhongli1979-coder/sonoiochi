@@ -208,15 +208,27 @@ bool AclGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<st
     MS_LOG(ERROR) << "Load om data failed.";
     return false;
   }
-  MS_LOG(WARNING) << "=====";
+  // MS_LOG(WARNING) << "=====";
   AclEnvGuard::AddModel(model_infer_);
+  return true;
+}
+
+bool AclGraphExecutor::Resize(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
+                              const std::vector<std::vector<int64_t>> &dims) {
+  MS_LOG(ERROR) << "acl graph executer resize.";
+  MS_LOG(ERROR) << "dims: " << dims;
+  (void)model_infer_->Resize(dims);
   return true;
 }
 
 std::vector<mindspore::MSTensor> AclGraphExecutor::GetOutputInfos(uint32_t graph_id) {
   MS_LOG(WARNING) << "graph id: " << graph_id;
-  return graph_outputs_.find(graph_id) != graph_outputs_.end() ? graph_outputs_.at(graph_id)
-                                                               : std::vector<mindspore::MSTensor>();
+  auto output_infos = graph_outputs_.find(graph_id) != graph_outputs_.end() ? graph_outputs_.at(graph_id)
+                                                                            : std::vector<mindspore::MSTensor>();
+  for (auto tensor : output_infos) {
+    MS_LOG(WARNING) << "out tensor shape: " << tensor.Shape();
+  }
+  return output_infos;
 }
 
 bool AclGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,

@@ -44,9 +44,9 @@ class AclGraphExecutor : public LiteGraphExecutor {
                 std::vector<mindspore::MSTensor> *outputs, const std::map<string, string> &compile_options) override;
 
   bool Resize(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
-              const std::vector<ShapeVector> &dims) override {
-    return true;
-  }
+              const std::vector<ShapeVector> &dims) override;
+
+              
   std::vector<mindspore::MSTensor> GetOutputInfos(uint32_t graph_id) override;
 
   Status Init();

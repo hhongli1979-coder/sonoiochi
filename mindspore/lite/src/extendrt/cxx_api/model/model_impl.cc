@@ -881,6 +881,11 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
   //   }
   //   *outputs = TensorUtils::TensorToMSTensor(graph_outputs, session_outputs);
   // }
+
+  for (size_t i = 0; i < outputs->size(); i++) {
+    auto data = static_cast<float *>(outputs->at(i).MutableData());
+    MS_LOG(ERROR) << "predict res: " << data[0];
+  }
   auto session_outputs = session_->GetOutputs(graph_id_);
   if (outputs->size() != session_outputs.size()) {
     MS_LOG(ERROR) << "Outputs count get from session " << session_outputs.size() << " != outputs count of RunGraph "
@@ -896,6 +901,8 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     }
     if (execute_output.GetDeviceData() == nullptr && session_output.Data().get() != execute_output.Data().get()) {
       session_output.SetData(execute_output.MutableData(), false);
+      auto data = static_cast<float *>(session_output.MutableData());
+      MS_LOG(ERROR) << "predict res: " << data[0];
     }
   }
   return kSuccess;

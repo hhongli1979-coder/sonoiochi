@@ -291,27 +291,32 @@ Status GraphSinkSession::Resize(uint32_t graph_id, const std::vector<mindspore::
   auto &info = info_it->second;
   auto ret = graph_executor_->Resize(graph_id, inputs, new_shapes);
   if (!ret) {
+    MS_LOG(ERROR) << "model resize failed.";
     return kCoreFailed;
   }
-  auto new_outputs = graph_executor_->GetOutputInfos(graph_id);
-  if (new_outputs.empty()) {
-    return kSuccess;
-  }
-  if (new_outputs.size() != info.outputs.size()) {
-    MS_LOG(ERROR) << "Output count " << new_outputs.size() << " get from executor != last output count "
-                  << info.outputs.size();
-    return kCoreFailed;
-  }
+  MS_LOG(ERROR) << "model resize success.";
+  // auto new_outputs = graph_executor_->GetOutputInfos(graph_id);
+  // if (new_outputs.empty()) {
+  //   MS_LOG(WARNING) << "model output info is empty.";
+  //   return kSuccess;
+  // }
+  // if (new_outputs.size() != info.outputs.size()) {
+  //   MS_LOG(ERROR) << "Output count " << new_outputs.size() << " get from executor != last output count "
+  //                 << info.outputs.size();
+  //   return kCoreFailed;
+  // }
   for (size_t i = 0; i < new_shapes.size(); i++) {
+    MS_LOG(ERROR)<<"model set input info.";
     auto &input_shape = new_shapes[i];
     info.inputs[i]->SetShape(input_shape);
     info.inputs[i]->SetData(nullptr, false);  // reset data
   }
-  for (size_t i = 0; i < info.outputs.size(); i++) {
-    auto &output = new_outputs[i];
-    info.outputs[i]->SetShape(output.Shape());
-    info.outputs[i]->SetData(nullptr, false);  // reset data
-  }
+  // for (size_t i = 0; i < info.outputs.size(); i++) {
+  //   MS_LOG(ERROR)<<"model set output info.";
+  //   auto &output = new_outputs[i];
+  //   info.outputs[i]->SetShape(output.Shape());
+  //   info.outputs[i]->SetData(nullptr, false);  // reset data
+  // }
   return kSuccess;
 }
 std::vector<MutableTensorImplPtr> GraphSinkSession::GetOutputs(uint32_t graph_id) {
@@ -330,7 +335,11 @@ std::vector<MutableTensorImplPtr> GraphSinkSession::GetInputs(uint32_t graph_id)
     return {};
   }
   auto &info = info_it->second;
-  return info.inputs;
+  auto input_info = info.inputs;
+  for (auto input : input_info) {
+    MS_LOG(ERROR) << "input shape: " << input->Shape();
+  }
+  return input_info;
 }
 std::vector<std::string> GraphSinkSession::GetOutputNames(uint32_t graph_id) {
   auto info_it = graph_infos_.find(graph_id);
