@@ -121,20 +121,6 @@ def test_dynamic_step_multi_active_kbk_profiler():
             ],
             fuzzy_match=True
         )
-        # Check host_cpu_usage.csv
-        host_cpu_usage_path = glob.glob(f"{tmpdir}/*_ascend_ms/"
-                                        f"ASCEND_PROFILER_OUTPUT/host_cpu_usage.csv")[0]
-        FileChecker.check_csv_headers(host_cpu_usage_path, ["Device_id",
-                                                            "Total Cpu Numbers",
-                                                            "Occupied Cpu Numbers",
-                                                            "Recommend Cpu Numbers"])
-        # Check host_mem_usage.csv
-        host_mem_usage_path = glob.glob(f"{tmpdir}/*_ascend_ms/"
-                                        f"ASCEND_PROFILER_OUTPUT/host_mem_usage.csv")[0]
-        FileChecker.check_csv_headers(host_mem_usage_path, ["Device_id",
-                                                            "Total Memory(KB)",
-                                                            "Peak Used Memory(KB)",
-                                                            "Recommend Memory(KB)"])
         # Check profiler.log
         profiler_log_paths = glob.glob(f"{tmpdir}/*_ascend_ms/"
                                        f"logs/profiler_*.log")

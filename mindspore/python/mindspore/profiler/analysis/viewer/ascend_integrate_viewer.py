@@ -26,8 +26,7 @@ class AscendIntegrateViewer(BaseViewer):
     """Ascend integrate viewer"""
 
     CSV_PREFIX_NAME = ["l2_cache", "api_statistic", "op_statistic", "static_op_mem",
-                       "hbm", "nic", "roce", "pcie", "hccs", "host_cpu_usage", "host_mem_usage", "host_disk_usage",
-                       "host_network_usage", "os_runtime_statistic"]
+                       "hbm", "nic", "roce", "pcie", "hccs"]
     AI_CPU_CSV_PATTERN = "aicpu_[0-9]*.csv"
 
     def __init__(self, **kwargs):
