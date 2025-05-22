@@ -33,6 +33,7 @@
 
 namespace mindspore {
 namespace parallel {
+constexpr std::string kForwardTransposeB = "forward_transpose_b";
 class PipelineInterleave {
  public:
   PipelineInterleave(const FuncGraphManagerPtr &manager, int stage, const FuncGraphPtr &root)
