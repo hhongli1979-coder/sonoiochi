@@ -749,6 +749,27 @@ ParamInfoPtr Parameter::param_info() const {
   return tensor->param_info();
 }
 
+std::vector<ParamInfoPtr> Parameter::sequence_param_info() const {
+  std::vector<ParamInfoPtr> ret;
+  if (!has_default()) {
+    return ret;
+  }
+  MS_EXCEPTION_IF_NULL(default_param());
+  if (!default_param()->isa<ValueTuple>() && !default_param()->isa<ValueList>()) {
+    return ret;
+  }
+  const auto &elements = default_param()->isa<ValueTuple>() ? default_param()->cast<ValueTuplePtr>()->value()
+                                                            : default_param()->cast<ValueListPtr>()->value();
+  std::transform(elements.begin(), elements.end(), std::back_inserter(ret), [](const ValuePtr &e) -> ParamInfoPtr {
+    auto tensor = e->cast_ptr<tensor::MetaTensor>();
+    if (tensor == nullptr || !tensor->is_parameter()) {
+      return nullptr;
+    }
+    return tensor->param_info();
+  });
+  return ret;
+}
+
 Value::Value(const TypePtr t) : type_(t) {}
 
 Value::Value(const Value &other) : Base(other) { this->type_ = other.type_; }

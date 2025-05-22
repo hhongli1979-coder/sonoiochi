@@ -214,6 +214,28 @@ void AddHookNodeForParameter(const FuncGraphPtr &func_graph, const ParameterPtr 
   }
 }
 
+namespace {
+bool IsSequenceParameter(const ValuePtr &val) {
+  if (!val->isa<ValueTuple>() && !val->isa<ValueList>()) {
+    return false;
+  }
+  const auto &elements =
+    val->isa<ValueTuple>() ? val->cast<ValueTuplePtr>()->value() : val->cast<ValueListPtr>()->value();
+  return std::all_of(elements.begin(), elements.end(), [](const auto &e) {
+    const auto &param_value = tensor::GetMetaTensorFromValue(e);
+    return param_value != nullptr && param_value->is_parameter();
+  });
+}
+
+bool NeedSetDefaultParam(const ValuePtr &val) {
+  const auto &param_value = tensor::GetMetaTensorFromValue(val);
+  if (param_value != nullptr && param_value->is_parameter()) {
+    return true;
+  }
+  return IsSequenceParameter(val);
+}
+}  // namespace
+
 void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<ValuePtr> &arguments) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> new_paras;
@@ -231,11 +253,9 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
     }
 
     // Handle the Parameter from input arguments.
-    if (i < arguments.size()) {
-      auto param_value = tensor::GetMetaTensorFromValue(arguments[i]);
-      if (param_value != nullptr && param_value->is_parameter()) {
-        param_node->set_default_param(arguments[i]);
-      }
+    if (i < arguments.size() && NeedSetDefaultParam(arguments[i])) {
+      MS_LOG(INFO) << "Set default param for node " << param_node->DebugString(2);
+      param_node->set_default_param(arguments[i]);
     }
 
     AbstractBasePtr param_abs = param_node->abstract();

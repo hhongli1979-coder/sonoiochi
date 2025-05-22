@@ -711,6 +711,8 @@ class MS_CORE_API Parameter final : public ANode {
   /// \return The parameter information.
   ParamInfoPtr param_info() const;
 
+  std::vector<ParamInfoPtr> sequence_param_info() const;
+
   /// \brief Increase used_graph_count.
   void IncreaseUsedGraphCount();
   /// \brief Decrease used_graph_count.
