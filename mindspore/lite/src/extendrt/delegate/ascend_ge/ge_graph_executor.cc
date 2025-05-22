@@ -155,6 +155,28 @@ bool UpdateOmCacheIdxFile(const std::string &idx_file_name) {
     return false;
   }
 }
+
+std::vector<MSTensor> mindsporeTensorToMSTensor(
+  const std::vector<mindspore::tensor::Tensor> &tensors) {
+  std::vector<MSTensor> ms_tensors;
+  for (size_t i = 0; i < tensors.size(); i++) {
+    auto &graph_tensor = tensors[i];
+    auto tensor_impl = std::make_shared<TensorTensorImpl>(graph_tensor);
+    ms_tensors.emplace_back(MSTensor(tensor_impl));
+  }
+  return ms_tensors;
+}
+
+std::shared_ptr<std::vector<MSTensor>> mindsporeTensorToMSTensorPtr(
+  const std::vector<mindspore::tensor::Tensor> &tensors) {
+  std::shared_ptr<std::vector<MSTensor>> ms_tensors;
+  for (size_t i = 0; i < tensors.size(); i++) {
+    auto &graph_tensor = tensors[i];
+    auto tensor_impl = std::make_shared<TensorTensorImpl>(graph_tensor);
+    ms_tensors->emplace_back(MSTensor(tensor_impl));
+  }
+  return ms_tensors;
+}
 }  // namespace
 
 std::atomic_uint32_t GeGraphExecutor::global_graph_idx_ = 0;
@@ -1796,33 +1818,38 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<tensor::Tens
     MS_LOG(ERROR) << " Input param is nullptr.";
     return false;
   }
-  MS_LOG(INFO) << "Run ge graph [" << graph_id << "] with " << inputs.size() << " inputs";
-  for (size_t i = 0; i < inputs.size(); i++) {
-    auto &input = inputs[i];
-    MS_LOG(INFO) << "Input " << i << " shape " << input.shape_c() << ", datatype " << input.data_type();
-  }
 
+  auto ms_tensor_inputs = mindsporeTensorToMSTensor(inputs);
+  auto ms_tensor_outputs = mindsporeTensorToMSTensorPtr(*outputs);
+
+  MS_LOG(INFO) << "Run ge graph [" << graph_id << "] with " << ms_tensor_inputs.size() << " ms_tensor_inputs";
+  for (size_t i = 0; i < ms_tensor_inputs.size(); i++) {
+    auto &ms_tensor_input = ms_tensor_inputs[i];
+    ms_tensor_input.DataType();
+    MS_LOG(INFO) << "Input " << i << " shape " << ms_tensor_input.Shape() << ", datatype "
+                 << ms_tensor_input.DataType();
+  }
+  // TODO: RunGraphRefMode
   if (ref_mode_flag_ != backend::ge_backend::RefModeFlag::kRefModeNone) {
-    return RunGraphRefMode(graph_id, inputs, outputs);
+    return RunGraphRefMode(graph_id, inputs, outputs, ge_session_);
   }
   std::vector<::ge::Tensor> ge_inputs;
-  for (size_t i = 0; i < inputs.size(); i++) {
-    auto &input = inputs[i];
+  for (size_t i = 0; i < ms_tensor_inputs.size(); i++) {
+    auto &ms_tensor_input = ms_tensor_inputs[i];
     auto ge_tensor =
-      device::ascend::TransformUtil::ConvertTensor(std::make_shared<tensor::Tensor>(input), kOpFormat_NCHW, false);
+      device::ascend::TransformUtil::ConvertTensor(std::make_shared<MSTensor>(ms_tensor_input), kOpFormat_NCHW, false);
     if (ge_tensor == nullptr) {
       MS_LOG(ERROR) << "Failed to converter input " << i << " ME Tensor to GE Tensor";
       return false;
     }
     ge_inputs.emplace_back(*ge_tensor);
   }
-  for (auto &item : ref_data_infos_) {
-    ge_inputs.emplace_back(item.ge_tensor);
-  }
+  auto ref_data_infos = GetRefDataInfos();
+  std::transform(ref_data_infos.begin(), ref_data_infos.end(), std::back_inserter(ge_inputs),
+                 [](const auto &item) { return item.ge_tensor; });
   std::vector<::ge::Tensor> ge_outputs;
   auto time_start = std::chrono::system_clock::now();
-  auto ret = !is_data_flow_graph_ ? RunGeGraphAsync(graph_id, ge_inputs, &ge_outputs)
-                                  : RunDataFlowGraphAsync(graph_id, ge_inputs, &ge_outputs);
+  auto ret = RunGeGraphAsync(graph_id, ge_inputs, &ge_outputs);
   if (!ret) {
     MS_LOG(ERROR) << "Exec compute graph failed, graph id " << graph_id;
     return false;
@@ -1832,27 +1859,27 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<tensor::Tens
   MS_LOG(INFO) << "Call GE RunGraph Success in " << time_cost << " us, graph id " << graph_id
                << " the GE outputs num is: " << ge_outputs.size();
 
-  if (!outputs->empty()) {
-    if (outputs->size() != ge_outputs.size()) {
-      MS_LOG(ERROR) << "Invalid output size, outputs' size " << outputs->size() << "ge tensor size "
+  if (!ms_tensor_outputs->empty()) {
+    if (ms_tensor_outputs->size() != ge_outputs.size()) {
+      MS_LOG(ERROR) << "Invalid output size, outputs' size " << ms_tensor_outputs->size() << "ge tensor size "
                     << ge_outputs.size();
       return false;
     }
-    for (size_t i = 0; i < outputs->size(); ++i) {
+    for (size_t i = 0; i < ms_tensor_outputs->size(); ++i) {
       const auto &tensor = ge_outputs[i];
-      auto &output = (*outputs)[i];
-      if (output.Size() < LongToSize(UlongToLong(tensor.GetSize()))) {
-        MS_LOG(EXCEPTION) << "Output node " << i << "'s mem size " << output.Size()
+      auto &output = (*ms_tensor_outputs)[i];
+      if (output.DataSize() < LongToSize(UlongToLong(tensor.GetSize()))) {
+        MS_LOG(EXCEPTION) << "Output node " << i << "'s mem size " << output.DataSize()
                           << " is less than actual output size " << tensor.GetSize();
       }
-      if ((*outputs)[i].data_c() == nullptr) {
+      if ((*ms_tensor_outputs)[i].Data() == nullptr) {
         MS_LOG(ERROR) << "Output data ptr is nullptr.";
         return false;
       }
-      auto mem_ret = common::huge_memcpy(reinterpret_cast<uint8_t *>(output.data_c()), output.Size(), tensor.GetData(),
-                                         tensor.GetSize());
+      auto mem_ret = common::huge_memcpy(static_cast<uint8_t *>(output.MutableData()), output.DataSize(),
+                                         tensor.GetData(), tensor.GetSize());
       if (mem_ret != EOK) {
-        MS_LOG(ERROR) << "Failed to copy output data, dst size: " << output.Size()
+        MS_LOG(ERROR) << "Failed to copy output data, dst size: " << output.DataSize()
                       << ", src size: " << tensor.GetSize();
         return false;
       }

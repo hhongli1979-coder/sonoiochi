@@ -52,6 +52,16 @@ class MsTensorRel {
  private:
   mutable MeTensorPtr tensor_;
 };
+
+class MsTensorRelNew {
+ public:
+  explicit MsTensorRelNew(const shared_ptr<MSTensor> &tensor) : tensor_(tensor) {}
+  ~MsTensorRelNew() = default;
+  void Rel() const { tensor_ = nullptr; }
+
+ private:
+  mutable shared_ptr<MSTensor> tensor_;
+};
 }  // namespace
 
 class TensorRefData : public tensor::TensorData {
@@ -360,6 +370,57 @@ GeTensorPtr TransformUtil::ConvertTensor(const MeTensorPtr &tensor, const std::s
   } else {
     MsTensorRel rel(tensor);
     auto ret = tensor_ptr->SetData(static_cast<uint8_t *>(tensor->data_c()), data_buff_size,
+                                   [rel](uint8_t *) -> void { rel.Rel(); });
+    if (ret != ge::GRAPH_SUCCESS) {
+      MS_LOG(ERROR) << "Failed to call ge::Tensor SetData(uint8_t*, size, DeleteFunc), data size " << data_buff_size;
+      return nullptr;
+    }
+  }
+  MS_LOG(DEBUG) << "Convert Me Tensor to Ge Tensor success!";
+  return tensor_ptr;
+}
+
+GeTensorPtr TransformUtil::ConvertTensor(const std::shared_ptr<MSTensor> &tensor, const std::string &format,
+                                         bool copy) {
+  // get tensor data type size
+  MS_EXCEPTION_IF_NULL(tensor);
+  auto me_data_type = tensor->DataType();
+#ifndef ENABLE_LITE_ACL
+  if (me_data_type == DataType::kObjectTypeString) {
+    return ConvertStringTensor(tensor, format);
+  }
+#endif
+  size_t type_size = GetDataTypeSize(static_cast<const TypeId>(me_data_type));
+  if (type_size == kErrorSize) {
+    MS_LOG(ERROR) << "The Me Tensor data type size is wrong, type size is: " << type_size;
+    return nullptr;
+  }
+
+  // get tensor buff size
+  size_t data_buff_size = tensor->DataSize();
+  if (data_buff_size == 0) {
+    MS_LOG(INFO) << "The Me Tensor data buff size is 0.";
+  }
+  // create ge tensor
+  auto desc = GetGeTensorDesc(tensor->Shape(), static_cast<const TypeId>(tensor->DataType()), format);
+  if (desc == nullptr) {
+    MS_LOG(ERROR) << "Failed to get Tensor Desc";
+    return nullptr;
+  }
+  GeTensorPtr tensor_ptr = make_shared<GeTensor>(*desc);
+  if (tensor_ptr == nullptr) {
+    MS_LOG(ERROR) << "Failed to convert Me Tensor to Ge Tensor!";
+    return nullptr;
+  }
+  if (copy) {
+    auto ret = tensor_ptr->SetData(std::static_pointer_cast<const uint8_t>(tensor->Data()).get(), data_buff_size);
+    if (ret != ge::GRAPH_SUCCESS) {
+      MS_LOG(ERROR) << "Failed to call ge::Tensor SetData(const uint8_t*, size), data size " << data_buff_size;
+      return nullptr;
+    }
+  } else {
+    MsTensorRelNew rel(tensor);
+    auto ret = tensor_ptr->SetData(static_cast<uint8_t *>(tensor->MutableData()), data_buff_size,
                                    [rel](uint8_t *) -> void { rel.Rel(); });
     if (ret != ge::GRAPH_SUCCESS) {
       MS_LOG(ERROR) << "Failed to call ge::Tensor SetData(uint8_t*, size, DeleteFunc), data size " << data_buff_size;
