@@ -86,10 +86,13 @@ class KernelActor : public DebugAwareActor {
 
   // The memory related operation interface.
   void SendMemoryAllocReq(OpContext<KernelTensor> *const context) override;
+  void SendMemoryAllocReqHP(OpContext<KernelTensor> *const context);
   void SendMemoryFreeReq(OpContext<KernelTensor> *const context) override;
   // The callback after memory alloc finished.
   void OnMemoryAllocFinish(OpContext<KernelTensor> *const context) override;
 
+  // Collect conditions to judge whether running with high performance mode.
+  bool IsRunHighPerfMode();
   const CNodePtr &kernel() const { return kernel_; }
   KernelLaunchInfo kernel_launch_info() const {
     return KernelLaunchInfo(input_launch_tensors_, output_launch_tensors_, workspace_launch_tensors_, stream_);
@@ -119,6 +122,11 @@ class KernelActor : public DebugAwareActor {
   virtual void ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context);
   // Really do launch kernel with memory allocate and free.
   virtual void ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context);
+  // Two methods implement 'ExecuteLaunchKernelTask' in different scenarios:
+  // 'ExecuteLaunchKernelTaskDebug' is called when debug info should be collected like dump or profiler.
+  // 'ExecuteLaunchKernelTaskHP' is called in high performance mode, when is_high_perf_mode_ flag is set to true.
+  void ExecuteLaunchKernelTaskDebug(OpContext<KernelTensor> *const context);
+  void ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const context);
 
   void set_stream_send_actor(KernelActor *stream_send_actor) { stream_send_actor_ = stream_send_actor; }
 
@@ -164,6 +172,8 @@ class KernelActor : public DebugAwareActor {
 
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<KernelTensor> *const context, bool is_skip_launch = false);
+  // This is a high performance version of 'LaunchKernel', which will be called in performance-critical scenario.
+  bool LaunchKernelHP(OpContext<KernelTensor> *const context, bool is_skip_launch = false);
   // Handle the ref op, set input addr to output addr.
   virtual void UpdateRefDeviceAddress(OpContext<KernelTensor> *const context, bool increase_ref_count);
   // Execute kernel actor multi stream produre to make sure safety of memory before kernel launch.
@@ -221,6 +231,9 @@ class KernelActor : public DebugAwareActor {
   AID kernel_async_launch_aid_;
   KernelInfo *kernel_info_;
   KernelMod *kernel_mod_;
+  bool is_high_perf_mode_{true};
+  bool enable_uce_{false};
+  bool enable_arf_{false};
 
   // Used for set kernel tensor to resize and launch list.
   std::vector<KernelTensor *> input_launch_tensors_;
@@ -329,6 +342,7 @@ class KernelActor : public DebugAwareActor {
   void SetShapeDependInfo();
   void DispatchDebugActor(OpContext<KernelTensor> *const context);
   bool LaunchKernelWithDebug(OpContext<KernelTensor> *const context, const bool skip_launch);
+  bool IsRunningFailed(const OpContext<KernelTensor> *context);
 
   // The real input number of kernel launch.
   size_t real_input_num_;
