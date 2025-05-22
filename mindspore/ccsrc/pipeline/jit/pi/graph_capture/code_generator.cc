@@ -150,7 +150,8 @@ static int GetOpcodeMaxStackEffect(int op, int arg, bool jump) {
     return -(arg + 1);
   }
   if (op == CALL_FUNCTION_EX) {
-    return -2 - static_cast<bool>(arg & 1);
+    constexpr int off_f = -2;
+    return off_f - static_cast<bool>(arg & 1);
   }
 #endif
 
