@@ -180,6 +180,7 @@ JIT
     mindspore.lazy_inline
     mindspore.no_inline
     mindspore.set_recursion_limit
+    mindspore.enable_dynamic
 
 Tool
 -----
