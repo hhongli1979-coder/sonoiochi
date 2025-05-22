@@ -118,7 +118,8 @@ static PyObject *TensorPython_get_init(PyObject *self, void *) {
 static PyObject *TensorPython_get_device(PyObject *self, void *) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  std::string deviceString = obj->value.GetDevice();
+  auto tensorTmp = obj->value.GetTensor();
+  std::string deviceString = TensorPybind::GetDevice(tensorTmp);
   return PyUnicode_FromString(deviceString.c_str());
   HANDLE_MS_EXCEPTION_END
 }
