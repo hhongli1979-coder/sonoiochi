@@ -1,0 +1,72 @@
+/**
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "frontend/optimizer/irpass/grad_partial_transform.h"
+
+#include <vector>
+#include <algorithm>
+
+#include "frontend/optimizer/irpass.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "frontend/optimizer/optimizer.h"
+#include "frontend/optimizer/anf_visitor.h"
+#include "frontend/operator/ops.h"
+#include "frontend/operator/composite/composite.h"
+
+namespace mindspore {
+namespace opt {
+namespace irpass {
+AnfNodePtr GradPartialTransform::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
+  auto grad_cnode = dyn_cast<CNode>(node);
+  if (grad_cnode == nullptr || grad_cnode->inputs().empty()) {
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, node)
+      << "GradPartialTransform encounter invalid node: " << node->DebugString();
+  }
+  const auto &value = GetCNodeValueWithoutDoSignature(grad_cnode);
+  if (value == nullptr || !value->isa<prim::GradOperation>()) {
+    return nullptr;
+  }
+  constexpr auto unapck_index = 1;
+  auto unpack_graph_node = grad_cnode->input(unapck_index);
+  auto prim = GetCNodePrimitive(unpack_graph_node);
+  if (prim == nullptr || !prim->isa<prim::UnpackGraphPrimitive>()) {
+    return nullptr;
+  }
+  auto unpack_graph_cnode = dyn_cast<CNode>(unpack_graph_node);
+  MS_EXCEPTION_IF_NULL(unpack_graph_cnode);
+  auto partial_node = unpack_graph_cnode->input(unapck_index);
+  if (!IsPrimitiveCNode(partial_node, prim::kPrimPartial)) {
+    return nullptr;
+  }
+  if (transformed_nodes_.count(node) != 0) {
+    return nullptr;
+  }
+  auto partial_cnode = dyn_cast<CNode>(partial_node);
+  MS_EXCEPTION_IF_NULL(partial_cnode);
+  const auto partial_value_node = NewValueNode(prim::kPrimPartial);
+  AnfNodeWeakPtrList inputs = {partial_value_node, node};
+  constexpr auto ignored_partial_input_count = 2;
+  (void)std::transform(partial_cnode->weak_inputs().cbegin() + ignored_partial_input_count,
+                       partial_cnode->weak_inputs().cend(), std::back_inserter(inputs),
+                       [](const AnfNodeWeakPtr &inp) { return inp; });
+
+  auto new_node = grad_cnode->func_graph()->NewCNodeInOrderWeak(inputs);
+  (void)transformed_nodes_.emplace(node);
+  return new_node;
+}
+}  // namespace irpass
+}  // namespace opt
+}  // namespace mindspore

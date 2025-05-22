@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,9 +30,9 @@
 #include "frontend/parallel/graph_util/graph_utils.h"
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
+#include "ir/core_ops_primitive.h"
 #include "pipeline/jit/ps/resource.h"
 #include "symbolic_shape/symbol.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 namespace parallel {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,12 +14,16 @@
  * limitations under the License.
  */
 #include "frontend/optimizer/irpass/taylor_eliminate.h"
+
+#include <memory>
 #include <string>
 #include <vector>
+
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "include/common/utils/primitive_utils.h"
 #include "ir/func_graph_cloner.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -153,6 +157,8 @@ AnfNodePtr ExpandTaylor(const ValueNodePtr &vnode, const pipeline::ResourceBaseP
   return nullptr;
 }
 }  // namespace internal
+
+ExpandTaylorPrim::ExpandTaylorPrim() { prim_ = prim::kPrimTaylor; }
 
 bool ExpandTaylorPrim::operator()(const FuncGraphPtr &, const OptimizerPtr &optimizer) {
   // Search all taylor nodes.

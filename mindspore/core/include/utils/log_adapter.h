@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -180,6 +180,7 @@ enum SubModuleId : int {
   SM_PARALLEL,           // parallel
   SM_PARSER,             // parser
   SM_PIPELINE,           // MindSpore pipeline
+  SM_EXECUTOR,           // Mindspore executor
   SM_PRE_ACT,            // pre-activate
   SM_PYNATIVE,           // PyNative
   SM_SESSION,            // session
@@ -244,22 +245,23 @@ enum VLogLevel : int {
   VL_PARALLEL = COMPONENT_START + (SM_PARALLEL - 1) * COMPONENT_RANGE,                    // 13. parallel
   VL_PARSER = COMPONENT_START + (SM_PARSER - 1) * COMPONENT_RANGE,                        // 14. parser
   VL_PIPELINE = COMPONENT_START + (SM_PIPELINE - 1) * COMPONENT_RANGE,                    // 15. ME pipeline
-  VL_PRE_ACT = COMPONENT_START + (SM_PRE_ACT - 1) * COMPONENT_RANGE,                      // 16. pre-activate
-  VL_PYNATIVE = COMPONENT_START + (SM_PYNATIVE - 1) * COMPONENT_RANGE,                    // 17. PyNative
-  VL_SESSION = COMPONENT_START + (SM_SESSION - 1) * COMPONENT_RANGE,                      // 18. session
-  VL_UTILS = COMPONENT_START + (SM_UTILS - 1) * COMPONENT_RANGE,                          // 19. utils
-  VL_VM = COMPONENT_START + (SM_VM - 1) * COMPONENT_RANGE,                                // 20. VM
-  VL_PROFILER = COMPONENT_START + (SM_PROFILER - 1) * COMPONENT_RANGE,                    // 21. profiler
-  VL_PS = COMPONENT_START + (SM_PS - 1) * COMPONENT_RANGE,                                // 22. Parameter Server
-  VL_PI = COMPONENT_START + (SM_PI - 1) * COMPONENT_RANGE,                                // 23. PIJIT
-  VL_FL = COMPONENT_START + (SM_FL - 1) * COMPONENT_RANGE,                                // 24. Federated Learning
-  VL_DISTRIBUTED = COMPONENT_START + (SM_DISTRIBUTED - 1) * COMPONENT_RANGE,              // 25. Distributed
+  VL_EXECUTOR = COMPONENT_START + (SM_EXECUTOR - 1) * COMPONENT_RANGE,                    // 16. ME executor
+  VL_PRE_ACT = COMPONENT_START + (SM_PRE_ACT - 1) * COMPONENT_RANGE,                      // 17. pre-activate
+  VL_PYNATIVE = COMPONENT_START + (SM_PYNATIVE - 1) * COMPONENT_RANGE,                    // 18. PyNative
+  VL_SESSION = COMPONENT_START + (SM_SESSION - 1) * COMPONENT_RANGE,                      // 19. session
+  VL_UTILS = COMPONENT_START + (SM_UTILS - 1) * COMPONENT_RANGE,                          // 20. utils
+  VL_VM = COMPONENT_START + (SM_VM - 1) * COMPONENT_RANGE,                                // 21. VM
+  VL_PROFILER = COMPONENT_START + (SM_PROFILER - 1) * COMPONENT_RANGE,                    // 22. profiler
+  VL_PS = COMPONENT_START + (SM_PS - 1) * COMPONENT_RANGE,                                // 23. Parameter Server
+  VL_PI = COMPONENT_START + (SM_PI - 1) * COMPONENT_RANGE,                                // 24. PIJIT
+  VL_FL = COMPONENT_START + (SM_FL - 1) * COMPONENT_RANGE,                                // 25. Federated Learning
+  VL_DISTRIBUTED = COMPONENT_START + (SM_DISTRIBUTED - 1) * COMPONENT_RANGE,              // 26. Distributed
   VL_DISTRIBUTED_FD,                                                                      //    Distributed socket fd
   VL_DISTRIBUTED_TRACE,                                                                   //    Distributed trace
-  VL_LITE = COMPONENT_START + (SM_LITE - 1) * COMPONENT_RANGE,                            // 26. LITE
-  VL_ARMOUR = COMPONENT_START + (SM_ARMOUR - 1) * COMPONENT_RANGE,                        // 27. ARMOUR
-  VL_HCCL_ADPT = COMPONENT_START + (SM_HCCL_ADPT - 1) * COMPONENT_RANGE,                  // 28. Hccl Adapter
-  VL_RUNTIME_FRAMEWORK = COMPONENT_START + (SM_RUNTIME_FRAMEWORK - 1) * COMPONENT_RANGE,  // 29. Runtime framework
+  VL_LITE = COMPONENT_START + (SM_LITE - 1) * COMPONENT_RANGE,                            // 27. LITE
+  VL_ARMOUR = COMPONENT_START + (SM_ARMOUR - 1) * COMPONENT_RANGE,                        // 28. ARMOUR
+  VL_HCCL_ADPT = COMPONENT_START + (SM_HCCL_ADPT - 1) * COMPONENT_RANGE,                  // 29. Hccl Adapter
+  VL_RUNTIME_FRAMEWORK = COMPONENT_START + (SM_RUNTIME_FRAMEWORK - 1) * COMPONENT_RANGE,  // 30. Runtime framework
   VL_RUNTIME_FRAMEWORK_ACTOR,
   VL_RUNTIME_FRAMEWORK_KERNEL,
   VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS,
@@ -268,14 +270,14 @@ enum VLogLevel : int {
   VL_RUNTIME_FRAMEWORK_PRINT_PROF,
   VL_RUNTIME_FRAMEWORK_OTHER,
   VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK = VL_RUNTIME_FRAMEWORK + COMPONENT_RANGE - 1,
-  VL_GE = COMPONENT_START + (SM_GE - 1) * COMPONENT_RANGE,  // 30. GraphEngine
+  VL_GE = COMPONENT_START + (SM_GE - 1) * COMPONENT_RANGE,  // 31. GraphEngine
   VL_ASCEND_KERNEL_SELECT = VL_GE,                          // print ascend kernel select
   VL_ASCEND_SILENT_CHECK,                                   // silent check
 
-  VL_API = COMPONENT_START + (SM_API - 1) * COMPONENT_RANGE,                        // 31. MindAPI
-  VL_SYMBOLIC_SHAPE = COMPONENT_START + (SM_SYMBOLIC_SHAPE - 1) * COMPONENT_RANGE,  // 32. symbolic shape
-  VL_GRAPH_KERNEL = COMPONENT_START + (SM_GRAPH_KERNEL - 1) * COMPONENT_RANGE,      // 33. graph kernel fusion
-  VL_LLM_BOOST = COMPONENT_START + (SM_LLM_BOOST - 1) * COMPONENT_RANGE,            // 34. llm boost
+  VL_API = COMPONENT_START + (SM_API - 1) * COMPONENT_RANGE,                        // 32. MindAPI
+  VL_SYMBOLIC_SHAPE = COMPONENT_START + (SM_SYMBOLIC_SHAPE - 1) * COMPONENT_RANGE,  // 33. symbolic shape
+  VL_GRAPH_KERNEL = COMPONENT_START + (SM_GRAPH_KERNEL - 1) * COMPONENT_RANGE,      // 34. graph kernel fusion
+  VL_LLM_BOOST = COMPONENT_START + (SM_LLM_BOOST - 1) * COMPONENT_RANGE,            // 35. llm boost
 
   VL_USER_CUSTOM = NUM_ALIGN(COMPONENT_START + (NUM_SUBMODUES - 1) * COMPONENT_RANGE,
                              COMPONENT_START),  // start of user defined vlog level

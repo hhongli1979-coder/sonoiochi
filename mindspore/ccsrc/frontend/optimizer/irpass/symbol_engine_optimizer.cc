@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,15 +20,16 @@
 #include <memory>
 #include <utility>
 #include "frontend/optimizer/pattern_matcher.h"
+#include "include/common/symbol_engine/symbol_engine_impl.h"
+#include "include/common/utils/anfalgo.h"
+#include "include/common/utils/utils.h"
+#include "ir/core_ops_primitive.h"
 #include "ir/functor.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "ops/op_def.h"
-#include "include/common/utils/utils.h"
 #include "symbolic_shape/symbol.h"
 #include "symbolic_shape/utils.h"
-#include "include/common/symbol_engine/symbol_engine_impl.h"
-#include "ir/core_ops_primitive.h"
 #include "utils/anf_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"

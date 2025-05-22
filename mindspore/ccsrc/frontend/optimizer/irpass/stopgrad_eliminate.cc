@@ -1,0 +1,45 @@
+/**
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "frontend/optimizer/irpass/stopgrad_eliminate.h"
+
+#include "ir/anf.h"
+#include "mindspore/ops/op_def/structure_ops.h"
+#include "frontend/optimizer/optimizer.h"
+#include "frontend/optimizer/anf_visitor.h"
+
+namespace mindspore::opt::irpass {
+AnfNodePtr StopGradientEliminater::operator()(const OptimizerPtr &, const AnfNodePtr &start_node) {
+  // We assume that the start_node is a StopGradient cnode.
+  AnfNodePtr node = start_node;
+  AnfNodePtr input = nullptr;
+  while ((input = GetInputStopGradient(node)) != nullptr) {
+    node = input;
+  }
+  if (node != start_node) {
+    return node;
+  }
+  return nullptr;
+}
+
+inline AnfNodePtr StopGradientEliminater::GetInputStopGradient(const AnfNodePtr &node) {
+  auto &input = node->cast<CNodePtr>()->inputs().at(1);
+  if (IsPrimitiveCNode(input, prim::kPrimStopGradient)) {
+    return input;
+  }
+  return nullptr;
+}
+}  // namespace mindspore::opt::irpass
