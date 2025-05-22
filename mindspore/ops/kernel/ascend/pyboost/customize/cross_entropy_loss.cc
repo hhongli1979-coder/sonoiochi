@@ -58,11 +58,11 @@ CrossEntropyLossAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseT
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
       LAUNCH_ACLNN(aclnnCrossEntropyLoss, device_context, op->stream_id(), input, target, weight, reduction_value,
-                   ignore_index_imm, label_smoothing_imm, lse_square_scale_for_zloss_imm, return_zloss_imm, outputs[0],
-                   outputs[1], outputs[2], outputs[3]);
+                   ignore_index_imm, label_smoothing_imm, lse_square_scale_for_zloss_imm, return_zloss_imm,
+                   outputs[kIndex0], outputs[kIndex1], outputs[kIndex2], outputs[kIndex3]);
       MS_LOG(DEBUG) << "Run device task CrossEntropyLoss end";
     }));
-  return std::make_tuple(op->output(0), op->output(1), op->output(2), op->output(3));
+  return std::make_tuple(op->output(kIndex0), op->output(kIndex1), op->output(kIndex2), op->output(kIndex3));
 }
 }  // namespace pyboost
 }  // namespace kernel
