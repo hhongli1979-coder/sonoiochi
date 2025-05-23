@@ -389,7 +389,7 @@ static bool TryLoopBodyReCapture(JitCompileResults *jcr, const GraphBuilderPtr &
 static auto HandleBreakAtLoop(JitCompileResults *jcr, const GraphBuilderPtr &g) {
   // one stage need adapter
   if (jcr->conf()->GetBoolConfig(GraphJitConfig::kLoopUnrolling) && g->GetGraph()->IsBreakAtLoop()) {
-    if (jcr->conf()->GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+    if (jcr->conf()->GetLogConfig(GraphJitConfig::kGraphBreak)) {
       GRAPH_JIT_LOG_F("===> graph break after loop unrolling\n%s\n", g->GetGraph()->ToString(1).c_str());
     }
     MS_LOG(INFO) << "Top graph is graph break at loop after unrolling. Disable loop unrolling and re-capture graph";
@@ -459,7 +459,7 @@ static void GraphCapture(JitCompileResults *jcr) {
     return;
   }
   if (g->GetGraph()->ShouldNeverCompile()) {
-    if (jcr->conf()->GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+    if (jcr->conf()->GetLogConfig(GraphJitConfig::kGraphBreak)) {
       GRAPH_JIT_LOG_F("===> graph break after loop unrolling\n%s\n", g->GetGraph()->ToString(1).c_str());
     }
     MS_LOG(INFO) << "Cannot capture graph, mark it as NEVER_COMPILE: " << ToString(jcr->origin_frame().GetCode());
@@ -473,7 +473,7 @@ static void GraphCapture(JitCompileResults *jcr) {
   MarkBreak(g->GetGraph());
 
   // dump DFG
-  if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+  if (conf.GetLogConfig(GraphJitConfig::kAll)) {
     g->DumpDFG();
     const auto &debug_str = analyzer->GetCaptureInfo().ToString();
     PY_PRINTF_WITH_FLUSH("*** Dump One Stage ByteCode Collection After CodeGen *** \n%s", debug_str.c_str());
@@ -485,7 +485,7 @@ static void GraphCapture(JitCompileResults *jcr) {
     jcr->set_stat(JitCompileResults::GRAPH_CALLABLE);
   }
 
-  if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+  if (conf.GetLogConfig(GraphJitConfig::kAll)) {
     PY_PRINTF("*** Dump ByteCode After CodeGen on [%A] ***", new_code.ptr());
     Utils::DisFuncObject(new_code.ptr());
     GRAPH_JIT_LOG_F("\n\n");
@@ -598,7 +598,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
 
   CollectTraceBack(c, c->code()->GetPythonCode(), c->code()->GetNativeFunc() != nullptr);
 
-  if (c->conf()->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
+  if (c->conf()->GetLogConfig(GraphJitConfig::kGuard)) {
     GRAPH_JIT_LOG_F("%s\n", c->tbs()->Dump().c_str());
 
     GRAPH_JIT_LOG_F("generated guard at %s\n", std::string(py::str(reinterpret_cast<PyObject *>(code))).c_str());
@@ -742,7 +742,7 @@ static bool CheckGuard(JitCompileResults *c, const PyFrameWrapper &f) {
   for (size_t i = set.size(); i != 0; i--) {
     auto oc = set[i - 1];
     OptGuardPtr guard = oc->GetGuard();
-    bool print_guard = c->conf()->GetBoolConfig(GraphJitConfig::kPrintGuard);
+    bool print_guard = c->conf()->GetLogConfig(GraphJitConfig::kGuard);
     if (guard != nullptr && guard->Check(f.frame(), print_guard, &cache, &success, &fail,
                                          c->conf()->GetBoolConfig(GraphJitConfig::kLogGuardPerf))) {
       c->set_code(oc);
