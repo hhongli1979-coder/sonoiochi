@@ -1248,6 +1248,15 @@ std::shared_ptr<Strategies> BatchMatMulInfo::GenerateBatchStrategies() {
 
 Status MatMulBase::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
+void SetMatMulReplaceCommInputRecompute(AnfNodePtr *replace_comm_input_op, const CNodePtr &cnode) {
+  // add recompute attrs
+  auto prim_origin = GetCNodePrimitive(cnode);
+  auto replace_op_prim = GetCNodePrimitive(*replace_comm_input_op);
+  if (prim_origin != nullptr && prim_origin->HasAttr(RECOMPUTE_COMM_OP)) {
+    replace_op_prim->AddAttr(RECOMPUTE, prim_origin->GetAttr(RECOMPUTE_COMM_OP));
+  }
+}
+
 void MatMul::ProcessMatMulLeftInput(const std::vector<Group> &x_group_list, const AnfNodePtr &matmul_actual_input_node,
                                     const size_t &all_gather_tensor_axis, const CNodePtr &cnode, GenerateGraph *gen_g,
                                     AnfNodePtr *x_all_gather, AnfNodePtr *matmul_left_input) {
@@ -1261,6 +1270,7 @@ void MatMul::ProcessMatMulLeftInput(const std::vector<Group> &x_group_list, cons
     } else {
       *x_all_gather = gen_g->PushBack({gen_g->NewOpInst(ALL_GATHER, all_gather_attrs), matmul_actual_input_node});
     }
+    SetMatMulReplaceCommInputRecompute(x_all_gather, cnode);
     *matmul_left_input =
       this->ComputePreAllGatherGraph(cnode, gen_g, x_group_list, SizeToLong(all_gather_tensor_axis), *x_all_gather);
   } else {
@@ -1290,15 +1300,6 @@ void SetReplaceOpCommRecompute(AnfNodePtr *replace_op, const CNodePtr &cnode) {
     replace_op_prim->AddAttr(RECOMPUTE_COMM_OP, origin_recompute_op_attr);
   } else if (prim_origin != nullptr && prim_origin->HasAttr(RECOMPUTE)) {
     replace_op_prim->AddAttr(RECOMPUTE_COMM_OP, prim_origin->GetAttr(RECOMPUTE));
-  }
-}
-
-void SetMatMulReplaceCommInputRecompute(AnfNodePtr *replace_comm_input_op, const CNodePtr &cnode) {
-  // add recompute attrs
-  auto prim_origin = GetCNodePrimitive(cnode);
-  auto replace_op_prim = GetCNodePrimitive(*replace_comm_input_op);
-  if (prim_origin != nullptr && prim_origin->HasAttr(RECOMPUTE_COMM_OP)) {
-    replace_op_prim->AddAttr(RECOMPUTE, prim_origin->GetAttr(RECOMPUTE_COMM_OP));
   }
 }
 

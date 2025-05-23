@@ -36,6 +36,7 @@
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+// #include "plugin/res_manager/ascend/collective/multi_ascend_collective_comm_lib.h"
 
 namespace mindspore::opt {
 enum MC2FusionLevel { kMC2NotFusion = 0, kMC2FusionForward = 1, kMC2FusionBackward = 2, kMC2FusionFull = 3 };
@@ -233,12 +234,42 @@ bool IsSupportFusion(const mindspore::AnfNodePtr &node) {
   return true;
 }
 
+// bool isSupportLccl(const std::string &group_name) {
+// #ifdef ENABLE_INTERNAL_KERNELS
+//   if (group_name.empty()) {
+//     return false;
+//   }
+//   if (!device::ascend::AscendHalManager::GetInstance().EnableLccl()) {
+//     return false;
+//   }
+//   std::unordered_set<std::string> lccl_enabled_groups =
+//     MultiAscendCollectiveCommLib::GetInstance().GetLcclEnabledGroups();
+//   if (lccl_enabled_groups.find(group_name) == lccl_enabled_groups.end()) {
+//     return false;
+//   }
+//   return true;
+// #endif
+//   return false;
+// }
+
 const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &func_graph,
                                                 const mindspore::AnfNodePtr &node,
                                                 const mindspore::EquivPtr &equiv) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   auto kernel_graph = func_graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto allreduce_cnode = node->cast<CNodePtr>();
+  MS_ASSERT(allreduce_cnode != nullptr);
+  if (allreduce_cnode->size() != kSizeTwo) {
+    return nullptr;
+  }
+
+  auto matmul_cnode = allreduce_cnode->input(kIndex1)->cast<CNodePtr>();
+  MS_ASSERT(matmul_cnode != nullptr);
+  auto allreduce_prim = GetCNodePrimitive(allreduce_cnode);
+  auto matmul_allreduce_prim = CreateMatMulAllReducePrim(allreduce_prim, matmul_cnode);
+  auto group = GetValue<std::string>(matmul_allreduce_prim->GetAttr(kAttrNameGroup));
+
   if (IsKbkAclnnMode(kernel_graph)) {
     if (!IsSupportFusion(node)) {
       return nullptr;
@@ -253,9 +284,9 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
     }
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    if (!ms_context->IsEnableInferBoost()) {
-      return nullptr;
-    }
+    // if (!ms_context->IsEnableInferBoost()) {
+    //   return nullptr;
+    // }
 
     auto phase = PhaseManager::GetInstance().phase();
     bool enable_lccl = device::ascend::AscendHalManager::GetInstance().EnableLccl();
@@ -273,10 +304,6 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
   }
 
   if (func_graph == nullptr || node == nullptr) {
-    return nullptr;
-  }
-  auto allreduce_cnode = node->cast<CNodePtr>();
-  if (allreduce_cnode->size() != kSizeTwo) {
     return nullptr;
   }
 

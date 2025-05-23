@@ -563,6 +563,7 @@ constexpr const char kNameCumulativeLogsumexp[] = "CumulativeLogsumexp";
 constexpr const char kNameMatmulReduceScatter[] = "MatmulReduceScatter";
 constexpr const char kNameIndex[] = "Index";
 constexpr const char kNameAllGatherMatmul[] = "AllGatherMatmul";
+constexpr const char kNameAllGatherMatmulReduceScatter[] = "AllGatherMatmulReduceScatter";
 constexpr const char kNameGroupedMatmul[] = "GroupedMatmul";
 constexpr const char kNameMoeInitRouting[] = "MoeInitRouting";
 constexpr const char kNameMoeFinalizeRouting[] = "MoeFinalizeRouting";

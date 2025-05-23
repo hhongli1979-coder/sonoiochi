@@ -26,6 +26,7 @@
 namespace mindspore {
 namespace opt {
 enum MC2FusionLevel { kMC2NotFusion = 0, kMC2FusionForward = 1, kMC2FusionBackward = 2, kMC2FusionFull = 3 };
+using RankList = std::vector<uint32_t>;
 class BACKEND_COMMON_EXPORT MC2FusionBase : public PatternProcessPass {
  public:
   explicit MC2FusionBase(const std::string &name = "", bool multigraph = true) : PatternProcessPass(name, multigraph) {}
@@ -38,6 +39,19 @@ class BACKEND_COMMON_EXPORT MC2FusionBase : public PatternProcessPass {
   virtual const VectorRef DefineFusionPattern() const = 0;
   virtual CNodePtr CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                      const EquivPtr &equiv) const = 0;
+};
+
+class BACKEND_COMMON_EXPORT AllGatherMatmulReduceScatterFusion : public MC2FusionBase {
+ public:
+  explicit AllGatherMatmulReduceScatterFusion(const std::string &name = "allgather_matmul_reduce_scatter_fusion",
+                                              bool multigraph = true)
+      : MC2FusionBase(name, multigraph) {}
+  ~AllGatherMatmulReduceScatterFusion() override = default;
+
+ private:
+  const VectorRef DefineFusionPattern() const override;
+  CNodePtr CreateFusionCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                             const EquivPtr &equiv) const override;
 };
 
 class BACKEND_COMMON_EXPORT MatmulReduceScatterFusion : public MC2FusionBase {
