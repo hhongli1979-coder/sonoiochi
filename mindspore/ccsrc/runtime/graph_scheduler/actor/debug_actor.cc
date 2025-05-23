@@ -166,7 +166,11 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTe
       string scope_name;
       if (common::AnfAlgo::HasNodeAttr(kTensorDumpFlag, cnode)) {
         scope_name = cnode->fullname_with_scope();
-        string input_str = GetValueNode<StringImmPtr>(cnode->input(1))->value();
+        auto first_input = cnode->input(1);
+        MS_EXCEPTION_IF_NULL(first_input);
+        auto input_value = GetValueNode<StringImmPtr>(first_input);
+        MS_EXCEPTION_IF_NULL(input_value);
+        string input_str = input_value->value();
         string new_scope_name = input_str + kNameSeparator + scope_name;
         cnode->set_fullname_with_scope(new_scope_name);
       }
