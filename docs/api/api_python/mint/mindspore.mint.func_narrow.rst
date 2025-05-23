@@ -12,7 +12,7 @@ mindspore.mint.narrow
         - **length** (int) - 指定长度。
 
     返回：
-        Tensor。
+        Tensor，缩小后的Tensor。
 
     异常：
         - **ValueError** - `input` 的秩为0。
