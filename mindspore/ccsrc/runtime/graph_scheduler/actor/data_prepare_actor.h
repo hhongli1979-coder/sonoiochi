@@ -139,7 +139,8 @@ class DataPrepareActor : public DebugAwareActor {
 
   // Record updated tensors for reprepare.
   void RecordTensorsNeedReprepare(tensor::Tensor *tensor);
-  void PrepareWeightForInputOptimize(const KernelWithIndex &node_with_index, OpContext<KernelTensor> *const context);
+  void PrepareWeightForInputOptimize(const KernelWithIndex &node_with_index, OpContext<KernelTensor> *const context,
+                                     const DeviceContext *device_context);
   void RecordInputAndConvertStatic(const std::vector<TensorPtr> &host_tensors,
                                    const std::vector<size_t> &host_param_indexes, bool isDyn);
 
@@ -164,6 +165,7 @@ class DataPrepareActor : public DebugAwareActor {
   std::set<AnfNode *> address_modified_input_nodes_;
   bool first_step_;
   std::vector<ShapeVector> host_tensors_;
+  ShapeVector kv_cache_shape_;
   bool has_parameter_input_;
 
   // The tensor of parameter(weight) maybe update host value by Python phase and need re-prepare to sync new host value

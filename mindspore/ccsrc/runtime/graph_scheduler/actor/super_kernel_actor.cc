@@ -43,10 +43,6 @@ std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_;
 std::vector<DeviceEventPtr> SuperKernelActor::events_;
 std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
 
-static SpinLock spin_lock;
-static std::mutex mtx;
-
-constexpr char kAttrParallelLaunch[] = "parallel_launch";
 namespace {
 inline void UpdateShape(const AnfNodePtr &input_node, const KernelTensorPtr &node_device_kernel_tensor,
                         const KernelTensorPtr &input_kernel_tensor, const KernelTransformType &type) {
@@ -138,15 +134,15 @@ void SetParamFirstUsedKernelActors(
 }
 
 void CollectStreamFirstUsedParamKernelActors(
-  mindspore::HashMap<size_t, mindspore::HashMap<size_t, KernelActorPtr>> *param_first_used_actors_on_stream) {
+  mindspore::HashMap<size_t, mindspore::HashMap<size_t, KernelActorPtr>> *param_first_used_actors_on_stream,
+  mindspore::HashSet<KernelActor *> *kernel_actors_insert_event) {
   if (!EnableInputOptimize()) {
     return;
   }
   for (const auto &iter : *param_first_used_actors_on_stream) {
     const auto &stream_with_kernel_actors = iter.second;
     for (const auto &stream_with_actor_iter : stream_with_kernel_actors) {
-      MS_EXCEPTION_IF_NULL(stream_with_actor_iter.second);
-      stream_with_actor_iter.second->set_insert_input_event(true);
+      (*kernel_actors_insert_event).insert(stream_with_actor_iter.second.get());
     }
   }
 }
@@ -174,24 +170,6 @@ void RecordInputParamsWithoutUser(const KernelGraphPtr &graph,
     }
   }
 }
-
-void CalculateParameterUsedTimes(const std::map<std::pair<size_t, size_t>, size_t> &parameter_used_times) {
-  if (!EnableInputOptimize() || !EnableParallelDispatchKernel()) {
-    return;
-  }
-  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-  for (const auto &used_times_iter : parameter_used_times) {
-    auto outer_index = used_times_iter.first.first;
-    auto inner_index = used_times_iter.first.second;
-    auto times = used_times_iter.second;
-    // If the parameter only used in this graph, but used by multiple actors when parallel dispatch.
-    // Correct the parameter use times.
-    // If not parallel dispatch and only used in this graph, there is no concurrently used.
-    if (!graph_parameter_store->IsConcurrentlyUse(outer_index, inner_index)) {
-      graph_parameter_store->SetParameterUsedTimes(outer_index, inner_index, times);
-    }
-  }
-}
 }  // namespace
 
 SuperKernelActor::~SuperKernelActor() { ClearParallelDispatchResource(); }
@@ -199,26 +177,23 @@ SuperKernelActor::~SuperKernelActor() { ClearParallelDispatchResource(); }
 void SuperKernelActor::Finalize() { ClearParallelDispatchResource(); }
 
 void SuperKernelActor::ClearParallelDispatchResource() {
-  if (enable_parallel_dispatch_) {
-    std::unique_lock<std::mutex> lock(mtx);
-    if (!queues_.empty()) {
-      for (auto &q : queues_) {
-        q->WorkerJoin();
-      }
-      queues_.clear();
+  if (!queues_.empty()) {
+    for (auto &q : queues_) {
+      q->WorkerJoin();
     }
-    if (!events_.empty()) {
-      events_.clear();
-    }
-    if (!serial_launch_kernels_to_events_.empty()) {
-      serial_launch_kernels_to_events_.clear();
-    }
-    if (!parallel_launch_kernels_.empty()) {
-      parallel_launch_kernels_.clear();
-    }
-    if (!serial_launch_kernels_.empty()) {
-      serial_launch_kernels_.clear();
-    }
+    queues_.clear();
+  }
+  if (!events_.empty()) {
+    events_.clear();
+  }
+  if (!serial_launch_kernels_to_events_.empty()) {
+    serial_launch_kernels_to_events_.clear();
+  }
+  if (!parallel_launch_kernels_.empty()) {
+    parallel_launch_kernels_.clear();
+  }
+  if (!serial_launch_kernels_.empty()) {
+    serial_launch_kernels_.clear();
   }
 }
 
@@ -528,7 +503,8 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, KernelTensor *kernel_
   if (input_use_cnt == 0) {
     if (device_tensor->original_ref_count() != SIZE_MAX) {
       // No user for this input in graph.
-      MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor, device_contexts_[0], GetAID().Name());
+      MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor.get(), device_contexts_[0],
+                                                              GetAID().Name());
     }
     return;
   }
@@ -539,7 +515,7 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, KernelTensor *kernel_
     device_tensor->IncreaseDynamicRefCount(GetAID().Name(), SizeToInt(input_use_cnt));
   }
   // Need to decrease current ref count once.
-  MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor, device_contexts_[0], GetAID().Name());
+  MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor.get(), device_contexts_[0], GetAID().Name());
 }
 
 void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<KernelTensor> *const context) {
@@ -742,7 +718,7 @@ bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<KernelTensor> *const co
       MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << src_device_address
                     << " type:" << src_device_address->GetDeviceType() << " and " << dest_device_address
                     << " type:" << dest_device_address->GetDeviceType() << " for actor:" << GetAID();
-      KernelTensorCopyStore::GetInstance().Insert(src_kernel_tensor.get(), dest_kernel_tensor.get());
+      DeviceTensorCopyStore::GetInstance().Insert(src_device_address, dest_device_address);
     }
   }
   if (kernel_actor->new_memory_free_list_.size() > 0) {
@@ -772,39 +748,77 @@ void SuperKernelActor::UpdateOutputAddress(
   }
 }
 
-void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<KernelTensor> *const context,
-                                           size_t stream_id) {
+void SuperKernelActor::FetchParameterInput(const KernelActorPtr &kernel_actor, OpContext<KernelTensor> *const context) {
   if (!enable_input_optimize_) {
     return;
   }
+  static bool is_disable_new_ref_count = common::IsDisableRuntimeConfig(common::kRuntimeNewRefCount);
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FetchParameterInput");
+  bool need_event = false;
   for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
-    size_t kernel_input_index = parameter_index.first;
-    bool is_first_user = kernel_actor->is_first_used_params_[kernel_input_index];
-    auto kernel_tensor = FetchParameter(parameter_index.second, context, kernel_actor->GetAID(), is_first_user,
-                                        stream_id, enable_parallel_dispatch_);
+    if (!first_step_for_inference_ && kernel_actor->is_weight_[parameter_index.first]) {
+      continue;
+    }
+    need_event = true;
+    auto device_context = (is_disable_new_ref_count ? kernel_actor->device_contexts()[0] : device_contexts_[0]);
+    auto kernel_tensor = FetchParameter(parameter_index.second, context, device_context, kernel_actor->GetAID());
     const auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     MS_LOG(DEBUG) << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
                   << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
                   << ", ref cnt: " << device_tensor->ref_count() << " new ref count:" << device_tensor->new_ref_count()
+                  << " is_disable_new_ref_count:" << is_disable_new_ref_count
                   << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
                   << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
     kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
-    if (is_first_user) {
+  }
+
+  const auto &iter = kernel_actor_to_graph_parameters_map_.find(kernel_actor);
+  if (iter != kernel_actor_to_graph_parameters_map_.end()) {
+    for (const auto &input_pair : iter->second) {
+      auto actor_input_idx = input_pair.first;
+      if (!first_step_for_inference_ && kernel_actor->is_weight_[actor_input_idx]) {
+        continue;
+      }
+      if (memory_free_lists_.empty()) {
+        memory_free_lists_.push({});
+      }
       if (ActorDispatcher::enable_use_trace_memory()) {
-        if (kernel_actor->input_kernel_tensors_[kernel_input_index]->new_ref_count() != SIZE_MAX) {
-          std::lock_guard<SpinLock> locker(spin_lock);
-          memory_free_lists_.back().emplace_back(kernel_actor->input_kernel_tensors_[kernel_input_index]);
+        if (kernel_actor->input_kernel_tensors_[actor_input_idx]->new_ref_count() != SIZE_MAX) {
+          memory_free_lists_.back().emplace_back(kernel_actor->input_kernel_tensors_[actor_input_idx]);
           MS_LOG(DEBUG) << "Add memory free list for trace:"
-                        << kernel_actor->input_kernel_tensors_[kernel_input_index]->PrintInfo()
+                        << kernel_actor->input_kernel_tensors_[actor_input_idx]->PrintInfo()
                         << " in actor:" << GetAID();
         }
       }
     }
+  }
 
-    kernel_actor->CopyParameterDeviceTensor(kernel_actor->input_kernel_tensors_[parameter_index.first],
-                                            parameter_index.first, context, stream_id);
+  // Insert record wait pair to ensure first used parameter async copy end before launch.
+  if (need_event) {
+    const auto &insert_event_iter = kernel_actors_insert_event_.find(kernel_actor.get());
+    if (insert_event_iter != kernel_actors_insert_event_.end()) {
+      auto stream_id = kernel_actor->kernel_info_->stream_id();
+      if (stream_id != kDefaultStreamIndex) {
+        auto device_context = kernel_actor->device_contexts_[0];
+        MS_EXCEPTION_IF_NULL(device_context);
+        MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+        auto &multi_stream_controller =
+          device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+        MS_EXCEPTION_IF_NULL(multi_stream_controller);
+        device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+        multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
+      }
+    }
+  }
+
+  for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
+    if (!first_step_for_inference_ && kernel_actor->is_weight_[parameter_index.first]) {
+      continue;
+    }
+    kernel_actor->memory_free_list_[parameter_index.first] = kernel_actor->input_kernel_tensors_[parameter_index.first];
+    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[parameter_index.first],
+                                        parameter_index.first, context);
   }
 }
 
@@ -812,7 +826,7 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<KernelTensor> *const 
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FreeInputParamWithoutUser");
   if (enable_input_optimize_) {
     for (const auto &iter : input_params_no_user_) {
-      auto kernel_tensor = FetchParameter(iter.second, context, GetAID());
+      auto kernel_tensor = FetchParameter(iter.second, context, device_contexts_[0], GetAID());
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       auto device_tensor = kernel_tensor->device_address().get();
       MS_EXCEPTION_IF_NULL(device_tensor);
@@ -826,14 +840,12 @@ void SuperKernelActor::FreeInputParamWithoutUser(OpContext<KernelTensor> *const 
       }
       if (device_tensor->new_ref_count() != SIZE_MAX) {
         // No user for this input in graph.
-
         MS_LOG(DEBUG) << "Free ref count for no used parameter:" << iter.second.first.first->DebugString()
                       << " inner index:" << iter.second.first.second << " out index:" << iter.second.second
                       << " device tensor:" << device_tensor->PrintInfo()
                       << " device context:" << device_contexts_[0]->device_context_key().ToString()
                       << " for actor:" << GetAID();
-        MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(kernel_tensor.get(), device_contexts_[0],
-                                                                GetAID().Name());
+        MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, device_contexts_[0], GetAID().Name());
       }
     }
   }
@@ -982,6 +994,11 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
     }
   }
 
+  // Remove after input optimize simplify.
+  if (enable_infer_boost_) {
+    first_step_for_inference_ = false;
+  }
+
   return true;
 }
 
@@ -1014,7 +1031,6 @@ void SuperKernelActor::DispatchParallelLaunchKernels(size_t index, OpContext<Ker
       }
 
       const auto &kernel = kernel_actor->kernel_;
-      FetchParameterInput(kernel_actor, context, real_stream_id);
       if (!FetchMsgInputAndConstValueForKernel(kernel_actor.get(), context)) {
         MS_LOG(EXCEPTION) << "Failed to fetch input and const value for kernel: " << kernel->fullname_with_scope();
       }
@@ -1054,19 +1070,11 @@ void SuperKernelActor::DispatchSerialLaunchKernels(OpContext<KernelTensor> *cons
     }
 
     const auto &kernel = kernel_actor->kernel_;
-    FetchParameterInput(kernel_actor, context, 0);
     if (!FetchMsgInputAndConstValueForKernel(kernel_actor.get(), context)) {
       MS_LOG(EXCEPTION) << "Failed to fetch input and const value for kernel: " << kernel->fullname_with_scope();
     }
     SetTraceMemoryForKernel(kernel_actor, true);
     SetInputTraceMemory(kernel_actor);
-    if (kernel_actor->need_reset_heter_status_) {
-      for (const KernelTensorPtr &kernel_tensor : kernel_actor->output_kernel_tensors_) {
-        MS_EXCEPTION_IF_NULL(kernel_tensor);
-        kernel_tensor->set_is_host_info_valid(false);
-        MS_LOG(DEBUG) << "Set host info valid to false for kernel tensor:" << kernel_tensor->PrintInfo();
-      }
-    }
     if (!kernel_actor->max_ref_cnt_output_list_.empty()) {
       // Allocate dynamic memory for graph output.
       MemoryManagerActor::GetInstance()->AllocateMemory(
@@ -1152,9 +1160,6 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
   }
   if (!graph_->is_dynamic_shape()) {
     ActorDispatcher::set_enable_static_shape(false);
-  }
-  if (memory_free_lists_.empty()) {
-    memory_free_lists_.push({});
   }
 
   // 1. Fetch input data for this kernel graph and correct current ref count for input device address.
@@ -1317,13 +1322,12 @@ void SuperKernelActor::SendDebugReq(OpContext<KernelTensor> *const context) {
 }
 
 bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_context,
-                                                    const KernelTensorPtr &input_kernel_tensor,
+                                                    DeviceTensor *input_device_tensor,
                                                     const KernelTensorPtr &node_kernel_tensor, size_t i) {
-  auto &input_device_tensor = input_kernel_tensor->device_address();
   auto &node_device_tensor = node_kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(node_device_tensor);
   if ((input_device_tensor->GetDeviceType() == node_device_tensor->GetDeviceType()) &&
-      AnfAlgo::IsEquivalentFormat(input_kernel_tensor->format(), node_kernel_tensor->format())) {
+      AnfAlgo::IsEquivalentFormat(input_device_tensor->format(), node_device_tensor->format())) {
     MS_LOG(DEBUG) << "Not need copy for device tensor:" << node_device_tensor << " ptr:" << node_device_tensor->GetPtr()
                   << " index:" << i << " for actor:" << GetAID();
     // Set the ptr from input_device_tensor and set mem pool false to avoid memory double management for
@@ -1424,7 +1428,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<KernelTensor> *context, con
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created. And set ptr to node device address to support the zero copy of graph input nodes.
     if (!node_device_tensor->is_ptr_persisted()) {
-      if (CopyInputDataPersistedHandle(device_context, input_kernel_tensors_[i], node_device_kernel_tensor, i)) {
+      if (CopyInputDataPersistedHandle(device_context, input_device_tensor, node_device_kernel_tensor, i)) {
         continue;
       }
       copy_device_tensor = copy_input_kernel_tensors_[i]->device_address();
@@ -1629,9 +1633,7 @@ void SuperKernelActor::PartitionParallelDispatchKernels() {
     const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
     bool need_force_resize = llm_manager.need_force_resize(kernel_name);
     if (need_force_resize || (kernel_name == kMatMulAllReduceOpName) || (kernel_name == "QbmmAllReduceAdd") ||
-        (kernel_name == "MatmulAllReduceAddRmsNorm") || kernel_actor->kernel_->HasAttr(kAttrParallelLaunch)) {
-      MS_LOG(INFO) << "Add serial launch kernel:" << kernel_actor->kernel_->fullname_with_scope()
-                   << " for actor:" << GetAID();
+        (kernel_name == "MatmulAllReduceAddRmsNorm")) {
       serial_launch_kernels_.push_back(kernel_actor);
       continue;
     }
@@ -1763,47 +1765,6 @@ KernelActorPtr SuperKernelActor::BuildInnerControlFlowActor(const CNodePtr &kern
                                                 ref_input_indexes, ref_output_indexes);
 }
 
-namespace {
-void AddAttrForValueDependKernel(const CNodePtr &kernel,
-                                 const mindspore::HashMap<AnfNodePtr, KernelActor *> &cnode_to_kernel_actor) {
-  MS_EXCEPTION_IF_NULL(kernel);
-  auto &llm_manager = LLMManager::GetInstance();
-  const auto &kernel_info = dynamic_cast<KernelInfo *>(kernel->kernel_info());
-  MS_EXCEPTION_IF_NULL(kernel_info);
-  const auto &kernel_mod = kernel_info->MutableKernelMod();
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  if (!llm_manager.need_force_resize(kernel_mod->kernel_name())) {
-    return;
-  }
-
-  auto depend_list = abstract::GetValueDependArgIndices(kernel);
-  size_t input_num = common::AnfAlgo::GetInputNum(kernel);
-  for (size_t index : depend_list) {
-    if (index >= input_num) {
-      MS_LOG(WARNING) << "Invalid value depend index:" << index << " input num:" << input_num
-                      << " for kernel:" << kernel->fullname_with_scope();
-      continue;
-    }
-    auto input_node = common::AnfAlgo::GetInputNode(kernel, index);
-    MS_EXCEPTION_IF_NULL(input_node);
-    const auto &real_input_node = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false).first;
-    MS_EXCEPTION_IF_NULL(real_input_node);
-    if (!real_input_node->isa<CNode>()) {
-      continue;
-    }
-    const auto &cnode = real_input_node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
-    cnode->AddAttr(kAttrParallelLaunch, MakeValue<bool>(false));
-    MS_LOG(INFO) << "Set parallel launch flag to false for kernel:" << cnode->fullname_with_scope();
-    const auto &actor_iter = cnode_to_kernel_actor.find(cnode);
-    if (actor_iter != cnode_to_kernel_actor.end() && actor_iter->second != nullptr) {
-      actor_iter->second->set_need_reset_heter_status(true);
-      MS_LOG(INFO) << "Set reset heter status flag to true for actor:" << actor_iter->second->GetAID();
-    }
-  }
-}
-}  // namespace
-
 void SuperKernelActor::BuildKernelActors() {
   MS_EXCEPTION_IF_NULL(graph_);
   const auto &execution_order = graph_->execution_order();
@@ -1864,7 +1825,7 @@ void SuperKernelActor::BuildKernelActors() {
     }
 
     SchedulerHelper::AddSomasInfo(kernel_actor.get());
-    AddAttrForValueDependKernel(kernel, cnode_to_kernel_actor_);
+
     cnode_to_kernel_actor_[kernel] = kernel_actor.get();
   }
   for (auto &[event_pair_id, send_recv_actor] : send_recv_nodes) {
@@ -2347,7 +2308,8 @@ void SuperKernelActor::LinkKernelActors() {
 }
 
 void ParamFirstUsedKernelActorsToMap(
-  const std::vector<std::pair<KernelActorPtr, size_t>> &param_first_used_kernel_actors) {
+  const std::vector<std::pair<KernelActorPtr, size_t>> &param_first_used_kernel_actors,
+  mindspore::HashMap<KernelActorPtr, std::vector<std::pair<size_t, size_t>>> *kernel_actor_to_graph_parameters_map) {
   if (!EnableInputOptimize()) {
     return;
   }
@@ -2357,7 +2319,13 @@ void ParamFirstUsedKernelActorsToMap(
     if (kernel_actor == nullptr) {
       continue;
     }
-    kernel_actor->set_is_first_used_param(true, actor_input_idx);
+    const auto &iter = (*kernel_actor_to_graph_parameters_map).find(kernel_actor);
+    if (iter == (*kernel_actor_to_graph_parameters_map).end()) {
+      (*kernel_actor_to_graph_parameters_map)[kernel_actor].emplace_back(actor_input_idx, i);
+    } else {
+      auto &param_map_list = iter->second;
+      param_map_list.push_back({actor_input_idx, i});
+    }
   }
 }
 
@@ -2368,7 +2336,6 @@ void SuperKernelActor::AnalyseNodesDependence(
   std::vector<std::pair<KernelActorPtr, size_t>> *param_first_used_kernel_actors) {
   const auto &execution_order = graph_->execution_order();
   mindspore::HashMap<size_t, mindspore::HashMap<size_t, KernelActorPtr>> param_first_used_actors_on_stream;
-  std::map<std::pair<size_t, size_t>, size_t> parameter_used_times;
   size_t kernel_num = execution_order.size();
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel = execution_order[i];
@@ -2422,9 +2389,6 @@ void SuperKernelActor::AnalyseNodesDependence(
           auto &kernel_actor = kernel_actors_[i];
           MS_EXCEPTION_IF_NULL(kernel_actor);
           (void)kernel_actor->parameter_indexs_.emplace_back(j, parameter_index_iter->second);
-          auto outer_index = parameter_index_iter->second.second;
-          auto inner_index = parameter_index_iter->second.first.second;
-          parameter_used_times[{outer_index, inner_index}]++;
           SetParamFirstUsedKernelActors(input_node_idx, j, &kernel_actors_[i], param_first_used_kernel_actors,
                                         &param_first_used_actors_on_stream);
         }
@@ -2450,12 +2414,12 @@ void SuperKernelActor::AnalyseNodesDependence(
     }
   }
 
-  CollectStreamFirstUsedParamKernelActors(&param_first_used_actors_on_stream);
-  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors);
+  CollectStreamFirstUsedParamKernelActors(&param_first_used_actors_on_stream, &kernel_actors_insert_event_);
+  ParamFirstUsedKernelActorsToMap(*param_first_used_kernel_actors, &kernel_actor_to_graph_parameters_map_);
   RecordInputParamsWithoutUser(graph_, parameter_indexs_map, input_params_use_cnt_, &input_params_no_user_);
-  CalculateParameterUsedTimes(parameter_used_times);
 }
 
+// Record kernel actor weight position for inference input optimize.
 void SuperKernelActor::RecordKernelActorWeight() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

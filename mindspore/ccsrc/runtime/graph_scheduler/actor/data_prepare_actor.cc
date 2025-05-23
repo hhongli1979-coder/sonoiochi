@@ -347,15 +347,14 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
     std::vector<size_t> input_index;
     std::vector<ParameterPtr> parameters;
     for (size_t i = 0; i < graph_compiler_info->origin_parameters_order_.size(); ++i) {
-      // The input data is front of the parameter weight.
-      if (graph_parameter_store->IsWeight(i)) {
-        MS_LOG(DEBUG) << "Skip the prepare host data for parameter: "
-                      << graph_compiler_info->origin_parameters_order_[i]->fullname_with_scope();
-        continue;
-      }
       const auto &origin_parameter = graph_compiler_info->origin_parameters_order_[i];
       MS_EXCEPTION_IF_NULL(origin_parameter);
       const auto parameter = origin_parameter->cast<ParameterPtr>();
+      // The input data is front of the parameter weight.
+      if (common::AnfAlgo::IsParameterWeight(parameter)) {
+        MS_LOG(DEBUG) << "Skip the prepare host data for parameter: " << origin_parameter->fullname_with_scope();
+        continue;
+      }
       if (i >= args.size()) {
         MS_LOG(DEBUG) << "Arg index out of args range, index is " << i << " and args size is " << args.size();
         continue;
@@ -367,11 +366,20 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
       AnfAlgo::FlattenInputArg(args[i], origin_parameter, &flatten_tensors);
       // Push flatten tensors into store buffers.
       graph_parameter_store->FillBuffer(i, flatten_tensors);
+      for (size_t j = 0; j < flatten_tensors.size(); ++j) {
+        auto tensor = flatten_tensors[j];
+        if (tensor == nullptr) {
+          MS_LOG(DEBUG) << "Fetch tensor is nullptr, outer index is " << i << " and inner index is " << j;
+          continue;
+        }
+        // The tensor needs to be converted to contiguous before being given to the actors.
+        // After the view feature is supported in the graph mode, the following code will be deleted.
+        DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+      }
     }
     auto isDyn = graph_parameter_store->RecordGraphInputsAndIsDyn(input_index, parameters);
     bool is_disable_convert_static = LLMManager::GetInstance().is_disable_convert_static();
     if (has_dynamic_shape && !is_disable_convert_static) {
-      MS_LOG(INFO) << "The run actor set: " << graph_compiler_info->name_ << " by static shape: " << (!isDyn);
       ActorDispatcher::set_enable_static_shape(!isDyn);
       const auto &phase = graph_compiler_info->graph_phase_;
       bool is_increment_graph = (phase.find("increment") != std::string::npos);
@@ -384,11 +392,6 @@ void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_i
           ActorDispatcher::set_enable_trace_dynamic_memory(true);
         } else {
           ActorDispatcher::set_enable_use_trace_memory(true);
-          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
-          if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
-            MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: " << graph_compiler_info->name_
-                         << ", graph phase: " << graph_compiler_info->graph_phase_;
-          }
         }
       }
     }
@@ -486,22 +489,34 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
     return;
   }
   tensor_address->set_new_ref_count(SIZE_MAX);
+
+  static const bool enable_infer_boost = MsContext::GetInstance()->IsEnableInferBoost();
+  bool is_kv_cache = enable_infer_boost && (input_tensor->name().find("key_cache") != std::string::npos ||
+                                            input_tensor->name().find("value_cache") != std::string::npos);
+
   auto kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0, false);
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   auto device_address = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_address);
   if (tensor_address == device_address) {
+    if (is_kv_cache) {
+      MS_LOG(EXCEPTION) << "The tensor address can not set into input node for kv cache: "
+                        << input_node->fullname_with_scope() << " address:" << tensor_address->PrintInfo();
+    }
     tensor_address->SetNodeIndex(input_node, 0);
     tensor_address->set_original_ref_count(SIZE_MAX);
     tensor_address->ResetRefCount();
     return;
+  } else if (is_kv_cache && tensor_address->pointer_ref_count() == device_address->pointer_ref_count()) {
+    MS_LOG(EXCEPTION) << "The tensor address can not set into input node for kv cache: "
+                      << input_node->fullname_with_scope() << " tensor address:" << tensor_address->PrintInfo()
+                      << " input address:" << device_address->PrintInfo();
   }
 
   // If tensor address and device address are different (heterogeneous scenarios), or device address is persisted
   // Update device address data in data source actor process.
   if (device_address->is_ptr_persisted() || (tensor_address->GetDeviceType() != device_address->GetDeviceType()) ||
-      (!AnfAlgo::IsEquivalentFormat(kernel::GetFormatFromStrToEnum(tensor_address->format()),
-                                    kernel::GetFormatFromStrToEnum(device_address->format()))) ||
+      (!AnfAlgo::IsEquivalentFormat(tensor_address->format(), device_address->format())) ||
       (tensor_address->type_id() != device_address->type_id())) {
     MS_LOG(DEBUG) << "Cannot update address of " << input_node->DebugString();
     return;
@@ -509,7 +524,15 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
 
   tensor_address->set_flag(device_address->flag());
   DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(tensor_address, input_node, 0);
-  AnfAlgo::SetOutputAddr(tensor_address, 0, input_node);
+  if (is_kv_cache) {
+    kernel_tensor->set_device_ptr(tensor_address->GetMutablePtr());
+    MS_EXCEPTION_IF_NULL(kernel_tensor->device_ptr());
+    device_address->set_from_mem_pool(false);
+    device_address->set_new_ref_count(SIZE_MAX);
+    device_address->set_original_ref_count(SIZE_MAX);
+  } else {
+    AnfAlgo::SetOutputAddr(tensor_address, 0, input_node);
+  }
   MS_LOG(DEBUG) << "Update device address of " << input_node->DebugString() << " to " << tensor_address.get()
                 << " ptr:" << tensor_address->GetPtr();
   tensor_address->SetNodeIndex(input_node, 0);
@@ -554,10 +577,12 @@ void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vec
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
   graph_parameter_store->ResetPrepareState();
-  // Only prepare weight for first step, because the weight memory is not released.
-  // Allocate memory for weights in actor would have memory fragmentation.
-  if (first_step_) {
+  // Input optimize performance is not good for inference, so weights only prepare once. However, for offload,
+  // memory of device address for tensor in heterogeneous is not free.
+  // This will be removed after input optimize performance improved.
+  if (first_step_ || (is_enable_infer_boost_ && !tensors_need_reprepare_[this].empty())) {
     PrepareDataForDeviceTensorStore(input_tensors, args, context);
+    tensors_need_reprepare_[this].clear();
   }
   first_step_ = false;
 
@@ -630,7 +655,10 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     return;
   }
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
-  if (!address_modified_input_nodes_.empty()) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (!address_modified_input_nodes_.empty() && !enable_infer_boost) {
     UpdateDeviceAddressByRefInputNode(graph_compiler_info_->graphs_, address_modified_input_nodes_);
     address_modified_input_nodes_.clear();
   }
@@ -803,7 +831,7 @@ void DataPrepareActor::PrepareDataForDeviceTensorStore(const std::vector<std::ve
                     << " front is weight:" << parser->IsRootGraphPersistentDeviceTensor(front_node);
       if (IsPersistentDeviceTensor(input_node) && parser->IsRootGraphPersistentDeviceTensor(front_node)) {
         if (enable_input_optimize_) {
-          PrepareWeightForInputOptimize(std::make_pair(front_node, 0), context);
+          PrepareWeightForInputOptimize(std::make_pair(front_node, 0), context, real_device_context);
           continue;
         }
         std::vector<TensorPtr> graph_tensors = input_tensors.empty() ? std::vector<TensorPtr>() : input_tensors[i];
@@ -900,6 +928,9 @@ void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tens
   auto &llm_manager = LLMManager::GetInstance();
   for (size_t i = 0; i < host_tensors.size(); ++i) {
     auto host_tensor = host_tensors[i];
+    if (host_tensor == nullptr) {
+      continue;
+    }
     auto param_index = host_param_indexes[i];
     const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[param_index];
     // host_tensor must not be nullptr
@@ -947,6 +978,11 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
   host_tensors_.resize(host_data_size);
   host_param_indexes.resize(host_data_size);
   bool isDyn = false;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  bool first_kv_cache_input = true;
+  bool early_stop_prepare = false;
   // Fill host tensors.
   for (size_t i = 0; i < graph_compiler_info_->origin_parameters_order_.size(); ++i) {
     if (current_data_num == host_data_size) {
@@ -986,6 +1022,20 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
       MS_LOG(INFO) << "Set host tensor position:" << tensor_position
                    << " for input parameter:" << origin_parameter->fullname_with_scope();
 
+      if (enable_infer_boost && first_kv_cache_input &&
+          (input_tensor->name().find("key_cache") != std::string::npos ||
+           input_tensor->name().find("value_cache") != std::string::npos)) {
+        first_kv_cache_input = false;
+
+        bool kv_cache_not_change = (input_tensor->shape() == kv_cache_shape_);
+        kv_cache_shape_ = input_tensor->shape();
+        if (kv_cache_not_change) {
+          host_data_source_actor_->set_is_shape_match(true);
+          early_stop_prepare = true;
+          break;
+        }
+      }
+
       if (!isDyn) {
         if (host_tensors_[tensor_position] != input_tensor->shape() || input_tensor->shape().empty()) {
           isDyn = true;
@@ -1005,6 +1055,10 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
       if (origin_to_backend_pair.first.first != origin_to_backend_pair.second.first) {
         UpdateDeviceAddressForDataNode(origin_to_backend_pair.second.first, input_tensor);
       }
+    }
+    if (early_stop_prepare) {
+      MS_LOG(DEBUG) << "Early stop prepare in index:" << i << " parameter:" << origin_parameter->DebugString();
+      break;
     }
   }
 
@@ -1428,8 +1482,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       // In the scenario of training + inference , the device address of the weight node can not be changed when
       // multi-graphs sink mode is set.
       if (device_tensor->is_ptr_persisted() ||
-          !AnfAlgo::IsEquivalentFormat(kernel::GetFormatFromStrToEnum(host_tensor_address->format()),
-                                       kernel::GetFormatFromStrToEnum(device_tensor->format()))) {
+          !AnfAlgo::IsEquivalentFormat(host_tensor_address->format(), device_tensor->format())) {
         if ((device_tensor->GetPtr() == nullptr) &&
             (!device_context->device_res_manager_->AllocateMemory(device_tensor.get(), kDefaultStreamIndex))) {
           SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context,
@@ -1497,7 +1550,10 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     }
 
     if (enable_input_optimize_) {
-      PrepareWeightForInputOptimize(control_node_parameters[i], context);
+      const auto &node_with_index_with_context =
+        control_node_parser->FetchBackendParameterWithContextByFrontParameter(control_node_parameters[i]);
+      const auto &device_context = node_with_index_with_context.second;
+      PrepareWeightForInputOptimize(control_node_parameters[i], context, device_context);
       continue;
     }
 
@@ -1586,13 +1642,14 @@ void DataPrepareActor::PrepareHostTensorQueueForControlNode(const std::vector<Te
 }
 
 void DataPrepareActor::PrepareWeightForInputOptimize(const KernelWithIndex &node_with_index,
-                                                     OpContext<KernelTensor> *const context) {
+                                                     OpContext<KernelTensor> *const context,
+                                                     const DeviceContext *device_context) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(graph_parameter_store);
   const auto &front_node = node_with_index.first;
   MS_EXCEPTION_IF_NULL(front_node);
   auto outer_idx = graph_parameter_store->GetFrontNodeToIndex(front_node.get());
-  (void)FetchParameter(std::make_pair(node_with_index, outer_idx), context, GetAID());
+  (void)FetchParameter(std::make_pair(node_with_index, outer_idx), context, device_context, GetAID());
   // Record the update tensors for reprepare.
   // This will be removed after input optimization performance improved.
   if (is_enable_infer_boost_) {
