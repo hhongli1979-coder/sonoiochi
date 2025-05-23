@@ -4692,10 +4692,10 @@ def cross_entropy_ext(input, target, weight=None, ignore_index=-100, reduction='
     input = log_softmax_ext(input, class_dim, dtype=input.dtype)
     # for probabilities
     target_dtype = target.dtype
-    ACLNN_CLASS_VALID_DIM = 2
+    aclnn_class_valid_dim = 2
     if isinstance(target_dtype, type(mstype.tensor_type)):
         target_dtype = target_dtype.element_type()
-    if (target_dtype == mstype.int64 and input.ndim == ACLNN_CLASS_VALID_DIM):
+    if (target_dtype == mstype.int64 and input.ndim == aclnn_class_valid_dim):
         return cross_entropy_loss_op(origin_input, target, weight, reduction, ignore_index, label_smoothing)[0]
     if target_dtype in mstype.float_type:
         return _cross_entropy_for_probabilities(input, target, weight, reduction, label_smoothing, class_dim,

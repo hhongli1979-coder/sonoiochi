@@ -26,12 +26,13 @@ namespace ops {
 namespace {
 void RingAttentionCheckRank(const ShapeVector &shape, const std::string &para_name, const std::string &layout_str,
                             size_t rank) {
+  constexpr int64_t kValidLastDim = 8;
   if (MS_UNLIKELY(shape.size() != rank)) {
     MS_EXCEPTION(ValueError) << "For 'RingAttentionUpdate', the rank of '" << para_name << "' should be " << rank
                              << " while layout is '" << layout_str << "', but got: " << shape.size();
   }
   if (layout_str == "BNS8" || layout_str == "TN8") {
-    if (shape.back() != abstract::TensorShape::kShapeDimAny && shape.back() != 8) {
+    if (shape.back() != abstract::TensorShape::kShapeDimAny && shape.back() != kValidLastDim) {
       MS_EXCEPTION(ValueError) << "For 'RingAttentionUpdate', the last dim of 'prev_softmax' must be 8, but got  "
                                << shape.back() << ".";
     }
@@ -112,21 +113,17 @@ ShapeArray RingAttentionUpdateFuncImpl::InferShape(const PrimitivePtr &primitive
     if (layout_opt.value() == FASInputLayoutMode::SBH) {
       softmax_sum_max_shape = {abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
                                abstract::Shape::kShapeDimAny, kSoftmaxLastDim};
-
     } else if (layout_opt.value() == FASInputLayoutMode::TND) {
       softmax_sum_max_shape = {abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, kSoftmaxLastDim};
-
     } else {
       MS_EXCEPTION(ValueError) << "For " << op_name << ", the value of 'layout' must be SBH/TND.";
     }
   } else {
     return {prev_attn_out_shape, softmax_sum_max_shape, softmax_sum_max_shape};
   }
-
   if (MS_UNLIKELY(IsDynamicRank(prev_attn_shape) || IsDynamicRank(prev_softmax_max_shape))) {
     return {prev_attn_out_shape, softmax_sum_max_shape, softmax_sum_max_shape};
   }
-
   auto shape_info = RingAttentionGetShapeInfo(op_name, prev_attn_shape, prev_softmax_max_shape,
                                               static_cast<FASInputLayoutMode>(layout_opt.value()));
   if (layout_opt.value() == FASInputLayoutMode::SBH) {

@@ -68,7 +68,7 @@ bool CheckQlenList(const std::vector<int64_t> &seq_list, const ShapeVector &t_sh
       break;
     }
   }
-  return is_increased && seq_list[num - 1] == t_shape[0] && seq_list[0] == 0;
+  return is_increased && seq_list[num - 1] == t_shape[kIndex0] && seq_list[kIndex0] == 0;
 }
 
 std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> RingAttentionUpdateAscendCustomize(
@@ -80,6 +80,9 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
   auto layout_str = mindspore::device::ascend::FASInputLayoutMode::ConvertEnumToString(GetValue<int64_t>(layout));
   if (layout_str != "SBH" && layout_str != "TND") {
     MS_EXCEPTION(ValueError) << "For RingAttentionUpdate, the value of 'layout' must be SBH/TND.";
+  }
+  if (layout_str == "TND" && !actual_seq_qlen.has_value()) {
+    MS_LOG(EXCEPTION) << "For 'RingAttentionUpdate', 'actual_seq_qlen' cannot be None when layout is TND.";
   }
   BaseTensorPtr actual_seq_qlen_tensor;
   std::vector<int64_t> actual_seq_qlen_vector;
@@ -113,10 +116,10 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
       MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
       LAUNCH_ACLNN(aclnnRingAttentionUpdate, device_context, op->stream_id(), prev_attn_out, prev_softmax_max,
                    prev_softmax_sum, cur_attn_out, cur_softmax_max, cur_softmax_sum, actual_seq_qlen_tensor, layout_str,
-                   outputs[0], outputs[1], outputs[2]);
+                   outputs[kIndex0], outputs[kIndex1], outputs[kIndex2]);
       MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";
     }));
-  return std::make_tuple(op->output(0), op->output(1), op->output(2));
+  return std::make_tuple(op->output(kIndex0), op->output(kIndex1), op->output(kIndex2));
 }
 }  // namespace pyboost
 }  // namespace kernel
