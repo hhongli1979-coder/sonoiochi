@@ -16,6 +16,8 @@
 
 #ifndef MINDSPORE_CORE_OPS_APPLY_RMS_PROP_H_
 #define MINDSPORE_CORE_OPS_APPLY_RMS_PROP_H_
+
+#include <set>
 #include <memory>
 #include <vector>
 
@@ -27,7 +29,7 @@ class OPS_API ApplyRMSPropFuncImpl : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-   std::set<int64_t> GetValueDependArgIndices() const override { return {5, 6, 7}; }
+  std::set<int64_t> GetValueDependArgIndices() const override { return {5, 6, 7}; }
 };
 
 }  // namespace ops

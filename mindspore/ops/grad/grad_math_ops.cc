@@ -4119,14 +4119,9 @@ REG_BPROP_BUILDER("LpNorm").SetBody(BODYFUNC(ib) {
 REG_BPROP_BUILDER("Renorm").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   auto p = static_cast<int64_t>(GetValue<pyfloat>(ib->GetAttr("p")));
   auto dim = GetIntList(ib->GetAttr("dim"))[0];
-<<<<<<< HEAD
-  auto max_norm = GetValue<float>(ib->GetAttr("maxnorm"));
+  auto max_norm = GetValue<pyfloat>(ib->GetAttr("maxnorm"));
   auto input_x = ib->GetInput(i0);
   auto dout = ib->GetInput(i2);
-  == == == = auto max_norm = GetValue<pyfloat>(ib->GetAttr("maxnorm"));
-  auto input_x = ib->GetInput(kIndex0);
-  auto dout = ib->GetInput(kIndex2);
->>>>>>> 6ff5b795ee4 (pyfloat and adaptation of operators)
   auto shape = ib->GetShape(input_x);
   int64_t new_dim = dim >= 0 ? dim : (SizeToLong(shape.size()) + dim);
   std::vector<int64_t> dims;
