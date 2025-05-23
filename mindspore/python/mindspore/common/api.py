@@ -42,7 +42,8 @@ from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
 from mindspore._c_expression.amp import get_curr_amp_strategy
 from mindspore._c_expression import GraphExecutor_, JitExecutor_, CSRTensor, RowTensor, COOTensor, \
     PyNativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
-    _run_jit_pipeline, _ms_memory_recycle, _bind_device_ctx, StubNode, MSContext, TensorPy as Tensor
+    _run_jit_pipeline, _ms_memory_recycle, _bind_device_ctx, StubNode, MSContext, TensorPy as Tensor, \
+    dump_func_graph
 from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _is_in_auto_parallel_mode, \
     _is_parallel_mode
@@ -645,6 +646,15 @@ class _JitExecutor:
         )
         res = _convert_python_data(output)
         return True, res
+
+    def compile_frontend(self, *args, **kwargs):
+        args_list = args
+        if self.obj is not None:
+            args_list = args_list[1:]
+        os.environ['MS_SIMULATION_LEVEL'] = '0'
+        phase = self.compile(self.fn.__name__, *args_list, **kwargs)
+        os.unsetenv('MS_SIMULATION_LEVEL')
+        return self._graph_executor.get_func_graph(phase), self._compile_args, phase, self.enable_tuple_broaden
 
     @_wrap_func
     def __call__(self, *args, **kwargs):
@@ -2161,6 +2171,53 @@ def flops_collection(phase='train'):
         >>> ms.ms_memory_recycle()
     """
     return _cell_graph_executor.flops_collection(phase)
+
+
+class _ScriptGraph:
+    def __init__(self, func_graph, compile_args, phase, enable_tuple_broaden):
+        self.func_graph = func_graph
+        self.compile_args = compile_args
+        self.phase = phase
+        self.enable_tuple_broaden = enable_tuple_broaden
+
+    def print(self):
+        graph_str = dump_func_graph(self.func_graph)
+        print(graph_str, flush=True)
+
+
+def _frontend_compile(function: Optional[Callable] = None):
+    """
+    Create a frontend MindSpore graph from a Python function.
+
+    Args:
+        function (Callable, optional): The Python function that will be compiled as a graph. Default: ``None``.
+    """
+
+    def wrap_func(func):
+        hash_obj = int(time.time() * 1e9)
+
+        @wraps(func)
+        def staging_specialize(*args, **kwargs):
+            args, kwargs = _handle_func_args(func, *args, **kwargs)
+            process_obj = None
+            if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
+                process_obj = args[0]
+            # Handle auto mixed precision strategy.
+            if not hasattr(func, "amp_strategy"):
+                if isinstance(func, types.MethodType):
+                    setattr(func.__func__, "amp_strategy", get_curr_amp_strategy())
+                else:
+                    setattr(func, "amp_strategy", get_curr_amp_strategy())
+
+            jit_executor = _JitExecutor(func, hash_obj, None, process_obj)
+            func_graph, compile_args, phase, enable_tuple_broaden = jit_executor.compile_frontend(*args, **kwargs)
+            return _ScriptGraph(func_graph, compile_args, phase, enable_tuple_broaden)
+
+        return staging_specialize
+
+    if function is not None:
+        return wrap_func(function)
+    return wrap_func
 
 
 _cell_graph_executor = _CellGraphExecutor()
