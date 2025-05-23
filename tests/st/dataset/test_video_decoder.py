@@ -42,6 +42,7 @@ def test_video_decoder(filename):
     ds.config.set_video_backend("Ascend")
 
     output_frames = vision.read_video(filename, pts_unit="pts")[0]
+    ds.config.set_video_backend(original_video_backend)
 
     reader = vision.VideoDecoder(source=filename)
     metadata = reader.metadata
@@ -73,8 +74,6 @@ def test_video_decoder(filename):
     results4 = reader.get_frames_at([])
     assert np.array_equal(results4, np.empty(0, dtype=np.uint8))
 
-    ds.config.set_video_backend(original_video_backend)
-
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_video_decoder_exception_case():
@@ -83,8 +82,6 @@ def test_video_decoder_exception_case():
     Description: Exception case: extracting frames from H.264-encoded content
     Expectation: Correct error is raised as expected
     """
-    original_video_backend = ds.config.get_video_backend()
-    ds.config.set_video_backend("Ascend")
     with pytest.raises(ValueError) as err:
         _ = vision.VideoDecoder(source="filename")
     assert "does not exist or permission denied!" in str(err.value)
@@ -126,14 +123,6 @@ def test_video_decoder_exception_case():
         reader = vision.VideoDecoder(source=filename2)
         _ = reader.get_frames_at([0])
     assert "not supported on DVPP backend" in str(err.value)
-
-    ds.config.set_video_backend("CPU")
-    with pytest.raises(RuntimeError) as err:
-        reader = vision.VideoDecoder(source=filename_h264)
-        _ = reader.get_frames_at([0, 5])
-    assert "only supported on Ascend platform" in str(err.value)
-
-    ds.config.set_video_backend(original_video_backend)
 
 
 if __name__ == '__main__':
