@@ -47,9 +47,24 @@ from mindspore.communication import get_group_size, get_rank
 import mindspore.common._monad as monad
 
 __all__ = ['Parameter', 'ParameterTuple']
-
 PARAMETER_NAME_DEFAULT = "Parameter"
+GENERATED_PARAMETER_NAME_PREFIX = PARAMETER_NAME_DEFAULT + "#"
 PARAMETER_NAME_PREFIX_MAX_LEN = 1024
+
+_PARAMETER_NAME_ID = 0
+
+
+def generate_parameter_name():
+    global _PARAMETER_NAME_ID
+    generated_name = GENERATED_PARAMETER_NAME_PREFIX + str(_PARAMETER_NAME_ID)
+    _PARAMETER_NAME_ID += 1
+    return generated_name
+
+
+def is_parameter_generated(param_name):
+    if not param_name or not isinstance(param_name, str):
+        return False
+    return param_name.startswith(GENERATED_PARAMETER_NAME_PREFIX)
 
 # Global variable for parameter unique key.
 _GLOBAL_PARAMETER_KEY = -1
@@ -186,8 +201,8 @@ class Parameter(Tensor_):
                 self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
                 self.param_b = Parameter(Tensor([2], ms.float32))
 
-            2) If parameter in list or tuple is not given a name, will give it a unique name. For example, the names of
-            parameters below are **Parameter$1** and **Parameter$2**.
+            2) If the parameter in list or tuple is not given a name, we will give it a unique name. For example,
+            the names of parameters below are **Parameter$1** and **Parameter$2**.
 
             .. code-block::
 
@@ -203,13 +218,21 @@ class Parameter(Tensor_):
                 self.param_tuple = (Parameter(Tensor([5], ms.float32), name="name_a"),
                                     Parameter(Tensor([6], ms.float32)))
 
-            4) If a parameter appear multiple times in list or tuple, check the name of the object only once. For
+            4) If the parameter appear multiple times in list or tuple, check the name of the object only once. For
             example, the following example will not throw an exception.
 
             .. code-block::
 
                 self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
                 self.param_tuple = (self.param_a, self.param_a)
+
+            5) If the parameter is not given a name and is used outside a derived class of `nn.Cell`, we will give it a
+            unique name. For example, the names of parameters below are **Parameter#1** and **Parameter#2**.
+
+            .. code-block::
+
+                param1 = Parameter(Tensor([1], ms.float32)
+                param2 = Parameter(Tensor([2], ms.float32)
 
         requires_grad (bool): True if the parameter requires gradient. Default: ``True`` .
         layerwise_parallel (bool): When `layerwise_parallel` is true in data/hybrid parallel mode,
@@ -493,14 +516,14 @@ class Parameter(Tensor_):
 
         Args:
             name_ (`str` or `None`): The name of the parameter. When the parameter is None or an empty string,
-                the default value `PARAMETER_NAME_DEFAULT` is used.
+            a unique name in the format `Parameter#<unique-id>` will be automatically assigned.
         """
         if name_ is None:
-            name_ = PARAMETER_NAME_DEFAULT
+            name_ = generate_parameter_name()
         elif isinstance(name_, str):
             name_ = name_.strip()
             if name_ == '':
-                name_ = PARAMETER_NAME_DEFAULT
+                name_ = generate_parameter_name()
             if len(name_) > PARAMETER_NAME_PREFIX_MAX_LEN:
                 raise ValueError("The length of the '{}' name should be less than {}.".
                                  format(name_, PARAMETER_NAME_PREFIX_MAX_LEN))

@@ -38,8 +38,8 @@ import mindspore as ms
 from mindspore._checkparam import args_type_check, check_hook_fn
 from mindspore.common._auto_dynamic import is_auto_dynamic, convert_inputs_to_dynamic
 from mindspore import log as logger
-from mindspore.common.parameter import PARAMETER_NAME_DEFAULT
 from mindspore.common.hook_handle import HookHandle
+from mindspore.common.parameter import PARAMETER_NAME_DEFAULT, is_parameter_generated
 from mindspore import context
 from mindspore._c_expression import init_pipeline, update_func_graph_hyper_params, Cell_, FuncGraph, MixedPrecisionType
 from mindspore import _checkparam as Validator
@@ -1414,10 +1414,10 @@ class Cell(Cell_):
                     # If there are multiple identical objects, their names only check once.
                     continue
                 exist_objs.add(item)
-                if item.name == PARAMETER_NAME_DEFAULT:
+                if is_parameter_generated(item.name):
                     logger.warning("For 'Cell', the parameter definition is deprecated.\n"
                                    "Please set a unique name for the parameter in ParameterTuple '{}'.".format(value))
-                    item.name = item.name + "$" + str(self._id)
+                    item.name = PARAMETER_NAME_DEFAULT + "$" + str(self._id)
                     self._id += 1
                 self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
                 if item.name in exist_names:
@@ -1443,8 +1443,8 @@ class Cell(Cell_):
                 # If there are multiple identical objects, their names only check once.
                 continue
             self.exist_objs.add(item)
-            if item.name == PARAMETER_NAME_DEFAULT:
-                item.name = item.name + "$" + str(self._id)
+            if is_parameter_generated(item.name):
+                item.name = PARAMETER_NAME_DEFAULT + "$" + str(self._id)
                 self._id += 1
             if item.name in self.exist_names:
                 raise ValueError(f"The value {value} , its name '{item.name}' already exists. "
@@ -1461,15 +1461,6 @@ class Cell(Cell_):
         self.insert_child_to_cell(name, value)
         if hasattr(self, '_cell_init_args'):
             self.cell_init_args += str({name: value})
-
-    def _set_attr_for_params(self, name, value):
-        if isinstance(value, Tensor) and self._params[name] is not None:
-            self._params[name].set_data(value)
-        elif value is not None:
-            raise TypeError(f"For 'Cell', the type of {name} must be Parameter or ParameterTuple, "
-                            f"but got {type(value).__name__}.")
-        else:
-            self.insert_param_to_cell(name, None)
 
     def _set_attr_for_object(self, name, value):
         """Set attr for py object."""
@@ -1772,7 +1763,7 @@ class Cell(Cell_):
         if not isinstance(param, Parameter) and param is not None:
             raise TypeError(f"For 'insert_param_to_cell', the argument 'param' must be 'Parameter' if not None, "
                             f"but got {type(param)}.")
-        if isinstance(param, Parameter) and param.name == PARAMETER_NAME_DEFAULT:
+        if isinstance(param, Parameter) and is_parameter_generated(param.name):
             param.name = param_name
         self._params[param_name] = param
 
