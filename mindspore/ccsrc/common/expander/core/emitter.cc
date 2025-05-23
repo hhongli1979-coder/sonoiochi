@@ -34,6 +34,7 @@
 #include "ops/op_def.h"
 #include "ir/primitive.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_e.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
@@ -110,6 +111,23 @@ PrimitivePtr Emitter::NewPrimitive(const std::string &op_name, const DAttr &attr
   PrimitivePtr prim = nullptr;
   if (mindspore::ops::IsPrimitiveFunction(op_name)) {
     prim = std::make_shared<Primitive>(op_name);
+    auto op_def = mindspore::ops::GetOpDef(op_name);
+    auto signatures = op_def->signatures_;
+    std::vector<size_t> rw_write_input_indexes;
+    for (size_t i = 0; i < signatures.size(); ++i) {
+      if (signatures[i].rw == SignatureEnumRW::kRWWrite) {
+        (void)rw_write_input_indexes.emplace_back(i);
+        prim->set_inplace_prim(true);
+      }
+    }
+    auto inplace_input_indexes = prim->GetInplaceIndexes();
+    prim->set_inplace_input_indexes(inplace_input_indexes);
+    prim->set_rw_write_input_indexes(rw_write_input_indexes);
+    prim->set_graph_view_prim(op_def->is_graph_view_);
+
+    if (prim->inplace_prim() || prim->graph_view_prim()) {
+      prim->set_attr(GRAPH_FLAG_SIDE_EFFECT_MEM, MakeValue(true));
+    }
   } else {
     auto &func = Emitter::primc_func_cache()[op_name];
     if (func == nullptr) {
@@ -209,12 +227,16 @@ NodePtr Emitter::BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_
   return Emit(prim::kPrimBatchMatMul->name(), {a, b, Value(transpose_a), Value(transpose_b)});
 }
 
-NodePtr Emitter::MatMulExt(const NodePtr &a, const NodePtr &b) {
-  return UnifyDtypeAndEmit(prim::kPrimMatMulExt->name(), a, b, {});
+NodePtr Emitter::ExpandDims(const NodePtr &node, const NodePtr &axis) {
+  return Emit(prim::kPrimExpandDims->name(), {node, axis});
 }
 
-NodePtr Emitter::Transpose(const NodePtr &node, int64_t dim0, int64_t dim1) {
-  return Emit(prim::kPrimTransposeExtView->name(), {node, Value(dim0), Value(dim1)});
+NodePtr Emitter::ExpandDimsView(const NodePtr &node, const NodePtr &dim) {
+  return Emit(prim::kPrimExpandDimsView->name(), {node, dim});
+}
+
+NodePtr Emitter::MatMulExt(const NodePtr &a, const NodePtr &b) {
+  return UnifyDtypeAndEmit(prim::kPrimMatMulExt->name(), a, b, {});
 }
 
 NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {
@@ -237,6 +259,30 @@ NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {
   return node;
 }
 
+NodePtr Emitter::TransposeView(const NodePtr &node, const NodePtr &perm) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(perm);
+  auto [success, perm_list] = GetIntList(perm);
+  if (!success) {
+    auto tuple_perm = TensorToTuple(perm);
+    return Emit(prim::kPrimTransposeView->name(), {node, tuple_perm});
+  }
+  // perm like [0, 1, 2, 3] does not need transpose.
+  auto n = SizeToLong(perm_list.size());
+  for (size_t i = 0; i < perm_list.size(); ++i) {
+    // perm value may be negative, e.g. [0, -3, 2, 3] is equal to [0, 1, 2, 3]
+    auto perm_i = perm_list[i] < 0 ? (perm_list[i] + n) : perm_list[i];
+    if (perm_i != static_cast<int64_t>(i)) {
+      return Emit(prim::kPrimTransposeView->name(), {node, perm});
+    }
+  }
+  return node;
+}
+
+NodePtr Emitter::TransposeView(const NodePtr &node, int64_t dim0, int64_t dim1) {
+  return Emit(prim::kPrimTransposeExtView->name(), {node, Value(dim0), Value(dim1)});
+}
+
 NodePtr Emitter::Tile(const NodePtr &node, const NodePtr &dims) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(dims);
@@ -257,7 +303,15 @@ NodePtr Emitter::BroadcastTo(const NodePtr &x, const NodePtr &y) {
   if (IsDynamic(x->shape()) || IsDynamic(y->shape())) {
     return Emit("BroadcastTo", {x, Shape(y)});
   }
-  return x->shape() == y->shape() ? x : Emit("BroadcastTo", {x, Shape(y)});
+  return x->shape() == y->shape() ? x : Emit(prim::kPrimBroadcastTo->name(), {x, Shape(y)});
+}
+
+NodePtr Emitter::BroadcastToView(const NodePtr &x, const NodePtr &y) {
+  // y must be NodePtr of Tensor
+  if (IsDynamic(x->shape()) || IsDynamic(y->shape())) {
+    return Emit(prim::kPrimBroadcastToView->name(), {x, Shape(y)});
+  }
+  return x->shape() == y->shape() ? x : Emit(prim::kPrimBroadcastToView->name(), {x, Shape(y)});
 }
 
 NodePtr Emitter::ZerosLike(const NodePtr &node) {
