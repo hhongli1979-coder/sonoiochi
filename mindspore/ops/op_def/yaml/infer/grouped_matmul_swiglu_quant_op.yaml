@@ -1,0 +1,32 @@
+#operator grouped_matmul_swiglu_quant
+grouped_matmul_swiglu_quant:
+  args:
+    x:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    weight_scale:
+      dtype: tensor
+    x_scale:
+      dtype: tensor
+    group_list:
+      dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
+    offset:
+      dtype: tensor
+      default: None
+  returns:
+    output:
+      dtype: tensor
+    output_scale:
+      dtype: tensor
+    output_offset:
+      dtype: tensor
+  function:
+    disable: True
+  class:
+    disable: True
+  dispatch:
+    enable: True
