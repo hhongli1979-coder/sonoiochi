@@ -27,6 +27,7 @@
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "utils/log_adapter.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "include/backend/optimizer/helper.h"
 #include "common/device_type.h"
 #include "include/common/utils/convert_utils.h"
@@ -622,7 +623,10 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
 
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", node->fullname_with_scope(),
                                                    op_run_info->base_op_run_info.op_name);
-
+    if (EnableExecuteOrderDump()) {
+      auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
+      execute_order_tracker.ProcessNode(node);
+    }
     if (!MallocForKernelInput(runtime_info, device_context, node)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
@@ -908,6 +912,11 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     const auto &single_op = single_ops[i];
     const CNodePtr &kernel = single_op->kernel_;
     MS_EXCEPTION_IF_NULL(kernel);
+
+    if (EnableExecuteOrderDump()) {
+      auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
+      execute_order_tracker.ProcessNode(kernel);
+    }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", kernel->fullname_with_scope(),
                                                    op_run_info->base_op_run_info.op_name);
 

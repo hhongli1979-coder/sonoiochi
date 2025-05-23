@@ -31,6 +31,10 @@
 #include "ir/primitive.h"
 
 namespace mindspore {
+const char ExecuteOrderTracker::kDistCommSendPrimName[] = "PrimFunc_DistCommIsend";
+const char ExecuteOrderTracker::kInnerCommSendPrimName[] = "PrimFunc_InnerCommIsend";
+const char ExecuteOrderTracker::kDistCommRecvPrimName[] = "PrimFunc_DistCommIrecv";
+const char ExecuteOrderTracker::kInnerCommRecvPrimName[] = "PrimFunc_InnerCommIrecv";
 
 namespace {
 using ShapeAndType = std::tuple<std::string, std::string, std::string, std::string, size_t, size_t>;
@@ -116,8 +120,48 @@ void ExecuteOrderTracker::AddCommOrderInfo(const CommOrderInfoPtr &comm_info) {
   comm_order_info_list_.emplace_back(comm_info);
 }
 
+void ExecuteOrderTracker::ProcessPyboostCommOp(const std::shared_ptr<kernel::pyboost::OpRunner> &op,
+                                               const std::string &group, size_t comm_stream_id,
+                                               const tensor::TensorPtr &input_tensor,
+                                               const tensor::TensorPtr &output_tensor, int64_t rank) {
+  auto order_info = std::make_shared<OrderInfo>();
+  order_info->node_name = op->primitive()->name();
+  order_info->group = group;
+  order_info->stream_id = comm_stream_id;
+  AddOrderInfo(order_info);
+
+  auto comm_info = std::make_shared<CommOrderInfo>();
+  comm_info->index = order_info->index;
+  comm_info->group = order_info->group;
+  auto comm_ranks = GetCommRanks(order_info->group);
+  std::string comm_ranks_str = std::accumulate(
+    comm_ranks.begin(), comm_ranks.end(), std::string(),
+    [](const std::string &a, uint32_t b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
+  comm_info->comm_rank = comm_ranks_str;
+  comm_info->primitive = op->primitive()->ToString();
+  auto rank_str = GetCommunicationRanks(rank, comm_ranks);
+  if (comm_info->primitive == kDistCommSendPrimName || comm_info->primitive == kInnerCommSendPrimName) {
+    comm_info->dest_rank = rank_str;
+  } else if (comm_info->primitive == kDistCommRecvPrimName || comm_info->primitive == kInnerCommRecvPrimName) {
+    comm_info->src_rank = rank_str;
+  } else {
+    comm_info->root_rank = rank_str;
+  }
+
+  comm_info->input_shape = tensor::ShapeToString(input_tensor->shape());
+  comm_info->input_type = input_tensor->Dtype()->ToString();
+  comm_info->output_shape = tensor::ShapeToString(output_tensor->shape());
+  comm_info->output_type = output_tensor->Dtype()->ToString();
+  comm_info->input_size = std::to_string(input_tensor->Size());
+  comm_info->output_size = std::to_string(output_tensor->Size());
+  AddCommOrderInfo(comm_info);
+
+  if (comm_order_path_.empty()) {
+    comm_order_path_ = GetExecuteOrderFilePath(kCommExecuteOrderFileName);
+  }
+}
+
 void ExecuteOrderTracker::ProcessNode(const CNodePtr &cnode) {
-  MS_LOG(INFO) << "The execution order stored program starts running.";
   MS_EXCEPTION_IF_NULL(cnode);
   auto order_info = std::make_shared<OrderInfo>();
   order_info->node_name = cnode->fullname_with_scope();
@@ -179,15 +223,15 @@ void ExecuteOrderTracker::ProcessNode(const CNodePtr &cnode) {
 
     AddCommOrderInfo(comm_info);
 
-    // Cache the path when launching for the first time to avoid losing rank information when destroying
-    if (order_path_.empty()) {
-      order_path_ = GetExecuteOrderFilePath(kExecuteOrderFileName);
-    }
-
     if (comm_order_path_.empty()) {
       comm_order_path_ = GetExecuteOrderFilePath(kCommExecuteOrderFileName);
     }
   }
+  // Cache the path when launching for the first time to avoid losing rank information when destroying
+  if (order_path_.empty()) {
+    order_path_ = GetExecuteOrderFilePath(kExecuteOrderFileName);
+  }
+
   MS_LOG(INFO) << "Execution order storage program runs to the end.";
 }
 
@@ -250,6 +294,19 @@ std::tuple<std::string, std::string, std::string> ExecuteOrderTracker::GetCommun
   return {src_rank, dest_rank, root_rank};
 }
 
+std::string ExecuteOrderTracker::GetCommunicationRanks(int64_t rank, const std::vector<uint32_t> &comm_ranks) const {
+  auto get_rank_str = [&](int64_t rank) -> std::string {
+    uint32_t rank_value = std::numeric_limits<uint32_t>::max();
+    if (rank >= 0 && static_cast<size_t>(rank) < comm_ranks.size()) {
+      rank_value = comm_ranks[static_cast<size_t>(rank)];
+    }
+    return rank_value == std::numeric_limits<uint32_t>::max() ? "" : std::to_string(rank_value);
+  };
+  std::string rank_str = get_rank_str(rank);
+
+  return rank_str;
+}
+
 ShapeAndType ExecuteOrderTracker::GetInputOutputShapeAndType(const CNodePtr &cnode) const {
   MS_EXCEPTION_IF_NULL(cnode);
 
@@ -303,7 +360,10 @@ ShapeAndType ExecuteOrderTracker::GetInputOutputShapeAndType(const CNodePtr &cno
     return data_size * type_size;
   };
 
-  auto input_abs = cnode->input(1)->abstract();
+  AbstractBasePtr input_abs = nullptr;
+  if (cnode->inputs().size() > 1) {
+    input_abs = cnode->input(1)->abstract();
+  }
   auto output_abs = cnode->abstract();
   if (!input_abs || !output_abs) {
     return std::make_tuple("UnknownShape", "UnknownType", "UnknownShape", "UnknownType", 0, 0);
@@ -360,17 +420,16 @@ void ExecuteOrderTracker::Clear() {
   if (!order_info_list_.empty()) {
     if (order_path_.empty()) {
       MS_LOG(WARNING) << "Execute order dump path is empty, can not dump execute order.";
-      return;
+    } else {
+      WriteCsvFile(order_path_, order_info_list_, order_info_csv);
     }
-    WriteCsvFile(order_path_, order_info_list_, order_info_csv);
   }
-
   if (!comm_order_info_list_.empty()) {
     if (comm_order_path_.empty()) {
       MS_LOG(WARNING) << "Comm execute order dump path is empty, can not dump comm execute order.";
-      return;
+    } else {
+      WriteCsvFile(comm_order_path_, comm_order_info_list_, comm_order_csv);
     }
-    WriteCsvFile(comm_order_path_, comm_order_info_list_, comm_order_csv);
   }
 
   MS_LOG(INFO) << "ExecuteOrderTracker data dumped successfully.";
