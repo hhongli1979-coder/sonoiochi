@@ -58,9 +58,15 @@ grouped_matmul_v4:
         act_type:
             dtype: int
             default: 0
+        output_type:
+            dtype: TypeId
+            arg_handler: dtype_to_type_id
+            default: None
     returns:
         out:
             dtype: tuple[tensor]
+    labels:
+        side_effect_mem: True
     dispatch:
         enable: True
         Ascend: GroupedMatmulV4Ascend
