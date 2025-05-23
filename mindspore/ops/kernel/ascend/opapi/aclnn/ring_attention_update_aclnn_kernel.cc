@@ -80,6 +80,9 @@ void RingAttentionUpdateAscend::GetWorkSpaceInfo(const std::vector<KernelTensor 
   if (layout_str != "SBH" && layout_str != "TND") {
     MS_EXCEPTION(ValueError) << "For RingAttentionUpdate, the value of 'layout' must be SBH/TND.";
   }
+  if (layout_str == "TND" && inputs[kIndex6]->GetType()->type_id() == kMetaTypeNone) {
+    MS_LOG(EXCEPTION) << "For 'RingAttentionUpdate', 'actual_seq_qlen' cannot be None when layout is TND.";
+  }
   std::shared_ptr<KernelTensor> actual_seq_qlen_tensor;
   auto actual_seq_qlen_ptr = inputs[kIndex6];
   std::vector<int64_t> actual_seq_qlen_vector;
