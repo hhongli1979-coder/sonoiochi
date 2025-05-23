@@ -194,7 +194,7 @@ class DynamicProfilerConfigContext:
             else:
                 self._data_simplification = False
         else:
-            self._data_simplification = json_data.get("data_simplification", False)
+            self._data_simplification = json_data.get("data_simplification", True)
 
     def _parse_l2_cache(self, json_data):
         """ Parse the l2_cach from JSON data."""
