@@ -156,7 +156,8 @@ std::vector<PassItem> GetJitPasses(const ResourcePtr &resource, bool build_top_g
     (void)jit_passes.emplace_back(kValidate, ValidatePass);
   }
 
-  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY);
+  auto is_precompile_only = MsContext::GetInstance()->get_param<bool>(MS_CTX_PRECOMPILE_ONLY) ||
+                            common::GetEnv("MS_DEV_PRECOMPILE_ONLY") == "1";
   if (is_precompile_only) {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
     return jit_passes;
