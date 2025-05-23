@@ -3434,7 +3434,7 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
   MS_LOG(INFO) << "End Graph Output Process";
 
   MS_LOG(INFO) << "Start Update Ref Node for Gpto";
-  UpdateRefNodeGpto(kernel_graph, &cnode_to_task);
+  //UpdateRefNodeGpto(kernel_graph, &cnode_to_task);
   MS_LOG(INFO) << "End Update Ref Node for Gpto";
 
   Memory memory_lower_bound = 0;
