@@ -185,6 +185,10 @@ Status TensorLayout::InitFromExtendVector(const Shape &device_matrix, const std:
     }
     int64_t accu_shp = 1;
     for (size_t j = 0; j < tensor_map[i].size() - 1; ++j) {
+      if (tensor_map[i][j] < 0) {
+        reshaped_tensor_shape.push_back(1);
+        continue;
+      }
       size_t tensor_index = device_arrangement.size() - 1 - static_cast<size_t>(tensor_map[i][j]);
       auto shard_size = device_arrangement[tensor_index];
       accu_shp *= shard_size;
