@@ -47,12 +47,7 @@ void AbstractActor::RunOpData(OpData<KernelTensor> *const input_data, OpContext<
        !TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNullptr))) {
     std::stringstream error_info;
     error_info << "The input_data does not have a valid ptr of actor:" << GetAID().Name()
-               << " with index:" << input_data->index_ << ", flag:" << device_tensor->flag()
-               << " device address:" << device_tensor << ", kernel tensor: " << input_data->data_
-               << " ref count:" << device_tensor->ref_count()
-               << " dynamic ref count:" << device_tensor->dynamic_ref_count()
-               << " origin ref count:" << device_tensor->original_ref_count()
-               << " new ref count:" << device_tensor->new_ref_count();
+               << " with index:" << input_data->index_ << " kernel tensor:" << input_data->data_->PrintInfo();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info.str());
   }
   auto &sequential_num = context->sequential_num_;
