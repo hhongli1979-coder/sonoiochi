@@ -1649,8 +1649,8 @@ ValuePtr ConvertTensorToInt64(const py::object &obj) {
   if (tensor == nullptr) {
     return nullptr;
   }
-  if (tensor->DataSize() != 1) {
-    MS_LOG(ERROR) << "Can only convert tensor with one element to int, but got " << tensor->ToString();
+  if (tensor->shape().size() != 0) {
+    MS_LOG(ERROR) << "Can only convert 0-dim tensor to int, but got " << tensor->ToString();
     return nullptr;
   }
   if (tensor->data_type() == kNumberTypeInt64) {
@@ -1674,8 +1674,8 @@ ValuePtr ConvertTensorToInt(const py::object &obj) {
   if (tensor == nullptr) {
     return nullptr;
   }
-  if (tensor->DataSize() != 1) {
-    MS_LOG(ERROR) << "Can only convert tensor with one element to int, but got " << tensor->ToString();
+  if (tensor->shape().size() != 0) {
+    MS_LOG(ERROR) << "Can only convert 0-dim tensor to int, but got " << tensor->ToString();
     return nullptr;
   }
   switch (tensor->data_type()) {
@@ -1716,8 +1716,8 @@ ValuePtr ConvertTensorToFloat(const py::object &obj) {
   if (tensor == nullptr) {
     return nullptr;
   }
-  if (tensor->DataSize() != 1) {
-    MS_LOG(ERROR) << "Can only convert tensor with one element to float, but got " << tensor->ToString();
+  if (tensor->shape().size() != 0) {
+    MS_LOG(ERROR) << "Can only convert 0-dim tensor to float, but got " << tensor->ToString();
     return nullptr;
   }
   if (tensor->data_type() != kNumberTypeFloat64) {
@@ -1744,8 +1744,8 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
   if (tensor == nullptr) {
     return nullptr;
   }
-  if (tensor->DataSize() != 1) {
-    MS_EXCEPTION(ValueError) << "Can only convert tensor with one element to number, but got " << tensor->ToString();
+  if (tensor->shape().size() != 0) {
+    MS_EXCEPTION(ValueError) << "Can only convert 0-dim tensor to number, but got " << tensor->ToString();
   }
 
   switch (tensor->data_type()) {
@@ -1905,7 +1905,7 @@ static const std::unordered_map<int32_t, OpDefConvertFunc> kConverters = {
 
   // TypeCas6: convert int/bool to float
   {CombineTypesForTypeCast(mindspore::ops::DT_INT, mindspore::ops::DT_FLOAT), ConvertBoolOrIntToFloat},
-};
+  {CombineTypesForTypeCast(mindspore::ops::DT_BOOL, mindspore::ops::DT_FLOAT), ConvertBoolOrIntToFloat}};
 
 OpDefConvertFunc GetConverterByType(int32_t dtype) {
   auto it = kConverters.find(dtype);

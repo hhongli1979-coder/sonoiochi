@@ -129,6 +129,5 @@ def test_method_clamp_exception():
     def func(x, min, max):
       return x.clamp(min, max)
 
-    with pytest.raises(TypeError) as raise_info:
-        func(ms.Tensor([1, 2, 3, 4, 5]), ms.Tensor(2), 4)
-    assert "Failed calling clamp with" in str(raise_info.value)
+    with pytest.raises(ValueError):
+        func(ms.Tensor([1, 2, 3, 4, 5]), ms.Tensor([2]), 4)
