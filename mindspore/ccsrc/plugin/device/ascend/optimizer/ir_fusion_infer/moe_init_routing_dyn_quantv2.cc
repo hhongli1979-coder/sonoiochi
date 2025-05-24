@@ -109,7 +109,6 @@ static AnfNodePtr NewGetIteamOut(const FuncGraphPtr &graph, const AnfNodePtr &no
 }
 
 bool MoeInitRoutingDynQuantV2Fusion::IsSupport(const AnfNodePtr &node, const EquivPtr &equiv) const {
-  auto constexpr kScaleOutIdx = 1;
   auto x = utils::cast<AnfNodePtr>((*equiv)[x_]);
   auto drop_pad_mode = utils::cast<AnfNodePtr>((*equiv)[drop_pad_mode_]);
   const std::set<TypeId> support_dtype = {kNumberTypeFloat16, kNumberTypeBFloat16};
@@ -130,11 +129,6 @@ bool MoeInitRoutingDynQuantV2Fusion::IsSupport(const AnfNodePtr &node, const Equ
     return false;
   }
 
-  auto smooth_scale_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, kScaleOutIdx);
-  if (smooth_scale_dtype != kMetaTypeNone) {
-    MS_LOG(INFO) << "do not support fusion when smooth_scale is not None, smooth_scale_dtype = " << smooth_scale_dtype;
-    return false;
-  }
   return true;
 }
 
