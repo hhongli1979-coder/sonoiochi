@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_func_builder.h"
+#include "mindspore/ccsrc/frontend/operator/meta_dsl/meta_func_builder.h"
 #include <algorithm>
 #include <utility>
 #include "ir/anf.h"
@@ -22,7 +22,7 @@
 #include "abstract/abstract_value.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "frontend/operator/cc_implementations.h"
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/common/meta_impl.h"
+#include "mindspore/ccsrc/frontend/operator/meta_dsl/meta_impl.h"
 
 namespace mindspore::prim {
 void MetaFuncBuilder::BeginFunc() {
@@ -39,7 +39,9 @@ FuncGraphPtr MetaFuncBuilder::EndFunc() const {
 
 AnfNodePtr MetaFuncBuilder::AddParameter(const std::string &name) {
   MS_LOG(DEBUG) << "Add parameter '" << name << "' to " << name_;
-  return graph_->add_parameter();
+  auto param = graph_->add_parameter();
+  param->set_name(name);
+  return param;
 }
 
 void MetaFuncBuilder::SetOutput(const AnfNodePtr &output) {

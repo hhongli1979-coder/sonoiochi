@@ -23,3 +23,5 @@ if(NOT BUILD_LITE)
 
     include(cmake/ops_host.cmake)
 endif()
+
+add_subdirectory(func_op)

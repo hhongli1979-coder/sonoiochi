@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/func_op/gmm.h"
+#include "mindspore/ops/func_op/gmm.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 #include "mindspore/ops/ops_utils/op_constants.h"
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/func_op/gmm_common_utils.h"
+#include "mindspore/ops/func_op/gmm_common_utils.h"
 
 namespace mindspore::prim {
 void CheckGmmInputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args) {

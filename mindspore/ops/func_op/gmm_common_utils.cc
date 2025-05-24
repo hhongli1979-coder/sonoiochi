@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "mindspore/ccsrc/frontend/operator/meta_dsl/func_op/gmm_common_utils.h"
+#include "mindspore/ops/func_op/gmm_common_utils.h"
 #include <set>
 #include "mindspore/core/include/utils/value_utils.h"
 
