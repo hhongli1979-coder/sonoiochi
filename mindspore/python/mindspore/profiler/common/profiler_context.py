@@ -291,6 +291,16 @@ class ProfilerContext:
         return self._profiler_params_mgr.mstx
 
     @property
+    def mstx_domain_include(self) -> List[str]:
+        """Get the mstx domain include from ProfilerParameters."""
+        return self._profiler_params_mgr.mstx_domain_include
+
+    @property
+    def mstx_domain_exclude(self) -> List[str]:
+        """Get the mstx domain exclude from ProfilerParameters."""
+        return self._profiler_params_mgr.mstx_domain_exclude
+
+    @property
     def data_simplification(self) -> bool:
         """Get the data simplification from ProfilerParameters."""
         return self._profiler_params_mgr.data_simplification
@@ -303,6 +313,11 @@ class ProfilerContext:
                            f"but got {type(value)}, reset to True.")
             value = True
         self._profiler_params_mgr.data_simplification = value
+
+    @property
+    def record_shapes(self) -> bool:
+        """Get the record shapes from ProfilerParameters."""
+        return self._profiler_params_mgr.record_shapes
 
     @property
     def device_target(self) -> str:
