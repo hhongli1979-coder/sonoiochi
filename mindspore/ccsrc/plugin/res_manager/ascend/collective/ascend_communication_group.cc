@@ -15,6 +15,14 @@
  */
 
 #include "plugin/res_manager/ascend/collective/ascend_communication_group.h"
+#if defined(_WIN32) || defined(_WIN64)
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#pragma comment(lib, "ws2_32.lib")
+#else
+#include <arpa/inet.h>
+// #include <sys/socket.h>
+#endif
 #include <map>
 #include <variant>
 #include <unordered_map>
@@ -35,6 +43,7 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
+constexpr uint32_t kHcclCommConfigNslbDp = 6;
 AscendCommunicationGroup::AscendCommunicationGroup(
   const std::string &name, const std::vector<uint32_t> &group_ranks, uint32_t global_rank, uint32_t local_group_rank,
   uint32_t local_group_size, const std::unordered_map<std::string, std::variant<uint32_t, std::string>> &hccl_config)
@@ -149,6 +158,18 @@ HcclCommConfig AscendCommunicationGroup::CreateHcclCommConfig() {
   HcclCommConfig config;
   InitHcclCommConfig(&config);
 
+  // Set up nslb-dp config.
+  if (isSupportConfigParameter(kHcclCommConfigNslbDp)) {
+    uint64_t job_id = 0;
+    uint32_t node_id = 0;
+    if (SetNslbCommConfig(&job_id, &node_id)) {
+      config.hcclJobId = job_id;
+      config.hcclNodeId = node_id;
+    } else {
+      MS_LOG(WARNING) << "Failed to set hcclJobId and hcclNodeId for NSLB-DP.";
+    }
+  }
+
   if (hccl_config_.empty()) {
     return config;
   }
@@ -247,24 +268,74 @@ void *AscendCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
   return &unique_id_;
 }
 
-bool AscendCommunicationGroup::SetGlobalCommInfo(uint32_t master_ip, uint32_t master_port, uint32_t total_rank_size,
-                                                 uint32_t node_rank, uint32_t local_rank_size) {
-  MS_LOG(WARNING) << "Start to SetGlobalCommInfo for " << name_ << ", master_ip:" << master_ip
-                  << ", master_port:" << master_port << ", node_rank:" << node_rank
-                  << ", total_rank_size:" << total_rank_size << ", local_rank_size" << local_rank_size;
-  int32_t ret = hccl::HcclAdapter::GetInstance().HcclSetGlobalCommInfo(master_ip, master_port, total_rank_size,
-                                                                       node_rank, local_rank_size);
-  if (ret == static_cast<int32_t>(HCCL_E_NOT_SUPPORT)) {
-    MS_LOG(INFO) << "HcclSetGlobalCommInfo is not supported.";
-  } else if (ret != static_cast<int32_t>(HCCL_SUCCESS)) {
-    MS_LOG(ERROR) << "Failed to set HCCL global comm info: " << CALL_ASCEND_API(aclGetRecentErrMsg);
+uint32_t ip_to_uint32(const std::string &ip_addr) {
+  // Windows needs to startup Winsock.
+#if defined(_WIN32) || defined(_WIN64)
+  WSADATA wsaData;
+  if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
+    MS_LOG(WARNING) << "WSAStartup failed!";
+    return 0;
+  }
+#endif
+
+  struct sockaddr_in sa = {};
+  bool success_flag = (inet_pton(AF_INET, ip_addr.c_str(), &sa.sin_addr) == 1);
+  uint32_t result = success_flag ? ntohl(sa.sin_addr.s_addr) : 0;
+
+#if defined(_WIN32) || defined(_WIN64)
+  WSACleanup();
+#endif
+
+  if (!success_flag) {
+    MS_LOG(WARNING) << "Invalid IPv4 address: " << ip_addr;
+  }
+  return result;
+}
+
+bool AscendCommunicationGroup::SetNslbCommConfig(uint64_t *job_id, uint32_t *node_id) {
+  MS_EXCEPTION_IF_NULL(job_id);
+  MS_EXCEPTION_IF_NULL(node_id);
+  std::string master_addr = common::GetEnv("MS_SCHED_HOST");
+  if (master_addr.empty()) {
+    MS_LOG(WARNING) << "MS_SCHED_HOST is not set, will not set hccl comm config for NSLB-DP.";
     return false;
   }
-  MS_LOG(WARNING) << "End to SetGlobalCommInfo for " << name_;
+  uint32_t master_ip = ip_to_uint32(master_addr);
+  if (master_ip == 0) {
+    MS_LOG(WARNING) << "master_ip is 0, will not set hccl comm config for NSLB-DP.";
+    return false;
+  }
+
+  if (common::GetEnv("MS_SCHED_PORT").empty()) {
+    MS_LOG(WARNING) << "MS_SCHED_PORT is not set, will not set hccl comm config for NSLB-DP.";
+    return false;
+  }
+  uint32_t master_port = static_cast<uint32_t>(std::stoi(common::GetEnv("MS_SCHED_PORT")));
+
+  uint32_t node_rank;
+  std::string env_node_rank = common::GetEnv("MS_NODE_RANK");
+  if (!env_node_rank.empty() && std::stoi(env_node_rank) >= 0) {
+    node_rank = static_cast<uint32_t>(std::stoi(env_node_rank));
+  } else {
+    std::string worker_addr = common::GetEnv("MS_WORKER_IP");
+    if (worker_addr.empty()) {
+      MS_LOG(WARNING) << "MS_WORKER_IP is not set while MS_NODE_RANK is not set to a non-negative integer, will not "
+                         "set hccl comm config for NSLB-DP.";
+      return false;
+    }
+    node_rank = ip_to_uint32(worker_addr);
+    if (node_rank == 0) {
+      MS_LOG(WARNING) << "node_rank is 0, will not set hccl comm config for NSLB-DP.";
+      return false;
+    }
+  }
+
+  *job_id = ((uint64_t)master_ip << 32) | master_port;
+  *node_id = node_rank;
   return true;
 }
 
-bool AscendCommunicationGroup::IsSupportConfigParameter(HcclCommConfigCapability config_parameter) {
+bool AscendCommunicationGroup::IsSupportConfigParameter(uint32_t config_parameter) {
   return config_parameter < hccl::HcclAdapter::GetInstance().HcclGetCommConfigCapability();
 }
 
