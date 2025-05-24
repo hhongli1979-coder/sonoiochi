@@ -272,7 +272,7 @@ void EinsumExtAdjustOperands(const std::vector<TensorPtr> &operands_list,
 
     for (auto &axis : perm_axis) {
       if (axis == kIdleIdx) {
-        operand = expand_dims(operand, std::make_shared<Int64Imm>(dim));
+        operand = expand_dims_view(operand, std::make_shared<Int64Imm>(dim));
         axis = dim++;
       }
     }
