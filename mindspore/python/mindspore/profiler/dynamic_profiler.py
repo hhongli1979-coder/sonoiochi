@@ -273,10 +273,7 @@ class DynamicProfilerMonitorBase(Callback):
         start_step = args.start_step
         stop_step = args.stop_step
 
-        if start_step == -1 or stop_step == -1:
-            return
-
-        if self._step_num < start_step:
+        if not self._is_valid_start_stop_step(start_step, stop_step):
             return
 
         if self._start_step != start_step or self._stop_step != stop_step:
@@ -320,6 +317,20 @@ class DynamicProfilerMonitorBase(Callback):
             }
 
             self._profiler = Profiler(**profiler_config)
+
+    def _is_valid_start_stop_step(self, start_step, stop_step):
+        """Verify whether start_step and stop_step are valid parameters."""
+        if start_step < 0 or stop_step < 0:
+            return False
+
+        if self._step_num < start_step:
+            return False
+
+        if self._step_num > stop_step:
+            logger.warning("stop_step must be greater than step_num, but get stop_step = %d", stop_step)
+            return False
+
+        return True
 
     @no_exception_func()
     def _call_dyno_monitor(self, dyno_args):
@@ -378,8 +389,9 @@ class DynamicProfilerMonitorBase(Callback):
         """Init config json file"""
         if self._rank_id == 0:
             if not os.path.exists(self._cfg_json_path):
-                logger.warning("cfg_path is not exist, create default cfg json")
-                FileManager.create_json_file(self._cfg_path, DynamicProfilerConfigContext.vars,
+                logger.info("cfg_path is not exist, create default cfg json")
+                default_dy_config_context = DynamicProfilerConfigContext({})
+                FileManager.create_json_file(self._cfg_path, default_dy_config_context.vars,
                                              "profiler_config.json", indent=4)
         else:
             logger.info("rank_id is not 0, skip init cfg json")
