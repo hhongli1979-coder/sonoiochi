@@ -20,6 +20,9 @@ import abc
 import math
 import numbers
 import numpy as np
+import os
+
+os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = "1"
 
 from mindspore.communication.management import get_group_size
 from mindspore.common._utils import is_shape_unknown
