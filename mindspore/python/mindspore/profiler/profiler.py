@@ -691,7 +691,7 @@ class Profile:
 
     Args:
         start_profile (bool, optional): The start_profile parameter controls whether to enable or disable performance
-            data collection based on conditions. Default: ``True`` .
+            data collection based on conditions. Default: ``False`` .
         activities (list, optional): The activities to collect.
             Default: ``[ProfilerActivity.CPU, ProfilerActivity.NPU]``.
 
@@ -801,7 +801,7 @@ class Profile:
             profile_memory: bool = False,
             data_process: bool = False,
             parallel_strategy: bool = False,
-            start_profile: bool = True,
+            start_profile: bool = False,
             hbm_ddr: bool = False,
             pcie: bool = False,
             sync_enable: bool = True,
@@ -859,7 +859,7 @@ class Profile:
 
         Raises:
             RuntimeError: If the profile has already started.
-            RuntimeError: If the `start_profile` parameter is not set or is set to ``True``.
+            RuntimeError: If the `start_profile` is set to ``True``.
 
         Examples:
             >>> import numpy as np
