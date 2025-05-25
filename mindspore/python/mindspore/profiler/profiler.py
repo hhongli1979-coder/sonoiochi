@@ -818,7 +818,7 @@ class Profile:
         self._hbm_ddr = hbm_ddr
         self._pcie = pcie
         self._sync_enable = sync_enable
-        self._schedule = schedule
+        self._schedule = schedule or Schedule(wait=0, active=1)
         self._on_trace_ready = on_trace_ready
         self._experimental_config = experimental_config or _ExperimentalConfig()
         self._profiler = Profiler(

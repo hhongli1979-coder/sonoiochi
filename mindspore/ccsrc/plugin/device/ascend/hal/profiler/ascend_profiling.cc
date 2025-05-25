@@ -209,8 +209,6 @@ uint64_t AscendProfiler::GetAclProfMask(aclprofAicoreMetrics aicMetrics) {
 
 void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id, const std::string &profiling_options) {
   MS_LOG(INFO) << "Init AscendProfiler";
-  device::ascend::AscendHalManager::GetInstance().InitializeAcl();
-  (void)ErrorManagerAdapter::Init();
   InitAscendProfilerConfig(profiling_path, device_id, profiling_options);
   FeatureMgr::Instance().Init();
 
