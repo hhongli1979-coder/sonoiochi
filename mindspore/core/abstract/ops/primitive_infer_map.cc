@@ -143,12 +143,15 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode, bool is_proto)
     return {};
   }
   auto prim_name = primitive->name();
+  MS_LOG(WARNING) << "Get value depend arg indices for prim name: " << prim_name;
   std::set<int64_t> ori = {};
   auto op_infer_opt = GetPrimitiveInferImpl(primitive);
   if (!op_infer_opt.has_value()) {
     // some operator will be mapped to new operator on Ascend like GatherV2, however they use same Infer information
     if (primitive->HasAttr(kAttrMeOpName)) {
       auto ori_prim_name = GetValue<std::string>(primitive->GetAttr(kAttrMeOpName));
+      MS_LOG(WARNING) << "auto ori_prim_name = GetValue<std::string>(primitive->GetAttr(kAttrMeOpName)): "
+                      << ori_prim_name;
       op_infer_opt = GetPrimitiveInferImpl(std::make_shared<Primitive>(ori_prim_name));
     }
   }
@@ -167,7 +170,7 @@ std::set<int64_t> GetValueDependArgIndices(const CNodePtr &cnode, bool is_proto)
       }
     }
   } else if (ori.empty()) {
-    MS_LOG(DEBUG) << "Not find infer function GetValueDependArgIndices, prim name: " << prim_name;
+    MS_LOG(WARNING) << "Not find infer function GetValueDependArgIndices, prim name: " << prim_name;
     // if not found in infer, consider all the non-tensor inputs as value depend args.
     ori = ops::GetInputDependValueList(primitive);
     if (prim_name == kNameAvgPoolGrad && primitive->HasAttr(kAttrValueDepend)) {
