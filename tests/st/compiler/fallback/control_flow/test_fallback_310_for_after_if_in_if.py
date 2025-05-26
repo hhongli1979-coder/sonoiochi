@@ -22,6 +22,34 @@ context.set_context(mode=context.GRAPH_MODE)
 @case_register.level1
 @case_register.target_gpu
 @case_register.target_ascend
+def test_for_after_if_in_if_tensor():
+    """
+    Feature: JIT Fallback
+    Description: Test fallback with control flow.
+    Expectation: No exception.
+    """
+    @jit(backend="ms_backend")
+    def control_flow_for_after_if_in_if():
+        x = Tensor([1])
+        y = Tensor([0])
+        if x + y == Tensor(1):
+            if x > Tensor(0):
+                x += 5
+            else:
+                x += 7
+        else:
+            x += 2
+            y += 3
+        for i in range(5):
+            y += i
+        return x + y
+    res = control_flow_for_after_if_in_if()
+    assert res == 16
+
+
+@case_register.level1
+@case_register.target_gpu
+@case_register.target_ascend
 def test_for_after_if_in_if_tensor_2():
     """
     Feature: JIT Fallback
