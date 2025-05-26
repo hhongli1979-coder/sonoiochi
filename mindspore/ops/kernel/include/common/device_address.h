@@ -536,14 +536,18 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   // Free the ptr in user data when the ref count is 0.
   virtual void ClearUserData() {}
 
+  bool Allocate(uint32_t stream_id);
+
   // The interface of flag.
   size_t flag() const;
   void set_flag(size_t flag);
   void UpdateFlag(size_t flag);
   void ClearFlag(size_t flag);
   std::pair<AnfNodeWeakPtr, size_t> node_index() const;
-  void set_deleter(const std::function<void(uint8_t *)> &deleter);
+  void set_deleter(const std::function<void(uint8_t *)> &deleter) override;
+  void set_allocator(const std::function<bool(void *, uint32_t)> &allocator) override;
   std::function<void(uint8_t *)> deleter() const;
+  std::function<bool(void *, uint32_t)> allocator() const;
 
   // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
   // user data to device ptr.
@@ -604,6 +608,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   bool need_sync_user_data_{false};
   // The specified deleter to release memory
   std::function<void(uint8_t *)> deleter_;
+
+  std::function<bool(void *, uint32_t)> allocator_;
 
   ContinuousDeviceAddressesPtr continuous_device_addresses_{nullptr};
 

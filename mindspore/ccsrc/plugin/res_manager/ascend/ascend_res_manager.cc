@@ -51,6 +51,7 @@
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "common/device_address_allocator.h"
 #include "common/kernel_callback.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
@@ -345,6 +346,11 @@ void AscendResManager::Destroy() {
 bool AscendResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
 bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  auto allocator = address->allocator();
+  return allocator(address, stream_id);
+}
+
+bool AscendResManager::AllocateMemoryImpl(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
 
@@ -568,6 +574,7 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress() const {
   auto device_address = std::make_shared<AscendDeviceAddress>();
   device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
   device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
+  device_address->set_allocator(GetDeviceAddressAllocator(DeviceType::kAscend));
   return device_address;
 }
 
@@ -588,6 +595,7 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress(void *ptr, size_t size, c
   auto device_address = std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id,
                                                               real_device_name, real_device_id, stream_id);
   device_address->set_user_data(user_data);
+  device_address->set_allocator(GetDeviceAddressAllocator(DeviceType::kAscend));
   return device_address;
 }
 
@@ -1174,6 +1182,18 @@ void AscendResManager::InitializeForGe() const {
 }
 
 MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceType::kAscend, AscendResManager);
+
+REG_DEVICE_ADDRESS_ALLOCATOR(DeviceType::kAscend, ([](void *address, uint32_t stream_id) -> bool {
+                               auto address_ptr = static_cast<DeviceAddress *>(address);
+                               auto ms_context = MsContext::GetInstance();
+                               MS_EXCEPTION_IF_NULL(ms_context);
+                               auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+                               const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+                               device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+                               auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+                               MS_EXCEPTION_IF_NULL(res_manager);
+                               return res_manager->AllocateMemoryImpl(address_ptr, stream_id);
+                             }));
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

@@ -115,6 +115,7 @@ void DeviceAddress::CloneDeviceAddress(const DeviceAddressPtr &device_address) {
   device_address->set_is_view(is_view_);
   device_address->set_status(status_);
   device_address->set_deleter(deleter_);
+  device_address->set_allocator(allocator_);
   device_address->set_continuous_device_addresses(continuous_device_addresses_);
   device_address->set_user_data(user_data_);
   device_address->set_need_sync_user_data(need_sync_user_data_);
@@ -373,10 +374,12 @@ void DeviceAddress::Swap(DeviceAddress *other) {
 
   other->set_from_mem_pool(this->from_mem_pool());
   other->set_deleter(deleter());
+  other->set_allocator(allocator());
   other->set_need_sync_user_data(need_sync_user_data_);
   SetDevicePtr(nullptr);
   this->set_from_mem_pool(false);
   deleter_ = nullptr;
+  allocator_ = nullptr;
   set_managed_by_somas(other->managed_by_somas());
   if (this->heterogeneous_info() != nullptr) {
     other->set_heterogeneous_info(std::make_shared<HeterogeneousInfo>());
@@ -410,7 +413,13 @@ std::pair<AnfNodeWeakPtr, size_t> DeviceAddress::node_index() const { return nod
 
 void DeviceAddress::set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
 
+void DeviceAddress::set_allocator(const std::function<bool(void *, uint32_t)> &allocator) { allocator_ = allocator; }
+
+bool DeviceAddress::Allocate(uint32_t stream_id) { return allocator_(this, stream_id); }
+
 std::function<void(uint8_t *)> DeviceAddress::deleter() const { return deleter_; }
+
+std::function<bool(void *, uint32_t)> DeviceAddress::allocator() const { return allocator_; }
 
 bool DeviceAddress::need_sync_user_data() { return need_sync_user_data_; }
 

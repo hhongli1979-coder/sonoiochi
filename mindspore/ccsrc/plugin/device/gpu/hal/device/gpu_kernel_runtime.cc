@@ -117,12 +117,16 @@ bool GPUKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size, in
 
 DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) const {
-  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id);
+  auto device_address = std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id);
+  device_address->set_allocator(GetDeviceAddressAllocator(DeviceType::kGPU));
+  return device_address;
 }
 
 DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id, const KernelWithIndex &node_index) const {
-  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index);
+  auto device_address = std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index);
+  device_address->set_allocator(GetDeviceAddressAllocator(DeviceType::kGPU));
+  return device_address;
 }
 
 bool GPUKernelRuntime::InitDevice() {

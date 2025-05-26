@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 #include <string>
+#include "common/device_address_allocator.h"
 #include "plugin/res_manager/gpu/device/gpu_memory_manager.h"
 #include "plugin/res_manager/gpu/device_context_conf/op_precision_conf.h"
 #include "plugin/res_manager/gpu/device_context_conf/op_tuning_conf.h"
@@ -165,6 +166,11 @@ void GPUResManager::FreePartMemorys(const std::vector<void *> &free_addrs, const
 }
 
 bool GPUResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  auto allocator = address->allocator();
+  return allocator(address, stream_id);
+}
+
+bool GPUResManager::AllocateMemoryImpl(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
   auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
   if (device_name_in_address != GetDeviceNameByType(res_key_.device_name_)) {
@@ -386,6 +392,7 @@ DeviceAddressPtr GPUResManager::CreateDeviceAddress() const {
   auto device_address = std::make_shared<GPUDeviceAddress>();
   device_address->set_device_name(GetDeviceNameByType(res_key_.device_name_));
   device_address->set_device_id(res_key_.device_id_);
+  device_address->set_allocator(GetDeviceAddressAllocator(DeviceType::kGPU));
   return device_address;
 }
 
@@ -574,6 +581,18 @@ std::shared_ptr<void> GPUResManager::AllocateHostMemory(size_t size) const {
 }
 
 MS_REGISTER_HAL_RES_MANAGER(kGPUDevice, DeviceType::kGPU, GPUResManager);
+
+REG_DEVICE_ADDRESS_ALLOCATOR(DeviceType::kGPU, ([](void *address, uint32_t stream_id) -> bool {
+                               auto address_ptr = static_cast<DeviceAddress *>(address);
+                               auto ms_context = MsContext::GetInstance();
+                               MS_EXCEPTION_IF_NULL(ms_context);
+                               auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+                               const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+                               device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+                               auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+                               MS_EXCEPTION_IF_NULL(res_manager);
+                               return res_manager->AllocateMemoryImpl(address_ptr, stream_id);
+                             }));
 }  // namespace gpu
 }  // namespace device
 }  // namespace mindspore

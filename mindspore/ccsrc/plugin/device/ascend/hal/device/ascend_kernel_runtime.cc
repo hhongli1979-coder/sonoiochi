@@ -19,6 +19,7 @@
 #include <vector>
 #include <memory>
 #include <set>
+#include "common/device_address_allocator.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "include/common/utils/signal_util.h"
@@ -318,6 +319,7 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
     std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
   ascend_device_address_ptr->set_is_ptr_persisted(true);
+  ascend_device_address_ptr->set_allocator(GetDeviceAddressAllocator(DeviceType::kAscend));
   return ascend_device_address_ptr;
 }
 
@@ -335,6 +337,8 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
 
   ascend_device_address_ptr->SetNodeIndex(node_index.first, node_index.second);
   ascend_device_address_ptr->set_is_ptr_persisted(true);
+  ascend_device_address_ptr->set_allocator(GetDeviceAddressAllocator(DeviceType::kAscend));
+  kernel_tensor->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
 
   return ascend_device_address_ptr;
 }
