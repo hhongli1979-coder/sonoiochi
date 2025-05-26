@@ -47,6 +47,9 @@ static AbstractBasePtr MakeAbstract(const ShapeVector &shape, const TypeId type,
   if (value == mindspore::kNone) {
     return std::make_shared<abstract::AbstractNone>();
   }
+  if (shape.empty() && value != nullptr && value != kValueAny) {
+    return std::make_shared<abstract::AbstractScalar>(value);
+  }
   auto abs = abstract::MakeAbstract(shape, type);
   if (value) {
     abs->set_value(value);
@@ -279,7 +282,8 @@ TEST_P(GeneralInferTest, test_infer) {
     get_shape_and_type_from_abs(out_abs, infer_shapes, infer_types, op_type);
     EXPECT_EQ(expect_shapes, infer_shapes) << "Inferred wrong shape for MetaOp infer.";
     EXPECT_EQ(expect_types, ToTypeName(infer_types)) << "Inferred wrong type for MetaOp infer.";
-    GTEST_SKIP() << "MetaOp infer test case end.";
+    SUCCEED() << "MetaOp infer test case end.";
+    return;
   }
 
   const auto prim = std::make_shared<Primitive>(op_type);
