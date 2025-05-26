@@ -157,6 +157,26 @@ ValuePtr CreateInsertGradientOf(const py::function &hook_fn) {
   return converted_res;
 }
 
+
+std::vector<float> GetCurMemUsage() {
+  size_t vm_size = 0; // 虚拟内存
+  size_t vm_rss = 0;  // 物理内存
+  FILE * file = fopen("/proc/self/status", "r");
+  char line[128];
+  while (fgets(line, 128, file) != NULL) {
+    if (strncmp(line, "VmSize:", 7) == 0) {
+      sscanf(line + 8, "%zu", &vm_size);
+    }
+    else if (strncmp(line, "VmRSS:", 6) == 0) {
+      sscanf(line + 7, "%zu", &vm_rss);
+    }
+  }
+  fclose(file);
+  float vm_size_f = ((float)vm_size);
+  float vm_rss_f = ((float)vm_rss);
+  return {vm_size_f, vm_rss_f};
+}
+
 bool IsGradFgCaller(const AnfNodePtr &node) {
   auto cnode = dyn_cast<CNode>(node);
   if (cnode == nullptr || cnode->empty()) {
@@ -1302,7 +1322,11 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
   MS_EXCEPTION_IF_NULL(resource);
   size_t counter = 0;
   for (auto &pass : passes) {
+
+
     std::string pass_name = pass.first;
+    MS_LOG(ERROR) << "Memory OptimizeAction before " << pass_name << " " << GetCurMemUsage();
+
     MsProfileStatGuard stat_guard(std::move(pass_name), "compile_irpass", true);
     ProcessStatus::GetInstance().RecordStart(pass.first);
     uint64_t start_time = profiler::GetClockSyscnt();
@@ -1338,6 +1362,7 @@ bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &pa
     ProfileExecute(profile_context, pass_func);
     (void)profiler::CollectHostInfo(kCompiler, kOptimize, pass.first, start_time, profiler::GetClockSyscnt(), 0);
     ProcessStatus::GetInstance().RecordEnd();
+    MS_LOG(ERROR) << "Memory OptimizeAction after " << pass_name << " " << GetCurMemUsage();
   }
 
   return true;
