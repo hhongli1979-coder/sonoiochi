@@ -31,6 +31,7 @@
 #include "cxx_api/acl_utils.h"
 #include "utils/ms_utils_secure.h"
 #include "tools/common/graph_util.h"
+#include "tools/common/string_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/optimizer/graph/remove_load_pass.h"
 #include "src/extendrt/utils/func_graph_utils.h"
@@ -523,7 +524,27 @@ uint32_t GeGraphExecutor::GetDeviceID() const {
   return ascend_info->GetDeviceID();
 }
 
+bool GeGraphExecutor::PreprocessConfigInfos() {
+  for (auto &config_info : config_infos_) {
+    for (auto &config_item : config_info.second) {
+      if (!lite::EraseBlankSpaceAndLineBreak(&(config_item.second))) {
+        MS_LOG(ERROR) << "Config_infos erase blank space failed!";
+        return false;
+      }
+      if (!lite::EraseQuotes(&(config_item.second))) {
+        MS_LOG(ERROR) << "Config_infos erase quotes failed!";
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 bool GeGraphExecutor::Init() {
+  if (!GeGraphExecutor::PreprocessConfigInfos()) {
+    MS_LOG(ERROR) << "Failed to preprocess config_infos!";
+    return false;
+  }
   ge_global_context_ = GeDeviceContext::InitGlobalContext(context_, config_infos_);
   if (ge_global_context_ == nullptr) {
     MS_LOG(ERROR) << "Failed to Init global context";
