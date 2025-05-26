@@ -1934,6 +1934,13 @@ def infer_value_for_ProdExt(input_x, axis, keep_dims, dtype):
     return _infer_value_for_ReduceExtand(input_x, axis, keep_dims, dtype, 'ProdExt')
 
 
+def infer_value_for_Squeeze(input, dim):
+    """Infer value for Squeeze op."""
+    if input is None or dim is None:
+        return None
+    return Tensor(np.squeeze(input.asnumpy(), dim), dtype=input.dtype)
+
+
 def infer_value_for_Diag(input_x):
     """Infer value for Diag op."""
     if input_x is None:
