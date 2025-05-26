@@ -1,4 +1,4 @@
-# Copyright 2023 Huawei Technologies Co., Ltd
+# Copyright 2025 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -82,22 +82,11 @@ class Accumulator:
         )
 
     def __call__(self, grads):
-        # 将单步获得的梯度累加至Accumulator的inner_grads
         self.map(ops.partial(ops.assign_add), self.inner_grads, grads)
-        # for grad in grads:
-        #     print(f"batch grad sum {grad.value().sum()} from rank {get_rank()}")
-        # if self.counter % self.accumulate_step != 0:
-        # for grad in self.inner_grads:
-        #     print(f"grad sum {grad.value().sum()} from rank {get_rank()}")
         if self.counter % self.accumulate_step == 0:
             self.inner_grads = self.grad_reducer(self.inner_grads)
-            # for grad in self.inner_grads:
-            #     print(f"grad sum {grad.value().sum()} from rank {get_rank()}")
-            # 如果达到累加步数，进行参数优化更新
             self.optimizer(self.inner_grads)
-            # 完成参数优化更新后，清零inner_grads
             self.map(ops.partial(ops.assign), self.inner_grads, self.zeros)
-        # 计算步数加一
         ops.assign_add(self.counter, Tensor(1, ms.int32))
         return True
 
@@ -111,23 +100,23 @@ def train_step_full_batch(net, data_set, grad_fn, optimizer, enable_ddp_flag):
         grad_reducer = nn.DistributedGradReducer(
             optimizer.parameters, mean=True, group=get_data_parallel_group()
         )
-    for epoch in range(1):
-        i = 0
-        for image, label in data_set:
-            start_time = time.time()
-            (loss_value, _), grads = grad_fn(image, label)
-            if not enable_ddp_flag:
-                grads = grad_reducer(grads)
-            optimizer(grads)
-            loss.append(loss_value.asnumpy())
-            end_time = time.time()
-            print(
-                "epoch: %s, step: %s, loss is %.15f, time is %.2f ms rank %s"
-                % (epoch, i, loss_value, (end_time - start_time) * 1000, get_rank())
-            )
-            i += 1
-            if enable_ddp_flag:
-                net.zero_grad()
+
+    i = 0
+    for image, label in data_set:
+        start_time = time.time()
+        (loss_value, _), grads = grad_fn(image, label)
+        if not enable_ddp_flag:
+            grads = grad_reducer(grads)
+        optimizer(grads)
+        loss.append(loss_value.asnumpy())
+        end_time = time.time()
+        print(
+            "epoch: %s, step: %s, loss is %.15f, time is %.2f ms rank %s"
+            % (epoch, i, loss_value, (end_time - start_time) * 1000, get_rank())
+        )
+        i += 1
+        if enable_ddp_flag:
+            net.zero_grad()
     return loss
 
 
