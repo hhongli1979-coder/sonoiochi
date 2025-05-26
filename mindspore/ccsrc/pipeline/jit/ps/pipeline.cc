@@ -162,6 +162,27 @@ bool CheckAllTensor(const ValueTuplePtr &value_tuple) {
   return true;
 }
 
+
+
+std::vector<float> GetCurMemUsage() {
+  size_t vm_size = 0; // 虚拟内存
+  size_t vm_rss = 0;  // 物理内存
+  FILE * file = fopen("/proc/self/status", "r");
+  char line[128];
+  while (fgets(line, 128, file) != NULL) {
+    if (strncmp(line, "VmSize:", 7) == 0) {
+      sscanf(line + 8, "%zu", &vm_size);
+    }
+    else if (strncmp(line, "VmRSS:", 6) == 0) {
+      sscanf(line + 7, "%zu", &vm_rss);
+    }
+  }
+  fclose(file);
+  float vm_size_f = ((float)vm_size);
+  float vm_rss_f = ((float)vm_rss);
+  return {vm_size_f, vm_rss_f};
+}
+
 bool Mutable(const py::object &obj, const ValuePtr &value) {
   // If a tensor has been set const arg, it should not be mutable.
   if (value->isa<MetaTensor>()) {
@@ -1202,9 +1223,13 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 
   // Save the compiled graph to MsPipeLine.
   SaveCompiledGraph(phase);
+
   if (is_auto_parallel) {
+    MS_LOG(ERROR) << "Memory ParallelPostProcess before " <<  GetCurMemUsage();
     ParallelPostProcess(phase, CompileCacheContext::GetInstance().UseCompileCache());
+    MS_LOG(ERROR) << "Memory ParallelPostProcess after " <<  GetCurMemUsage();
   }
+
 #ifdef ENABLE_DUMP_IR
   mindspore::RDR::Snapshot();
 #endif
@@ -1499,7 +1524,9 @@ bool ExecutorPy::Compile(const py::object &source, const py::tuple &args, const 
       std::map<std::string, std::string> custom_info;
       custom_info["phase"] = py::cast<std::string>(phase);
       uint64_t start_time = profiler::GetClockSyscnt();
+      MS_LOG(ERROR) << "Memory CompileInner before " <<  GetCurMemUsage();
       res = CompileInner(source, args, kwargs, phase);
+      MS_LOG(ERROR) << "Memory CompileInner after " <<  GetCurMemUsage();
       (void)profiler::CollectHostInfo(kCompiler, kCompiler, kCompiler, start_time, profiler::GetClockSyscnt(), 1,
                                       custom_info);
       ProcessStatus::GetInstance().RecordEnd();
@@ -1667,6 +1694,7 @@ void SaveGraphForReadability(const std::string &action_name, const FuncGraphPtr 
   }
 }
 
+
 void Pipeline::Run() {
   MS_LOG(INFO) << "Pipeline run";
   MS_EXCEPTION_IF_NULL(resource_);
@@ -1688,7 +1716,11 @@ void Pipeline::Run() {
       bool result = true;
       ProfileExecute(MsProfile::GetProfile()->Step(action.first), [&result, &action, this]() {
         MS_LOG(INFO) << "Status record: start " << action.first << " action.";
+
+        MS_LOG(ERROR) << "Memory result before " << action.first << " " << GetCurMemUsage();
         result = action.second(resource_);
+        MS_LOG(ERROR) << "Memory result after " << action.first << " " << GetCurMemUsage();
+
         MS_LOG(INFO) << "Status record: end " << action.first << " action.";
         if (IS_OUTPUT_ON(mindspore::kInfo)) {
           auto func_graph = resource_->func_graph();
