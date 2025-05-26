@@ -109,11 +109,16 @@ void AscendProfiler::InitAscendProfilerConfig(const std::string &profiling_path,
   config_.mstxDomainExclude = options["mstx_domain_exclude"].get<std::vector<std::string>>();
   config_.recordShapes = options["record_shapes"];
   config_.outputPath = profiling_path;
-
+  MS_LOG(ERROR) << "hostSys_1 is " << config_.hostSys;
+  MS_LOG(ERROR) << "sysIo_1 is " << config_.sysIo;
+  MS_LOG(ERROR) << "sysInterconnection_1 is " << config_.sysInterconnection;
   is_parallel_strategy = config_.parallelStrategy;
 }
 
 void AscendProfiler::InitAclConfig() {
+  MS_LOG(ERROR) << "hostSys_2 is " << config_.hostSys;
+  MS_LOG(ERROR) << "sysIo_2 is " << config_.sysIo;
+  MS_LOG(ERROR) << "sysInterconnection_2 is " << config_.sysInterconnection;
   aclError ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(config_.deviceId));
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Device " << config_.deviceId
