@@ -37,7 +37,7 @@ using OpRunnerPtr = std::shared_ptr<pyboost::OpRunner>;
 
 class LazyFusionQueue : public runtime::AsyncRQueue {
  public:
-  LazyFusionQueue(const string &name, runtime::kThreadWaitLevel waitLevel) : AsyncRQueue(name, waitLevel) {}
+  LazyFusionQueue(const string &name, runtime::kThreadWaitLevel waitLevel) : AsyncRQueue(name, waitLevel, false) {}
 
   void Push(const runtime::AsyncTaskPtr &task) override;
   void Wait() override;

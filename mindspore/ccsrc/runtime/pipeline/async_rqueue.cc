@@ -147,7 +147,7 @@ void AsyncRQueue::WorkerLoop() {
 }
 
 void AsyncRQueue::Push(const AsyncTaskPtr &task) {
-  if (disable_multi_thread_) {
+  if (disable_multi_thread_ || !enable_) {
     task->Run();
     return;
   }
