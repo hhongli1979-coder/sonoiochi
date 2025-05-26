@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "include/api/types.h"
-#include "src/extendrt/session/single_op_session.h"
+//#include "src/extendrt/session/single_op_session.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/numpy.h"
 #include "pybind11/stl.h"
@@ -58,6 +58,9 @@ PYBIND11_MODULE(_c_lite_wrapper, m) {
 
   // call aclFinalize manually before exit.
   (void)py::module::import("atexit").attr("register")(
-    py::cpp_function{[&]() -> void { SingleOpInferSession::AscendFinalize(); }});
+    py::cpp_function{[&]() -> void {
+//      SingleOpInferSession::AscendFinalize();
+    return;
+    }});
 }
 }  // namespace mindspore::lite
