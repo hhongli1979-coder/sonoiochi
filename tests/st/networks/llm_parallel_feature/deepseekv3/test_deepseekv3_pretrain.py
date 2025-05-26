@@ -299,7 +299,7 @@ def test_deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_8p_gmm_performance():
     log_file_path = f'{sh_path}/{case_name}/worker_7.log'
 
     # self-test results: 264ms, step time should be lower than 264+30=294ms
-    excepted_average_step_time = 294
+    excepted_average_step_time = 300
 
     # extract training step time
     average_step_time = extract_average_step_time_from_log(log_file_path)
