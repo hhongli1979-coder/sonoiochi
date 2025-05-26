@@ -9,8 +9,8 @@ find_library(acl_cblas libacl_cblas.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOL
 file(GLOB_RECURSE ASCEND_SRC ${CMAKE_CURRENT_SOURCE_DIR}
         "*.cc"
         )
-list(APPEND ASCEND_SRC $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>
-        $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>)
+#list(APPEND ASCEND_SRC $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>
+#        $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>)
 
 add_library(ascend_acl_plugin_mid OBJECT ${ASCEND_SRC} ${ACL_SRC})
 add_library(ascend_acl_plugin SHARED $<TARGET_OBJECTS:ascend_acl_plugin_mid>)
