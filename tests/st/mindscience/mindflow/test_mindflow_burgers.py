@@ -45,7 +45,7 @@ class Net(nn.Cell):
         return self.layers(x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 def test_mindflow_burgers_pinns():
     """
@@ -53,8 +53,7 @@ def test_mindflow_burgers_pinns():
     Description: test train and eval
     Expectation: success
     """
-    context.set_context(jit_level='O2')
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level":'O2'})
     model = Net()
     param_dict = load_checkpoint("/home/workspace/mindspore_ckpt/ckpt/burgers.ckpt")
     load_param_into_net(model, param_dict)

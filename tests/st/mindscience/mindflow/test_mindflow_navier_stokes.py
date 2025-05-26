@@ -46,7 +46,7 @@ class Net(nn.Cell):
         return self.layers(x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_gpu'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @test_utils.run_test_with_On
 def test_mindflow_navier_stokes():
@@ -55,8 +55,7 @@ def test_mindflow_navier_stokes():
     Description: test train
     Expectation: success
     """
-    context.set_context(jit_level='O2')
-    context.set_context(mode=context.GRAPH_MODE)
+    context.set_context(mode=context.GRAPH_MODE, jit_config={"jit_level":'O2'})
     model = Net(in_channels=3, out_channels=3)
     optimizer = nn.Adam(model.trainable_params(), 0.0001)
     problem = NavierStokes2D(model)
@@ -121,10 +120,6 @@ def test_mindflow_navier_stokes():
         epoch_time = time.time() - time_beg
         print(
             f"epoch: {epoch} train loss: {train_loss} epoch time: {epoch_time}s")
-    model.set_train(False)
 
-    if context.get_context("device_target") == 'GPU':
-        assert epoch_time < 0.015
-    else:
-        assert epoch_time < 0.01
+    assert epoch_time < 0.01
     assert train_loss < 0.8
