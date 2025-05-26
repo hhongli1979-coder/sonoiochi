@@ -167,7 +167,7 @@ echo 'run bfc memory ut test'
 ./lite-test --gtest_filter="DynamicMemManagerTest.*"
 
 mindspore_lite_whl=$(ls ${CUR_DIR}/../../../output/*.whl) || true
-if [[ -f "${mindspore_lite_whl}" || "$MSLITE_ENABLE_SERVER_INFERENCE" == on ]]; then
+if [[ -f "${mindspore_lite_whl}" ]]; then
   # prepare model and inputdata for Python-API ut test
   if [ ! -e mobilenetv2.ms ]; then
     if [[ -e "${SHARE_LITE_DATASET_PATH}/quick_start/mobilenetv2.ms" ]]; then
@@ -234,7 +234,7 @@ else
   fi
 fi
 
-if [ "$MSLITE_ENABLE_SERVER_INFERENCE" = on ]; then
+if [ "$MSLITE_ENABLE_CLOUD_INFERENCE" = on ]; then
   echo 'run ModelParallelRunner api ut test'
   ./lite-test --gtest_filter="ModelParallelRunnerTest.*"
 fi
