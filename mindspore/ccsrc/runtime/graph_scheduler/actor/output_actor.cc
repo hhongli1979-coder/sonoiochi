@@ -608,7 +608,9 @@ void OutputActor::HandleOutput() {
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     // If the output node whose output address ptr can't be changed, then alloc the new device memory and copy the data:
-    if (IsOutputAddressPersisted(device_tensor, output_nodes_[i])) {
+
+    bool not_release_out = common::GetEnv("MS_ENABLE_ACL_GRAPH") == "1" && ActorDispatcher::enable_use_trace_memory();
+    if (IsOutputAddressPersisted(device_tensor, output_nodes_[i]) || not_release_out) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
                                                      tensor_device_address->GetSize(), tensor_device_address.get());
       if (!device_context->device_res_manager_->AllocateMemory(tensor_device_address.get(), kDefaultStreamIndex)) {
@@ -656,7 +658,9 @@ void OutputActor::HandleOutput() {
       {device_tensor->device_name(), device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(real_device_context);
     MS_LOG(DEBUG) << "Free device address:" << device_tensor << " for actor:" << GetAID();
-    MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, real_device_context, GetAID().Name());
+    if (!not_release_out) {
+      MemoryManagerActor::GetInstance()->FreeMemoryByRefCount(device_tensor, real_device_context, GetAID().Name());
+    }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
       MarkTensorAsOutput, GetAID().Name(), device_tensor->device_name(), device_tensor->GetPtr(),
       device_tensor->type_id(), device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());

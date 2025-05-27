@@ -850,8 +850,9 @@ void *KernelActor::GetSomasDevicePtr(size_t offset) const {
 }
 
 void KernelActor::TraceDynamicMemory() {
+  static bool enable_acl_graph = common::GetEnv("MS_ENABLE_ACL_GRAPH") == "1";
   for (size_t i = 0; i < output_kernel_tensors_.size(); i++) {
-    if (output_device_tensors_[i]->original_ref_count() != SIZE_MAX) {
+    if (output_device_tensors_[i]->original_ref_count() != SIZE_MAX || enable_acl_graph) {
       const auto &kernel_tensor = output_kernel_tensors_[i];
       MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(
         std::make_shared<KernelMemoryTraceBlock>(kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(),

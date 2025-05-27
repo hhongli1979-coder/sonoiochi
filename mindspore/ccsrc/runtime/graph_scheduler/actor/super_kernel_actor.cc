@@ -45,6 +45,7 @@ std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
 
 bool enable_acl_graph = false;
 bool first_step = true;
+bool already_allocate_trace_memory = false;
 
 namespace {
 inline void UpdateShape(const AnfNodePtr &input_node, const DeviceTensorPtr &node_device_tensor,
@@ -215,8 +216,11 @@ void SuperKernelActor::Init() {
     InitParallelDispatchResource();
   }
 
-  enable_acl_graph = common::GetEnv("MS_ENABLE_ACL_GRAPH") == "1";
+  enable_acl_graph = common::GetEnv("MS_ENABLE_ACL_GRAPH") == "1" &&
+                     (graph_phase_.find("increment") != std::string::npos) && enable_trace_memory_ &&
+                     graph_->is_dynamic_shape();
   if (enable_acl_graph) {
+    MS_LOG(INFO) << "Enable acl graph for graph: " << graph_->ToString() << ", phase: " << graph_phase_;
     mind_graph_ = device_contexts_[0]->device_res_manager_->CreateMindGraph();
     MS_EXCEPTION_IF_NULL(mind_graph_);
   }
@@ -522,6 +526,15 @@ void SuperKernelActor::CorrectRefCount(size_t input_index, DeviceTensor *device_
 void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *const context) {
   MemoryTraceManager::GetInstance().PickMemoryTrackInfoForGraph(graph_->graph_id());
   if (!ActorDispatcher::enable_static_shape()) {
+    MS_LOG(INFO) << "Recreate mind graph for: " << graph_->ToString();
+    if (enable_acl_graph && already_allocate_trace_memory) {
+      if (mind_graph_ && mind_graph_->HasCapturedGraph()) {
+        mind_graph_ = device_contexts_[0]->device_res_manager_->CreateMindGraph();
+        MS_EXCEPTION_IF_NULL(mind_graph_);
+      }
+      FreeTraceMemory();
+    }
+
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, GetAID().Name());
 
     const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &all_kernel_block_info =
@@ -563,7 +576,9 @@ void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<DeviceTensor> *co
     MemoryTraceManager::GetInstance().ReserveKernelMemoryBlocks(memory_block_size, device_contexts_[0]);
   } else {
     // Not first step for dynamic shape, use record trace memory.
-    AllocateTraceMemory(context);
+    if (enable_acl_graph && !already_allocate_trace_memory) {
+      AllocateTraceMemory(context);
+    }
   }
 }
 
@@ -648,6 +663,7 @@ void SuperKernelActor::AllocateTraceMemory(OpContext<DeviceTensor> *const contex
       block->start_ = reinterpret_cast<uint8_t *>(block_addr);
     }
   }
+  already_allocate_trace_memory = true;
 }
 
 void SuperKernelActor::FreeTraceMemory() const {
@@ -663,6 +679,7 @@ void SuperKernelActor::FreeTraceMemory() const {
       device_context->device_res_manager_->FreeMemory(block->start_);
     }
   }
+  already_allocate_trace_memory = false;
 }
 
 bool SuperKernelActor::CopyHeterogeneousOutput(OpContext<DeviceTensor> *const context,
@@ -1183,55 +1200,76 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
       MS_LOG(INFO) << "Run failed and early stop to run graph: " << graph_->ToString();
       return;
     }
+  } else if (enable_acl_graph & enable_trace_memory_ && already_allocate_trace_memory) {
+    if (mind_graph_ && mind_graph_->HasCapturedGraph()) {
+      mind_graph_ = device_contexts_[0]->device_res_manager_->CreateMindGraph();
+      MS_EXCEPTION_IF_NULL(mind_graph_);
+    }
+    FreeTraceMemory();
   }
 
   if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
     ParallelDispatchKernels(context);
   } else {
-    if (enable_acl_graph) {
-      device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
-      mind_graph_->CaptureBegin(0);
-    }
-    // 3. Launch all kernels by execution order in kernel graph.
-    if (!LaunchAllKernels(context)) {
-      MS_INTERNAL_EXCEPTION(RuntimeError)
-        << "Launch kernels by execution order failed for graph: " << graph_->ToString();
-    }
-    if (enable_acl_graph) {
-      WaitRuntimePipelineFinish(context, GetAID().Name());
-      mind_graph_->CaptureEnd(0);
+    bool need_capture_graph =
+      enable_acl_graph && mind_graph_ && !mind_graph_->HasCapturedGraph() && ActorDispatcher::enable_static_shape();
+    bool need_replay_graph =
+      enable_acl_graph && mind_graph_ && mind_graph_->HasCapturedGraph() && ActorDispatcher::enable_static_shape();
 
-      auto ret = device_contexts_[0]->device_res_manager_->SyncStream(0);
-      if (!ret) {
-        MS_LOG(EXCEPTION) << "SyncStream failed.";
+    if (!need_capture_graph && !need_replay_graph) {
+      // 3. Launch all kernels by execution order in kernel graph.
+      if (!LaunchAllKernels(context)) {
+        MS_INTERNAL_EXCEPTION(RuntimeError)
+          << "Launch kernels by execution order failed for graph: " << graph_->ToString();
+      }
+    } else {
+      if (need_capture_graph) {
+        device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
+        mind_graph_->CaptureBegin(0);
+
+        // 3. Launch all kernels by execution order in kernel graph.
+        if (!LaunchAllKernels(context)) {
+          MS_INTERNAL_EXCEPTION(RuntimeError)
+            << "Launch kernels by execution order failed for graph: " << graph_->ToString();
+        }
+        WaitRuntimePipelineFinish(context, GetAID().Name());
+        mind_graph_->CaptureEnd(0);
       }
 
-      MS_LOG(WARNING) << "lzylog begin run acl graph.";
-      for (size_t i = 0; i < 100; i++) {
-        auto start_time1 = std::chrono::steady_clock::now();
-        {
-          ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kGraphLaunch, GetAID().Name(), false);
-          mind_graph_->ExecuteCaptureGraph(0);
-        }
-        auto start_time2 = std::chrono::steady_clock::now();
-        {
-          ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kStreamSync, GetAID().Name(), false);
-          auto ret = device_contexts_[0]->device_res_manager_->SyncStream(0);
-          if (!ret) {
-            MS_LOG(EXCEPTION) << "SyncStream failed.";
-          }
-        }
-        auto start_time3 = std::chrono::steady_clock::now();
-
-        auto elapse_time_launch_graph =
-          std::chrono::duration_cast<std::chrono::microseconds>(start_time2 - start_time1).count();
-        auto elapse_time_sync_stream =
-          std::chrono::duration_cast<std::chrono::microseconds>(start_time3 - start_time2).count();
-        MS_LOG(WARNING) << "lzylog launch graph elapsed time " << elapse_time_launch_graph
-                        << " us, sync stream: " << elapse_time_sync_stream << " us.";
-      }
-      MS_LOG(WARNING) << "lzylog begin run acl graph.";
+      ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kGraphLaunch, GetAID().Name(), false);
+      mind_graph_->ExecuteCaptureGraph(0);
     }
+
+    // auto ret = device_contexts_[0]->device_res_manager_->SyncStream(0);
+    // if (!ret) {
+    //   MS_LOG(EXCEPTION) << "SyncStream failed.";
+    // }
+
+    // MS_LOG(WARNING) << "lzylog begin run acl graph.";
+    // for (size_t i = 0; i < 100; i++) {
+    //   auto start_time1 = std::chrono::steady_clock::now();
+    //   {
+    //     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kGraphLaunch, GetAID().Name(), false);
+    //     mind_graph_->ExecuteCaptureGraph(0);
+    //   }
+    //   auto start_time2 = std::chrono::steady_clock::now();
+    //   {
+    //     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kStreamSync, GetAID().Name(), false);
+    //     auto ret = device_contexts_[0]->device_res_manager_->SyncStream(0);
+    //     if (!ret) {
+    //       MS_LOG(EXCEPTION) << "SyncStream failed.";
+    //     }
+    //   }
+    //   auto start_time3 = std::chrono::steady_clock::now();
+
+    //   auto elapse_time_launch_graph =
+    //     std::chrono::duration_cast<std::chrono::microseconds>(start_time2 - start_time1).count();
+    //   auto elapse_time_sync_stream =
+    //     std::chrono::duration_cast<std::chrono::microseconds>(start_time3 - start_time2).count();
+    //   MS_LOG(WARNING) << "lzylog launch graph elapsed time " << elapse_time_launch_graph
+    //                   << " us, sync stream: " << elapse_time_sync_stream << " us.";
+    // }
+    // MS_LOG(WARNING) << "lzylog begin run acl graph.";
   }
 
   if (((somas_info_ != nullptr) && (somas_info_->whole_block_size_ != 0)) ||
@@ -1252,9 +1290,9 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<DeviceTensor> *const con
 
   if (ActorDispatcher::enable_use_trace_memory()) {
     // Free block memory for use trace memory (run by static shape) step.
-    // if (!enable_acl_graph) {
-    FreeTraceMemory();
-    // }
+    if (!enable_acl_graph) {
+      FreeTraceMemory();
+    }
   }
 
   // Free input data for use trace memory (run by static shape) step.

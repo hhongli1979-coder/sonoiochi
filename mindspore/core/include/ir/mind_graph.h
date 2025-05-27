@@ -28,6 +28,7 @@ class MindGraph {
   virtual void CaptureGetInfo(uint32_t stream_id) = 0;
   virtual void CaptureEnd(uint32_t stream_id) = 0;
   virtual void ExecuteCaptureGraph(uint32_t stream_id) = 0;
+  virtual bool HasCapturedGraph() const = 0;
 };
 using MindGraphPtr = std::shared_ptr<MindGraph>;
 //  using DeviceEventPtrList = std::vector<DeviceEventPtr>;

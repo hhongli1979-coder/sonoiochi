@@ -78,4 +78,5 @@ void AscendMindGraph::ExecuteCaptureGraph(uint32_t stream_id) {
     MS_LOG(EXCEPTION) << "aclmdlRIExecuteAsync failed, ret:" << ret;
   }
 }
+bool AscendMindGraph::HasCapturedGraph() const { return finish_capture_graph_; }
 }  // namespace mindspore::device::ascend
