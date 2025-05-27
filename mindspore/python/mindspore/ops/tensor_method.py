@@ -1913,3 +1913,6 @@ def tensor_gmm(x, weight, *, bias=None, group_list=None, group_type=0, group_lis
 
 def raise_func(*args, **kwargs):
     raise NotImplementedError("this func has not been implemented.")
+
+def tensor_masked_scatter(input, mask, source):
+    return masked_scatter(input, mask, source)
