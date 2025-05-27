@@ -632,8 +632,7 @@ py::object TensorPybind::ToList(const TensorPtr &tensor) {
 py::object TensorPybind::Item(const TensorPtr &tensor) {
   auto tensor_element_count = tensor->data().size();
   if (tensor_element_count != 1) {
-    MS_EXCEPTION(ValueError) << "The tensor should have only one element, but got " << tensor_element_count << ","
-                             << " more than one element is ambiguous.";
+    MS_EXCEPTION(RuntimeError) << "a Tensor with " << tensor_element_count << " elements cannot be converted to Scalar";
   }
   tensor->data_sync(true, true, true);
   auto data_type = tensor->data_type();
