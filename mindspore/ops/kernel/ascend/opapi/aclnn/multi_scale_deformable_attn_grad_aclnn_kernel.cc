@@ -68,7 +68,8 @@ void MultiScaleDeformableAttnGradAscend::GetWorkSpaceInfo(const std::vector<Kern
   auto value = inputs[kIndex0];
 
   auto embed_dim = 3;
-  if (value->GetShapeVector()[embed_dim] % 8 != 0) {
+  auto chunk_size = 8;
+  if (value->GetShapeVector()[embed_dim] % chunk_size != 0) {
     MS_LOG(EXCEPTION) << "For MSDA, the embed_dim must be a multiple of 8";
   }
 
@@ -133,7 +134,7 @@ void MultiScaleDeformableAttnGradAscend::GetWorkSpaceInfo(const std::vector<Kern
   expand_indices_.emplace_back(kIndex8);
 
   GetWorkspaceForResizeInplaceZeroValue(output_mid1);
-  if (shape->GetShapeVector()[0] != weight->GetShapeVector()[4]) {
+  if (shape->GetShapeVector()[kIndex0] != weight->GetShapeVector()[kIndex4]) {
     GetWorkspaceForResizeInplaceZeroLocations(output_mid2);
     GetWorkspaceForResizeInplaceZeroWeight(output_mid3);
   }
@@ -236,7 +237,7 @@ bool MultiScaleDeformableAttnGradAscend::Launch(const std::vector<KernelTensor *
   auto output_mid3 = &output_mid3_;
 
   RunOpInplaceZeroValue(stream_ptr, workspace, output_mid1);
-  if (shape->GetShapeVector()[0] != weight->GetShapeVector()[4]) {
+  if (shape->GetShapeVector()[kIndex0] != weight->GetShapeVector()[kIndex4]) {
     RunOpInplaceZeroLocations(stream_ptr, workspace, output_mid2);
     RunOpInplaceZeroWeight(stream_ptr, workspace, output_mid3);
   }
@@ -244,9 +245,9 @@ bool MultiScaleDeformableAttnGradAscend::Launch(const std::vector<KernelTensor *
   RunOpMultiScaleDeformableAttnGrad(stream_ptr, workspace, value, shape, offset, locations, weight, grad_output,
                                     output_mid1, output_mid2, output_mid3);
 
-  RunOpCastFirstOutput(stream_ptr, workspace, output_mid1, ori_type1, outputs[0]);
-  RunOpCastSecondOutput(stream_ptr, workspace, output_mid2, ori_type2, outputs[1]);
-  RunOpCastThirdOutput(stream_ptr, workspace, output_mid3, ori_type3, outputs[2]);
+  RunOpCastFirstOutput(stream_ptr, workspace, output_mid1, ori_type1, outputs[kIndex0]);
+  RunOpCastSecondOutput(stream_ptr, workspace, output_mid2, ori_type2, outputs[kIndex1]);
+  RunOpCastThirdOutput(stream_ptr, workspace, output_mid3, ori_type3, outputs[kIndex2]);
 
   return true;
 }

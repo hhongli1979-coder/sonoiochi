@@ -34,7 +34,8 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> AdaptiveMaxPool2DAscendCustomiz
   OpRunner::InferOpOutput(op, input_tensor, output_size);
 
   std::vector<int64_t> output_size_vector = ConvertValueTupleToVector<int64_t>(output_size);
-  if (output_size_vector.size() != 2) {
+  auto legal_output_size = 2;
+  if (output_size_vector.size() != legal_output_size) {
     MS_LOG(EXCEPTION) << "For AdaptiveMaxPool2D, the output_size size should be 2.";
   }
   std::vector<int64_t> output_size_update;
@@ -62,9 +63,9 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> AdaptiveMaxPool2DAscendCustomiz
     PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
 
     LAUNCH_ACLNN(aclnnAdaptiveMaxPool2d, device_context, op->stream_id(), input_tensor, output_size_update,
-                 op->output(0), op->output(1));
+                 op->output(kIndex0), op->output(kIndex1));
   }));
-  return std::make_tuple(op->output(0), op->output(1));
+  return std::make_tuple(op->output(kIndex0), op->output(kIndex1));
 }
 }  // namespace pyboost
 }  // namespace kernel

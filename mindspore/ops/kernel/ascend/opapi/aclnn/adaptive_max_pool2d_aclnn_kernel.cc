@@ -35,7 +35,8 @@ void AdaptiveMaxPool2DAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *>
                                                const std::vector<KernelTensor *> &outputs) {
   ClearOpsWorkSpaceList();
   auto output_size = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
-  if (output_size.size() != 2) {
+  auto legal_output_size = 2;
+  if (output_size.size() != legal_output_size) {
     MS_LOG(EXCEPTION) << "For AdaptiveMaxPool2D, the output_size size should be 2.";
   }
   auto input_shape = inputs[kIndex0]->GetShapeVector();

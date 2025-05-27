@@ -46,8 +46,8 @@ bool AdaptiveMaxPool2dCpuKernelMod::ResizedInputSize(const std::vector<KernelTen
 
   input_height_ = static_cast<size_t>(input_shape[rank - ops::kOutputSizeAttrSize]);
   input_width_ = static_cast<size_t>(input_shape[rank - ops::kOutputSizeAttrSize + 1]);
-  channel_size_ =
-    static_cast<size_t>(rank == ops::kFormatCHWShapeSize ? input_shape[0] : input_shape[0] * input_shape[1]);
+  channel_size_ = static_cast<size_t>(rank == ops::kFormatCHWShapeSize ? input_shape[kIndex0]
+                                                                       : input_shape[kIndex0] * input_shape[kIndex1]);
   input_hw_ = input_height_ * input_width_;
   return true;
 }
@@ -60,16 +60,16 @@ bool AdaptiveMaxPool2dCpuKernelMod::ResizedOutputSize() {
     return false;
   }
 
-  if (attr_output_size_[0] == 0 || attr_output_size_[1] == 0) {
+  if (attr_output_size_[kIndex0] == 0 || attr_output_size_[kIndex1] == 0) {
     attr_output_size_.clear();
     MS_LOG(EXCEPTION) << "For primitive[AdaptiveMaxPool2D], the output_size is illegal";
     return false;
   }
   // If the output_size is none, the output shapes should be same as the input.
   output_height_ =
-    (attr_output_size_[0] != ops::kPyValueNone ? static_cast<size_t>(attr_output_size_[0]) : input_height_);
+    (attr_output_size_[kIndex0] != ops::kPyValueNone ? static_cast<size_t>(attr_output_size_[kIndex0]) : input_height_);
   output_width_ =
-    (attr_output_size_[1] != ops::kPyValueNone ? static_cast<size_t>(attr_output_size_[1]) : input_width_);
+    (attr_output_size_[kIndex1] != ops::kPyValueNone ? static_cast<size_t>(attr_output_size_[kIndex1]) : input_width_);
   if (output_height_ == 0 || output_width_ == 0) {
     attr_output_size_.clear();
     MS_LOG(EXCEPTION) << "Output range should not be zero.";
@@ -85,7 +85,8 @@ int AdaptiveMaxPool2dCpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
     return ret;
   }
 
-  if (inputs.size() != 2) {
+  auto legal_input_num = 2;
+  if (inputs.size() != legal_input_num) {
     MS_LOG(EXCEPTION) << "For primitive[AdaptiveMaxPool2D], the size of input should be 1, but got " << inputs.size();
     return KRET_RESIZE_FAILED;
   }
