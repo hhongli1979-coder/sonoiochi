@@ -32,8 +32,6 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-// {prim::kPrimListToTuple, data} => {prim::kPrimMakeTuple, {prim::kPrimListGetItem, data, 0}, ...}
-
 AnfNodePtr ListToTupleEliminator::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimListToTuple)) {
     return nullptr;
@@ -61,8 +59,6 @@ AnfNodePtr ListToTupleEliminator::operator()(const OptimizerPtr &, const AnfNode
   }
   return nullptr;
 }
-
-// {prim::kPrimTupleToList, data} => {prim::kPrimMakeList, {prim::kPrimTupleGetItem, data, 0}, ...}
 
 AnfNodePtr TupleToListEliminator::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   if (!IsPrimitiveCNode(node, prim::kPrimTupleToList)) {

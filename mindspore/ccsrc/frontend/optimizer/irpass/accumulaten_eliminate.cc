@@ -29,7 +29,7 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-
+constexpr auto kInputNum2 = 2;
 AnfNodePtr AccumulateNV2Eliminater::operator()(const OptimizerPtr &, const AnfNodePtr &node) {
   Reset();
   AnfVisitor::Match(prim::kPrimAccumulateNV2, {IsCNode})(node);
@@ -39,7 +39,7 @@ AnfNodePtr AccumulateNV2Eliminater::operator()(const OptimizerPtr &, const AnfNo
   }
 
   // If only two filtered inputs nodes, as {make_tuple, x}, return x.
-  if (inputs_.size() == 2) {
+  if (inputs_.size() == kInputNum2) {
     return inputs_[1];
   }
 
