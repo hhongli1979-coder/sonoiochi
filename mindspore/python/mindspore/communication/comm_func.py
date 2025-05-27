@@ -254,7 +254,6 @@ def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async
     if op not in ('sum', 'prod', 'min', 'max'):
         raise TypeError("For all_reduce, the input op value must be one of sum, prod, min, max")
     group = _get_group(group)
-    tensor = _contiguous(tensor)
     output = inner_comm_all_reduce_op(tensor, op, group)
     return _deal_comm_outputs(output, async_op)
 
@@ -322,7 +321,6 @@ def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP, async_op=F
     if group not in _GROPU_SIZE_CACHE:
         _GROPU_SIZE_CACHE[group] = get_group_size(group)
     group_size = _GROPU_SIZE_CACHE[group]
-    tensor = _contiguous(tensor)
     output = inner_comm_all_gather_op(tensor, group_size, group)
     return _deal_comm_outputs(output, async_op)
 
