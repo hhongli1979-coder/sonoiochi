@@ -61,6 +61,7 @@ from mindspore._c_expression import clean_tdt_channel
 
 from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_parallel_context
 from .serialization import load_param_into_net
+from mindspore._c_expression import _clean_unique_id
 
 def _transfer_tensor_to_tuple(inputs):
     """
@@ -1126,6 +1127,7 @@ class Model:
                 if cb_params.is_arf:
                     cb_params.is_arf = False
                     _set_recovery_context(is_arf=False)
+                _clean_unique_id()
 
                 # Embedding cache server only run one step.
                 if is_embedding_cache_server:
