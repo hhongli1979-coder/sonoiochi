@@ -206,8 +206,9 @@ def construct_pynative(input, weight, bias, running_mean, running_var, eps, mome
         raise ValueError('World Size Error')
     if not input.is_contiguous():
         input = input.contiguous()
-    if weight is not None:
-        weight = weight.contiguous()
+    # Due to poor performance, the following code has been temporarily deleted
+    # if weight is not None:
+    #     weight = weight.contiguous()
 
     input_shape = shape(input)
     input_numel = ops.numel(input)
@@ -250,8 +251,9 @@ def construct_kbk(input, weight, bias, running_mean, running_var, eps, momentum,
     if self_world_size != world_size:
         raise ValueError('World Size Error')
     input = input.contiguous()
-    if weight is not None:
-        weight = weight.contiguous()
+    # Due to poor performance, the following code has been temporarily deleted
+    # if weight is not None:
+    #     weight = weight.contiguous()
 
     input_shape = shape(input)
     input_numel = ops.numel(input)
