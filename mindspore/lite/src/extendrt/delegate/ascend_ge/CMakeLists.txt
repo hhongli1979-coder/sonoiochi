@@ -5,9 +5,9 @@ file(STRINGS "${TOP_DIR}/version.txt" MSVERSION)
 add_definitions(-DMSVERSION=\"${MSVERSION}\")
 add_compile_definitions(ENABLE_SECURITY)
 
-if(MSLITE_ENABLE_CONVERTER AND MSLITE_ENABLE_GRAPH_KERNEL)
-    add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
-endif()
+#if(MSLITE_ENABLE_CONVERTER AND MSLITE_ENABLE_GRAPH_KERNEL)
+#    add_compile_definitions(MSLITE_ENABLE_GRAPH_KERNEL)
+#endif()
 
 file(GLOB GE_EXECUTOR_SRC
         #    ${CCSRC_DIR}/utils/ms_device_shape_transfer.cc
@@ -17,8 +17,8 @@ file(GLOB GE_EXECUTOR_SRC
         ${TOP_DIR}/mindspore/lite/tools/converter/adapter/acl/mapper/*.cc
         ${TOP_DIR}/mindspore/lite/tools/converter/adapter/acl/common/utils.cc
         )
-list(APPEND GE_EXECUTOR_SRC $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>
-        $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>)
+#list(APPEND GE_EXECUTOR_SRC $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>
+#        $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj> $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>)
 
 
 add_library(ascend_ge_plugin SHARED ${GE_EXECUTOR_SRC})
@@ -42,3 +42,4 @@ target_link_libraries(ascend_ge_plugin ${ge_graph} ${ge_compiler} ${acl_retr} ${
         ${libaicpu_engine_common} ${acl} ${ge_runner} mindspore_converter mindspore_core mindspore_ops)
 
 target_link_libraries(ascend_ge_plugin mindspore-extendrt)
+target_link_libraries(ascend_acl_plugin _mindspore_ascend_symbol_obj)
