@@ -270,20 +270,20 @@ bool IsNodeDynamicShape(const AnfNodePtr &node) {
   return in_dynamic || out_dynamic;
 }
 
-bool IsNeededOverlapCommA2a(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
-  bool is_target = false;
-  if (pp_1f1b_value.find("AlltoAll") != std::string::npos) {
-    is_target =
-      is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
-  }
-  if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
-    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
-  }
-  if (pp_1f1b_value.find("AllReduce") != std::string::npos) {
-    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAllReduce);
-  }
-  return is_target;
-}
+// bool IsNeededOverlapCommA2a(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
+//   bool is_target = false;
+//   if (pp_1f1b_value.find("AlltoAll") != std::string::npos) {
+//     is_target =
+//       is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
+//   }
+//   if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
+//     is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
+//   }
+//   if (pp_1f1b_value.find("AllReduce") != std::string::npos) {
+//     is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAllReduce);
+//   }
+//   return is_target;
+// }
 }  // namespace
 
 AnfNodePtr AnfAlgo::GetTupleGetItemRealInput(const CNodePtr &tuple_get_item) {
