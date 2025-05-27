@@ -22,6 +22,7 @@
 #include <vector>
 #include <memory>
 #include "frontend/parallel/pipeline_transformer/zero_bubble_v.h"
+#include "mindspore/ops/op_def/framework_ops.h"
 
 namespace mindspore {
 namespace parallel {
