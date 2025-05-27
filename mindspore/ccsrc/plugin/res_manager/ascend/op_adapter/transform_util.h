@@ -28,6 +28,7 @@
 #include "utils/shape_utils.h"
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_base.h"
 #include "plugin/res_manager/ascend/visible.h"
+#include "include/api/types.h"
 
 namespace mindspore::device::ascend {
 class ASCEND_RES_MANAGER_EXPORT TransformUtil {
@@ -77,6 +78,8 @@ class ASCEND_RES_MANAGER_EXPORT TransformUtil {
    *     [GeTensor] the data tensor in GE
    * */
   static GeTensorPtr ConvertTensor(const MeTensorPtr &tensor, const std::string &format, bool copy = true);
+
+  GeTensorPtr ConvertTensor(const std::shared_ptr<MSTensor> &tensor, const std::string &format, bool copy);
 
   /*
    * Parameters:
