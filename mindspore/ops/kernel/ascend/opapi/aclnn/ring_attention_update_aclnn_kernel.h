@@ -33,24 +33,7 @@ class RingAttentionUpdateAscend : public AclnnKernelMod {
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
  private:
-  std::vector<int64_t> TensorToVector(const std::string &tensor_name, KernelTensor *const tensor_ptr);
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
-
- protected:
-  bool CheckSeqList(const std::vector<int64_t> &seq_list, const ShapeVector &t_shape) {
-    if (t_shape.empty()) {
-      return false;
-    }
-    bool is_increased = true;
-    auto num = seq_list.size();
-    for (size_t i = 1; i < num; ++i) {
-      if (seq_list[i] < seq_list[i - 1]) {
-        is_increased = false;
-        break;
-      }
-    }
-    return is_increased && seq_list[num - 1] == t_shape[0] && seq_list[0] == 0;
-  }
 };
 }  // namespace kernel
 }  // namespace mindspore
