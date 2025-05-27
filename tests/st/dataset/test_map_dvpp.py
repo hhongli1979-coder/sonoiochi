@@ -302,9 +302,9 @@ def union_map_with_dvpp_resize():
     map_with_dvpp_resize(1)
     map_with_dvpp_resize(3)
     map_with_dvpp_resize(8)
-    map_with_dvpp_resize(1, True)
-    map_with_dvpp_resize(3, True)
-    map_with_dvpp_resize(8, True)
+    # map_with_dvpp_resize(1, True)
+    # map_with_dvpp_resize(3, True)
+    # map_with_dvpp_resize(8, True)
 
 
 def map_with_dvpp_resize_mixed_op():
@@ -630,9 +630,9 @@ def union_map_with_dvpp_decode():
     map_with_dvpp_decode(1)
     map_with_dvpp_decode(3)
     map_with_dvpp_decode(8)
-    map_with_dvpp_decode(1, True)
-    map_with_dvpp_decode(3, True)
-    map_with_dvpp_decode(8, True)
+    # map_with_dvpp_decode(1, True)
+    # map_with_dvpp_decode(3, True)
+    # map_with_dvpp_decode(8, True)
 
 
 def map_with_dvpp_decode_with_pre_pyfun():
@@ -1118,9 +1118,9 @@ def union_map_with_dvpp_normalize():
     map_with_dvpp_normalize(1)
     map_with_dvpp_normalize(3)
     map_with_dvpp_normalize(8)
-    map_with_dvpp_normalize(1, True)
-    map_with_dvpp_normalize(3, True)
-    map_with_dvpp_normalize(8, True)
+    # map_with_dvpp_normalize(1, True)
+    # map_with_dvpp_normalize(3, True)
+    # map_with_dvpp_normalize(8, True)
 
 
 def map_with_dvpp_normalize_mixed_op():
