@@ -1078,7 +1078,17 @@ NodePtr FuncBuilder::TanhGrad(const NodePtr &y, const NodePtr &dy) { return Nati
 
 NodePtr FuncBuilder::Tanh(const NodePtr &input) { return NativeFunc::Tanh(input); }
 
-NodePtr FuncBuilder::Tile(const NodePtr &input, const NodePtr &dims) { return NativeFunc::Tile(input, dims); }
+NodePtr FuncBuilder::Tile(const NodePtr &input, const NodePtr &dims) {
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(dims);
+  auto multiples_list = GetIntList(dims);
+  bool is_all_one = std::all_of(multiples_list.begin(), multiples_list.end(), [](int64_t shp) { return shp == 1; });
+  if ((is_all_one && input->shape().size() >= multiples_list.size()) ||
+      (input->shape().size() == 0 && multiples_list.size() == 0)) {
+    return input;
+  }
+  return NativeFunc::Tile(input, dims);
+}
 
 NodePtr FuncBuilder::TopkExt(const NodePtr &input, const NodePtr &k, const NodePtr &dim, const NodePtr &largest,
                              const NodePtr &sorted) {
