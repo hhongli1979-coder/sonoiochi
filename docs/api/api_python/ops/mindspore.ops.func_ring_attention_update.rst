@@ -20,6 +20,7 @@ mindspore.ops.ring_attention_update
         - 当 `layout` 为 ``"TND"`` 时，输入Shape不能过大。需要注意N*D的大小，限制为： 
           (AlignUp(NxD, 64)x(DataSizex6+8))+(AlignUp(Nx8, 64)x56) <= 192x1024。
           `prev_attn_out` 数据类型为float32时，DataSize为4；数据类型为float16 / bfloat16时，DataSize为2。
+        - 当 `layout` 为 ``"TND"`` 时，如果 `actual_seq_qlen` 不是从0到T的非递减序列，计算结果未定义。
 
     参数：
         - **prev_attn_out** (Tensor) - 第一次FlashAttention的输出，数据类型支持float16、float32、bfloat16，输入shape为 :math:`(S, B, H)` 或 :math:`(T, N, D)`。
