@@ -1384,6 +1384,14 @@ void KernelGraphMgr::GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr>
   auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
   if (prim != nullptr) {
     // push attr to inputs[0] of new cnode
+#if !defined(_WIN32) && !defined(_WIN64)
+    if (prim->isa<PrimitivePy>()) {
+      auto prim_py = prim->cast<PrimitivePyPtr>();
+      MS_EXCEPTION_IF_NULL(prim_py);
+      (void)cnode_inputs->emplace_back(std::make_shared<ValueNode>(std::make_shared<PrimitivePy>(*prim_py)));
+      return;
+    }
+#endif
     cnode_inputs->push_back(std::make_shared<ValueNode>(std::make_shared<Primitive>(*prim)));
   } else {
     auto fg = common::AnfAlgo::GetCNodeFuncGraphPtr(cnode);

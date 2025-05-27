@@ -110,6 +110,10 @@ PrimitivePy::PrimitivePy(const py::object &python_obj)
 PrimitivePy::~PrimitivePy() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, name(),
                                      false);
+  if (!Py_IsInitialized()) {
+    // The Python interpreter has been shut down, returning directly.
+    return;
+  }
   py::gil_scoped_acquire acquire_gil;
   python_obj_ = py::object();
   hook_fn_ = py::object();
