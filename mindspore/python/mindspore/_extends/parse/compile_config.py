@@ -379,7 +379,7 @@ Value Range:
     1: Enable
     Default: Disable
 """
-JIT_ENABLE_AUGASSIGN_INPLACE = '0'
+JIT_ENABLE_AUGASSIGN_INPLACE = '1'
 
 __all__ = [
     "COMPILE_PROFILE",
