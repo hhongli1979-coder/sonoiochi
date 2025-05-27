@@ -2409,6 +2409,7 @@ std::vector<ActionItem> MindIRPipeline() {
   std::vector<ActionItem> actions;
   // Set funcGraph loaded from MindIR to resource.
   (void)actions.emplace_back(std::make_pair(kLoadMindir, SetMindIRGraphAction));
+  (void)actions.emplace_back(std::make_pair(kMindirConvertScalarDtype, ConvertScalarDtypeForLegacyMindIR));
   (void)actions.emplace_back(std::make_pair(kModifyMindirGraph, ModifyGraphGeneratedByMindIR));
   (void)actions.emplace_back(std::make_pair(kInferMindir, InferMindIR));
   (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
