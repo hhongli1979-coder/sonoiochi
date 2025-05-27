@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "frontend/optimizer/irpass/merge_addn.h"
 
 #include <vector>
 #include <algorithm>
 #include <memory>
 
-#include "frontend/optimizer/irpass/merge_addn.h"
 #include "frontend/optimizer/irpass.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
