@@ -79,7 +79,8 @@ class ASCEND_RES_MANAGER_EXPORT TransformUtil {
    * */
   static GeTensorPtr ConvertTensor(const MeTensorPtr &tensor, const std::string &format, bool copy = true);
 
-  GeTensorPtr ConvertTensor(const std::shared_ptr<MSTensor> &tensor, const std::string &format, bool copy);
+  static GeTensorPtr ConvertTensor(const std::shared_ptr<MSTensor> &tensor, const std::string &format,
+                                   bool copy = true);
 
   /*
    * Parameters:

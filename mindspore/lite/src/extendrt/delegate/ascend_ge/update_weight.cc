@@ -26,6 +26,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "extendrt/utils/tensor_utils.h"
 namespace mindspore {
 namespace {
 constexpr float kNumMicrosecondToMillisecond = 1000.0;
@@ -74,8 +75,8 @@ bool UpdateWeight::SetInitDataNames(const std::vector<std::string> &init_data_na
   return true;
 }
 
-bool UpdateWeight::UpdateConstantTensorData(const std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> &weights,
-                                            std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> *new_weights) {
+bool UpdateWeight::UpdateConstantTensorData(const std::vector<std::vector<MSTensorPtr>> &weights,
+                                            std::vector<std::vector<MSTensorPtr>> *new_weights) {
   // sort by init data name.
   if (new_weights == nullptr) {
     MS_LOG(ERROR) << "new_weight_tensors is nullptr.";
@@ -83,11 +84,11 @@ bool UpdateWeight::UpdateConstantTensorData(const std::vector<std::vector<std::s
   }
   auto time1 = lite::GetTimeUs();
   for (auto &weight : weights) {
-    std::vector<std::shared_ptr<tensor::Tensor>> new_weight_tensors;
-    std::map<std::string, std::shared_ptr<tensor::Tensor>> weights_pairs;
+    std::vector<MSTensorPtr> new_weight_tensors;
+    std::map<std::string, MSTensorPtr> weights_pairs;
     for (auto tensor : weight) {
       MS_CHECK_TRUE_RET(tensor != nullptr, false);
-      weights_pairs[tensor->name()] = tensor;
+      weights_pairs[tensor->Name()] = tensor;
     }
     for (auto &init_data_name : init_data_names_) {
       auto size = init_data_name.size();
@@ -102,7 +103,7 @@ bool UpdateWeight::UpdateConstantTensorData(const std::vector<std::vector<std::s
         return false;
       }
       auto weight_tensor = weights_pairs[name];
-      weight_tensor->set_name(init_data_name);
+      weight_tensor->SetTensorName(init_data_name);
       new_weight_tensors.push_back(weight_tensor);
     }
     new_weights->push_back(new_weight_tensors);
@@ -198,9 +199,13 @@ bool UpdateWeight::CreateAddOpNodeForGraph(const FuncGraphPtr &anf_graph) {
     MS_CHECK_TRUE_RET(weight_param != nullptr, false);
     auto value = weight_param->default_param();
     MS_CHECK_TRUE_RET(value != nullptr, false);
-    auto weight_tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+
+    // TODO
+    auto tensor_impl = std::make_shared<TensorTensorImpl>(value->cast<std::shared_ptr<tensor::Tensor>>());
+    auto weight_tensor = std::make_shared<MSTensor>(tensor_impl);
+
     MS_CHECK_TRUE_RET(weight_tensor != nullptr, false);
-    auto weight_shape = weight_tensor->shape();
+    auto weight_shape = weight_tensor->Shape();
     AnfNodePtr add_param_node = nullptr;
     if (weight_shape.size() == kConstantWeightShapeSize) {
       std::vector<std::vector<float>> add_param_data(weight_shape[0], std::vector<float>(weight_shape[1], 0));

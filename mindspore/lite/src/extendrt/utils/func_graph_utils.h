@@ -28,6 +28,7 @@
 #include "ir/dtype/type.h"
 #include "ir/func_graph.h"
 #include "include/api/data_type.h"
+#include "include/api/types.h"
 #include "include/api/status.h"
 #include "common/kernel.h"
 #include "include/common/utils/anfalgo.h"
@@ -56,6 +57,10 @@ class FuncGraphUtils {
   static void GetFuncGraphInputsInfo(const FuncGraphPtr &graph, std::vector<tensor::TensorPtr> *inputs,
                                      std::vector<std::string> *inputs_name);
   static void GetFuncGraphOutputsInfo(const FuncGraphPtr &graph, std::vector<tensor::TensorPtr> *outputs,
+                                      std::vector<std::string> *output_names);
+  static void GetFuncGraphInputsInfo(const FuncGraphPtr &graph, std::vector<MSTensorPtr> *inputs,
+                                     std::vector<std::string> *inputs_name);
+  static void GetFuncGraphOutputsInfo(const FuncGraphPtr &graph, std::vector<MSTensorPtr> *outputs,
                                       std::vector<std::string> *output_names);
   static Status UnifyGraphToNHWCFormat(const FuncGraphPtr &graph);
 

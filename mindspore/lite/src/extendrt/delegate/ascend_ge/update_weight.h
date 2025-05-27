@@ -32,8 +32,8 @@ class UpdateWeight {
   std::vector<std::string> GetVariableParamsName(const FuncGraphPtr &anf_graph);
   bool SetInitDataNames(const std::vector<std::string> &init_data_names);
   bool CreateAddOpNodeForGraph(const FuncGraphPtr &anf_graph);
-  bool UpdateConstantTensorData(const std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> &weights,
-                                std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> *new_weights);
+  bool UpdateConstantTensorData(const std::vector<std::vector<MSTensorPtr>> &weights,
+                                std::vector<std::vector<MSTensorPtr>> *new_weights);
   ParameterPtr BuildFloatVec4DParameterNode(const FuncGraphPtr &anf_graph, ShapeVector weight_shape,
                                             const std::string &node_name);
 

@@ -41,7 +41,7 @@ struct RefDataInfo {
   ShapeVector shape;
   ShapeVector dyn_shape;
   TypeId dtype = kTypeUnknown;
-  tensor::TensorPtr host_data = nullptr;  // will be released after device tensor allocated
+  MSTensorPtr host_data = nullptr;  // will be released after device tensor allocated
   size_t offset = 0;
   size_t size = 0;
   GeTensor ge_tensor;
@@ -90,20 +90,20 @@ class GeGraphExecutor : public LiteGraphExecutor {
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options,
                     uint32_t *graph_id) override;
 
-  bool RunGraph(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs, std::vector<tensor::Tensor> *outputs,
+  bool RunGraph(uint32_t graph_id, const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
                 const std::map<string, string> &compile_options) override;
 
-  bool Resize(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
+  bool Resize(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
               const std::vector<ShapeVector> &dims) override {
     return true;
   }
 
-  std::vector<tensor::Tensor> GetInputInfos(uint32_t graph_id) override;
-  std::vector<tensor::Tensor> GetOutputInfos(uint32_t graph_id) override;
+  std::vector<mindspore::MSTensor> GetInputInfos(uint32_t graph_id) override;
+  std::vector<mindspore::MSTensor> GetOutputInfos(uint32_t graph_id) override;
   bool Init();
   bool AoeTuning(const FuncGraphPtr &graph);
   bool OfflineBuildGraph(const FuncGraphPtr &graph);
-  bool UpdateWeights(const std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> &weights) override;
+  bool UpdateWeights(const std::vector<std::vector<MSTensorPtr>> &weights) override;
 
  private:
   std::shared_ptr<UpdateWeight> update_weight_ptr_ = nullptr;
@@ -129,9 +129,9 @@ class GeGraphExecutor : public LiteGraphExecutor {
   std::string build_cache_dir_;
   std::string build_cache_relative_dir_;
 
-  std::map<uint32_t, std::vector<tensor::Tensor>> graph_inputs_;
-  std::map<uint32_t, std::vector<tensor::Tensor>> graph_outputs_;
-  std::map<uint32_t, std::vector<tensor::TensorPtr>> original_graph_outputs_;
+  std::map<uint32_t, std::vector<mindspore::MSTensor>> graph_inputs_;
+  std::map<uint32_t, std::vector<mindspore::MSTensor>> graph_outputs_;
+  std::map<uint32_t, std::vector<MSTensorPtr>> original_graph_outputs_;
   bool is_data_flow_graph_ = false;
   DynKVCacheInfo dyn_kv_cache_info_;
 
@@ -149,30 +149,30 @@ class GeGraphExecutor : public LiteGraphExecutor {
   bool AddGraph(const backend::ge_backend::DfGraphPtr &graph, const std::map<std::string, std::string> &options,
                 uint32_t *graph_id);
   bool RunGeInitGraph(uint32_t init_graph_id, const std::vector<std::string> &init_data_names,
-                      const backend::ge_backend::TensorOrderMap &params_vals);
-  tensor::TensorPtr ConvertGeTensorNoCopy(::ge::Tensor *ge_tensor_ptr, uint32_t graph_id, size_t idx);
+                      const MSTensorOrderMap &params_vals);
+  MSTensorPtr ConvertGeTensorNoCopy(::ge::Tensor *ge_tensor_ptr, uint32_t graph_id, size_t idx);
 
   bool RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<GeTensor> &inputs,
                                std::vector<GeTensor> *outputs);
-  bool InitRefDataList(const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors);
+  bool InitRefDataList(const std::vector<std::pair<std::string, MSTensorPtr>> &ref_data_tensors);
   bool InitRefDataContext(const FuncGraphPtr &func_graph,
-                          const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
+                          const std::vector<std::pair<std::string, MSTensorPtr>> &ref_data_tensors,
                           std::map<std::string, std::string> *ge_options_ptr);
   bool InitRefDataDeviceTensor();
   bool InitConstantFeatureDeviceMemory(uint32_t graph_id);
   bool InitInOutDeviceBuffer(const std::string &name, const ShapeVector &shape, TypeId dtype,
                              InOutBufferInfo *buffer_info);
-  bool InitInputDataTensor(const std::vector<tensor::Tensor> &inputs, std::vector<::ge::Tensor> *ge_inputs,
+  bool InitInputDataTensor(const std::vector<mindspore::MSTensor> &inputs, std::vector<::ge::Tensor> *ge_inputs,
                            std::vector<::ge::Tensor> *ge_outputs);
   bool InitMemoryContextManager();
 
   bool BuildGraphRefMode(const FuncGraphPtr &anf_graph, uint32_t graph_id);
-  bool RunGraphRefMode(uint32_t graph_id, const std::vector<tensor::Tensor> &inputs,
-                       std::vector<tensor::Tensor> *outputs);
-  bool SyncDeviceOutputsToHost(std::vector<tensor::Tensor> *outputs, std::vector<::ge::Tensor> *ge_outputs);
+  bool RunGraphRefMode(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
+                       std::vector<mindspore::MSTensor> *outputs);
+  bool SyncDeviceOutputsToHost(std::vector<mindspore::MSTensor> *outputs, std::vector<::ge::Tensor> *ge_outputs);
 
   bool UpdateInputShapeOption(const FuncGraphPtr &func_graph,
-                              const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
+                              const std::vector<std::pair<std::string, MSTensorPtr>> &ref_data_tensors,
                               std::map<std::string, std::string> *ge_options_ptr);
 
   static std::atomic_uint32_t global_graph_idx_;
@@ -204,7 +204,7 @@ class GeGraphExecutor : public LiteGraphExecutor {
   bool SetGeTensorShape(GeTensor *ge_tensor, ShapeVector shape);
   void UpdateOutputShapeInfo(std::vector<::ge::Tensor> *ge_outputs);
   bool InitRefModeConfig();
-  bool InitRealShapeParam(const std::vector<tensor::Tensor> &inputs);
+  bool InitRealShapeParam(const std::vector<mindspore::MSTensor> &inputs);
   bool CheckRefDataInfo();
   bool InitMaxShapeParam();
   void SetRefShape(std::vector<int64_t> *ref_shape, bool dyn, std::string tensor_name);
