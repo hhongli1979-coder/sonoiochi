@@ -3295,11 +3295,7 @@ NodePtrList InplaceBernoulliGrad(BpropBuilder *ib) {
   auto p = ib->GetInput(kIndex1);
   auto seed = ib->GetInput(kIndex2);
   auto offset = ib->GetInput(kIndex3);
-  auto dout = ib->GetInput(kIndex5);
-  NodePtr dx = nullptr;
-  if (x->need_compute_grad_out()) {
-    dx = ib->Emit("ZerosLikeExt", {dout, ib->EmitValue(kNone)});
-  }
+  auto dx = ib->Emit("ZerosLikeExt", {x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(x)))});
   return {dx, ib->OutZeros(p), ib->OutZeros(seed), ib->OutZeros(offset)};
 }
 REG_BPROP_BUILDER("InplaceBernoulliTensor").FreeUselessValues_IO({i0, i1, i2, i3}, {}).SetBody(InplaceBernoulliGrad);

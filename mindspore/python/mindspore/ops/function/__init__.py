@@ -579,6 +579,7 @@ from .nn_func import (
     msort,
     channel_shuffle,
     hardsigmoid,
+    dropout_add_layer_norm,
     group_norm,
 )
 from .linalg_func import (

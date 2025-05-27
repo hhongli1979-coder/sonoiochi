@@ -1,0 +1,51 @@
+#operator dropout_add_layer_norm
+dropout_add_layer_norm:
+    args:
+        x0:
+            dtype: tensor
+        weight:
+            dtype: tensor
+        seed:
+            dtype: tensor
+        offset:
+            dtype: tensor
+        residual:
+            dtype: tensor
+            default: None
+        bias:
+            dtype: tensor
+            default: None
+        rowscale:
+            dtype: tensor
+            default: None
+        layerscale:
+            dtype: tensor
+            default: None
+        dropout_p:
+            dtype: float
+            default: 0.1
+        epsilon:
+            dtype: float
+            default: 1e-5
+        prenorm:
+            dtype: bool
+            default: False
+        residual_in_fp32:
+            dtype: bool
+            default: False
+        return_dropout_mask:
+            dtype: bool
+            default: False
+    returns:
+        norm_result:
+            dtype: tensor
+        pre_norm_result:
+            dtype: tensor
+        mask_result:
+            dtype: tensor
+    function:
+        disable: True
+    bprop_expander: False
+    dispatch:
+        enable: True
+        Ascend: DropoutAddLayerNormAscend
