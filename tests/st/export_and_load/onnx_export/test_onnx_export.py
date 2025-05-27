@@ -905,3 +905,34 @@ def test_export_sumext():
         os.remove(onnx_file)
     else:
         raise RuntimeError(f"Export operator SumExt to ONNX failed!")
+
+
+class SiLUNet(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.silu = nn.SiLU()
+
+    def construct(self, x):
+        return self.silu(x)
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_export_silu():
+    """
+    Feature: Export nn.SiLU to onnx
+    Description: Export nn.SiLU to onnx
+    Expectation: success
+    """
+    np_x = np.ones(shape=[2, 3, 4]).astype(np.float32)
+    x = Tensor(np_x)
+    net = SiLUNet()
+    ms_output = net(x)
+    onnx_file = './silu_onnx.onnx'
+    export(net, x, file_name=onnx_file, file_format='ONNX')
+    if os.path.isfile(onnx_file):
+        session = ort.InferenceSession(onnx_file)
+        inputs = {"x": np_x}
+        output = session.run(None, inputs)[0]
+        assert np.array_equal(ms_output.asnumpy(), output), f" ms:{ms_output}, onnx:{output}"
+        os.remove(onnx_file)
+    else:
+        raise RuntimeError(f"Export operator SiLU to ONNX failed!")
