@@ -1297,7 +1297,7 @@ bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
                                                               kBatchISendIRecvOpName,
                                                               kAlltoAllVOpName,
                                                               kAlltoAllVGEOpName,
-                                                              AlltoAllVCOpName,
+                                                              kAlltoAllVCOpName,
                                                               kAllGatherVOpName,
                                                               kReduceScatterVOpName,
                                                               kAllGatherMatmulOpName,
