@@ -34,6 +34,14 @@
 #include "utils/ordered_set.h"
 #include "utils/compile_config.h"
 
+#define EXPERIMENT_A5
+#define HCCL_DATA_TYPE_HIF8 HcclDataType(14)
+#define HCCL_DATA_TYPE_FP8E5M2 HcclDataType(15)
+#define HCCL_DATA_TYPE_FP8E4M3 HcclDataType(16)
+#define ACL_HIFLOAT8 aclDataType(34)
+#define ACL_FLOAT8_E5M2 aclDataType(35)
+#define ACL_FLOAT8_E4M3FN aclDataType(36)
+
 namespace mindspore {
 template <typename T>
 struct is_shared_ptr : public std::false_type {};
