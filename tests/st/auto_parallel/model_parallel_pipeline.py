@@ -69,6 +69,7 @@ class ParallelPPNetworkSecond(nn.Cell):
 
 class ParallelPPNetworkFinal(nn.Cell):
     """ParallelPPNetworkFinal"""
+    @lazy_inline
     def __init__(self, strategy=None):
         super().__init__()
         self.cell1 = ParallelPPNetworkFirst(strategy)
@@ -81,19 +82,6 @@ class ParallelPPNetworkFinal(nn.Cell):
         x = self.relu(x)
         return x
 
-class LazyLossCell(nn.Cell):
-    @lazy_inline
-    def __init__(self, backbone, loss_fn):
-        super(LazyLossCell, self).__init__(auto_prefix=False)
-        self._backbone = backbone
-        self._loss_fn = loss_fn
-        self._get_attr_from_cell(backbone)
-    def construct(self, data, label):
-        out = self._backbone(data)
-        return self._loss_fn(out, label)
-    @property
-    def backbone_network(self):
-        return self._backbone
 
 def create_dataset(batch_size):
     class RandomAccessDataset:
@@ -367,7 +355,7 @@ def test_parallel_mp_compare_context_auto_pp_config_with_lazy_init_inline():
     loss_monitor = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(context_ckpt_path)
     # loss with lazy inline
-    net_with_loss = PipelineCell(LazyLossCell(context_net, loss_fn), micro_size=4)
+    net_with_loss = PipelineCell(nn.WithLossCell(context_net, loss_fn), micro_size=4)
     # train WithLossCell
     model = Model(network=net_with_loss, optimizer=optimizer)
     model.train(epoch=2, train_dataset=context_dataset, dataset_sink_mode=False, callbacks=[loss_monitor])
@@ -436,7 +424,7 @@ def test_parallel_mp_compare_context_auto_pp_cfg_lazy_init_inline_sink():
     loss_monitor = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(context_ckpt_path)
     # loss with lazy inline
-    net_with_loss = PipelineCell(LazyLossCell(context_net, loss_fn), micro_size=4)
+    net_with_loss = PipelineCell(nn.WithLossCell(context_net, loss_fn), micro_size=4)
     # train WithLossCell
     model = Model(network=net_with_loss, optimizer=optimizer)
     model.train(epoch=2, train_dataset=context_dataset, dataset_sink_mode=True, sink_size=-1, callbacks=[loss_monitor])
@@ -458,7 +446,7 @@ def test_parallel_mp_compare_context_auto_pp_cfg_lazy_init_inline_sink():
     loss_monitor_pp = LossMonitor(per_print_times=1)
     clean_all_ckpt_files(parallel_ckpt_path)
     # loss with lazy inline & pp config
-    pp_net_with_loss = PipelineCell(LazyLossCell(net_tmp, loss_fn),
+    pp_net_with_loss = PipelineCell(nn.WithLossCell(net_tmp, loss_fn),
                                     micro_size=4,
                                     stage_config={"_backbone.cell1": 0,
                                                   "_backbone.cell2": 1})
