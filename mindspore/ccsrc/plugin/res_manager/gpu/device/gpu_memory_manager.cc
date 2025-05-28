@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "plugin/res_manager/gpu/device/gpu_memory_manager.h"
+
+#include <map>
 #include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/convert_utils.h"
@@ -62,21 +63,16 @@ size_t GPUMemoryManager::GetUsedMemPeakStatistics() const {
 size_t GPUMemoryManager::GetReservedMemPeakStatistics() const {
   return GPUMemoryAllocator::GetInstance().MaxMemReservedStatistics();
 }
-std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockCountsStatistics() const {
-  return GPUMemoryAllocator::GetInstance().BlockCountsStatistics();
+std::map<std::string, std::size_t> GPUMemoryManager::GetMemBlockStatistics() const {
+  return GPUMemoryAllocator::GetInstance().GetMemBlockStatistics();
 }
-std::unordered_map<std::string, std::size_t> GPUMemoryManager::GetBlockUnitSizeStatistics() const {
-  return GPUMemoryAllocator::GetInstance().BlockUnitSizeStatistics();
+
+MemBlocksInfo GPUMemoryManager::GetMemBlocksInfo() const {
+  return GPUMemoryAllocator::GetInstance().GetMemBlocksInfo();
 }
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUMemoryManager::GetCommonMemBlocksInfoStatistics() const {
-  return GPUMemoryAllocator::GetInstance().CommonMemBlocksInfoStatistics();
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUMemoryManager::GetPersistentMemBlocksInfoStatistics() const {
-  return GPUMemoryAllocator::GetInstance().PersistentMemBlocksInfoStatistics();
-}
+
 void GPUMemoryManager::ResetMaxMemoryReserved() { GPUMemoryAllocator::GetInstance().ResetMaxMemReserved(); }
+
 void GPUMemoryManager::ResetMaxMemoryAllocated() { GPUMemoryAllocator::GetInstance().ResetMaxMemAllocated(); }
 
 bool GPUMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
