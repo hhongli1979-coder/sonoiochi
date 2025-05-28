@@ -440,6 +440,13 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
   return acl_tensor;
 }
 
+inline aclIntArray *ConvertType(const std::optional<std::vector<int64_t>> &int_array_opt) {
+  if (int_array_opt.has_value()) {
+    return ConvertType(int_array_opt.value());
+  }
+  return nullptr;
+}
+
 inline aclIntArray *ConvertType(const std::vector<int64_t> &int_array) {
   if (int_array.empty()) {
     MS_LOG(DEBUG) << "int array is empty!";
@@ -448,12 +455,12 @@ inline aclIntArray *ConvertType(const std::vector<int64_t> &int_array) {
   return converter.CreateIntArray(int_array);
 }
 
-inline aclIntArray *ConvertType(const std::optional<std::vector<int64_t>> &int_array_opt) {
-  if (int_array_opt.has_value()) {
-    return ConvertType(int_array_opt.value());
-  }
-  return nullptr;
-}
+//inline aclIntArray *ConvertType(const std::optional<std::vector<int64_t>> &int_array_opt) {
+//  if (int_array_opt.has_value()) {
+//    return ConvertType(int_array_opt.value());
+//  }
+//  return nullptr;
+//}
 
 inline aclIntArray *ConvertType(const std::pair<std::vector<int64_t>, bool> &int_array_pair) {
   return ConvertType(int_array_pair.first);
