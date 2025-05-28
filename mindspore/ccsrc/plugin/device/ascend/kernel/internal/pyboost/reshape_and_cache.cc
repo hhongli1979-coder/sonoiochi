@@ -22,13 +22,15 @@ namespace mindspore {
 namespace kernel {
 internal::InternalOpPtr ReshapeAndCache::CreateKernel(const internal::InputsImmutableInfoList &inputs,
                                                       const internal::OutputsImmutableInfoList &outputs) {
-  return internal::CreateReshapeAndCacheOp(inputs, outputs, internal::kInternalReshapeAndCacheOpName);
+  internal::ReshapeAndCacheParam param;
+  param.head_num = head_num_;
+  return internal::CreateReshapeAndCacheOp(inputs, outputs, param, internal::kInternalReshapeAndCacheOpName);
 }
 
 void ReshapeAndCache::Call(const std::shared_ptr<pyboost::OpRunner> &op, const uint64_t &op_key,
                            const uint64_t &tiling_key, const TensorPtr &key, const std::optional<TensorPtr> &value,
                            const std::optional<TensorPtr> &key_cache, const std::optional<TensorPtr> &value_cache,
-                           const std::optional<TensorPtr> &slot_mapping) {
+                           const std::optional<TensorPtr> &slot_mapping, const int64_t &head_num) {
   TensorPtrList inputs = {
     key, value.has_value() ? value.value() : nullptr, key_cache.has_value() ? key_cache.value() : nullptr,
     value_cache.has_value() ? value_cache.value() : nullptr, slot_mapping.has_value() ? slot_mapping.value() : nullptr};
