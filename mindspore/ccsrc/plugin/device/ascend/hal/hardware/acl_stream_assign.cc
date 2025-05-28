@@ -110,12 +110,17 @@ void AddStreamIdByGroup(const AnfNodePtr &node, DeviceResManager *device_res_man
   }
   auto cnode = node->cast<CNodePtr>();
   if (!common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode)) {
-    if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+    if (IsPrimitiveCNode(node, prim::kPrimMoveTo) || IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
       AssignStreamForMoveTo(node);
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
+  } else if (common::AnfAlgo::IsLcclCommunicationOp(cnode)) {
+    AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+    common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+    MS_LOG(INFO) << "Set stream id by default for node " << node->fullname_with_scope()
+                 << ", because it is an LCCL operator.";
   } else {
     auto prim = GetCNodePrimitive(cnode);
     MS_EXCEPTION_IF_NULL(prim);
@@ -180,7 +185,7 @@ void AclStreamAssign::AssignStream(
       MS_LOG(INFO) << "Set stream id by no group for node " << node->fullname_with_scope();
       if (common::AnfAlgo::IsCommunicationOp(node) && !common::AnfAlgo::IsLcclCommunicationOp(node)) {
         AddStreamIdForCommunicationOp(node);
-      } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+      } else if (IsPrimitiveCNode(node, prim::kPrimMoveTo) || IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
         AssignStreamForMoveTo(node);
       } else {
         AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());

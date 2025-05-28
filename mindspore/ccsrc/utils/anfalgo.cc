@@ -270,20 +270,20 @@ bool IsNodeDynamicShape(const AnfNodePtr &node) {
   return in_dynamic || out_dynamic;
 }
 
-bool IsNeededOverlapCommA2a(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
-  bool is_target = false;
-  if (pp_1f1b_value.find("AlltoAll") != std::string::npos) {
-    is_target =
-      is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
-  }
-  if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
-    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
-  }
-  if (pp_1f1b_value.find("AllReduce") != std::string::npos) {
-    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAllReduce);
-  }
-  return is_target;
-}
+// bool IsNeededOverlapCommA2a(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
+//   bool is_target = false;
+//   if (pp_1f1b_value.find("AlltoAll") != std::string::npos) {
+//     is_target =
+//       is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
+//   }
+//   if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
+//     is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
+//   }
+//   if (pp_1f1b_value.find("AllReduce") != std::string::npos) {
+//     is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAllReduce);
+//   }
+//   return is_target;
+// }
 }  // namespace
 
 AnfNodePtr AnfAlgo::GetTupleGetItemRealInput(const CNodePtr &tuple_get_item) {
@@ -1278,12 +1278,30 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 }
 
 bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
-  static const std::set<std::string> kCommunicationOpNames = {
-    kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
-    kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
-    kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
-    kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName, kAlltoAllVGEOpName,       kAllGatherVOpName,
-    kReduceScatterVOpName};
+  static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,
+                                                              kAllGatherOpName,
+                                                              kBroadcastOpName,
+                                                              kReduceScatterOpName,
+                                                              kSendOpName,
+                                                              kReceiveOpName,
+                                                              kAlltoAllOpName,
+                                                              kAllToAllOpName,
+                                                              kAllToAllvOpName,
+                                                              kMuxReceiveOpName,
+                                                              kMuxSendOpName,
+                                                              kReduceOpName,
+                                                              kBarrierOpName,
+                                                              kCollectiveScatterOpName,
+                                                              kCollectiveGatherOpName,
+                                                              kMatMulAllReduceOpName,
+                                                              kBatchISendIRecvOpName,
+                                                              kAlltoAllVOpName,
+                                                              kAlltoAllVGEOpName,
+                                                              kAlltoAllVCOpName,
+                                                              kAllGatherVOpName,
+                                                              kReduceScatterVOpName,
+                                                              kAllGatherMatmulOpName,
+                                                              kMatmulReduceScatterOpName};
   return (kCommunicationOpNames.find(prim_name) != kCommunicationOpNames.end());
 }
 
@@ -1840,16 +1858,23 @@ bool AnfAlgo::IsNodeOutputDynamicShape(const AnfNodePtr &node) {
 }
 
 std::string AnfAlgo::GetMoveToDstStr(const AnfNodePtr &node) {
-  constexpr size_t kToInputIdx = 2;
+  size_t dst_input_idx = kIndex0;
   MS_EXCEPTION_IF_NULL(node);
-  if (!node->isa<CNode>() || !IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+  if (!node->isa<CNode>()) {
+    return "";
+  }
+  if (IsPrimitiveCNode(node, prim::kPrimMoveTo)) {
+    dst_input_idx = kIndex2;
+  } else if (IsPrimitiveCNode(node, prim::kPrimMoveAssign)) {
+    dst_input_idx = kIndex3;
+  } else {
     return "";
   }
   const auto cnode = node->cast<CNodePtr>();
   if (cnode == nullptr) {
     return "";
   }
-  const auto &kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(kToInputIdx), 0, true);
+  const auto &kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(dst_input_idx), 0, true);
   const auto &to_input = kernel_with_index.first;
   if (to_input == nullptr || !to_input->isa<ValueNode>()) {
     MS_LOG(INFO) << "The second input of MoveTo is not a ValueNode.";
@@ -2948,7 +2973,14 @@ void AnfAlgo::InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_
 }
 
 bool AnfAlgo::IsNeededOverlapComm(const CNodePtr &cnode, const std::string &pp_1f1b_value) {
-  bool is_target = IsNeededOverlapCommA2a(cnode, pp_1f1b_value);
+  bool is_target = false;
+  if (pp_1f1b_value.find("AlltoAll") != std::string::npos) {
+    is_target =
+      is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAll) || IsPrimitiveCNode(cnode, prim::kPrimAllToAll);
+  }
+  if (pp_1f1b_value.find("AlltoAllV") != std::string::npos) {
+    is_target = is_target || IsPrimitiveCNode(cnode, prim::kPrimAlltoAllV);
+  }
   if (pp_1f1b_value.find("MorphAllGather") != std::string::npos) {
     is_target =
       is_target || (IsPrimitiveCNode(cnode, prim::kPrimAllGather) &&
