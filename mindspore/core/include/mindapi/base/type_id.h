@@ -76,6 +76,7 @@ enum TypeId : int {
   kNumberTypeFloat,
   kNumberTypeFloat16,
   kNumberTypeFloat32,
+  kNumberTypePyfloat = kNumberTypeFloat32,
   kNumberTypeFloat64,
   kNumberTypeBFloat16,
   kNumberTypeFloat8E4M3FN,

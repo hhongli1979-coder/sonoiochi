@@ -41,7 +41,7 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, LogSoftmaxExt, GLU, ReLU
                              UpsampleNearest3D, UpsampleTrilinear3D,
                              SoftMarginLoss, UpsampleBilinear2D, UpsampleLinear1D,
                              BinaryCrossEntropy, BCEWithLogitsLoss, SoftShrink, AdaptiveMaxPool2D,
-                             SmoothL1Loss)
+                             SmoothL1Loss, ApplyMomentum)
 from .manually_defined import BatchNorm
 
 
@@ -2195,94 +2195,6 @@ class SparseSoftmaxCrossEntropyWithLogitsV2(Primitive):
     def __init__(self):
         """Initialize SparseSoftmaxCrossEntropyWithLogitsV2."""
         self.init_prim_io_names(inputs=['features', 'labels'], outputs=['loss', 'backprop'])
-
-
-class ApplyMomentum(Primitive):
-    r"""
-    Optimizer that implements the Momentum algorithm.
-
-    Refer to the paper `On the importance of initialization and momentum in deep
-    learning <https://dl.acm.org/doi/10.5555/3042817.3043064>`_  for more details.
-
-    Inputs of `variable`, `accumulation` and `gradient` comply with the implicit type conversion rules
-    to make the data types consistent.
-    If they have different data types, the lower priority data type will be converted to
-    the relatively highest priority data type.
-
-    Refer to :class:`mindspore.nn.Momentum` for more details about the formula and usage.
-
-    Args:
-        use_locking (bool, optional): Whether to enable a lock to protect the variable and accumulation tensors
-                            from being updated. Default: ``False`` .
-        use_nesterov (bool, optional): Enable Nesterov momentum. Default: ``False`` .
-        gradient_scale (float, optional): The scale of the gradient. Default: ``1.0`` .
-
-    Inputs:
-        - **variable** (Union[Parameter, Tensor]) - Weights to be updated. Data type must be float64, int64, float,
-          float16, int16, int32, int8, uint16, uint32, uint64, uint8, complex64, complex128.
-        - **accumulation** (Union[Parameter, Tensor]) - Accumulated gradient value by moment weight,
-          has the same data type with `variable`.
-        - **learning_rate** (Union[Number, Tensor]) - The learning rate value, must be a float64, int64, float,
-          float16, int16, int32, int8, uint16, uint32, uint64, uint8, complex64, complex128 number or
-          a scalar tensor with float64, int64, float, float16, int16, int32, int8, uint16, uint32, uint64, uint8,
-          complex64, complex128 data type.
-        - **gradient** (Tensor) - Gradient, has the same data type as `variable`.
-        - **momentum** (Union[Number, Tensor]) - Momentum, must be a float64, int64, float, float16, int16, int32,
-          int8, uint16, uint32, uint64, uint8, complex64, complex128 number or
-          a scalar tensor with float64, int64, float, float16, int16, int32, int8, uint16, uint32, uint64, uint8,
-          complex64, complex128 data type.
-
-    Outputs:
-        Tensor, parameters to be updated.
-
-    Raises:
-        TypeError: If the `use_locking` or `use_nesterov` is not a bool or `gradient_scale` is not a float.
-        TypeError: If the data type of `var`, `accum` and `grad` conversion is not supported.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, nn, ops, Parameter
-        >>> class Net(nn.Cell):
-        ...    def __init__(self):
-        ...        super(Net, self).__init__()
-        ...        self.apply_momentum = ops.ApplyMomentum()
-        ...        self.variable = Parameter(Tensor(np.array([[0.6, 0.4],
-        ...                                            [0.1, 0.5]]).astype(np.float32)), name="variable")
-        ...        self.accumulate = Parameter(Tensor(np.array([[0.6, 0.5],
-        ...                                            [0.2, 0.6]]).astype(np.float32)), name="accumulate")
-        ...    def construct(self, lr, grad, moment):
-        ...        out = self.apply_momentum(self.variable, self.accumulate, lr, grad, moment)
-        ...        return out
-        >>> net = Net()
-        >>> lr = Tensor(0.1, mindspore.float32)
-        >>> moment = Tensor(0.9, mindspore.float32)
-        >>> grad = Tensor(np.array([[0.3, 0.7], [0.1, 0.8]]).astype(np.float32))
-        >>> output = net(lr, grad, moment)
-        >>> print(output)
-        [[0.51600003 0.285     ]
-        [0.072      0.366     ]]
-    """
-    __mindspore_signature__ = (
-        sig.make_sig('variable', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('accumulation', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('learning_rate', dtype=sig.sig_dtype.T1),
-        sig.make_sig('gradient', dtype=sig.sig_dtype.T),
-        sig.make_sig('momentum', dtype=sig.sig_dtype.T2)
-    )
-
-    @prim_attr_register
-    def __init__(self, use_nesterov=False, use_locking=False, gradient_scale=1.0):
-        """Initialize ApplyMomentum."""
-        self.use_nesterov = validator.check_bool(use_nesterov, "use_nesterov", self.name)
-        self.use_locking = validator.check_bool(use_locking, "use_locking", self.name)
-        validator.check_value_type('gradient_scale', gradient_scale, [float], self.name)
-        self.init_prim_io_names(inputs=['variable', 'accumulation', 'learning_rate', 'gradient', 'momentum'],
-                                outputs=['output'])
-        self.add_prim_attr('side_effect_mem', True)
 
 
 class MultiMarginLoss(Primitive):
