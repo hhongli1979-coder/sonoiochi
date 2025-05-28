@@ -25,7 +25,14 @@ internal::InternalOpPtr InternalReshapeAndCache::CreateKernel(const internal::In
                                                               const internal::OutputsImmutableInfoList &outputs_ii,
                                                               const std::vector<KernelTensor *> &ms_inputs,
                                                               const std::vector<KernelTensor *> &ms_outputs) {
-  return internal::CreateReshapeAndCacheOp(inputs_ii, outputs_ii, internal::kInternalReshapeAndCacheOpName);
+  internal::ReshapeAndCacheParam param;
+  auto head_num = ms_inputs.at(internal::kIndex5);
+  if (head_num->dtype_id() == TypeId::kNumberTypeInt64) {
+    param.head_num = static_cast<int32_t>(head_num->GetValue<int64_t>().value());
+  } else {
+    MS_LOG(EXCEPTION) << "ReshapeAndCache [head_num]'s dtype wrong";
+  }
+  return internal::CreateReshapeAndCacheOp(inputs_ii, outputs_ii, param, internal::kInternalReshapeAndCacheOpName);
 }
 MS_INTERNAL_KERNEL_FACTORY_REG(ReshapeAndCache, internal::kInternalReshapeAndCacheOpName, InternalReshapeAndCache);
 REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(ReshapeAndCache, INPUT_NUM_5, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4);

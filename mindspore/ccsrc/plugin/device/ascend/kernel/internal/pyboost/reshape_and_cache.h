@@ -32,11 +32,15 @@ class ReshapeAndCache : public InternalKernelInfo {
 
   void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &key,
             const std::optional<BaseTensorPtr> &value, const std::optional<BaseTensorPtr> &key_cache,
-            const std::optional<BaseTensorPtr> &value_cache, const std::optional<BaseTensorPtr> &slot_mapping);
+            const std::optional<BaseTensorPtr> &value_cache, const std::optional<BaseTensorPtr> &slot_mapping,
+            const int64_t &head_num);
 
  protected:
   internal::InternalOpPtr CreateKernel(const internal::InputsImmutableInfoList &inputs,
                                        const internal::OutputsImmutableInfoList &outputs) override;
+
+ private:
+  int head_num_ = 0;
 };
 }  // namespace kernel
 }  // namespace mindspore

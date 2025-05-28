@@ -34,6 +34,7 @@ enum ReshapeAndCacheInputIndex : size_t {
   kReshapeAndCacheInputKeyCacheIndex,
   kReshapeAndCacheInputValueCacheIndex,
   kReshapeAndCacheInputSlotMappingIndex,
+  kReshapeAndCacheInputHeadNumIndex,
   kReshapeAndCacheInputsNum
 };
 
