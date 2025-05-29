@@ -322,9 +322,6 @@ class KernelRunner {
   void FetchWorkspaceDeviceTensor();
   // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
   void CopyInputDeviceTensor(KernelTensorPtr device_tensor, size_t input_index, OpContext<KernelTensor> *const context);
-  // Use for graph parameter.
-  void CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                 OpContext<KernelTensor> *const context, size_t stream_id);
   void UpdateDeviceTensorCopyStore(DeviceTensor *const new_device_tensor, DeviceTensor *const input_device_tensor,
                                    size_t input_index);
   // The processing before kernel launch: update the info of kernel launch.
