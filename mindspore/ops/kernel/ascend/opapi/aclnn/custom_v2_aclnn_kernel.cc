@@ -175,22 +175,27 @@ void CustomV2AclnnKernelMod::GetWorkspaceForResize(const std::vector<KernelTenso
                                                    const std::vector<KernelTensor *> &outputs) {
   hash_id_ = device::ascend::CustomAclnnHash(op_type_, inputs, outputs, input_output_types_);
   size_t cur_workspace = 0;
-  auto iter = hash_map_.find(hash_id_);
-  if (iter != hash_map_.end()) {
+  std::shared_lock<std::shared_mutex> read_lock(cache_mutex);
+  auto iter = hash_map.find(hash_id_);
+  if (iter != hash_map.end()) {
     MS_LOG(DEBUG) << "op " << op_type_ << " hit cache with hash id: " << hash_id_;
-    hash_cache_.splice(hash_cache_.begin(), hash_cache_, iter->second);
-    cur_workspace = std::get<kWorkspaceIndex>(hash_cache_.front());
+    read_lock.unlock();
+    std::lock_guard<std::shared_mutex> write_lock(cache_mutex);
+    hash_cache.splice(hash_cache.begin(), hash_cache, iter->second);
+    cur_workspace = std::get<kWorkspaceIndex>(hash_cache.front());
   } else {
     auto [workspace, executor, cache, fail_cache] = GenCustomExecutorForResize(inputs, outputs);
     cur_workspace = workspace;
     if (!fail_cache) {
-      hash_cache_.emplace_front(hash_id_, executor, cache, workspace);
-      hash_map_[hash_id_] = hash_cache_.begin();
-      if (hash_cache_.size() > capacity_) {
-        hash_map_.erase(std::get<0>(hash_cache_.back()));
-        auto release_func = std::get<kReleaseFuncIndex>(hash_cache_.back());
+      read_lock.unlock();
+      std::lock_guard<std::shared_mutex> write_lock(cache_mutex);
+      hash_cache.emplace_front(hash_id_, executor, cache, workspace);
+      hash_map[hash_id_] = hash_cache.begin();
+      if (hash_cache.size() > capacity) {
+        hash_map.erase(std::get<0>(hash_cache.back()));
+        auto release_func = std::get<kReleaseFuncIndex>(hash_cache.back());
         release_func(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});
-        hash_cache_.pop_back();
+        hash_cache.pop_back();
       }
     } else {
       hash_id_ = 0;
@@ -314,13 +319,14 @@ ExecutorTuple CustomV2AclnnKernelMod::GenCustomExecutor(const std::vector<Kernel
 
 std::pair<aclOpExecutor *, std::function<void()>> CustomV2AclnnKernelMod::GetExecutor(
   const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  if (hash_id_ == 0 || !hash_map_.count(hash_id_)) {
+  std::shared_lock<std::shared_mutex> read_lock(cache_mutex);
+  if (hash_id_ == 0 || !hash_map.count(hash_id_)) {
     aclOpExecutor *executor;
     std::function<void()> release_func;
     std::tie(std::ignore, executor, release_func) = GenCustomExecutor(inputs, outputs);
     return std::make_pair(executor, release_func);
   }
-  const auto &cur_run = *hash_map_[hash_id_];
+  const auto &cur_run = *hash_map[hash_id_];
   UpdateTensorForLaunch(inputs, outputs, std::get<kReleaseFuncIndex>(cur_run));
   const auto &executor = std::get<1>(cur_run);
   return std::make_pair(executor, nullptr);
