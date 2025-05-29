@@ -785,8 +785,6 @@ void ParallelPostprocessor::Process() {
   PipelinePostProcessStep2();
   MergeMicroMirrorForSharedParameter(root);
 
-  // Insert TensorToTuple for FlashAttentionScore if input actual_seq_len is tensor
-  PostProcessActualSeqLenInputForFlashAttentionScore(root, all_nodes_after_pp);
   BroadcastLastResult(root, manager);
   MicroBatchPostProcess(root, all_nodes_after_pp);
   UpdateParamSymbolicShape(root);
