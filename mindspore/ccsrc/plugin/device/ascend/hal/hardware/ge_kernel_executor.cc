@@ -1356,6 +1356,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<Ke
   }
   // for PyNative and KBK Sync Run mode
   if (MS_UNLIKELY(mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking())) {
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_LAUNCH_BLOCKING) << "launch blocking open";
     if (!AscendStreamMng::GetInstance().SyncStream(stream)) {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
         << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg) << trace::DumpSourceLines(kernel);
@@ -1544,6 +1545,7 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
   // for PyNative and KBK Sync Run mode
   bool ret = true;
   if (mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking()) {
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_LAUNCH_BLOCKING) << "launch blocking open";
     ret = AscendStreamMng::GetInstance().SyncStream(stream);
   }
   return ret;
