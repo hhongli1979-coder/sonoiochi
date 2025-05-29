@@ -34,7 +34,8 @@ class FlashAttentionScore : public InternalKernelInfo {
             const TensorPtr &value, const std::optional<TensorPtr> &real_shift,
             const std::optional<TensorPtr> &drop_mask, const std::optional<TensorPtr> &padding_mask,
             const std::optional<TensorPtr> &attn_mask, const std::vector<int64_t> &prefix,
-            const std::vector<int64_t> &actual_seq_len, const std::vector<int64_t> &actual_seq_kvlen,
+            const std::optional<TensorPtr> &actual_seq_len, const std::optional<TensorPtr> &actual_seq_kvlen,
+            // const std::vector<int64_t> &actual_seq_len, const std::vector<int64_t> &actual_seq_kvlen,
             const int64_t &head_num, const float &keep_prob, const float &scale_value, const int64_t &pre_tokens,
             const int64_t &next_tokens, const int64_t &inner_precise, const int64_t &input_layout,
             const int64_t &sparse_mode);
