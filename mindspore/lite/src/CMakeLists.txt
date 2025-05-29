@@ -210,10 +210,6 @@ if(MSLITE_ENABLE_RUNTIME_GLOG)
     add_definitions(-DUSE_GLOG)
     string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
-    if(NOT MSLITE_ENABLE_RUNTIME_CONVERT AND NOT MSLITE_ENABLE_KERNEL_EXECUTOR)
-        set(LITE_SRC ${LITE_SRC}
-            ${CORE_DIR}/utils/log_adapter.cc)
-    endif()
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
@@ -322,7 +318,6 @@ set(TRAIN_SRC
         )
 
 if(MSLITE_ENABLE_KERNEL_EXECUTOR AND NOT MSLITE_ENABLE_CONVERTER)
-    add_subdirectory(${CORE_DIR} mindspore_core)
     add_subdirectory(${OPS_DIR} mindspore_ops)
 endif()
 
@@ -342,18 +337,6 @@ if(MSLITE_ENABLE_MINDRT)
                 )
         set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
     endif()
-elseif(TARGET_AOS_ARM)
-    set(LITE_SRC ${LITE_SRC}
-            ${CORE_DIR}/mindrt/src/thread/aos_worker.cc
-            ${CORE_DIR}/mindrt/src/thread/hal_adapter.cc
-            ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
-            ${CORE_DIR}/mindrt/src/thread/threadpool.cc
-            )
-else()
-    set(LITE_SRC ${LITE_SRC}
-        ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
-        ${CORE_DIR}/mindrt/src/thread/threadpool.cc
-        )
 endif()
 
 #if(MSLITE_ENABLE_GRAPH_KERNEL)
@@ -378,6 +361,7 @@ if(MSLITE_EXPORT_COMPUTE_IR)
 endif()
 add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid lite_src_common_mid fbs_src fbs_inner_src)
+target_link_libraries(lite_src_mid mindspore_core)
 
 if(MSLITE_ENABLE_ACL)
     if(NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))

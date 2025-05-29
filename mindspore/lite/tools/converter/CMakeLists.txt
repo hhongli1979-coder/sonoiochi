@@ -312,9 +312,6 @@ ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tf
 
 set(LITE_SRC
         ${LITE_SRC}
-        ${CORE_DIR}/abstract/abstract_value.cc
-        ${CORE_DIR}/ir/anf.cc
-        ${CORE_DIR}/base/base.cc
         ${OPS_DIR}/op_def/auto_generate/gen_lite_ops.cc
         ${OPS_DIR}/kernel/common/device_address.cc
         ${OPS_DIR}/kernel/common/device_type.cc
@@ -328,7 +325,7 @@ add_dependencies(converter_runtime_mid fbs_src fbs_inner_src)
 add_dependencies(converter_runtime_mid ccsrc_src_mid)
 target_compile_options(converter_runtime_mid PRIVATE "-Wno-stringop-overflow")
 add_library(mindspore_converter SHARED $<TARGET_OBJECTS:converter_runtime_mid>)
-
+target_link_libraries(converter_runtime_mid mindspore_core)
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 

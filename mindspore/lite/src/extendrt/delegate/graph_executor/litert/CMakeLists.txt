@@ -1,5 +1,4 @@
 if(NOT MSLITE_ENABLE_RUNTIME_CONVERT)
-    set(API_SRC ${API_SRC} ${CORE_DIR}/utils/status.cc)
     set(LITE_SRC ${LITE_SRC} ${LITE_DIR}/src/common/config_file.cc)
 endif()
 
@@ -108,14 +107,6 @@ if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
     set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
 endif()
 
-if(MSLITE_ENABLE_RUNTIME_GLOG)
-    if(NOT MSLITE_ENABLE_RUNTIME_CONVERT AND NOT MSLITE_ENABLE_KERNEL_EXECUTOR
-            AND NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
-        set(LITE_SRC ${LITE_SRC}
-            ${CORE_DIR}/utils/log_adapter.cc)
-    endif()
-endif()
-
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
     file(GLOB RUNTIME_CONVERT_SRC
             ${LITE_DIR}/src/common/ops/ops_def.cc
@@ -207,11 +198,6 @@ if(MSLITE_ENABLE_MINDRT)
                 )
         set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
     endif()
-else()
-    set(LITE_SRC ${LITE_SRC}
-        ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
-        ${CORE_DIR}/mindrt/src/thread/threadpool.cc
-        )
 endif()
 
 #if(MSLITE_ENABLE_GRAPH_KERNEL)
