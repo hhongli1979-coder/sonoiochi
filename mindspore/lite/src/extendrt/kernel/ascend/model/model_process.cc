@@ -393,6 +393,10 @@ bool ModelProcess::InitInputsBuffer() {
     if (!is_dynamic_input_) {
       aclFormat input_format = CALL_ASCEND_API(aclmdlGetInputFormat, model_desc_, i);
       aclTensorDesc *desc = CALL_ASCEND_API(aclCreateTensorDesc, data_type, dims.dimCount, dims.dims, input_format);
+      if (desc == nullptr) {
+        MS_LOG(ERROR) << "Create tensor desc failed!";
+        return false;
+      }
       ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, inputs_, desc, i);
       (void)CALL_ASCEND_API(aclDestroyTensorDesc, desc);
       if (ret != ACL_ERROR_NONE) {
@@ -494,7 +498,6 @@ bool ModelProcess::CreateDataBuffer(void **data_mem_buffer, size_t buffer_size, 
     if (data_mem_buffer != nullptr) {
       free_data_buffer(*data_mem_buffer);
     }
-    CALL_ASCEND_API(aclDestroyDataBuffer, data_buffer);
     return false;
   }
   ret = CALL_ASCEND_API(aclmdlAddDatasetBuffer, dataset, data_buffer);
@@ -529,7 +532,9 @@ void ModelProcess::DestroyInputsBuffer() {
   }
   for (size_t i = 0; i < CALL_ASCEND_API(aclmdlGetDatasetNumBuffers, inputs_); i++) {
     auto dataBuffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, inputs_, i);
-    CALL_ASCEND_API(aclDestroyDataBuffer, dataBuffer);
+    if (dataBuffer != nullptr) {
+      CALL_ASCEND_API(aclDestroyDataBuffer, dataBuffer);
+    }
   }
   CALL_ASCEND_API(aclmdlDestroyDataset, inputs_);
   inputs_ = nullptr;
@@ -554,7 +559,9 @@ void ModelProcess::DestroyOutputsBuffer() {
   }
   for (size_t i = 0; i < CALL_ASCEND_API(aclmdlGetDatasetNumBuffers, outputs_); i++) {
     auto dataBuffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, outputs_, i);
-    CALL_ASCEND_API(aclDestroyDataBuffer, dataBuffer);
+    if (dataBuffer != nullptr) {
+      CALL_ASCEND_API(aclDestroyDataBuffer, dataBuffer);
+    }
   }
   CALL_ASCEND_API(aclmdlDestroyDataset, outputs_);
   outputs_ = nullptr;
@@ -934,6 +941,10 @@ bool ModelProcess::ResizeDynamicInputShapeRange(const std::vector<ShapeVector> &
     input_infos_[i].dims = shape;
     aclTensorDesc *input_desc =
       CALL_ASCEND_API(aclCreateTensorDesc, ACL_FLOAT, new_shapes[i].size(), &new_shapes[i][0], ACL_FORMAT_NCHW);
+    if (input_desc == nullptr) {
+      MS_LOG(ERROR) << "Create tensor desc failed!";
+      return false;
+    }
     auto ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, inputs_, input_desc, i);
     (void)CALL_ASCEND_API(aclDestroyTensorDesc, input_desc);
     if (ret != ACL_ERROR_NONE) {
@@ -1445,7 +1456,9 @@ void ModelProcess::DestoryUpdateWeightBuffer() {
   if (weight_inputs_ != nullptr) {
     for (size_t i = 0; i < CALL_ASCEND_API(aclmdlGetDatasetNumBuffers, weight_inputs_); ++i) {
       aclDataBuffer *dataBuffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, weight_inputs_, i);
-      (void)CALL_ASCEND_API(aclDestroyDataBuffer, dataBuffer);
+      if (dataBuffer != nullptr) {
+        (void)CALL_ASCEND_API(aclDestroyDataBuffer, dataBuffer);
+      }
     }
     (void)CALL_ASCEND_API(aclmdlDestroyDataset, weight_inputs_);
     weight_inputs_ = nullptr;
@@ -1502,6 +1515,10 @@ bool ModelProcess::InitUpdateWeightBuffer(const std::vector<KernelTensor *> &ker
     std::string input_name = CALL_ASCEND_API(aclmdlGetInputNameByIndex, model_weight_desc_, i);
     aclFormat input_format = CALL_ASCEND_API(aclmdlGetInputFormat, model_weight_desc_, i);
     aclTensorDesc *desc = CALL_ASCEND_API(aclCreateTensorDesc, data_type, shape.size(), shape.data(), input_format);
+    if (desc == nullptr) {
+      MS_LOG(ERROR) << "Create tensor desc failed!";
+      return false;
+    }
     acl_ret = CALL_ASCEND_API(aclmdlSetDatasetTensorDesc, weight_inputs_, desc, i);
     (void)CALL_ASCEND_API(aclDestroyTensorDesc, desc);
     if (acl_ret != ACL_ERROR_NONE) {
