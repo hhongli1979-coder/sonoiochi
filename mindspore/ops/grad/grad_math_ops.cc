@@ -152,7 +152,9 @@ inline NodePtr SelectScalar(BpropBuilder *ib, const NodePtr &cond, const NodePtr
     auto x = ib->Emit("FillV2", {ib->Shape(y), x_scalar});
     return ib->Select(cond, x, y);
   } else {
-    return ib->MaskedFill(y, cond, x_scalar);
+    auto y_clone = ib->Emit("Clone", {y});
+    (void)ib->Emit("InplaceMaskedFillTensor", {y_clone, cond, x_scalar});
+    return {y_clone};
   }
 }
 
@@ -218,8 +220,9 @@ NodePtrList CumMaxMinGrad(BpropBuilder *ib) {
 
   auto dout = ib->GetInput(i3);
   auto dout0 = ib->TupleGetItem(dout, i0);
-  auto zero_cum = ib->Emit("ZerosLikeExt", {x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(x)))});
-  return {ib->Emit("ScatterAddExt", {zero_cum, axis, indices, dout0}), ib->OutZeros(axis)};
+  auto out_grad = ib->Emit("ZerosLikeExt", {x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(x)))});
+  (void)ib->Emit("InplaceScatterAdd", {out_grad, axis, indices, dout0});
+  return {out_grad, ib->OutZeros(axis)};
 }
 
 NodePtrList IndexAddGrad(BpropBuilder *ib) {
@@ -704,12 +707,12 @@ inline NodePtr ReduceExtOpGetMask(BpropBuilder *ib, const NodePtr &x, const Node
 
 inline NodePtr ReduceExtOpGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &out, const NodePtr &dout) {
   auto mask = ReduceExtOpGetMask(ib, x, out);
-  auto x_zeros = ib->Zeros(x);
+  auto out_grad = ib->Zeros(x);
   auto mask_sum = ib->SumExt(mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone));
   auto grad_div_mask_sum = ib->Div(dout, ib->Cast(mask_sum, ib->GetDtype(dout)));
   grad_div_mask_sum = ib->Reshape(ib->Cast(grad_div_mask_sum, ib->GetDtype(x)), ShapeVector{});
-  auto dx = ib->MaskedFill(x_zeros, mask, grad_div_mask_sum);
-  return {dx};
+  (void)ib->Emit("InplaceMaskedFillTensor", {out_grad, mask, grad_div_mask_sum});
+  return {out_grad};
 }
 
 class DiagonalShapeCalc : public ShapeCalcFunctor {
