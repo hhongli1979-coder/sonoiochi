@@ -424,6 +424,16 @@ class Next : public MetaFuncGraph {
 };
 using NextPtr = std::shared_ptr<Next>;
 
+class SequenceConvert : public MetaFuncGraph {
+ public:
+  explicit SequenceConvert(const std::string &name) : MetaFuncGraph(name) {}
+  ~SequenceConvert() override = default;
+  MS_DECLARE_PARENT(Next, MetaFuncGraph)
+  FuncGraphPtr GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) override;
+  friend bool operator==(const SequenceConvert &lhs, const SequenceConvert &rhs) { return lhs.name_ == rhs.name_; }
+};
+using SequenceConvertPtr = std::shared_ptr<SequenceConvert>;
+
 class TupleFunc : public MetaFuncGraph {
  public:
   explicit TupleFunc(const std::string &name) : MetaFuncGraph(name) {}

@@ -2233,6 +2233,11 @@ FuncGraphPtr HasNext::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list
   return fg;
 }
 
+FuncGraphPtr SequenceConvert::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  MS_LOG(EXCEPTION) << "Tmp error.";
+  return nullptr;
+}
+
 // HasNext is used to check whether the input has next element input.
 FuncGraphPtr Next::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
   constexpr auto input_size = 1;

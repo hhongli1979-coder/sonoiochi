@@ -32,7 +32,7 @@ from mindspore._c_expression import GradOperation_, HyperMap_, Map_, MultitypeFu
     ListClear_, ListReverse_, ListExtend_, DictClear_, DictHasKey_, DictUpdate_, DictFromKeys_, \
     ZerosLike_, TensorIndexGetitem_, TensorIndexSetitem_, ListAdd_, DictSetItem_, \
     HandleBoolTensor_, PreSetitemByTuple_, StarredGetItem_, \
-    StarredUnpack_, StarredUnpackMerge_, IterConverter_, HasNext_, Next_, MSContext
+    StarredUnpack_, StarredUnpackMerge_, IterConverter_, HasNext_, Next_, MSContext, SequenceConvert_
 from mindspore.common import dtype as mstype
 from mindspore.common.api import jit, _pynative_executor, _wrap_func
 from mindspore.common.api import _add_flags, _core
@@ -1315,3 +1315,14 @@ class _Next(Next_):
 
 ms_next = _Next('next')
 """`ms_next` will get next element and res elements for input"""
+
+class _SequenceConvert(SequenceConvert_):
+
+    def __init__(self, name):
+        """Initialize _SequenceConvert."""
+        SequenceConvert_.__init__(self, name)
+
+    def __call__(self, x):
+        return Tensor(x)
+
+sequence_convert = _SequenceConvert('sequence_convert');
