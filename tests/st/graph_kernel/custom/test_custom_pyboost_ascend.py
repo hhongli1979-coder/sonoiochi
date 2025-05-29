@@ -21,14 +21,14 @@ from tests.mark_utils import arg_mark
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_pyboost_atb():
+def test_pyboost_atb_swiglu():
     """
     Feature: CustomOpBuilder.
     Description: Custom atb op.
     Expectation: success.
     """
     ms.set_device("Ascend")
-    my_ops = CustomOpBuilder("atb_ops", "jit_test_files/atb_swiglu.cpp", enable_atb=True).load()
+    my_ops = CustomOpBuilder("atb_swiglu", "jit_test_files/atb_swiglu.cpp", enable_atb=True).load()
     # the second dim of x should be >= 32
     x = np.array([[0.561, 0.684, 0.329, 0.8447, 0.2815, 0.0716, 0.3472, 0.04404,
                    0.9565, 0.9033, 0.3567, 0.33, 0.2467, 0.2993, 0.0109, 0.9243,
@@ -44,6 +44,78 @@ def test_pyboost_atb():
                         0.0526, 0.0998, 0.1132, 0.01584, 0.07697, 0.01211, 0.1747, 0.000609]], dtype=np.float16)
     output = my_ops.npu_swiglu(ms.Tensor(x), -1)
     np.allclose(output.asnumpy(), expect, 1e-3, 1e-3)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_pyboost_atb_rope():
+    """
+    Feature: CustomOpBuilder.
+    Description: Custom atb op.
+    Expectation: success.
+    """
+    ms.set_device("Ascend")
+    my_ops = CustomOpBuilder("atb_rope", "jit_test_files/atb_rope.cpp", enable_atb=True).load()
+    ntokens = 4
+    head_size = 8
+    hiddenSizeQ = 16
+    hiddenSizeK = 16
+
+    cosCacheNeox = None
+    sinCacheNeox = None
+    cosCache = None
+    sinCache = None
+    sequenceLength = None
+    previousTokenCount = -1
+
+    def run_bencmkark(positions, query, key, head_size, cos_sin_cache, is_neox_style):
+        nonlocal cosCacheNeox
+        nonlocal sinCacheNeox
+        nonlocal cosCache
+        nonlocal sinCache
+        nonlocal sequenceLength
+        nonlocal previousTokenCount
+        if cosCache is None or sinCache is None:
+            cosSinChunks = cos_sin_cache.chunk(2, -1)
+            cosCache = cosSinChunks[0].repeat_interleave(2, 1)
+            sinCache = cosSinChunks[1].repeat_interleave(2, 1)
+            cosCacheNeox = cosSinChunks[0].repeat((1, 2))
+            sinCacheNeox = cosSinChunks[1].repeat((1, 2))
+        flatPositions = positions.flatten()
+        currentTokenCount = flatPositions.shape[0]
+        cos = cosCacheNeox.index_select(0, flatPositions) if is_neox_style else cosCache.index_select(0, flatPositions)
+        sin = sinCacheNeox.index_select(0, flatPositions) if is_neox_style else sinCache.index_select(0, flatPositions)
+        if sequenceLength is None or currentTokenCount != previousTokenCount:
+            previousTokenCount = currentTokenCount
+            sequenceLength = ms.Tensor([1], dtype=ms.int32)
+        rotaryCoeff = 2 if is_neox_style else head_size
+        my_ops.rope_native_atb(query, key, cos, sin, sequenceLength, rotaryCoeff)
+
+    np.random.seed(100)
+    np_positions = np.array([0, 2, 4, 6], dtype=np.int32)
+    np_query = np.random.rand(ntokens, hiddenSizeQ).astype(np.float16)
+    np_key = np.random.rand(ntokens, hiddenSizeK).astype(np.float16)
+    sin_cos_cache = np.random.rand(ntokens * 2, head_size).astype(np.float32)
+
+    const_ms_positions = ms.Tensor(np_positions)
+    const_sincos_cache = ms.Tensor(sin_cos_cache)
+
+    run_query = ms.Tensor(np_query)
+    run_key = ms.Tensor(np_key)
+    benchmark_query = ms.Tensor(np_query)
+    benchmark_key = ms.Tensor(np_key)
+
+    # print("0 run_query:", run_query)
+    # print("0 run_key:", run_key)
+    my_ops.npu_rope(const_ms_positions, run_query, run_key, head_size, const_sincos_cache, False)
+    run_bencmkark(const_ms_positions, benchmark_query, benchmark_key, head_size, const_sincos_cache, False)
+    # print("1 run_query:", run_query)
+    # print("1 run_key:", run_key)
+    my_ops.npu_rope(const_ms_positions, run_query, run_key, head_size, const_sincos_cache, True)
+    run_bencmkark(const_ms_positions, benchmark_query, benchmark_key, head_size, const_sincos_cache, True)
+    np.allclose(run_query.asnumpy(), benchmark_query.asnumpy(), 1e-3, 1e-3)
+    np.allclose(run_key.asnumpy(), benchmark_key.asnumpy(), 1e-3, 1e-3)
+    print("2 run_query:", run_query)
+    print("2 run_key:", run_key)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')

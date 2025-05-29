@@ -125,6 +125,20 @@ class EXTENSION_API Tensor {
    */
   void *GetDataPtr() const;
 
+  // operators based on Tensor
+ public:
+  Tensor cast(TypeId dtype) const;
+  std::vector<Tensor> chunk(int64_t chunks, int64_t dim = 0) const;
+  Tensor contiguous() const;
+  Tensor flatten(int64_t start_dim = 0, int64_t end_dim = -1) const;
+  Tensor index_select(int64_t dim, const Tensor &index) const;
+  Tensor reshape(const std::vector<int64_t> &shape) const;
+  Tensor repeat(const std::vector<int64_t> &repeats) const;
+  Tensor repeat_interleave(const Tensor &repeats, std::optional<int64_t> dim = std::nullopt,
+                           std::optional<int64_t> output_size = std::nullopt) const;
+  Tensor repeat_interleave(int64_t repeats, std::optional<int64_t> dim = std::nullopt,
+                           std::optional<int64_t> output_size = std::nullopt) const;
+
  public:
   /**
    * @brief Constructs a Tensor object from a given ValuePtr.
