@@ -227,7 +227,7 @@ add_dependencies(msplugin_infer_lite_src_mid fbs_src fbs_inner_src)
 add_dependencies(msplugin_infer_lite_src_mid lite_src_common_mid)
 
 add_library(msplugin-ge-litert SHARED $<TARGET_OBJECTS:msplugin_infer_lite_src_mid>)
-target_link_libraries(msplugin-ge-litert lite_src_common_mid)
+target_link_libraries(msplugin-ge-litert lite_src_common_mid mindspore_core)
 
 add_dependencies(msplugin-ge-litert mindspore_converter)
 target_link_libraries(msplugin-ge-litert mindspore_converter)

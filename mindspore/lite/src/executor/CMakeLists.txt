@@ -218,7 +218,7 @@ if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
 
     add_library(lite-unified-executor SHARED $<TARGET_OBJECTS:unified_runtime_lite_src_mid>)
 
-    target_link_libraries(lite-unified-executor lite_src_common_mid)
+    target_link_libraries(lite-unified-executor lite_src_common_mid mindspore_core)
     add_dependencies(lite-unified-executor mindspore_converter)
     target_link_libraries(lite-unified-executor mindspore_converter)
 

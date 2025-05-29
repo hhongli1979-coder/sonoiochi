@@ -327,7 +327,6 @@ add_dependencies(converter_runtime_mid fbs_src fbs_inner_src)
 add_dependencies(converter_runtime_mid ccsrc_src_mid)
 target_compile_options(converter_runtime_mid PRIVATE "-Wno-stringop-overflow")
 add_library(mindspore_converter SHARED $<TARGET_OBJECTS:converter_runtime_mid>)
-target_link_libraries(converter_runtime_mid mindspore_core)
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
