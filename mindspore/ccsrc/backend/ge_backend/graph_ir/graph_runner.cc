@@ -360,6 +360,7 @@ Status GraphRunner::RunGraphWithStreamAsync(const RunOptions &options, void *str
   struct timeval start_time, end_time;
   (void)gettimeofday(&start_time, nullptr);
 
+
   if (ms_context->backend_policy() == "ge" || ms_context->backend_policy() == "ms") {
     if (sess_ == nullptr) {
       MS_LOG(ERROR) << "The GE session is null, can't run the graph!";
