@@ -394,22 +394,46 @@ class TrainFaultTolerance(Callback):
         ]
         self.tft.tft_set_optimizer_replica(cur_rank, replica_info)
 
+    # @classmethod
+    # def get_optimizer_wrapper(cls, origin_opt_cls):
+    #     """
+    #     Optimizer wrapper func when using tft.
+    #
+    #     Args:
+    #         origin_opt_cls (Class): origin optimizer class.
+    #     """
+    #
+    #     class TFTOptSubCls(origin_opt_cls):
+    #         """
+    #         Optimizer wrapper class when using tft.
+    #         """
+    #
+    #         def __init__(self, *args, **kwargs):
+    #             super(TFTOptSubCls, self).__init__(*args, **kwargs)
+    #             self.report = TensorReport()
+    #             self.report_end = TensorReport()
+    #             self.report_end.add_prim_attr("side_effect_mem", True).add_prim_attr("optimizer_end", True)
+    #             self.depend = ops.Depend()
+    #             self.allreduce_sum = ops.AllReduce()
+    #             self.allreduce_sum.add_prim_attr("tft_report_before", True)
+    #             self.tft_g_one_flag = Parameter(Tensor([1], dtype=mstype.int32))
+    #
+    #         def construct(self, gradients, **kwargs):
+    #             tft_g_one_flag = self.depend(self.tft_g_one_flag, gradients)
+    #             self.tft_g_one_flag = self.allreduce_sum(tft_g_one_flag)
+    #             grads = self.depend(gradients, self.report("tft_report", self.tft_g_one_flag))
+    #             opt_ret = super(TFTOptSubCls, self).construct(grads, **kwargs)
+    #             self.report_end("tft_report", self.tft_g_one_flag)
+    #             return opt_ret
+    #
+    #     return TFTOptSubCls
     @classmethod
-    def get_optimizer_wrapper(cls, origin_opt_cls):
-        """
-        Optimizer wrapper func when using tft.
+    def get_opt2(cls, ori_instance):
+        ori_construct = ori_instance.construct
 
-        Args:
-            origin_opt_cls (Class): origin optimizer class.
-        """
-
-        class TFTOptSubCls(origin_opt_cls):
-            """
-            Optimizer wrapper class when using tft.
-            """
-
-            def __init__(self, *args, **kwargs):
-                super(TFTOptSubCls, self).__init__(*args, **kwargs)
+        class TFTOptSubCls:
+            def __init__(self):
+                super().__init__()
                 self.report = TensorReport()
                 self.report_end = TensorReport()
                 self.report_end.add_prim_attr("side_effect_mem", True).add_prim_attr("optimizer_end", True)
@@ -422,11 +446,12 @@ class TrainFaultTolerance(Callback):
                 tft_g_one_flag = self.depend(self.tft_g_one_flag, gradients)
                 self.tft_g_one_flag = self.allreduce_sum(tft_g_one_flag)
                 grads = self.depend(gradients, self.report("tft_report", self.tft_g_one_flag))
-                opt_ret = super(TFTOptSubCls, self).construct(grads, **kwargs)
+                opt_ret = ori_construct(grads, **kwargs)
                 self.report_end("tft_report", self.tft_g_one_flag)
                 return opt_ret
 
-        return TFTOptSubCls
+        ori_instance.construct = TFTOptSubCls().construct
+        return ori_instance
 
     def _tft_register(self):
         """Register callback functions."""
