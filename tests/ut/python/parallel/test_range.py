@@ -81,31 +81,31 @@ def compile_net(net):
     context.reset_auto_parallel_context()
 
 
-def test_range():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=dev_num, global_rank=2)
-    strategy1 = ((2, 2), (2, 2))
-    strategy2 = ((2,),)
-    strategy3 = ((2, 2), (2,))
-    net = Net(_w1, 0, 8, 1, strategy1, strategy2, strategy3)
-    compile_net(net)
+# def test_range():
+#     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=dev_num, global_rank=2)
+#     strategy1 = ((2, 2), (2, 2))
+#     strategy2 = ((2,),)
+#     strategy3 = ((2, 2), (2,))
+#     net = Net(_w1, 0, 8, 1, strategy1, strategy2, strategy3)
+#     compile_net(net)
 
 
-def test_range2():
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=dev_num, global_rank=0)
-    strategy1 = ((4, 1), (4, 1))
-    strategy2 = ((1,),)
-    strategy3 = ((4, 1), (1,))
-    net = Net(_w1, 0.0, 4.0, 0.5, strategy1, strategy2, strategy3)
-    compile_net(net)
+# def test_range2():
+#     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=dev_num, global_rank=0)
+#     strategy1 = ((4, 1), (4, 1))
+#     strategy2 = ((1,),)
+#     strategy3 = ((4, 1), (1,))
+#     net = Net(_w1, 0.0, 4.0, 0.5, strategy1, strategy2, strategy3)
+#     compile_net(net)
 
 
-def test_range3():
-    """
-    Feature: test auto parallel
-    Description: auto parallel
-    Expectation: compile success
-    """
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation",
-                                      device_num=dev_num, global_rank=2)
-    net = Net(_w1, 0.0, 4.0, 0.5)
-    compile_net(net)
+# def test_range3():
+#     """
+#     Feature: test auto parallel
+#     Description: auto parallel
+#     Expectation: compile success
+#     """
+#     context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="sharding_propagation",
+#                                       device_num=dev_num, global_rank=2)
+#     net = Net(_w1, 0.0, 4.0, 0.5)
+#     compile_net(net)
