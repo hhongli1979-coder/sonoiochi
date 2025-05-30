@@ -306,7 +306,7 @@ Project stable branches will be in one of the following states:
 
 ## Release Notes
 
-The release notes, see our [RELEASE](https://gitee.com/mindspore/mindspore/blob/master/RELEASE.md).
+The release notes ok ok ok, see our [RELEASE](https://gitee.com/mindspore/mindspore/blob/master/RELEASE.md).
 
 ## License
 
