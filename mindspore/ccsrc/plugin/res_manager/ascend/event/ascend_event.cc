@@ -47,7 +47,7 @@ AscendEvent::AscendEvent(uint32_t flag, bool use_extensional_api) {
   } else {
     ret = CALL_ASCEND_API(aclrtCreateEventWithFlag, &event_, flag);
   }
-  MS_LOG(WARNING) << "[TEST] create event : " << event_;
+  MS_LOG(WARNING) << "[TEST] create event : " << event_ << ", use_extensional_api : " << use_extensional_api;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrtCreateEventExWithFlag failed, ret:" << ret;
     event_ = nullptr;
@@ -67,6 +67,7 @@ AscendTimeEvent::AscendTimeEvent() {
 AscendEvent::~AscendEvent() {
   if (!event_destroyed_) {
     auto ret = CALL_ASCEND_API(aclrtDestroyEvent, event_);
+    MS_LOG(WARNING) << "[TEST] destroy event : " << event_;
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtDestroyEvent failed, ret:" << ret;
     }
@@ -247,6 +248,7 @@ bool AscendEvent::NeedWait() { return need_wait_; }
 bool AscendEvent::DestroyEvent() {
   MS_EXCEPTION_IF_NULL(event_);
   auto ret = CALL_ASCEND_API(aclrtDestroyEvent, event_);
+  MS_LOG(WARNING) << "[TEST] destroy event : " << event_;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "aclrtDestroyEvent failed, ret:" << ret;
   }
