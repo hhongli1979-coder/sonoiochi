@@ -61,6 +61,8 @@ class EXPORT_WRAPPER MultiAscendCollectiveCommLib : public CollectiveCommunicati
 
   bool DestroyCommunicationGroup(const std::string &group_name) override;
 
+  void StopWatchdog() override;
+
   bool DestroyDeviceCommunicationGroup(const std::string &group_name) override;
 
   uint32_t GetRankId(const std::string &group_name) override;

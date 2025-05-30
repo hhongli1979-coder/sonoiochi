@@ -477,6 +477,16 @@ bool AscendCollectiveCommLib::Recv(void *recv_buff, size_t count, TypeId data_ty
   }
   return true;
 }
+
+void AscendCollectiveCommLib::StopWatchdog() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(WARNING) << "Start destroy watchdog handler";
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
+    HcclWatchDogManager::GetInstance().DestoryHandler();
+  }
+  MS_LOG(WARNING) << "Start destroy watchdog handler end";
+}
 }  // namespace ascend
 
 using AscendCollectiveCommLib = mindspore::device::ascend::AscendCollectiveCommLib;

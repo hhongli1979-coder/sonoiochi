@@ -142,6 +142,7 @@ class BACKEND_COMMON_EXPORT CollectiveManager {
   void CacheInitedGroups(const std::string &name);
   void ClearCacheInitedGroups();
   size_t InitedGroupSize();
+  void StopWatchdog();
 
   // Initialize and finalize Dummy communication lib.
   bool InitializeDummyCommLib();

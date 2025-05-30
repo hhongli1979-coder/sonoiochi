@@ -1222,6 +1222,15 @@ size_t CollectiveManager::InitedGroupSize() {
   std::unique_lock<std::mutex> result_lock(cache_mutes_);
   return inited_groups_.size();
 }
+
+void CollectiveManager::StopWatchdog() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+      ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL_WATCHDOG)) {
+    device_comm_lib_instance_->StopWatchdog();
+  }
+}
 }  // namespace collective
 }  // namespace distributed
 }  // namespace mindspore

@@ -241,6 +241,12 @@ void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Pre-launch send recv success";
 }
 
+void StopWatchdog() {
+  MS_LOG(WARNING) << "Stop watchdog thread before hcom destroyed.";
+  distributed::collective::CollectiveManager::instance()->StopWatchdog();
+  MS_LOG(WARNING) << "Stop watchdog thread end.";
+}
+
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
   (void)m->def("_repair_device", &mindspore::UceMemRepair, "Repair the device.");
@@ -264,5 +270,6 @@ void RegTFT(py::module *m) {
   (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");
   (void)m->def("is_reboot_node", &IsRebootNode, "Get reboot node flag.");
   (void)m->def("_pre_launch_send_recv", &RePreLaunchSendRecv, "PreLaunch Send Recv before launch graph.");
+  (void)m->def("_stop_watchdog", &StopWatchdog, "Stop watchdog thread before hcom finalize.");
 }
 }  // namespace mindspore

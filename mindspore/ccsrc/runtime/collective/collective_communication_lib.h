@@ -92,6 +92,9 @@ class BACKEND_COMMON_EXPORT CollectiveCommunicationLib {
   // Destroy hccl comm createed on host side. This is needed when host distribute needed.
   virtual bool DestroyCollectiveComms() { return true; }
 
+  // Interface for stop watchdog thread before communication was destroyed when using arf.
+  virtual void StopWatchdog() {}
+
   // Destroy the communication group.
   virtual bool DestroyCommunicationGroup(const std::string &group_name);
 

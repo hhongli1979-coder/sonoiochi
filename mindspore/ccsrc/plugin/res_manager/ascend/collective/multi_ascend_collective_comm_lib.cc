@@ -105,6 +105,10 @@ bool MultiAscendCollectiveCommLib::DestroyDeviceCommunicationGroup(const std::st
   return true;
 }
 
+void MultiAscendCollectiveCommLib::StopWatchdog() {
+  ascend_collective_comm_lib_->StopWatchdog();
+}
+
 bool MultiAscendCollectiveCommLib::DestroyCommunicationGroup(const std::string &group_name) {
 #ifdef ENABLE_INTERNAL_KERNELS
   if (device::ascend::AscendHalManager::GetInstance().EnableLccl() &&
