@@ -209,6 +209,10 @@ void AscendEvent::ResetEvent(uint32_t stream_id) {
 }
 
 void AscendEvent::SyncEvent() {
+  if (event_destroyed_) {
+    MS_LOG(INFO) << "Sync event on destroyed event, do nothing.";
+    return;
+  }
   MS_EXCEPTION_IF_NULL(event_);
   auto ret = CALL_ASCEND_API(aclrtSynchronizeEvent, event_);
   if (ret != ACL_ERROR_NONE) {
