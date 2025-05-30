@@ -185,10 +185,7 @@ int LstmFP32Coder::DoCode(CoderContext *context) {
             "nnacl/lstm_parameter.h",
             "nnacl/fp32/lstm_fp32.h",
           },
-          {
-            "lstm_fp32.c",
-            "mul_fp32.c",
-          });
+          {"lstm_fp32.c", "mul_fp32.c", "activation_fp32.c", "arithmetic_fp32.c", "add_fp32.c"});
   if (target_ == kARM32 || target_ == kARM64) {
     Collect(context, {}, {},
             {
