@@ -13,7 +13,7 @@ if(MODE_ASCEND_ACL)
     message("Python3 general library = " ${PY3_LIBG})
 endif()
 # build mslite_shared_lib
-include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
+#include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc)
 # include_directories(${CMAKE_SOURCE_DIR}/mindspore/ccsrc/minddata/dataset)
 
 if(ENABLE_D OR ENABLE_ACL)

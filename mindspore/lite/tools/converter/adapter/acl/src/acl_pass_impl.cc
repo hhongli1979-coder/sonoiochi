@@ -63,7 +63,7 @@
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
 #include "tools/converter/adapter/acl/src/acl_custom_opp_installer.h"
-#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
+//#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/converter/quantizer/quant_helper/ascend_distribute_fake_quant_transform.h"
 #include "tools/converter/quantizer/quant_helper/ffn_full_quant.h"
