@@ -310,11 +310,13 @@ set(TFLITE_FBS_FILES
 ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tflite/ tflite_fbs_src
         ${CMAKE_BINARY_DIR}/schema "inner")
 
+set(NEW_OPS_DIR ${LITE_DIR}/ops)
 set(LITE_SRC
         ${LITE_SRC}
-        ${OPS_DIR}/op_def/auto_generate/gen_lite_ops.cc
-        ${OPS_DIR}/kernel/common/device_address.cc
-        ${OPS_DIR}/kernel/common/device_type.cc
+        # ${OPS_DIR}/op_def/auto_generate/gen_lite_ops.cc
+        # ${OPS_DIR}/kernel/common/device_address.cc
+        # ${OPS_DIR}/kernel/common/device_type.cc
+        ${NEW_OPS_DIR}/kernel/common/device_address.cc
         )
 
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)

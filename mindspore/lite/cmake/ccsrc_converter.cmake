@@ -24,6 +24,7 @@ if(MSLITE_ENABLE_CONVERTER)
     set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
     set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../tools)
     set(NEW_CCSRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ccsrc)
+    set(NEW_OPS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ops)
     set(CCSRC_SRC
         #     ${CCSRC_DIR}/backend/backend_manager/backend_jit_config.cc
         #     ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
@@ -33,10 +34,13 @@ if(MSLITE_ENABLE_CONVERTER)
             ${NEW_CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
             ${NEW_CCSRC_DIR}/backend/common/optimizer/visitor.cc
             ${NEW_CCSRC_DIR}/backend/common/optimizer/graph_optimizer.cc
-            ${OPS_DIR}/kernel/common/kernel.cc
-            ${OPS_DIR}/kernel/common/kernel_tensor.cc
-            ${OPS_DIR}/kernel/common/kernel_factory.cc
-            ${OPS_DIR}/kernel/common/format_utils.cc
+        #     ${OPS_DIR}/kernel/common/kernel.cc
+        #     ${OPS_DIR}/kernel/common/kernel_tensor.cc
+        #     ${OPS_DIR}/kernel/common/kernel_factory.cc
+        #     ${OPS_DIR}/kernel/common/format_utils.cc
+            ${NEW_OPS_DIR}/kernel/common/kernel_tensor.cc
+            ${NEW_OPS_DIR}/kernel/common/kernel_factory.cc
+            ${NEW_OPS_DIR}/kernel/common/format_utils.cc
         #     ${CCSRC_DIR}/utils/convert_utils.cc
         #     ${CCSRC_DIR}/common/env_vars.cc
             ${NEW_CCSRC_DIR}/utils/convert_utils.cc
@@ -50,13 +54,13 @@ if(MSLITE_ENABLE_CONVERTER)
                 # ${CCSRC_DIR}/common/pynative/abstract_converter.cc
                 # ${CCSRC_DIR}/plugin/device/cpu/kernel/cpu_kernel.cc
                 # ${CCSRC_DIR}/distributed/cluster/dummy_cluster_context.cc
-                ${OPS_DIR}/kernel/common/kernel_utils.cc
-                ${OPS_DIR}/kernel/common/common_utils.cc
+                # ${OPS_DIR}/kernel/common/kernel_utils.cc
+                # ${OPS_DIR}/kernel/common/common_utils.cc
                 # ${CCSRC_DIR}/kernel/framework_utils.cc
                 # ${CCSRC_DIR}/kernel/philox_random.cc
                 # ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
-                ${OPS_DIR}/kernel/common/kernel_build_info.cc
-                ${OPS_DIR}/kernel/common/oplib/oplib.cc
+                # ${OPS_DIR}/kernel/common/kernel_build_info.cc
+                # ${OPS_DIR}/kernel/common/oplib/oplib.cc
                 # ${CCSRC_DIR}/kernel/kernel_info.cc
                 # ${CCSRC_DIR}/runtime/device/res_manager/utils/convert_tensor_utils.cc
                 # ${CCSRC_DIR}/utils/ms_device_shape_transfer.cc

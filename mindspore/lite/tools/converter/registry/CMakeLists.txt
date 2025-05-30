@@ -17,7 +17,8 @@ set(REG_SRC ${CONVERT_REG_SRC}
         # ${KERNEL_REG_DIR}/../extendrt/kernel/ascend/plugin/ascend_allocator_plugin.cc
         ${KERNEL_REG_DIR}/../extendrt/delegate/ascend_acl/ascend_allocator_plugin.cc
         ${CONVERTER_DIR}/converter_context.cc
-        ${TOP_DIR}/mindspore/ops/kernel/cpu/nnacl/tensor_c_utils.c
+        # ${TOP_DIR}/mindspore/ops/kernel/cpu/nnacl/tensor_c_utils.c
+        ${TOP_DIR}/mindspore/lite/ops/kernel/cpu/nnacl/tensor_c_utils.c
         ${TOP_DIR}/mindspore/lite/src/common/file_utils.cc
         )
 set_property(SOURCE ${REG_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
