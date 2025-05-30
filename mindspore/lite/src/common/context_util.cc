@@ -73,6 +73,17 @@ std::shared_ptr<mindspore::KirinNPUDeviceInfo> NPUDeviceInfoFromNPUDeviceContext
   return npu_info;
 }
 
+std::shared_ptr<mindspore::HIAIDeviceInfo> HIAIDeviceInfoFromHIAIDeviceContext(
+  const lite::DeviceContext &hiai_context) {
+  if (hiai_context.device_type_ != DT_HIAI) {
+      MS_LOG(ERROR) << "Function input parameter is not HIAI context.";
+      return nullptr;
+  }
+  auto hiai_info = std::make_shared<mindspore::HIAIDeviceInfo>();
+  MS_CHECK_TRUE_RET(hiai_info != nullptr, nullptr);
+  return hiai_info;
+}
+
 std::vector<size_t> GetBatchSize(const std::string &batch_size) {
   std::vector<size_t> res;
   std::vector<std::string> batch_size_vec = StrSplit(batch_size, ",");
@@ -144,7 +155,8 @@ mindspore::Context *MSContextFromContext(const std::shared_ptr<InnerContext> &co
                       {DT_GPU, GPUDeviceInfoFromGPUDeviceContext},
                       {DT_NPU, NPUDeviceInfoFromNPUDeviceContext},
                       {DT_ASCEND, AscendDeviceInfoFromAscendDeviceContext},
-                      {DT_CUSTOM, CustomDeviceInfoFromCustomDeviceContext}};
+                      {DT_CUSTOM, CustomDeviceInfoFromCustomDeviceContext},
+                      {DT_HIAI, HIAIDeviceInfoFromHIAIDeviceContext}};
   for (auto &device_context : context->device_list_) {
     auto device_type = device_context.device_type_;
     if (transfer_funcs.find(device_type) == transfer_funcs.end()) {

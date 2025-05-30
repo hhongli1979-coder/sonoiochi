@@ -141,6 +141,8 @@ MSDeviceInfoHandle MSDeviceInfoCreate(MSDeviceType device_type) {
     impl = new (std::nothrow) mindspore::GPUDeviceInfo();
   } else if (kMSDeviceTypeKirinNPU == device_type) {
     impl = new (std::nothrow) mindspore::KirinNPUDeviceInfo();
+  } else if (kMSDeviceTypeHIAI == device_type) {
+    impl = new (std::nothrow) mindspore::HIAIDeviceInfo();
   } else {
     MS_LOG(ERROR) << "device_type is invalid.";
     impl = nullptr;
@@ -266,6 +268,9 @@ void MSDeviceInfoSetFrequency(MSDeviceInfoHandle device_info, int frequency) {  
   auto impl_device = static_cast<mindspore::DeviceInfoContext *>(device_info);
   if (static_cast<MSDeviceType>(impl_device->GetDeviceType()) == kMSDeviceTypeKirinNPU) {
     auto impl = static_cast<mindspore::KirinNPUDeviceInfo *>(device_info);
+    impl->SetFrequency(frequency);
+  } else if (static_cast<MSDeviceType>(impl_device->GetDeviceType()) == kMSDeviceTypeHIAI) {
+    auto impl = static_cast<mindspore::HIAIDeviceInfo *>(device_info);
     impl->SetFrequency(frequency);
   } else {
     MS_LOG(ERROR) << "Unsupported Feature.";

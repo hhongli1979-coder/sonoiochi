@@ -178,6 +178,7 @@ class MS_API LiteSession {
   int CreateNPUDelegate();
   int CreateNNAPIDelegate();
   int CreateCoreMLDelegate();
+  int CreateHIAIDelegate();
   int InitDelegate();
   int InitGPURuntime();
   int InitSharedThreadPool();

@@ -524,6 +524,17 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
     InitMSContextForAscend(context, &device_list);
   }
 
+  if (flags_->device_ == "HIAI" || flags_->device_ == "Auto") {
+    std::shared_ptr<HIAIDeviceInfo> hiai_device_info = std::make_shared<HIAIDeviceInfo>();
+    if (hiai_device_info == nullptr) {
+      MS_LOG(ERROR) << "Create hiai_device_info falied.";
+      return RET_ERROR;
+    }
+    hiai_device_info->SetEnableFP16(flags_->enable_fp16_);
+    hiai_device_info->SetFrequency(kFrequencyDefault);
+    device_list.push_back(hiai_device_info);
+  }
+
   // CPU priority is behind GPU and NPU
   std::shared_ptr<CPUDeviceInfo> device_info = std::make_shared<CPUDeviceInfo>();
   device_info->SetEnableFP16(flags_->enable_fp16_);
@@ -1309,8 +1320,8 @@ int BenchmarkUnifiedApi::CompileGraph(mindspore::ModelType model_type, const std
   }
   memset(dec_key.key, 0, kEncMaxLen);
   if (ret != kSuccess) {
-    MS_LOG(ERROR) << "ms_model_.Build failed while running ", model_name.c_str();
-    std::cout << "ms_model_.Build failed while running ", model_name.c_str();
+    MS_LOG(ERROR) << "ms_model_.Build failed while running, model path:" << model_name.c_str();
+    std::cout << "ms_model_.Build failed while running model path:" << model_name.c_str();
     return RET_ERROR;
   }
   return RET_OK;

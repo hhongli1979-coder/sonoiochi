@@ -122,6 +122,10 @@ int InnerContext::Init() {
 #endif
   }
 
+  if (IsDeviceTypeEnabled(DT_HIAI)) {
+    MS_LOG(INFO) << "HIAI enabled.";
+  }
+
   if (CreateThreadPool(false)) {
     MS_LOG(ERROR) << "CreateThreadPool failed.";
     return RET_ERROR;
