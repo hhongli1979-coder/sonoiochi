@@ -1893,6 +1893,51 @@ REG_BPROP_BUILDER("InplaceMaskedFillTensor").SetUnusedInputs({i0, i2, i3}).SetBo
     value_grad = ib->OutZeros(value);
   }
   return {input_grad, ib->OutZeros(ib->GetInput(kIndex1)), value_grad};
+REG_BPROP_BUILDER("IndexCopy").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto input = ib->GetInput(kIndex0);   // self
+  auto dim = ib->GetInput(kIndex1);     // dimension
+  auto index = ib->GetInput(kIndex2);   // index
+  auto source = ib->GetInput(kIndex3);  // source tensor
+  auto dout = ib->GetInput(kIndex5);    // gradient with respect to the output
+  auto zero_value = ib->Tensor(0, kInt64);
+
+  auto grad_num = dout;
+  auto dx =
+    x->need_compute_grad_out() ? ib->Emit("IndexFillTensor", {grad_num, dim, index, zero_value}) : ib->OutZeros(x);
+  NodePtr source_grad = nullptr;
+  if (source->need_compute_grad_out()) {
+    // Calculate the source gradient based on the dimension and index
+    if (IsDynamicRank(ib->GetShape(source))) {
+      auto rank = ib->Emit("Rank", {source});
+      auto is_zero_rank_cond = ib->Emit("scalar_eq", {rank, ib->Value<int64_t>(0)});
+      auto index_select_before = ib->Emit("IndexSelect", {dout, dim, index});
+      auto var_non_zero_rank_impl = [&source, &index_select_before](Emitter *e) -> NodePtrList {
+        auto source_grad = e->BroadcastTo(index_select_before, source);
+        return {source_grad};
+      };
+      auto var_zero_rank_impl = [&dout, &dim, &index](Emitter *e) -> NodePtrList {
+        auto index_after_squeeze = e->Squeeze(index, MakeValue(ShapeVector{0}));
+        auto source_grad = e->Emit("IndexSelect", {dout, dim, index_after_squeeze});
+        return {source_grad};
+      };
+      source_grad = ib->Conditional(is_zero_rank_cond, var_zero_rank_impl, var_non_zero_rank_impl);
+      return {dx, ib->OutZeros(dim), ib->OutZeros(index), source_grad};
+    } else {
+      if (ib->GetShape(source).size() > 0) {
+        // When source is not a scalar
+        auto index_select_before = ib->Emit("IndexSelect", {dout, dim, index});
+        source_grad = ib->BroadcastTo(index_select_before, source);
+      } else {
+        // When source is a scalar
+        source_grad = ib->Emit("IndexSelect", {dout, dim, ib->Squeeze(index, MakeValue(ShapeVector{0}))});
+      }
+    }
+  } else {
+    source_grad = ib->OutZeros(source);
+  }
+
+  return {dx, ib->OutZeros(dim), ib->OutZeros(index), source_grad};  // Return gradients for input tensors
 });
 
 REG_BPROP_BUILDER("UnsortedSegmentSum").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
