@@ -185,6 +185,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void ProcessCrossStreamAddressWithEvent(const std::string &op_name, const DeviceContext *device_context,
                                                  size_t op_stream_id, const DeviceEventPtr &event, const T &... args) {
     // memory_stream_addresses pair : memory_stream_id, address.
+    MS_LOG(WARNING) << "[TEST] bind event for " << event;
     std::vector<std::pair<uint32_t, void *>> cross_stream_addresses;
     (GetCrossStreamAddressInfo(op_stream_id, &cross_stream_addresses, args), ...);
     if (cross_stream_addresses.empty()) {

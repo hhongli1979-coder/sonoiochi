@@ -31,6 +31,7 @@ DeviceEventPtr CommHandle::CreateEvent() {
 }
 
 void CommHandle::RecordEvent(size_t stream_id) {
+  MS_LOG(WARNING) << "[TEST] record event for " << event_ << " on stream : " << stream_id;
   // Call this function in device thread
   event_->RecordEvent(stream_id);
 }
