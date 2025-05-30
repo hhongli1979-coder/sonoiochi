@@ -49,7 +49,7 @@ class AscendCommunicationGroup : public CommunicationGroup {
   void *GenerateRootInfo(size_t *root_info_size) override;
 
   // Check if CANN so supports the target HCCL comm config parameters.
-  bool IsSupportConfigParameter(uint32_t config_parameter);
+  bool IsSupportConfigParameter(HcclCommConfigCapability config_parameter);
 
   // Return HcclCommConfig based on users' options configuration.
   HcclCommConfig CreateHcclCommConfig();
@@ -73,7 +73,7 @@ class AscendCommunicationGroup : public CommunicationGroup {
   void InitHcclCommConfig(HcclCommConfig *config);
 
   // Set JobId and NodeId to HCCL comm config for nslb.
-  bool SetNslbCommConfig(uint64_t *job_id, uint32_t *node_id);
+  bool AssignCommConfigJobId(uint64_t *job_id);
 
   // The HCCL unique id for this group. Used to initialize this group's communicator.
   HcclRootInfo unique_id_;

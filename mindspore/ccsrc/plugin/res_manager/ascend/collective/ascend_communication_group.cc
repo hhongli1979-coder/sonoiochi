@@ -140,6 +140,7 @@ bool AscendCommunicationGroup::Finalize() {
 }
 
 void AscendCommunicationGroup::InitHcclCommConfig(HcclCommConfig *config) {
+  MS_LOG(INFO) << "Start to initialize communication config by HcclCommConfigInit";
   HcclCommConfigInit(config);
   auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
   uint32_t buffsize = instance->GetBuffsize(name_);
@@ -152,6 +153,7 @@ void AscendCommunicationGroup::InitHcclCommConfig(HcclCommConfig *config) {
   config->hcclDeterministic = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON"
                                 ? 1
                                 : (env_hccl_deterministic == "true" ? 1 : 0);
+  MS_LOG(INFO) << "End to initialize communication config by HcclCommConfigInit";
 }
 
 HcclCommConfig AscendCommunicationGroup::CreateHcclCommConfig() {
@@ -159,14 +161,14 @@ HcclCommConfig AscendCommunicationGroup::CreateHcclCommConfig() {
   InitHcclCommConfig(&config);
 
   // Set up nslb-dp config.
-  if (isSupportConfigParameter(kHcclCommConfigNslbDp)) {
+  if (IsSupportConfigParameter(HcclCommConfigCapability::HCCL_COMM_CONFIG_JOBID)) {
+    MS_LOG(INFO) << "Enable NSLB-DP feature, try to set hcclJobID and hcclWorldRankID.";
     uint64_t job_id = 0;
-    uint32_t node_id = 0;
-    if (SetNslbCommConfig(&job_id, &node_id)) {
-      config.hcclJobId = job_id;
-      config.hcclNodeId = node_id;
+    if (AssignCommConfigJobId(&job_id)) {
+      config.hcclJobID = job_id;
+      config.hcclWorldRankID = global_rank_;
     } else {
-      MS_LOG(WARNING) << "Failed to set hcclJobId and hcclNodeId for NSLB-DP.";
+      MS_LOG(WARNING) << "Failed to configure hcclJobID and hcclWorldRankID, NSLB-DP feature disabled.";
     }
   }
 
@@ -292,50 +294,30 @@ uint32_t ip_to_uint32(const std::string &ip_addr) {
   return result;
 }
 
-bool AscendCommunicationGroup::SetNslbCommConfig(uint64_t *job_id, uint32_t *node_id) {
+bool AscendCommunicationGroup::AssignCommConfigJobId(uint64_t *job_id) {
   MS_EXCEPTION_IF_NULL(job_id);
-  MS_EXCEPTION_IF_NULL(node_id);
   std::string master_addr = common::GetEnv("MS_SCHED_HOST");
   if (master_addr.empty()) {
-    MS_LOG(WARNING) << "MS_SCHED_HOST is not set, will not set hccl comm config for NSLB-DP.";
+    MS_LOG(WARNING) << "MS_SCHED_HOST unconfigured, skipping hcclJobID setting for NSLB-DP.";
     return false;
   }
   uint32_t master_ip = ip_to_uint32(master_addr);
   if (master_ip == 0) {
-    MS_LOG(WARNING) << "master_ip is 0, will not set hccl comm config for NSLB-DP.";
+    MS_LOG(WARNING) << "Failed to parse master addr, skipping hcclJobID setting for NSLB-DP.";
     return false;
   }
 
   if (common::GetEnv("MS_SCHED_PORT").empty()) {
-    MS_LOG(WARNING) << "MS_SCHED_PORT is not set, will not set hccl comm config for NSLB-DP.";
+    MS_LOG(WARNING) << "MS_SCHED_PORT unconfigured, skipping hcclJobID setting for NSLB-DP.";
     return false;
   }
   uint32_t master_port = static_cast<uint32_t>(std::stoi(common::GetEnv("MS_SCHED_PORT")));
 
-  uint32_t node_rank;
-  std::string env_node_rank = common::GetEnv("MS_NODE_RANK");
-  if (!env_node_rank.empty() && std::stoi(env_node_rank) >= 0) {
-    node_rank = static_cast<uint32_t>(std::stoi(env_node_rank));
-  } else {
-    std::string worker_addr = common::GetEnv("MS_WORKER_IP");
-    if (worker_addr.empty()) {
-      MS_LOG(WARNING) << "MS_WORKER_IP is not set while MS_NODE_RANK is not set to a non-negative integer, will not "
-                         "set hccl comm config for NSLB-DP.";
-      return false;
-    }
-    node_rank = ip_to_uint32(worker_addr);
-    if (node_rank == 0) {
-      MS_LOG(WARNING) << "node_rank is 0, will not set hccl comm config for NSLB-DP.";
-      return false;
-    }
-  }
-
   *job_id = ((uint64_t)master_ip << 32) | master_port;
-  *node_id = node_rank;
   return true;
 }
 
-bool AscendCommunicationGroup::IsSupportConfigParameter(uint32_t config_parameter) {
+bool AscendCommunicationGroup::IsSupportConfigParameter(HcclCommConfigCapability config_parameter) {
   return config_parameter < hccl::HcclAdapter::GetInstance().HcclGetCommConfigCapability();
 }
 
