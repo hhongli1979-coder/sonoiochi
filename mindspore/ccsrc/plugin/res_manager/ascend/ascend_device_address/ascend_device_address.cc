@@ -356,23 +356,36 @@ bool AscendDeviceAddress::SyncDeviceToHostAndFloatToFloat64(void *dst, size_t ds
   return true;
 }
 
-void AscendDeviceAddress::SetDevicePtrDeleter() {
-  if (!address_common_) {
+bool AscendAddressAllocator::Allocate(void *device_address, uint32_t stream_id) {
+  return res_manager_->AllocateMemory(device_address, stream_id);
+}
+
+void AscendAddressAllocator::Delete(void *ptr, bool from_mem_pool) {
+  if (ptr == nullptr || !from_mem_pool) {
     return;
   }
 
-  address_common_->pointer_ref_count_->set_deleter(
-    [communication_ptr = this->communication_ptr_](void *ptr, bool from_mem_pool) {
-      if (ptr == nullptr || !from_mem_pool) {
-        return;
-      }
+  if (communication_ptr_ != nullptr) {
+    AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr_);
+  } else {
+    AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
+  }
+}
 
-      if (communication_ptr != nullptr) {
-        AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr);
-      } else {
-        AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
-      }
-    });
+void AscendDeviceAddress::SetAddressAllocator() {
+  if (!address_common_) {
+    return;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ResKey res_key{GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+
+  auto allocator = std::make_shared<AscendAddressAllocator>(communication_ptr_, res_manager);
+  address_common_->pointer_ref_count_->set_allocator(allocator);
 }
 
 void AscendDeviceAddress::BindDevice() const {

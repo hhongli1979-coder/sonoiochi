@@ -337,6 +337,14 @@ bool DeviceAddress::IsNotNeedAlloc() const {
   return IsPtrValid() || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed);
 }
 
+bool DeviceAddress::Allocate(uint32_t stream_id) {
+  auto allocator = address_common_->pointer_ref_count_->allocator();
+  if (allocator == nullptr) {
+    MS_LOG(EXCEPTION) << "The allocator is null for device address:" << PrintInfo();
+  }
+  return allocator->Allocate(this, stream_id);
+}
+
 // Return the valid device ptr.
 void *DeviceAddress::GetValidPtr(size_t) {
   if (user_data() == nullptr || (!need_sync_user_data_)) {
