@@ -129,6 +129,8 @@ class SuperKernelActor : public DebugAwareActor {
                                  const std::string &actor_name);
 
  protected:
+  enum ExecutorType { CAPTURE_GRAPH = 0, KERNEL };
+
   void Init() override;
   void Run(OpContext<KernelTensor> *const context) override;
   void Finalize() override;
@@ -186,6 +188,8 @@ class SuperKernelActor : public DebugAwareActor {
 
   // Launch all kernels by execution order in kernel graph: graph_.
   bool LaunchAllKernels(OpContext<KernelTensor> *const context);
+  bool LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
+                    bool capture_mode = false);
 
   void TrackInputMemory();
 
@@ -209,6 +213,11 @@ class SuperKernelActor : public DebugAwareActor {
   // same for the communication operators on each concurrent thread.
   void RecreateCommunicationGroup();
   void ClearParallelDispatchResource();
+
+  bool CheckKernelSupportCapture(const KernelRunnerPtr &kernel_actor);
+  void FindSupportCaptureKernelPositions();
+  bool LaunchAllKernelsWithCaptureGraph(OpContext<KernelTensor> *const context);
+  bool LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor> *const context);
 
   friend class GraphScheduler;
   KernelGraphPtr graph_;
@@ -270,7 +279,11 @@ class SuperKernelActor : public DebugAwareActor {
   std::vector<KernelRunnerPtr> serial_launch_kernels_;
   HashMap<KernelRunner *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
 
-  MindGraphPtr mind_graph_{nullptr};
+  std::vector<std::pair<size_t, size_t>> capture_kernel_range_positions_;
+  // std::vector<size_t> not_capture_kernel_positions_;
+  std::vector<std::pair<ExecutorType, size_t>> executors_;
+
+  bool enable_acl_graph_{false};
 
   static size_t parallel_dispatch_num_;
   static size_t parallel_slice_num_;
