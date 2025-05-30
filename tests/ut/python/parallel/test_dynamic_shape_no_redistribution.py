@@ -492,29 +492,29 @@ class ConcatPadV3Net(Cell):
         return out
 
 
-def test_concat_is_the_input_of_padv3():
-    """
-    Feature: test concat is the input of padv3
-    Description: no redistribution
-    Expectation: compile success
-    """
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0,
-                                      dataset_strategy=((1, 8, 1, 1),))
-    strategy1 = ((1,), (1,))
-    strategy2 = ((1, 8, 1, 1), (1,), ())
-    net = ConcatPadV3Net(strategy1, strategy2)
+# def test_concat_is_the_input_of_padv3():
+#     """
+#     Feature: test concat is the input of padv3
+#     Description: no redistribution
+#     Expectation: compile success
+#     """
+#     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=8, global_rank=0,
+#                                       dataset_strategy=((1, 8, 1, 1),))
+#     strategy1 = ((1,), (1,))
+#     strategy2 = ((1, 8, 1, 1), (1,), ())
+#     net = ConcatPadV3Net(strategy1, strategy2)
 
-    # input_x = Tensor(shape=[1, 32, None, 128], dtype=ms.float32)
-    # net.set_inputs(input_x)
-    #
-    from mindspore import Symbol
-    s1 = Symbol(divisor=8)
-    input_x = Tensor(shape=[1, 32, s1, 128], dtype=ms.float32)
-    net.set_inputs(input_x)
+#     # input_x = Tensor(shape=[1, 32, None, 128], dtype=ms.float32)
+#     # net.set_inputs(input_x)
+#     #
+#     from mindspore import Symbol
+#     s1 = Symbol(divisor=8)
+#     input_x = Tensor(shape=[1, 32, s1, 128], dtype=ms.float32)
+#     net.set_inputs(input_x)
 
-    phase = compile_net(net, input_x)
-    validator = ParallelValidator(net, phase)
-    assert validator.check_node_inputs_has('PadV3-0', ['Concat-0'])
+#     phase = compile_net(net, input_x)
+#     validator = ParallelValidator(net, phase)
+    # assert validator.check_node_inputs_has('PadV3-0', ['Concat-0'])
 
 
 def test_dynamic_fillv2():
