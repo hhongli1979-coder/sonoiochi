@@ -16,3 +16,10 @@
 
     输出：
         tuple[Tensor]，每个输出Tensor的shape相同，为 :math:`(x_0, x_1, ..., x_{axis}/{output\_num}, ..., x_{R-1})` 。数据类型与 `input_x` 的相同。
+
+    异常：
+        - **TypeError** - 如果 `axis` 不是int。
+        - **TypeError** - 如果 `output_num` 不是int。
+        - **TypeError** - 如果 `input_x` 不是Tensor。
+        - **ValueError** - 如果`axis` 超出[-input_x.ndim, input_x.ndim)范围。
+        - **ValueError** - 如果input_x.shape[axis] 不能整除output_num。
