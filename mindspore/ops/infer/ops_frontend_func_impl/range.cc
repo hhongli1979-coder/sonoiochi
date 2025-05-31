@@ -22,6 +22,7 @@
 #include "utils/log_adapter.h"
 #include "abstract/abstract_value.h"
 #include "ops_utils/op_constants.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore::ops {
 namespace {
@@ -70,10 +71,18 @@ ValuePtr RangeImpl(const TypeId dtype, const std::vector<AbstractBasePtr> &input
     auto tensor = std::make_shared<tensor::Tensor>(dtype, out_shape);
 
     // assign value
-    auto output = static_cast<T *>(tensor->data_c());
-    MS_EXCEPTION_IF_NULL(output);
-    for (int64_t index = 0; index < out_num; index++) {
-      output[index] = delta * static_cast<T>(index) + start;
+    if (dtype == kNumberTypeFloat32) {
+      auto output = static_cast<float *>(tensor->data_c());
+      MS_EXCEPTION_IF_NULL(output);
+      for (int64_t index = 0; index < out_num; index++) {
+        output[index] = static_cast<float>(delta * static_cast<T>(index) + start);
+      }
+    } else {
+      auto output = static_cast<int64_t *>(tensor->data_c());
+      MS_EXCEPTION_IF_NULL(output);
+      for (int64_t index = 0; index < out_num; index++) {
+        output[index] = static_cast<int64_t>(delta * static_cast<T>(index) + start);
+      }
     }
     res = tensor;
   } else {
@@ -84,10 +93,8 @@ ValuePtr RangeImpl(const TypeId dtype, const std::vector<AbstractBasePtr> &input
 }
 
 using RangeFunc = std::function<ValuePtr(const TypeId, const std::vector<AbstractBasePtr> &)>;
-static std::unordered_map<TypeId, RangeFunc> RangeFuncMap{{kNumberTypeInt32, RangeImpl<int32_t>},
-                                                          {kNumberTypeInt64, RangeImpl<int64_t>},
-                                                          {kNumberTypeFloat32, RangeImpl<float>},
-                                                          {kNumberTypeFloat64, RangeImpl<double>}};
+static std::unordered_map<TypeId, RangeFunc> RangeFuncMap{{kNumberTypeInt64, RangeImpl<int64_t>},
+                                                          {kNumberTypePyFloat, RangeImpl<pyfloat>}};
 }  // namespace
 
 class RangeFrontendFuncImpl final : public OpFrontendFuncImpl {
@@ -127,11 +134,11 @@ class RangeFrontendFuncImpl final : public OpFrontendFuncImpl {
   }
 
   ValuePtr CalRangeOutTensor(const std::vector<AbstractBasePtr> &input_args) const noexcept {
-    auto type = input_args[0]->GetType()->type_id();
+    auto type = input_args[0]->GetType()->type_id() == kNumberTypePyFloat ? kNumberTypeFloat32 : kNumberTypeInt64;
     auto it = RangeFuncMap.find(type);
     if (it == RangeFuncMap.end()) {
-      MS_LOG(DEBUG) << "For Range, the dtype of input must be int32, int64, float32, float64, but got "
-                    << TypeIdToString(type) << ".";
+      MS_LOG(DEBUG) << "For Range, the dtype of input must be int64 or float64, but got " << TypeIdToString(type)
+                    << ".";
       return nullptr;
     }
     auto result_tensor = it->second(type, input_args);
