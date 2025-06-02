@@ -41,7 +41,6 @@ AscendAclExecutorPlugin &AscendAclExecutorPlugin::GetInstance() {
 }
 
 bool AscendAclExecutorPlugin::Register() {
-  MS_LOG(WARNING) << "====================";
 #if !defined(_WIN32)
   if (is_registered_) {
     return true;
@@ -74,44 +73,4 @@ bool AscendAclExecutorPlugin::Register() {
 #endif
   return true;
 }
-
-// void AscendGeExecutorPlugin::AdaptGraph(const FuncGraphPtr &graph) {
-//   MS_ASSERT(graph != nullptr);
-// #if !defined(_WIN32)
-//   if (!is_registered_ || ge_plugin_impl_ == nullptr) {
-//     MS_LOG(ERROR) << "The Ascend ge executor is not registered.";
-//     return;
-//   }
-//   (void)ge_plugin_impl_->AdaptGraph(graph);
-// #endif
-// }
-
-// bool AscendGeExecutorPlugin::AoeTuning(const FuncGraphPtr &graph, const std::shared_ptr<mindspore::Context> &context,
-//                                        const ConfigInfos &config_infos) {
-// #if !defined(_WIN32)
-//   if (!is_registered_ || ge_plugin_impl_ == nullptr) {
-//     MS_LOG(ERROR) << "The Ascend ge executor is not registered.";
-//     return false;
-//   }
-//   return ge_plugin_impl_->AoeTuning(graph, context, config_infos);
-// #else
-//   MS_LOG(ERROR) << "Not Support Windows";
-//   return false;
-// #endif
-// }
-
-// bool AscendGeExecutorPlugin::OfflineBuildGraph(const FuncGraphPtr &graph,
-//                                                const std::shared_ptr<mindspore::Context> &context,
-//                                                const ConfigInfos &config_infos) {
-// #if !defined(_WIN32)
-//   if (!is_registered_ || ge_plugin_impl_ == nullptr) {
-//     MS_LOG(ERROR) << "The Ascend ge executor is not registered.";
-//     return false;
-//   }
-//   return ge_plugin_impl_->OfflineBuildGraph(graph, context, config_infos);
-// #else
-//   MS_LOG(ERROR) << "Not Support Windows";
-//   return false;
-// #endif
-// }
 }  // namespace mindspore::lite

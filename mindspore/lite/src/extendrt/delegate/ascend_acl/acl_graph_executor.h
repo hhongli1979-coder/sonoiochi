@@ -34,7 +34,6 @@ class AclGraphExecutor : public LiteGraphExecutor {
   AclGraphExecutor(const std::shared_ptr<mindspore::Context> &context, const ConfigInfos &config_info) {
     context_ = context;
     config_info_ = config_info;
-    MS_LOG(WARNING) << "AclGraphExecutor.";
   }
   ~AclGraphExecutor() {};
 
@@ -52,7 +51,6 @@ class AclGraphExecutor : public LiteGraphExecutor {
   Status Init();
 
   void Finalize() override {
-    MS_LOG(WARNING) << "acl graph executor.";
     AclEnvGuard::Finalize();
   }
 

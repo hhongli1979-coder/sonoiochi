@@ -1174,7 +1174,6 @@ void ModelProcess::CheckAndInitDynOutputDeviceBuf(const MSTensor output, const A
 bool ModelProcess::CheckAndInitOutput(const std::vector<MSTensor> *outputs) {
   aclError ret;
   for (size_t i = 0; i < output_infos_.size(); ++i) {
-//    auto &info = output_infos_[i];
     void *output_device_buffer = nullptr;
     output_device_buffer = nullptr;  // in dynamic output shape, setting nullptr allows acl to alloc memory
     auto output_device_buffer_size = 0;
@@ -1194,7 +1193,6 @@ bool ModelProcess::CheckAndInitOutput(const std::vector<MSTensor> *outputs) {
 bool ModelProcess::ResetDynamicOutputTensor(const std::vector<MSTensor> *outputs) {
   dyn_out_sys_buf_addr_.clear();
   for (size_t i = 0; i < output_infos_.size(); ++i) {
-    // auto &output = outputs->at(i);
     auto &output_info = output_infos_[i];
 
     // get actual output tensor info

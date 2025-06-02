@@ -841,50 +841,10 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     return kLiteError;
   }
   MS_EXCEPTION_IF_NULL(outputs);
-  // std::vector<mindspore::tensor::Tensor> graph_inputs = TensorUtils::MSTensorToTensor(inputs);
-  // std::vector<mindspore::tensor::Tensor> graph_outputs;
-  // std::vector<mindspore::tensor::Tensor> org_graph_outputs;
-  // if (!outputs->empty()) {
-  //   graph_outputs = TensorUtils::MSTensorToTensor(*outputs);
-  //   org_graph_outputs = graph_outputs;
-  // }
-
-  // MS_LOG(WARNING) << "graph_outputs size: " << graph_outputs.size();
   auto ret = session_->RunGraph(graph_id_, inputs, outputs, before, after);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "ModelImpl::Predict RunGraph failed!ret = " << ret;
     return ret;
-  }
-  MS_LOG(WARNING) << "outputs size: " << outputs->size();
-  // MS_LOG(WARNING) << "org_graph_outputs size: " << org_graph_outputs.size();
-
-  // for (auto tensor : graph_outputs) {
-  //   MS_LOG(WARNING) << "tensor name: " << tensor.name();
-  // }
-  // bool output_remain = false;
-  // if (!org_graph_outputs.empty() && org_graph_outputs.size() == graph_outputs.size()) {
-  //   output_remain = true;
-  //   for (size_t i = 0; i < org_graph_outputs.size(); i++) {
-  //     if (org_graph_outputs[i].data_ptr() != graph_outputs[i].data_ptr() ||
-  //         org_graph_outputs[i].device_address() != graph_outputs[i].device_address()) {
-  //       output_remain = false;
-  //       break;
-  //     }
-  //   }
-  // }
-  // if (!output_remain) {
-  //   auto session_outputs = session_->GetOutputNames(graph_id_);
-  //   MS_LOG(WARNING) << "output name: " << session_outputs << ", graph_outputs: " << graph_outputs.size();
-  //   if (session_outputs.empty() || session_outputs.size() != graph_outputs.size()) {
-  //     MS_LOG(ERROR) << "output name is wrong.";
-  //     // return kLiteError;
-  //   }
-  //   *outputs = TensorUtils::TensorToMSTensor(graph_outputs, session_outputs);
-  // }
-
-  for (size_t i = 0; i < outputs->size(); i++) {
-    auto data = static_cast<float *>(outputs->at(i).MutableData());
-    MS_LOG(ERROR) << "predict res: " << data[0];
   }
   auto session_outputs = session_->GetOutputs(graph_id_);
   if (outputs->size() != session_outputs.size()) {
@@ -901,8 +861,6 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     }
     if (execute_output.GetDeviceData() == nullptr && session_output.Data().get() != execute_output.Data().get()) {
       session_output.SetData(execute_output.MutableData(), false);
-      auto data = static_cast<float *>(session_output.MutableData());
-      MS_LOG(ERROR) << "predict res: " << data[0];
     }
   }
   return kSuccess;

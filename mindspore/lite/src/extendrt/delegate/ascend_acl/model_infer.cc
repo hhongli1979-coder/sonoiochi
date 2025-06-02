@@ -107,7 +107,6 @@ bool ModelInfer::Init() {
 
 bool ModelInfer::Finalize(bool process_ends) {
   std::lock_guard<std::mutex> lock(g_context_mutex);
-  MS_LOG(WARNING) << " -------- ModelInfer Finalize --------------- ";
   if (!init_flag_) {
     MS_LOG(INFO) << "Init is not ok, no need to finalize.";
     return true;
@@ -178,13 +177,11 @@ bool ModelInfer::Inference(const std::vector<mindspore::MSTensor> &inputs, std::
     MS_LOG(ERROR) << "Set the ascend device context failed, ret = " << rt_ret;
     return false;
   }
-  MS_LOG(WARNING) << "outputs size: " << outputs->size();
   auto ret = model_process_.PredictFromHost(inputs, outputs);
   if (!ret) {
     MS_LOG(ERROR) << "Model predict failed";
     return false;
   }
-  MS_LOG(WARNING) << "outputs size: " << outputs->size();
   return true;
 }
 

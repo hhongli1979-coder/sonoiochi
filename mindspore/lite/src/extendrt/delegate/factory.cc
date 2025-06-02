@@ -29,9 +29,6 @@ DelegateRegistry<T> &DelegateRegistry<T>::GetInstance() {
 template <typename T>
 void DelegateRegistry<T>::RegDelegate(const mindspore::DeviceType &device_type, const std::string &provider,
                                       DelegateCreator<T> *creator) {
-  MS_LOG(WARNING) << "device_type: " << device_type;
-  MS_LOG(WARNING) << "provider: " << provider;
-
   auto it = creator_map_.find(device_type);
   if (it == creator_map_.end()) {
     HashMap<std::string, DelegateCreator<T> *> map;
@@ -54,12 +51,6 @@ template <typename T>
 T DelegateRegistry<T>::GetDelegate(const mindspore::DeviceType &device_type, const std::string &provider,
                                    const std::shared_ptr<Context> &ctx, const ConfigInfos &config_infos) {
   //  find common delegate
-  MS_LOG(WARNING) << "device_type: " << device_type;
-  MS_LOG(WARNING) << "provider: " << provider;
-
-  for (auto &item : creator_map_) {
-    MS_LOG(WARNING) << item.first;
-  }
   auto it = creator_map_.find(device_type);
   if (it == creator_map_.end()) {
     MS_LOG(ERROR) << "Find device type " << device_type << " failed.";

@@ -171,7 +171,6 @@ void AclEnvGuard::DeleteModel(const std::shared_ptr<ModelInfer> &model_infer) {
 
 bool AclEnvGuard::Finalize() {
   std::lock_guard<std::mutex> lock(global_acl_env_mutex_);
-  MS_LOG(WARNING) << "acl finalize";
   bool model_finalized =
     std::all_of(model_infers_.begin(), model_infers_.end(),
                 [](const std::shared_ptr<ModelInfer> &model_infer) { return model_infer->Finalize(true); });

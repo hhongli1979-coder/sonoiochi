@@ -54,7 +54,6 @@ class DelegateRegistrar {
  public:
   DelegateRegistrar(const mindspore::DeviceType &device_type, const std::string &provider,
                     DelegateCreator<T> *creator) {
-    MS_LOG(WARNING) << "device_type: " << device_type;
     DelegateRegistry<T>::GetInstance().RegDelegate(device_type, provider, creator);
   }
   ~DelegateRegistrar() = default;

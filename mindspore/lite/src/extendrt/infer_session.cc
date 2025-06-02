@@ -31,7 +31,6 @@ namespace {
 void AscendPluginRegistration(const std::shared_ptr<AscendDeviceInfo> &ascend_device, bool use_experimental_rts) {
   constexpr auto default_npu_provider = "ge";
   auto provider = ascend_device->GetProvider();
-  MS_LOG(WARNING) << "provider: " << provider;
   if (provider == default_npu_provider) {
     if (!lite::AscendGeExecutorPlugin::GetInstance().Register()) {
       MS_LOG(WARNING) << "Failed to register AscendGe plugin";
@@ -63,12 +62,10 @@ std::shared_ptr<InferSession> InferSession::CreateSession(const std::shared_ptr<
   bool use_experimental_rts = env != nullptr && strcmp(env, "on") == 0;
   HandleContext(context, use_experimental_rts);
   auto session_type = SelectSession(context, use_experimental_rts);
-  MS_LOG(WARNING) << "Session type " << static_cast<int64_t>(session_type);
   return SessionRegistry::GetInstance().GetSession(session_type, context, config_info);
 }
 
 void InferSession::HandleContext(const std::shared_ptr<Context> &context, bool use_experimental_rts) {
-  MS_LOG(WARNING) << "use_experimental_rts: " << use_experimental_rts;
   if (!context) {
     return;
   }
@@ -96,7 +93,6 @@ void InferSession::HandleContext(const std::shared_ptr<Context> &context, bool u
       }
       continue;
     }
-    MS_LOG(WARNING) << "device_info->GetDeviceType(): " << device_info->GetDeviceType();
     if (device_info->GetDeviceType() == kAscend) {
       auto ascend_device = device_info->Cast<AscendDeviceInfo>();
       if (!ascend_device) {
@@ -112,8 +108,6 @@ void InferSession::HandleContext(const std::shared_ptr<Context> &context, bool u
         MS_LOG(WARNING) << "cpu_device";
         continue;
       }
-      MS_LOG(WARNING) << "cpu_device";
-
       auto provider = cpu_device->GetProvider();
       if (provider.empty() || provider == default_cpu_provider) {
         if (!infer::LiteRTExecutorPlugin::GetInstance().Register()) {

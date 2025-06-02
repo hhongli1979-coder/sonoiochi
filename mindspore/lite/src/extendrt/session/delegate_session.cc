@@ -41,7 +41,6 @@ std::mutex g_build_graph_mutex;
 GraphSinkSession::~GraphSinkSession() = default;
 
 Status GraphSinkSession::Init(const std::shared_ptr<Context> &context, const ConfigInfos &config_info) {
-  MS_LOG(INFO) << "GraphSinkSession::Init";
   if (graph_executor_ == nullptr) {
     MS_LOG(ERROR) << "GraphSinkSession::Init failed, graph executor is nullptr.";
     return kLiteUninitializedObj;
@@ -52,7 +51,6 @@ Status GraphSinkSession::Init(const std::shared_ptr<Context> &context, const Con
 }
 
 Status GraphSinkSession::CompileGraph(const void *model_data, size_t data_size, uint32_t *graph_id) {
-  MS_LOG(ERROR) << "GraphSinkSession::CompileGraph";
   // This lock can be removed when LiteRT supports concurrent multithreading compilation.
   std::lock_guard<std::mutex> lock(g_build_graph_mutex);
   auto ret = graph_executor_->CompileGraph(model_data, data_size, options_, graph_id);
@@ -236,7 +234,6 @@ Status GraphSinkSession::UpdateGraphInputsOutputs(uint32_t graph_id, DelegateGra
 Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
                                   std::vector<mindspore::MSTensor> *outputs, const MSKernelCallBack &before,
                                   const MSKernelCallBack &after) {
-  MS_LOG(WARNING) << "GraphSinkSession::RunGraph";
   MS_EXCEPTION_IF_NULL(outputs);
   graph_executor_->SetBefore(before);
   graph_executor_->SetAfter(after);
@@ -251,18 +248,12 @@ Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<mindspore
       MS_LOG(ERROR) << "Input " << i << " info is nullptr";
       return kCoreFailed;
     }
-    // if (inputs[i].DataType() != static_cast<TypeId>(input_infos[i]->DataType())) {
-    //   MS_LOG(ERROR) << "Input " << i << " data type not match, graph input type " << input_infos[i]->DataType()
-    //                 << ", given input type " << inputs[i].DataType();
-    //   return kCoreFailed;
-    // }
   }
   bool ret = graph_executor_->RunGraph(graph_id, inputs, outputs, options_);
   if (!ret) {
     MS_LOG(ERROR) << "GraphSinkSession::RunGraph run graph failed";
     return kCoreFailed;
   }
-  MS_LOG(WARNING) << "is_data_flow_graph_" << is_data_flow_graph_;
   if (is_data_flow_graph_) {
     DelegateGraphInfo graph_info;
     if (UpdateGraphInputsOutputs(graph_id, &graph_info) != kSuccess) {
@@ -294,29 +285,11 @@ Status GraphSinkSession::Resize(uint32_t graph_id, const std::vector<mindspore::
     MS_LOG(ERROR) << "model resize failed.";
     return kCoreFailed;
   }
-  MS_LOG(ERROR) << "model resize success.";
-  // auto new_outputs = graph_executor_->GetOutputInfos(graph_id);
-  // if (new_outputs.empty()) {
-  //   MS_LOG(WARNING) << "model output info is empty.";
-  //   return kSuccess;
-  // }
-  // if (new_outputs.size() != info.outputs.size()) {
-  //   MS_LOG(ERROR) << "Output count " << new_outputs.size() << " get from executor != last output count "
-  //                 << info.outputs.size();
-  //   return kCoreFailed;
-  // }
   for (size_t i = 0; i < new_shapes.size(); i++) {
-    MS_LOG(ERROR)<<"model set input info.";
     auto &input_shape = new_shapes[i];
     info.inputs[i]->SetShape(input_shape);
     info.inputs[i]->SetData(nullptr, false);  // reset data
   }
-  // for (size_t i = 0; i < info.outputs.size(); i++) {
-  //   MS_LOG(ERROR)<<"model set output info.";
-  //   auto &output = new_outputs[i];
-  //   info.outputs[i]->SetShape(output.Shape());
-  //   info.outputs[i]->SetData(nullptr, false);  // reset data
-  // }
   return kSuccess;
 }
 std::vector<MutableTensorImplPtr> GraphSinkSession::GetOutputs(uint32_t graph_id) {
@@ -336,9 +309,6 @@ std::vector<MutableTensorImplPtr> GraphSinkSession::GetInputs(uint32_t graph_id)
   }
   auto &info = info_it->second;
   auto input_info = info.inputs;
-  for (auto input : input_info) {
-    MS_LOG(ERROR) << "input shape: " << input->Shape();
-  }
   return input_info;
 }
 std::vector<std::string> GraphSinkSession::GetOutputNames(uint32_t graph_id) {
@@ -411,8 +381,6 @@ static std::shared_ptr<InferSession> DelegateSessionCreator(const std::shared_pt
   }
   auto device_type = device_contexts.at(0)->GetDeviceType();
   auto provider = device_contexts.at(0)->GetProvider();
-  MS_LOG(WARNING) << "device_type: " << device_type << ", provider: " << provider;
-
   auto delegate = DelegateRegistry<std::shared_ptr<LiteGraphExecutor>>::GetInstance().GetDelegate(device_type, provider,
                                                                                                   ctx, config_infos);
   if (delegate == nullptr) {

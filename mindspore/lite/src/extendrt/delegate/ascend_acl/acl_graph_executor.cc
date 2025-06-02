@@ -32,7 +32,6 @@ constexpr auto kProviderAcl = "litert";
 }  // namespace
 
 Status AclGraphExecutor::Init() {
-  MS_LOG(WARNING) << "acl graph executor...";
   auto device_list = context_->MutableDeviceInfo();
   for (const auto &device_info : device_list) {
     if (device_info == nullptr) {
@@ -53,7 +52,6 @@ Status AclGraphExecutor::Init() {
       return kSuccess;
     }
   }
-  MS_LOG(ERROR) << "There is no ascend device info, no need to register ascend plugin.";
   return kSuccess;
 }
 
@@ -109,17 +107,6 @@ std::shared_ptr<AclModelOptions> AclGraphExecutor::GenAclOptions() {
     auto val = GetValue<bool>(bundle_model);
     acl_options_ptr->is_bundle_model = val;
   }
-  // set device id
-  // uint32_t device_count;
-  // if (CALL_ASCEND_API(aclrtGetDeviceCount, &device_count) != ACL_ERROR_NONE) {
-  //   MS_LOG(WARNING) << "Get device count failed, set default device id 0.";
-  //   return acl_options_ptr;
-  // }
-  // if (device_id_ >= device_count) {
-  //   MS_LOG(WARNING) << "Current device id " << device_id_ << " is larger than max count " << device_count
-  //                   << ",please check the device info of context and set the default device id 0.";
-  //   return acl_options_ptr;
-  // }
   acl_options_ptr->device_id = static_cast<int32_t>(0);
   return acl_options_ptr;
 }
@@ -150,36 +137,21 @@ bool AclGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<st
                     << cnode->fullname_with_scope();
       return false;
     }
-    MS_LOG(WARNING) << "cnode name: " << cnode->fullname_with_scope();
     cnode_count += 1;
     if (cnode_count > 1) {
       MS_LOG(ERROR) << "Only support one " << lite::kNameCustomAscend << " node, but got " << kernel_name << ", node "
                     << cnode->fullname_with_scope();
       return false;
     }
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
-
     std::vector<AnfWithOutIndex> inputs;
     std::vector<AnfWithOutIndex> outputs;
     FuncGraphUtils::GetCNodeInputsOutputs(cnode, &inputs, &outputs);
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope() << " " << inputs.size();
     // for (size_t i = 0; i < inputs.size(); i++) {
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
     auto &input = inputs[inputs.size() - 1];
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
     auto tensor_data = FuncGraphUtils::GetConstNodeValue(input.first);
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
-    if (tensor_data != nullptr) {
-      MS_LOG(WARNING) << " tensor_data size: " << tensor_data->Size();
-    }
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
     om_data_size = tensor_data->Size();
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
     om_data = tensor_data->data_c();
-    // }
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
     (void)FuncGraphUtils::GetCNodeOperator(cnode, &op);
-    MS_LOG(WARNING) << "cnode name : " << cnode->fullname_with_scope();
   }
   if (om_data == nullptr || op == nullptr) {
     MS_LOG(ERROR) << "om data is nullptr.";
@@ -198,43 +170,33 @@ bool AclGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<st
     MS_LOG(ERROR) << "Create ModelInfer failed.";
     return false;
   }
-  MS_LOG(WARNING) << "mode infer init.";
   if (!model_infer_->Init()) {
     MS_LOG(ERROR) << "Model infer init failed.";
     return false;
   }
-  MS_LOG(WARNING) << "mode infer Load.";
   if (!model_infer_->Load(om_data, om_data_size)) {
     MS_LOG(ERROR) << "Load om data failed.";
     return false;
   }
-  // MS_LOG(WARNING) << "=====";
   AclEnvGuard::AddModel(model_infer_);
   return true;
 }
 
 bool AclGraphExecutor::Resize(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
                               const std::vector<std::vector<int64_t>> &dims) {
-  MS_LOG(ERROR) << "acl graph executer resize.";
-  MS_LOG(ERROR) << "dims: " << dims;
   (void)model_infer_->Resize(dims);
   return true;
 }
 
 std::vector<mindspore::MSTensor> AclGraphExecutor::GetOutputInfos(uint32_t graph_id) {
-  MS_LOG(WARNING) << "graph id: " << graph_id;
   auto output_infos = graph_outputs_.find(graph_id) != graph_outputs_.end() ? graph_outputs_.at(graph_id)
                                                                             : std::vector<mindspore::MSTensor>();
-  for (auto tensor : output_infos) {
-    MS_LOG(WARNING) << "out tensor shape: " << tensor.Shape();
-  }
   return output_infos;
 }
 
 bool AclGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<mindspore::MSTensor> &inputs,
                                 std::vector<mindspore::MSTensor> *output,
                                 const std::map<string, string> &compile_options) {
-  MS_LOG(WARNING) << "outputs size: " << output->size();
   auto ret = model_infer_->Inference(inputs, output);
   if (!ret) {
     MS_LOG(ERROR) << "model infer failed.";
@@ -246,12 +208,6 @@ bool AclGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<mindspore::
 
 static std::shared_ptr<LiteGraphExecutor> AclGraphExecutorCreator(const std::shared_ptr<Context> &ctx,
                                                                   const ConfigInfos &config_infos) {
-  for (auto item : config_infos) {
-    MS_LOG(WARNING) << item.first;
-    for (auto it : item.second) {
-      MS_LOG(WARNING) << it.first << ", " << it.second;
-    }
-  }
   auto acl_executor = std::make_shared<mindspore::AclGraphExecutor>(ctx, config_infos);
   if (acl_executor == nullptr && acl_executor->Init() != kSuccess) {
     MS_LOG(ERROR) << "Failed to init GeGraphExecutor";
