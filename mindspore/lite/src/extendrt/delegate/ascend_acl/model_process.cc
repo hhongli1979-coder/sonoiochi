@@ -1106,7 +1106,6 @@ bool ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
     auto device_data_addr = static_cast<MSTensor>(input).GetDeviceData();
     auto host_data_addr = const_cast<void *>(input.Data().get());
     if (device_data_addr != nullptr) {
-      MS_LOG(ERROR) << "device data is not nullptr.";
       auto input_device_id = input.GetDeviceId();
       if (input_device_id == static_cast<int>(device_id_)) {
         input_buffer = device_data_addr;
@@ -1122,12 +1121,9 @@ bool ModelProcess::CheckAndInitInput(const std::vector<MSTensor> &inputs) {
         input_buffer = info.device_data;
       }
     } else {
-      MS_LOG(ERROR) << "host data is not nullptr, host data: " << host_data_addr
-                    << ", is_run_on_device_: " << is_run_on_device_;
       auto data = host_data_addr;
       auto size = input.DataSize();
       if (!is_run_on_device_) {
-        MS_LOG(ERROR) << "is_run_on_device_: " << is_run_on_device_;
         ret = AclrtMemcpy(info.device_data, info.buffer_size, data, size, ACL_MEMCPY_HOST_TO_DEVICE);
         if (ret != ACL_ERROR_NONE) {
           MS_LOG(ERROR) << "Acl memcpy input " << i << " data to device failed, src input size: " << size
@@ -1176,55 +1172,19 @@ void ModelProcess::CheckAndInitDynOutputDeviceBuf(const MSTensor output, const A
 }
 
 bool ModelProcess::CheckAndInitOutput(const std::vector<MSTensor> *outputs) {
-  // check outputs
-  // if (!CheckOutputTensors(outputs)) {
-  //   MS_LOG(ERROR) << "Check output tensor failed.";
-  //   return false;
-  // }
   aclError ret;
-  // // copy outputs
   for (size_t i = 0; i < output_infos_.size(); ++i) {
-    auto &info = output_infos_[i];
-    //   auto output = outputs->at(i);
-    MS_LOG(ERROR) << "info shape: " << info.dims;
-    MS_LOG(ERROR) << "info dtype: " << info.data_type;
-    MS_LOG(ERROR) << "info buffer_size: " << info.buffer_size;
-    MS_LOG(ERROR) << "info malloc_buffer_size: " << info.malloc_buffer_size;
-    MS_LOG(ERROR) << "info name: " << info.name;
-
+//    auto &info = output_infos_[i];
     void *output_device_buffer = nullptr;
-    //   auto device_data_addr = output.GetDeviceData();
-    //   auto host_data_addr = const_cast<void *>(output.Data().get());
-    //   auto output_device_id = output.GetDeviceId();
-    //   auto output_device_buffer_size = info.buffer_size;
-    //   bool is_dynamic = is_dynamic_input_ || is_dynamic_shape_range_ || is_dynamic_output_;
-    //   if (device_data_addr != nullptr) {
-    //     output_device_buffer = (output_device_id == static_cast<int>(device_id_)) ? device_data_addr :
-    //     info.device_data; if (is_dynamic) {
-    //       output_device_buffer_size = output.DataSize();  // device data buffer size is needed for memory alloc
-    //     }
-    //     MS_LOG(DEBUG) << "user defined output device data addr: " << output_device_buffer
-    //                   << ", with size: " << output_device_buffer_size;
-    //   } else if (host_data_addr && is_run_on_device_) {
-    //     output_device_buffer = host_data_addr;
-    //   } else {
-    //  void*   output_device_buffer = info.device_data;
-    //     if (is_dynamic) {
     output_device_buffer = nullptr;  // in dynamic output shape, setting nullptr allows acl to alloc memory
     auto output_device_buffer_size = 0;
-    //     CheckAndInitDynOutputDeviceBuf(output, info, &output_device_buffer, &output_device_buffer_size, i);
-    //   }
-    // }
     auto data_buffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, outputs_, i);
     if (data_buffer == nullptr) {
       MS_LOG(ERROR) << "Failed to get dataset buffer of output " << i;
       return false;
     }
-    MS_LOG(ERROR) << "output_device_buffer_size: " << output_device_buffer_size;
     ret = CALL_ASCEND_API(aclUpdateDataBuffer, data_buffer, output_device_buffer, output_device_buffer_size);
     if (ret != ACL_ERROR_NONE) {
-      // MS_LOG(ERROR) << "Failed to update Data Buffer of output " << i << ", buffer size: " << info.buffer_size
-      //               << ", output shape: " << output.Shape();
       return false;
     }
   }
@@ -1240,10 +1200,6 @@ bool ModelProcess::ResetDynamicOutputTensor(const std::vector<MSTensor> *outputs
     // get actual output tensor info
     aclTensorDesc *tensor_info = CALL_ASCEND_API(aclmdlGetDatasetTensorDesc, outputs_, i);
     size_t output_desc_size = CALL_ASCEND_API(aclGetTensorDescSize, tensor_info);
-    // if (output_desc_size == 0) {
-    //   MS_LOG(ERROR) << "dynamic output size from acl inference result is 0, please check graph or inputs";
-    //   return false;
-    // }
     aclDataBuffer *data_buffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, outputs_, i);
     void *acl_device_data = CALL_ASCEND_API(aclGetDataBufferAddr, data_buffer);
     size_t dim_nums = CALL_ASCEND_API(aclGetTensorDescNumDims, tensor_info);
@@ -1252,15 +1208,11 @@ bool ModelProcess::ResetDynamicOutputTensor(const std::vector<MSTensor> *outputs
       int64_t shape_j = aclGetTensorDescDim(tensor_info, j);
       shape.emplace_back(shape_j);
     }
-    // static_cast<MSTensor>(output).SetShape(shape);
     output_info.device_data = acl_device_data;
     output_info.cur_device_data = acl_device_data;
     output_info.buffer_size = output_desc_size;
     output_info.malloc_buffer_size = output_desc_size;
-    MS_LOG(ERROR) << "output tensor shape: " << shape << ", output tensor dtype: " << output_info.data_type;
     output_info.dims = shape;
-    // auto data = static_cast<float *>(acl_device_data);
-    // MS_LOG(ERROR) << "predict res: " << data[0];
   }
   return true;
 }
@@ -1274,18 +1226,10 @@ bool ModelProcess::PredictFromHost(const std::vector<MSTensor> &inputs, const st
     MS_LOG(ERROR) << "Check or init input failed";
     return false;
   }
-  // for (size_t i = 0; i < outputs->size(); i++) {
-  //   if (user_defined_output_buf_.size() < outputs->size()) {
-  //     user_defined_output_buf_.push_back(true);
-  //   } else {
-  //     user_defined_output_buf_[i] = true;
-  //   }
-  // }
   if (!CheckAndInitOutput(outputs)) {
     MS_LOG(ERROR) << "Check output tensor failed";
     return false;
   }
-  MS_LOG(WARNING) << "--- model process predict -------";
 
   aclError acl_ret;
   struct timeval start_time;
@@ -1318,8 +1262,6 @@ bool ModelProcess::PredictFromHost(const std::vector<MSTensor> &inputs, const st
     MS_LOG(ERROR) << "Execute Model Failed, ret = " << acl_ret << ", detail:" << CALL_ASCEND_API(aclGetRecentErrMsg);
     return false;
   }
-  MS_LOG(WARNING) << "--- model process predict -------";
-  MS_LOG(ERROR) << "is_dynamic_output_: " << is_dynamic_output_;
   if (is_dynamic_output_) {
     bool ret = ResetDynamicOutputTensor(outputs);
     if (!ret) {
@@ -1327,49 +1269,19 @@ bool ModelProcess::PredictFromHost(const std::vector<MSTensor> &inputs, const st
     }
   } else {
     for (size_t i = 0; i < output_infos_.size(); ++i) {
-      // auto &output = outputs->at(i);
       auto &output_info = output_infos_[i];
-
-      // get actual output tensor info
-      // aclTensorDesc *tensor_info = CALL_ASCEND_API(aclmdlGetDatasetTensorDesc, outputs_, i);
-      // size_t output_desc_size = CALL_ASCEND_API(aclGetTensorDescSize, tensor_info);
-      // if (output_desc_size == 0) {
-      //   MS_LOG(ERROR) << "dynamic output size from acl inference result is 0, please check graph or inputs";
-      //   return false;
-      // }
       aclDataBuffer *data_buffer = CALL_ASCEND_API(aclmdlGetDatasetBuffer, outputs_, i);
       void *acl_device_data = CALL_ASCEND_API(aclGetDataBufferAddr, data_buffer);
-      // size_t dim_nums = CALL_ASCEND_API(aclGetTensorDescNumDims, tensor_info);
-      // ShapeVector shape;
-      // for (size_t j = 0; j < dim_nums; ++j) {
-      //   int64_t shape_j = aclGetTensorDescDim(tensor_info, j);
-      //   shape.emplace_back(shape_j);
-      // }
-      // static_cast<MSTensor>(output).SetShape(shape);
       output_info.device_data = acl_device_data;
       output_info.cur_device_data = acl_device_data;
-      // output_info.buffer_size = output_desc_size;
-      // output_info.malloc_buffer_size = output_desc_size;
-      MS_LOG(ERROR) << "output tensor shape: " << output_info.dims << ", output tensor dtype: " << output_info.data_type;
-      // auto data = static_cast<float *>(acl_device_data);
-      // MS_LOG(ERROR) << "predict res: " << data[0];
     }
   }
-  MS_LOG(WARNING) << "--- model process predict -------";
   if (!GetOutputs(outputs)) {
     MS_LOG(ERROR) << "Build outputs failed";
     return false;
   }
   // The device_data is malloced by acl, user need to free the addr
-  // if (is_dynamic_output_) {
-  //   FreeResourceOutput(&output_infos_, outputs);
-  // }
-  MS_LOG(INFO) << "Execute model success";
-  MS_LOG(ERROR) << "outputs size: " << outputs->size();
-  for (size_t i = 0; i < outputs->size(); i++) {
-    auto data = static_cast<float *>(static_cast<MSTensor>(outputs->at(i)).MutableData());
-    MS_LOG(ERROR) << "predict res: " << data[0];
-  }
+  FreeResourceOutput(&output_infos_, outputs);
 
   return true;
 }
@@ -1435,8 +1347,7 @@ bool ModelProcess::CreateWeightsInput(const std::vector<MSTensor> &kernel_inputs
     }
     auto acl_ret = CALL_ASCEND_API(aclUpdateDataBuffer, data_buffer, input_buffer, info.buffer_size);
     if (acl_ret != ACL_ERROR_NONE) {
-      // MS_LOG(ERROR) << "Failed to update Data Buffer of input " << i << ", buffer size: " << info.buffer_size
-      //               << ", input shape: " << kernel_input->GetShapeVector() << "!";
+      MS_LOG(ERROR) << "Failed to update Data Buffer of input ";
       return false;
     }
   }
@@ -1508,8 +1419,6 @@ bool ModelProcess::InitUpdateWeightBuffer(const std::vector<MSTensor> &kernel_in
       MS_LOG(ERROR) << "Get size of data type :" << data_type << " failed!";
       return false;
     }
-    // size_t tensor_size = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
-    // size_t buffer_size = type_size * tensor_size;
     auto buffer_size = kernel_input.DataSize();
     void *data_mem_buffer = nullptr;
     if (!CreateDataBuffer(&data_mem_buffer, buffer_size, weight_inputs_)) {
@@ -1591,12 +1500,12 @@ void ModelProcess::FreeResourceOutput(std::vector<AclTensorInfo> *acl_tensor_inf
                                       const std::vector<MSTensor> *outputs) {
   for (size_t i = 0; i < acl_tensor_info->size(); i++) {
     auto &item = (*acl_tensor_info)[i];
-    auto &output = outputs->at(i);
-    auto device_data_addr = static_cast<MSTensor>(output).GetDeviceData();
-    if (device_data_addr || user_defined_output_buf_[i]) {
-      MS_LOG(DEBUG) << "found data managed by the user, skipping resource release";
-      continue;
-    }
+//    auto &output = outputs->at(i);
+//    auto device_data_addr = static_cast<MSTensor>(output).GetDeviceData();
+//    if (device_data_addr || user_defined_output_buf_[i]) {
+//      MS_LOG(DEBUG) << "found data managed by the user, skipping resource release";
+//      continue;
+//    }
     if (item.device_data != nullptr) {
       MS_LOG(DEBUG) << "freeing device buffer at addr: " << item.device_data;
       if (!is_run_on_device_) {
@@ -1629,15 +1538,10 @@ bool ModelProcess::GetOutputs(const std::vector<MSTensor> *outputs) {
                     << " to host failed, memory size " << output_info.buffer_size << ", ret: " << ret;
       return false;
     }
-    MS_LOG(ERROR) << "name: " << output_info.name << ", dtype"
-                  << static_cast<DataType>(TransToDataType(output_info.data_type)) << ", shape: " << output_info.dims
-                  << ", host_data: " << host_data << ", output_info.buffer_size" << output_info.buffer_size;
     auto output =
       mindspore::MSTensor::CreateTensor(output_info.name, static_cast<DataType>(TransToDataType(output_info.data_type)),
                                         output_info.dims, host_data, output_info.buffer_size);
 
-    MS_LOG(ERROR) << "host_data : " << static_cast<float *>(host_data)[0];
-    MS_LOG(ERROR) << "predict res: " << static_cast<float *>(output->MutableData())[0];
     free(host_data);
     host_data = nullptr;
     new_outputs.push_back(*output);
