@@ -239,6 +239,15 @@ class ProfilerParameters:
                           f"'aic_metrics' cannot be set to 'AicoreMetrics.AiCoreNone', "
                           f"reset to 'AicoreMetrics.PipeUtilization'.")
 
+        if not self.__dict__.get('mstx') and self.__dict__.get('mstx_domain_include') and \
+            self.__dict__.get('mstx_domain_exclude'):
+            self.mstx_domain_include = []
+            self.mstx_domain_exclude = []
+            warnings.warn(
+                "when 'mstx' is set to 'False', 'mstx_domain_include' and 'mstx_domain_exclude' cannot be set, "
+                "reset them to '[]'."
+            )
+
         if self.__dict__.get('mstx_domain_include') and self.__dict__.get('mstx_domain_exclude'):
             self.mstx_domain_exclude = []
             warnings.warn(
