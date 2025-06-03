@@ -185,7 +185,7 @@ class FRONTEND_EXPORT TensorPybind {
                                const TypePtr type_ptr);
 
   static uintptr_t DataPtr(const TensorPtr &tensor);
-
+  static uintptr_t SwapMallocHost(const TensorPtr &tensor);
   struct TensorPyUserData {
     py::object obj;
     ~TensorPyUserData() {

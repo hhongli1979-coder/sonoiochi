@@ -38,6 +38,8 @@ struct MemUceInfo {
   size_t retSize = 0;
 };
 
+const int kSwapPermission = 0600;
+
 using DeviceMemInfo = std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>;
 class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
  public:

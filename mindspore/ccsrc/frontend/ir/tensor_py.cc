@@ -19,7 +19,7 @@
 #include <utility>
 #include <algorithm>
 #include <map>
-
+#include <stdint.h>
 #include "pybind11/complex.h"
 
 #include "include/common/pybind_api/api_register.h"
@@ -839,6 +839,38 @@ uintptr_t TensorPybind::DataPtr(const TensorPtr &tensor) {
   }
   auto *data_ptr = device_address->GetMutablePtr();
   MS_LOG(DEBUG) << "Get Tensor data ptr " << data_ptr;
+  return reinterpret_cast<uintptr_t>(data_ptr);
+}
+
+uintptr_t TensorPybind::SwapMallocHost(const TensorPtr &tensor) {
+  // make sure op execute end before data copy
+  MS_LOG(ERROR) << "TensorPybind::SwapMallocHost enter";
+  const auto &device_sync = tensor->device_address();
+
+  if (device_sync == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no DeviceAddress, can not be loaded.";
+    return reinterpret_cast<uintptr_t>(nullptr);
+  }
+  // get device
+  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+  if (device_address == nullptr) {
+    MS_LOG(WARNING) << "Tensor has no DeviceAddress, can not be loaded.";
+    return reinterpret_cast<uintptr_t>(nullptr);
+  }
+  const auto device = device_address->device_name();
+  auto device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  runtime::Pipeline::Get().WaitForward();
+
+  // allocate memory
+  device_ctx->device_res_manager_->AllocateMemory(device_address.get());
+  MS_LOG(ERROR) << "Tensor Load start, the tensor's device_address is : " << device_address.get()
+                << ", the tensor's size is : " << device_address->GetSize();
+  auto *data_ptr = device_address->GetMutablePtr();
+  if (data_ptr == nullptr) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  }
+  MS_LOG(ERROR) << "Get Tensor data ptr " << data_ptr;
   return reinterpret_cast<uintptr_t>(data_ptr);
 }
 

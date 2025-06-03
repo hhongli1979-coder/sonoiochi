@@ -55,7 +55,7 @@
 #include "common/kernel_callback.h"
 #include "runtime/device/res_manager/tensor_array.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_err_manager.h"
-
+#include "minddata/dataset/core/shared_memory_queue.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -350,6 +350,103 @@ void AscendResManager::Destroy() {
 
 bool AscendResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
+/*
+bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
+  auto allocator = address->allocator();
+  return allocator(address, stream_id);
+}
+
+bool AscendResManager::AllocateMemoryImpl(DeviceAddress *const &address, uint32_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(address);
+  MS_EXCEPTION_IF_NULL(mem_manager_);
+  if (address->pointer_ref_count()->ptr() != nullptr) {
+    MS_LOG(ERROR) << "Memory leak detected!";
+    return false;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  AscendHalManager::GetInstance().SetContext(device_id);
+  void *device_ptr = nullptr;
+  if (stream_id == UINT32_MAX) {
+    stream_id = address->stream_id();
+  }
+  // device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+  //  AddMemInfo, "PyNative", memory::mem_pool::MemType::kPyNativeOutput,
+  //  address->GetSize(), address->get());
+  // kAscendDevice judgement
+  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    // do now support, return original data_ptr
+    MS_LOG(ERROR) << "set_device_address now only support Ascend backend!";
+    return false;
+  }
+  // soc type judgement
+  const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
+  if (soc_name_c == nullptr) {
+    MS_LOG(ERROR) << "AllocateMemoryImpl soc_name_c error";
+    return false;
+  }
+  std::string soc_name(soc_name_c);
+  auto size = address->GetSize();
+  if (soc_name.find("910B") != std::string::npos) {
+    MS_LOG(ERROR) << "AllocateMemoryImpl 910B";
+    auto hash_id = std::hash<std::string>()("path");
+    auto key_ = static_cast<key_t>(hash_id);
+    // shmget/shmat ???
+    auto shm_id_ = shmget(key_, size, IPC_CREAT | IPC_EXCL | kSwapPermission);
+    if (shm_id_ == -1) {
+      MS_LOG(ERROR) << "AllocateMemoryImpl shmget error";
+      // RETURN_STATUS_UNEXPECTED("shmget key: " + std::to_string(key_) + " error. Errno: " + std::to_string(errno));
+      return false;
+    }
+    device_ptr = shmat(shm_id_, nullptr, 0);
+    if (device_ptr == (void *)-1) {
+      shmctl(shm_id_, IPC_RMID, nullptr);  // clear
+      //  RETURN_STATUS_UNEXPECTED("shmat shm_id: " + std::to_string(shm_id_) + " error. Errno: " +
+      // std::to_string(errno));
+      MS_LOG(ERROR) << "AllocateMemoryImpl device_ptr -1";
+      return false;
+    }
+    std::stringstream ss;
+    ss << std::this_thread::get_id();
+    MS_LOG(ERROR) << "Create new shared memory with shm_id: " << std::to_string(shm_id_)
+                  << ", size: " << std::to_string(size) << ", thread id: " << ss.str() << " successfully.";
+    address->set_ptr(device_ptr);
+    address->set_from_mem_pool(true);
+    static std::string name = "Alloc memory";
+    address->IncreaseNewRefCount(name);
+    static bool enable_memory_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
+    if (enable_memory_tracker) {
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address, device_ptr);
+    }
+    return true;
+  }
+  if (soc_name.find("910_93") != std::string::npos) {
+    MS_LOG(ERROR) << "AllocateMemoryImpl 910_93";
+    // aclrtmallochost
+    void *host_data = nullptr;
+    auto acl_ret = CALL_ASCEND_API(aclrtMallocHost, &host_data, size);
+    if (acl_ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclrtMallocHost failed, err_code = " << acl_ret;
+      return false;
+    }
+    auto membuf = reinterpret_cast<MemBuf *>(malloc(sizeof(MemBuf)));
+    if (membuf == nullptr) {
+      MS_LOG(ERROR) << "malloc membuf failed.";
+      return false;
+    }
+    membuf->size_ = size;
+    // membuf->buf = host_data;
+    // allocated_host_data_[host_data] = membuf;
+    return true;
+  }
+  // exception
+  MS_LOG(EXCEPTION) << "Allocate memory failed";
+  return false;
+}
+*/
+
+// /*
 bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -393,7 +490,7 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   }
   return true;
 }
-
+// */
 bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,
                                        HeterogeneousInfoPtr hete_info) const {
   MS_EXCEPTION_IF_NULL(address);
