@@ -120,7 +120,7 @@ build_mindspore()
     fi
     echo "${CMAKE_ARGS}"
     if [[ "X$INC_BUILD" = "Xoff" ]]; then
-      cmake ${CMAKE_ARGS} ${BASEPATH}
+      cmake ${CMAKE_ARGS} -DDEBUG_MODE="on" ${BASEPATH}
     fi
     if [[ -n "$VERBOSE" ]]; then
       CMAKE_VERBOSE="--verbose"
