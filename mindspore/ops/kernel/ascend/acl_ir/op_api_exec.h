@@ -146,6 +146,7 @@ auto call(Function f, Tuple t) {
 OPS_ASCEND_API void LoadOpApiLib();
 OPS_ASCEND_API void AclnnInit();
 OPS_ASCEND_API void AclnnFinalize();
+OPS_ASCEND_API extern std::vector<std::pair<void *, std::string>> opapi_lib_handle;
 
 template <typename T>
 class GraphCache {
