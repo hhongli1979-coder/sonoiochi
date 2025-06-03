@@ -79,7 +79,7 @@ class ASCEND_RES_MANAGER_EXPORT DefaultEnhancedAscendMemoryPool : public Default
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
                                                      uint32_t stream_id = kDefaultStreamIndex) override;
 
-  void FreeTensorMem(const DeviceMemPtr &device_addr) override;
+  bool FreeTensorMem(const DeviceMemPtr &device_addr) override;
 
   bool DoFreeTensorMem(const DeviceMemPtr &device_addr) override;
 

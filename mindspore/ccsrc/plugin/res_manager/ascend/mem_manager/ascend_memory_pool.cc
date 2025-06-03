@@ -277,10 +277,10 @@ std::vector<DeviceMemPtr> DefaultEnhancedAscendMemoryPool::AllocContinuousTensor
   return continuous_addrs;
 }
 
-void DefaultEnhancedAscendMemoryPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+bool DefaultEnhancedAscendMemoryPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
   MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Free tensor mem, device addr : " << device_addr << ".";
   LockGuard lock(instance_->lock());
-  DoFreeTensorMem(device_addr);
+  return DoFreeTensorMem(device_addr);
 }
 
 bool DefaultEnhancedAscendMemoryPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {

@@ -16,10 +16,13 @@
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include <vector>
 #include <memory>
+#include "runtime/device/res_manager/hal_res_base.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 #include "runtime/device/res_manager/utils/convert_tensor_utils.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_pool.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_hash_table_util.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
@@ -69,15 +72,35 @@ bool SyncUserDataToDevice(const UserDataPtr &user_data, const void *host_ptr, si
 }
 }  // namespace
 
-void CPUDeviceAddress::SetDevicePtrDeleter() {
+void *CPUDeviceAddressAllocator::Allocate(size_t size, uint32_t stream_id) {
+  if (stream_id == UINT32_MAX) {
+    stream_id = kDefaultStreamIndex;
+  }
+  return res_manager_->AllocateMemory(size, stream_id);
+}
+
+bool CPUDeviceAddressAllocator::Free(void *ptr) {
+  if (ptr != nullptr) {
+    return CPUMemoryPool::GetInstance().FreeTensorMem(ptr);
+  }
+  return false;
+}
+
+void CPUDeviceAddress::SetAddressAllocator() {
   if (address_common_ == nullptr || address_common_->pointer_ref_count_ == nullptr) {
     return;
   }
-  address_common_->pointer_ref_count_->set_deleter([](void *ptr, bool from_mem_pool) {
-    if (ptr != nullptr && from_mem_pool) {
-      CPUMemoryPool::GetInstance().FreeTensorMem(ptr);
-    }
-  });
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ResKey res_key{GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+
+  auto allocator = std::make_shared<CPUDeviceAddressAllocator>(res_manager);
+  address_common_->pointer_ref_count_->set_allocator(allocator);
 }
 
 void CPUDeviceAddress::ClearDeviceMemory() {

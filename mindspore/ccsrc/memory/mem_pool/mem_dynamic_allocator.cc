@@ -780,21 +780,21 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
   return nullptr;
 }
 
-void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
+bool DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
   std::lock_guard<std::mutex> locker(mutex_);
 #endif
-  FreeTensorMemInner(device_addr);
+  return FreeTensorMemInner(device_addr);
 }
 
-void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) {
+bool DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) {
   auto [mem_block, iter, mem_mng] = FindByStrictAddr(device_addr);
   if (mem_block == nullptr) {
     // Maybe destroy the memory pool first, then destroy the address, so this is normal case.
     MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Can't find the mem_block of the device address[" << device_addr << "].";
-    return;
+    return false;
   }
   auto mem_buf = iter->second;
   MS_EXCEPTION_IF_NULL(mem_buf);
@@ -813,6 +813,7 @@ void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) 
                                          << "B, actual peak used mem:" << ActualPeakStatistics()
                                          << "B, total idle mem:" << TotalIdleMemStatistics() << "B.";
   }
+  return true;
 }
 
 // PreCombineMemBuf judge status for mem buf can be combined or not.

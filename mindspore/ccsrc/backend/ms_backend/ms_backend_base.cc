@@ -1630,7 +1630,7 @@ void MSBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_tensor
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "ConstructOutputByTupleTensor",
                                                    memory::mem_pool::MemType::kOther, split_device_tensor->GetSize(),
                                                    split_device_tensor.get());
-    if (!device_context->device_res_manager_->AllocateMemory(split_device_tensor.get())) {
+    if (!split_device_tensor->Allocate()) {
       MS_LOG(EXCEPTION) << "#umsg#Memory not enough:#umsg#Device(id:" << device_context->device_context_key().device_id_
                         << ") memory isn't enough and alloc failed, kernel name: Split tuple outputs, alloc size: "
                         << split_device_tensor->GetSize() << "B.";

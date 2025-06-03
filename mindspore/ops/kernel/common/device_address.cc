@@ -16,6 +16,7 @@
 
 #include "common/device_address.h"
 #include "common/format_utils.h"
+#include "runtime/device/res_manager/hal_res_base.h"
 
 namespace mindspore {
 namespace device {
@@ -289,7 +290,7 @@ void DeviceAddress::set_ref_count_without_hold(const PointerRefCountPtr &ptr_ref
   address_common_->pointer_ref_count_->set_original_ref_count(ptr_ref_cnt->original_ref_count());
   address_common_->pointer_ref_count_->set_ref_count(ptr_ref_cnt->ref_count());
   address_common_->pointer_ref_count_->set_dynamic_ref_count(ptr_ref_cnt->dynamic_ref_count());
-  address_common_->pointer_ref_count_->set_deleter(ptr_ref_cnt->deleter());
+  address_common_->pointer_ref_count_->set_allocator(ptr_ref_cnt->allocator());
   address_common_->pointer_ref_count_->set_is_ptr_persisted(ptr_ref_cnt->is_ptr_persisted());
   address_common_->pointer_ref_count_->set_new_ref_count(ptr_ref_cnt->new_ref_count());
 }
@@ -343,6 +344,23 @@ bool DeviceAddress::IsNotNeedAlloc() const {
 
 bool DeviceAddress::IsNotNeedAllocWOLock() const {
   return (GetDevicePtr() != nullptr) || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed);
+}
+
+const void *DeviceAddress::Allocate(uint32_t stream_id, size_t size) {
+  if (size == kDefaultAllocateSize) {
+    auto res_manager = address_common_->pointer_ref_count_->allocator()->ResManager();
+    if (res_manager == nullptr) {
+      MS_LOG(EXCEPTION) << "The res_manager is null for device address:" << ToString();
+    }
+    res_manager->AllocateMemory(this, stream_id);
+    return GetPtr();
+  }
+
+  auto allocator = address_common_->pointer_ref_count_->allocator();
+  if (allocator == nullptr) {
+    MS_LOG(EXCEPTION) << "The allocator is null for device address:" << ToString();
+  }
+  return allocator->Allocate(size, stream_id);
 }
 
 // Return the valid device ptr.

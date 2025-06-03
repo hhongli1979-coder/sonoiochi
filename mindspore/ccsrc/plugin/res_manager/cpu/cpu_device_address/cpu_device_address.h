@@ -25,32 +25,41 @@
 namespace mindspore {
 namespace device {
 namespace cpu {
+class CPUDeviceAddressAllocator : public AddressAllocator {
+ public:
+  explicit CPUDeviceAddressAllocator(HalResBase *res_manager) : AddressAllocator(res_manager){};
+  
+  void *Allocate(size_t size, uint32_t stream_id) override;
+
+  bool Free(void *ptr) override;
+};
+
 class CPU_RES_MANAGER_EXPORT CPUDeviceAddress : public DeviceAddress {
  public:
-  CPUDeviceAddress() : DeviceAddress() { SetDevicePtrDeleter(); }
+  CPUDeviceAddress() : DeviceAddress() { SetAddressAllocator(); }
 
-  CPUDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
+  CPUDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) { SetAddressAllocator(); }
 
   CPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
       : DeviceAddress(ptr, size, format, type_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
 
   CPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const KernelWithIndex &node_index)
       : DeviceAddress(ptr, size, format, type_id, node_index) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
 
   CPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                    uint32_t device_id)
       : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
 
   CPUDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
                    const std::string &device_name, uint32_t device_id, uint32_t stream_id)
       : DeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
 
   ~CPUDeviceAddress() override = default;
@@ -80,7 +89,7 @@ class CPU_RES_MANAGER_EXPORT CPUDeviceAddress : public DeviceAddress {
 
   // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
   // automatically when DeviceAddress destructed.
-  void SetDevicePtrDeleter();
+  void SetAddressAllocator();
 
   DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
 };
