@@ -19,6 +19,7 @@
 
 #include <string>
 #include <vector>
+#include <any>
 #include "common/kernel_tensor.h"
 
 namespace mindspore {
@@ -49,6 +50,7 @@ class KernelInputInfo {
     kernel_data_ = nullptr;
   }
   virtual size_t GetInputSize() = 0;
+  virtual std::any GetKernelScalarInput(size_t idx) = 0;
 
  private:
   virtual bool GetBoolInput(size_t idx) = 0;
@@ -60,6 +62,7 @@ class KernelInputInfo {
   virtual std::vector<float> GetFloatVecInput(size_t idx) = 0;
   virtual std::vector<std::vector<int64_t>> GetInt2DVecInput(size_t idx) = 0;
   virtual std::vector<std::vector<float>> GetFloat2DVecInput(size_t idx) = 0;
+  virtual int GetInputTypeId(size_t idx) = 0;
   std::vector<size_t> workspace_;
 
   CustomKernelData *kernel_data_{nullptr};
@@ -71,6 +74,37 @@ class KernelInputInfoImpl : public KernelInputInfo {
   virtual ~KernelInputInfoImpl() = default;
   void SetKernelInput(const std::vector<kernel::KernelTensor *> &inputs) { inputs_ = inputs; }
   size_t GetInputSize() { return inputs_.size(); }
+
+  std::any GetKernelScalarInput(size_t idx) {
+    auto scalar = inputs_[idx];
+    auto type_id = scalar->dtype_id();
+    switch (type_id) {
+      case kNumberTypeBool:
+        return scalar->GetValueWithCheck<bool>();
+      case kNumberTypeInt8:
+        return scalar->GetValueWithCheck<int8_t>();
+      case kNumberTypeInt16:
+        return scalar->GetValueWithCheck<int16_t>();
+      case kNumberTypeInt32:
+        return scalar->GetValueWithCheck<int32_t>();
+      case kNumberTypeInt64:
+        return scalar->GetValueWithCheck<int64_t>();
+      case kNumberTypeUInt8:
+        return scalar->GetValueWithCheck<uint8_t>();
+      case kNumberTypeUInt16:
+        return scalar->GetValueWithCheck<uint16_t>();
+      case kNumberTypeUInt32:
+        return scalar->GetValueWithCheck<uint32_t>();
+      case kNumberTypeUInt64:
+        return scalar->GetValueWithCheck<uint64_t>();
+      case kNumberTypeFloat32:
+        return scalar->GetValueWithCheck<float>();
+      case kNumberTypeFloat64:
+        return scalar->GetValueWithCheck<double>();
+      default:
+        MS_LOG(EXCEPTION) << "when convert scalar to tensor, the scalar type: " << static_cast<int>(type_id);
+    }
+  }
 
  private:
   bool GetBoolInput(size_t idx) { return inputs_[idx]->GetValueWithCheck<bool>(); }
@@ -92,6 +126,7 @@ class KernelInputInfoImpl : public KernelInputInfo {
   std::vector<std::vector<float>> GetFloat2DVecInput(size_t idx) {
     return inputs_[idx]->GetValueWithCheck<std::vector<std::vector<float>>>();
   }
+  int GetInputTypeId(size_t idx) { return static_cast<int>(inputs_[idx]->dtype_id()); }
 
   std::vector<kernel::KernelTensor *> inputs_;
 };
