@@ -122,11 +122,6 @@ bool MoeInitRoutingDynQuantV2Fusion::IsSupport(const AnfNodePtr &node, const Equ
     return false;
   }
 
-  auto smooth_scale_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, kScaleOutIdx);
-  if (smooth_scale_dtype != kMetaTypeNone) {
-    MS_LOG(INFO) << "do not support fusion when smooth_scale is not None, smooth_scale_dtype = " << smooth_scale_dtype;
-    return false;
-  }
   return true;
 }
 
