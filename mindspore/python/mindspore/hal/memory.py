@@ -17,7 +17,6 @@
 from mindspore._c_expression import _memory_stats, _reset_max_mem_reserved, _reset_max_mem_allocated, _empty_cache, \
     DeviceContextManager
 from mindspore import log as logger
-import mindspore as ms
 from .device import _check_inputs_validation, is_initialized
 
 
@@ -159,11 +158,7 @@ def empty_cache():
     """
     if not function_memory_status['empty_cache']:
         function_memory_status['empty_cache'] = True
-    device_target = ms.context.get_context("device_target")
-    if not _is_initialized(device_target):
-        logger.warning(f"Backend {device_target} is not initialized yet.")
-        return
-    _empty_cache(device_target)
+    _empty_cache()
 
 
 @_check_inputs_validation
@@ -197,8 +192,8 @@ def reset_peak_memory_stats(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.reset_peak_memory_stats() is deprecated."
             " Please use mindspore.runtime.reset_peak_memory_stats()"
         )
-    _reset_max_mem_reserved(device_target)
-    _reset_max_mem_allocated(device_target)
+    _reset_max_mem_reserved()
+    _reset_max_mem_allocated()
 
 
 @_check_inputs_validation
@@ -352,7 +347,7 @@ def reset_max_memory_reserved(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.reset_max_memory_reserved() is deprecated."
             " Please use mindspore.runtime.reset_max_memory_reserved()"
         )
-    _reset_max_mem_reserved(device_target)
+    _reset_max_mem_reserved()
 
 
 @_check_inputs_validation
@@ -382,4 +377,4 @@ def reset_max_memory_allocated(device_target=None):
             "WARN_DEPRECATED: The usage of mindspore.hal.reset_max_memory_allocated() is deprecated."
             " Please use mindspore.runtime.reset_max_memory_allocated()"
         )
-    _reset_max_mem_allocated(device_target)
+    _reset_max_mem_allocated()
