@@ -42,4 +42,4 @@ target_link_libraries(ascend_ge_plugin ${ge_graph} ${ge_compiler} ${acl_retr} ${
         ${libaicpu_engine_common} ${acl} ${ge_runner} mindspore_converter mindspore_core mindspore_ops)
 
 target_link_libraries(ascend_ge_plugin mindspore-extendrt)
-target_link_libraries(ascend_ge_plugin _mindspore_ascend_symbol_obj)
+target_link_libraries(ascend_ge_plugin mindspore_graph_ir)

@@ -71,6 +71,12 @@ class FuncGraphUtils {
   static AnfNodePtr RefSubGraphNode(const FuncGraphPtr &fg, const AnfNodePtr &node, AnfNodePtrList *inputs_ptr,
                                     mindspore::HashMap<AnfNodePtr, AnfNodePtr> *eqv_ptr);
 
+  static tensor::TensorPtr CreateEmptyTupleTensor(const ValueTuplePtr &value_tuple);
+  template <typename T>
+  static tensor::TensorPtr CreateTensorWithValueTuple(const ValueTuplePtr &value_tuple_ptr, const TypePtr &type_ptr,
+                                                      size_t data_length);
+  static tensor::TensorPtr CreateTupleTensor(const ValueTuplePtr &value_tuple);
+
  private:
   static ValuePtr GetNodeValuePtr(AnfNodePtr input_node);
 };
