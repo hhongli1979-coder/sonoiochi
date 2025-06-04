@@ -348,14 +348,14 @@ class AscendStepTraceTimeViewer(BaseViewer):
             logger.info("HCCL events is empty, skip calculate stage and bubble")
             return Decimal(0), Decimal(0)
 
-        mask = (self.hccl_events_np["ts"] >= ts) & (self.hccl_events_np["ts"] <= es)
+        mask = (self.hccl_events_np["ts"] >= ts) & (self.hccl_events_np["es"] <= es)
         filtered_hccl_events_np = self.hccl_events_np[mask]
 
         if filtered_hccl_events_np.size == 0:
             logger.info("No HCCL events in the given time range, skip calculate stage and bubble")
             return Decimal(0), Decimal(0)
 
-        total_hccl_time = filtered_hccl_events_np["ts"][-1] - filtered_hccl_events_np["ts"][0]
+        total_hccl_time = filtered_hccl_events_np["es"][-1] - filtered_hccl_events_np["ts"][0]
         bubble_time = np.sum(
             filtered_hccl_events_np["dur"][
                 np.array(
