@@ -26,7 +26,7 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/convert_utils.h"
-#include "mindspore/ccsrc/include/backend/optimizer/helper.h"
+//#include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 
 #include "mindspore/ops/op_def/op_name.h"
 #include "tools/optimizer/format/to_nhwc_format.h"
@@ -76,7 +76,9 @@ tensor::TensorPtr FuncGraphUtils::GetConstNodeValue(AnfNodePtr input_node) {
     return ScalarToTensor(value->cast<ScalarPtr>());
   }
   if (value->isa<ValueTuple>()) {
-    return opt::CreateTupleTensor(value->cast<ValueTuplePtr>());
+    MS_LOG(ERROR) << "=============";
+    return nullptr;
+    //    return opt::CreateTupleTensor(value->cast<ValueTuplePtr>());
   }
   if (value->isa<Type>()) {
     auto type_ptr = value->cast<TypePtr>();

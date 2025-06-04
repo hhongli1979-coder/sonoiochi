@@ -155,8 +155,8 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/litert/weight_decoder.cc
         ${SRC_DIR}/litert/pack_weight_manager.cc
         ${SRC_DIR}/litert/huffman_decode.cc
-        ${SRC_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
-        ${SRC_DIR}/extendrt/delegate/plugin/tensorrt_executor_plugin.cc
+#        ${SRC_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
+#        ${SRC_DIR}/extendrt/delegate/plugin/tensorrt_executor_plugin.cc
         ${SRC_DIR}/infer/primitive_type.cc
         ${LITE_DIR}/src/extendrt/mock/lite_runtime/populate/base_operator_populate_register.cc
         ${SRC_DIR}/control_flow/control_flow_scheduler.cc

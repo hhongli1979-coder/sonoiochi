@@ -39,13 +39,13 @@ void AscendPluginRegistration(const std::shared_ptr<AscendDeviceInfo> &ascend_de
   }
   if (!use_experimental_rts) {
     // constexpr auto default_acl_provider = "acl";
-    constexpr auto default_ascend_native_provider = "ascend_native";
-    if (provider == default_ascend_native_provider) {
-      if (!lite::AscendNativeExecutorPlugin::GetInstance().Register()) {
-        MS_LOG(WARNING) << "Failed to register Ascend Native plugin";
-        return;
-      }
-    }
+//    constexpr auto default_ascend_native_provider = "ascend_native";
+//    if (provider == default_ascend_native_provider) {
+//      if (!lite::AscendNativeExecutorPlugin::GetInstance().Register()) {
+//        MS_LOG(WARNING) << "Failed to register Ascend Native plugin";
+//        return;
+//      }
+//    }
 
     if (provider == "litert") {
       if (!lite::AscendAclExecutorPlugin::GetInstance().Register()) {
@@ -69,7 +69,7 @@ void InferSession::HandleContext(const std::shared_ptr<Context> &context, bool u
   if (!context) {
     return;
   }
-  constexpr auto default_gpu_provider = "tensorrt";
+//  constexpr auto default_gpu_provider = "tensorrt";
   constexpr auto default_cpu_provider = "litert";
 
   auto device_infos = context->MutableDeviceInfo();
@@ -78,21 +78,21 @@ void InferSession::HandleContext(const std::shared_ptr<Context> &context, bool u
       MS_LOG(WARNING) << "device info is nullptr.";
       continue;
     }
-    if (device_info->GetDeviceType() == kGPU) {
-      auto gpu_device = device_info->Cast<GPUDeviceInfo>();
-      if (!gpu_device) {
-        continue;
-      }
-      auto provider = gpu_device->GetProvider();
-      if (provider.empty() || provider == default_gpu_provider) {
-        if (!lite::TensorRTExecutorPlugin::GetInstance().Register()) {
-          MS_LOG(WARNING) << "Failed to register TensorRT plugin";
-          return;
-        }
-        gpu_device->SetProvider(default_gpu_provider);
-      }
-      continue;
-    }
+//    if (device_info->GetDeviceType() == kGPU) {
+//      auto gpu_device = device_info->Cast<GPUDeviceInfo>();
+//      if (!gpu_device) {
+//        continue;
+//      }
+//      auto provider = gpu_device->GetProvider();
+//      if (provider.empty() || provider == default_gpu_provider) {
+//        if (!lite::TensorRTExecutorPlugin::GetInstance().Register()) {
+//          MS_LOG(WARNING) << "Failed to register TensorRT plugin";
+//          return;
+//        }
+//        gpu_device->SetProvider(default_gpu_provider);
+//      }
+//      continue;
+//    }
     if (device_info->GetDeviceType() == kAscend) {
       auto ascend_device = device_info->Cast<AscendDeviceInfo>();
       if (!ascend_device) {

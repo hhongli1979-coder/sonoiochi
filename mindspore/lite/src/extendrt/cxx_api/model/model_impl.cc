@@ -39,7 +39,7 @@
 #include "mindapi/base/base.h"
 #include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
 #include "load_mindir/load_model.h"
-#include "src/extendrt/delegate/plugin/tensorrt_executor_plugin.h"
+//#include "src/extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 #include "src/extendrt/delegate/ascend_acl/ascend_allocator_plugin.h"
 #include "utils/ms_utils_secure.h"
 #include "infer/custom.h"
@@ -1052,9 +1052,9 @@ bool ModelImpl::CheckModelSupport(DeviceType device_type, ModelType model_type) 
     return false;
   }
 
-  if (device_type == kGPU) {
-    return lite::TensorRTExecutorPlugin::GetInstance().TryRegister().IsOk();
-  }
+//  if (device_type == kGPU) {
+//    return lite::TensorRTExecutorPlugin::GetInstance().TryRegister().IsOk();
+//  }
   // if (device_type == kAscend) {
   //   return kernel::AscendKernelPlugin::TryRegister().IsOk();
   // }

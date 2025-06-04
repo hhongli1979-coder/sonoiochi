@@ -44,7 +44,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             ${CCSRC_DIR}/utils/convert_utils.cc)
     add_library(mindspore-infer-anfalgo OBJECT ${ANF_ALG_SRC})
 
-    set(KERNEL_GRAPH_SRC
+#    set(KERNEL_GRAPH_SRC
 #            ${CCSRC_DIR}/backend/common/session/kernel_graph.cc
 #            ${CCSRC_DIR}/backend/common/session/exec_order_builder.cc
 #            ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
@@ -55,8 +55,8 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
 #            ${CCSRC_DIR}/backend/common/somas/somas_solver_alg.cc
 #            ${CCSRC_DIR}/backend/operator/ops_backend_infer_function.cc
 #            ${CCSRC_DIR}/backend/graph_compiler/graph_partition.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
-            ${CCSRC_DIR}/utils/ms_device_shape_transfer.cc
+#            ${CMAKE_CURRENT_SOURCE_DIR}/mock/segment_runner.cc
+#            ${CCSRC_DIR}/utils/ms_device_shape_transfer.cc
 #            ${CCSRC_DIR}/kernel/kernel_info.cc
 #            ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
 #            ${CCSRC_DIR}/runtime/device/kernel_runtime.cc
@@ -79,9 +79,9 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
 #            ${OPS_DIR}/kernel/common/kernel.cc
 #            ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
 #            ${OPS_DIR}/kernel/common/oplib/oplib.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/mock/anf_ir_dump.cc
-            ${CCSRC_DIR}/common/debug/common.cc
-            ${CCSRC_DIR}/common/debug/env_config_parser.cc
+#            ${CMAKE_CURRENT_SOURCE_DIR}/mock/anf_ir_dump.cc
+#            ${CCSRC_DIR}/common/debug/common.cc
+#            ${CCSRC_DIR}/common/debug/env_config_parser.cc
 #            ${CCSRC_DIR}/memory/mem_pool/mem_pool_util.cc
 #            ${CCSRC_DIR}/memory/mem_pool/dynamic_mem_pool.cc
 #            ${CCSRC_DIR}/memory/mem_pool/abstract_dynamic_mem_pool.cc
@@ -90,19 +90,19 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
 #            ${CCSRC_DIR}/memory/mem_pool/tracker_graph.cc
 #            ${CCSRC_DIR}/memory/mem_pool/race_checker.cc
 #            ${CCSRC_DIR}/common/thread_pool.cc
-            ${CCSRC_DIR}/debug/profiler/profiler.cc
-            ${CCSRC_DIR}/common/pynative/abstract_converter.cc
-            ${CCSRC_DIR}/utils/scoped_long_running.cc
-            ${CCSRC_DIR}/utils/cse.cc
-            ${CCSRC_DIR}/utils/comm_manager.cc
-            ${CCSRC_DIR}/utils/signal_util.cc
-            ${CORE_DIR}/utils/status.cc
-            )
-
-    add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})
-    add_dependencies(mindspore-kernel-graph fbs_src fbs_inner_src)
-    add_dependencies(mindspore-kernel-graph mindspore-lite-proto)
-
+#            ${CCSRC_DIR}/debug/profiler/profiler.cc
+#            ${CCSRC_DIR}/common/pynative/abstract_converter.cc
+#            ${CCSRC_DIR}/utils/scoped_long_running.cc
+#            ${CCSRC_DIR}/utils/cse.cc
+#            ${CCSRC_DIR}/utils/comm_manager.cc
+#            ${CCSRC_DIR}/utils/signal_util.cc
+#            ${CORE_DIR}/utils/status.cc
+#            )
+#
+#    add_library(mindspore-kernel-graph OBJECT ${KERNEL_GRAPH_SRC})
+#    add_dependencies(mindspore-kernel-graph fbs_src fbs_inner_src)
+#    add_dependencies(mindspore-kernel-graph mindspore-lite-proto)
+#
 #    if(NOT PLATFORM_ARM)
 #        set(KERNEL_MOD_DEPEND_SRC
 #                ${CCSRC_DIR}/kernel/environ_manager.cc
