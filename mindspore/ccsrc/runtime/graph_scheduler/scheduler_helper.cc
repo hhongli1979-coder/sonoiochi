@@ -584,6 +584,7 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   }
 
   if (IsControlFlowActor(to_actor->type())) {
+    device_tensor->set_new_ref_count(SIZE_MAX);
     device_tensor->SetNodeIndex(from_kernel, from_output_index);
   }
 }
