@@ -18,7 +18,7 @@
 #include "src/extendrt/delegate/type.h"
 
 namespace mindspore {
-using mindspore::ExtendDelegate;
+//using mindspore::ExtendDelegate;
 
 template <typename T>
 DelegateRegistry<T> &DelegateRegistry<T>::GetInstance() {

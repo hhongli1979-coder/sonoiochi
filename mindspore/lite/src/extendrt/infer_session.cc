@@ -18,11 +18,11 @@
 #include "common/ms_factory.h"
 #include "extendrt/delegate/factory.h"
 #include "extendrt/session/factory.h"
-#include "extendrt/delegate/plugin/tensorrt_executor_plugin.h"
+//#include "extendrt/delegate/plugin/tensorrt_executor_plugin.h"
 #include "extendrt/delegate/plugin/litert_executor_plugin.h"
 #include "extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
 #include "extendrt/delegate/plugin/ascend_acl_executor_plugin.h"
-#include "extendrt/delegate/plugin/ascend_native_executor_plugin.h"
+//#include "extendrt/delegate/plugin/ascend_native_executor_plugin.h"
 // #include "extendrt/kernel/ascend/plugin/ascend_kernel_plugin.h"
 #include "nnacl/op_base.h"
 
