@@ -368,7 +368,21 @@ NodePtrList SplitWithSizeFallbackFunc(FallbackIRBuilder *ib, const NodePtr &inpu
   }
 }
 
-REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
+NodePtrList SplitWithSizeExpandFunc(FallbackIRBuilder *ib, const std::string &op_name) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex2);
+  if (!IsValueKnown(dim->BuildValue())) {
+    MS_EXCEPTION(ValueError) << "For `" << op_name << "`, the `split_size` and `dim` must currently be a constant!";
+  }
+  const auto &input_shape = input->shape();
+  auto dim_val = GetValue<int64_t>(dim->BuildValue());
+  if (dim_val < 0 && !IsDynamicRank(input_shape)) {
+    dim_val += SizeToLong(input_shape.size());
+  }
+  return SplitWithSizeFallbackFunc(ib, input, ib->GetInput(kIndex1), dim_val);
+}
+
+NodePtrList SplitTensorExpandFunc(FallbackIRBuilder *ib, const std::string &op_name) {
   auto input = ib->GetInput(kIndex0);
   auto split_size = ib->GetInput(kIndex1);
   auto dim = ib->GetInput(kIndex2);
@@ -389,20 +403,16 @@ REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
       << "For `Chunk` op, the target dim of `input` is with dynamic shape, which is unsupported for now!";
   }
   return SplitTensorFallbackFunc(ib, input, split_size, dim_val);
-});
+}
 
-REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) {
-  auto input = ib->GetInput(kIndex0);
-  auto dim = ib->GetInput(kIndex2);
-  if (!IsValueKnown(dim->BuildValue())) {
-    MS_EXCEPTION(ValueError) << "For `SplitWithSize` , the `split_size` and `dim` must currently be a constant!";
-  }
-  const auto &input_shape = input->shape();
-  auto dim_val = GetValue<int64_t>(dim->BuildValue());
-  if (dim_val < 0 && !IsDynamicRank(input_shape)) {
-    dim_val += SizeToLong(input_shape.size());
-  }
-  return SplitWithSizeFallbackFunc(ib, input, ib->GetInput(kIndex1), dim_val);
+REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) { return SplitTensorExpandFunc(ib, "SplitTensor"); });
+
+REG_FALLBACK_BUILDER("SplitTensorView").SetBody(BODYFUNC(ib) { return SplitTensorExpandFunc(ib, "SplitTensorView"); });
+
+REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) { return SplitWithSizeExpandFunc(ib, "SplitWithSize"); });
+
+REG_FALLBACK_BUILDER("SplitWithSizeView").SetBody(BODYFUNC(ib) {
+  return SplitWithSizeExpandFunc(ib, "SplitWithSizeView");
 });
 
 NodePtrList ChunkFallBack(FallbackIRBuilder *ib, const NodePtr &in_tensor, const NodePtr &chunks, const NodePtr &dims,
