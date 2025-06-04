@@ -1,9 +1,8 @@
 empty:
   op_yaml: empty_op.yaml
   py_method: tensor_empty
-  kwonlyargs: dtype, device
   Ascend: pyboost
   CPU: pyboost
-  GPU: py_method
+  GPU: pyboost
   interface: function
   varargs: size
