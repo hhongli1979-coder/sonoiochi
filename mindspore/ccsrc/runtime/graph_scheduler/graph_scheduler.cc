@@ -544,9 +544,9 @@ KernelWithIndex FetchRealFrontNode(const KernelWithIndex &node_with_index, const
 }
 
 bool NoNeedContinuesOp(const AnfNodePtr &kernel) {
-  bool flag = !common::AnfAlgo::IsCommunicationOp(kernel) ||
-              common::AnfAlgo::GetCNodeName(kernel) == kMatMulAllReduceOpName ||
-              common::AnfAlgo::GetCNodeName(kernel) == kAlltoAllVOpName;
+  static const std::unordered_set<std::string> SkipNodes = {kMatMulAllReduceOpName, kAlltoAllVOpName,
+                                                            kMoeDistributeCombine, kMoeDistributeDispatch};
+  bool flag = !common::AnfAlgo::IsCommunicationOp(kernel) || SkipNodes.count(common::AnfAlgo::GetCNodeName(node)) != 0;
   return flag;
 }
 }  // namespace
