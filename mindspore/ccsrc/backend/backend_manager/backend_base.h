@@ -52,6 +52,10 @@ class BACKEND_MANAGER_EXPORT BackendBase {
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   virtual RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) = 0;
 
+  // Dump the backend graph and exec order.
+  virtual std::string Dump(BackendGraphId graph_id) { return ""; }
+  virtual std::string DumpExecOrder(BackendGraphId graph_id) { return ""; }
+
   // convert mindir to ir_format
   virtual void ConvertIR(const FuncGraphPtr &anf_graph,
                          const std::map<std::string, std::shared_ptr<tensor::Tensor>> &init_tensors,

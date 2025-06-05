@@ -1243,6 +1243,18 @@ std::string DumpFuncGraph(const py::object &obj) {
   return out_oss.str();
 }
 
+std::string DumpKernelGraph(const py::object &backend_type_obj, const py::object &backend_graph_id_obj) {
+  auto backend_type = static_cast<backend::BackendType>(py::cast<int>(backend_type_obj));
+  auto backend_graph_id = static_cast<backend::BackendGraphId>(py::cast<int>(backend_graph_id_obj));
+  return backend::BackendManager::GetInstance().Dump(backend_type, backend_graph_id);
+}
+
+std::string DumpExecOrder(const py::object &backend_type_obj, const py::object &backend_graph_id_obj) {
+  auto backend_type = static_cast<backend::BackendType>(py::cast<int>(backend_type_obj));
+  auto backend_graph_id = static_cast<backend::BackendGraphId>(py::cast<int>(backend_graph_id_obj));
+  return backend::BackendManager::GetInstance().DumpExecOrder(backend_type, backend_graph_id);
+}
+
 void PreJit(const py::object &args, const py::object &kwargs) {
   const auto &self = GetSelfFromArgs(args);
   parse::Parser::InitParserEnvironment(self);

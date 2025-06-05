@@ -60,6 +60,10 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   // The backend graph Run interface by the graph_id which are generated through the graph Build interface above.
   RunningStatus Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) override;
 
+  // Dump the backend graph and exec order.
+  std::string Dump(BackendGraphId graph_id) override;
+  std::string DumpExecOrder(BackendGraphId graph_id) override;
+
   virtual void WaitTaskFinish() const {}
   virtual void RunGraphByCondition(BackendGraphId graph_id, const GraphCompilerInfo &graph_compiler_info,
                                    const VectorRef &args, VectorRef *outputs) {}
