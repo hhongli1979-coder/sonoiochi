@@ -7,6 +7,16 @@ if(MSLITE_ENABLE_CONVERTER)
         add_compile_definitions(ENABLE_OPENSSL)
     endif()
 
+    file(GLOB_RECURSE COMM_PROTO_IN RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${CCSRC_DIR}/ps/core/protos/*.proto")
+    ms_protobuf_generate(COMM_PROTO_SRCS COMM_PROTO_HDRS ${COMM_PROTO_IN})
+    list(APPEND MSLITE_PROTO_SRC ${COMM_PROTO_SRCS})
+    include_directories("${CMAKE_BINARY_DIR}/runtime/graph_scheduler/actor/rpc")
+    file(GLOB_RECURSE RPC_PROTO RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+            "${CCSRC_DIR}/runtime/graph_scheduler/actor/rpc/protocol/rpc.proto")
+    ms_protobuf_generate(RPC_PROTO_SRCS RPC_PROTO_HDRS ${RPC_PROTO})
+    list(APPEND MSLITE_PROTO_SRC ${RPC_PROTO_SRCS})
+    add_library(mindspore-lite-proto STATIC ${MSLITE_PROTO_SRC})
+
     if(ENABLE_GPU)
         add_compile_definitions(ENABLE_GPU)
     endif()

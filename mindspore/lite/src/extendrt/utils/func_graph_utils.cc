@@ -148,7 +148,7 @@ tensor::TensorPtr FuncGraphUtils::GetConstNodeValue(AnfNodePtr input_node) {
     return ScalarToTensor(value->cast<ScalarPtr>());
   }
   if (value->isa<ValueTuple>()) {
-    return opt::CreateTupleTensor(value->cast<ValueTuplePtr>());
+    return CreateTupleTensor(value->cast<ValueTuplePtr>());
   }
   if (value->isa<Type>()) {
     auto type_ptr = value->cast<TypePtr>();
