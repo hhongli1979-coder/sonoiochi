@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SYMBOL_ENGINE_OPTIMIZER_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SYMBOL_ENGINE_OPTIMIZER_H_
 
-#include "ir/func_graph.h"
+#include "base/base.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/optimizer/optimizer.h"
 #include "symbolic_shape/symbol.h"

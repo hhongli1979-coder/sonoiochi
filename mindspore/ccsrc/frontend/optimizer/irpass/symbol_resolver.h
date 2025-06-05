@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,18 +17,9 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SYMBOL_RESOLVER_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SYMBOL_RESOLVER_H_
 
+#include "base/base.h"
 #include "frontend/optimizer/optimizer.h"
-#include "mindspore/ops/op_def/structure_ops.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/optimizer/optimizer_caller.h"
-#include "frontend/optimizer/irpass.h"
-#include "frontend/optimizer/anf_visitor.h"
-#include "frontend/operator/ops.h"
-#include "frontend/optimizer/pattern_matcher.h"
-#include "pipeline/jit/ps/parse/data_converter.h"
-#include "include/common/utils/python_adapter.h"
-#include "pipeline/jit/ps/parse/parse_base.h"
 
 namespace mindspore {
 namespace opt {

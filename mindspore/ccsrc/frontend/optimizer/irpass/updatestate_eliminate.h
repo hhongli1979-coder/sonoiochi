@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,8 +17,9 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_UPDATESTATE_ELIMINATE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_UPDATESTATE_ELIMINATE_H_
 
-#include "frontend/optimizer/optimizer.h"
+#include "base/base.h"
 #include "frontend/optimizer/anf_visitor.h"
+#include "frontend/optimizer/optimizer.h"
 
 namespace mindspore::opt::irpass {
 // Eliminate useless node that only used by associated update_state.

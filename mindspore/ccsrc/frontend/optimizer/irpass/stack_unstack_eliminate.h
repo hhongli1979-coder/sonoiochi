@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,18 +17,9 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_STACK_UNSTACK_ELIMINATE_H
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_STACK_UNSTACK_ELIMINATE_H
 
-#include <algorithm>
-#include <memory>
-#include <vector>
-#include <string>
-
-#include "frontend/optimizer/optimizer_caller.h"
-#include "mindspore/ops/op_def/array_ops.h"
+#include "base/base.h"
 #include "frontend/optimizer/anf_visitor.h"
-#include "frontend/operator/ops.h"
-#include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -37,63 +28,10 @@ namespace irpass {
 // prim::kPrimUnstack and prim::kPrimStack should have same attribute value of kAttrNum and kAttrAxis.
 class StackUnstackEliminator : public AnfVisitor {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    Reset();
-
-    if (!IsPrimitiveCNode(node, prim::kPrimUnstack)) {
-      return nullptr;
-    }
-
-    if (!FetchUnstackAttrs(node)) {
-      return nullptr;
-    }
-    AnfVisitor::Match(prim::kPrimUnstack, {IsCNode})(node);
-
-    if (is_match_) {
-      return stack_->input(1);
-    }
-    return nullptr;
-  }
-
-  void Visit(const CNodePtr &cnode) override {
-    if (IsPrimitiveCNode(cnode, prim::kPrimStack)) {
-      auto prim = GetCNodePrimitive(cnode);
-      auto num_val = prim->GetAttr(kAttrNum);
-      // Stack may not be inferred and do not have attribute axis.
-      if (num_val == nullptr) {
-        return;
-      }
-      auto axis_val = prim->GetAttr(kAttrAxis);
-      MS_EXCEPTION_IF_NULL(axis_val);
-      auto num = dyn_cast<Int64Imm>(num_val)->value();
-      auto axis = dyn_cast<Int64Imm>(axis_val)->value();
-      if (num == num_ && axis == axis_) {
-        is_match_ = true;
-        stack_ = cnode;
-      }
-    }
-  }
-
-  bool FetchUnstackAttrs(const AnfNodePtr &node) {
-    auto prim = GetCNodePrimitive(node);
-    auto num_val = prim->GetAttr(kAttrNum);
-    // UnStack may not be inferred and do not have attribute axis.
-    if (num_val == nullptr || num_val->isa<None>()) {
-      return false;
-    }
-    auto axis_val = prim->GetAttr(kAttrAxis);
-    MS_EXCEPTION_IF_NULL(axis_val);
-    num_ = dyn_cast<Int64Imm>(num_val)->value();
-    axis_ = dyn_cast<Int64Imm>(axis_val)->value();
-    return true;
-  }
-
-  void Reset() {
-    is_match_ = false;
-    num_ = 0;
-    axis_ = 0;
-    stack_ = nullptr;
-  }
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
+  void Visit(const CNodePtr &cnode) override;
+  bool FetchUnstackAttrs(const AnfNodePtr &node);
+  void Reset();
 
  private:
   bool is_match_{false};

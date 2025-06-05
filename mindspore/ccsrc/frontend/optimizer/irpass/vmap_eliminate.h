@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,19 +18,14 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_VMAP_ELIMINATE_H_
 
 #include <memory>
-#include <utility>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/base.h"
 #include "frontend/optimizer/optimizer.h"
-#include "mindspore/ops/op_def/framework_ops.h"
-#include "frontend/optimizer/irpass.h"
-#include "frontend/optimizer/anf_visitor.h"
-#include "utils/ms_utils.h"
-#include "utils/hash_set.h"
-#include "include/common/utils/primitive_utils.h"
-#include "frontend/operator/ops.h"
 #include "frontend/optimizer/irpass/meta_fg_prim_eliminate.h"
+#include "utils/hash_set.h"
 
 namespace mindspore {
 namespace opt {
@@ -39,7 +34,7 @@ using ParamMappingVector = std::vector<std::pair<ParameterPtr, std::vector<AnfNo
 // {prim::kPrimVmap, C}
 class ExpandVmapPrim : public ExpandMetaFgPrim {
  public:
-  ExpandVmapPrim() { prim_ = prim::kPrimVmap; }
+  ExpandVmapPrim();
   virtual ~ExpandVmapPrim() = default;
   bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) override;
   bool CheckIfEmbedMetaFgPrim(const CNodePtr &node) const override;

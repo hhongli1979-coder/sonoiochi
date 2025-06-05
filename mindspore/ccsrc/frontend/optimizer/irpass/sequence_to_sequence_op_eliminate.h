@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,18 +17,10 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SEQUENCE_TO_SEQUENCE_ELIMINATE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SEQUENCE_TO_SEQUENCE_ELIMINATE_H_
 
-#include <memory>
-#include <vector>
-
-#include "frontend/optimizer/optimizer_caller.h"
-#include "mindspore/ops/op_def/structure_ops.h"
-#include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/framework_ops.h"
+#include "base/base.h"
 #include "frontend/optimizer/anf_visitor.h"
-#include "frontend/operator/ops.h"
-#include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
-#include "include/common/utils/utils.h"
+#include "frontend/optimizer/optimizer_caller.h"
 
 namespace mindspore {
 namespace opt {

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,8 @@ AnfNodePtr ExpandAddAttr(const CNodePtr &node) {
 }
 }  // namespace internal
 
+ExpandShardPrim::ExpandShardPrim() { prim_ = prim::kPrimShard; }
+
 bool ExpandShardPrim::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
   bool change = false;
   auto manager = optimizer->manager();
@@ -47,6 +49,8 @@ bool ExpandShardPrim::operator()(const FuncGraphPtr &func_graph, const Optimizer
   }
   return change;
 }
+
+ExpandAddAttrPrim::ExpandAddAttrPrim() { prim_ = prim::kPrimAddAttr; }
 
 bool ExpandAddAttrPrim::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
   bool change = false;

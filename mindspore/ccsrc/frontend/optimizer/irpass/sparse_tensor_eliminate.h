@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,12 +17,9 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SPARSE_TENSOR_ELIMINATE_H_
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SPARSE_TENSOR_ELIMINATE_H_
 
-#include "frontend/operator/ops.h"
-#include "mindspore/ops/op_def/sparse_tensor_ops.h"
-#include "frontend/optimizer/irpass.h"
+#include "base/base.h"
 #include "frontend/optimizer/optimizer.h"
-#include "ir/visitor.h"
-#include "frontend/optimizer/pattern_matcher.h"
+#include "frontend/optimizer/optimizer_caller.h"
 
 namespace mindspore {
 namespace opt {
@@ -32,16 +29,7 @@ namespace irpass {
 // {prim::kPrimSparseTensorGetDenseShape, {prim::kPrimMakeSparseTensor, Xs}}
 class SparseTensorEliminater : public OptimizerCaller {
  public:
-  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override {
-    PatternNode x;
-    PatternNode y;
-    PatternNode z;
-    auto sparse = PPrimitive(prim::kPrimMakeCOOTensor, x, y, z).MinExtraNodes(0);
-    MATCH_REPLACE(node, PPrimitive(prim::kPrimCOOTensorGetIndices, sparse), x);
-    MATCH_REPLACE(node, PPrimitive(prim::kPrimCOOTensorGetValues, sparse), y);
-    MATCH_REPLACE(node, PPrimitive(prim::kPrimCOOTensorGetDenseShape, sparse), z);
-    return nullptr;
-  }
+  AnfNodePtr operator()(const OptimizerPtr &, const AnfNodePtr &node) override;
 };
 }  // namespace irpass
 }  // namespace opt
