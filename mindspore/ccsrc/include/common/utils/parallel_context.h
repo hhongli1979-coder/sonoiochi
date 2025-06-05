@@ -67,6 +67,7 @@ constexpr char kRelatedNodeId[] = "related_node_id";
 constexpr char FIRST_RECEIVE[] = "first_receive";
 constexpr char kRelatedCommNodeId[] = "related_comm_node_id";
 
+// This is no use for compile pkg
 class COMMON_EXPORT ParallelContext {
  public:
   static std::shared_ptr<ParallelContext> GetInstance();
