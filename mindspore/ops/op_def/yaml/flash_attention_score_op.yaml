@@ -24,13 +24,13 @@ flash_attention_score:
       default: None
       type_cast: list[int], tensor
     actual_seq_qlen:
-      dtype: tuple[int]
+      dtype: tensor
       default: None
-      type_cast: list[int], tensor
+      type_cast: list[int], tuple[int]
     actual_seq_kvlen:
-      dtype: tuple[int]
+      dtype: tensor
       default: None
-      type_cast: list[int], tensor
+      type_cast: list[int], tuple[int]
     head_num:
       dtype: int
       prim_init: True
