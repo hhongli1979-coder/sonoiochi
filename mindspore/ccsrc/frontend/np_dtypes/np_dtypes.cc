@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2022 The ml_dtypes Authors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -12,6 +12,8 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Additional modifications are made by Huawei Technologies Co., Ltd in 2024.
  */
 #define NPY_NO_DEPRECATED_API NPY_1_7_API_VERSION
 #include "include/common/np_dtype/np_dtypes.h"
