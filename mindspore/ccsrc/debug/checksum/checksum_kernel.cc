@@ -332,9 +332,22 @@ class AddKernel : public BaseKernel {
     }
 };
 
-class SubKernel : public AddKernel {
+class SubKernel : public BaseKernel {
    public:
-    explicit SubKernel(const DeviceContext *device_context) : AddKernel(device_context) { kernel_name_ = ops::kNameSub; }
+    explicit SubKernel(const DeviceContext *device_context)
+        : BaseKernel(device_context, ops::kNameSub) {}
+
+    KernelTensorPtr LaunchKernelAsync(KernelTensor *input, KernelTensor *other ,const uint32_t stream_id) {
+      MS_EXCEPTION_IF_NULL(input);
+      std::vector<KernelTensor *> inputs{input, other};
+
+      auto output = CreateOutputKernelTensor(device_context_, input->dtype_id(), input->GetShapeVector());
+      MS_EXCEPTION_IF_NULL(output);
+      std::vector<KernelTensor *> outputs = {output.get()};
+
+      BaseKernel::LaunchKernelAsync(inputs, outputs, stream_id);
+      return output;
+    }
 };
 
 class MaxKernel : public BaseKernel{
