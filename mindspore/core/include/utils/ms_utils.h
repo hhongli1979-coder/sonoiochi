@@ -32,6 +32,7 @@
 #include <set>
 #include <sstream>
 #include "mindapi/base/macros.h"
+#include "utils/log_adapter.h"
 namespace mindspore {
 class MSLogTime {
  public:
@@ -151,6 +152,7 @@ struct MS_CORE_API EnvHelper {
 };
 
 static inline std::string GetEnv(const std::string &envvar, const std::string &default_value = "") {
+  MS_EXCEPTION_IF_NULL(EnvHelper::GetInstance());
   const char *value = EnvHelper::GetInstance()->GetEnv(envvar.c_str());
 
   if (value == nullptr) {
