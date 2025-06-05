@@ -546,6 +546,8 @@ void SuperKernelActor::UpdateMemoryTraceMangerStatus(OpContext<KernelTensor> *co
         MS_EXCEPTION_IF_NULL(mind_graph_);
       }
       FreeTraceMemory();
+      fix_kernel_tensors_.clear();
+      fix_addrs_.clear();
     }
 
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, GetAID().Name());
@@ -779,6 +781,157 @@ void SuperKernelActor::UpdateOutputAddress(
       auto data = output_data_[actor_output_index].first.get();
       MS_EXCEPTION_IF_NULL(data);
       data->data_ = real_input;
+    }
+  }
+}
+
+// 捕获期前处理全部输入
+// 1.双层for循环，外层遍历全部kernel_actors,内层遍历每一个kernel_actor上面的parameter_indexs
+// 2.直接fetchparameter,判断拿到的值是否是weight,kv_cache,或者普通输入
+//    2-1. 如果是weight或者kv_cache，拿到的结果，直接set_input
+//    2-2. 如果是普通输入， 1.触发D2D，2.将当前parameter_idx以及D2D的结果作为一个pair，存到一个vector里面, 3.将
+void SuperKernelActor::DealAllInputs(OpContext<KernelTensor> *const context, size_t stream_id) {
+  size_t kernel_num = kernel_actors_.size();
+  auto cur_graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  for (size_t i = 0; i < kernel_num; i++) {
+    const auto &kernel_actor = kernel_actors_[i];
+    if (kernel_actor == nullptr) {
+      continue;
+    }
+    if (enable_inline_control_flow_ && !*(kernel_actor->is_enable_)) {
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Skip launch kernel for actor:" << kernel_actor->GetAID();
+      continue;
+    }
+    for (const auto &parameter_index : kernel_actor->parameter_indexs()) {
+      size_t kernel_input_index = parameter_index.first;
+      auto inner_index = parameter_index.second.first;
+      bool is_first_user = kernel_actor->is_first_used_params_[kernel_input_index];
+      auto kernel_tensor = FetchParameter(parameter_index.second, kernel_actor->GetAID(), is_first_user, stream_id,
+                                          enable_parallel_dispatch_);
+      const auto &device_tensor = kernel_tensor->device_address();
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+        << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
+        << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+        << " new ref count:" << device_tensor->new_ref_count()
+        << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
+        << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
+      // 判断是否是weight
+      auto is_weight = cur_graph_parameter_store->GetPositionWeight(parameter_index.second.second);
+      auto cur_node_name = parameter_index.second.first.first->fullname_with_scope();
+      bool is_kv_cache = (cur_node_name.find("key_cache") != std::string::npos ||
+                          cur_node_name.find("value_cache") != std::string::npos);
+      if (is_weight || is_kv_cache) {
+        // 结果存起来，后续做校验
+        if (weight_kv_addrs_.find(parameter_index.second.first) == weight_kv_addrs_.end()) {
+          weight_kv_addrs_[parameter_index.second.first] = {kernel_tensor, parameter_index.second.second, kernel_actor};
+        }
+        kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
+      } else {
+        // 创建一个新的device_tensor
+        // 触发D2D，将目前fetch的device_tensor copy到新的device_tensor上
+        // 新的device_tensor裸指针存起来，放super_kernel_actor的数据结构里面
+        // 此时map里面还没存
+        if (fix_addrs_.find(parameter_index.second.first) == fix_addrs_.end()) {
+          auto real_input_data_infos = kernel_actor->get_real_input_data_infos();
+          auto strategy = kernel_actor->get_strategy();
+          auto &real_input_info = real_input_data_infos[kernel_input_index];
+          auto fix_kernel_tensor = AnfAlgo::CreateKernelTensor(
+            kernel_tensor->GetShape(), kernel_tensor->GetType(), kernel_tensor->GetValueTrack(), nullptr,
+            real_input_info->size_, kernel::GetFormatFromEnumToStr(real_input_info->format_), real_input_info->type_id_,
+            real_input_info->shape_, device_contexts_[0]->device_context_key().device_name_,
+            device_contexts_[0]->device_context_key().device_id_, device_tensor->user_data());
+          MS_EXCEPTION_IF_NULL(kernel_tensor->GetShape());
+          fix_kernel_tensor->SetShape(kernel_tensor->GetShape()->Clone());
+          fix_kernel_tensor->set_size(device_tensor->GetSize());
+          auto fix_device_tensor = fix_kernel_tensor->device_address();
+          if (fix_device_tensor->GetPtr() == nullptr) {
+            device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(),
+                                                           memory::mem_pool::MemType::kOther,
+                                                           fix_device_tensor->GetSize(), fix_device_tensor.get());
+            if (!device_contexts_[0]->device_res_manager_->AllocateMemory(fix_device_tensor.get(),
+                                                                          kDefaultStreamIndex)) {
+              SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *(device_contexts_[0]), GetAID().Name(),
+                                                          fix_device_tensor->GetSize());
+            }
+            MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+              << "Increase new ref count for kernel tensor:" << fix_kernel_tensor->ToString()
+              << " in actor:" << GetAID();
+          }
+          if (!AsyncCopy(fix_device_tensor.get(), device_tensor.get(), stream_id)) {
+            MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
+                              << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
+          }
+          // 这个是为了捕获期set_input
+          fix_addrs_[parameter_index.second.first] = fix_kernel_tensor;
+          // 这个是为了回放期重新刷fix_addr
+          fix_kernel_tensors_.emplace_back(std::make_tuple(parameter_index, fix_kernel_tensor, kernel_actor));
+        }
+        kernel_actor->SetInputDeviceTensor(fix_addrs_[parameter_index.second.first], parameter_index.first);
+      }
+      if (is_first_user) {
+        if (ActorDispatcher::enable_use_trace_memory()) {
+          if (kernel_tensor->new_ref_count() != SIZE_MAX) {
+            std::lock_guard<SpinLock> locker(spin_lock);
+            memory_free_lists_.back().emplace_back(kernel_tensor);
+            MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+              << "Add memory free list for trace kernel tensor:" << kernel_tensor->ToString()
+              << " in actor:" << kernel_actor->GetAID();
+          }
+        }
+      }
+    }
+  }
+}
+
+void SuperKernelActor::ReUpdateAddr(OpContext<KernelTensor> *const context, size_t stream_id) {
+  // 这里是从捕获期存的vector<pair<parameter_idx, fix_kernel_tensor>> 里面直接拿
+  for (const auto &fix_pair : fix_kernel_tensors_) {
+    auto parameter_index = std::get<0>(fix_pair);
+    auto fix_kernel_tensor = std::get<1>(fix_pair);
+    auto kernel_actor = std::get<2>(fix_pair);
+    MS_EXCEPTION_IF_NULL(kernel_actor);
+    MS_EXCEPTION_IF_NULL(fix_kernel_tensor);
+    bool is_first_user = kernel_actor->is_first_used_params_[parameter_index.first];
+    auto kernel_tensor =
+      FetchParameter(parameter_index.second, kernel_actor->GetAID(), true, stream_id, enable_parallel_dispatch_);
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    const auto &device_tensor = kernel_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+      << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
+      << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
+      << " new ref count:" << device_tensor->new_ref_count()
+      << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString();
+    if (!AsyncCopy(fix_kernel_tensor->device_address().get(), device_tensor.get(), stream_id)) {
+      MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
+                        << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
+    }
+    if (is_first_user) {
+      if (ActorDispatcher::enable_use_trace_memory()) {
+        if (kernel_tensor->new_ref_count() != SIZE_MAX) {
+          std::lock_guard<SpinLock> locker(spin_lock);
+          memory_free_lists_.back().emplace_back(kernel_tensor);
+          MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+            << "Add memory free list for trace kernel tensor:" << kernel_tensor->ToString()
+            << " in actor:" << kernel_actor->GetAID();
+        }
+      }
+    }
+  }
+}
+
+void SuperKernelActor::CheckWeightAndKV(size_t stream_id) {
+  for (const auto &weight_kv_addr : weight_kv_addrs_) {
+    auto old_kernel_tensor = std::get<0>(weight_kv_addr.second);
+    auto outer_idx = std::get<1>(weight_kv_addr.second);
+    auto kernel_actor = std::get<2>(weight_kv_addr.second);
+    auto kernel_tensor = FetchParameter({weight_kv_addr.first, outer_idx}, kernel_actor->GetAID(), true, stream_id,
+                                        enable_parallel_dispatch_);
+    if (kernel_tensor->GetSize() != old_kernel_tensor->GetSize() ||
+        kernel_tensor->device_ptr() != old_kernel_tensor->device_ptr() ||
+        kernel_tensor->GetShape() != old_kernel_tensor->GetShape()) {
+      MS_EXCEPTION(RuntimeError) << "KV or Weight device address has changed!!!";
     }
   }
 }
@@ -1385,6 +1538,8 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
       MS_EXCEPTION_IF_NULL(mind_graph_);
     }
     FreeTraceMemory();
+    fix_kernel_tensors_.clear();
+    fix_addrs_.clear();
   }
 
   if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
@@ -1403,15 +1558,18 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
           << "Launch kernels by execution order failed for graph: " << graph_->ToString();
       }
     } else if (need_capture_graph) {
+      DealAllInputs(context, 0);
       if (!LaunchAllKernelsWithCaptureGraph(context)) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Launch kernels with capture graph failed for graph: " << graph_->ToString();
       }
     } else if (need_replay_graph) {
       ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kGraphLaunch, GetAID().Name(), false);
+      ReUpdateAddr(context, 0);
       if (!LaunchAllKernelsWithReplayGraph(context)) {
         MS_INTERNAL_EXCEPTION(RuntimeError) << "Replay graph failed for graph: " << graph_->ToString();
       }
+      CheckWeightAndKV(0);
     }
   }
 

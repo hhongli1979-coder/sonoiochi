@@ -710,6 +710,7 @@ void OutputActor::HandleOutput() {
   }
 }
 
+
 void OutputActor::UpdateOutputDeviceAddress() {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kOutputProcess, "UpdateOutputDeviceAddress");
   // In the running end, when the device ptr of graph output node is set into host tensor, the graph output node
