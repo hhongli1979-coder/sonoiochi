@@ -1057,7 +1057,7 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
       size_t file_size = static_cast<size_t>(fid.tellg());
       fid.clear();
       (void)fid.seekg(0);
-      std::unique_ptr<char[]> plain_data(new (std::nothrow) char[file_size]);
+      std::make_unique<char[]> plain_data(new (std::nothrow) char[file_size]);
       if (plain_data == nullptr) {
         MS_LOG(ERROR) << "Failed to create file buffer, file size: " << file_size << " bytes";
         return false;
