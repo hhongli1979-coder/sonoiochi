@@ -137,16 +137,9 @@ RankList DatasetReaderOptimizer::InferReapteDataRankThroughDataStrategy(const St
   }
   auto cnode = virtual_dataset_->cast<CNodePtr>();
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  uint64_t repeat_dim = 0;
-  DeviceMatrix device_matrix;
-  if (prim->HasAttr(REPEAT_DIM_DIRECT) && GetValue<std::string>(prim->GetAttr(REPEAT_DIM_DIRECT)) == RIGHT) {
-    device_matrix = DeviceMatrix(g_device_manager->global_rank(), g_device_manager->GetDeviceListInThisStage(),
-                                 {max_shard, repeat_num});
-    repeat_dim = 1;
-  } else {
-    device_matrix = DeviceMatrix(g_device_manager->global_rank(), g_device_manager->GetDeviceListInThisStage(),
-                                 {repeat_num, max_shard});
-  }
+  uint64_t repeat_dim = 1;
+  auto device_matrix = DeviceMatrix(g_device_manager->global_rank(), g_device_manager->GetDeviceListInThisStage(),
+                                    {max_shard, repeat_num});
   if (device_matrix.GetDevicesAlongDim(repeat_dim, &rank_list)) {
     MS_LOG(WARNING) << "Failed to get dataset repeat rank list within pipeline stage.";
   }
