@@ -19,7 +19,7 @@
 #include <string>
 #include <memory>
 #include "include/backend/visible.h"
-#include "mindspore/ccsrc/backend/operator/boost_base_builder.h"
+#include "mindspore/ccsrc/backend/llm_boost/boost_base_builder.h"
 namespace mindspore {
 namespace kernel {
 typedef std::shared_ptr<BoostBaseModel> (*ModelFunc)(std::string);

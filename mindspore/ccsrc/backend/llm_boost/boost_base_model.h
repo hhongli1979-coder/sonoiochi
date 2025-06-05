@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPERATOR_BOOST_BASE_MODEL_H_
-#define MINDSPORE_CCSRC_BACKEND_OPERATOR_BOOST_BASE_MODEL_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_LLM_BOOST_BOOST_BASE_MODEL_H_
+#define MINDSPORE_CCSRC_BACKEND_LLM_BOOST_BOOST_BASE_MODEL_H_
 #include <map>
 #include <optional>
 #include <string>
@@ -58,4 +58,4 @@ class BACKEND_EXPORT BoostBaseModel {
 #define MS_BOOST_MODEL_FACTORY_REG(NAME, DERIVE) MS_KERNEL_FACTORY_REG(BoostBaseModel, NAME, DERIVE)
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_OPERATOR_BOOST_BASE_MODEL_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_LLM_BOOST_BOOST_BASE_MODEL_H_

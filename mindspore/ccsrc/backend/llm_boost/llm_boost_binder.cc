@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "pipeline/llm_boost/llm_boost_binder.h"
+#include "backend/llm_boost/llm_boost_binder.h"
 #include <iostream>
 #include <map>
 #include <string>

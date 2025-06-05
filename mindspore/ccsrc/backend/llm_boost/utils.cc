@@ -15,7 +15,7 @@
  */
 #include <memory>
 
-#include "pipeline/llm_boost/utils.h"
+#include "backend/llm_boost/utils.h"
 #include "mindapi/base/format.h"
 #include "include/common/utils/utils.h"
 #include "runtime/hardware/device_context_manager.h"

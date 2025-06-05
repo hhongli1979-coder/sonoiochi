@@ -46,7 +46,7 @@ set(SUB_COMP
         pipeline/jit/ps
         pipeline/jit/pi
         pipeline/jit/trace
-        pipeline/llm_boost
+        backend/llm_boost
         )
 
 foreach(_comp ${SUB_COMP})

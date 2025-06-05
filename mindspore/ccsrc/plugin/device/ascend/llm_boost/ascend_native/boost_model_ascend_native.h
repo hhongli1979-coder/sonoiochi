@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 #include "include/backend/visible.h"
-#include "mindspore/ccsrc/backend/operator/boost_base_model.h"
+#include "mindspore/ccsrc/backend/llm_boost/boost_base_model.h"
 namespace mindspore {
 namespace kernel {
 
