@@ -1117,10 +1117,8 @@ void GeKernelExecutor::DoStreamAssign(
   const KernelGraphPtr &kernel_graph,
   const std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> &mock_exec_order) const {
   MS_LOG(DEBUG) << "Status record: start stream assign.";
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if (ms_context->IsEnableInferBoost()) {
+  if (!common::IsInferEnableMultiStream()) {
     MS_LOG(INFO) << "InferBoost mode, skip assign stream.";
     return;
   }

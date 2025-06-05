@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "utils/ms_utils.h"
+#include "utils/ms_context.h"
+#include "utils/log_adapter.h"
 #include <map>
 #include <mutex>
 #include <set>
@@ -132,6 +134,21 @@ bool IsEnableRuntimeConfig(const std::string &runtime_config) {
 bool IsDisableRuntimeConfig(const std::string &runtime_config) {
   const auto &value = GetConfigValue(kRuntimeConf, runtime_config);
   return ((value == "False") || (value == "false"));
+}
+
+bool IsInferEnableMultiStream() {
+  const auto &multi_stream = GetConfigValue(kRuntimeConf, kRuntimeMultiStream);
+  if ((multi_stream == "True") || (multi_stream == "true")) {
+    return true;
+  } else if ((multi_stream == "Group") || (multi_stream == "group")) {
+    return true;
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->IsEnableInferBoost()){
+    return false;
+  }
+  return true;
 }
 
 std::string GetRuntimeConfigValue(const std::string &runtime_config) {
