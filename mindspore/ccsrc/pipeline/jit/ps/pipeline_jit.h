@@ -38,6 +38,11 @@ class FRONTEND_EXPORT JitExecutorPy : public ExecutorPy {
 
   ~JitExecutorPy() override = default;
 
+  // For the backend build and run api.
+  py::tuple BuildBackendGraph(const py::object &func_graph_obj);
+  py::object RunBackendGraph(const py::object &backend_type_obj, const py::object &backend_graph_id_obj,
+                             const py::object &func_graph_obj, const py::tuple &args, const py::object &phase_obj);
+
   static void ClearRes();
   void CleanCompileRes(const ResourcePtr &resource) override;
   // For pi jit compiler.
