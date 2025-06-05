@@ -56,6 +56,7 @@
 #### Compiler
 
 - [BETA] The graph mode supports the inplace and view operator forward expression capabilities.
+- [BETA] Add new operator primitive `mindspore.ops.Morph` in GRAPH mode, enabling encapsulation of user-defined function as operator primitive `mindspore.ops.Morph`.
 
 ### API Change
 
@@ -117,6 +118,7 @@
 - [STABLE] [mindspore.ops](https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.html) provides two inference API [mindspore.ops.moe_token_permute](https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.moe_token_permute.html#mindspore.ops.moe_token_permute) and [mindspore.ops.moe_token_unpermute](https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.moe_token_unpermute.html#mindspore.ops.moe_token_unpermute). Currently, only Ascend backend is supported.
 - [STABLE] [mindspore.mint.nn.functional.gelu](https://www.mindspore.cn/docs/en/master/api_python/mint/mindspore.mint.nn.functional.gelu.html) and [mindspore.mint.nn.GeLU](https://www.mindspore.cn/docs/en/master/api_python/mint/mindspore.mint.nn.GELU.html) now support input argument "approximate".
 - [STABLE] Added the offline parsing interface [mindspore.profiler.profiler.analyse](https://gitee.com/link?target=https://www.mindspore.cn/docs/en/master/api_python/mindspore/mindspore.profiler.profiler.analyse.html).
+- [BETA] [mindspore.ops.primitive](https://www.mindspore.cn/docs/en/master/api_python/mindspore.ops.primitive.html) Add new operator primitive [mindspore.nn.Morph](https://www.mindspore.cn/docs/en/master/api_python/ops/mindspore.ops.Morph.html).
 
 #### Backwards Incompatible Change
 
