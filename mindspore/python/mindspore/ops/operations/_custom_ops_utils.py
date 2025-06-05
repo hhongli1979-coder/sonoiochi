@@ -24,6 +24,7 @@ import time
 import stat
 import json
 from mindspore import log as logger
+from mindspore import ops
 from mindspore.ops import CustomRegOp
 from mindspore._c_expression import MSContext
 
@@ -254,6 +255,13 @@ class ExtensionBuilder:
         self._compile(module_name, src, extra_cflags, extra_ldflags, extra_include_paths)
         return os.path.join(self.build_dir, f"{module_name}.so")
 
+class CustomV2(ops.Primitive):
+    def __init__(self, op_name, op_func):
+        super().__init__("CustomV2")
+        self.add_prim_attr("op_name", op_name)
+        self.op_func = op_func
+    def __call__(self, *args, **kwargs):
+        return self.op_func(*args, **kwargs)
 
 class CustomCodeGenerator:
     """A class to generate custom C++ code based on input and output types."""

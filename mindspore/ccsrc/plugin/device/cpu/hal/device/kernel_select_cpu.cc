@@ -705,6 +705,11 @@ std::pair<std::string, ExceptionType> SetKernelInfoWithMsg(const CNodePtr &kerne
        << " on CPU currently.";
     return {ss.str(), NotSupportError};
   }
+  if (IsPrimitiveCNode(kernel_node), prim::kPrimCustomV2) {
+    UpdateCustomKernelBuildInfo(kernel_node, false);
+    return {};
+  }
+
   if (IsPrimitiveCNode(kernel_node, prim::kPrimCustom)) {
     auto tp = common::AnfAlgo::GetNodeAttr<std::string>(kernel_node, kAttrFuncType);
     if (IsOneOfCustomAkgType(tp)) {

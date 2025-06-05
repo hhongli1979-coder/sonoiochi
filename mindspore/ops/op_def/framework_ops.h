@@ -117,6 +117,7 @@ GVAR_DEF(PrimitivePtr, kPrimGraphKernel, std::make_shared<Primitive>("GraphKerne
 
 // Custom
 GVAR_DEF(PrimitivePtr, kPrimCustom, std::make_shared<Primitive>("Custom"));
+GVAR_DEF(PrimitivePtr, kPrimCustomV2, std::make_shared<Primitive>("CustomV2"));
 
 // Type introspection
 GVAR_DEF(PrimitivePtr, kPrimTypeOf, std::make_shared<Primitive>("typeof"));

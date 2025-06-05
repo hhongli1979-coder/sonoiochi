@@ -31,10 +31,16 @@ using TensorPtr = std::shared_ptr<Tensor>;
 }  // namespace tensor
 class Value;
 using ValuePtr = std::shared_ptr<Value>;
+
+namespace kernel {
+class KernelTensor;
+using KernelTensor = mindspore::kernel::KernelTensor;
+}  // namespace kernel
 }  // namespace mindspore
 
 namespace ms {
 using TypeId = mindspore::TypeId;
+using KernelTensor = mindspore::kernel::KernelTensor;
 
 /**
  * @class [API] Tensor
@@ -166,6 +172,8 @@ class EXTENSION_API Tensor {
    */
   void ConvertStubNodeToTensor() const;
 
+  void SetKernelTensor(KernelTensor *kernel_tensor);
+
  private:
   /**
    * @struct RealTensorHolder
@@ -174,12 +182,16 @@ class EXTENSION_API Tensor {
   struct EXTENSION_EXPORT RealTensorHolder {
     explicit RealTensorHolder(const mindspore::ValuePtr &value);
 
+    explicit RealTensorHolder(mindspore::kernel::KernelTensor *kernel_tensor);
+
     // Indicates if the Tensor data needs to be contiguous. Defaults to true.
     bool need_contiguous_{true};
     // The value associated with the Tensor.
     mindspore::ValuePtr value_{nullptr};
     // The underlying Tensor object.
     mindspore::tensor::TensorPtr tensor_{nullptr};
+    // used for graph mode.
+    KernelTensor *kernel_tensor_{nullptr};
   };
 
   // Shared pointer to the Tensor's holder.

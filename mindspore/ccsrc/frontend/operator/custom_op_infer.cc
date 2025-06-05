@@ -29,6 +29,9 @@
 #include "mindspore/ops/infer/custom.h"
 #include "infer/ops_func_impl/custom_ext.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "ms_extension/common/tensor.h"
+#include "frontend/operator/func_register.h"
+#include "frontend/operator/runner_setter.h"
 
 namespace mindspore {
 namespace ops {
@@ -421,5 +424,58 @@ struct CustomRegFunc {
 } g_reg_func;
 
 REGISTER_PRIMITIVE_OP_CPP_INFER_IMPL(Custom, prim::kPrimCustom, AGCustomInfer, false);
+
+class CustomV2Infer : public abstract::OpInferBase {
+ public:
+  BaseShapePtr InferShape(const PrimitivePtr &primitive,
+                          const std::vector<AbstractBasePtr> &input_args) const override {
+    // TODO: call custom infer
+    return input_args[0]->GetShape();
+  }
+
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    // TODO: call custom infer
+    return input_args[0]->GetType();
+  }
+
+  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr & /* engine */, const PrimitivePtr &primitive,
+                                    const std::vector<AbstractBasePtr> &input_args) const override {
+    // TODO: gen code, compile it, and call infer interface.
+    auto op_name = GetValue<std::string>(primitive->GetAttr("op_name"));
+    MS_LOG(WARNING) << "Primitive op name: " << GetValue<std::string>(primitive->GetAttr("op_name"));
+    //    auto shape = InferShape(primitive, input_args);
+    //    auto type = InferType(primitive, input_args);
+    //    auto res = MakeAbstract(shape, type);
+    std::lock_guard<std::mutex> lock(ms::graph::RunnerSetter::GetInstance().mutex_);
+    ms::graph::RunnerSetter::GetInstance().SetPrim(primitive);
+    auto out_tensor = AutoGenInferFunc(op_name, input_args);
+    ms::graph::RunnerSetter::GetInstance().SetPrim(nullptr);
+    auto shape = std::make_shared<abstract::Shape>(out_tensor[0].shape());
+    auto dtype = TypeIdToType(out_tensor[0].data_type());
+    auto res = MakeAbstract(shape, dtype);
+    return res;
+  }
+
+  std::vector<ms::Tensor> AutoGenInferFunc(const std::string &op_name,
+                                           const std::vector<AbstractBasePtr> &input_args) const {
+    std::vector<ms::Tensor> ms_tensors;
+    for (size_t idx = 0; idx < input_args.size(); idx++) {
+      auto type = CheckAndConvertUtils::GetTensorInputType(op_name, input_args, idx);
+      MS_EXCEPTION_IF_NULL(type);
+      auto type_id = type->type_id();
+      auto params_shape_ptr = CheckAndConvertUtils::GetTensorInputShape(op_name, input_args, idx);
+      MS_EXCEPTION_IF_NULL(params_shape_ptr);
+      auto params_shape = params_shape_ptr->shape();
+      ms_tensors.emplace_back(ms::Tensor(type_id, params_shape));
+    }
+    using FuncType = std::vector<ms::Tensor> (*)(ms::Tensor, ms::Tensor);
+    auto func_ptr = ms::graph::get_function_ptr<FuncType>(op_name);
+    MS_EXCEPTION_IF_NULL(func_ptr);
+    auto out_ms_tensor = func_ptr(ms_tensors[0], ms_tensors[1]);
+    return out_ms_tensor;
+  }
+};
+
+REGISTER_PRIMITIVE_OP_CPP_INFER_IMPL(CustomV2, prim::kPrimCustomV2, CustomV2Infer, false);
 }  // namespace ops
 }  // namespace mindspore

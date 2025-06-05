@@ -27,6 +27,9 @@ namespace ms {
 Tensor::RealTensorHolder::RealTensorHolder(const mindspore::ValuePtr &value)
     : value_(value), tensor_(value->cast<mindspore::tensor::TensorPtr>()) {}
 
+Tensor::RealTensorHolder::RealTensorHolder(mindspore::kernel::KernelTensor *kernel_tensor)
+    : kernel_tensor_(kernel_tensor) {}
+
 Tensor::Tensor(TypeId type_id, const ShapeVector &shape)
     : Tensor(std::make_shared<mindspore::tensor::Tensor>(type_id, shape)) {}
 
@@ -37,6 +40,10 @@ Tensor::Tensor(const mindspore::ValuePtr &value) {
 }
 
 void *Tensor::GetDataPtr() const {
+  auto kernel_tensor = _tensor_holder_->kernel_tensor_;
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  return kernel_tensor->device_ptr();
+
   auto t = tensor();
   MS_EXCEPTION_IF_NULL(t);
   if (t->device_address() == nullptr) {
@@ -104,6 +111,15 @@ void Tensor::ConvertStubNodeToTensor() const {
     _tensor_holder_->value_ = nullptr;
   }
 }
+
+void Tensor::SetKernelTensor(KernelTensor *kernel_tensor) {
+  if (_tensor_holder_ == nullptr) {
+    _tensor_holder_ = std::make_shared<RealTensorHolder>(kernel_tensor);
+  } else {
+    _tensor_holder_->kernel_tensor_ = kernel_tensor;
+  }
+}
+
 }  // namespace ms
 
 namespace pybind11 {
