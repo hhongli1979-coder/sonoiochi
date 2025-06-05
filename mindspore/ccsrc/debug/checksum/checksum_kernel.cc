@@ -28,14 +28,13 @@ constexpr auto kCheckSum = "CheckSum";
 constexpr auto kOutputAddress = "OutputAddress";
 constexpr auto kWorkspaceAddress = "WorkspaceAddress";
 
-KernelTensorPtr CreateOutPutKernelTensor(const DeviceContext *device_context, const TypeId &dtype_id,
+KernelTensorPtr CreateOutputKernelTensor(const DeviceContext *device_context, const TypeId &dtype_id,
                                          const ShapeVector &shape) {
   MS_EXCEPTION_IF_NULL(device_context);
 
   auto shape_ptr = std::make_shared<abstract::Shape>(shape);
   auto type = std::make_shared<TensorType>(TypeIdToType(dtype_id));
-  int64_t item_size = std::accumulate(shape.begin(), shape.end(), 1LL);
-  size_t byte_size = UnitSizeInBytes(dtype_id) * static_cast<size_t>(item_size);
+  size_t byte_size = std::accumulate(shape.begin(), shape.end(), UnitSizeInBytes(dtype_id), std::multiplies<size_t>());
   auto tensor = AnfAlgo::CreateKernelTensor(shape_ptr, type, nullptr, nullptr, byte_size,
                                             kernel::GetFormatFromEnumToStr(Format::DEFAULT_FORMAT), dtype_id, shape,
                                             device_context->device_context_key().device_name_,
@@ -128,7 +127,7 @@ class BaseKernel {
       if (dtype == kTypeUnknown) {
         dtype = input->dtype_id();
       }
-      return CreateOutPutKernelTensor(device_context_, dtype, shape);
+      return CreateOutputKernelTensor(device_context_, dtype, shape);
     }
 
     virtual KernelTensorPtr GetWorkSpaceDeviceAddress(const std::vector<KernelTensor *> &inputs,
@@ -188,7 +187,7 @@ class AbsKernel : public BaseKernel {
       MS_EXCEPTION_IF_NULL(input);
       std::vector<KernelTensor *> inputs{input};
 
-      auto output = CreateOutPutKernelTensor(device_context_, input->dtype_id(), input->GetShapeVector());
+      auto output = CreateOutputKernelTensor(device_context_, input->dtype_id(), input->GetShapeVector());
       MS_EXCEPTION_IF_NULL(output);
       std::vector<KernelTensor *> outputs{output.get()};
 
@@ -225,7 +224,7 @@ class MatMulKernel : public BaseKernel {
       ShapeVector shape(2);
       shape[0] = trans_a? shape_a[1] : shape_a[0];
       shape[1] = trans_b? shape_b[0] : shape_b[1];
-      return CreateOutPutKernelTensor(device_context_, input_a->dtype_id(), shape);
+      return CreateOutputKernelTensor(device_context_, input_a->dtype_id(), shape);
     }
 
     KernelTensorPtr GetWorkSpaceDeviceAddress(const std::vector<KernelTensor *> &inputs,
@@ -259,7 +258,7 @@ class MulsKernel : public BaseKernel {
       auto scalar_tensor = std::make_shared<KernelTensor>(nullptr, input->GetType(), MakeValue(scalar));
       std::vector<KernelTensor *> inputs{input, scalar_tensor.get()};
 
-      auto output = CreateOutPutKernelTensor(device_context_, input->dtype_id(), input->GetShapeVector());
+      auto output = CreateOutputKernelTensor(device_context_, input->dtype_id(), input->GetShapeVector());
       MS_EXCEPTION_IF_NULL(output);
       std::vector<KernelTensor *> outputs{output.get()};
 
@@ -306,7 +305,7 @@ class CastKernel : public BaseKernel {
       MS_EXCEPTION_IF_NULL(input);
       std::vector<KernelTensor *> inputs{input};
 
-      auto output = CreateOutPutKernelTensor(device_context_, dtype_id, input->GetShapeVector());
+      auto output = CreateOutputKernelTensor(device_context_, dtype_id, input->GetShapeVector());
       MS_EXCEPTION_IF_NULL(output);
       std::vector<KernelTensor *> outputs{output.get()};
 
@@ -324,7 +323,7 @@ class AddKernel : public BaseKernel {
       MS_EXCEPTION_IF_NULL(input);
       std::vector<KernelTensor *> inputs{input, other};
 
-      auto output = CreateOutPutKernelTensor(device_context_, input->dtype_id(), input->GetShapeVector());
+      auto output = CreateOutputKernelTensor(device_context_, input->dtype_id(), input->GetShapeVector());
       MS_EXCEPTION_IF_NULL(output);
       std::vector<KernelTensor *> outputs = {output.get()};
 

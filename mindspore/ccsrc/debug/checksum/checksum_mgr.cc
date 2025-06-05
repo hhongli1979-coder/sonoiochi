@@ -16,7 +16,6 @@
 
 #include "debug/checksum/checksum_mgr.h"
 #include "utils/log_adapter.h"
-#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace checksum {
@@ -40,8 +39,7 @@ int GetNpuAsdLevel() {
 
 bool CheckSumMgr::NeedEnableCheckSum() const {
   static int npu_asd_level = GetNpuAsdLevel();
-  static int ms_mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
-  return npu_asd_level == 2 && ms_mode == kGraphMode;
+  return npu_asd_level == 2;
 }
 
 bool CheckSumMgr::IsCheckSumEnable() const {
