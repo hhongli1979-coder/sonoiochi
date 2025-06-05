@@ -56,6 +56,7 @@
 #### Compiler
 
 - [BETA] 图模式支持inplace和view算子正向表达能力。
+- [BETA] 图模式新增`mindspore.ops.Morph`算子，允许将自定义函数封装成`mindspore.ops.Morph`算子。
 
 ### API 变更
 
@@ -117,6 +118,7 @@
 - [STABLE] [mindspore.ops](https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.ops.html) API新增[mindspore.ops.moe_token_permute](https://www.mindspore.cn/docs/zh-CN/master/api_python/ops/mindspore.ops.moe_token_permute.html#mindspore.ops.moe_token_permute) 和 [mindspore.ops.moe_token_unpermute](https://www.mindspore.cn/docs/zh-CN/master/api_python/ops/mindspore.ops.moe_token_unpermute.html#mindspore.ops.moe_token_unpermute)两个推理算子接口，当前仅支持Ascend后端。
 - [STABLE] [mindspore.mint.nn.functional.gelu](https://www.mindspore.cn/docs/zh-CN/master/api_python/mint/mindspore.mint.nn.functional.gelu.html) 和 [mindspore.mint.nn.GeLU](https://www.mindspore.cn/docs/zh-CN/master/api_python/mint/mindspore.mint.nn.GELU.html) 新增支持了入参 "approximate"。
 - [STABLE] 新增离线解析接口[mindspore.profiler.profiler.analyse](https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore/mindspore.profiler.profiler.analyse.html)。
+- [BETA] [mindspore.ops.primitive](https://www.mindspore.cn/docs/zh-CN/master/api_python/mindspore.ops.primitive.html)新增[mindspore.nn.Morph](https://www.mindspore.cn/docs/zh-CN/master/api_python/ops/mindspore.ops.Morph.html)算子。
 
 #### 非兼容性接口变更
 
