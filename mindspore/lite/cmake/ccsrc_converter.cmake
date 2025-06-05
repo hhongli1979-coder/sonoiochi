@@ -73,6 +73,9 @@ if(MSLITE_ENABLE_CONVERTER)
                 # ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
                 # ${CCSRC_DIR}/runtime/device/res_manager/hal_res_manager.cc
                 # ${CCSRC_DIR}/runtime/device/res_manager/multi_stream_controller.cc
+                ${NEW_OPS_DIR}/kernel/common/kernel_build_info.cc
+                ${NEW_CCSRC_DIR}/kernel/kernel_info.cc
+                ${NEW_CCSRC_DIR}/utils/comm_manager.cc
                 ${SRC_DIR}/extendrt/utils/tensor_utils.cc
                 )
     endif()
@@ -83,6 +86,8 @@ if(MSLITE_ENABLE_CONVERTER)
                 # ${CCSRC_DIR}/utils/utils.cc
                 # ${CCSRC_DIR}/utils/parallel_context.cc
                 ${NEW_CCSRC_DIR}/utils/anfalgo.cc
+                ${NEW_CCSRC_DIR}/utils/utils.cc
+                ${NEW_CCSRC_DIR}/utils/parallel_context.cc
                 )
     endif()
 

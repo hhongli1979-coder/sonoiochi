@@ -124,124 +124,124 @@ const std::vector<TypeId> monad_type_id = {TypeId::kObjectTypeMonad, TypeId::kOb
 //   return inputs->push_back(std::make_pair(node, output_index));
 // }
 
-// bool IsMultiLayerTuple(const abstract::AbstractBasePtr &abstract) {
-//   MS_EXCEPTION_IF_NULL(abstract);
-//   if (!abstract->isa<abstract::AbstractSequence>()) {
-//     return false;
-//   }
-//   const auto &sequence_abstract = abstract->cast<abstract::AbstractSequencePtr>();
-//   MS_EXCEPTION_IF_NULL(sequence_abstract);
-//   if (sequence_abstract->dynamic_len()) {
-//     return false;
-//   }
-//   return std::any_of(sequence_abstract->elements().begin(), sequence_abstract->elements().end(),
-//                      [](const abstract::AbstractBasePtr &sub_abstract) {
-//                        return sub_abstract != nullptr && sub_abstract->isa<abstract::AbstractSequence>();
-//                      });
-// }
+bool IsMultiLayerTuple(const abstract::AbstractBasePtr &abstract) {
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (!abstract->isa<abstract::AbstractSequence>()) {
+    return false;
+  }
+  const auto &sequence_abstract = abstract->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_abstract);
+  if (sequence_abstract->dynamic_len()) {
+    return false;
+  }
+  return std::any_of(sequence_abstract->elements().begin(), sequence_abstract->elements().end(),
+                     [](const abstract::AbstractBasePtr &sub_abstract) {
+                       return sub_abstract != nullptr && sub_abstract->isa<abstract::AbstractSequence>();
+                     });
+}
 
-// std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node,
-//                                                         const std::vector<PrimitivePtr> &return_types) {
-//   MS_EXCEPTION_IF_NULL(node);
-//   MS_LOG(DEBUG) << "Output node: " << node->fullname_with_scope();
-//   if (std::any_of(return_types.begin(), return_types.end(), [&node](const PrimitivePtr &prim_type) -> bool {
-//         return common::AnfAlgo::CheckPrimitiveType(node, prim_type);
-//       })) {
-//     return {KernelWithIndex(node, 0)};
-//   }
-//   std::vector<KernelWithIndex> ret;
-//   std::vector<KernelWithIndex> ret_empty;
-//   // The MakeTuple/MakeSparse node need expand and recurse.
-//   if (IsOneOfPrimitiveCNode(node, expand_prims)) {
-//     auto make_tuple = node->cast<CNodePtr>();
-//     MS_EXCEPTION_IF_NULL(make_tuple);
-//     for (size_t i = 1; i < make_tuple->size(); i++) {
-//       auto make_tuple_output = GetAllOutputWithIndexInner(make_tuple->input(i), return_types);
-//       (void)std::copy(make_tuple_output.begin(), make_tuple_output.end(), std::back_inserter(ret));
-//     }
-//     return ret;
-//   }
-//   // The depend node need get the real node.
-//   if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend)) {
-//     auto depend_node = node->cast<CNodePtr>();
-//     MS_EXCEPTION_IF_NULL(depend_node);
-//     auto real_output = GetAllOutputWithIndexInner(depend_node->input(kRealInputIndexInDepend), return_types);
-//     (void)std::copy(real_output.begin(), real_output.end(), std::back_inserter(ret));
-//     return ret;
-//   }
+std::vector<KernelWithIndex> GetAllOutputWithIndexInner(const AnfNodePtr &node,
+                                                        const std::vector<PrimitivePtr> &return_types) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(DEBUG) << "Output node: " << node->fullname_with_scope();
+  if (std::any_of(return_types.begin(), return_types.end(), [&node](const PrimitivePtr &prim_type) -> bool {
+        return common::AnfAlgo::CheckPrimitiveType(node, prim_type);
+      })) {
+    return {KernelWithIndex(node, 0)};
+  }
+  std::vector<KernelWithIndex> ret;
+  std::vector<KernelWithIndex> ret_empty;
+  // The MakeTuple/MakeSparse node need expand and recurse.
+  if (IsOneOfPrimitiveCNode(node, expand_prims)) {
+    auto make_tuple = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(make_tuple);
+    for (size_t i = 1; i < make_tuple->size(); i++) {
+      auto make_tuple_output = GetAllOutputWithIndexInner(make_tuple->input(i), return_types);
+      (void)std::copy(make_tuple_output.begin(), make_tuple_output.end(), std::back_inserter(ret));
+    }
+    return ret;
+  }
+  // The depend node need get the real node.
+  if (AnfAlgo::CheckPrimitiveType(node, prim::kPrimDepend)) {
+    auto depend_node = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(depend_node);
+    auto real_output = GetAllOutputWithIndexInner(depend_node->input(kRealInputIndexInDepend), return_types);
+    (void)std::copy(real_output.begin(), real_output.end(), std::back_inserter(ret));
+    return ret;
+  }
 
-//   // Value node need get all the elements.
-//   if (node->isa<ValueNode>()) {
-//     auto value = node->cast<ValueNodePtr>()->value();
-//     MS_EXCEPTION_IF_NULL(value);
-//     if (value->isa<ValueSequence>()) {
-//       auto value_tuple = value->cast<ValueSequencePtr>();
-//       auto value_tuple_size = CountValueNum(value_tuple);
-//       for (size_t i = 0; i < value_tuple_size; ++i) {
-//         (void)ret.emplace_back(node, i);
-//       }
-//     } else {
-//       (void)ret.emplace_back(node, 0);
-//     }
-//     MS_LOG(DEBUG) << "Output value node: " << node->fullname_with_scope() << ", value num: " << ret.size();
-//     return ret;
-//   }
+  // Value node need get all the elements.
+  if (node->isa<ValueNode>()) {
+    auto value = node->cast<ValueNodePtr>()->value();
+    MS_EXCEPTION_IF_NULL(value);
+    if (value->isa<ValueSequence>()) {
+      auto value_tuple = value->cast<ValueSequencePtr>();
+      auto value_tuple_size = CountValueNum(value_tuple);
+      for (size_t i = 0; i < value_tuple_size; ++i) {
+        (void)ret.emplace_back(node, i);
+      }
+    } else {
+      (void)ret.emplace_back(node, 0);
+    }
+    MS_LOG(DEBUG) << "Output value node: " << node->fullname_with_scope() << ", value num: " << ret.size();
+    return ret;
+  }
 
-//   // Output num must be exactly equal to the number of outputs of the node.
-//   size_t outputs_num = 1;
-//   if (AnfUtils::IsRealCNodeKernel(node)) {
-//     if (node->abstract() != nullptr &&
-//         (common::AnfAlgo::IsDynamicSequence(node) || IsMultiLayerTuple(node->abstract()))) {
-//       outputs_num = common::AnfAlgo::GetOutputNumByAbstract(node->abstract());
-//     } else {
-//       outputs_num = AnfUtils::GetOutputTensorNum(node);
-//     }
-//     MS_LOG(DEBUG) << "Output num:" << outputs_num << " for node:" << node->DebugString();
-//   }
-//   // Call node maybe a real cnode and the unreal node cannot get output num exactly, so we should get
-//   // output num from abstract again. For example the TupleGetItem/Makeple multi-level nesting:
-//   // '''G = op()  ---> Assume that the output of G is a multi-member tuple
-//   //    A = MakeTuple(E, F, G)
-//   //    B = MakeTuple(H, A)
-//   //    C = TupleGetItem(B, 1) ---> Euqal the A
-//   //    D = TupleGetItem(C, 2)  ---> VisitKernel will return the {G, 0}, but expect the whole G with all the members
-//   //    return D'''
-//   if (common::AnfAlgo::IsCallNode(node) || (!AnfUtils::IsRealCNodeKernel(node))) {
-//     MS_EXCEPTION_IF_NULL(node->abstract());
-//     outputs_num = AnfAlgo::GetOutputNumByAbstract(node->abstract());
-//   }
+  // Output num must be exactly equal to the number of outputs of the node.
+  size_t outputs_num = 1;
+  if (AnfUtils::IsRealCNodeKernel(node)) {
+    if (node->abstract() != nullptr &&
+        (common::AnfAlgo::IsDynamicSequence(node) || IsMultiLayerTuple(node->abstract()))) {
+      outputs_num = common::AnfAlgo::GetOutputNumByAbstract(node->abstract());
+    } else {
+      outputs_num = AnfUtils::GetOutputTensorNum(node);
+    }
+    MS_LOG(DEBUG) << "Output num:" << outputs_num << " for node:" << node->DebugString();
+  }
+  // Call node maybe a real cnode and the unreal node cannot get output num exactly, so we should get
+  // output num from abstract again. For example the TupleGetItem/Makeple multi-level nesting:
+  // '''G = op()  ---> Assume that the output of G is a multi-member tuple
+  //    A = MakeTuple(E, F, G)
+  //    B = MakeTuple(H, A)
+  //    C = TupleGetItem(B, 1) ---> Euqal the A
+  //    D = TupleGetItem(C, 2)  ---> VisitKernel will return the {G, 0}, but expect the whole G with all the members
+  //    return D'''
+  if (common::AnfAlgo::IsCallNode(node) || (!AnfUtils::IsRealCNodeKernel(node))) {
+    MS_EXCEPTION_IF_NULL(node->abstract());
+    outputs_num = AnfAlgo::GetOutputNumByAbstract(node->abstract());
+  }
 
-//   // The output may be the tuple of node, so need visit all the outputs of node.
-//   // Since output num represents the number of all outputs of node, only one output is obtained per loop.
-//   for (size_t i = 0; i < outputs_num; ++i) {
-//     // Maybe this scene: tupleGetItem + depend + makeTuple, can be done correctly in VisitKernelWithReturnType.
-//     // The output may be updataState/load node for connecting dependencies between subgraphs.
-//     auto output_with_index = AnfAlgo::VisitKernelWithReturnType(
-//       node, i, false, {prim::kPrimMakeTuple, prim::kPrimUpdateState, prim::kPrimLoad}, nullptr, true);
-//     MS_EXCEPTION_IF_NULL(output_with_index.first);
+  // The output may be the tuple of node, so need visit all the outputs of node.
+  // Since output num represents the number of all outputs of node, only one output is obtained per loop.
+  for (size_t i = 0; i < outputs_num; ++i) {
+    // Maybe this scene: tupleGetItem + depend + makeTuple, can be done correctly in VisitKernelWithReturnType.
+    // The output may be updataState/load node for connecting dependencies between subgraphs.
+    auto output_with_index = AnfAlgo::VisitKernelWithReturnType(
+      node, i, false, {prim::kPrimMakeTuple, prim::kPrimUpdateState, prim::kPrimLoad}, nullptr, true);
+    MS_EXCEPTION_IF_NULL(output_with_index.first);
 
-//     // The MakeTuple/MakeSparse node need recurse.
-//     if (IsOneOfPrimitiveCNode(output_with_index.first, expand_prims)) {
-//       auto output_vector = GetAllOutputWithIndexInner(output_with_index.first, return_types);
-//       if (output_vector.size() <= output_with_index.second) {
-//         MS_LOG(INTERNAL_EXCEPTION) << "Invalid index:" << output_with_index.second
-//                                    << " for outputs of node:" << output_with_index.first->DebugString();
-//       }
-//       (void)ret.emplace_back(output_vector[output_with_index.second]);
-//       continue;
-//     }
+    // The MakeTuple/MakeSparse node need recurse.
+    if (IsOneOfPrimitiveCNode(output_with_index.first, expand_prims)) {
+      auto output_vector = GetAllOutputWithIndexInner(output_with_index.first, return_types);
+      if (output_vector.size() <= output_with_index.second) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Invalid index:" << output_with_index.second
+                                   << " for outputs of node:" << output_with_index.first->DebugString();
+      }
+      (void)ret.emplace_back(output_vector[output_with_index.second]);
+      continue;
+    }
 
-//     // The InitDataSetQueue node has no output.
-//     if (AnfAlgo::CheckPrimitiveType(output_with_index.first, prim::kPrimInitDataSetQueue)) {
-//       return ret_empty;
-//     }
+    // The InitDataSetQueue node has no output.
+    if (AnfAlgo::CheckPrimitiveType(output_with_index.first, prim::kPrimInitDataSetQueue)) {
+      return ret_empty;
+    }
 
-//     MS_LOG(DEBUG) << "Output node: " << output_with_index.first->fullname_with_scope()
-//                   << " with output index: " << output_with_index.second;
-//     ret.push_back(output_with_index);
-//   }
-//   return ret;
-// }
+    MS_LOG(DEBUG) << "Output node: " << output_with_index.first->fullname_with_scope()
+                  << " with output index: " << output_with_index.second;
+    ret.push_back(output_with_index);
+  }
+  return ret;
+}
 
 bool IsNodeDynamicShape(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -506,31 +506,31 @@ size_t AnfAlgo::GetOutputNumByAbstract(const AbstractBasePtr &node_abstract) {
 //   return real_output;
 // }
 
-// std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithIndex(const AnfNodePtr &node,
-//                                                             const std::vector<PrimitivePtr> &return_types) {
-//   auto ret = GetAllOutputWithIndexInner(node, return_types);
-//   std::map<AnfNodePtr, size_t> value_node_index;
+std::vector<KernelWithIndex> AnfAlgo::GetAllOutputWithIndex(const AnfNodePtr &node,
+                                                            const std::vector<PrimitivePtr> &return_types) {
+  auto ret = GetAllOutputWithIndexInner(node, return_types);
+  std::map<AnfNodePtr, size_t> value_node_index;
 
-//   // Unify the output of the front and back end to the ValueTuple
-//   for (auto &output_with_index : ret) {
-//     auto value_node = output_with_index.first;
-//     MS_EXCEPTION_IF_NULL(value_node);
-//     if (!value_node->isa<ValueNode>()) {
-//       continue;
-//     }
-//     if (value_node_index.find(value_node) == value_node_index.end() ||
-//         value_node_index[value_node] < output_with_index.second) {
-//       value_node_index[value_node] = output_with_index.second;
-//     } else {
-//       value_node_index[value_node]++;
-//       MS_LOG(DEBUG) << "Set output value node new index, value node: " << value_node->fullname_with_scope()
-//                     << ", original index: " << output_with_index.second
-//                     << ", new index:" << value_node_index[value_node];
-//       output_with_index.second = value_node_index[value_node];
-//     }
-//   }
-//   return ret;
-// }
+  // Unify the output of the front and back end to the ValueTuple
+  for (auto &output_with_index : ret) {
+    auto value_node = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(value_node);
+    if (!value_node->isa<ValueNode>()) {
+      continue;
+    }
+    if (value_node_index.find(value_node) == value_node_index.end() ||
+        value_node_index[value_node] < output_with_index.second) {
+      value_node_index[value_node] = output_with_index.second;
+    } else {
+      value_node_index[value_node]++;
+      MS_LOG(DEBUG) << "Set output value node new index, value node: " << value_node->fullname_with_scope()
+                    << ", original index: " << output_with_index.second
+                    << ", new index:" << value_node_index[value_node];
+      output_with_index.second = value_node_index[value_node];
+    }
+  }
+  return ret;
+}
 
 bool AnfAlgo::CheckPrimitiveType(const AnfNodePtr &node, const PrimitivePtr &primitive_type) {
   MS_EXCEPTION_IF_NULL(node);
@@ -2645,24 +2645,24 @@ abstract::AbstractBasePtr AnfAlgo::FetchAbstractByIndex(const AbstractBasePtr &a
 //   return input_names_vec[input_index];
 // }
 
-// bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
-//   const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> no_output_prims = {
-//     prim::kPrimSend,
-//     prim::kPrimNPUClearFloatStatusV2,
-//     prim::kPrimInitPartitionMap,
-//     prim::kPrimInitEmbeddingHashmap,
-//     prim::kPrimEmbeddingTableImport,
-//     prim::kPrimEmbeddingComputeVarExport,
-//     prim::kPrimEmbeddingComputeVarImport,
-//     prim::kPrimEmbeddingTableExport,
-//     prim::kPrimEmbeddingTableEvict,
-//     prim::kPrimEmbeddingFeatureMappingExport,
-//     prim::kPrimEmbeddingFeatureMappingInsert};
-//   if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
-//     return true;
-//   }
-//   return false;
-// }
+bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> no_output_prims = {
+    prim::kPrimSend,
+    prim::kPrimNPUClearFloatStatusV2,
+    prim::kPrimInitPartitionMap,
+    prim::kPrimInitEmbeddingHashmap,
+    prim::kPrimEmbeddingTableImport,
+    prim::kPrimEmbeddingComputeVarExport,
+    prim::kPrimEmbeddingComputeVarImport,
+    prim::kPrimEmbeddingTableExport,
+    prim::kPrimEmbeddingTableEvict,
+    prim::kPrimEmbeddingFeatureMappingExport,
+    prim::kPrimEmbeddingFeatureMappingInsert};
+  if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
+    return true;
+  }
+  return false;
+}
 
 // ValuePtr AnfAlgo::ValueToScalar(const ValuePtr &value, TypeId type_id) {
 //   MS_EXCEPTION_IF_NULL(value);
