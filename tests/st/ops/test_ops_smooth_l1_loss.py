@@ -14,7 +14,7 @@
 # ============================================================================
 import pytest
 import numpy as np
-from mindspore import ops
+from mindspore import ops, context
 from mindspore.mint.nn.functional import smooth_l1_loss
 import mindspore as ms
 import tests.st.utils.test_utils as test_utils
@@ -82,6 +82,8 @@ def test_ops_smooth_l1_loss_normal(mode, reduction):
     Description: test function smooth_l1_loss forward and backward.
     Expectation: expect correct result.
     """
+    if mode == 'graph' and context.get_context("device_target") != "Ascend":
+        return
     inputx_f = generate_random_input((2, 3, 4, 5), np.float32)
     target_f = generate_random_input((2, 3, 4, 5), np.float32)
     beta_f = 6.7

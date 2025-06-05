@@ -76,6 +76,8 @@ def test_ops_trace_forward(mode):
     Description: test function trace forward.
     Expectation: success
     """
+    if mode == 'GE' and ms.context.get_context("device_target") != "Ascend":
+        return
     a_np = generate_random_input((5, 5, 5), np.float32)
     if mode == 'pynative':
         output = trace_forward_func(ms.Tensor(a_np))

@@ -101,6 +101,8 @@ def test_ops_svd_normal(mode, dtype):
     Description: test cases for svd: m >= n
     Expectation: the result match to numpy
     """
+    if mode == 'ge' and ms.context.get_context("device_target") != "Ascend":
+        return
     if (dtype == np.complex64 or dtype == np.complex128) and ms.context.get_context("device_target") == "GPU":
         return
     if dtype == np.float64 and ms.context.get_context("device_target") == "Ascend":
@@ -182,6 +184,8 @@ def test_ops_svd_selfcases(mode, dtype):
     Description: test cases for svd
     Expectation: the result match to ms results
     """
+    if mode == 'ge' and ms.context.get_context("device_target") != "Ascend":
+        return
     set_context_mode(mode)
     svd_self_testcase((2, 3), dtype, True)
     svd_self_testcase((3, 2), dtype, False)

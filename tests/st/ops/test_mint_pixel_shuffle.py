@@ -84,6 +84,8 @@ def test_pixel_shuffle_static(mode):
     Description: test mint.nn.functional.pixel_shuffle
     Expectation: expect correct result.
     """
+    if mode == 'GE' and context.get_context("device_target") != "Ascend":
+        return
     set_mode(mode)
     input_tensor, upscale_factor = generate_inputs((2, 3, 4, 9, 3, 3), 3)
     forward_out = pixel_shuffle_forward_func(input_tensor, upscale_factor)

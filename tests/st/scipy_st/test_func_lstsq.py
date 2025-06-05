@@ -89,9 +89,11 @@ def test_ops_lstsq_forward(mode):
         context.set_context(mode=ms.PYNATIVE_MODE)
         outs = lstsq_forward_func(Tensor(A), Tensor(B))
     elif mode == 'KBK':
-        outs = (jit(lstsq_forward_func, jit_level="O0"))(
+        outs = (jit(lstsq_forward_func, backend="ms_backend", jit_level="O0"))(
             ms.Tensor(A), ms.Tensor(B))
     else:
+        if context.get_context("device_target") != "Ascend":
+            return
         outs = (jit(lstsq_forward_func, backend="GE"))(
             ms.Tensor(A), ms.Tensor(B))
     for i in range(4):
@@ -120,9 +122,11 @@ def test_ops_lstsq_backward(mode):
         context.set_context(mode=ms.PYNATIVE_MODE)
         grads = lstsq_backward_func(Tensor(A), Tensor(B))
     elif mode == 'KBK':
-        grads = (jit(lstsq_backward_func, jit_level="O0"))(
+        grads = (jit(lstsq_backward_func, backend="ms_backend", jit_level="O0"))(
             Tensor(A), Tensor(B))
     else:
+        if context.get_context("device_target") != "Ascend":
+            return
         grads = (jit(lstsq_backward_func, backend="GE"))(
             Tensor(A), Tensor(B))
     for i in range(2):
