@@ -280,11 +280,11 @@ class MaxDimKernel : public BaseKernel {
                      [](const auto &extra_input) { return extra_input.get(); });
 
       std::vector<KernelTensorPtr> output = GetOutputDeviceAddress(input, dim, keepdims);
-      MS_EXCEPTION_IF_CHECK_FAIL(output.size() != 2, "output size is not equal 2");;
+      MS_EXCEPTION_IF_CHECK_FAIL(output.size() == 2, "output size is not equal 2");;
       std::vector<KernelTensor *> outputs{output[0].get(), output[1].get()};
 
       BaseKernel::LaunchKernelAsync(inputs, outputs, stream_id);
-      return output[1];
+      return output[0];
     }
 
   protected:
@@ -328,6 +328,40 @@ class AddKernel : public BaseKernel {
       std::vector<KernelTensor *> outputs = {output.get()};
 
       BaseKernel::LaunchKernelAsync(inputs, outputs, stream_id);
+      return output;
+    }
+};
+
+class SubKernel : public AddKernel {
+   public:
+    explicit SubKernel(const DeviceContext *device_context) : AddKernel(device_context) { kernel_name_ = ops::kNameSub; }
+};
+
+class MaxKernel : public BaseKernel{
+  public:
+    explicit MaxKernel(const DeviceContext *device_context) : BaseKernel(device_context, ops::kNameMax) {}
+    virtual KernelTensorPtr LaunchKernelAsync(KernelTensor *input, const uint32_t stream_id) {
+      MS_EXCEPTION_IF_NULL(input);
+      std::vector<KernelTensor *> inputs{input};
+      auto output = CreateOutputKernelTensor(device_context_, input->dtype_id(), input->GetShapeVector());
+      MS_EXCEPTION_IF_NULL(output);
+      std::vector<KernelTensor *> outputs = {output.get()};
+
+      auto workspace = GetWorkSpaceDeviceAddress(inputs, outputs);
+      std::vector<KernelTensor *> workspaces;
+      if (workspace != nullptr) {
+        workspaces.emplace_back(workspace.get());
+      }
+
+      stream_id_ = stream_id;
+      void *stream_ptr = device_context_->device_res_manager_->GetStream(stream_id_);
+      MS_EXCEPTION_IF_NULL(stream_ptr);
+
+      MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Launch kernel, kernel name: " << kernel_name_ << ", stream: " << stream_id_;
+      bool ret = kernel_mod_->Launch(inputs, workspaces, outputs, stream_ptr);
+      if (!ret) {
+        MS_LOG(EXCEPTION) << "Launch Kernel failed, kernel name: " << kernel_name_ << ", stream: " << stream_id_;
+      }
       return output;
     }
 };
