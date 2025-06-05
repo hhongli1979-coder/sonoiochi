@@ -165,32 +165,33 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
 
     add_subdirectory(${LITE_DIR}/src/executor unified_executor)
 
-    if(NOT PLATFORM_ARM)
-        add_dependencies(mindspore-extendrt _mindspore_cpu_kernel_mod_depend_obj
-                mindspore-lite-proto)
-        target_link_libraries(mindspore-extendrt _mindspore_cpu_kernel_mod_depend_obj
-                mindspore-lite-proto)
-        add_dependencies(mindspore-extendrt_static _mindspore_cpu_kernel_mod_depend_obj
-                mindspore-lite-proto)
-        target_link_libraries(mindspore-extendrt_static _mindspore_cpu_kernel_mod_depend_obj
-                mindspore-lite-proto)
-        if(MSLITE_DEPS_MKLDNN)
-            add_dependencies(mindspore-extendrt mindspore::dnnl)
-            target_link_libraries(mindspore-extendrt mindspore::dnnl)
-            add_dependencies(mindspore-extendrt_static mindspore::dnnl)
-            target_link_libraries(mindspore-extendrt_static mindspore::dnnl)
-        endif()
-
-        if(MSLITE_DEPS_MKLDNN)
-            set(CPU_KERNEL_OBJECT_COUNT 0)
-            add_subdirectory(${OPS_DIR}/kernel/cpu lite_kernel_mod)
-            foreach(number RANGE 1 ${CPU_KERNEL_OBJECT_COUNT})
-                target_link_libraries(mindspore-extendrt _mindspore_ops_cpu_kernel_obj)
-                target_link_libraries(mindspore-extendrt_static _mindspore_ops_cpu_kernel_obj)
-            endforeach()
-        endif()
-
-    endif()
+# TODO
+#    if(NOT PLATFORM_ARM)
+#        add_dependencies(mindspore-extendrt _mindspore_cpu_kernel_mod_depend_obj
+#                mindspore-lite-proto)
+#        target_link_libraries(mindspore-extendrt _mindspore_cpu_kernel_mod_depend_obj
+#                mindspore-lite-proto)
+#        add_dependencies(mindspore-extendrt_static _mindspore_cpu_kernel_mod_depend_obj
+#                mindspore-lite-proto)
+#        target_link_libraries(mindspore-extendrt_static _mindspore_cpu_kernel_mod_depend_obj
+#                mindspore-lite-proto)
+#        if(MSLITE_DEPS_MKLDNN)
+#            add_dependencies(mindspore-extendrt mindspore::dnnl)
+#            target_link_libraries(mindspore-extendrt mindspore::dnnl)
+#            add_dependencies(mindspore-extendrt_static mindspore::dnnl)
+#            target_link_libraries(mindspore-extendrt_static mindspore::dnnl)
+#        endif()
+#
+#        if(MSLITE_DEPS_MKLDNN)
+#            set(CPU_KERNEL_OBJECT_COUNT 0)
+#            add_subdirectory(${OPS_DIR}/kernel/cpu lite_kernel_mod)
+#            foreach(number RANGE 1 ${CPU_KERNEL_OBJECT_COUNT})
+#                target_link_libraries(mindspore-extendrt _mindspore_ops_cpu_kernel_obj)
+#                target_link_libraries(mindspore-extendrt_static _mindspore_ops_cpu_kernel_obj)
+#            endforeach()
+#        endif()
+#
+#    endif()
 
     if(NOT WIN32)
         target_link_libraries(mindspore-extendrt dl)
