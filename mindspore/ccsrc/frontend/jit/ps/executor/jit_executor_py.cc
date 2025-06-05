@@ -30,6 +30,10 @@
 #include "utils/phase.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/py_execute_utils.h"
+#include "backend/backend_manager/backend_manager.h"
+#include "debug/profiler/profiler.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -194,6 +198,90 @@ void DoOptimize(const ResourcePtr &resource, bool build_top_graph = true) {
   Optimize(resource, jit_passes);
 }
 }  // namespace
+
+py::tuple JitExecutorPy::BuildBackendGraph(const py::object &func_graph_obj) {
+  auto func_graph = func_graph_obj.cast<FuncGraphPtr>();
+  if (func_graph == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "BuildBackendGraph args error";
+  }
+  auto py_ret = py::tuple(2);
+  auto output = func_graph->output();
+  if (output != nullptr && (output->isa<ValueNode>() || output->isa<Parameter>())) {
+    py_ret[0] = static_cast<int>(backend::kInvalidBackend);
+    py_ret[1] = 0;
+    return py_ret;
+  }
+
+  func_graph->SetMultiTarget();
+  SetRunMode(func_graph, nullptr);
+  // In pyexecute kernel, the input data would be stored in user data which is a python object, this converter
+  // is used to convert user data to device ptr in device address.
+  pyexecute::set_pydata_converter(
+    [](const py::object &obj, ValuePtr *value) { return parse::ConvertData(obj, value); });
+
+  MS_LOG(INFO) << "Build the graph: " << func_graph->ToString();
+  const auto &backend_jit_config = backend::BackendJitConfig::ParseBackendJitConfig();
+  auto backend_ret =
+    backend::BackendManager::GetInstance().Build(func_graph, backend_jit_config, backend_jit_config.backend);
+  py_ret[0] = static_cast<int>(backend_ret.first);
+  py_ret[1] = static_cast<int>(backend_ret.second);
+  return py_ret;
+}
+
+py::object JitExecutorPy::RunBackendGraph(const py::object &backend_type_obj, const py::object &backend_graph_id_obj,
+                                          const py::object &func_graph_obj, const py::tuple &args,
+                                          const py::object &phase_obj) {
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+
+  JitRunningScope jit_running_scope;
+  if (!py::isinstance<py::str>(phase_obj)) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Run failed, phase input is not a str";
+  }
+  auto phase = py::cast<std::string>(phase_obj);
+  auto phase_prefix = GetPhasePrefix(phase);
+  PhaseManager::GetInstance().set_phase(phase_prefix);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  static const bool enable_infer_boost = ms_context->IsEnableInferBoost();
+  if (enable_infer_boost) {
+    PhaseManager::GetInstance().set_phase(phase);
+  }
+
+  auto func_graph = func_graph_obj.cast<FuncGraphPtr>();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  const auto &output_node = func_graph->output();
+  MS_EXCEPTION_IF_NULL(output_node);
+  auto ret_val = std::make_shared<py::object>();
+  if (IsGraphOutputValueNodeOrParameter(output_node, args, ret_val)) {
+    return *ret_val;
+  }
+
+  auto backend_type = static_cast<backend::BackendType>(py::cast<int>(backend_type_obj));
+  auto backend_graph_id = static_cast<backend::BackendGraphId>(py::cast<int>(backend_graph_id_obj));
+  auto &arg_list = backend::BackendManager::GetInstance().FetchArgList(backend_type, backend_graph_id);
+  ProcessVmArg(args, phase, &arg_list);
+  VectorRef run_outputs;
+  backend::BackendManager::GetInstance().Run(backend_type, backend_graph_id, arg_list, &run_outputs);
+  MS_LOG(INFO) << "Run the graph:" << backend_graph_id << ", graph input size:" << args.size()
+               << ", output size:" << run_outputs.size();
+
+  bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
+                       distributed::recovery::RecoveryContext::GetInstance()->need_reset();
+  if (need_recovery) {
+    // In recovery scenario, the output value could be empty, do not transform return data.
+    return py::none();
+  }
+  BaseRef output_value = run_outputs.empty() ? VectorRef() : run_outputs[0];
+  const auto &output_abs = output_node->abstract();
+  MS_EXCEPTION_IF_NULL(output_abs);
+  py::object res = BaseRefToPyDataWithUserData(output_value, output_abs);
+  ClearRunArgumentsResource(args.size(), &arg_list);
+  PhaseManager::GetInstance().ClearPhase();
+
+  PROFILER_STAGE_END(start_time, runtime::ProfilerStage::kRunGraph);
+  return res;
+}
 
 bool JitExecutorPy::SetSource(const py::object &source) {
   // Check if the function or net is valid.

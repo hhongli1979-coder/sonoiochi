@@ -1276,7 +1276,12 @@ void AscendKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const 
   }
   DoStreamAssign(kernel_graph, mock_exec_order);
   CreateEventKernelMod(kernel_graph);
-  kernel_graph->PrintGraphExecuteOrder();
+  if (IS_OUTPUT_ON(mindspore::kInfo)) {
+    std::ostringstream out_oss;
+    kernel_graph->PrintGraphExecuteOrder(out_oss);
+    MS_LOG(INFO) << "PrintGraphExecuteOrder: graph " << kernel_graph->graph_id();
+    MS_LOG(INFO) << out_oss.str();
+  }
   DoSomas(NOT_NULL(graph));
   (void)profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", start_time,
                                   profiler::GetClockSyscnt(), 1);
