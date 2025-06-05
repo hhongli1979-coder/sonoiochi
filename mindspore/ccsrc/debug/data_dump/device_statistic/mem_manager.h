@@ -40,12 +40,14 @@ class BACKEND_COMMON_EXPORT DumpMemManager {
   DumpMemManager &operator=(const DumpMemManager &) = delete;
   void ClearCache();
   void Reset();
-  KernelTensorPtr GetOutputTensor(const DeviceContext *device_context, size_t stream_id, TypeId dtype_id);
+  KernelTensorPtr GetOutputTensor(const DeviceContext *device_context, size_t stream_id, TypeId dtype_id,
+                                  const ShapeVector &shape = {});
   KernelTensorPtr GetWorkSpaceTensor(const DeviceContext *device_context, size_t stream_id, size_t size);
 
  private:
   void Initialize(const DeviceContext *device_context);
-  KernelTensorPtr CreateOutPutKernelTensor(const DeviceContext *device_context, const TypeId &dtype_id);
+  KernelTensorPtr CreateOutPutKernelTensor(const DeviceContext *device_context, const TypeId &dtype_id,
+                                           const ShapeVector &shape = {});
   KernelTensorPtr CreateWorkspaceKernelTensor(const DeviceContext *device_context, const size_t &workspace_size);
   DumpMemManager() = default;
 

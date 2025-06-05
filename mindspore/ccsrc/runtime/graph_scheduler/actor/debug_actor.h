@@ -60,6 +60,8 @@ class DebugActor : public ActorBase {
   void AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_kernel_tensors,
                      const std::vector<KernelTensor *> &output_kernel_tensors, const DeviceContext *device_context);
 #endif
+  void AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_kernel_tensors,
+                      const std::vector<KernelTensor *> &output_kernel_tensors, const DeviceContext *device_context);
   void AscendStepStart(const std::vector<KernelGraphPtr> &graphs, std::vector<DeviceContext *> device_contexts);
 
   void AscendStepEnd();

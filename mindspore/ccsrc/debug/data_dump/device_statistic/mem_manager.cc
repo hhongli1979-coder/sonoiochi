@@ -80,15 +80,15 @@ KernelTensorPtr DumpMemManager::GetWorkSpaceTensor(const DeviceContext *device_c
 }
 
 KernelTensorPtr DumpMemManager::GetOutputTensor(const DeviceContext *device_context, size_t stream_id,
-                                                TypeId dtype_id) {
+                                                TypeId dtype_id, const ShapeVector &shape) {
   MS_EXCEPTION_IF_NULL(device_context);
   Initialize(device_context);
   std::lock_guard<std::mutex> lock(output_cache_mutex_);
   size_t idx = output_index_[stream_id]++;
-  if (idx >= max_output_num_) {
+  if (idx >= max_output_num_ || shape.size() != 0) {
     MS_LOG(INFO) << "Get output without cache, idx exceeds cache length. Idx is " << idx << ", max length is "
                  << max_output_num_;
-    return CreateOutPutKernelTensor(device_context, dtype_id);
+    return CreateOutPutKernelTensor(device_context, dtype_id, shape);
   }
 
   auto &stream_cache = output_cache_[stream_id];
@@ -102,13 +102,17 @@ KernelTensorPtr DumpMemManager::GetOutputTensor(const DeviceContext *device_cont
   return output;
 }
 
-KernelTensorPtr DumpMemManager::CreateOutPutKernelTensor(const DeviceContext *device_context, const TypeId &dtype_id) {
+KernelTensorPtr DumpMemManager::CreateOutPutKernelTensor(const DeviceContext *device_context, const TypeId &dtype_id,
+                                                         const ShapeVector &shape) {
   MS_EXCEPTION_IF_NULL(device_context);
 
-  const ShapeVector shape = {};
+  int64_t elem_num = 1;
+  for (const auto &dim: shape) {
+    elem_num *= dim;
+  }
   auto shape_ptr = std::make_shared<abstract::Shape>(shape);
   auto type = std::make_shared<TensorType>(TypeIdToType(dtype_id));
-  auto tensor = AnfAlgo::CreateKernelTensor(shape_ptr, type, nullptr, nullptr, UnitSizeInBytes(dtype_id),
+  auto tensor = AnfAlgo::CreateKernelTensor(shape_ptr, type, nullptr, nullptr, UnitSizeInBytes(dtype_id) * elem_num,
                                             kernel::GetFormatFromEnumToStr(Format::DEFAULT_FORMAT), dtype_id, shape,
                                             device_context->device_context_key().device_name_,
                                             device_context->device_context_key().device_id_);
@@ -129,7 +133,7 @@ KernelTensorPtr DumpMemManager::CreateWorkspaceKernelTensor(const DeviceContext 
   MS_EXCEPTION_IF_NULL(device_context);
 
   auto kernel_tensor = AnfAlgo::CreateKernelTensor(nullptr, workspace_size, Format::DEFAULT_FORMAT, kTypeUnknown,
-                                                   ShapeVector(), device_context->device_context_key().device_name_,
+                                                   ShapeVector(), device_context->device_context_key().device_name_, // shape?
                                                    device_context->device_context_key().device_id_);
   kernel_tensor->set_stream_id(kDefaultStreamIndex);
 

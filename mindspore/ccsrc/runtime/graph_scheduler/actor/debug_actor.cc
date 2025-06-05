@@ -33,6 +33,7 @@
 #include "debug/data_dump/data_dumper.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
+#include "debug/checksum/checksum_mgr.h"
 #include "debug/profiler/profiling.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "debug/data_dump/overflow_counter.h"
@@ -52,6 +53,7 @@ void DebugActor::DebugPreLaunch(const AnfNodePtr &node, const std::vector<Kernel
 namespace {
 static const char kTensorDumpFlag[] = "td_flag";
 static const char kNameSeparator[] = "|";
+static const char kMatMul[] = "MatMul";
 }  // namespace
 
 /*
@@ -91,6 +93,9 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Kerne
 #ifdef ENABLE_DEBUGGER
     AscendKbkDump(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, device_context);
 #endif
+    if (checksum::CheckSumMgr::GetInstance().IsCheckSumEnable()) {
+      AscendCheckSum(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, device_context);
+    }
   } else if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
     if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
       MS_LOG(WARNING) << "Abnormal dump is not supported on CPU backend.";
@@ -190,6 +195,26 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTe
   exec_order_ += 1;
 }
 #endif
+
+/*
+ * Feature group: CheckSum, Ascend.
+ * Target device group: Ascend.
+ * Runtime category: MindRT.
+ * Description: CheckSum for the MatMul operator.
+ */
+void DebugActor::AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_kernel_tensors,
+                                const std::vector<KernelTensor *> &output_kernel_tensors,
+                                const DeviceContext *device_context) {
+  auto debugger = Debugger::GetInstance();
+  if (debugger != nullptr) {
+    auto prim = GetCNodePrimitive(cnode);
+    if (prim != nullptr && prim->name() == kMatMul) {
+      CheckSumViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
+    }
+  }
+  // exec_order_ += 1;  ?
+}
+
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend, GPU.
