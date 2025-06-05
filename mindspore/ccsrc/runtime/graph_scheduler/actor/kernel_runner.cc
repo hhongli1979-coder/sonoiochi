@@ -1577,8 +1577,23 @@ bool KernelRunner::LaunchKernelWithDebug(OpContext<KernelTensor> *const context,
   }
   bool ret = true;
   if (!skip_launch) {
+    MS_LOG(ERROR) << "Primitive name: " << GetAID().Name();
+    for (size_t i = 0; i < input_launch_tensors_.size(); ++i) {
+      if (input_launch_tensors_[i] != nullptr) {
+        MS_LOG(ERROR) << "Actor: " << GetAID() << " , input: " << i
+                      << " , device address: " << input_launch_tensors_[i]->ToString() << " , value: "
+                      << AnfAlgo::GetValueByDeviceAddress(input_launch_tensors_[i]->device_address().get(), SIZE_MAX);
+      }
+    }
     ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
+    for (size_t i = 0; i < output_launch_tensors_.size(); ++i) {
+      if (output_launch_tensors_[i] != nullptr) {
+        MS_LOG(ERROR) << "Actor: " << GetAID() << " , output: " << i
+                      << " , device address: " << output_launch_tensors_[i]->ToString() << " , value: "
+                      << AnfAlgo::GetValueByDeviceAddress(output_launch_tensors_[i]->device_address().get(), SIZE_MAX);
+      }
+    }
   }
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch kernel: " << kernel_->fullname_with_scope();
   DispatchDebugActor(context);
