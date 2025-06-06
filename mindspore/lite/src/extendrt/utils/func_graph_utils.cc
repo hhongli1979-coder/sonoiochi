@@ -25,7 +25,7 @@
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "include/common/utils/convert_utils.h"
+// #include "include/common/utils/convert_utils.h"
 //#include "mindspore/ccsrc/include/backend/optimizer/helper.h"
 
 #include "mindspore/ops/op_def/op_name.h"
@@ -275,7 +275,7 @@ bool FuncGraphUtils::GetFuncGraphInputs(const FuncGraphPtr &func_graph, std::vec
       MS_LOG(ERROR) << "Input " << input->fullname_with_scope() << " of FuncGraph is not type of Parameter.";
       return false;
     }
-    if (common::AnfAlgo::IsParameterWeight(parameter)) {
+    if (parameter->has_default()) {
       continue;
     }
     inputs->push_back(std::make_pair(input, 0));
