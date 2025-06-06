@@ -27,7 +27,15 @@ enum DType {
   kBFloat16,
   kFloat32,
   kInt32,
+  kInt64,
   kTypeEnd,
+};
+
+enum GroupType {
+  kSplit_M = 0,
+  KSplit_N,
+  kSplit_K,
+  kGroupTypeEnd,
 };
 
 enum UnaryOpType {
@@ -74,6 +82,7 @@ enum KernelType {
   kDynShape,
   kStaticParallel,
   kStaticMix,
+  kDynMix,
   kStaticStages,
   kEager,
   kKernelTypelEnd,
@@ -181,10 +190,15 @@ class Kernel {
   NDObject *Broadcast(T val, ShapeRef *shape, DType type, bool dummy_load);
   NDObject *Reshape(NDObject *input, ShapeRef *shape);
   NDObject *Copy(NDObject *input);
+  
+  template <typename T>
+  NDObject *OneHot(NDObject *indices, ShapeRef *depth, int axis, T on_value, T off_value);
 
   NDObject *ElemAny(NDObject *input);
 
   NDObject *MatMul(NDObject *lhs, NDObject *rhs, bool trans_a, bool trans_b, NDObject *bias);
+  NDObject *GroupedMatMul(NDObject *lhs, NDObject *rhs, bool trans_a, bool trans_b, NDObject *bias,
+                          NDObject *group_list, GroupType group_type);
 
   // collective communication
   NDObject *AllReduce(NDObject *input, const Comm *comm);
