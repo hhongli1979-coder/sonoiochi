@@ -18,6 +18,7 @@
 #include <random>
 #include <nlohmann/json.hpp>
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/ms_exception.h"
 #include "include/backend/distributed/cluster/topology/common.h"
 #include "include/backend/distributed/recovery/recovery_context.h"

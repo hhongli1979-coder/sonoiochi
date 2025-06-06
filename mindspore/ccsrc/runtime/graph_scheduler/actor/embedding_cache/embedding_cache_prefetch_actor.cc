@@ -25,6 +25,7 @@
 #include "runtime/graph_scheduler/actor/embedding_cache/device_dense_embedding_operation.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/device_sparse_embedding_operation.h"
 #include "include/backend/distributed/embedding_cache/data_queue_manager.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace runtime {

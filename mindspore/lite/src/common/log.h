@@ -150,6 +150,12 @@ class LiteLogWriter {
 #define MS_LOG_INFO MSLOG_IF(mindspore::LiteLogLevel::INFO)
 #define MS_LOG_WARNING MSLOG_IF(mindspore::LiteLogLevel::WARNING)
 #define MS_LOG_ERROR MSLOG_IF(mindspore::LiteLogLevel::ERROR)
+
+// NOTE: Some code are used in both mindspore and ms-lite, here define MS_VLOG to fix compiling error
+#define MS_VLOG(level)                                                                                  \
+  false ? void(0)                                                                                       \
+        : mindspore::LiteLogWriter(mindspore::LiteLocationInfo(LITE_FILE_NAME, __LINE__, __FUNCTION__), \
+                                   mindspore::LiteLogLevel::INFO) < mindspore::LiteLogStream()
 }  // namespace mindspore
 
 #ifdef Debug

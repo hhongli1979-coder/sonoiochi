@@ -15,6 +15,7 @@
  */
 
 #include "kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace kernel {

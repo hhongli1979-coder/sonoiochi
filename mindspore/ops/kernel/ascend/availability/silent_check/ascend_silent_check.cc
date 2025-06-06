@@ -51,6 +51,7 @@
 #include "plugin/res_manager/ascend/op_adapter/op_adapter_map.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"

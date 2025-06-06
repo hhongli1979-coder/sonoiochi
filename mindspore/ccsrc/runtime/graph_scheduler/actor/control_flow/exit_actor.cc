@@ -19,6 +19,7 @@
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace runtime {

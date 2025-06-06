@@ -24,6 +24,7 @@
 #include "ir/tensor.h"
 #include "utils/file_utils.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore::device::ascend {
 namespace {

@@ -24,6 +24,7 @@
 #include "debug/data_dump/device_statistic/mem_manager.h"
 #include "include/common/debug/common.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 
@@ -45,6 +46,16 @@ TensorPtr SyncDeviceToHostTensor(KernelTensorPtr kernel_tensor) {
     MS_LOG(EXCEPTION) << "Convert format or Copy device mem to host failed";
   }
   return out_tensor;
+}
+
+StatisticKernel::StatisticKernel(const DeviceContext *device_context, const string &kernel_name,
+                                 std::set<TypeId> dtype_id)
+    : device_context_(device_context), kernel_name_(kernel_name), supported_dtype_(dtype_id) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context_->device_res_manager_);
+  MS_VLOG(VL_DUMP) << "Statistic kernel mod " << kernel_name_ << " construct.";
+  kernel_mod_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(kernel_name);
+  MS_EXCEPTION_IF_NULL(kernel_mod_);
 }
 
 KernelTensorPtr StatisticKernel::GetWorkSpaceDeviceAddress(const std::vector<KernelTensor *> &inputs,

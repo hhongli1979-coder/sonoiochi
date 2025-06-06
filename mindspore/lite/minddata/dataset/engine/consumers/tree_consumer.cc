@@ -37,6 +37,7 @@
 #ifdef WITH_BACKEND
 #include "utils/ms_context.h"
 #endif
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace dataset {
@@ -215,7 +216,7 @@ Status IteratorConsumer::GetNextAsVector(std::vector<TensorPtr> *const out) {
 
   if (res.Timer()->Enabled()) {
     // VL_MD is 10900
-    VLOG_MD(res.Timer()->Summary());
+    MS_VLOG(VL_MD) << res.Timer()->Summary();
   }
 
   // Filter meta column
@@ -259,7 +260,7 @@ Status IteratorConsumer::GetNextAsMap(std::unordered_map<std::string, TensorPtr>
 
   if (res.Timer()->Enabled()) {
     // VL_MD is 10900
-    VLOG_MD(res.Timer()->Summary());
+    MS_VLOG(VL_MD) << res.Timer()->Summary();
   }
 
   // Populate the out map from the row and return it

@@ -25,6 +25,7 @@
 #include <utility>
 #include <cfloat>
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/ms_utils.h"
 #include "utils/compile_config.h"
 
@@ -409,6 +410,12 @@ void MsProfile::Print() {
   }
   // Here use printf to output profile info, not use MS_LOG(INFO) since when open log, it affects performance
   std::cout << "\nTime group info:\n" << oss.str() << std::endl;
+}
+
+bool MsProfileStatGuard::EnabledVlog(bool vlog) const { return vlog && IS_VLOG_ON(VL_FLOW); }
+
+void MsProfileStatGuard::DisplayVlog(const std::string &state_name, const std::string &phase_name, double cost_time) {
+  MS_VLOG(VL_FLOW) << "[MsProfile] [" << phase_name_ << "] " << state_name_ << " costs " << cost_time << " msec.";
 }
 
 ProcessStatus &ProcessStatus::GetInstance() {

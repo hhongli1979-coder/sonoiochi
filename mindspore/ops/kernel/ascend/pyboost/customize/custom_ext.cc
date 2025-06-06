@@ -24,6 +24,7 @@
 #include "runtime/pynative/op_runner.h"
 #include "mindspore/ops/kernel/ascend/opapi/aclnn/custom_aclnn_utils.h"
 #include "mindspore/ops/kernel/ascend/pyboost/customize/custom_launch_aclnn.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore::kernel::pyboost {
 

@@ -32,6 +32,7 @@
 #include "minddata/mindrecord/include/shard_header.h"
 #include "minddata/mindrecord/include/shard_index_generator.h"
 #include "minddata/mindrecord/include/shard_writer.h"
+#include "utils/vlog_value.h"
 #ifdef WITH_BACKEND
 #include "utils/ms_context.h"
 #endif
@@ -209,7 +210,7 @@ Status IteratorConsumer::GetNextAsVector(std::vector<TensorPtr> *const out) {
 
   if (res.Timer()->Enabled()) {
     // VL_MD is 10900
-    VLOG_MD(res.Timer()->Summary());
+    MS_VLOG(VL_MD) << res.Timer()->Summary();
   }
 
   // Filter meta column
@@ -253,7 +254,7 @@ Status IteratorConsumer::GetNextAsMap(std::unordered_map<std::string, TensorPtr>
 
   if (res.Timer()->Enabled()) {
     // VL_MD is 10900
-    VLOG_MD(res.Timer()->Summary());
+    MS_VLOG(VL_MD) << res.Timer()->Summary();
   }
 
   // Populate the out map from the row and return it

@@ -33,6 +33,7 @@
 #include "utils/ms_context.h"
 #include "utils/device_manager_conf.h"
 #include "utils/distributed_meta.h"
+#include "utils/vlog_value.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collect_hccl_init_info.h"
 #include "distributed/persistent/storage/json_utils.h"

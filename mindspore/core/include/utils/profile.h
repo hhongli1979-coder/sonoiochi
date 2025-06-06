@@ -250,7 +250,7 @@ void ProfileExecute(ProfContext *profile_ctx, const Function &func) {
     NoProfTransaction(profile_ctx).Execute(func);
   }
 }
-class MsProfileStatGuard {
+class MS_CORE_API MsProfileStatGuard {
  public:
   explicit MsProfileStatGuard(std::string &&state_name, std::string &&phase_name = "", bool vlog = false) {
     if (!EnabledVlog(vlog) && !EnabledProfile()) {
@@ -281,11 +281,9 @@ class MsProfileStatGuard {
 
   void Interrupt() { interrupted_ = true; }
 
-  bool EnabledVlog(bool vlog) const { return vlog && IS_VLOG_ON(VL_FLOW); }
+  bool EnabledVlog(bool vlog) const;
 
-  void DisplayVlog(const std::string &state_name, const std::string &phase_name, double cost_time) {
-    MS_VLOG(VL_FLOW) << "[MsProfile] [" << phase_name_ << "] " << state_name_ << " costs " << cost_time << " msec.";
-  }
+  void DisplayVlog(const std::string &state_name, const std::string &phase_name, double cost_time);
 
  private:
   std::string state_name_;

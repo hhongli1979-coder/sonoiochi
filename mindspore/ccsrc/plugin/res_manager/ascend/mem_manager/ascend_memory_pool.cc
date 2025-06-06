@@ -31,6 +31,7 @@
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "runtime/pipeline/pipeline.h"

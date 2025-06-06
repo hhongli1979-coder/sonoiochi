@@ -21,6 +21,7 @@
 #include "kernel/ascend/acl_ir/custom/custom_op_api_cache.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
 #include "utils/file_utils.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace kernel {

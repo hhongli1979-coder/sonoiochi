@@ -112,16 +112,6 @@ namespace dataset {
 const float MAX_MEMORY_USAGE_THRESHOLD = 0.8;
 float GetMemoryUsage();
 #endif
-
-#define VLOG_FLOW(message)       \
-  do {                           \
-    MS_VLOG(VL_FLOW) << message; \
-  } while (false)
-
-#define VLOG_MD(message)       \
-  do {                         \
-    MS_VLOG(VL_MD) << message; \
-  } while (false)
 }  // namespace dataset
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_MINDDATA_DATASET_UTIL_STATUS_H_

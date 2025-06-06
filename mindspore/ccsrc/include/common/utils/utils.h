@@ -392,6 +392,8 @@ COMMON_EXPORT bool GraphPipelineCompiling();
 COMMON_EXPORT bool JitRunning();
 // Return format mode.
 COMMON_EXPORT std::string GetFormatMode();
+// Display profile info.
+COMMON_EXPORT void DispProfInfo(const std::string &info);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.
@@ -416,7 +418,7 @@ static inline double GetCurrentUSec() {
       std::cout << oss.str() << std::endl;                                                                     \
     }                                                                                                          \
     MS_LOG(INFO) << oss.str();                                                                                 \
-    MS_VLOG(VL_FLOW) << oss.str();                                                                             \
+    DispProfInfo(oss.str());                                                                                   \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)       \

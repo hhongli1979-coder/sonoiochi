@@ -31,6 +31,7 @@
 #include "utils/ms_context.h"
 #include "utils/file_utils.h"
 #include "utils/distributed_meta.h"
+#include "utils/vlog_value.h"
 #include "nlohmann/json.hpp"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "ps/core/comm_util.h"

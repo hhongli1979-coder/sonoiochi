@@ -22,6 +22,7 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/phase.h"
 #include "common/common_utils.h"
 #include "utils/ms_context.h"

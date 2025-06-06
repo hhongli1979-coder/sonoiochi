@@ -29,6 +29,7 @@
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/ms_exception.h"
 #include "utils/phase.h"
 #include "utils/llm_manager.h"

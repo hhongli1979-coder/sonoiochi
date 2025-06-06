@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "mindspore/ops/op_def/image_op_name.h"
 #include "include/common/utils/anfalgo.h"

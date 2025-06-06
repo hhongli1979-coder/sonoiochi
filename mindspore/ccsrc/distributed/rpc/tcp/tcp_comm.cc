@@ -23,6 +23,7 @@
 #include "actor/aid.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
 #include "distributed/rpc/tcp/tcp_socket_operation.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace distributed {

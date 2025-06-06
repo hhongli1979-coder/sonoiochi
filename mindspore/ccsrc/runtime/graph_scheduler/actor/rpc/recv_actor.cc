@@ -25,6 +25,7 @@
 #include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace runtime {

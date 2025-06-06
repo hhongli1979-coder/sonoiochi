@@ -47,6 +47,7 @@
 #include "pynative/pynative_utils.h"
 #include "runtime/pynative/op_executor.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "mindspore/ccsrc/pyboost/grad_functions/pyboost_grad_functions.h"
 #include "mindspore/ccsrc/pyboost/grad_functions/value_converter.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"

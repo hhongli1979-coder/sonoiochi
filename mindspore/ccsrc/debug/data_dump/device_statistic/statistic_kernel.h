@@ -41,14 +41,7 @@ using TensorPtr = tensor::TensorPtr;
 
 class StatisticKernel {
  public:
-  StatisticKernel(const DeviceContext *device_context, const string &kernel_name, std::set<TypeId> dtype_id)
-      : device_context_(device_context), kernel_name_(kernel_name), supported_dtype_(dtype_id) {
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context_->device_res_manager_);
-    MS_VLOG(VL_DUMP) << "Statistic kernel mod " << kernel_name_ << " construct.";
-    kernel_mod_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(kernel_name);
-    MS_EXCEPTION_IF_NULL(kernel_mod_);
-  }
+  StatisticKernel(const DeviceContext *device_context, const string &kernel_name, std::set<TypeId> dtype_id);
   std::vector<KernelTensorPtr> LaunchKernelAsync(KernelTensor *input, const uint32_t stream_id);
   virtual KernelTensorPtr LaunchKernelAsync(std::vector<KernelTensor *> inputs, const uint32_t stream_id) {
     return nullptr;

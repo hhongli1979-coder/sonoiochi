@@ -24,6 +24,7 @@
 #include "include/common/utils/signal_util.h"
 #include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "utils/ms_context.h"
+#include "utils/vlog_value.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
 #include "plugin/res_manager/ascend/collective/hccl_watch_dog_thread.h"

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include "kernel/ascend/acl_ir/op_api_cache.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore::device::ascend {
 bool CustomHitCacheSingle(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, uint64_t *hash_id,

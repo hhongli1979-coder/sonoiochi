@@ -17,6 +17,7 @@
 #include "pipeline/jit/ps/event_message_print.h"
 #include <iostream>
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "pipeline/jit/ps/pipeline.h"
 
 namespace mindspore {
