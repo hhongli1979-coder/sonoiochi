@@ -163,6 +163,7 @@ void LabelAll2AllInputOutput(const FuncGraphPtr &cur_graph, const std::string &i
     }
   }
   LabelBpBegin(begin_cnodes, output_tags);
+
   if (last_a2a_index > 0) {
     LabelEndCNode(order_cnode_list, input_tags, all2all_input_index, last_a2a_index);
   }
