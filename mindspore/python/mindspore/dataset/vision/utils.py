@@ -1074,11 +1074,9 @@ class VideoDecoder:
         ValueError: If `source` does not exist or permission denied.
 
     Examples:
-            >>> import mindspore.dataset as ds
-            >>> import mindspore.dataset.vision as vision
-            >>>
-            >>> ds.config.set_video_backend("Ascend")
-            >>> reader = vision.VideoDecoder(source="/path/to/filename")
+        >>> import mindspore.dataset.vision as vision
+        >>>
+        >>> reader = vision.VideoDecoder(source="/path/to/filename")
     """
     def __init__(self, source):
         check_file(source)
@@ -1094,10 +1092,8 @@ class VideoDecoder:
             dict, information about the metadata.
 
         Examples:
-            >>> import mindspore.dataset as ds
             >>> import mindspore.dataset.vision as vision
             >>>
-            >>> ds.config.set_video_backend("Ascend")
             >>> reader = vision.VideoDecoder(source="/path/to/filename")
             >>> metadata = reader.metadata
         """
@@ -1132,15 +1128,14 @@ class VideoDecoder:
             ``Ascend``
 
         Examples:
-            >>> import mindspore.dataset as ds
             >>> import mindspore.dataset.vision as vision
             >>>
-            >>> ds.config.set_video_backend("Ascend")
             >>> reader = vision.VideoDecoder(source="/path/to/filename")
             >>> output_frames = reader.get_frames_at([0, 1, 2, 3])
         """
-        if get_video_backend() != "Ascend":
-            raise RuntimeError("Method get_frames_at is only supported on Ascend platform.")
+        ret = cde.dvpp_sys_init()
+        if ret != 0:
+            raise RuntimeError(f"_dvpp_sys_init failed {ret}")
         type_check(indices, (list,), "indices")
         type_check_list(indices, (int,), "indices")
 
