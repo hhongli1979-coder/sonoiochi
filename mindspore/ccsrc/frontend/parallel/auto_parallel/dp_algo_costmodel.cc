@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -136,20 +136,24 @@ Status RecoverStrategy(std::vector<EliminationPtr> eliminations) {
   for (rit = eliminations.rbegin(); rit != eliminations.rend(); ++rit) {
     if ((*rit)->isa<OpElimination>()) {
       auto elimination_op = (*rit)->cast<OpEliminationPtr>();
+      MS_EXCEPTION_IF_NULL(elimination_op);
       auto e = elimination_op->new_edge_;
       auto w = elimination_op->op_;
       auto left_edge_op = elimination_op->left_edge_;
       auto right_edge_op = elimination_op->right_edge_;
       auto decision_op = e->selected_cost()->decision_ptr_->cast<OpEliminationDecisionPtr>();
+      MS_EXCEPTION_IF_NULL(decision_op);
       w->SetSelectedStrategyAndCost(decision_op->op_strategy_, decision_op->middle_cost_);
       left_edge_op->set_selected_cost(decision_op->left_cost_);
       right_edge_op->set_selected_cost(decision_op->right_cost_);
       MS_LOG(INFO) << "Recover opElimination succeeded.";
     } else if ((*rit)->isa<EdgeElimination>()) {
       auto elimination_edge = (*rit)->cast<EdgeEliminationPtr>();
+      MS_EXCEPTION_IF_NULL(elimination_edge);
       auto new_edge = elimination_edge->new_edge_;
       auto &edges = elimination_edge->edges_;
       auto decision_edge = new_edge->selected_cost()->decision_ptr_->cast<EdgeEliminationDecisionPtr>();
+      MS_EXCEPTION_IF_NULL(decision_edge);
       for (size_t j = 0; j < edges.size(); ++j) {
         MS_EXCEPTION_IF_NULL(edges[j]);
         edges[j]->set_selected_cost(decision_edge->edges_cost_list_[j]);
@@ -157,22 +161,26 @@ Status RecoverStrategy(std::vector<EliminationPtr> eliminations) {
       MS_LOG(INFO) << "Recover edgeElimination succeeded.";
     } else if ((*rit)->isa<MergeElimination>()) {
       auto elimination_merge = (*rit)->cast<MergeEliminationPtr>();
+      MS_EXCEPTION_IF_NULL(elimination_merge);
       auto target_node_m = elimination_merge->target_node_;
       auto merged_node = elimination_merge->merged_node_;
       auto merged_edge = elimination_merge->dir_edge_;
       MS_EXCEPTION_IF_NULL(target_node_m->selected_cost());
       MS_EXCEPTION_IF_NULL(target_node_m->selected_cost()->decision_ptr_);
       auto decision = target_node_m->selected_cost()->decision_ptr_->cast<MergeEliminationDecisionPtr>();
+      MS_EXCEPTION_IF_NULL(decision);
       merged_node->SetSelectedStrategyAndCost(decision->merged_op_strategy_, decision->merged_op_cost_);
       merged_edge->set_selected_cost(decision->edge_cost_);
       target_node_m->SetSelectedStrategyAndCost(decision->target_op_strategy_, decision->target_op_cost_);
       MS_LOG(INFO) << "Recover mergeElimination succeeded.";
     } else if ((*rit)->isa<ContractElimination>()) {
       auto elimination_cont = (*rit)->cast<ContractEliminationPtr>();
+      MS_EXCEPTION_IF_NULL(elimination_cont);
       auto target_node = elimination_cont->target_node_;
       auto contracted_node = elimination_cont->contracted_node_;
       auto contracted_edge = elimination_cont->dir_edge_;
       auto decision_cont = target_node->selected_cost()->decision_ptr_->cast<ContractEliminationDecisionPtr>();
+      MS_EXCEPTION_IF_NULL(decision_cont);
       contracted_node->SetSelectedStrategyAndCost(decision_cont->contracted_op_strategy_,
                                                   decision_cont->contracted_op_cost_);
       contracted_edge->set_selected_cost(decision_cont->edge_cost_);
@@ -180,12 +188,14 @@ Status RecoverStrategy(std::vector<EliminationPtr> eliminations) {
       MS_LOG(INFO) << "Recover contractElimination succeeded.";
     } else if ((*rit)->isa<TriangleElimination>()) {
       auto elimination_tri = (*rit)->cast<TriangleEliminationPtr>();
+      MS_EXCEPTION_IF_NULL(elimination_tri);
       auto left_node = elimination_tri->left_node_;
       auto left_edge = elimination_tri->left_edge_;
       auto eliminated_node = elimination_tri->eliminated_node_;
       auto right_edge_tri = elimination_tri->right_edge_;
       auto right_node = elimination_tri->right_node_;
       auto decision_tri = left_node->selected_cost()->decision_ptr_->cast<TriangleEliminationDecisionPtr>();
+      MS_EXCEPTION_IF_NULL(decision_tri);
 
       eliminated_node->SetSelectedStrategyAndCost(decision_tri->eliminated_op_strategy_,
                                                   decision_tri->eliminated_op_cost_);
@@ -204,12 +214,14 @@ Status RecoverStrategy(std::vector<EliminationPtr> eliminations) {
       MS_LOG(INFO) << "Recover triangleElimination succeeded.";
     } else if ((*rit)->isa<StarElimination>()) {
       auto elimination_star = (*rit)->cast<StarEliminationPtr>();
+      MS_EXCEPTION_IF_NULL(elimination_star);
       auto merged_node_star = elimination_star->eliminated_node_;
       auto succ_edges = elimination_star->succ_edges_;
       auto succ_nodes = elimination_star->succ_ops_;
       MS_EXCEPTION_IF_NULL(succ_nodes[0]);
       // decision is hidden in succ_nodes[0]
       auto decision_star = succ_nodes[0]->selected_cost()->decision_ptr_->cast<StarEliminationDecisionPtr>();
+      MS_EXCEPTION_IF_NULL(decision_star);
       merged_node_star->SetSelectedStrategyAndCost(decision_star->eliminated_op_strategy_,
                                                    decision_star->eliminated_op_cost_);
       for (size_t i = 0; i < succ_edges.size(); ++i) {
