@@ -1415,7 +1415,7 @@ class AvgPool1d(_PoolNd):
             x = ops.unsqueeze(x, 0)
             expand_batch = True
         if self.is_expand_3d:
-            x = ops.unsqueze(ops.unsqueeze(x, 2), 3)
+            x = ops.unsqueeze(ops.unsqueeze(x, 2), 3)
             x = self.avg_pool(x)
             x = x.squeeze(3).squeeze(2)
         else:
