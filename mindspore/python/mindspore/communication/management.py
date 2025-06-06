@@ -757,7 +757,7 @@ def get_process_group_ranks(group=GlobalComm.WORLD_COMM_GROUP):
 
 
 def _comm_switch_nic(global_ranks, use_backup):
-    """Switch network interface card due to borrowing or switchback.
+    """Switch network interface card between the primary and the secondary NIC.
 
     Args:
         global_ranks (list[int], tuple[int]): list of integers. The global rank ids that need switch network interface .
@@ -767,6 +767,32 @@ def _comm_switch_nic(global_ranks, use_backup):
     Returns:
         bool, whether the network card switch is successful.
             If one fails, return False. If all are successful, return True.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/en/master/parallel/msrun_launcher.html>`_
+            for more details.
+
+            This example should be run with 4 devices.
+
+        >>> import numpy as np
+        >>> from mindspore.communication import init, _comm_switch_nic
+        >>> from mindspore.communication.management import _comm_switch_nic
+        >>>
+        >>> init()
+        >>> ret = _comm_switch_nic([0, 1], [True, False])
+        >>> print(ret)
+        True
+
     """
     max_rank = get_group_size() - 1
     if not all(isinstance(i, (list, tuple)) for i in (global_ranks, use_backup)):

@@ -15,6 +15,7 @@
 
 import os
 import argparse
+from time import sleep
 
 import mindspore.context as context
 import mindspore.dataset as ds
@@ -23,13 +24,14 @@ import mindspore.dataset.vision as CV
 import mindspore.nn as nn
 from mindspore.common import dtype as mstype
 from mindspore.dataset.vision import Inter
-from mindspore.train import Model, LossMonitor, Accuracy, Callback
+from mindspore.train import Model, LossMonitor, Accuracy
 from mindspore.common.initializer import TruncatedNormal
 from mindspore.communication import init, get_rank, get_group_size
-from mindspore.communication.management import _comm_switch_nic
+from mindspore.train import TrainFaultTolerance
+from mindspore.utils import _tft_handler
 
 parser = argparse.ArgumentParser(description='test_ps_lenet')
-parser.add_argument("--device_target", type=str, default="GPU")
+parser.add_argument("--device_target", type=str, default="Ascend")
 parser.add_argument("--dataset_path", type=str, default="/home/workspace/mindspore_dataset/mnist")
 args, _ = parser.parse_known_args()
 device_target = args.device_target
@@ -38,7 +40,7 @@ context.set_context(mode=context.GRAPH_MODE, device_target=device_target)
 
 
 def conv(in_channels, out_channels, kernel_size, stride=1, padding=0):
-    """weight initial for conv layer"""
+    """Weight initial for conv layer"""
     weight = weight_variable()
     return nn.Conv2d(in_channels, out_channels,
                      kernel_size=kernel_size, stride=stride, padding=padding,
@@ -46,18 +48,21 @@ def conv(in_channels, out_channels, kernel_size, stride=1, padding=0):
 
 
 def fc_with_initialize(input_channels, out_channels):
-    """weight initial for fc layer"""
+    """Weight initial for fc layer"""
     weight = weight_variable()
     bias = weight_variable()
     return nn.Dense(input_channels, out_channels, weight, bias)
 
 
 def weight_variable():
-    """weight initial"""
+    """Weight initial"""
     return TruncatedNormal(0.02)
 
 
 class LeNet5(nn.Cell):
+    """
+    Define network LeNet5
+    """
     def __init__(self, num_class=10, channel=1):
         super(LeNet5, self).__init__()
         self.num_class = num_class
@@ -89,7 +94,7 @@ class LeNet5(nn.Cell):
 def create_dataset(data_path, batch_size=32, repeat_size=1,
                    num_parallel_workers=1):
     """
-    create dataset for train or test
+    Create dataset for train or test
     """
     # define dataset
     mnist_ds = ds.MnistDataset(data_path, num_shards=get_group_size(),
@@ -123,47 +128,25 @@ def create_dataset(data_path, batch_size=32, repeat_size=1,
 
     return mnist_ds
 
-
-class CommSwitchNicUseBackup(Callback):
-    """comm switch nic use backup"""
+class MockMindIOTFT:
+    """
+    Mock MindIO framework ttp to verify the train step pause
+    """
     def __init__(self):
-        super(CommSwitchNicUseBackup, self).__init__()
-        self.count = 0
+        self.syc_fuc = None
+        self.obj = None
 
-    def on_train_step_end(self, run_context):
-        """
-        Print training loss at the end of step.
+    def tft_register_stream_sync_handler(self, sync_func, obj):
+        """Register the stream sync fuc, and call the func when the step end."""
+        print(f"sync_func is {sync_func.__code__.co_filename, sync_func.__code__.co_name}")
+        self.syc_fuc = sync_func
+        self.obj = obj
 
-        Args:
-            run_context (RunContext): Include some information of the model.  For more details,
-                    please refer to :class:`mindspore.train.RunContext`.
-        """
-        cb_params = run_context.original_args()
-        cur_epoch_num = cb_params.get("cur_epoch_num", 1)
-        if cur_epoch_num == 1 and self.count == 0:
-            _comm_switch_nic([0, 2], [True, True])
-            self.count += 1
-
-
-class CommSwitchNic(Callback):
-    """comm switch nic not use backup"""
-    def __init__(self):
-        super(CommSwitchNic, self).__init__()
-        self.count = 0
-
-    def on_train_step_end(self, run_context):
-        """
-        Print training loss at the end of step.
-
-        Args:
-            run_context (RunContext): Include some information of the model.  For more details,
-                    please refer to :class:`mindspore.train.RunContext`.
-        """
-        cb_params = run_context.original_args()
-        cur_epoch_num = cb_params.get("cur_epoch_num", 1)
-        if cur_epoch_num == 3 and self.count == 0:
-            _comm_switch_nic([0, 1], [False, True])
-            self.count += 1
+    def tft_pause_train(self, cur_step):
+        """Mock pause train when step end, and call the syc func to sync stream on the rank"""
+        print(f"In tft pause train, Current step is {cur_step}, and will sleep 1s")
+        sleep(1)
+        self.syc_fuc()
 
 
 if __name__ == "__main__":
@@ -175,8 +158,8 @@ if __name__ == "__main__":
     model = Model(network, net_loss, net_opt, metrics={"Accuracy": Accuracy()})
 
     ds_train = create_dataset(os.path.join(dataset_path, "train"), 32, 1)
-    model.train(5, ds_train, callbacks=[LossMonitor(), CommSwitchNicUseBackup(), CommSwitchNic()],
-                dataset_sink_mode=True)
+    _tft_handler.tft = MockMindIOTFT()
+    model.train(1, ds_train, callbacks=[LossMonitor(), TrainFaultTolerance()], dataset_sink_mode=True)
 
     ds_eval = create_dataset(os.path.join(dataset_path, "test"), 32, 1)
     acc = model.eval(ds_eval, dataset_sink_mode=True)
