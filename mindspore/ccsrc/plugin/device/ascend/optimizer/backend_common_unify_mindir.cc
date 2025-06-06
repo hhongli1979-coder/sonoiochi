@@ -179,7 +179,6 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<opt::AddLayernormV3Fusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddLayernormExtFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::QbmmAddFusion>(), infer_boost);
-  pm->AddFusionPass(std::make_shared<opt::InferenceSwiGLUFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::InferenceSwiGLUFusionV2>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::InferenceMatmulSplitFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddRmsNormDynamicQuantFusion>(), infer_boost);
