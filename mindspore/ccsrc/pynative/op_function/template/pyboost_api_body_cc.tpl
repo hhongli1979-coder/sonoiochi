@@ -1,5 +1,6 @@
 py::object PYNATIVE_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 #ifndef ENABLE_TEST
+  ${mark_side_effect}
   static Converter converter(&ops::${op_def_name});
   converter.Parse(args);
   ${parser_body}
