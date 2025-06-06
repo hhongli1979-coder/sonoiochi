@@ -75,7 +75,7 @@ AbstractBasePtr SequenceGetItemInnerInfer(const PrimitivePtr &primitive,
   MS_EXCEPTION_IF_NULL(index_value);
   std::size_t nelems = queue->elements().size();
   if (nelems == 0) {
-    MS_EXCEPTION(ValueError) << "For primitive:'" << op_name << "', cannot get item by index from an empty sequence.";
+    MS_EXCEPTION(IndexError) << "For primitive:'" << op_name << "', index out of range.";
   }
   // Input or index is variable, items shape and type should be same.
   if (index_value->ContainsValueAny()) {

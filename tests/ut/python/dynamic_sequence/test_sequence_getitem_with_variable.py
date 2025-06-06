@@ -35,9 +35,9 @@ def test_getitem_with_empty_tuple_and_variable_index():
     x = mutable(())
     y = mutable(1)
 
-    with pytest.raises(ValueError) as ex:
+    with pytest.raises(IndexError) as ex:
         foo(x, y)
-    assert "cannot get item by index from an empty sequence" in str(ex.value)
+    assert "index out of range" in str(ex.value)
 
 
 def test_getitem_with_empty_list_and_variable_index():
@@ -54,6 +54,6 @@ def test_getitem_with_empty_list_and_variable_index():
     x = mutable([])
     y = mutable(1)
 
-    with pytest.raises(ValueError) as ex:
+    with pytest.raises(IndexError) as ex:
         foo(x, y)
-    assert "cannot get item by index from an empty sequence" in str(ex.value)
+    assert "index out of range" in str(ex.value)
