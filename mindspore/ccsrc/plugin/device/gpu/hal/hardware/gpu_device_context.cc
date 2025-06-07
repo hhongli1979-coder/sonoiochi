@@ -688,6 +688,7 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
   }
   bool ret = true;
 
+  AnfAlgo::PrintKernelTensor(inputs, kernel->fullname_with_scope() + " input ", 100);
   const auto &profiler_inst = profiler::gpu::GPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
 
@@ -698,6 +699,7 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
     auto lock = LockLaunchKernel(stream);
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs, kernel_mod, stream);
   }
+  AnfAlgo::PrintKernelTensor(outputs, kernel->fullname_with_scope() + " output ", 100);
   if (!ret) {
     MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
     return false;
