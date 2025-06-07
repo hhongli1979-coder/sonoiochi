@@ -24,16 +24,25 @@
 namespace mindspore::graphkernel::expander {
 constexpr int typeLevelBool = 0;
 constexpr int typeLevelInt = 1;
-constexpr int typeLevelFloat = 2;
-constexpr int typeLevelComplex = 3;
+constexpr int typeLevelReducedFloat = 2;
+constexpr int typeLevelFloat = 3;
+constexpr int typeLevelComplex = 4;
 
 static inline int TypeToLevel(TypeId t) {
   static const std::unordered_map<TypeId, int> type_level_map = {
-    {kNumberTypeBool, typeLevelBool},      {kNumberTypeInt8, typeLevelInt},      {kNumberTypeInt16, typeLevelInt},
-    {kNumberTypeInt32, typeLevelInt},      {kNumberTypeInt64, typeLevelInt},     {kNumberTypeUInt8, typeLevelInt},
-    {kNumberTypeUInt16, typeLevelInt},     {kNumberTypeUInt32, typeLevelInt},    {kNumberTypeUInt64, typeLevelInt},
-    {kNumberTypeFloat16, typeLevelFloat},  {kNumberTypeFloat32, typeLevelFloat}, {kNumberTypeFloat64, typeLevelFloat},
-    {kNumberTypeBFloat16, typeLevelFloat},
+    {kNumberTypeBool, typeLevelBool},
+    {kNumberTypeInt8, typeLevelInt},
+    {kNumberTypeInt16, typeLevelInt},
+    {kNumberTypeInt32, typeLevelInt},
+    {kNumberTypeInt64, typeLevelInt},
+    {kNumberTypeUInt8, typeLevelInt},
+    {kNumberTypeUInt16, typeLevelInt},
+    {kNumberTypeUInt32, typeLevelInt},
+    {kNumberTypeUInt64, typeLevelInt},
+    {kNumberTypeFloat16, typeLevelReducedFloat},
+    {kNumberTypeBFloat16, typeLevelReducedFloat},
+    {kNumberTypeFloat32, typeLevelFloat},
+    {kNumberTypeFloat64, typeLevelFloat},
   };
   const auto it = type_level_map.find(t);
   return it != type_level_map.end() ? it->second : typeLevelComplex;
@@ -244,7 +253,7 @@ std::optional<std::vector<int64_t>> GetAxis(const NodePtr &axis) {
   if (axis->GetDtype()->type_id() != kMetaTypeNone) {
     auto axis_value = axis->GetValue();
     bool is_valid_axis =
-      axis_value->isa<ValueSequence>() || axis_value->isa<tensor::BaseTensor>() || axis_value->isa<Scalar>();
+      axis_value->isa<ValueSequence>() || axis_value->isa<tensor::Tensor>() || axis_value->isa<Scalar>();
     if (!is_valid_axis) {
       return std::nullopt;
     }
@@ -450,5 +459,30 @@ REG_EXPANDER_FUNC("Muls").SetBody(BODYFUNC(ib) {
     input = ib->Cast(input, dst_type);
   }
   return {ib->Mul(input, scalar)};
+});
+
+REG_EXPANDER_FUNC("TanhGrad").SetBody(BODYFUNC(ib) {
+  if (!CheckAllFormatsSame(ib)) {
+    return {};
+  }
+  auto input_y = ib->input(kIndex0);
+  auto input_dy = ib->input(kIndex1);
+  auto y_type = input_y->GetDtype();
+  auto dy_type = input_dy->GetDtype();
+  if (y_type->type_id() != dy_type->type_id()) {
+    return {};
+  }
+  // for reduced floating types like fp16 and bf16, cast is required to guarantee the precision is acceptable
+  if (y_type->type_id() == kNumberTypeFloat16 || y_type->type_id() == kNumberTypeBFloat16) {
+    auto fp32 = TypeIdToType(kNumberTypeFloat32);
+    auto input_y_fp32 = ib->Cast(input_y, fp32);
+    auto input_dy_fp32 = ib->Cast(input_dy, fp32);
+    auto const_one_fp32 = ib->Tensor(1, fp32);
+    auto output_fp32 = ib->Mul(input_dy_fp32, ib->Sub(const_one_fp32, ib->Mul(input_y_fp32, input_y_fp32)));
+    return {ib->Cast(output_fp32, y_type)};
+  } else {
+    auto const_one = ib->Tensor(1, y_type);
+    return {ib->Mul(input_dy, ib->Sub(const_one, ib->Mul(input_y, input_y)))};
+  }
 });
 }  // namespace mindspore::graphkernel::expander

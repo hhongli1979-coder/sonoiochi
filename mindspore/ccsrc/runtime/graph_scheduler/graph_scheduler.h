@@ -86,9 +86,6 @@ class BACKEND_EXPORT GraphScheduler {
   // Whether graph scheduler is initialized.
   bool initialized() const { return init_; }
 
-  // Remove non weight parameter device address.
-  void RemoveNodeAddr(const GraphCompilerInfo &graph_compiler_info);
-
 #ifdef ENABLE_RPC_ACTOR
   // Returns pointer of RpcNodeScheduler to distributed module.
   RpcNodeScheduler *rpc_node_scheduler() { return rpc_node_scheduler_.get(); }
@@ -111,6 +108,8 @@ class BACKEND_EXPORT GraphScheduler {
 
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
+
+  void BindCoreForRuntimeThread(ActorThreadPool *thread_pool, size_t thread_num) const;
 
   // Transform the nodes of graph to actors.
   ActorSetPtr Build(const GraphCompilerInfo &graph_compiler_info);

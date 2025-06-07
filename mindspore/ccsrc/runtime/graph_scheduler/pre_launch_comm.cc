@@ -116,7 +116,7 @@ void PreLaunchComm::Launch(std::vector<LaunchCommNode> &launch_hccl_nodes, Sorte
     for (const auto &input_kernel_tensor : input_kernel_tensors) {
       MS_EXCEPTION_IF_NULL(input_kernel_tensor);
       auto kernel_tensor = std::make_shared<KernelTensor>(*input_kernel_tensor);
-      const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      const auto &new_device_tensor = kernel_tensor->device_address();
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "AllocMemoryForPreLaunchComm",
                                                      memory::mem_pool::MemType::kOther, new_device_tensor->GetSize(),
                                                      new_device_tensor.get());
@@ -127,7 +127,7 @@ void PreLaunchComm::Launch(std::vector<LaunchCommNode> &launch_hccl_nodes, Sorte
     for (const auto &output_kernel_tensor : output_kernel_tensors) {
       MS_EXCEPTION_IF_NULL(output_kernel_tensor);
       auto kernel_tensor = std::make_shared<KernelTensor>(*output_kernel_tensor);
-      const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      const auto &new_device_tensor = kernel_tensor->device_address();
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "AllocMemoryForPreLaunchComm",
                                                      memory::mem_pool::MemType::kOther, new_device_tensor->GetSize(),
                                                      new_device_tensor.get());
@@ -195,17 +195,6 @@ void PreLaunchComm::PreLaunchCommKernel(runtime::ActorSet *actor_set) {
   MS_LOG(INFO) << "Pre launch comm kernel.";
   const PrimitiveSet prim_set{prim::kPrimSend, prim::kPrimReceive};
   std::vector<LaunchCommNode> pre_build_hccl_kernels;
-  for (const auto &kernel_actor : actor_set->kernel_actors_) {
-    if (kernel_actor == nullptr) {
-      continue;
-    }
-    auto kernel = kernel_actor->kernel();
-    if (IsOneOfPrimitiveCNode(kernel, prim_set)) {
-      const auto &kernel_info = GetKernelInfo(kernel);
-      pre_build_hccl_kernels.push_back(
-        std::make_tuple(kernel_actor, kernel, kernel_info, kernel_actor->kernel_launch_info()));
-    }
-  }
   for (const auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     if (super_kernel_actor == nullptr) {
       continue;

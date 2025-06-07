@@ -333,8 +333,7 @@ KernelWithIndex VisitKernelWithReturnTypeForTupleGetItem(const AnfNodePtr &anf_n
                                                       return_types);
   }
   if (common::AnfAlgo::IsCallNode(item_with_index_tmp.first) || item_with_index_tmp.first->isa<Parameter>() ||
-      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimBpropCut) ||
-      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimGEGraphOp)) {
+      IsPrimitiveCNode(item_with_index_tmp.first, prim::kPrimBpropCut)) {
     size_t real_index = item_with_index_tmp.second;
     if (abs == nullptr) {
       abs = item_with_index_tmp.first->abstract();
@@ -2281,7 +2280,7 @@ TypeId AnfAlgo::GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx) {
                              << node->abstract()->ToString();
 }
 
-std::string AnfAlgo::GetTensorValueString(const tensor::BaseTensorPtr &tensor) {
+std::string AnfAlgo::GetTensorValueString(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto dtype = tensor->Dtype();
   MS_EXCEPTION_IF_NULL(dtype);
@@ -2686,7 +2685,7 @@ ValuePtr AnfAlgo::ValueToScalar(const ValuePtr &value, TypeId type_id) {
 
 namespace {
 void FlattenValueSequence(ValuePtrList *value_list, const ValuePtr &value) {
-  if (value->isa<tensor::BaseTensor>()) {
+  if (value->isa<tensor::Tensor>()) {
     (void)value_list->emplace_back(value);
     return;
   }
@@ -2703,8 +2702,8 @@ void FlattenValueSequence(ValuePtrList *value_list, const ValuePtr &value) {
 void IterateFindTensor(ValuePtrList *value_list, const VectorRef &ref_list) {
   MS_EXCEPTION_IF_NULL(value_list);
   for (size_t i = 0; i < ref_list.size(); ++i) {
-    if (utils::isa<tensor::BaseTensorPtr>(ref_list[i])) {
-      auto tensor_ptr = utils::cast<std::shared_ptr<tensor::BaseTensor>>(ref_list[i]);
+    if (utils::isa<tensor::TensorPtr>(ref_list[i])) {
+      auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(ref_list[i]);
       MS_EXCEPTION_IF_NULL(tensor_ptr);
       (void)value_list->emplace_back(tensor_ptr);
     } else if (utils::isa<VectorRef>(ref_list[i])) {

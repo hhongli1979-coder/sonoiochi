@@ -56,6 +56,7 @@ class CPUKernelRuntime : public KernelRuntime {
                                        const KernelWithIndex &node_index) const override;
 
  private:
+  void RunKernel(const CNodePtr &kernel, bool iter_dump_flag, uint32_t graph_id);
   tensor::TensorPtr CreateTensorForOutput(session::KernelGraph *kernel_graph, const CNodePtr &node, size_t index,
                                           std::set<DeviceAddressPtr> *bound_addresses);
   BaseRef GetOrCreateTensorForOutput(session::KernelGraph *kernel_graph,
@@ -68,7 +69,7 @@ class CPUKernelRuntime : public KernelRuntime {
   void AssignValueNodeAddress(const session::KernelGraph *kernel_graph);
   void AssignInputNodeAddress(const session::KernelGraph *kernel_graph) const;
   void AssignKernelOutputAddress(const session::KernelGraph *kernel_graph) const;
-  void AddRuntimeAddress(DeviceAddress *address, std::vector<kernel::KernelTensor *> *input_list);
+  void AddRuntimeAddress(KernelTensor *kernel_tensor, std::vector<kernel::KernelTensor *> *input_list);
   void GetRuntimeAddressFromNode(const AnfNodePtr &node, std::vector<kernel::KernelTensor *> *inputs,
                                  std::vector<kernel::KernelTensor *> *outputs,
                                  std::vector<kernel::KernelTensor *> *workspaces);

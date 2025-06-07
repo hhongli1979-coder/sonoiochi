@@ -18,14 +18,11 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include "utils/ms_context.h"
 #include "runtime/device/res_manager/memory_manager.h"
-#include "plugin/device/cpu/hal/device/cpu_hash_table_util.h"
+#include "plugin/res_manager/cpu/cpu_mem_manager/cpu_hash_table_util.h"
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_synchronizer.h"
-#if defined(__linux__) && defined(WITH_BACKEND)
-#include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
-#endif
-#include "runtime/device/move_to.h"
 #include "runtime/device/res_manager/tensor_array.h"
 
 namespace mindspore {
@@ -67,7 +64,7 @@ std::vector<void *> CPUResManager::AllocateContinuousMemory(const std::vector<si
 }
 
 std::pair<std::vector<size_t>, std::vector<size_t>> CPUResManager::AllocDeviceMemoryForTensorList(
-  const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) {
+  const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   std::vector<size_t> before_padding_sizes = GetUniqueTensorListSize(tensor_list);
   std::vector<size_t> after_padding_sizes = before_padding_sizes;
@@ -105,9 +102,10 @@ std::pair<std::vector<size_t>, std::vector<size_t>> CPUResManager::AllocDeviceMe
   return std::make_pair(before_padding_sizes, after_padding_sizes);
 }
 
-tensor::BaseTensorPtr CPUResManager::GetSliceByTensorListIndexHandle(
-  const std::vector<tensor::BaseTensorPtr> &tensor_list, const std::vector<size_t> &before_padding_size,
-  const std::vector<size_t> &after_padding_size, size_t start, size_t end) {
+tensor::TensorPtr CPUResManager::GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                                 const std::vector<size_t> &before_padding_size,
+                                                                 const std::vector<size_t> &after_padding_size,
+                                                                 size_t start, size_t end) {
   if (start >= tensor_list.size() || end > tensor_list.size()) {
     MS_EXCEPTION(ValueError) << "start:" << start << ", end:" << end << ", but tensor_list size:" << tensor_list.size();
   }
@@ -130,7 +128,7 @@ tensor::BaseTensorPtr CPUResManager::GetSliceByTensorListIndexHandle(
   return tensor;
 }
 
-tensor::TensorPtr CPUResManager::GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
+tensor::TensorPtr CPUResManager::GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
                                                               size_t end) {
   auto type_id = first_tensor->data_type();
   auto type_size = UnitSizeInBytes(type_id);
@@ -187,53 +185,33 @@ void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
 }
 }  // namespace
 
-DeviceAddressPtr CPUResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  if (kernel_tensor->device_name().empty()) {
-    kernel_tensor->set_device_name(GetDeviceNameByType(res_key_.device_name_));
-    kernel_tensor->set_device_id(res_key_.device_id_);
-  }
-  auto device_address = std::make_shared<CPUDeviceAddress>(kernel_tensor);
-  MS_EXCEPTION_IF_NULL(device_address);
-
-  const auto &user_data = kernel_tensor->user_data();
-  if (user_data != nullptr) {
-    FillUserData(user_data, device_address.get());
-  }
-  device_address->set_device_synchronizer(std::make_shared<CPUDeviceSynchronizer>());
+DeviceAddressPtr CPUResManager::CreateDeviceAddress() const {
+  auto device_address = std::make_shared<CPUDeviceAddress>();
+  device_address->set_device_name(GetDeviceNameByType(res_key_.device_name_));
+  device_address->set_device_id(res_key_.device_id_);
   return device_address;
 }
 
 DeviceAddressPtr CPUResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                     const Format &format, TypeId type_id,
                                                     const std::string &device_name, uint32_t device_id,
-                                                    uint32_t stream_id) const {
-  return std::make_shared<CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, device_name, device_id,
-                                            stream_id);
-}
-bool CPUResManager::LoadCollectiveCommLib() {
-  bool using_mpi = common::UseMPI();
-  if (using_mpi) {
-    std::string mpi_comm_lib_name = "libmpi_collective.so";
-    auto loader = std::make_shared<CollectiveCommLibLoader>(mpi_comm_lib_name);
-    MS_EXCEPTION_IF_NULL(loader);
-    if (!loader->Initialize()) {
-      MS_LOG(EXCEPTION) << "Failed to load mpi collective library.";
-    }
-
-    void *collective_comm_lib_handle = loader->collective_comm_lib_ptr();
-    MS_EXCEPTION_IF_NULL(collective_comm_lib_handle);
-
-    auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
-    collective_comm_lib_ = instance_func();
-    MS_EXCEPTION_IF_NULL(collective_comm_lib_);
-  } else {
-#if defined(__linux__) && defined(WITH_BACKEND)
-    collective_comm_lib_ = &MsCollectiveCommLib::GetInstance();
-    MS_EXCEPTION_IF_NULL(collective_comm_lib_);
-#endif
+                                                    uint32_t stream_id, const UserDataPtr &user_data) const {
+  auto real_device_name = device_name;
+  auto real_device_id = device_id;
+  if (device_name.empty()) {
+    real_device_name = GetDeviceNameByType(res_key_.device_name_);
+    real_device_id = res_key_.device_id_;
+    MS_LOG(DEBUG) << "Create device address with real device name: " << real_device_name
+                  << ", real device id: " << real_device_id;
   }
-  return true;
+  auto device_address = std::make_shared<CPUDeviceAddress>(ptr, size, shape_vector, format, type_id, real_device_name,
+                                                           real_device_id, stream_id);
+
+  if (user_data != nullptr) {
+    FillUserData(user_data, device_address.get());
+  }
+
+  return device_address;
 }
 
 MS_REGISTER_HAL_RES_MANAGER(kCPUDevice, DeviceType::kCPU, CPUResManager);

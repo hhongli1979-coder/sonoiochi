@@ -23,6 +23,8 @@
 #include <mutex>
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/collective/collective_communication_lib.h"
+#include "runtime/collective/collective_comm_lib_loader.h"
 #include "runtime/device/res_manager/memory_manager.h"
 #include "plugin/res_manager/cpu/cpu_res_manager.h"
 
@@ -47,18 +49,18 @@ class CPUDeviceResManager : public DeviceResManager {
   std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list,
                                                uint32_t stream_id = kDefaultStreamIndex) const override;
 
-  DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const override;
+  DeviceAddressPtr CreateDeviceAddress() const override;
   DeviceAddressPtr CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                                        TypeId type_id, const std::string &device_name, uint32_t device_id,
-                                       uint32_t stream_id) const override;
+                                       uint32_t stream_id, const UserDataPtr &user_data = nullptr) const override;
 
   std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
-    const std::vector<tensor::BaseTensorPtr> &tensor_list, bool enable_mem_align) override;
-  tensor::BaseTensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::BaseTensorPtr> &tensor_list,
-                                                        const std::vector<size_t> &before_padding_size,
-                                                        const std::vector<size_t> &after_padding_size, size_t start,
-                                                        size_t end) override;
-  tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::BaseTensorPtr &first_tensor, size_t start,
+    const std::vector<tensor::TensorPtr> &tensor_list, bool enable_mem_align) override;
+  tensor::TensorPtr GetSliceByTensorListIndexHandle(const std::vector<tensor::TensorPtr> &tensor_list,
+                                                    const std::vector<size_t> &before_padding_size,
+                                                    const std::vector<size_t> &after_padding_size, size_t start,
+                                                    size_t end) override;
+  tensor::TensorPtr GetSliceByPaddingShapeHandle(const tensor::TensorPtr &first_tensor, size_t start,
                                                  size_t end) override;
 
   bool LoadCollectiveCommLib() override;

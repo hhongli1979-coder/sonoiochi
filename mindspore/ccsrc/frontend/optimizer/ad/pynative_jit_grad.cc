@@ -169,7 +169,6 @@ BaseRef GetGraphResult(const FuncGraphPtr &fg, const VectorRef &arg_list, bool c
     resource->set_func_graph(fg);
     auto manager = resource->manager();
     manager->AddFuncGraph(resource->func_graph(), true);
-    resource->SetBackendAsync([]() { return compile::CreateBackend(); });
     (void)TaskEmitAction(resource);
     (void)ExecuteAction(resource);
     jit_forward_resource[cache_key] = resource;
@@ -195,10 +194,10 @@ AnfNodePtrList ProcessParam(const FuncGraphPtr &source_fg, const abstract::Abstr
     (void)param_list.emplace_back(param);
     const auto &input_value = input_values[index];
     MS_EXCEPTION_IF_NULL(input_value);
-    if (!input_value->isa<tensor::BaseTensor>()) {
+    if (!input_value->isa<tensor::Tensor>()) {
       continue;
     }
-    const auto &tensor = input_value->cast<tensor::BaseTensorPtr>();
+    const auto &tensor = input_value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     if (!tensor->is_parameter()) {
       continue;

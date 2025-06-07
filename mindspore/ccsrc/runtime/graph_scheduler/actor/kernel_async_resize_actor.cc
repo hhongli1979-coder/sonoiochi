@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_runner.h"
 
 namespace mindspore {
 namespace runtime {
@@ -30,7 +31,7 @@ void KernelAsyncResizeActor::Initialize() {
   Wait();
 }
 
-void KernelAsyncResizeActor::ResizeKernelMod(OpContext<DeviceTensor> *const context, KernelActor *kernel_actor) {
+void KernelAsyncResizeActor::ResizeKernelMod(OpContext<KernelTensor> *const context, KernelActor *kernel_actor) {
   try {
     kernel_actor->ExecuteResizeKernelModTask(context);
   } catch (const std::exception &e) {
@@ -43,16 +44,29 @@ void KernelAsyncResizeActor::ResizeKernelMod(OpContext<DeviceTensor> *const cont
   }
 }
 
+void KernelAsyncResizeActor::ResizeKernelModV2(OpContext<KernelTensor> *const context, KernelRunner *kernel_runner) {
+  try {
+    kernel_runner->ExecuteResizeKernelModTask(context);
+  } catch (const std::exception &e) {
+    if (context->error_info_.empty()) {
+      MsException::Instance().SetException();
+      MS_LOG(INFO) << "Failed to resize kernelmod for kernel: " << kernel_runner->kernel()->fullname_with_scope()
+                   << " and catch exception: " << e.what();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+    }
+  }
+}
+
 void KernelAsyncResizeActor::Wait() {
   // To prevent deadlocks, you cannot wait again inside the processing of all messages received by this actor.
   if (thread_id_ == std::this_thread::get_id()) {
     return;
   }
-  MS_LOG(DEBUG) << "Begin wait kernel resize finish";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin wait kernel resize finish";
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kWaitKernelsResizeFinish, GetAID().Name());
   Future<bool> f = Async(this->GetAID(), &KernelAsyncResizeActor::OnTaskFinish);
   f.Wait();
-  MS_LOG(DEBUG) << "End wait kernel resize finish";
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End wait kernel resize finish";
 }
 
 Future<bool> KernelAsyncResizeActor::OnTaskFinish() { return Future<bool>(true); }
