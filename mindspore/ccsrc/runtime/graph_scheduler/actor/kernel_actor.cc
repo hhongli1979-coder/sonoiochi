@@ -1372,6 +1372,9 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
 
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, const bool skip_launch) {
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  for (const auto &input : input_device_tensors_) {
+    MS_LOG(DEBUG) << "Actor: " << GetAID().Name() << ", input " << input->PrintInfo();
+  }
   static bool is_enable_mem_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
   if (is_enable_mem_tracker) {
     AddNodeToGraphTracker(kernel_, GetAID().Name());
