@@ -971,6 +971,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         MS_LOG(DEBUG) << "Create device tensor:" << host_tensor_address << " type:" << host_tensor_address->type_id();
         host_tensor_address->set_from_persistent_mem(tensor->is_parameter());
       } else {
+        MS_LOG(DEBUG) << "host tensor address nullptr";
         host_tensor_address = device_tensor;
       }
       is_need_sync = true;
@@ -994,6 +995,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       // multi-graphs sink mode is set.
       if (device_tensor->is_ptr_persisted() ||
           !AnfAlgo::IsEquivalentFormat(host_tensor_address->format(), device_tensor->format())) {
+        MS_LOG(DEBUG) << "weight multi-graphs";
         if ((device_tensor->GetPtr() == nullptr) &&
             (!res_manager->AllocateMemory(device_tensor.get(), kDefaultStreamIndex))) {
           SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, backend_node->fullname_with_scope(),
@@ -1006,6 +1008,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
         host_tensor_address = device_tensor;
         tensor->set_device_address(device_tensor);
       } else {
+        MS_LOG(DEBUG) << "weight multi-graphs 2";
         (void)address_modified_input_nodes_.insert(backend_node.get());
         host_tensor_address->set_flag(device_tensor->flag());
         DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(host_tensor_address, backend_node, 0);
@@ -1022,7 +1025,8 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
   // If the ptr of device tensor is not nullptr, it indicates that the device data has been prepared.
   if (is_need_sync || (!host_tensor_address->IsPtrValid())) {
     MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->DebugString()
-                 << ", device type:" << host_tensor_address->GetDeviceType();
+                 << ", device type:" << host_tensor_address->GetDeviceType() << ", is_need_sync" << is_need_sync
+                 << ", host_tensor_address->IsPtrValid() " << host_tensor_address->IsPtrValid();
     SyncTensorData(tensor, host_tensor_address, backend_node, context, real_strategy_);
   }
 }
