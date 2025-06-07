@@ -53,13 +53,14 @@ def compare(out, expect, dtype):
     print("[SUCCESS] err_cnt = ", err_cnt, "/", limit_cnt)
     return True
 
-def _test_batch_matmul(m, k, n, b0=0, b1=0, trans_a=False, trans_b=False, mstype=ms.float16, profiling=False):
+def _test_batch_matmul(m, k, n, b0=0, b1=0, trans_a=False, trans_b=False, mstype=ms.float16,
+                       profiling=False, mode=context.GRAPH_MODE):
     if b0 == 0 or b1 == 0:
         raise ValueError("this is batch matmul testcase, b can't be 0")
 
     if "ASCEND_HOME_PATH" not in os.environ:
         os.environ['ASCEND_HOME_PATH'] = "/usr/local/Ascend/latest"
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_context(mode=mode, device_target="Ascend")
     context.set_context(jit_config={"jit_level": "O0", "infer_boost": "on"})
     if ms.float16 == mstype:
         np_type = np.float16
@@ -116,7 +117,8 @@ def _test_batch_matmul(m, k, n, b0=0, b1=0, trans_a=False, trans_b=False, mstype
 @pytest.mark.parametrize('shape', [[16, 32, 64]])
 @pytest.mark.parametrize('batch_size_list', [[1, 1], [5, 1], [8, 8]])
 @pytest.mark.parametrize('trans_b', [True, False])
-def test_batch_matmul_small(ms_dtype, shape, batch_size_list, trans_b):
+@pytest.mark.parametrize("mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_batch_matmul_small(ms_dtype, shape, batch_size_list, trans_b, mode):
     """
     Feature: test BatchMatmul with small shape
     Description: test BatchMatmul. One of the input's batch dim must be equal to another input's peer batch dim, or
@@ -125,7 +127,7 @@ def test_batch_matmul_small(ms_dtype, shape, batch_size_list, trans_b):
     """
     m, k, n = shape
     b0, b1 = batch_size_list
-    _test_batch_matmul(m, k, n, b0, b1, trans_a=False, trans_b=trans_b, mstype=ms_dtype, profiling=False)
+    _test_batch_matmul(m, k, n, b0, b1, trans_a=False, trans_b=trans_b, mstype=ms_dtype, profiling=False, mode=mode)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
@@ -133,7 +135,8 @@ def test_batch_matmul_small(ms_dtype, shape, batch_size_list, trans_b):
 @pytest.mark.parametrize('shape', [[256, 256, 256]])
 @pytest.mark.parametrize('batch_size_list', [[1, 1], [5, 1], [8, 8]])
 @pytest.mark.parametrize('trans_b', [True, False])
-def test_batch_matmul_medium(ms_dtype, shape, batch_size_list, trans_b):
+@pytest.mark.parametrize("mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_batch_matmul_medium(ms_dtype, shape, batch_size_list, trans_b, mode):
     """
     Feature: test BatchMatmul with medium shape
     Description: test BatchMatmul. One of the input's batch dim must be equal to another input's peer batch dim, or
@@ -142,7 +145,7 @@ def test_batch_matmul_medium(ms_dtype, shape, batch_size_list, trans_b):
     """
     m, k, n = shape
     b0, b1 = batch_size_list
-    _test_batch_matmul(m, k, n, b0, b1, trans_a=False, trans_b=trans_b, mstype=ms_dtype, profiling=False)
+    _test_batch_matmul(m, k, n, b0, b1, trans_a=False, trans_b=trans_b, mstype=ms_dtype, profiling=False, mode=mode)
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
@@ -150,7 +153,8 @@ def test_batch_matmul_medium(ms_dtype, shape, batch_size_list, trans_b):
 @pytest.mark.parametrize('shape', [[1024, 4096, 4096]])
 @pytest.mark.parametrize('batch_size_list', [[1, 1], [5, 1], [8, 8]])
 @pytest.mark.parametrize('trans_b', [True, False])
-def test_batch_matmul_large(ms_dtype, shape, batch_size_list, trans_b):
+@pytest.mark.parametrize("mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_batch_matmul_large(ms_dtype, shape, batch_size_list, trans_b, mode):
     """
     Feature: test BatchMatmul with large shape
     Description: test BatchMatmul. One of the input's batch dim must be equal to another input's peer batch dim, or
@@ -159,4 +163,4 @@ def test_batch_matmul_large(ms_dtype, shape, batch_size_list, trans_b):
     """
     m, k, n = shape
     b0, b1 = batch_size_list
-    _test_batch_matmul(m, k, n, b0, b1, trans_a=False, trans_b=trans_b, mstype=ms_dtype, profiling=False)
+    _test_batch_matmul(m, k, n, b0, b1, trans_a=False, trans_b=trans_b, mstype=ms_dtype, profiling=False, mode=mode)
