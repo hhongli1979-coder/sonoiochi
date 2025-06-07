@@ -514,6 +514,7 @@ std::vector<kernel::KernelTensor *> GetOutputKernelTensors(const std::shared_ptr
     (void)outputs.emplace_back(kernel_tensor.get());
     MS_LOG(DEBUG) << "output[" << i << "]:" << outputs.back()->device_ptr() << " size:" << outputs.back()->size();
   }
+  MS_LOG(DEBUG)<<" test";
   return outputs;
 }
 
