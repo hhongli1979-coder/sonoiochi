@@ -144,7 +144,7 @@ Status GraphSinkSession::InitGraphInfo(DelegateGraphInfo *graph_info_ptr, uint32
 
 Status GraphSinkSession::InitGraphInputsOutputs(const FuncGraphPtr &graph, DelegateGraphInfo *graph_info_ptr) {
   auto &info = *graph_info_ptr;
-  std::vector<tensor::TensorPtr> graph_inputs, graph_outputs;
+  std::vector<MSTensorPtr> graph_inputs, graph_outputs;
   {
     std::unique_lock<std::mutex> l(kernel_graph_mutex);
     FuncGraphReuseManager::GetInstance()->GetInOut(config_infos_, &graph_inputs, &graph_outputs, &info.input_names,
@@ -171,15 +171,15 @@ Status GraphSinkSession::InitGraphInputsOutputs(const FuncGraphPtr &graph, Deleg
   info.inputs.clear();
   for (size_t i = 0; i < info.input_names.size(); i++) {
     auto &input = graph_inputs[i];
-    auto data_type = static_cast<enum DataType>(input->data_type());
-    auto impl = std::make_shared<TensorDefaultImpl>(info.input_names[i], data_type, input->shape_c());
+    auto data_type = static_cast<enum DataType>(input->DataType());
+    auto impl = std::make_shared<TensorDefaultImpl>(info.input_names[i], data_type, input->Shape());
     info.inputs.push_back(impl);
   }
   info.outputs.clear();
   for (size_t i = 0; i < info.output_names.size(); i++) {
     auto &output = graph_outputs[i];
-    auto data_type = static_cast<enum DataType>(output->data_type());
-    auto impl = std::make_shared<TensorDefaultImpl>(info.output_names[i], data_type, output->shape_c());
+    auto data_type = static_cast<enum DataType>(output->DataType());
+    auto impl = std::make_shared<TensorDefaultImpl>(info.output_names[i], data_type, output->Shape());
     info.outputs.push_back(impl);
   }
   return kSuccess;

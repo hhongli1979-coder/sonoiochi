@@ -382,52 +382,6 @@ AbstractBasePtr FuncGraphUtils::GetAbstract(const AnfWithOutIndex &tensor) {
   return common::AnfAlgo::FetchAbstractByIndex(node->abstract(), idx);
 }
 
-void FuncGraphUtils::GetFuncGraphInputsInfo(const FuncGraphPtr &func_graph, std::vector<tensor::TensorPtr> *inputs,
-                                            std::vector<std::string> *inputs_name) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(inputs);
-  MS_EXCEPTION_IF_NULL(inputs_name);
-  std::vector<AnfWithOutIndex> input_idxs;
-  if (!GetFuncGraphInputs(func_graph, &input_idxs)) {
-    MS_LOG(ERROR) << "Failed to get input infos from graph";
-    return;
-  }
-  inputs->clear();
-  inputs_name->clear();
-  for (auto &tensor : input_idxs) {
-    auto name = FuncGraphUtils::GetTensorName(tensor);
-    auto data_type = FuncGraphUtils::GetTensorDataType(tensor);
-    auto shape = FuncGraphUtils::GetTensorShape(tensor);
-    auto ms_tensor = std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_type), shape);
-    ms_tensor->set_name(name);
-    inputs->push_back(ms_tensor);
-    inputs_name->push_back(name);
-  }
-}
-
-void FuncGraphUtils::GetFuncGraphOutputsInfo(const FuncGraphPtr &func_graph, std::vector<tensor::TensorPtr> *outputs,
-                                             std::vector<std::string> *output_names) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(outputs);
-  MS_EXCEPTION_IF_NULL(output_names);
-  std::vector<AnfWithOutIndex> output_idxs;
-  if (!GetFuncGraphOutputs(func_graph, &output_idxs)) {
-    MS_LOG(ERROR) << "Failed to get input infos from graph";
-    return;
-  }
-  outputs->clear();
-  output_names->clear();
-  for (auto &tensor : output_idxs) {
-    auto name = FuncGraphUtils::GetTensorName(tensor);
-    auto data_type = FuncGraphUtils::GetTensorDataType(tensor);
-    auto shape = FuncGraphUtils::GetTensorShape(tensor);
-    auto ms_tensor = std::make_shared<tensor::Tensor>(static_cast<TypeId>(data_type), shape);
-    ms_tensor->set_name(name);
-    outputs->push_back(ms_tensor);
-    output_names->push_back(name);
-  }
-}
-
 void FuncGraphUtils::GetFuncGraphInputsInfo(const FuncGraphPtr &func_graph, std::vector<MSTensorPtr> *inputs,
                                             std::vector<std::string> *inputs_name) {
   MS_EXCEPTION_IF_NULL(func_graph);

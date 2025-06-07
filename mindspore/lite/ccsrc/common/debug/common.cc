@@ -104,39 +104,39 @@ namespace mindspore {
 //   return true;
 // }
 
-std::optional<std::string> Common::CreatePrefixPath(const std::string &input_path, const bool support_relative_path) {
-  std::optional<std::string> prefix_path;
-  std::optional<std::string> file_name;
-  FileUtils::SplitDirAndFileName(input_path, &prefix_path, &file_name);
-  if (!file_name.has_value()) {
-    MS_LOG(ERROR) << "Cannot get file_name from: " << input_path;
-    return std::nullopt;
-  }
-  auto file_name_str = file_name.value();
-#if defined(SYSTEM_ENV_POSIX)
-  if (file_name_str.length() > NAME_MAX) {
-    MS_LOG(ERROR) << "The length of file name: " << file_name_str.length() << " exceeds limit: " << NAME_MAX;
-    return std::nullopt;
-  }
-#endif
-
-  std::string prefix_path_str;
-  if (prefix_path.has_value()) {
-    auto create_prefix_path = FileUtils::CreateNotExistDirs(prefix_path.value(), support_relative_path);
-    if (!create_prefix_path.has_value()) {
-      return std::nullopt;
-    }
-    prefix_path_str = create_prefix_path.value();
-  } else {
-    auto pwd_path = FileUtils::GetRealPath("./");
-    if (!pwd_path.has_value()) {
-      MS_LOG(ERROR) << "Cannot get pwd path";
-      return std::nullopt;
-    }
-    prefix_path_str = pwd_path.value();
-  }
-  return std::string(prefix_path_str + "/" + file_name_str);
-}
+//std::optional<std::string> Common::CreatePrefixPath(const std::string &input_path, const bool support_relative_path) {
+//  std::optional<std::string> prefix_path;
+//  std::optional<std::string> file_name;
+//  FileUtils::SplitDirAndFileName(input_path, &prefix_path, &file_name);
+//  if (!file_name.has_value()) {
+//    MS_LOG(ERROR) << "Cannot get file_name from: " << input_path;
+//    return std::nullopt;
+//  }
+//  auto file_name_str = file_name.value();
+//#if defined(SYSTEM_ENV_POSIX)
+//  if (file_name_str.length() > NAME_MAX) {
+//    MS_LOG(ERROR) << "The length of file name: " << file_name_str.length() << " exceeds limit: " << NAME_MAX;
+//    return std::nullopt;
+//  }
+//#endif
+//
+//  std::string prefix_path_str;
+//  if (prefix_path.has_value()) {
+//    auto create_prefix_path = FileUtils::CreateNotExistDirs(prefix_path.value(), support_relative_path);
+//    if (!create_prefix_path.has_value()) {
+//      return std::nullopt;
+//    }
+//    prefix_path_str = create_prefix_path.value();
+//  } else {
+//    auto pwd_path = FileUtils::GetRealPath("./");
+//    if (!pwd_path.has_value()) {
+//      MS_LOG(ERROR) << "Cannot get pwd path";
+//      return std::nullopt;
+//    }
+//    prefix_path_str = pwd_path.value();
+//  }
+//  return std::string(prefix_path_str + "/" + file_name_str);
+//}
 
 // bool Common::CommonFuncForConfigPath(const std::string &default_path, const std::string &env_path,
 //                                      std::string *const value) {
@@ -348,36 +348,36 @@ std::optional<std::string> Common::CreatePrefixPath(const std::string &input_pat
 //   return cache_file_existed;
 // }
 
-std::string Common::GetUserDefineCachePath() {
-  static std::string config_path = "";
-  if (config_path != "") {
-    return config_path;
-  }
-  config_path = MsContext::GetInstance()->get_param<std::string>(MS_CTX_COMPILE_CACHE_PATH);
-  if (config_path.empty()) {
-    config_path = common::GetEnv(kCompilerCachePath);
-  }
-  if (config_path.empty()) {
-    config_path = "./";
-  } else {
-    (void)FileUtils::CreateNotExistDirs(config_path, true);
-  }
-  if (config_path[config_path.length() - 1] != '/') {
-    config_path += "/";
-  }
-  return config_path;
-}
+//std::string Common::GetUserDefineCachePath() {
+//  static std::string config_path = "";
+//  if (config_path != "") {
+//    return config_path;
+//  }
+//  config_path = MsContext::GetInstance()->get_param<std::string>(MS_CTX_COMPILE_CACHE_PATH);
+//  if (config_path.empty()) {
+//    config_path = common::GetEnv(kCompilerCachePath);
+//  }
+//  if (config_path.empty()) {
+//    config_path = "./";
+//  } else {
+//    (void)FileUtils::CreateNotExistDirs(config_path, true);
+//  }
+//  if (config_path[config_path.length() - 1] != '/') {
+//    config_path += "/";
+//  }
+//  return config_path;
+//}
 
-std::string Common::GetCompilerCachePath() {
-  static const std::string user_defined_path = GetUserDefineCachePath();
-  std::string rank_id_str = common::GetEnv(kRankID);
-  if (rank_id_str.empty()) {
-    MS_LOG(DEBUG) << "Environment variable 'RANK_ID' is empty, using the default value: 0";
-    rank_id_str = "0";
-  }
-  const std::string compile_cache_dir = user_defined_path + "rank_" + rank_id_str + "/";
-  return compile_cache_dir;
-}
+//std::string Common::GetCompilerCachePath() {
+//  static const std::string user_defined_path = GetUserDefineCachePath();
+//  std::string rank_id_str = common::GetEnv(kRankID);
+//  if (rank_id_str.empty()) {
+//    MS_LOG(DEBUG) << "Environment variable 'RANK_ID' is empty, using the default value: 0";
+//    rank_id_str = "0";
+//  }
+//  const std::string compile_cache_dir = user_defined_path + "rank_" + rank_id_str + "/";
+//  return compile_cache_dir;
+//}
 
 // std::string Common::GetKernelMetaTempDir() {
 //   auto cache_path = GetUserDefineCachePath();
