@@ -1372,6 +1372,19 @@ void KernelActor::DispatchDebugActor(OpContext<DeviceTensor> *const context) {
 
 bool KernelActor::LaunchKernelWithDebug(OpContext<DeviceTensor> *const context, const bool skip_launch) {
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
+  for (const auto &input : input_device_tensors_) {
+    MS_LOG(DEBUG) << "Actor: " << GetAID().Name() << ", input " << input->PrintInfo();
+  }
+  static DeviceTensor *debug_device_tensor = nullptr;
+  if (GetAID().Name() == "4581_Default/model-DeepseekV3Model/layers-CellList/0-DeepseekV3DecodeLayer/attention-DeepseekV3Attention/lkv_norm-RMSNorm/RmsNorm-op1"
+      || GetAID().Name() == "3_Default/model-DeepseekV3Model/layers-CellList/0-DeepseekV3DecodeLayer/attention-DeepseekV3Attention/lkv_norm-RMSNorm/RmsNorm-op0") {
+    MS_LOG(DEBUG) << "Mark debug device address: " << input_device_tensors[1];
+    debug_device_tensor = input_device_tensors[1];
+  }
+  if (debug_device_tensor != nullptr) {
+    // MS_LOG(DEBUG) << "Debug device tensor:" << AnfAlgo::GetValueByDeviceAddress(debug_device_tensor, 512);
+    // TODO print bf16
+  }
   static bool is_enable_mem_tracker = device::tracker::MemTrackerManager::GetInstance().IsEnabled();
   if (is_enable_mem_tracker) {
     AddNodeToGraphTracker(kernel_, GetAID().Name());
