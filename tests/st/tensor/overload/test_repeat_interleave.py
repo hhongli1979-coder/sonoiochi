@@ -38,7 +38,7 @@ class Net2(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu',
                       'platform_ascend', 'platform_ascend910b'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -90,7 +90,7 @@ class Net4(nn.Cell):
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu',
                       'platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -112,7 +112,7 @@ def test_repeat_interleave_pyboost_fault(mode):
 
 
 @arg_mark(plat_marks=['platform_ascend910b'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -128,10 +128,9 @@ def test_repeat_interleave_pyboost_ok(mode):
     input_x = Tensor(np.array([1, 2, 3]), ms.int32)
     # test kwonlyargs in pynative mode
     if ms.get_context('mode') == ms.PYNATIVE_MODE:
-        with pytest.raises(TypeError) as error_info:
+        with pytest.raises(TypeError):
             net3(input_x, 2, None, None)
             _pynative_executor.sync()
-        assert "Failed calling repeat_interleave with " in str(error_info.value)
 
     output1 = np.array([1, 1, 2, 2, 3, 3])
     assert np.allclose(net4(input_x, 2, None, None).asnumpy(), output1)

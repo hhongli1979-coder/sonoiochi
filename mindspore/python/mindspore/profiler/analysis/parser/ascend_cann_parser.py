@@ -22,8 +22,10 @@ import numpy as np
 from mindspore import log as logger
 from mindspore.profiler.analysis.parser.base_parser import BaseParser
 from mindspore.profiler.common.file_manager import FileManager
-from mindspore.profiler.common.constant import ProfilerLevel
+from mindspore.profiler.common.path_manager import PathManager
+from mindspore.profiler.common.constant import ProfilerLevel, ExportType
 from mindspore.profiler.common.ascend_msprof_exporter import AscendMsprofExporter
+from mindspore.profiler.common.log import ProfilerLogger
 
 
 class AscendMsprofParser(BaseParser):
@@ -31,6 +33,7 @@ class AscendMsprofParser(BaseParser):
 
     _MSPROF_TIMELINE_FILE_PATTERN = ["msprof_[0-9]*.json", "msprof_slice_*.json"]
     _OP_SUMMARY_FILE_PATTERN = "op_summary_*.csv"
+    OVERSIZE_MB = 1024
 
     def __init__(self, next_parser: Optional[BaseParser] = None, **kwargs):
         """Initialize AscendMsprofParser."""
@@ -39,7 +42,17 @@ class AscendMsprofParser(BaseParser):
         self._msprof_profile_output_path = self._kwargs.get(
             "msprof_profile_output_path"
         )
+        self._msprof_profile_host_path = self._kwargs.get(
+            "msprof_profile_host_path"
+        )
+        self._msprof_profile_device_path = self._kwargs.get(
+            "msprof_profile_device_path"
+        )
+        self._ascend_ms_dir = self._kwargs.get("ascend_ms_dir")
         self._profiler_level = kwargs.get("profiler_level")
+        self._export_type = kwargs.get("export_type")
+        ProfilerLogger.init(self._ascend_ms_dir)
+        self._logger = ProfilerLogger.get_instance()
         self.op_summary = None
         self.op_summary_headers = None
         self.msprof_timeline = []
@@ -55,9 +68,13 @@ class AscendMsprofParser(BaseParser):
         """
         if data is None:
             data = {}
+        self._check_msprof_data_size()
         AscendMsprofExporter(**self._kwargs).export()
+        self._logger.info("AscendMsprofExporter export done.")
         self._parse_op_summary()
+        self._logger.info("AscendMsprofParser parse op summary done.")
         self._parse_msprof_timeline()
+        self._logger.info("AscendMsprofParser parse msprof timeline done.")
         data.update(
             {
                 "op_summary": self.op_summary,
@@ -73,7 +90,8 @@ class AscendMsprofParser(BaseParser):
         Raises:
             RuntimeError: If no op summary files are found or read file failed.
         """
-        if self._profiler_level == ProfilerLevel.LevelNone.value:
+        if (self._profiler_level == ProfilerLevel.LevelNone.value or
+                self._export_type == [ExportType.Db.value]):
             return
         file_path_list = glob.glob(
             os.path.join(
@@ -101,6 +119,8 @@ class AscendMsprofParser(BaseParser):
         Raises:
             RuntimeError: If no msprof JSON files are found in the specified directory.
         """
+        if self._export_type == [ExportType.Db.value]:
+            return
         file_path_list = []
         for pattern in self._MSPROF_TIMELINE_FILE_PATTERN:
             file_path_list.extend(glob.glob(os.path.join(self._msprof_profile_output_path, pattern)))
@@ -134,3 +154,17 @@ class AscendMsprofParser(BaseParser):
             logger.error(
                 f"Failed to read file: {file_path}. Error: {str(err)}"
             )
+
+    def _check_msprof_data_size(self) -> None:
+        """Check the size of profiling data."""
+        host_data_size = PathManager.get_directory_size(self._msprof_profile_host_path)
+        device_data_size = PathManager.get_directory_size(self._msprof_profile_device_path)
+        total_size = host_data_size + device_data_size
+
+        if total_size >= self.OVERSIZE_MB:
+            msg = (
+                f"The size of profiling data is too large: {total_size} MB, "
+                "which may spend a lot of time on analysing, you can consider "
+                "reducing the number of collection steps"
+            )
+            logger.warning(msg)

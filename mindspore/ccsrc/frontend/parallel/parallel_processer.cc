@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,7 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/arithmetic_ops.h"
 #include "frontend/operator/ops.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/auto_parallel/graph_costmodel.h"
@@ -56,6 +57,15 @@
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
 #include "utils/symbolic.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "include/common/utils/anfalgo.h"
 
 using mindspore::tensor::Tensor;
 
@@ -562,6 +572,9 @@ static void ForwardCommunicationForMultiOut(OperatorVector forward_op, const CNo
 
   // step2:traverse op_list and insert node
   for (size_t index = 0; index < forward_op.size(); ++index) {
+    FwdCommDumpHandlerPtr fwd_dump_handler =
+      std::make_shared<FwdCommunicationParallelTensorDumpHandler>(node_to_insert[index]);
+    fwd_dump_handler->CollectDumpNodes(node_to_insert[index], true);
     std::string instance_name_base = FORWARD_OP;
     std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
     std::vector<AnfNodePtr> forward_input = CreateInput(forward_op[index], node_to_insert[index], instance_name);
@@ -578,6 +591,8 @@ static void ForwardCommunicationForMultiOut(OperatorVector forward_op, const CNo
     }
     forward_input[0]->set_scope(scope);
     (void)manager->Replace(node_to_insert[index], forward_node);  // using Replace function to insert node
+    (void)fwd_dump_handler->MakeInModeBwdHookBeforeFwdComm();
+    (void)fwd_dump_handler->MakeOutModeDumpBeforeFwdComm();
   }
 }
 
@@ -586,13 +601,15 @@ static CNodePtr SkipTrivialNodesMoveUp(CNodePtr node) {
   MS_EXCEPTION_IF_NULL(node);
   while (True) {
     if (IsPrimitiveCNode(node, prim::kPrimLoad) || IsInTrivialNodeList(node) || IsInAllGatherNodeList(node)) {
-      if (IsPrimitiveCNode(node->input(1), prim::kPrimMicroStepAllGather)) {
+      size_t index = IsPrimitiveCNode(node, prim::kPrimDumpGradient) ? kDumpGradientSkipIndex : 1;
+      if (IsPrimitiveCNode(node->input(index), prim::kPrimMicroStepAllGather) &&
+          !ParallelContext::GetInstance()->zero3()) {
         return node;
       }
-      if (node->input(1)->isa<Parameter>()) {
+      if (node->input(index)->isa<Parameter>()) {
         return node;
       }
-      node = node->input(1)->cast<CNodePtr>();
+      node = node->input(index)->cast<CNodePtr>();
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, node) << "The node " << node->fullname_with_scope()
                                         << " is a abnormal node in inserting mirror node.";
@@ -637,6 +654,28 @@ static bool NeedGradient(const ParameterPtr &param_ptr) {
   return false;
 }
 
+OperatorVector MirrorOpInOptShard(const ParameterPtr &param_ptr) {
+  OperatorVector backward_op;
+  std::string opt_shard_mirror_group;
+  if (param_ptr->user_data<TensorLayout>()) {
+    opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
+  }
+  if (!opt_shard_mirror_group.empty()) {
+    // mirror ops is covered in not fully use opt shard case
+    uint32_t group_rank_size = 0;
+    if (!CommManager::GetInstance().GetRankSize(opt_shard_mirror_group, &group_rank_size)) {
+      MS_LOG(EXCEPTION) << "Got the group size from the group " << opt_shard_mirror_group << " failed";
+    }
+    backward_op = CreateMirrorOps(opt_shard_mirror_group, static_cast<size_t>(group_rank_size));
+  } else if (ParallelContext::GetInstance()->zero3() &&
+             !param_ptr->user_data<TensorLayout>()->opt_shard_group().empty()) {
+    Group local_rank_group;
+    (void)g_device_manager->CreateGroup({g_device_manager->global_rank()}, &local_rank_group);
+    backward_op = CreateMirrorOps(local_rank_group.name(), 1);
+  }
+  return backward_op;
+}
+
 static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
   FuncGraphPtr func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -667,18 +706,12 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
         MS_LOG(INFO) << param_name << " do not need gradient. Skip inserting mirror.";
         continue;
       }
-      std::string opt_shard_mirror_group;
       if (param_ptr->user_data<TensorLayout>()) {
-        opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
         is_shared_param = param_ptr->user_data<TensorLayout>()->is_shared_param();
       }
-      if (!opt_shard_mirror_group.empty()) {
-        // mirror ops is covered in not fully use opt shard case
-        uint32_t group_rank_size = 0;
-        if (!CommManager::GetInstance().GetRankSize(opt_shard_mirror_group, &group_rank_size)) {
-          MS_LOG(EXCEPTION) << "Got the group size from the group " << opt_shard_mirror_group << " failed";
-        }
-        backward_op = CreateMirrorOps(opt_shard_mirror_group, static_cast<size_t>(group_rank_size));
+      auto opt_shard_mirror = MirrorOpInOptShard(param_ptr);
+      if (!opt_shard_mirror.empty()) {
+        backward_op = opt_shard_mirror;
       }
     }
     // not a RefKey
@@ -713,8 +746,15 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
       // assume Load is inserted next to parameter
       // skip Load moving up and insert mirror next to the parameter
       CNodePtr load_node = SkipTrivialNodesMoveUp(pre_node->cast<CNodePtr>());
-      InsertNode(op, load_node, 1, load_node->input(1), func_graph, mirror_op_name, param_name, root);
-      auto comm_op = load_node->input(1)->cast<CNodePtr>();
+
+      CNodePtr comm_op = nullptr;
+      if (IsPrimitiveCNode(load_node, prim::kPrimMicroStepAllGather)) {
+        InsertNode(op, node, index, pre_node, func_graph, mirror_op_name, param_name, root);
+        comm_op = node->input(index)->cast<CNodePtr>();
+      } else {
+        InsertNode(op, load_node, 1, load_node->input(1), func_graph, mirror_op_name, param_name, root);
+        comm_op = load_node->input(1)->cast<CNodePtr>();
+      }
       // add fusion flag
       auto fusion_id = AddCommOpFusionType(comm_op, param_node_pair.first);
       MS_LOG(INFO) << "Find parameter " << param_name << " for node " << GetPrimName(node->cast<CNodePtr>())
@@ -797,10 +837,10 @@ static void InsertVirtualDivOp(const VirtualDivOp &virtual_div_op, const CNodePt
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
-
+  static auto const kDropoutDoMaskInputNum = 2;
   if (IsSomePrimitive(node, DROPOUT_DO_MASK)) {
     MS_LOG(INFO) << "Handle dropout do mask, only insert the virtual div to input[0]";
-    node_size = 2;
+    node_size = kDropoutDoMaskInputNum;
   }
 
   for (size_t index = 1; index < node_size; ++index) {
@@ -1090,6 +1130,13 @@ static void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
       MS_LOG(INFO) << "The redistribution node in reshape would not be recomputed.";
       prim->set_attr(RECOMPUTE, MakeValue(do_recompute));
     }
+    if (GetPrimitiveFlag(origin_prim, kAttrOffload)) {
+      prim->set_attr(kAttrOffload, MakeValue(true));
+      const auto &backward_prefetch_iter = origin_prim_attrs.find(kAttrBackwardPrefetch);
+      if (backward_prefetch_iter != origin_prim_attrs.end()) {
+        prim->set_attr(kAttrBackwardPrefetch, backward_prefetch_iter->second);
+      }
+    }
     if (prim->name() == GET_NEXT && origin_prim_attrs.find(SYMBOLS) != origin_prim_attrs.end()) {
       prim->set_attr(SYMBOLS, origin_prim_attrs[SYMBOLS]);
     }
@@ -1315,8 +1362,8 @@ void ParallelProcessor::StepRedistribution(const CNodePtr &cnode, const NodeUser
   FuncGraphManagerPtr manager = cnode->func_graph()->manager();
   MS_EXCEPTION_IF_NULL(manager);
   // In pipeline parallel mode, redistribution is inserted after receive, not send.
-  if (IsPrimitiveCNode(cnode, prim::kPrimSend) || IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) ||
-      IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
+  if (IsOneOfPrimitiveCNode(cnode, {prim::kPrimSend, prim::kPrimMakeTuple, prim::kPrimMakeList,
+                                    prim::kPrimTensorToScalar, prim::kPrimDType, prim::kPrimDtypeToEnum})) {
     return;
   }
   // Find Redistribution next_nodes
@@ -1326,7 +1373,6 @@ void ParallelProcessor::StepRedistribution(const CNodePtr &cnode, const NodeUser
   if (next_nodes.empty()) {
     return;
   }
-  ParallelTensorDumpHandler parallel_tensordump_handler(next_nodes);
   // Find Redistribution pre_nodes
   std::vector<AnfNodePtr> pre_nodes;
   RedistributionPreNode(cnode, manager, &pre_nodes);
@@ -1335,6 +1381,8 @@ void ParallelProcessor::StepRedistribution(const CNodePtr &cnode, const NodeUser
   }
   // Insert Redistribution nodes between pre_nodes and next_nodes
   for (auto &pre_node : pre_nodes) {
+    RedistributionDumpHandlerPtr redistribution_dump_handler =
+      std::make_shared<RedistributionParallelTensorDumpHandler>(pre_nodes, next_nodes, manager);
     for (auto &next_node : next_nodes) {
       MS_LOG(INFO) << "===========Do Redistribution start============" << std::endl
                    << pre_node->fullname_with_scope() << "->" << next_node.first.first->fullname_with_scope() << "("
@@ -1342,7 +1390,7 @@ void ParallelProcessor::StepRedistribution(const CNodePtr &cnode, const NodeUser
       Redistribution(next_node.first, pre_node, next_node.second);
       MS_LOG(INFO) << "===========Do Redistribution end  ============";
     }
-    parallel_tensordump_handler.HandleParallelTensorDump();
+    (void)redistribution_dump_handler->HandleDumpAfterRedistributionNode();
     for (const auto &next_node : next_nodes) {
       if (!next_node.first.first->has_user_data(FUNC_PARAM)) {
         continue;
@@ -1428,6 +1476,8 @@ void ParallelProcessor::ForwardCommunication(OperatorVector forward_op, const CN
   std::reverse(forward_op.begin(), forward_op.end());
 
   // step2:traverse op_list and insert node
+  FwdCommDumpHandlerPtr fwd_dump_handler = std::make_shared<FwdCommunicationParallelTensorDumpHandler>(node_to_insert);
+  fwd_dump_handler->CollectDumpNodes(node_to_insert, true);
   for (size_t index = 0; index < forward_op.size(); ++index) {
     std::string instance_name_base = FORWARD_OP;
     std::string instance_name = instance_name_base + "_" + CreateInstanceName(node, index);
@@ -1446,6 +1496,8 @@ void ParallelProcessor::ForwardCommunication(OperatorVector forward_op, const CN
     forward_input[0]->set_scope(scope);
     (void)manager->Replace(node_to_insert, forward_node);  // using Replace function to insert node
   }
+  (void)fwd_dump_handler->MakeInModeBwdHookBeforeFwdComm();
+  (void)fwd_dump_handler->MakeOutModeDumpBeforeFwdComm();
 }
 
 void ParallelProcessor::InsertForwardOps(const OperatorInfoPtr &distribute_operator, const CNodePtr &cnode) {

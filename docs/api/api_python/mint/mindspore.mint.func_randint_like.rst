@@ -1,16 +1,16 @@
 mindspore.mint.randint_like
 ===========================
 
-.. py:function:: mindspore.mint.randint_like(input, low, high, *, dtype=None)
+.. py:function:: mindspore.mint.randint_like(input, low=0, high, *, dtype=None) -> Tensor
 
     返回一个Tensor，其元素为 [ `low` , `high` ) 区间的随机整数，根据 `input` 决定shape和dtype。
 
     .. warning::
-        这是一个实验性API，后续可能修改或删除
+        这是一个实验性API，后续可能修改或删除。
 
     参数：
         - **input** (Tensor) - 输入的Tensor，用来决定输出Tensor的shape和默认的dtype。
-        - **low** (int) - 随机区间的起始值。
+        - **low** (int，可选) - 随机区间的起始值。默认值： ``0`` 。
         - **high** (int) - 随机区间的结束值。
 
     关键字参数：

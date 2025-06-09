@@ -27,10 +27,11 @@ deprecated_tensor_method_map = {
 
     # 5 add
     "add": "deprecated_tensor_add",
+    "add_": "deprecated_tensor_add_",
     # 6 all
     "all": "tensor_all",
     # 7 allclose
-
+    "allclose": "tensor_allclose",
     # 8 any
     "any": "tensor_any",
     # 9 arctan2
@@ -70,11 +71,11 @@ deprecated_tensor_method_map = {
     # 26 dim
 
     # 27 div
-
+    "div": "tensor_div",
     # 28 divide
 
     # 29 eq
-    "eq": "deprecated_tensor_eq",
+
     # 30 erf
 
     # 31 exp
@@ -96,7 +97,7 @@ deprecated_tensor_method_map = {
     # 39 greater
 
     # 40 greater_equal
-
+    "greater_equal": "deprecated_tensor_greater_equal",
     # 41 gt
 
     # 42 half
@@ -135,7 +136,6 @@ deprecated_tensor_method_map = {
 
     # 59 logical_or
     "logical_or": "tensor_logical_or",
-
     # 60 long
 
     # 61 lt
@@ -181,7 +181,7 @@ deprecated_tensor_method_map = {
     # 81 permute
 
     # 82 pow
-
+    "pow": "deprecated_tensor_pow",
     # 83 prod
     "prod": "deprecated_tensor_prod",
     # 84 reciprocal
@@ -223,7 +223,7 @@ deprecated_tensor_method_map = {
     # 101 squeeze
 
     # 102 std
-
+    "std": "deprecated_tensor_std",
     # 103 sub
     "sub": "deprecated_tensor_sub",
     # 104 sum
@@ -241,7 +241,7 @@ deprecated_tensor_method_map = {
     # 110 topk
     "topk": "deprecated_tensor_topk",
     # 111 transpose
-
+    "transpose": "deprecated_tensor_transpose",
     # 112 tril
     "tril": "deprecated_tensor_tril",
     # 113 trunc
@@ -249,9 +249,9 @@ deprecated_tensor_method_map = {
     # 114 type
 
     # 115 type_as
-
+    "type_as": "deprecated_tensor_type_as",
     # 116 unbind
-
+    "unbind": "deprecated_tensor_unbind",
     # 117 unfold
 
     # 118 unique
@@ -279,13 +279,14 @@ deprecated_tensor_method_map = {
     # 129 requires_grad_
 
     # 130 sub_
-
+    "sub_": "deprecated_tensor_sub_",
     # 131 uniform_
 
     # 132 absolute
 
     # 133 bincount
     "bincount": "tensor_bincount",
+    "roll": "tensor_roll",
     # 134 diff
 
     # 135 double
@@ -323,6 +324,8 @@ deprecated_tensor_method_map = {
     # 151
 
     # 152
+    'median': 'deprecated_tensor_median',
+
     # 153 acos, arccos; acosh, arccosh, asin, arcsin; asinh, arcsinh; atan, arctan; dot
     "acos": "deprecated_tensor_acos",
     "arccos": "deprecated_tensor_arccos",
@@ -335,22 +338,57 @@ deprecated_tensor_method_map = {
     "atan": "deprecated_tensor_atan",
     "arctan": "deprecated_tensor_arctan",
     "dot": "deprecated_tensor_dot",
+    "copy_": "deprecated_tensor_copy_",
+
+    # 153
+    "logsumexp": "deprecated_tensor_logsumexp",
+
     # 154
 
     # 155
-
+    "isneginf": "deprecated_tensor_isneginf",
     # 156
 
     # 157
+    "logaddexp": "deprecated_tensor_logaddexp",
+
+    "logaddexp2": "deprecated_tensor_logaddexp2",
+
+    "xlogy": "tensor_xlogy",
 
     # 158
+    "unsqueeze": "deprecated_tensor_unsqueeze",
+    # 159 histc
+    "histc": "tensor_histc",
 
-    # 159
-
-    # 160
+    # 160 frac
+    "frac": "tensor_frac",
 
     # 161
+    "fmod": "deprecated_tensor_fmod",
+    "bitwise_or": "deprecated_bitwise_or",
+    "bitwise_and": "deprecated_bitwise_and",
+    "bitwise_xor": "deprecated_bitwise_xor",
+    "baddbmm": "deprecated_baddbmm",
 
-    # 162
+    # 162 log10
+    "log10": "tensor_log10",
+    # 732
+    "take": "deprecated_tensor_take",
 
+    # 186
+    "addcdiv": "deprecated_tensor_addcdiv",
+
+    # 501
+    "addbmm": "deprecated_tensor_addbmm",
+    # 931
+    "nansum": "deprecated_tensor_nansum",
+    # 502
+    "addmm": "deprecated_tensor_addmm",
+    # 790 addmv
+    "addmv": "deprecated_tensor_addmv",
+    # 846
+    "count_nonzero": "deprecated_tensor_count_nonzero",
+    # 1028
+    "var": "deprecated_tensor_var",
 }

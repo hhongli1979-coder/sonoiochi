@@ -21,7 +21,7 @@
 #include <algorithm>
 #include "abstract/utils.h"
 #include "kernel/gpu/cuda_impl/cuda_ops/non_zero_impl.cuh"
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -74,6 +74,11 @@ bool NonZeroGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs
   cuda_stream_ = reinterpret_cast<cudaStream_t>(stream_ptr);
   if (input_size_ == 0) {
     return true;
+  }
+  if (inputs[kIndex0]->GetShapeVector().size() == 0) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the dimension of 'x' must be greater than or equal to 1, but got 0.";
+    return false;
   }
   auto input_ptr = GetDeviceAddress<DataType>(inputs, kIndex0);
   auto output_size_ptr = GetDeviceAddress<size_t>(workspace, kIndex0);

@@ -1,7 +1,7 @@
 mindspore.Tensor.add
 ====================
 
-.. py:method:: mindspore.Tensor.add(other)
+.. py:method:: mindspore.Tensor.add(other) -> Tensor
 
     `self` 和 `other` 逐元素相加。
 
@@ -24,7 +24,7 @@ mindspore.Tensor.add
     异常：
         - **TypeError** - `other` 不是Tensor、number.Number或bool。
 
-    .. py:method:: mindspore.Tensor.add(other, alpha=1)
+    .. py:method:: mindspore.Tensor.add(other, *, alpha=1) -> Tensor
         :noindex:
 
     对 `other` 缩放后与 `self` 相加。
@@ -36,7 +36,7 @@ mindspore.Tensor.add
     .. note::
         - 当 `self` 和 `other` 的shape不同时，
           它们必须能够广播到一个共同的shape。
-        - `self`、 `other` 和 `alpha` 遵守隐式类型转换规则以使数据类型
+        - `self`、 `other` 和 `alpha` 遵守隐式类型转换规则以使数据类型\
           保持一致。
 
     参数：

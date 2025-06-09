@@ -17,24 +17,48 @@
 
 import os
 from mindspore import log as logger
-from mindspore._c_expression import DeviceManagerConf, DeviceContextManager
+from mindspore._c_expression import DeviceManagerConf, DeviceContextManager, MSContext, CollectiveManager
 from mindspore._checkparam import args_type_check
 from mindspore.parallel._ps_context import _need_reset_device_target_for_ps
 
-__all__ = ['set_device', 'set_deterministic']
+
+__all__ = ['set_device', 'set_deterministic', 'get_current_device']
+
+
+class DeviceInfo(tuple):
+    """
+    DeviceInfo class. Store the current device target and the corresponding device id.
+    """
+    def __new__(cls, device_target, device_id):
+        return super().__new__(cls, (device_target, device_id))
+
+    @property
+    def device_target(self):
+        return self[0]
+
+    @property
+    def device_id(self):
+        return self[1]
+
 
 @args_type_check(device_target=str, device_id=int)
-def set_device(device_target, device_id=0):
+def set_device(device_target, device_id=None):
     """
     Set device target and device id for running environment.
 
     Note:
         - The `device_target` must be set in the ["CPU", "GPU", "Ascend"], there is no default value.
+        - Suggest setting `device_target` and `device_id` before calling :func:`mindspore.communication.init`.
 
     Args:
         device_target (str): The target device to run, only support "Ascend", "GPU", and "CPU".
-        device_id (int): ID of the target device, the value must be in [0, device_num_per_host-1], Default: ``0`` .
-            "device_num_per_host" refers to the total number of devices on the host.
+        device_id (int, optional): ID of the target device, the value must be in [0, device_num_per_host-1],
+            where device_num_per_host refers to the total number of devices on the host. Default: ``None`` .
+            The frame will set different default behaviours according to the scenario:
+            if it is a single-card scenario, the frame will be set to 0.
+            In a distributed scenario where msrun is started, the framework will
+            automatically negotiate the available device_id values.
+            In a distributed scenario with other startup methods, the frame is set to 0.
 
     Examples:
         >>> import mindspore as ms
@@ -48,12 +72,14 @@ def set_device(device_target, device_id=0):
         logger.info("Reset device target to CPU when set_device.")
         device_target = "CPU"
 
-    is_config = True
+    is_default = False
     if device_id is None:
         device_id = 0
-        is_config = False
+        is_default = True
     if device_id < 0:
         raise ValueError("The device id must bigger than or equal to 0.")
+
+    MSContext.get_instance().set_device_target_inner(device_target)
 
     if DeviceManagerConf.get_instance().is_device_enable():
         old_device_target = DeviceManagerConf.get_instance().get_device_target()
@@ -64,19 +90,50 @@ def set_device(device_target, device_id=0):
 
     device_context = DeviceContextManager.get_instance().get_device_context(device_target)
     if device_context is not None and device_context.initialized():
-        raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed."
+        raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed, "
+                           "or before calling 'mindspore.communication.init()'. "
                            "Suggest setting it as early as possible.")
-    DeviceManagerConf.get_instance().set_device(device_target, device_id, is_config)
+    DeviceManagerConf.get_instance().set_device(device_target, device_id, is_default)
+
+
+def get_current_device():
+    """
+    Get device target and device id in the current running environment.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.set_device("Ascend", 1)
+        >>> ms.get_current_device()
+        ('Ascend', 1)
+        >>> ms.get_current_device().device_target
+        'Ascend'
+        >>> ms.get_current_device().device_id
+        1
+    """
+    device_target = DeviceManagerConf.get_instance().get_device_target()
+    device_id = DeviceManagerConf.get_instance().get_device_id()
+    return DeviceInfo(device_target, device_id)
+
 
 @args_type_check(deterministic=bool)
 def set_deterministic(deterministic):
     """
     Enables or disables deterministic computing.
 
-    When deterministic computing is enabled, the same output is generated if an operator is executed
-    for multiple times with the same hardware and input.This often slows down operator execution.
+    This configuration is a global configuration, and once enabled, subsequent calculation operations
+    will follow the configuration setting. When deterministic computing is enabled, the same output
+    is generated if an operator is executed for multiple times with the same hardware and input. This often
+    slows down operator execution.
 
     The framework not enabled deterministic computation by default.
+
+    Note:
+        - In distributed scenario, we suggest user to set deterministic computing before
+          calling :func:`mindspore.communication.init` to enable deterministic operation for
+          communication operators in the global communication group.
+        - The fixed method for deterministic calculation must be in the same main process as the network,
+          operator, etc. Only one deterministic state can be set in the same thread, and it is not recommended
+          to set deterministic state multiple times in one thread.
 
     Args:
         deterministic (bool): Whether to enable deterministic computing.
@@ -86,9 +143,12 @@ def set_deterministic(deterministic):
         >>> ms.set_deterministic(True)
     """
     # Check the configuration environment whether valid.
-    _check_runtime_conf_env_valid()
     if DeviceManagerConf.get_instance().is_deterministic_configured():
         raise RuntimeError("The 'mindspore.set_deterministic' can not be set repeatedly.")
+
+    # Must wait for all async created groups to be initialized so that
+    # deterministic feature could be consistent between all processes.
+    CollectiveManager.get_instance().wait_all_comm_init()
 
     # Check the hccl_deterministic and te_parallel_compiler.
     hccl_deterministic = os.getenv("HCCL_DETERMINISTIC")
@@ -115,29 +175,3 @@ def set_deterministic(deterministic):
             del os.environ["TE_PARALLEL_COMPILER"]
 
     DeviceManagerConf.get_instance().set_deterministic(deterministic)
-
-def _check_runtime_conf_env_valid():
-    """
-    Check whether the configuration environment of runtime is valid. If the environment is invalid, throw an exception.
-    The two checks are as follows:
-    1. Check the device must be initialized:
-    The 'mindspore.set_device' is configured to indicate that the device has been initialized.
-    2. Check the runtime cannot be initialized:
-    The kernel on the device has been executed to indicate that the runtime has been initialized.
-    """
-    if not DeviceManagerConf.get_instance().is_device_enable():
-        raise RuntimeError("The device has not been initialized, please set 'mindspore.set_device' first.")
-
-    device_target = DeviceManagerConf.get_instance().get_device_target()
-    device_context = DeviceContextManager.get_instance().get_device_context(device_target)
-    if device_context is not None and device_context.initialized():
-        raise RuntimeError("The runtime has been initialized, please set it before the kernel is executed."
-                           "Suggest setting it as early as possible, but after the 'mindspore.set_device'.")
-
-def _check_device_vaild():
-    '''
-    Check the device must be initialized:
-    The 'mindspore.set_device' is configured to indicate that the device has been initialized.
-    '''
-    if not DeviceManagerConf.get_instance().is_device_enable():
-        raise RuntimeError("The device has not been initialized, please set 'mindspore.set_device' first.")

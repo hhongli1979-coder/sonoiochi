@@ -18,10 +18,11 @@
 #include <algorithm>
 #include <typeinfo>
 #include <functional>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace non_zero_cpu {
 namespace {
 constexpr size_t kInputNum = 1;
 constexpr size_t kOutputNum = 1;
@@ -77,6 +78,11 @@ bool NonZeroCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
     return true;
   }
 
+  if (inputs[kIndex0]->GetShapeVector().size() == 0) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the dimension of 'x' must be greater than or equal to 1, but got 0.";
+    return false;
+  }
   auto input_addr = static_cast<T *>(inputs[0]->device_ptr());
   auto output_addr = static_cast<int64_t *>(outputs[0]->device_ptr());
   real_output_size_ = NonZeroCompute(input_addr, output_addr, input_size_);
@@ -163,5 +169,6 @@ std::vector<KernelAttr> NonZeroCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, NonZero, NonZeroCpuKernelMod);
+}  // namespace non_zero_cpu
 }  // namespace kernel
 }  // namespace mindspore

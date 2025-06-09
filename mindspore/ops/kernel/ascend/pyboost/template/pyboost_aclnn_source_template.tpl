@@ -13,21 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "kernel/ascend/pyboost/auto_generate/${operator_name}.h"
-${customize_include}
 #include "runtime/hardware/device_context_manager.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+${ops_inc}
+${merge_op_header}
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-${return_type} ${op_name}Ascend::Call(${call_args_with_type}) {
-  ${call_impl}
-}
-MS_REG_PYBOOST_OP(Ascend, ${op_name});
-${register_custom_kernel}
+${merge_op_function}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_ASCEND_UTILS_H_
-#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_ASCEND_UTILS_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_COMMON_ASCEND_UTILS_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_COMMON_ASCEND_UTILS_H_
 
 #include <pthread.h>
 
@@ -27,72 +27,17 @@
 
 #include "include/backend/kernel_graph.h"
 #include "utils/ms_context.h"
+#include "acl/acl_rt.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-template <typename Map, typename K = typename Map::key_type, typename V = typename Map::mapped_type>
-std::string MapToString(const Map &value) {
-  std::stringstream buffer;
-  buffer << "{";
-  for (auto it = value.begin(); it != value.end(); it++) {
-    if (it != value.begin()) {
-      buffer << ", ";
-    }
-    buffer << it->first << ": " << it->second;
-  }
-  buffer << "}";
-  return buffer.str();
-}
 
-class ErrorManagerAdapter {
- public:
-  ErrorManagerAdapter() = default;
-  ~ErrorManagerAdapter() = default;
-  static bool Init();
-  static std::string GetErrorMessage(bool add_title = false);
+bool EnableDvmComm();
 
- private:
-  static void MessageHandler(std::ostringstream *oss);
-
- private:
-  static std::mutex initialized_mutex_;
-  static bool initialized_;
-};
-
-std::string GetErrorMsg(uint32_t rt_error_code);
-
-void *callback_thread_func(void *data);
-
-// Callback thread for ascend streams.
-struct CallbackThread {
-  ~CallbackThread() { cancel(); }
-
-  // pthread_cancel may cause bug now, so just set flag to false.
-  void cancel() {
-    if (flag_.load()) {
-      flag_.store(false);
-    }
-  }
-
-  int create() {
-    flag_.store(true);
-    return pthread_create(&thread_, nullptr, &callback_thread_func, this);
-  }
-
-  pthread_t thread_;
-  std::atomic_bool flag_{true};
-  int32_t default_timeout_{500};
-};
-using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
-
-bool EnableLccl();
-
-void InitializeAcl();
-
-BACKEND_EXPORT std::string GetFormatMode();
+void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights, aclrtStream stream);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_ASCEND_UTILS_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_COMMON_ASCEND_UTILS_H_

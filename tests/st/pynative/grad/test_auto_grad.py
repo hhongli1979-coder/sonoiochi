@@ -14,14 +14,15 @@
 # ============================================================================
 """ test_auto_grad """
 
-import os
 import numpy as np
-os.environ['MS_PYNATIVE_CONFIG_STATIC_SHAPE'] = '1'
 import mindspore
 from mindspore.ops import composite as C
 from mindspore import Tensor, Parameter
 from mindspore import nn
 from mindspore import ops
+from mindspore.common.api import _pynative_executor
+from mindspore.ops.composite import GradOperation
+from tests.mark_utils import arg_mark
 
 
 class MultiInputNet(nn.Cell):
@@ -140,6 +141,29 @@ class StopGradientNet(nn.Cell):
         return z
 
 
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_auto_grad_input_asnumpy():
+    """
+    Feature: Test auto grad multi input
+    Description: Test multi input with asnumpy.
+    Expectation: Success.
+    """
+    x = Tensor([0], mindspore.float32) + 1
+    y = Tensor([0], mindspore.float32) + 2
+    z = Tensor([0], mindspore.float32) + 3
+    # convert tensor and device to host.
+    x.asnumpy()
+    y.asnumpy()
+    z.asnumpy()
+    net = MultiInputNet()
+    grad_net = C.GradOperation(get_all=True)
+    grads = grad_net(net)(x, (y, z))
+    assert np.allclose(grads[0][0].asnumpy(), np.array([4], dtype=np.float32), 0.00001, 0.00001)
+
+
 def test_auto_grad_multi_input():
     """
     Feature: Test auto grad multi input
@@ -151,10 +175,6 @@ def test_auto_grad_multi_input():
     z = Tensor([3], mindspore.float32)
     net = MultiInputNet()
     grad_net = C.GradOperation(get_all=True)
-    grads = grad_net(net)(x, (y, z))
-    assert np.allclose(grads[0].asnumpy(), np.array([4], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32),
-                   (Tensor(shape=[None], dtype=mindspore.float32), Tensor(shape=[None], dtype=mindspore.float32)))
     grads = grad_net(net)(x, (y, z))
     assert np.allclose(grads[0].asnumpy(), np.array([4], dtype=np.float32), 0.00001, 0.00001)
 
@@ -169,10 +189,6 @@ def test_auto_grad_multi_input_op():
     y = Tensor([2], mindspore.float32)
     net = ConcatNet()
     grad_net = C.GradOperation(get_all=True)
-    grads = grad_net(net)(x, y)
-    assert np.allclose(grads[0].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
-    assert np.allclose(grads[1].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32), Tensor(shape=[None], dtype=mindspore.float32))
     grads = grad_net(net)(x, y)
     assert np.allclose(grads[0].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
     assert np.allclose(grads[1].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
@@ -191,10 +207,6 @@ def test_auto_grad_stack_op():
     grads = grad_net(net)(x, y)
     assert np.allclose(grads[0].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
     assert np.allclose(grads[1].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32), Tensor(shape=[None], dtype=mindspore.float32))
-    grads = grad_net(net)(x, y)
-    assert np.allclose(grads[0].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
-    assert np.allclose(grads[1].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
 
 
 def test_ir_grad_multi_output():
@@ -205,9 +217,6 @@ def test_ir_grad_multi_output():
     """
     input1 = Tensor(np.arange(9).astype("float32"))
     net = SplitNet()
-    grad = mindspore.grad(net)(input1)
-    assert np.allclose(grad.asnumpy(), np.array([1, 1, 1, 1, 1, 1, 1, 1, 1], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
     grad = mindspore.grad(net)(input1)
     assert np.allclose(grad.asnumpy(), np.array([1, 1, 1, 1, 1, 1, 1, 1, 1], dtype=np.float32), 0.00001, 0.00001)
 
@@ -222,9 +231,6 @@ def test_auto_grad_multi_output_add_gradient():
     net = SplitAddNet()
     grad = mindspore.grad(net)(input1)
     assert np.allclose(grad.asnumpy(), np.array([3, 3, 3, 2, 2, 2, 0, 0, 0], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
-    grad = mindspore.grad(net)(input1)
-    assert np.allclose(grad.asnumpy(), np.array([3, 3, 3, 2, 2, 2, 0, 0, 0], dtype=np.float32), 0.00001, 0.00001)
 
 
 def test_auto_grad_not_register_expander_op():
@@ -235,9 +241,6 @@ def test_auto_grad_not_register_expander_op():
     """
     input1 = Tensor([2], mindspore.float32)
     net = InsertGradientOfNet()
-    grad = mindspore.grad(net)(input1)
-    assert np.allclose(grad.asnumpy(), np.array([32], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
     grad = mindspore.grad(net)(input1)
     assert np.allclose(grad.asnumpy(), np.array([32], dtype=np.float32), 0.00001, 0.00001)
 
@@ -253,9 +256,6 @@ def test_auto_grad_weights_grad():
     grad_net = C.GradOperation(get_all=True, get_by_list=True)
     grads = grad_net(net, [net.p1])(x)
     assert np.allclose(grads[0][0].asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
-    grads = grad_net(net, [net.p1])(x)
-    assert np.allclose(grads[0][0].asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
 
 
 def test_auto_grad_single_weight():
@@ -267,9 +267,6 @@ def test_auto_grad_single_weight():
     x = Tensor([1], mindspore.float32)
     net = NormalNet()
     grad_net = C.GradOperation(get_all=True, get_by_list=True)
-    grads = grad_net(net, [net.p1])(x)
-    assert np.allclose(grads[0][0].asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
     grads = grad_net(net, [net.p1])(x)
     assert np.allclose(grads[0][0].asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
 
@@ -286,9 +283,6 @@ def test_auto_grad_with_sens():
     grad_net = C.GradOperation(get_all=True, get_by_list=True, sens_param=True)
     grads = grad_net(net, [net.p1])(x, sens)
     assert np.allclose(grads[0][0].asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
-    grads = grad_net(net, [net.p1])(x, sens)
-    assert np.allclose(grads[0][0].asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
 
 
 def test_auto_grad_none_inputs_and_weights():
@@ -301,9 +295,6 @@ def test_auto_grad_none_inputs_and_weights():
     y = Tensor([2], mindspore.float32)
     net = NoneTensorInputNet()
     grad_net = C.GradOperation(get_all=True, get_by_list=True)
-    grads = grad_net(net)((x, y))
-    assert len(grads) == 2
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
     grads = grad_net(net)((x, y))
     assert len(grads) == 2
     assert not grads[0]
@@ -320,9 +311,6 @@ def test_auto_grad_by_position():
     net = NormalNet()
     _, grad = ops.value_and_grad(net)(x)
     assert np.allclose(grad.asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
-    _, grad = ops.value_and_grad(net)(x)
-    assert np.allclose(grad.asnumpy(), np.array([2], dtype=np.float32), 0.00001, 0.00001)
 
 
 def test_auto_grad_return_param():
@@ -334,9 +322,6 @@ def test_auto_grad_return_param():
     x = Tensor([2], mindspore.float32)
     net = ParamNet()
     grad_net = C.GradOperation(get_all=True, get_by_list=True)
-    grads = grad_net(net)(x)
-    assert np.allclose(grads[1][0].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
     grads = grad_net(net)(x)
     assert np.allclose(grads[1][0].asnumpy(), np.array([1], dtype=np.float32), 0.00001, 0.00001)
 
@@ -353,10 +338,6 @@ def test_auto_grad_stop_gradient():
     grads = grad_net(net)(x)
     assert np.allclose(grads[0][0].asnumpy(), np.array([0], dtype=np.float32), 0.00001, 0.00001)
     assert np.allclose(grads[1][0].asnumpy(), np.array([4], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
-    grads = grad_net(net)(x)
-    assert np.allclose(grads[0][0].asnumpy(), np.array([0], dtype=np.float32), 0.00001, 0.00001)
-    assert np.allclose(grads[1][0].asnumpy(), np.array([4], dtype=np.float32), 0.00001, 0.00001)
 
 
 def test_auto_grad_bprop_net():
@@ -369,6 +350,89 @@ def test_auto_grad_bprop_net():
     net = CustomBpropNet()
     grad = mindspore.grad(net)(x)
     assert np.allclose(grad.asnumpy(), np.array([8], dtype=np.float32), 0.00001, 0.00001)
-    net.set_inputs(Tensor(shape=[None], dtype=mindspore.float32))
+
+
+class NoneCustomNet(nn.Cell):
+    def construct(self, x, y):
+        y = x * x
+        return y
+
+    def bprop(self, *args):
+        return args[0] * 2, None
+
+
+class NoneAddNet(nn.Cell):
+    def __init__(self):
+        super(NoneAddNet, self).__init__()
+        self.net = NoneCustomNet()
+
+    def construct(self, x):
+        y = x * x
+        output = self.net(x, y)
+        h = y + output
+        return h
+
+
+def test_auto_grad_none_add_net():
+    """
+    Feature: Test auto grad none add
+    Description: Test auto grad none add.
+    Expectation: Success.
+    """
+    x = Tensor([2.0], mindspore.float32)
+    net = NoneAddNet()
     grad = mindspore.grad(net)(x)
-    assert np.allclose(grad.asnumpy(), np.array([8], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(grad.asnumpy(), np.array([8.], dtype=np.float32), 0.00001, 0.00001)
+
+
+def first_grad_net(x):
+    return x * x
+
+
+def nested_grad_net(x):
+    grad_param = GradOperation(True, True, False)
+    _pynative_executor.set_grad_flag(True)
+    _pynative_executor.check_run(grad_param, first_grad_net, None, None, True, x, create_graph=False)
+    _pynative_executor.new_graph(first_grad_net, x)
+    output = first_grad_net(x)
+    _pynative_executor.end_graph(first_grad_net, output, x)
+    grads = _pynative_executor.grad(first_grad_net, grad_param, None, None, x)
+    return grads + x
+
+
+def test_check_run_first_order_net():
+    """
+    Feature: Test auto grad check run.
+    Description: Test auto grad check run.
+    Expectation: Success.
+    """
+    x = Tensor([2], mindspore.float32)
+    grad = mindspore.grad(nested_grad_net)(x)
+    assert np.allclose(grad.asnumpy(), np.array([1.0], dtype=np.float32), 0.00001, 0.00001)
+
+
+class TestRequiresGradMatmulNet(nn.Cell):
+    def __init__(self):
+        super(TestRequiresGradMatmulNet, self).__init__()
+        self.p1 = Parameter(Tensor(np.ones((5000, 5000), dtype=np.float32)))
+        self.p1.register_hook(lambda: "enter hook")
+        self.p1.requires_grad = False
+
+    def construct(self, x):
+        y = ops.stop_gradient(x)
+        res = ops.mul(y, self.p1)
+        z = res * res * res
+        return z
+
+
+def test_requires_grad_memory_check():
+    """
+    Feature: Test auto grad requires grad memory.
+    Description: Test auto grad memory.
+    Expectation: Success.
+    """
+    x = Tensor(np.ones((5000, 5000), dtype=np.float32))
+    net = TestRequiresGradMatmulNet()
+    _ = mindspore.grad(net)(x)
+    print('memory', mindspore.hal.max_memory_allocated())
+    assert mindspore.hal.max_memory_allocated() < 500100000

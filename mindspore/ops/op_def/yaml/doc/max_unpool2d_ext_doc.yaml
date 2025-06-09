@@ -6,8 +6,8 @@ max_unpool2d_ext:
 
         .. math::
             \begin{array}{ll} \\
-            H_{out} = (H{in} - 1) \times stride[0] - 2 \times padding[0] + kernel\_size[0] \\
-            W_{out} = (W{in} - 1) \times stride[1] - 2 \times padding[1] + kernel\_size[1] \\
+            H_{out} = (H_{in} - 1) \times stride[0] - 2 \times padding[0] + kernel\_size[0] \\
+            W_{out} = (W_{in} - 1) \times stride[1] - 2 \times padding[1] + kernel\_size[1] \\
             \end{array}
 
         .. warning::
@@ -28,7 +28,7 @@ max_unpool2d_ext:
             TypeError: If data type of `input` or `indices` is not supported.
             TypeError: If `kernel_size`, `stride` or `padding` is neither an int nor a tuple.
             ValueError: If numbers in `stride`, `padding` or `kernel_size` are not positive.
-            ValueError: If the shape of `input` and `indices` are different.
+            ValueError: If the shapes of `input` and `indices` are different.
             ValueError: If the length of `input` is not 3 or 4.
             ValueError: If the type of `output_size` is not tuple.
             ValueError: If `output_size` is not close to output size computed by attr `kernel_size`, `stride`, `padding`.

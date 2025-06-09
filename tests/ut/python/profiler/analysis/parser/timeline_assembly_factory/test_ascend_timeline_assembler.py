@@ -24,6 +24,7 @@ from mindspore.profiler.analysis.parser.timeline_event.timeline_event_pool impor
 from mindspore.profiler.analysis.parser.timeline_assembly_factory.ascend_timeline_assembler import (
     AscendTimelineAssembler
 )
+from mindspore.profiler.analysis.parser.timeline_event.fwk_event import OpRangeStructField
 
 
 # pylint: disable=protected-access
@@ -57,28 +58,18 @@ class TestAscendTimelineAssembler(unittest.TestCase):
     def _create_base_fwk_data(self, op_name, op_type, start_us, end_us, thread_id):
         """Create base framework operation data."""
         return {
-            FileConstant.FIX_SIZE_DATA: (
-                start_us,    # start_us
-                end_us,      # end_us
-                1,          # sequence_number
-                1,          # process_id
-                thread_id,  # start_thread_id
-                thread_id,  # end_thread_id
-                thread_id,  # forward_thread_id
-                123,        # flow_id
-                0,          # step_id
-                1,          # level
-                False       # is_async
-            ),
-            3: op_name,
-            9: f"type:{op_type}"
+            FileConstant.FIX_SIZE_DATA: (thread_id, 123, 0, start_us, end_us, 1, 1, 2, 3, 1, False, False, True),
+            OpRangeStructField.NAME.value: op_name,
+            OpRangeStructField.FULL_NAME.value: op_name,
+            OpRangeStructField.MODULE_GRAPH.value: "",
+            OpRangeStructField.EVENT_GRAPH.value: "",
+            OpRangeStructField.CUSTOM_INFO.value: f"type:{op_type}"
         }
 
     def _create_fwk_kbk_model_data(self):
         """Create framework operation data for KBK mode."""
-        return [self._create_base_fwk_data(
-            "KernelLaunch::Default/network-TrainOneStepCell/MatMul",
-            "MatMul", 1000000, 2000000, 100)]
+        return [self._create_base_fwk_data("KernelLaunch::Default/network-TrainOneStepCell/MatMul",
+                                           "MatMul", 1000000, 2000000, 100)]
 
     def _create_fwk_graph_model_data(self):
         """Create framework operation data for Graph mode."""
@@ -101,10 +92,10 @@ class TestAscendTimelineAssembler(unittest.TestCase):
         """Create framework operation data for mstx."""
         return [
             self._create_base_fwk_data(
-                "mstx_mark_op",
+                "Mstx_mark_op",
                 "mstx", 1000000, 2000000, 100),
             self._create_base_fwk_data(
-                "mstx_range_start_op",
+                "Mstx_range_start_op",
                 "mstx", 2500000, 3500000, 100)
         ]
 
@@ -160,7 +151,7 @@ class TestAscendTimelineAssembler(unittest.TestCase):
             "ph": EventConstant.META_EVENT,
             "pid": 100,
             "tid": 0,
-            "args": {"name": TimelineLayerName.MSTX.value}
+            "args": {"name": 'python'}
         }
 
         msprof_meta_data = {
@@ -347,23 +338,23 @@ class TestAscendTimelineAssembler(unittest.TestCase):
         Timeline visualization:
             Framework Layer:
                    ts(1000)                                                          te(2000)
-            tid1    |-------------------- mstx_range_event_1 ---------------------------|
+            tid1    |-------------------- Mstx_range_event_1 ---------------------------|
                                                            ts(1600)            te(1900)
-            tid2                                           |-- mstx_range_event_2 --|
+            tid2                                           |-- Mstx_range_event_2 --|
 
             MSTX Layer:
                         ts(1200)                                                te(1900)
-            tid1        |------------------- mstx_range_event_1 -------------------|
+            tid1        |------------------- Mstx_range_event_1 -------------------|
                                                            ts(1650)        te(1850)
-            tid2                                            |-mstx_range_event_2-|
+            tid2                                            |-Mstx_range_event_2-|
         """
 
         fwk_mstx_event_1 = FwkCompleteEvent(self._create_base_fwk_data(
-            "mstx_range_event_1",
+            "Mstx_range_event_1",
             "mstx", 1000000, 2000000, 100))
 
         mstx_event_1 = MsprofCompleteEvent({
-            "name": "mstx_range_event_1",
+            "name": "Mstx_range_event_1",
             "ph": EventConstant.COMPLETE_EVENT,
             "pid": 100,
             "tid": 100,
@@ -372,11 +363,11 @@ class TestAscendTimelineAssembler(unittest.TestCase):
         })
 
         fwk_mstx_event_2 = FwkCompleteEvent(self._create_base_fwk_data(
-            "mstx_range_event_2",
+            "Mstx_range_event_2",
             "mstx", 1600000, 1900000, 200))
 
         mstx_event_2 = MsprofCompleteEvent({
-            "name": "mstx_range_event_2",
+            "name": "Mstx_range_event_2",
             "ph": EventConstant.COMPLETE_EVENT,
             "pid": 100,
             "tid": 200,
@@ -385,7 +376,7 @@ class TestAscendTimelineAssembler(unittest.TestCase):
         })
 
         # Create and setup MSTX pool
-        mstx_pool = TimelineEventPool(TimelineLayerName.MSTX.value)
+        mstx_pool = TimelineEventPool('python')
         mstx_pool.add_event(mstx_event_1)
         mstx_pool.add_event(mstx_event_2)
 

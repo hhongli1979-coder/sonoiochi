@@ -26,7 +26,7 @@
 #include <fstream>
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "src/extendrt/delegate/delegate_utils.h"
-#include "ccsrc/kernel/common_utils.h"
+#include "common/common_utils.h"
 #include "ccsrc/include/backend/optimizer/helper.h"
 #include "ccsrc/include/common/utils/convert_utils.h"
 #include "common/config_infos.h"
@@ -34,6 +34,8 @@
 #include "src/extendrt/utils/func_graph_utils.h"
 #include "src/extendrt/delegate/tensorrt/optimizer/tensorrt_optimizer.h"
 #include "infer/custom.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore::lite {
 namespace {

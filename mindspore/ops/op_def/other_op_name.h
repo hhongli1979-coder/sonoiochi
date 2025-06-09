@@ -54,6 +54,8 @@ constexpr auto kAlltoAllOpName = "AlltoAll";
 constexpr auto kAllToAllOpName = "AllToAll";
 constexpr auto kAllToAllvOpName = "AllToAllv";
 constexpr auto kAlltoAllVOpName = "AlltoAllV";
+constexpr auto kAllGatherVOpName = "AllGatherV";
+constexpr auto kReduceScatterVOpName = "ReduceScatterV";
 constexpr auto kAlltoAllVGEOpName = "AlltoAllVGE";
 constexpr auto kBarrierOpName = "Barrier";
 constexpr auto kMatMulAllReduceOpName = "MatMulAllReduce";
@@ -61,6 +63,7 @@ constexpr auto kBatchISendIRecvOpName = "BatchISendIRecv";
 constexpr auto kCustomExtOpName = "CustomExt";
 // View op
 constexpr auto kBroadcastToViewOpName = "BroadcastToView";
+constexpr auto kTransposeExtViewOpName = "TransposeExtView";
 constexpr auto kTransposeViewOpName = "TransposeView";
 constexpr auto kReshapeViewOpName = "ReshapeView";
 constexpr auto kSplitViewOpName = "SplitView";

@@ -151,6 +151,10 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
 
   Status GetNextRowPullMode(TensorRow *const row) override;
 
+  /// Used by independent dataset mode to stop the subprocess
+  /// \return Status The status code returned
+  Status Terminate() override;
+
  private:
   // A helper function to create jobs for workers.
   Status GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job, int32_t worker_id);
@@ -188,7 +192,7 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   // @return Status The status code returned
   Status WorkerEntry(int32_t worker_id) override;  //  In: workerId assigned by tree_
 
-#if !defined(BUILD_LITE) && defined(ENABLE_D)
+#if defined(ENABLE_D)
   // Private function for worker thread to perform TensorOp's compute function and get the result.
   // @param in_row Input TensorRow
   // @param[out] out_row Generated TensorRow
@@ -218,7 +222,7 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   // @return - Status
   Status InitPrivateVariable(std::unordered_map<std::string, int32_t> *col_name_id_map);
 
-#if !defined(BUILD_LITE) && defined(ENABLE_D)
+#if defined(ENABLE_D)
   // Init Ascend910B resource.
   // @return - Status
   Status InitResource(const std::vector<std::vector<std::shared_ptr<TensorOp>>> &tfuncs,
@@ -228,6 +232,8 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   // @return - Status
   Status ComputeIsDvpp(const std::shared_ptr<TensorOp> tfunc, TensorRow *i_row, TensorRow *o_row,
                        device::DeviceContext *device_context, size_t stream_id);
+
+  std::mutex device_context_mutex_;
 #endif
 
  protected:

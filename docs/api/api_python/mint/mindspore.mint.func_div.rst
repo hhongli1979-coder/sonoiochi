@@ -1,9 +1,9 @@
 mindspore.mint.div
 =====================
 
-.. py:function:: mindspore.mint.div(input, other, *, rounding_mode=None)
+.. py:function:: mindspore.mint.div(input, other, *, rounding_mode=None) -> Tensor
 
-    逐元素计算当前Tensor除以输入的另一个Tensor的商。
+    逐元素计算 `input` 除以 `other` 的商。
 
     .. math::
         out_{i} = input_{i} / other_{i}
@@ -14,15 +14,15 @@ mindspore.mint.div
         - 两个输入遵循隐式类型转换规则，使数据类型保持一致。
 
     参数：
-        - **input** (Union[Tensor, Number, bool]) - 第一个输入，为 Number，或 bool，或数据类型为 Number 或 bool 的 Tensor。
-        - **other** (Union[Tensor, Number, bool]) - 另一个输入，为数值型，或 bool，或数据类型为 Number 或 bool 的 Tensor。
+        - **input** (Union[Tensor, Number, bool]) - 被除数。
+        - **other** (Union[Tensor, Number, bool]) - 除数。
 
     关键字参数：
         - **rounding_mode** (str, 可选) - 应用于结果的舍入类型。三种类型被定义为 ``None`` 、 ``"floor"`` 和 ``"trunc"`` 。默认值： ``None`` 。
 
-          - **None**: 默认行为。相当于Python中的 `true division` 或NumPy中的 `true_divide` 。
-          - **"floor"**: 将除法的结果向下舍入。相当于Python中的 `floor division` 或NumPy中的 `floor_divide` 。
-          - **"trunc"**: 将除法的结果舍入到零。相当于C语言风格的整数除法。
+          - **None**：默认行为。相当于Python中的 `true division` 或NumPy中的 `true_divide` 。
+          - **"floor"**：将除法的结果向下舍入。相当于Python中的 `floor division` 或NumPy中的 `floor_divide` 。
+          - **"trunc"**：将除法的结果舍入到零。相当于C语言风格的整数除法。
 
     返回：
         Tensor，输出的shape与广播后的shape相同，数据类型取两个输入中精度较高或数字较高的。

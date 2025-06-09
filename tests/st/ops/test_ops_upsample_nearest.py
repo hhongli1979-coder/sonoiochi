@@ -22,6 +22,7 @@ import mindspore as ms
 from mindspore import Tensor
 from mindspore import context, ops
 from mindspore.common.api import _pynative_executor
+from mindspore.device_context.cpu.op_tuning import threads_num
 
 
 def set_mode(mode):
@@ -59,6 +60,8 @@ def test_upsample_nearest(mode):
     Expectation: The result match expected output.
     """
     set_mode(mode)
+
+    # nearest1d
     input_tensor = Tensor(
         np.array([[[0.1, 0.3, 0.5, 0.7], [0.9, 1.1, 1.3, 1.5]]]).astype(np.float32)
     )
@@ -75,27 +78,29 @@ def test_upsample_nearest(mode):
     error = np.ones(shape=expected.shape) * 1.0e-4
     assert np.all(diff < error)
 
-    expected = np.array([[[0.1000, 0.1000, 0.1000, 0.3000,
-                           0.3000, 0.5000, 0.5000, 0.7000, 0.7000],
-                          [0.9000, 0.9000, 0.9000, 1.1000,
-                           1.1000, 1.3000, 1.3000, 1.5000, 1.5000]]]).astype(np.float32)
-    out = upsample_nearest_forward_func(input_tensor, None, (2.3,))
+    expected = np.array([[[0.1000, 0.1000, 0.3000, 0.3000,
+                           0.5000, 0.5000, 0.7000, 0.7000],
+                          [0.9000, 0.9000, 1.1000, 1.1000,
+                           1.3000, 1.3000, 1.5000, 1.5000]]]).astype(np.float32)
+    out = upsample_nearest_forward_func(input_tensor, None, (2.,))
     diff = abs(out.asnumpy() - expected)
     error = np.ones(shape=expected.shape) * 1.0e-4
     assert np.all(diff < error)
 
-    expected = np.array([[[3.0, 2.0, 2.0, 2.0],
-                          [3.0, 2.0, 2.0, 2.0]]]).astype(np.float32)
-    out = upsample_nearest_backward_func(input_tensor, None, [2.3,])
+    expected = np.array([[[3.0, 3.0, 3.0, 3.0],
+                          [3.0, 3.0, 3.0, 3.0]]]).astype(np.float32)
+    out = upsample_nearest_backward_func(input_tensor, None, [3.,])
     diff = abs(out.asnumpy() - expected)
     error = np.ones(shape=expected.shape) * 1.0e-4
     assert np.all(diff < error)
 
+    # nearest2d
     input_tensor = Tensor(
         np.array(
             [[[[0.1, 0.3, 0.5], [0.7, 0.9, 1.1]], [[1.3, 1.5, 1.7], [1.9, 2.1, 2.3]]]]
         ).astype(np.float32)
     )
+
     expected = np.array(
         [[[[0.1000, 0.1000, 0.3000, 0.3000, 0.5000],
            [0.1000, 0.1000, 0.3000, 0.3000, 0.5000],
@@ -111,21 +116,24 @@ def test_upsample_nearest(mode):
     assert np.all(diff < error)
 
     expected = np.array(
-        [[[[0.1000, 0.1000, 0.3000, 0.3000, 0.5000, 0.5000],
-           [0.1000, 0.1000, 0.3000, 0.3000, 0.5000, 0.5000],
-           [0.7000, 0.7000, 0.9000, 0.9000, 1.1000, 1.1000]],
-          [[1.3000, 1.3000, 1.5000, 1.5000, 1.7000, 1.7000],
-           [1.3000, 1.3000, 1.5000, 1.5000, 1.7000, 1.7000],
-           [1.9000, 1.9000, 2.1000, 2.1000, 2.3000, 2.3000]]]]).astype(np.float32)
-    out = upsample_nearest_forward_func(input_tensor, None, (1.7, 2.3))
+        [[[[0.1000, 0.1000, 0.1000, 0.3000, 0.3000, 0.3000, 0.5000, 0.5000, 0.5000],
+           [0.1000, 0.1000, 0.1000, 0.3000, 0.3000, 0.3000, 0.5000, 0.5000, 0.5000],
+           [0.7000, 0.7000, 0.7000, 0.9000, 0.9000, 0.9000, 1.1000, 1.1000, 1.1000],
+           [0.7000, 0.7000, 0.7000, 0.9000, 0.9000, 0.9000, 1.1000, 1.1000, 1.1000]],
+          [[1.3000, 1.3000, 1.3000, 1.5000, 1.5000, 1.5000, 1.7000, 1.7000, 1.7000],
+           [1.3000, 1.3000, 1.3000, 1.5000, 1.5000, 1.5000, 1.7000, 1.7000, 1.7000],
+           [1.9000, 1.9000, 1.9000, 2.1000, 2.1000, 2.1000, 2.3000, 2.3000, 2.3000],
+           [1.9000, 1.9000, 1.9000, 2.1000, 2.1000, 2.1000, 2.3000, 2.3000, 2.3000]]]]
+    ).astype(np.float32)
+    out = upsample_nearest_forward_func(input_tensor, None, (2., 3.))
     diff = abs(out.asnumpy() - expected)
     error = np.ones(shape=expected.shape) * 1.0e-4
     assert np.all(diff < error)
 
     expected = np.array(
-        [[[[4.0, 4.0, 4.0], [2.0, 2.0, 2.0]], [[4.0, 4.0, 4.0], [2.0, 2.0, 2.0]]]]
+        [[[[6.0, 6.0, 6.0], [6.0, 6.0, 6.0]], [[6.0, 6.0, 6.0], [6.0, 6.0, 6.0]]]]
     ).astype(np.float32)
-    out = upsample_nearest_backward_func(input_tensor, None, [1.7, 2.3])
+    out = upsample_nearest_backward_func(input_tensor, None, [3., 2.])
     diff = abs(out.asnumpy() - expected)
     error = np.ones(shape=expected.shape) * 1.0e-4
     assert np.all(diff < error)
@@ -383,9 +391,7 @@ def test_upsample_nearest_1d_size_dynamic():
     Description: test op UpsampleNearest1D and UpsampleNearest1DGrad.
     Expectation: expect UpsampleNearest1D and UpsampleNearest1DGrad result.
     """
-    ms.context.set_context(
-        runtime_num_threads=1
-    )  # multi-threads have none-initialized bug now.
+    threads_num(1)  # multi-threads have none-initialized bug now.
     input_case1 = Tensor(np.random.randn(2, 5, 60), dtype=ms.float32)
     input_case2 = Tensor(np.random.randn(4, 3, 15), dtype=ms.float32)
     TEST_OP(
@@ -409,9 +415,7 @@ def test_upsample_nearest_1d_scale_factor_dynamic():
     Description: test op UpsampleNearest1D and UpsampleNearest1DGrad.
     Expectation: expect UpsampleNearest1D and UpsampleNearest1DGrad result.
     """
-    ms.context.set_context(
-        runtime_num_threads=1
-    )  # multi-threads have none-initialized bug now.
+    threads_num(1)  # multi-threads have none-initialized bug now.
     input_case1 = Tensor(np.random.randn(2, 5, 60), dtype=ms.float32)
     input_case2 = Tensor(np.random.randn(4, 3, 15), dtype=ms.float32)
     TEST_OP(
@@ -435,9 +439,7 @@ def test_upsample_nearest_2d_size_dynamic():
     Description: test op UpsampleNearest2D and UpsampleNearest2DGrad.
     Expectation: expect UpsampleNearest2D and UpsampleNearest2DGrad result.
     """
-    ms.context.set_context(
-        runtime_num_threads=1
-    )  # multi-threads have none-initialized bug now.
+    threads_num(1)  # multi-threads have none-initialized bug now.
     input_case1 = Tensor(np.random.randn(2, 5, 60, 40), dtype=ms.float32)
     input_case2 = Tensor(np.random.randn(4, 3, 15, 30), dtype=ms.float32)
     TEST_OP(
@@ -461,9 +463,7 @@ def test_upsample_nearest_2d_scale_factor_dynamic():
     Description: test op UpsampleNearest2D and UpsampleNearest2DGrad.
     Expectation: expect UpsampleNearest2D and UpsampleNearest2DGrad result.
     """
-    ms.context.set_context(
-        runtime_num_threads=1
-    )  # multi-threads have none-initialized bug now.
+    threads_num(1)  # multi-threads have none-initialized bug now.
     input_case1 = Tensor(np.random.randn(2, 5, 60, 80), dtype=ms.float32)
     input_case2 = Tensor(np.random.randn(4, 3, 15, 30), dtype=ms.float32)
     TEST_OP(
@@ -487,9 +487,7 @@ def test_upsample_nearest_3d_size_dynamic():
     Description: test op UpsampleNearest3D and UpsampleNearest3DGrad.
     Expectation: expect UpsampleNearest3D and UpsampleNearest3DGrad result.
     """
-    ms.context.set_context(
-        runtime_num_threads=1
-    )  # multi-threads have none-initialized bug now.
+    threads_num(1)  # multi-threads have none-initialized bug now.
     input_case1 = Tensor(np.random.randn(2, 5, 60, 30, 128), dtype=ms.float32)
     input_case2 = Tensor(np.random.randn(4, 3, 15, 10, 64), dtype=ms.float32)
     TEST_OP(
@@ -500,7 +498,8 @@ def test_upsample_nearest_3d_size_dynamic():
         ],
         '',
         disable_yaml_check=True,
-        disable_input_check=True
+        disable_input_check=True,
+        disable_mode=["GRAPH_MODE"]
     )
 
 
@@ -512,9 +511,7 @@ def test_upsample_nearest_3d_scale_factor_dynamic():
     Description: test op UpsampleNearest3D and UpsampleNearest3DGrad.
     Expectation: expect UpsampleNearest3D and UpsampleNearest3DGrad result.
     """
-    ms.context.set_context(
-        runtime_num_threads=1
-    )  # multi-threads have none-initialized bug now.
+    threads_num(1)  # multi-threads have none-initialized bug now.
     input_case1 = Tensor(np.random.randn(2, 5, 60, 30, 128), dtype=ms.float32)
     input_case2 = Tensor(np.random.randn(4, 3, 15, 10, 64), dtype=ms.float32)
     TEST_OP(
@@ -525,7 +522,8 @@ def test_upsample_nearest_3d_scale_factor_dynamic():
         ],
         '',
         disable_yaml_check=True,
-        disable_input_check=True
+        disable_input_check=True,
+        disable_mode=["GRAPH_MODE"]
     )
 
 

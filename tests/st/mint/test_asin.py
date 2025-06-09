@@ -16,7 +16,7 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import ops, mint, jit, JitConfig
+from mindspore import ops, mint, jit
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 from tests.mark_utils import arg_mark
 
@@ -58,8 +58,8 @@ def test_asin_std(mode):
         output = asin_forward_func(ms.Tensor(x))
         output_grad = asin_backward_func(ms.Tensor(x))
     else:
-        output = (jit(asin_forward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x))
-        output_grad = (jit(asin_backward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x))
+        output = (jit(asin_forward_func, backend="ms_backend", jit_level="O0"))(ms.Tensor(x))
+        output_grad = (jit(asin_backward_func, backend="ms_backend", jit_level="O0"))(ms.Tensor(x))
 
     assert np.allclose(output.asnumpy(), expect, rtol=1e-4, equal_nan=True)
     assert np.allclose(output_grad.asnumpy(), expect_grad, rtol=1e-4, equal_nan=True)
@@ -88,7 +88,8 @@ def test_asin_bfloat16(mode):
     Description: testcase for asin functional API.
     Expectation: the result match with expected result.
     """
-    x = generate_random_input((2, 3), np.float32)
+    x_bf = generate_random_input((2, 3), np.float32)
+    x = ms.Tensor(x_bf, dtype=ms.bfloat16).asnumpy()
     expect = generate_expect_forward_output(x).astype(np.float32)
     expect_grad = generate_expect_backward_output(x).astype(np.float32)
 
@@ -97,8 +98,8 @@ def test_asin_bfloat16(mode):
         output = asin_forward_func(ms.Tensor(x, dtype=ms.bfloat16))
         output_grad = asin_backward_func(ms.Tensor(x, dtype=ms.bfloat16))
     else:
-        output = (jit(asin_forward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x, dtype=ms.bfloat16))
-        output_grad = (jit(asin_backward_func, jit_config=JitConfig(jit_level="O0")))(ms.Tensor(x, dtype=ms.bfloat16))
+        output = (jit(asin_forward_func, jit_level="O0"))(ms.Tensor(x, dtype=ms.bfloat16))
+        output_grad = (jit(asin_backward_func, jit_level="O0"))(ms.Tensor(x, dtype=ms.bfloat16))
 
     assert np.allclose(output.float().asnumpy(), expect, 0.004, 0.004, equal_nan=True)
     assert np.allclose(output_grad.float().asnumpy(), expect_grad, 0.004, 0.004, equal_nan=True)

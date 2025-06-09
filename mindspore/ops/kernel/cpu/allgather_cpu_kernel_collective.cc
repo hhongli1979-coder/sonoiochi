@@ -27,6 +27,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace allgather_cpu {
 #if defined(__linux__) && defined(WITH_BACKEND)
 using device::cpu::kMCCLGlobalGroupName;
 using device::cpu::MsCollectiveCommLib;
@@ -69,8 +70,8 @@ bool AllGatherCPUKernelMod::Launch(const std::vector<kernel::KernelTensor *> &in
   for (size_t i = 0; i < inputs.size(); ++i) {
     data_size += inputs[i]->size();
   }
-  bool ret = MsCollectiveCommLib::GetInstance().AllGather(inputs[0]->device_ptr(), outputs[0]->device_ptr(),
-                                                          data_size / sizeof(float), input_dtype_, "AllGather");
+  bool ret = MsCollectiveCommLib::GetInstance().AllGather(
+    inputs[0]->device_ptr(), outputs[0]->device_ptr(), data_size / sizeof(float), input_dtype_, kMCCLGlobalGroupName);
   if (!ret) {
     MS_LOG(ERROR) << "AllGatherCPUKernelMod launch failed.";
   }
@@ -81,5 +82,6 @@ bool AllGatherCPUKernelMod::Launch(const std::vector<kernel::KernelTensor *> &in
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, AllGather, AllGatherCPUKernelMod);
+}  // namespace allgather_cpu
 }  // namespace kernel
 }  // namespace mindspore

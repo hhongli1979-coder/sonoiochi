@@ -25,13 +25,12 @@
 #include <utility>
 #include <vector>
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "runtime/device/ms_device_shape_transfer.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "include/common/debug/anf_dump_utils.h"
 #include "include/common/debug/common.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "utils/ms_context.h"
-#include "runtime/device/kernel_runtime_manager.h"
 #include "include/common/utils/config_manager.h"
 #include "utils/file_utils.h"
 #include "include/backend/debug/data_dump/tensor_stat_dump.h"
@@ -161,14 +160,11 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
     valid_indexes = GetValidDumpIndex(node, output_size, false, device_context);
   }
   for (size_t j = 0; j < output_size; ++j) {
-    if (!AnfAlgo::OutputAddrExist(node, j) ||
-        (device_context != nullptr &&
+    if ((device_context != nullptr &&
          std::find(valid_indexes.begin(), valid_indexes.end(), j) == valid_indexes.end())) {
       continue;
     }
-    auto addr = AnfAlgo::GetOutputAddr(node, j);
     std::string node_name = GetKernelNodeName(node);
-    MS_EXCEPTION_IF_NULL(addr);
     auto type = common::AnfAlgo::GetOutputInferDataType(node, j);
     std::string op_type = common::AnfAlgo::GetCNodeName(node);
     std::string op_name = *kernel_name;
@@ -187,6 +183,11 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
       if (IsMindRTKernelByKernel()) {
         DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, j);
       } else {
+        if (!AnfAlgo::OutputAddrExist(node, j, true)) {
+          continue;
+        }
+        auto addr = AnfAlgo::GetOutputAddr(node, j);
+        MS_EXCEPTION_IF_NULL(addr);
         ShapeVector int_shapes;
         GetDumpIntShape(node, j, NOT_NULL(&int_shapes), trans_flag);
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
@@ -196,29 +197,6 @@ void E2eDump::DumpOutputImpl(const CNodePtr &node, bool trans_flag, const std::s
       TensorStatDump stat_dump(op_type, op_name, task_id, stream_id, timestamp, false, j, j);
       (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
     }
-  }
-}
-
-void E2eDump::DumpOutputData(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
-                             std::string *kernel_name) {
-  if (IsMindRTKernelByKernel()) {
-    MS_LOG(INFO) << "DumpOutputData is only for graph mode on Ascend";
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(node);
-  GetFileKernelName(NOT_NULL(kernel_name));
-  auto output_size = AnfAlgo::GetOutputTensorNum(node);
-  for (size_t j = 0; j < output_size; ++j) {
-    if (!AnfAlgo::OutputAddrExist(node, j)) {
-      continue;
-    }
-    auto addr = AnfAlgo::GetOutputAddr(node, j);
-    MS_EXCEPTION_IF_NULL(addr);
-    ShapeVector int_shapes;
-    GetDumpIntShape(node, j, NOT_NULL(&int_shapes), trans_flag);
-    auto type = common::AnfAlgo::GetOutputInferDataType(node, j);
-    std::string file_path = GenDataFilePath(node, *kernel_name, dump_path, j, false);
-    DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
   }
 }
 
@@ -368,9 +346,6 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, j);
     auto input = kernel_with_index.first;
     auto index = kernel_with_index.second;
-    if (!AnfAlgo::OutputAddrExist(input, index)) {
-      continue;
-    }
     std::string node_name = GetKernelNodeName(node);
     size_t slot = j;
     if (IsMindRTKernelByKernel()) {
@@ -390,13 +365,16 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
     }
     std::string file_path = dump_path + '/' + op_type + '.' + op_name + '.' + std::to_string(task_id) + '.' +
                             std::to_string(stream_id) + '.' + std::to_string(timestamp) + ".input." + std::to_string(j);
-    auto addr = AnfAlgo::GetOutputAddr(input, index);
-    MS_EXCEPTION_IF_NULL(addr);
     if (DumpJsonParser::GetInstance().IsTensorDump()) {
       if (IsMindRTKernelByKernel()) {
         DumpMemFromTensorLoaderToFile(debugger, file_path, node_name, slot);
       } else {
         ShapeVector int_shapes;
+        if (!AnfAlgo::OutputAddrExist(input, index)) {
+          continue;
+        }
+        auto addr = AnfAlgo::GetOutputAddr(input, index);
+        MS_EXCEPTION_IF_NULL(addr);
         GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
         DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
       }
@@ -405,32 +383,6 @@ void E2eDump::DumpInputImpl(const CNodePtr &node, bool trans_flag, const std::st
       TensorStatDump stat_dump(op_type, op_name, task_id, stream_id, timestamp, true, j, slot);
       (void)stat_dump.DumpTensorStatsToFile(node_name, dump_path, debugger);
     }
-  }
-}
-
-void E2eDump::DumpInputData(const CNodePtr &node, bool trans_flag, const std::string &dump_path,
-                            std::string *kernel_name) {
-  if (IsMindRTKernelByKernel()) {
-    MS_LOG(INFO) << "DumpInputData is only for graph mode on Ascend";
-    return;
-  }
-  MS_EXCEPTION_IF_NULL(node);
-  GetFileKernelName(NOT_NULL(kernel_name));
-  auto input_size = common::AnfAlgo::GetInputTensorNum(node);
-  for (size_t j = 0; j < input_size; ++j) {
-    auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, j);
-    auto input = kernel_with_index.first;
-    auto index = kernel_with_index.second;
-    if (!AnfAlgo::OutputAddrExist(input, index)) {
-      continue;
-    }
-    auto addr = AnfAlgo::GetOutputAddr(input, index);
-    MS_EXCEPTION_IF_NULL(addr);
-    ShapeVector int_shapes;
-    GetDumpIntShape(input, index, NOT_NULL(&int_shapes), trans_flag);
-    auto type = common::AnfAlgo::GetOutputInferDataType(input, index);
-    std::string file_path = GenDataFilePath(node, *kernel_name, dump_path, j, true);
-    DumpMemToFile(file_path, *addr, int_shapes, type, trans_flag);
   }
 }
 
@@ -487,7 +439,7 @@ void E2eDump::DumpSingleAnfNode(const AnfNodePtr &anf_node, const size_t output_
       auto format = kOpFormat_DEFAULT;
       std::string tensor_name = node_name + ":0";
       uint32_t root_graph_id = debugger->GetCurrentRootGraphId();
-      bool ret = addr->LoadMemToHost(tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id, false, true);
+      bool ret = LoadMemToHost(*addr, tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id, false, true);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost failed, tensor_name: " << tensor_name;
       } else {
@@ -546,7 +498,7 @@ void E2eDump::DumpSingleParameterNode(const AnfNodePtr &anf_node, const std::str
       auto format = kOpFormat_DEFAULT;
       std::string tensor_name = node_name + ":0";
       uint32_t root_graph_id = debugger->GetCurrentRootGraphId();
-      bool ret = addr->LoadMemToHost(tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id, false, true);
+      bool ret = LoadMemToHost(*addr, tensor_name, 0, format, int_shapes, type, 0, true, root_graph_id, false, true);
       if (!ret) {
         MS_LOG(ERROR) << "LoadMemToHost failed, tensor_name: " << tensor_name;
       }

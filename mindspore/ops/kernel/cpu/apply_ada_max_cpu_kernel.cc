@@ -19,10 +19,13 @@
 #include <functional>
 #include "kernel/cpu/apply_ada_max_cpu_kernel.h"
 #include "kernel/cpu/nnacl/fp32/adam_fp32.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "kernel/common_utils.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "common/common_utils.h"
 #include "ops_utils/op_utils.h"
 
+namespace mindspore {
+namespace kernel {
+namespace apply_ada_max_cpu {
 namespace {
 const size_t kZero = 0;
 const size_t kOne = 1;
@@ -44,9 +47,6 @@ constexpr size_t kApplyAdaMaxOutputsNum = 3;
 
 bool CheckShapeIsScalar(const ShapeVector &shape) { return shape.empty() || (shape.size() == 1 && shape[0] == 1); }
 }  // namespace
-
-namespace mindspore {
-namespace kernel {
 bool ApplyAdaMaxCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
   dtype_ = inputs[0]->dtype_id();
@@ -149,14 +149,23 @@ template <typename T>
 void ApplyAdaMaxCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
   T *var = reinterpret_cast<T *>(inputs[kIndexVar]->device_ptr());
+  MS_EXCEPTION_IF_NULL(var);
   T *m = reinterpret_cast<T *>(inputs[kIndexM]->device_ptr());
+  MS_EXCEPTION_IF_NULL(m);
   T *v = reinterpret_cast<T *>(inputs[kIndexV]->device_ptr());
+  MS_EXCEPTION_IF_NULL(v);
   T *beta1_power = reinterpret_cast<T *>(inputs[kIndexBeta1Power]->device_ptr());
+  MS_EXCEPTION_IF_NULL(beta1_power);
   T *lr = reinterpret_cast<T *>(inputs[kIndexLr]->device_ptr());
+  MS_EXCEPTION_IF_NULL(lr);
   T *beta1 = reinterpret_cast<T *>(inputs[kIndexBeta1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(beta1);
   T *beta2 = reinterpret_cast<T *>(inputs[kIndexBeta2]->device_ptr());
+  MS_EXCEPTION_IF_NULL(beta2);
   T *epsilon = reinterpret_cast<T *>(inputs[kIndexEpsilon]->device_ptr());
+  MS_EXCEPTION_IF_NULL(epsilon);
   T *grad = reinterpret_cast<T *>(inputs[kIndexGrad]->device_ptr());
+  MS_EXCEPTION_IF_NULL(grad);
 
   auto one = static_cast<T>(1);
   if (beta1_power[kScalarIndex] == one) {
@@ -190,5 +199,6 @@ void ApplyAdaMaxCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &in
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ApplyAdaMax, ApplyAdaMaxCpuKernelMod);
+}  // namespace apply_ada_max_cpu
 }  // namespace kernel
 }  // namespace mindspore

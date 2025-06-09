@@ -22,6 +22,11 @@
 #include "include/backend/optimizer/helper.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore::graphkernel {
 const BaseRef FloatStatusBaseFusion::DefinePattern() const {
@@ -57,7 +62,9 @@ const AnfNodePtr FloatStatusBaseFusion::Process(const FuncGraphPtr &func_graph, 
     func_graph->set_manager(mng);
   }
   auto &users = mng->node_users()[node];
-  if (!(users.size() == 1 && IsPrimitiveCNode(users.back().first, prim::kPrimAddN))) {
+  if (std::any_of(users.begin(), users.end(), [](const CNodeIndexPair &index_pair) {
+        return !IsPrimitiveCNode(index_pair.first, prim::kPrimAddN);
+      })) {
     return nullptr;
   }
   auto input_node = opt::GetAnfNodeByVar(equiv, input_);

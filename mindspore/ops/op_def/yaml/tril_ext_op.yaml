@@ -6,10 +6,11 @@ tril_ext:
     diagonal:
       dtype: int
       type_cast: tensor
-      prim_init: True
       default: 0
   returns:
     output:
       dtype: tensor
   dispatch:
     enable: True
+    CPU: None
+    GPU: None

@@ -9,7 +9,10 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux")
         --disable-static
         --enable-shared
         --disable-x86asm
-        --extra-cflags="-D_FORTIFY_SOURCE=2 -fstack-protector-all"
+        --extra-cflags="-fstack-protector-all"
+        --extra-cxxflags="-fstack-protector-all"
+        --extra-cflags="-D_FORTIFY_SOURCE=2"
+        --extra-cxxflags="-D_FORTIFY_SOURCE=2"
         --extra-ldflags="-Wl,-z,relro,-z,now")
 else()
     set(FFMPEG_FLAGS
@@ -61,6 +64,12 @@ else()
             PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2024-36616.patch
             PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2024-36617.patch
             PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2024-36618.patch
+            PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2024-36613.patch
+            PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2025-22919.patch
+            PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2025-22921.patch
+            PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2025-25473.patch
+            PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2025-1594.patch
+            PATCHES ${TOP_DIR}/third_party/patch/ffmpeg/CVE-2024-7055.patch
             CONFIGURE_COMMAND ./configure ${FFMPEG_FLAGS}
             )
 

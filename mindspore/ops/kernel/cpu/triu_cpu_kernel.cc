@@ -17,10 +17,11 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include "kernel/cpu/triu_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace triu_cpu {
 namespace {
 constexpr size_t kTriuInputsNum = 2;
 constexpr size_t kTriuOutputsNum = 1;
@@ -60,7 +61,9 @@ bool TriuCpuKernelMod::TriuCompute(const std::vector<KernelTensor *> &inputs,
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kTriuOutputsNum, kernel_name_);
 
   auto input_addr = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_addr);
   auto output_addr = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_addr);
   size_t input_size = 1;
   for (size_t i = 0; i < input_dims_; ++i) {
     input_size *= input_shape_[i];
@@ -181,5 +184,6 @@ std::vector<KernelAttr> TriuCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Triu, TriuCpuKernelMod);
+}  // namespace triu_cpu
 }  // namespace kernel
 }  // namespace mindspore

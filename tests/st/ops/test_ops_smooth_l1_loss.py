@@ -20,6 +20,7 @@ import mindspore as ms
 import tests.st.utils.test_utils as test_utils
 from tests.mark_utils import arg_mark
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
+from tests.st.ops.ops_binary_cases import ops_binary_cases, OpsBinaryCase
 
 
 def generate_random_input(shape, dtype):
@@ -99,15 +100,15 @@ def test_ops_smooth_l1_loss_normal(mode, reduction):
 
     elif mode == "KBK":
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        op_froward = ms.jit(smooth_l1_loss_forward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        op_froward = ms.jit(smooth_l1_loss_forward_func, jit_level="O0")
         output_forward = op_froward(ms.Tensor(inputx_f), ms.Tensor(target_f), reduction, beta_f)
-        op_backward = ms.jit(smooth_l1_loss_backward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        op_backward = ms.jit(smooth_l1_loss_backward_func, jit_level="O0")
         output_backward = op_backward(ms.Tensor(inputx_b), ms.Tensor(target_b), reduction, beta_b)
     else:
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        op_froward = ms.jit(smooth_l1_loss_forward_func, jit_config=ms.JitConfig(jit_level="O2"))
+        op_froward = ms.jit(smooth_l1_loss_forward_func, backend="GE")
         output_forward = op_froward(ms.Tensor(inputx_f), ms.Tensor(target_f), reduction, beta_f)
-        op_backward = ms.jit(smooth_l1_loss_backward_func, jit_config=ms.JitConfig(jit_level="O2"))
+        op_backward = ms.jit(smooth_l1_loss_backward_func, backend="GE")
         output_backward = op_backward(ms.Tensor(inputx_b), ms.Tensor(target_b), reduction, beta_b)
 
     np.testing.assert_allclose(output_forward.asnumpy(), expect_forward, rtol=1e-3)
@@ -135,11 +136,11 @@ def test_ops_smooth_l1_loss_bf16(mode, reduction):
         output = smooth_l1_loss_forward_func(inputx_tensor, target_tensor, reduction, beta)
     elif mode == "KBK":
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        op_froward = ms.jit(smooth_l1_loss_forward_func, jit_config=ms.JitConfig(jit_level="O0"))
+        op_froward = ms.jit(smooth_l1_loss_forward_func, jit_level="O0")
         output = op_froward(inputx_tensor, target_tensor, reduction, beta)
     else:
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        op_froward = ms.jit(smooth_l1_loss_forward_func, jit_config=ms.JitConfig(jit_level="O2"))
+        op_froward = ms.jit(smooth_l1_loss_forward_func, backend="GE")
         output = op_froward(inputx_tensor, target_tensor, reduction, beta)
     np.testing.assert_allclose(output.float().asnumpy(), expect, rtol=4e-3, atol=1e-2)
 
@@ -168,11 +169,11 @@ def test_ops_smooth_l1_loss_vmap(mode, reduction):
 
     elif mode == "KBK":
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        op_froward = ms.jit(smooth_l1_loss_vmap_func, jit_config=ms.JitConfig(jit_level="O0"))
+        op_froward = ms.jit(smooth_l1_loss_vmap_func, jit_level="O0")
         output = op_froward(ms.Tensor(inputx), ms.Tensor(target), reduction, beta)
     else:
         ms.context.set_context(mode=ms.GRAPH_MODE)
-        op_froward = ms.jit(smooth_l1_loss_vmap_func, jit_config=ms.JitConfig(jit_level="O2"))
+        op_froward = ms.jit(smooth_l1_loss_vmap_func, backend="GE")
         output = op_froward(ms.Tensor(inputx), ms.Tensor(target), reduction, beta)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
@@ -196,3 +197,41 @@ def test_ops_smooth_l1_loss_dynamic_shape(reduction):
 
     TEST_OP(smooth_l1_loss_forward_func, [[x1, target1, reduction, beta1], [x2, target2, reduction, beta2]],
             "smooth_l1_loss", disable_input_check=True, disable_mode=['GRAPH_MODE'])
+
+
+def ops_smooth_l1_loss_binary_compare(input_binary_data, output_binary_data, reduction="mean", beta=1.0):
+    output = smooth_l1_loss_forward_func(ms.Tensor(input_binary_data[0]), ms.Tensor(input_binary_data[1]), reduction,
+                                         beta)
+    assert np.allclose(output.asnumpy(), output_binary_data[0], 1e-4, 1e-4)
+    grads = smooth_l1_loss_backward_func(ms.Tensor(input_binary_data[0]), ms.Tensor(input_binary_data[1]), reduction,
+                                         beta)
+    np.allclose(grads[0].asnumpy(), output_binary_data[1], 1e-4, 1e-4)
+    np.allclose(grads[1].asnumpy(), output_binary_data[2], 1e-4, 1e-4)
+
+
+@ops_binary_cases(OpsBinaryCase(input_info=[((1, 576, 128, 16, 2), np.float32), ((1, 576, 128, 16, 2), np.float32)],
+                                output_info=[((1, 576, 128, 16, 2), np.float32), ((1, 576, 128, 16, 2), np.float32),
+                                             ((1, 576, 128, 16, 2), np.float32)],
+                                extra_info='auto_drive'))
+def ops_smooth_l1_loss_binary_case1(input_binary_data=None, output_binary_data=None):
+    ops_smooth_l1_loss_binary_compare(input_binary_data, output_binary_data, 'none', 1.0)
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.parametrize("mode", ["pynative", "kbk", "ge"])
+def test_ops_smooth_l1_loss_binary_cases(mode):
+    """
+    Feature: pyboost function.
+    Description: test function smooth_l1_loss forward and backward with binary data.
+    Expectation: expect correct result.
+    """
+    if mode == "kbk":
+        if ms.context.get_context("device_target") != "Ascend":
+            return
+        ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O0')
+    elif mode == 'ge':
+        ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O2')
+    else:
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+
+    ops_smooth_l1_loss_binary_case1()

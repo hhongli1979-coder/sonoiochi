@@ -20,8 +20,8 @@
 #include <memory>
 #include <utility>
 #include <map>
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -45,12 +45,11 @@ class SequenceLenCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHel
  protected:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
-  template <typename T>
   bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                     const std::vector<KernelTensor *> &outputs);
 
  private:
-  ShapeVector input_shape_;
+  ShapeVector input_shape_{};
 };
 }  // namespace kernel
 }  // namespace mindspore

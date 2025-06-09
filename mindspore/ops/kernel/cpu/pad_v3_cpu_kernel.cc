@@ -16,16 +16,17 @@
 
 #include "kernel/cpu/pad_v3_cpu_kernel.h"
 #include <utility>
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "mindspore/ops/infer/pad_v3.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {
+namespace pad_v3_cpu {
 namespace {
 constexpr auto kPadV3 = "PadV3";
 constexpr const size_t kConstantInputsNum = 3;
@@ -101,7 +102,7 @@ int PadV3CpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
 
 template <typename S>
 bool PadV3CpuKernelMod::GetPaddings(const std::vector<KernelTensor *> &inputs) {
-  auto paddings_arg = static_cast<S *>(inputs[1]->device_ptr());
+  auto paddings_arg = static_cast<S *>(inputs[kIndex1]->device_ptr());
   paddings_ = std::vector<int64_t>(input_dim_ * kNum2, 0);
   for (int64_t i = 0; i < paddings_num_ && i < input_dim_ * kNum2; ++i) {
     paddings_[i] = int64_t(*(paddings_arg + i));
@@ -333,10 +334,10 @@ bool PadV3CpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, 
   if (!GetPaddings<S>(inputs)) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', get paddings failed";
   }
-  auto input_ptr = static_cast<T *>(inputs[0]->device_ptr());
-  auto output_ptr = static_cast<T *>(outputs[0]->device_ptr());
+  auto input_ptr = static_cast<T *>(inputs[kIndex0]->device_ptr());
+  auto output_ptr = static_cast<T *>(outputs[kIndex0]->device_ptr());
   if (mode_ == ops::kConstant) {
-    T constant_values = *(static_cast<T *>(inputs[2]->device_ptr()));
+    T constant_values = *(static_cast<T *>(inputs[kIndex2]->device_ptr()));
     for (int64_t i = 0; i < input_dim_ / kNum2; ++i) {
       int64_t u = paddings_[i * kNum2];
       int64_t v = paddings_[i * kNum2 + 1];
@@ -389,5 +390,6 @@ const std::vector<std::pair<KernelAttr, PadV3CpuKernelMod::KernelRunFunc>> &PadV
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, PadV3, PadV3CpuKernelMod);
+}  // namespace pad_v3_cpu
 }  // namespace kernel
 }  // namespace mindspore

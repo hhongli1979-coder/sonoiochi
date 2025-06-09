@@ -22,12 +22,14 @@
 #include <thread>
 #include <mutex>
 #include <set>
+#include <map>
+#include <vector>
 #include <string>
 #include <unordered_map>
 #include <condition_variable>
 #include <utility>
 
-#include "include/backend/visible.h"
+#include "runtime/pipeline/visible.h"
 #include "runtime/pipeline/task/task.h"
 
 #include "runtime/pipeline/ring_queue.h"
@@ -47,19 +49,21 @@ enum kThreadWaitLevel : int {
 };
 
 // Create a new thread to execute the tasks in the queue sequentially.
-class BACKEND_EXPORT AsyncRQueue {
+class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
  public:
   explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level)
-      : name_(std::move(name)), wait_level_(wait_level) {}
+      : name_(std::move(name)),
+        wait_level_(wait_level),
+        tasks_queue_(std::make_unique<RingQueue<AsyncTaskPtr, kQueueCapacity>>()) {}
   virtual ~AsyncRQueue();
 
   // Add task to the end of the queue.
-  void Push(const AsyncTaskPtr &task);
+  virtual void Push(const AsyncTaskPtr &task);
 
   bool CanPush() const;
 
   // Wait for all async task finish executing.
-  void Wait();
+  virtual void Wait();
 
   // Check if the queue is empty.
   bool Empty();
@@ -79,7 +83,13 @@ class BACKEND_EXPORT AsyncRQueue {
   // Call once before all ChildAfterFork
   static void ChildAfterForkPre();
 
+  void ParentBeforeFork();
+
+  bool Spin() { return tasks_queue_->spin(); }
+
   void SetSpin(bool spin);
+
+  void DisableMultiThread() { disable_multi_thread_ = true; }
 
  protected:
   void WorkerLoop();
@@ -94,7 +104,17 @@ class BACKEND_EXPORT AsyncRQueue {
  private:
   void ClearTaskWithException();
 
-  RingQueue<AsyncTaskPtr, kQueueCapacity> tasks_queue_;
+  void BindCoreForThread();
+
+  std::unique_ptr<RingQueue<AsyncTaskPtr, kQueueCapacity>> tasks_queue_;
+#if defined(__APPLE__)
+  bool disable_multi_thread_{true};
+#else
+  bool disable_multi_thread_{false};
+#endif
+
+  std::map<std::string, int> thread_to_core_idx = {
+    {"frontend_queue", 0}, {"backend_queue", 1}, {"launch_queue", 2}, {"bprop_queue", 3}};
 };
 }  // namespace runtime
 using AsyncRQueuePtr = std::unique_ptr<runtime::AsyncRQueue>;

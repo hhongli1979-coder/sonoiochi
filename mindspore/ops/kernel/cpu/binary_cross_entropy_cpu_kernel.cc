@@ -19,6 +19,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace binary_cross_entropy_cpu {
 namespace {
 constexpr size_t kBceInputsNumWithWeight = 4;
 constexpr size_t kBceOutputsNum = 1;
@@ -60,9 +61,12 @@ template <typename T>
 void BinaryCrossEntropyCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                   const std::vector<KernelTensor *> &outputs) {
   const auto *input_x = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_x);
   const auto *input_y = reinterpret_cast<T *>(inputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_y);
   const T *weight = reinterpret_cast<T *>(inputs[2]->device_ptr());
   auto *loss = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(loss);
   std::vector<T> tmp_loss(input_size_);
   auto epsilon = static_cast<T>(1e-12);
   auto one = static_cast<T>(1);
@@ -173,5 +177,6 @@ std::vector<KernelAttr> BinaryCrossEntropyCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, BinaryCrossEntropy, BinaryCrossEntropyCpuKernelMod);
+}  // namespace binary_cross_entropy_cpu
 }  // namespace kernel
 }  // namespace mindspore

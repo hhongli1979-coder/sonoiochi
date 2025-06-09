@@ -22,6 +22,7 @@
 #include "minddata/dataset/engine/datasetops/source/sampler/python_sampler.h"
 #include "minddata/dataset/engine/execution_tree.h"
 #include "minddata/dataset/util/task_manager.h"
+#include "minddata/utils.h"
 
 namespace mindspore {
 namespace dataset {
@@ -112,6 +113,16 @@ Status GeneratorOp::Launch() {
     MS_LOG(DEBUG) << "Launch Python Multiprocessing for GeneratorOp: " << id();
     try {
       python_multiprocessing_runtime_->launch(id());
+      py::dict worker_ids = python_multiprocessing_runtime_->get_worker_ids();
+      if (worker_ids.empty()) {
+        std::string msg = "The current thread/process id cannot be null.";
+        RETURN_STATUS_ERROR(StatusCode::kMDPyFuncException, msg);
+      }
+      bool is_thread = py::cast<bool>(worker_ids["is_thread"]);
+      std::vector<int64_t> worker_id = py::cast<std::vector<int64_t>>(worker_ids["worker_id"]);
+      for (int i = 0; i < worker_id.size(); i++) {
+        BindThreadCoreForMindDataOp("dataset::GeneratorOp", worker_id[i], is_thread);
+      }
     } catch (py::error_already_set &e) {
       std::string traceback;
       try {
@@ -135,13 +146,22 @@ Status GeneratorOp::Launch() {
   return DatasetOp::Launch();
 }
 
+Status GeneratorOp::Terminate() {
+  // Terminate the python multiprocessing
+  if (python_multiprocessing_runtime_) {
+    MS_LOG(INFO) << "Terminate Python Multiprocessing for GeneratorOp: " << id();
+    python_multiprocessing_runtime_->terminate();
+  }
+  return Status::OK();
+}
+
 // Reentrant init method.
 Status GeneratorOp::Init() {
   RETURN_IF_NOT_OK(InitSampler());
   return CreateGeneratorObject();
 }
 
-Status GeneratorOp::PyRowToTensorRow(py::object py_data, TensorRow *tensor_row) {
+Status GeneratorOp::PyRowToTensorRow(const py::object &py_data, TensorRow *tensor_row) {
   if (!py::isinstance<py::tuple>(py_data)) {
     RETURN_STATUS_ERROR(StatusCode::kMDPyFuncException,
                         "Invalid Python function, the 'source' of 'GeneratorDataset' should return a tuple of NumPy "
@@ -305,8 +325,9 @@ Status GeneratorOp::operator()() {
   // Handshake with TaskManager to synchronize thread creation
   TaskManager::FindMe()->Post();
   RETURN_IF_NOT_OK(wp_.Register(tree_->AllTasks()));
-  num_rows_sampled_ = sampler_ ? sampler_->CalculateNumSamples(num_rows_) : num_rows_;
   RETURN_IF_NOT_OK(Init());
+  // calculate number samples after init the sampler
+  num_rows_sampled_ = sampler_ ? sampler_->CalculateNumSamples(num_rows_) : num_rows_;
 
   RETURN_IF_NOT_OK(GetNextEpochBatchSizes());
   RETURN_IF_NOT_OK(GetNextBatchSize());

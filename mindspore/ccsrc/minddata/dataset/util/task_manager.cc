@@ -130,7 +130,7 @@ TaskManager::TaskManager() try : global_interrupt_(0),
   master_->is_master_ = true;
 #if !defined(_WIN32) && !defined(_WIN64)
   gMyTask = master_.get();
-#if !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+#if !defined(__APPLE__)
   // Initialize the semaphore for the watchdog
   errno_t rc = sem_init(&sem_, 0, 0);
   if (rc == -1) {
@@ -156,14 +156,14 @@ TaskManager::~TaskManager() {
     watchdog_grp_ = nullptr;
     watchdog_ = nullptr;
   }
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   (void)sem_destroy(&sem_);
 #endif
 }
 
 Status TaskManager::DoServiceStart() {
   MS_LOG(INFO) << "Starting Task Manager.";
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   // Create a watchdog for control-c
   std::shared_ptr<MemoryPool> mp = Services::GetInstance().GetServiceMemPool();
   // A dummy group just for the watchdog. We aren't really using it. But most code assumes a thread must
@@ -192,7 +192,7 @@ Status TaskManager::DoServiceStop() {
 
 Status TaskManager::WatchDog() {
   TaskManager::FindMe()->Post();
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
   errno_t err = sem_wait(&sem_);
   if (err == -1) {
     RETURN_STATUS_UNEXPECTED("Errno = " + std::to_string(errno));
@@ -228,8 +228,7 @@ void TaskManager::InterruptMaster(const Status &rc) {
       // non-sink + pyfunc     -> don't print error (the error has been raised in python layer)
       // sink     + non-pyfunc -> print error
       // sink     + pyfunc     -> print error in ShutdownGroup
-#if !defined(__APPLE__) && !defined(BUILD_LITE) && !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && \
-  !defined(ANDROID)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
       bool independent_dataset_env = false;
       std::string env_independent_dataset = common::GetEnv("MS_INDEPENDENT_DATASET");
       transform(env_independent_dataset.begin(), env_independent_dataset.end(), env_independent_dataset.begin(),
@@ -325,7 +324,6 @@ Status TaskManager::GetFreeTask(const std::string &my_name, const std::function<
 
 Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::function<Status()> &f, Task **ppTask,
                                   int32_t operator_id) {
-  auto pMytask = TaskManager::FindMe();
   // We need to block ~TaskGroup coming otherwise we will deadlock. We will grab the
   // stateLock in shared allowing CreateAsyncTask to run concurrently.
   SharedLock state_lck(&state_lock_);
@@ -335,15 +333,6 @@ Status TaskGroup::CreateAsyncTask(const std::string &my_name, const std::functio
   }
   TaskManager &dm = TaskManager::GetInstance();
   Task *pTask = nullptr;
-  // If the group is already in error, early exit too.
-  // We can't hold the rc_mux_ throughout because the thread spawned by CreateAsyncTask may hit error which
-  // will try to shutdown the group and grab the rc_mux_ and we will deadlock.
-  {
-    std::unique_lock<std::mutex> rcLock(rc_mux_);
-    if (rc_.IsError()) {
-      return pMytask->IsMasterThread() ? rc_ : Status(StatusCode::kMDInterrupted);
-    }
-  }
   RETURN_IF_NOT_OK(dm.CreateAsyncTask(my_name, f, this, &pTask, operator_id));
   if (ppTask) {
     *ppTask = pTask;

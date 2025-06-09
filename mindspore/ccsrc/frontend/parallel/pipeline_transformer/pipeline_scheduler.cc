@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,20 +13,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "frontend/parallel/pipeline_transformer/pipeline_scheduler.h"
 
 #include <vector>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <memory>
-#include "frontend/parallel/pipeline_transformer/pipeline_scheduler.h"
+
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/node_check.h"
-#include "mindspore/ops/op_def/array_ops.h"
-#include "mindspore/ops/op_def/other_ops.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
+#include "mindspore/ops/op_def/array_ops.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace parallel {
@@ -644,6 +652,25 @@ void InterleavedScheduler::MemoryOptimizedReorder() {
   MemoryOptimizedStablePhaseReorder();
 
   for (size_t i = LongToSize(micro_size_ * chunk_num_ - bias_ - 1); i < LongToSize(micro_size_ * chunk_num_ - 1); ++i) {
+    if (stage_ == 0) {
+      auto loop_index = sorted_bwd_end[i].second.micro / (stage_num_ + SizeToLong(offset_));
+      auto offset = LongToSize(offset_);
+      if (loop_index != 0 || sorted_bwd_end[i].second.chunk == 0) {
+        offset = 0;
+      }
+      if (offset > 0) {
+        auto prior = sorted_bwd_cell[i].second;
+        auto last = sorted_bwd_begin[i + 1].first;
+        ControlOrder(prior, last);
+        auto prior1 = sorted_bwd_cell[i + offset].second;
+        auto last1 = sorted_bwd_end[i].first;
+        ControlOrder(prior1, last1);
+      }
+      auto prior2 = sorted_bwd_end[i].second;
+      auto last2 = sorted_bwd_begin[i + offset + 1].first;
+      ControlOrder(prior2, last2);
+      continue;
+    }
     if (stage_ != stage_num_ - 1 || sorted_bwd_begin[i + 1].first.chunk == chunk_num_ - 1) {
       auto prior = sorted_bwd_end[i].second;
       auto last = sorted_bwd_begin[i + 1].first;

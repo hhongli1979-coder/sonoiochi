@@ -20,12 +20,13 @@
 #include <utility>
 
 #include "mindspore/ops/infer/fmin.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "kernel/cpu/utils/cpu_utils.h"
-#include "kernel/cpu/cpu_kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
+namespace fmin_cpu {
 namespace {
 constexpr auto kShapeIndexZero = 0;
 constexpr auto kShapeIndex1st = 1;
@@ -99,9 +100,9 @@ bool FminCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &i
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kFminInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kFminOutputsNum, kernel_name_);
 
-  T *input_x_ = static_cast<T *>(inputs[0]->device_ptr());
-  T *input_y_ = static_cast<T *>(inputs[1]->device_ptr());
-  T *output_ = static_cast<T *>(outputs[0]->device_ptr());
+  T *input_x_ = GetDeviceAddress<T>(inputs, 0);
+  T *input_y_ = GetDeviceAddress<T>(inputs, 1);
+  T *output_ = GetDeviceAddress<T>(outputs, 0);
   BroadcastArith(input_x_, input_y_, output_);
   return true;
 }
@@ -267,5 +268,6 @@ std::vector<KernelAttr> FminCpuKernelMod::GetOpSupport() {
   };
   return kernel_attr_list;
 }
+}  // namespace fmin_cpu
 }  // namespace kernel
 }  // namespace mindspore

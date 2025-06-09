@@ -17,11 +17,12 @@
 #include "kernel/cpu/lin_space_cpu_kernel.h"
 #include <algorithm>
 #include <map>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "kernel/common_utils.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "common/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
+namespace lin_space_cpu {
 namespace {
 constexpr auto kInputNum = 3;
 constexpr auto kOutputNum = 1;
@@ -104,11 +105,15 @@ bool LinSpaceCpuKernelMod::LaunchVmapKernel(const std::vector<KernelTensor *> &i
                                             const std::vector<KernelTensor *> &workspace,
                                             const std::vector<KernelTensor *> &outputs) {
   auto starts = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(starts);
   auto stops = reinterpret_cast<T *>(inputs[kIndex1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(stops);
   const int64_t num = *reinterpret_cast<int64_t *>(inputs[kIndex2]->device_ptr());
 
   auto steps = static_cast<T *>(workspace[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(steps);
   auto output = static_cast<T *>(outputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output);
 
   for (int64_t i = 0; i < batch_num_; ++i) {
     steps[i] = ((stops[i] - starts[i]) / (num - 1));
@@ -161,5 +166,6 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &LinSpaceCpuKernelMod::G
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LinSpace, LinSpaceCpuKernelMod);
+}  // namespace lin_space_cpu
 }  // namespace kernel
 }  // namespace mindspore

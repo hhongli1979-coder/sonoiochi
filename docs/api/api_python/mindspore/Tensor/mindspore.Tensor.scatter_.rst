@@ -1,7 +1,7 @@
 mindspore.Tensor.scatter\_
 ==========================
 
-.. py:method:: mindspore.Tensor.scatter_(dim, index, src)
+.. py:method:: mindspore.Tensor.scatter_(dim, index, src) -> Tensor
 
     根据 `index` 使用 `src` 中的值更新当前张量 `self` 。
 
@@ -44,7 +44,7 @@ mindspore.Tensor.scatter\_
         - **RuntimeError** - 存在一个维度 `d` 使得 `index.size(d) > src.size(d)`。
         - **RuntimeError** - 存在一个维度 `d` 使得 `index.size(d) > self.size(d)`。
 
-    .. py:method:: mindspore.Tensor.scatter_(dim, index, src, *, reduce)
+    .. py:method:: mindspore.Tensor.scatter_(dim, index, src, *, reduce) -> Tensor
         :noindex:
 
     根据 `index` 使用 `src` 中的值更新当前张量 `self` 。
@@ -73,6 +73,8 @@ mindspore.Tensor.scatter\_
         - **dim** (int) - 要进行操作的轴。取值范围是 `[-r, r)` ，其中 `r` 是 `self` 的秩。
         - **index** (Tensor) - 在 `dim` 指定的目标轴上访问 `self` 时使用的索引，数据类型为int32或int64。如果为空Tensor，则将直接返回，不进行任何操作；否则其rank必须和 `self` 一致，且每个元素取值范围是 `[-s, s)` ，这里的 `s` 是 `self` 在 `dim` 指定轴的大小。
         - **src** (Tensor) - 指定对 `self` 进行更新操作的数据。其rank与dtype必须与 `self` 的相同。
+
+    关键字参数：
         - **reduce** (str) - 进行的规约操作，支持 ``"add"`` ， ``"multiply"`` 。当 `reduce` 设置为 ``"add"`` 时，`src` 将根据 `index` 累加到 `self` 。当 `reduce` 设置为 ``"multiply"`` 时，`src` 将根据 `index` 累乘到 `self` 。
 
     返回：
@@ -89,7 +91,7 @@ mindspore.Tensor.scatter\_
         - **RuntimeError** - 存在一个维度 `d` 使得 `index.size(d) > src.size(d)`。
         - **RuntimeError** - 存在一个维度 `d` 使得 `index.size(d) > self.size(d)`。
 
-    .. py:method:: mindspore.Tensor.scatter_(dim, index, value)
+    .. py:method:: mindspore.Tensor.scatter_(dim, index, value) -> Tensor
         :noindex:
 
     根据 `index` 使用 `value` 更新当前张量 `self` 。
@@ -127,7 +129,7 @@ mindspore.Tensor.scatter\_
         - **RuntimeError** - `index` 不为空且秩与 `self` 不一致。
         - **RuntimeError** - 存在一个维度 `d` 使得 `index.size(d) > self.size(d)`。
 
-    .. py:method:: mindspore.Tensor.scatter_(dim, index, value, *, reduce)
+    .. py:method:: mindspore.Tensor.scatter_(dim, index, value, *, reduce) -> Tensor
         :noindex:
 
     根据 `index` 使用 `value` 更新当前张量 `self` 。
@@ -156,6 +158,8 @@ mindspore.Tensor.scatter\_
         - **dim** (int) - 要进行操作的轴。取值范围是 `[-r, r)` ，其中 `r` 是 `self` 的秩。
         - **index** (Tensor) - 在 `dim` 指定的目标轴上访问 `self` 时使用的索引，数据类型为int32或int64。如果为空Tensor，则将直接返回，不进行任何操作；否则其rank必须和 `self` 一致，且每个元素取值范围是 `[-s, s)` ，这里的 `s` 是 `self` 在 `dim` 指定轴的大小。
         - **value** (int, float, bool) - 指定对 `self` 进行更新操作的数据。可视为将尝试将其广播为shape及dtype与 `self` 一致的Tensor并视为 `src` 参与运算。
+
+    关键字参数：
         - **reduce** (str) - 进行的规约操作，支持 ``"add"`` ， ``"multiply"`` 。当 `reduce` 设置为 ``"add"`` 时，`src` 将根据 `index` 累加到 `self` 。当 `reduce` 设置为 ``"multiply"`` 时，`src` 将根据 `index` 累乘到 `self` 。
 
     返回：

@@ -1,7 +1,7 @@
 mindspore.mint.nansum
 =====================
 
-.. py:function:: mindspore.mint.nansum(input, dim=None, keepdim=False, *, dtype=None)
+.. py:function:: mindspore.mint.nansum(input, dim=None, keepdim=False, *, dtype=None) -> Tensor
 
     计算 `input` 指定维度元素的和，将非数字(NaNs)处理为零。
 
@@ -31,4 +31,4 @@ mindspore.mint.nansum
         - **TypeError** - `input` 不是一个Tensor。
         - **TypeError** - `keepdim` 不是bool类型。
         - **TypeError** - `input` 的数据类型或 `dtype` 是complex类型。
-        - **ValueError** - `dim` 不在[-rank(`input`), rank(`input`))。
+        - **ValueError** - `dim` 不在[-rank(input), rank(input))。

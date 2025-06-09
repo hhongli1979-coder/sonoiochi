@@ -15,13 +15,14 @@
  */
 
 #include "kernel/cpu/random_choice_with_mask_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/infer/random_choice_with_mask.h"
 #include "kernel/philox_random.h"
 #include "ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace kernel {
+namespace random_choice_with_mask_cpu {
 constexpr char kKernelName[] = "RandomChoiceWithMask";
 
 void ParseOutputCoordinate(std::vector<int32_t> dims_, int32_t output_length_, int32_t input_dim_size_,
@@ -134,9 +135,9 @@ bool RandomChoiceWithMaskCpuKernelMod::Launch(const std::vector<kernel::KernelTe
                                               const std::vector<kernel::KernelTensor *> &workspace,
                                               const std::vector<kernel::KernelTensor *> &outputs) {
   auto *input_dim = reinterpret_cast<int *>(workspace[0]->device_ptr());
-  auto *tmp_output = reinterpret_cast<int *>(workspace[1]->device_ptr());
-  auto *mask_dim = reinterpret_cast<int *>(workspace[2]->device_ptr());
-  auto *output = reinterpret_cast<int *>(workspace[3]->device_ptr());
+  auto *tmp_output = reinterpret_cast<int *>(workspace[kIndex1]->device_ptr());
+  auto *mask_dim = reinterpret_cast<int *>(workspace[kIndex2]->device_ptr());
+  auto *output = reinterpret_cast<int *>(workspace[kIndex3]->device_ptr());
   MS_EXCEPTION_IF_NULL(input_dim);
   MS_EXCEPTION_IF_NULL(tmp_output);
   MS_EXCEPTION_IF_NULL(mask_dim);
@@ -210,5 +211,6 @@ bool RandomChoiceWithMaskCpuKernelMod::Launch(const std::vector<kernel::KernelTe
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, RandomChoiceWithMask, RandomChoiceWithMaskCpuKernelMod);
+}  // namespace random_choice_with_mask_cpu
 }  // namespace kernel
 }  // namespace mindspore

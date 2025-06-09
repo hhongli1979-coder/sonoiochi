@@ -105,6 +105,10 @@ class GeneratorOp : public PipelineOp, public RandomAccessOp {
   /// \return Status The status code returned
   Status GetNextRowPullMode(TensorRow *const row) override;
 
+  /// Used by independent dataset mode to stop the subprocess
+  /// \return Status The status code returned
+  Status Terminate() override;
+
  protected:
   /// \brief Launch subprocesses in multiprocessing mode.
   /// \return Status Status code.
@@ -137,7 +141,7 @@ class GeneratorOp : public PipelineOp, public RandomAccessOp {
 
   std::shared_ptr<PythonMultiprocessingRuntime> python_multiprocessing_runtime_;  // python multiprocessing instance
 
-  Status PyRowToTensorRow(py::object py_data, TensorRow *tensor_row);
+  Status PyRowToTensorRow(const py::object &py_data, TensorRow *tensor_row);
 
   /// Private function for computing the assignment of the column name map.
   /// \return - Status

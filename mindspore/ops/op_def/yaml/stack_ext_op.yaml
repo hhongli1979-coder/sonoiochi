@@ -13,3 +13,4 @@ stack_ext:
             dtype: tensor
     dispatch:
         enable: True
+        GPU: None

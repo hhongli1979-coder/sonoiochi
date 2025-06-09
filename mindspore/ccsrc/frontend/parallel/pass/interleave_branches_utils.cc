@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,12 +30,16 @@
 #include "mindspore/ops/op_def/math_op_name.h"
 #include "mindspore/ops/op_def/other_op_name.h"
 #include "mindspore/ops/op_def/other_ops.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
 #include "frontend/parallel/pass/interleave_branches_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 
 namespace mindspore {
 namespace parallel {
@@ -69,6 +73,13 @@ inline bool IsForwardNode(const CNodePtr &node) {
   return node->fullname_with_scope().find(kGradFlag) != 0;
 }
 
+inline bool IsNotMatMul(const std::string &node_name) {
+  if (node_name != kMatMulOpName && node_name != kBatchMatMulOpName && node_name != ops::kNameGroupedMatmul) {
+    return true;
+  }
+  return false;
+}
+
 // Branch id propagation to mask split independent branches
 void PropagateBranchId(const InterLeaveScopePtr &interleave_scope, const CNodePtr &seed_node, size_t branch_id) {
   MS_EXCEPTION_IF_NULL(interleave_scope);
@@ -88,7 +99,12 @@ void PropagateBranchId(const InterLeaveScopePtr &interleave_scope, const CNodePt
     if (node == interleave_scope->fork_node) {
       continue;
     }
-
+    bool is_branch_node = true;
+    bool is_depend = IsPrimitiveCNode(node, prim::kPrimDepend);
+    if (node->HasAttr(kInterleaveBranchId) &&
+        GetValue<size_t>(node->GetAttr(kInterleaveBranchId)) == kInterleaveSharedBranchId) {
+      is_branch_node = false;
+    }
     for (auto &input : node->inputs()) {
       MS_EXCEPTION_IF_NULL(input);
       if (!input->isa<CNode>()) {
@@ -97,7 +113,11 @@ void PropagateBranchId(const InterLeaveScopePtr &interleave_scope, const CNodePt
 
       auto input_cnode = input->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(input_cnode);
-      if (is_backward_scope && IsForwardNode(input_cnode)) {
+      if (is_depend && node->input(1) != input) {
+        continue;
+      }
+
+      if (is_backward_scope && common::AnfAlgo::IsRecompute(input_cnode)) {
         continue;
       }
 
@@ -108,14 +128,19 @@ void PropagateBranchId(const InterLeaveScopePtr &interleave_scope, const CNodePt
       }
 
       if (!input_cnode->HasAttr(kInterleaveBranchId)) {
-        input_cnode->AddAttr(kInterleaveBranchId, branch_id_value);
+        if (is_branch_node) {
+          input_cnode->AddAttr(kInterleaveBranchId, branch_id_value);
+        } else {
+          input_cnode->AddAttr(kInterleaveBranchId, kSharedBranchIdValue);
+        }
         to_visit.emplace(input_cnode);
         continue;
       }
 
       auto input_branch_id = GetValue<size_t>(input_cnode->GetAttr(kInterleaveBranchId));
-      if (input_branch_id != branch_id) {
+      if (input_branch_id != branch_id && input_branch_id != kInterleaveSharedBranchId) {
         input_cnode->AddAttr(kInterleaveBranchId, kSharedBranchIdValue);
+        to_visit.emplace(input_cnode);
       }
     }
   }
@@ -181,7 +206,7 @@ void AppendMatMulGradDwNode(std::vector<CNodePtr> *ordered_nodes_ptr,
   auto node_size = nodes.size();
   for (size_t i = 0; i < node_size; ++i) {
     auto node_name = common::AnfAlgo::GetCNodeName(nodes[i]);
-    if (node_name != kMatMulOpName && node_name != kBatchMatMulOpName) {
+    if (IsNotMatMul(node_name)) {
       continue;
     }
 
@@ -272,9 +297,9 @@ float GetNodeCost(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   static const float kDefaultCost = 0.1f;
   static const std::unordered_map<std::string, float> kBaseCostMap = {
-    {kAllReduceOpName, 8.0f},    {kReduceScatterOpName, 8.0f}, {kAllGatherOpName, 8.0f}, {kAllToAllOpName, 8.0f},
-    {kAlltoAllOpName, 8.0f},     {kAllToAllvOpName, 8.0f},     {kAlltoAllVOpName, 8.0f}, {kReshapeOpName, 0.01f},
-    {kBatchMatMulOpName, 10.0f}, {kMatMulOpName, 10.0f}};
+    {kAllReduceOpName, 8.0f},    {kReduceScatterOpName, 8.0f}, {kAllGatherOpName, 8.0f},        {kAllToAllOpName, 8.0f},
+    {kAlltoAllOpName, 8.0f},     {kAllToAllvOpName, 8.0f},     {kAlltoAllVOpName, 8.0f},        {kReshapeOpName, 0.01f},
+    {kBatchMatMulOpName, 10.0f}, {kMatMulOpName, 10.0f},       {ops::kNameGroupedMatmul, 10.0f}};
   auto node_name = common::AnfAlgo::GetCNodeName(node);
   auto iter = kBaseCostMap.find(node_name);
   if (iter != kBaseCostMap.end()) {
@@ -565,20 +590,17 @@ std::vector<BranchInterleaveNodePtr> InterleaveTwoBranch(std::vector<std::vector
   return unoverlapped_nodes;
 }
 
-// Interleave two branches nodes to overlap comm/comp using dynamic programming
-// Return unoverlapped nodes
-std::vector<BranchInterleaveNodePtr> InterleaveTwoBranchDP(std::vector<std::vector<CNodePtr>> *branch_cnodes_ptr,
-                                                           std::vector<BranchInterleaveNodePtr> *pre_nodes_ptr,
-                                                           std::vector<BranchInterleaveNodePtr> *cur_nodes_ptr,
-                                                           const FuncGraphPtr &graph) {
+void FillBranchDPTraceMap(std::vector<BranchInterleaveNodePtr> *pre_nodes_ptr,
+                          std::vector<BranchInterleaveNodePtr> *cur_nodes_ptr,
+                          std::vector<std::vector<InterleaveNodeTrace>> *trace_map_ptr) {
   MS_EXCEPTION_IF_NULL(pre_nodes_ptr);
   MS_EXCEPTION_IF_NULL(cur_nodes_ptr);
+  MS_EXCEPTION_IF_NULL(trace_map_ptr);
   auto &pre_nodes = *pre_nodes_ptr;
   auto &cur_nodes = *cur_nodes_ptr;
-  std::vector<BranchInterleaveNodePtr> unoverlapped_nodes;
+  auto &trace_map = *trace_map_ptr;
   std::vector<std::vector<float>> cost_map(pre_nodes.size(), std::vector<float>(cur_nodes.size(), 0.0f));
-  std::vector<std::vector<InterleaveNodeTrace>> trace_map(
-    pre_nodes.size(), std::vector<InterleaveNodeTrace>(cur_nodes.size(), InterleaveNodeTrace::kUp));
+
   for (size_t i = 0; i < pre_nodes.size(); ++i) {
     auto &pre_node = pre_nodes[i];
     for (size_t j = 0; j < cur_nodes.size(); ++j) {
@@ -613,7 +635,23 @@ std::vector<BranchInterleaveNodePtr> InterleaveTwoBranchDP(std::vector<std::vect
       }
     }
   }
+}
 
+// Interleave two branches nodes to overlap comm/comp using dynamic programming
+// Return unoverlapped nodes
+std::vector<BranchInterleaveNodePtr> InterleaveTwoBranchDP(std::vector<std::vector<CNodePtr>> *branch_cnodes_ptr,
+                                                           std::vector<BranchInterleaveNodePtr> *pre_nodes_ptr,
+                                                           std::vector<BranchInterleaveNodePtr> *cur_nodes_ptr,
+                                                           const FuncGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(pre_nodes_ptr);
+  MS_EXCEPTION_IF_NULL(cur_nodes_ptr);
+  auto &pre_nodes = *pre_nodes_ptr;
+  auto &cur_nodes = *cur_nodes_ptr;
+  std::vector<std::vector<InterleaveNodeTrace>> trace_map(
+    pre_nodes.size(), std::vector<InterleaveNodeTrace>(cur_nodes.size(), InterleaveNodeTrace::kUp));
+  FillBranchDPTraceMap(pre_nodes_ptr, cur_nodes_ptr, &trace_map);
+
+  std::vector<BranchInterleaveNodePtr> unoverlapped_nodes;
   auto pre_index = SizeToLong(pre_nodes.size() - 1);
   auto cur_index = SizeToLong(cur_nodes.size() - 1);
   auto pre_last_index = pre_index;
@@ -746,7 +784,7 @@ void UpdateMatMulGradDualMap(const CNodePtr &node, HashMap<std::string, CNodePtr
   MS_EXCEPTION_IF_NULL(matmul_unique_id_map_ptr);
   MS_EXCEPTION_IF_NULL(matmul_grad_dual_map_ptr);
   auto node_name = common::AnfAlgo::GetCNodeName(node);
-  if (node_name != kMatMulOpName && node_name != kBatchMatMulOpName) {
+  if (IsNotMatMul(node_name)) {
     return;
   }
 

@@ -22,10 +22,10 @@
 #include "utils/check_convert_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
 #include "ops_utils/op_constants.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
 
 namespace mindspore {
 namespace ops {
-constexpr int64_t kNonZeroInputMinDim = 1;
 
 BaseShapePtr NonZeroFuncImpl::InferShape(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
@@ -33,10 +33,6 @@ BaseShapePtr NonZeroFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   MS_CHECK_VALUE(!IsDynamic(x_shape), primitive->name() + "error: shape should not has dynamic values");
   auto x_rank = SizeToLong(x_shape.size());
-  MS_CHECK_VALUE(x_rank >= kNonZeroInputMinDim,
-                 CheckAndConvertUtils::FormatCheckIntegerMsg("dimension of 'x'", x_rank, kGreaterEqual,
-                                                             kNonZeroInputMinDim, primitive));
-
   auto x_num = std::accumulate(x_shape.begin(), x_shape.end(), int64_t(1), std::multiplies<int64_t>());
   return std::make_shared<abstract::Shape>(ShapeVector({x_num, x_rank}));
 }
@@ -56,19 +52,16 @@ int32_t NonZeroFuncImpl::CheckValidation(const PrimitivePtr &primitive,
 }
 
 ShapeArray NonZeroFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   auto x_shape = x_tensor->shape();
   auto x_rank = SizeToLong(x_shape.size());
-  MS_CHECK_VALUE(x_rank >= kNonZeroInputMinDim,
-                 CheckAndConvertUtils::FormatCheckIntegerMsg("dimension of 'x'", x_rank, kGreaterEqual,
-                                                             kNonZeroInputMinDim, primitive));
   auto x_num = std::accumulate(x_shape.begin(), x_shape.end(), 1, std::multiplies<int64_t>());
   return {ShapeVector({x_num, x_rank})};
 }
 
 TypePtrList NonZeroFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   return {kInt64};
 }

@@ -21,12 +21,13 @@
 #include <vector>
 #include <map>
 #include <memory>
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
 #include "kernel/cpu/nnacl/base/gather_base.h"
 
 namespace mindspore {
 namespace kernel {
+namespace gather_cpu {
 class GatherCpuKernelMod : public NativeCpuKernelMod {
  public:
   GatherCpuKernelMod() = default;
@@ -67,14 +68,15 @@ class GatherCpuKernelMod : public NativeCpuKernelMod {
   static std::vector<std::pair<KernelAttr, GatherFunc>> func_list_;
   GatherFunc kernel_func_;
 
-  ShapeVector input_shape_;
-  ShapeVector indices_shape_;
-  ShapeVector output_shape_;
+  ShapeVector input_shape_{};
+  ShapeVector indices_shape_{};
+  ShapeVector output_shape_{};
   int64_t batch_dims_{0};
   size_t input_type_size_ = 0;
   size_t indices_type_size_ = 0;
   bool is_null_input_ = false;
 };
+}  // namespace gather_cpu
 }  // namespace kernel
 }  // namespace mindspore
 

@@ -21,6 +21,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace diag_cpu {
 namespace {
 constexpr size_t kDiagInputsNum = 1;
 constexpr size_t kDiagOutputsNum = 1;
@@ -42,10 +43,10 @@ bool DiagCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std
 template <typename T>
 bool DiagCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                     const std::vector<KernelTensor *> &outputs) {
-  auto aptr = static_cast<T *>(inputs[0]->device_ptr());
-  auto xptr = static_cast<T *>(outputs[0]->device_ptr());
+  auto aptr = static_cast<T *>(inputs[kIndex0]->device_ptr());
+  auto xptr = static_cast<T *>(outputs[kIndex0]->device_ptr());
 
-  int64_t data_num = static_cast<int64_t>(inputs[0]->size() / sizeof(T));
+  int64_t data_num = static_cast<int64_t>(inputs[kIndex0]->size() / sizeof(T));
 
   auto task = [&xptr, &aptr, &data_num](int64_t start, int64_t end) {
     std::fill(xptr + data_num * start, xptr + data_num * end, T());
@@ -82,5 +83,6 @@ std::vector<KernelAttr> DiagCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Diag, DiagCpuKernelMod);
+}  // namespace diag_cpu
 }  // namespace kernel
 }  // namespace mindspore

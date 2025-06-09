@@ -10,3 +10,4 @@ atan_ext:
         name: AtanExt
     dispatch:
         enable: True
+        GPU: None

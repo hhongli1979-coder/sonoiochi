@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace selu_cpu {
 bool SeluCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   if (inputs.empty() || outputs.empty()) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "' got empty inputs or outputs, which is invalid.";
@@ -54,7 +55,9 @@ bool SeluCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &i
   T scale = static_cast<T>(1.05070098);
   T scale_dot_alpha = static_cast<T>(1.67326324 * 1.05070098);
   auto input = reinterpret_cast<T *>(inputs.at(kIndex0)->device_ptr());
+  MS_EXCEPTION_IF_NULL(input);
   auto output = reinterpret_cast<T *>(outputs.at(kIndex0)->device_ptr());
+  MS_EXCEPTION_IF_NULL(output);
   auto task = [&input, &output, &scale_dot_alpha, &scale](size_t start, size_t end) {
     T template_zero = static_cast<T>(0);
     for (size_t i = start; i < end; i++) {
@@ -84,5 +87,6 @@ const std::vector<std::pair<KernelAttr, SeluCpuKernelMod::KernelRunFunc>> &SeluC
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SeLU, SeluCpuKernelMod);
+}  // namespace selu_cpu
 }  // namespace kernel
 }  // namespace mindspore

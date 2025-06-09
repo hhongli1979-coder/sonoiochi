@@ -22,15 +22,22 @@
 #include <unordered_map>
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
-#include "transform/acl_ir/op_api_convert.h"
+#include "kernel/ascend/acl_ir/op_api_convert.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
-#include "transform/acl_ir/acl_helper.h"
+#include "kernel/ascend/acl_ir/acl_helper.h"
 #include "mindapi/base/types.h"
 
 namespace mindspore {
 namespace kernel {
-
+namespace convolution_str {
+namespace {
+void ExpandParamIfNeeded(std::vector<int64_t> *const param, size_t expect_dim) {
+  if (param->size() == kIndex1) {
+    param->insert(param->end(), expect_dim - kIndex1, param->at(kIndex0));
+  }
+}
+}  // namespace
 void ConvolutionStrAscend::SetExpandTensor(KernelTensor *input_tensor, const std::vector<KernelTensor *> &inputs) {
   input_tensor->SetType(inputs[kIndex0]->GetType());
   input_tensor->SetShape(std::make_shared<abstract::TensorShape>(pad_nd_shape_));
@@ -40,13 +47,16 @@ void ConvolutionStrAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &i
                                             const std::vector<KernelTensor *> &outputs) {
   ClearOpsWorkSpaceList();
   expand_indices_.clear();
+  auto spatial_len = inputs[kIndex1]->GetShapeVector().size() - kIndex2;
 
-  stride_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex3]);
-  padding_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
-  dilation_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex5]);
-  transposed_ = transform::ConvertKernelTensor<bool>(inputs[kIndex6]);
-  output_padding_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex7]);
-  groups_ = transform::ConvertKernelTensor<int64_t>(inputs[kIndex8]);
+  stride_ = device::ascend::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex3]);
+  ExpandParamIfNeeded(&stride_, spatial_len);
+  padding_ = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
+  dilation_ = device::ascend::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex5]);
+  ExpandParamIfNeeded(&dilation_, spatial_len);
+  transposed_ = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex6]);
+  output_padding_ = device::ascend::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex7]);
+  groups_ = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex8]);
 
   auto &input_sizes = inputs[kIndex0]->GetShape()->GetShapeVector();
   auto &weight_sizes = inputs[kIndex1]->GetShape()->GetShapeVector();
@@ -71,7 +81,6 @@ void ConvolutionStrAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &i
       }
       auto left = total_padding / 2;
       auto right = total_padding - left;
-
       padding_l.push_back(left);
       padding_r.push_back(right);
       if (left != right) {
@@ -99,7 +108,7 @@ void ConvolutionStrAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &i
       pad_vector_ = padding_l;
       need_ConstantPadNd_ = true;
 
-      //   infer outshape
+      // infer outshape
       pad_nd_shape_ = std::vector<int64_t>{};
       std::vector<int64_t> x_shape = inputs[kIndex0]->GetShapeVector();
       auto x_rank = x_shape.size();
@@ -167,5 +176,6 @@ bool ConvolutionStrAscend::Launch(const std::vector<KernelTensor *> &inputs,
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(ConvolutionStr, ConvolutionStrAscend);
+}  // namespace convolution_str
 }  // namespace kernel
 }  // namespace mindspore

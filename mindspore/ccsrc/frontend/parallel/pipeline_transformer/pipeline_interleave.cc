@@ -24,6 +24,7 @@
 #include <unordered_set>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -47,6 +48,17 @@
 #include "utils/ms_context.h"
 #include "utils/tensor_construct_utils.h"
 #include "frontend/parallel/parallel_node_check.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 
 namespace mindspore {
 namespace parallel {
@@ -217,20 +229,39 @@ void PipelineInterleave::Init() {
   return;
 }
 
+// find StridedSlice by DFS
+void PipelineInterleave::FindStridedSliceNodes(const AnfNodePtr &node, AnfNodeSet *strided_slice_nodes) const {
+  if (IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
+    strided_slice_nodes->push_back(node);
+    return;
+  }
+  if (!IsPrimitiveCNode(node, prim::kPrimDepend) && !IsPrimitiveCNode(node, prim::kPrimInsertGradientOf) &&
+      !IsPrimitiveCNode(node, prim::kPrimDumpGradient)) {
+    return;
+  }
+  auto node_user = manager_->node_users()[node];
+  for (const auto &user : node_user) {
+    FindStridedSliceNodes(user.first, strided_slice_nodes);
+  }
+}
+
 size_t PipelineInterleave::GetBatchAxisForInput(const AnfNodeIndexSet &input_node_users) const {
   Shapes inputs_tuple;
   for (const auto &input_node_user : input_node_users) {
-    auto node = input_node_user.first;
-    if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
+    AnfNodeSet strided_slice_nodes;
+    FindStridedSliceNodes(input_node_user.first, &strided_slice_nodes);
+    if (strided_slice_nodes.size() == 0) {
       return 0;  // simply return 0 when dynamic shape
     }
-    auto cnode = node->cast<CNodePtr>();
-    auto value = GetValueNode(cnode->input(2));
-    if (value == nullptr) {
-      return 0;  // simply return 0 when dynamic shape
+    for (const auto &node : strided_slice_nodes) {
+      auto cnode = node->cast<CNodePtr>();
+      auto value = GetValueNode(cnode->input(2));
+      if (value == nullptr) {
+        return 0;  // simply return 0 when dynamic shape
+      }
+      auto tuple = GetValue<std::vector<int64_t>>(value);
+      inputs_tuple.push_back(tuple);
     }
-    auto tuple = GetValue<std::vector<int64_t>>(value);
-    inputs_tuple.push_back(tuple);
   }
   size_t batch_axis = 0;
   size_t batch_axis_count = 0;
@@ -245,12 +276,34 @@ size_t PipelineInterleave::GetBatchAxisForInput(const AnfNodeIndexSet &input_nod
       }
     }
   }
-  if (batch_axis_count != kSizeOne) {
+  if (batch_axis_count == kSizeZero) {
+    MS_LOG(EXCEPTION) << "For pipeline parallelism, batch data must be split into micro batch along one dimension. "
+                      << "Please check the implementation of the data partitioning micro batch in the script. or "
+                         "setting micro_batch_num > 1.";
+  } else if (batch_axis_count > kSizeOne) {
     MS_LOG(EXCEPTION)
-      << "For pipeline parallelism, micro_size partitioning of the input along a certain dimension is and "
-      << "is only allowed, but it is found that " << batch_axis_count << " to be partitioned.";
+      << "For pipeline parallelism, batch data must be split into micro batch along one dimension. "
+         "However, it is detected that you have divided micro batch along "
+      << batch_axis_count
+      << " dimensions, please check the implementation of the data partitioning micro batch in the script.";
   }
   return batch_axis;
+}
+
+size_t PipelineInterleave::MicroSize(const AnfNodeIndexSet &input_node_users) const {
+  size_t micro_size = 0;
+  for (const auto &input_node_user : input_node_users) {
+    auto node = input_node_user.first;
+    if (IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
+      micro_size++;
+    } else if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf) ||
+               IsPrimitiveCNode(node, prim::kPrimDumpGradient)) {
+      auto next_node_user = manager_->node_users()[node];
+      micro_size += MicroSize(next_node_user);
+    }
+  }
+
+  return micro_size;
 }
 
 void PipelineInterleave::LabelMicroBatch() {
@@ -264,6 +317,14 @@ void PipelineInterleave::LabelMicroBatch() {
     if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
       auto data_users = manager_->node_users()[node_user.first];
       auto node_first = data_users.front().first;
+      for (const auto &data_user : data_users) {
+        auto data_node = data_user.first;
+        if (IsPrimitiveCNode(data_node, prim::kPrimTensorDump)) {
+          continue;
+        }
+        node_first = data_user.first;
+        break;
+      }
       if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice) && !IsPrimitiveCNode(node_first, prim::kPrimShape)) {
         data_users.clear();
         data_users = node_user_map[node_first];
@@ -276,13 +337,17 @@ void PipelineInterleave::LabelMicroBatch() {
                         GetValue<int64_t>(GetValueNode(node_user.first->cast<CNodePtr>()->input(kIndex2))))
                    << "input, batch axis is " << batch_axis << ", micro size is : " << micro_size;
       for (auto &data_user : data_users) {
-        if (!IsPrimitiveCNode(data_user.first, prim::kPrimStridedSlice)) {
+        AnfNodeSet strided_slice_nodes;
+        FindStridedSliceNodes(data_user.first, &strided_slice_nodes);
+        if (strided_slice_nodes.size() == 0) {
           continue;
         }
-        auto micro = SetMicroBatch(data_user.first, micro_size, batch_axis);
-        SetStridedSliceStrategy(data_user.first);
-        auto cnode = data_user.first->cast<CNodePtr>();
-        BroadCastMicroBatch(cnode, &node_user_map, micro, 0);
+        for (const auto &strided_slice_node : strided_slice_nodes) {
+          auto micro = SetMicroBatch(strided_slice_node, micro_size, batch_axis);
+          SetStridedSliceStrategy(strided_slice_node);
+          auto cnode = strided_slice_node->cast<CNodePtr>();
+          BroadCastMicroBatch(cnode, &node_user_map, micro, 0);
+        }
       }
     }
   }
@@ -478,26 +543,159 @@ bool PipelineInterleave::GetStageByArgument(const CNodePtr &node, size_t index,
   const auto &param = parameters.at(pos);
   MS_EXCEPTION_IF_NULL(param);
   auto loads = GetLoadNodeByParam(param);
-  const auto &iter = node_users_map.find(loads.back());
-  if (iter == node_users_map.end()) {
-    return true;
-  }
-  const auto &users = (*iter).second;
-  for (auto &user : users) {
-    auto user_cnode = user.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(user_cnode);
-    auto stage_info = user_cnode->user_data<NodeStageInfo>();
-    if (stage_info != nullptr && stage_info->stage() != -1) {
-      (void)((*parameter_stage).insert(stage_info->stage()));
-    } else {
-      auto graph = user_cnode->func_graph();
-      MS_EXCEPTION_IF_NULL(graph);
-      if (graph != root_ && graph != main_graph_ && graph != shared_cell_ && graph->stage() != -1) {
-        (void)((*parameter_stage).insert(graph->stage()));
+  for (const auto &load : loads) {
+    const auto &iter = node_users_map.find(load);
+    if (iter == node_users_map.end()) {
+      return true;
+    }
+    const auto &users = (*iter).second;
+    for (auto &user : users) {
+      auto user_cnode = user.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(user_cnode);
+      auto stage_info = user_cnode->user_data<NodeStageInfo>();
+      if (stage_info != nullptr && stage_info->stage() != -1) {
+        (void)((*parameter_stage).insert(stage_info->stage()));
+      } else {
+        auto graph = user_cnode->func_graph();
+        MS_EXCEPTION_IF_NULL(graph);
+        if (graph != root_ && graph != main_graph_ && graph != shared_cell_ && graph->stage() != -1) {
+          (void)((*parameter_stage).insert(graph->stage()));
+        }
       }
     }
   }
   return true;
+}
+
+void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, const AnfNodePtr &node,
+                                                       int64_t src_stage, int64_t dst_stage, int64_t chunk,
+                                                       int64_t index, int64_t order) {
+  if (src_stage != stage_ && dst_stage != stage_) {
+    return;
+  }
+  Attr attr_tag = std::make_pair(SR_TAG, MakeValue(0));
+  Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(dst_stage));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
+  auto send_op = CreateOpInstance(attrs, SEND, SEND);
+  auto send_node = NewValueNode(send_op);
+  std::vector<AnfNodePtr> send_input = {send_node, param};
+  auto graph = shared_cell_;
+  auto send = graph->NewCNode(send_input);
+  send->set_abstract(param->abstract());
+  send->AddPrimalAttr(CHUNK, MakeValue(chunk));
+  send->AddPrimalAttr(STAGE, MakeValue(src_stage));
+  send->AddPrimalAttr(ORDER, MakeValue(order));
+
+  attr_rank = std::make_pair(SRC_RANK, MakeValue(src_stage));
+  auto shape_type_pair = GetShapeType(node, {1}, 0);
+  Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
+  Attr attr_dtype = std::make_pair(DTYPE, shape_type_pair.second);
+  auto send_prim = GetCNodePrimitive(send);
+  auto rank_list = g_device_manager->GetDeviceListBetweenStage();
+  send_prim->set_attr(DST_GLOBAL_RANK, MakeValue(rank_list[dst_stage]));
+  send_prim->set_attr(DTYPE, shape_type_pair.second);
+  OperatorAttrs attrs_recv = {attr_tag, attr_rank, attr_shape, attr_dtype, attr_group, attr_group_back};
+  auto recv_op = CreateOpInstance(attrs_recv, RECEIVE, RECEIVE);
+  std::vector<AnfNodePtr> recv_input = {NewValueNode(recv_op), send};
+  auto recv = graph->NewCNode(recv_input);
+  auto recv_prim = GetCNodePrimitive(recv);
+  recv_prim->set_attr(SRC_GLOBAL_RANK, MakeValue(rank_list[src_stage]));
+  recv->set_abstract(node->abstract());
+  recv->AddPrimalAttr(CHUNK, MakeValue(chunk));
+  recv->AddPrimalAttr(STAGE, MakeValue(dst_stage));
+  recv->AddPrimalAttr(ORDER, MakeValue(order));
+  manager_->SetEdge(node, index, recv);
+}
+
+std::shared_ptr<NodeStageInfo> PipelineInterleave::GetStageInfoByGraph(const FuncGraphPtr &fg) {
+  auto fg_users = fg->func_graph_cnodes_index();
+  for (const auto &fg_user : fg_users) {
+    if (fg_user.first->second != 0) {
+      continue;
+    }
+    auto call_node = fg_user.first->first->cast<CNodePtr>();
+    auto stage_info = call_node->user_data<NodeStageInfo>();
+    if (stage_info != nullptr) {
+      return stage_info;
+    }
+  }
+  return nullptr;
+}
+
+void PipelineInterleave::InsertSendReceiveForSharedParam(const AnfNodePtr &parameter, const AnfNodePtr &argument,
+                                                         int64_t *order) {
+  auto stage_set = parameter_color_map_.at(parameter);
+  if (stage_set.size() <= 1) {
+    return;
+  }
+  auto src_stage = *stage_set.begin();
+  auto loads = GetLoadNodeByParam(argument);
+  auto node_users_map = manager_->node_users();
+  for (const auto &load : loads) {
+    auto param_users = node_users_map.at(load);
+    for (const auto &param_user : param_users) {
+      auto cuser = param_user.first->cast<CNodePtr>();
+      auto stage_info = cuser->user_data<NodeStageInfo>();
+      if (cuser->func_graph() == shared_cell_ && stage_info == nullptr) {
+        continue;
+      }
+      if (stage_info != nullptr) {
+        auto stage = stage_info->stage();
+        if (stage == src_stage) {
+          continue;
+        }
+        auto chunk = stage_info->chunk();
+        InsertSendReceiveForParameter(parameter, cuser, src_stage, stage, chunk, param_user.second, *order);
+        (*order) += 1;
+        continue;
+      }
+      if (cuser->func_graph() != shared_cell_) {
+        auto stage = cuser->func_graph()->stage();
+        int64_t chunk = 0;
+        stage_info = GetStageInfoByGraph(cuser->func_graph());
+        if (stage_info != nullptr) {
+          stage = stage_info->stage();
+          chunk = stage_info->chunk();
+        }
+        if (stage != src_stage) {
+          InsertSendReceiveForParameter(parameter, cuser, src_stage, stage, chunk, param_user.second, *order);
+          (*order) += 1;
+        }
+      }
+    }
+  }
+}
+
+void PipelineInterleave::HandleSharedParam(int64_t *order) {
+  auto parameters = shared_cell_->parameters();
+  auto fg_users = shared_cell_->func_graph_cnodes_index();
+  CNodePtr call_node;
+  auto node_users_map = manager_->node_users();
+  for (const auto &fg_user : fg_users) {
+    if (fg_user.first->second != 0) {
+      continue;
+    }
+    call_node = fg_user.first->first->cast<CNodePtr>();
+    if (call_node->func_graph() != main_graph_) {
+      call_node = nullptr;
+      continue;
+    }
+    break;
+  }
+  MS_EXCEPTION_IF_NULL(call_node);
+  for (size_t i = 1; i < call_node->inputs().size(); ++i) {
+    auto real_node = GetRealKernelNode(call_node->input(i), -1, nullptr, false).first;
+    if (real_node == nullptr) {
+      continue;
+    }
+    if (!real_node->isa<Parameter>() || real_node->func_graph() != root_) {
+      continue;
+    }
+    auto param = parameters[i - 1];
+    InsertSendReceiveForSharedParam(real_node, param, order);
+  }
 }
 
 void PipelineInterleave::ParameterColoring() {
@@ -565,6 +763,11 @@ void PipelineInterleave::RemoveMonadNode() {
 static tensor::TensorPtr CreateZeroseOutput(const AnfNodePtr &node, size_t index) {
   auto out_shapes = GetNodeShape(node);
   auto out_shape_type = GetShapeType(node, out_shapes.at(index), index);
+  const auto &vec = out_shapes.at(index);
+  const auto &it = std::find(vec.begin(), vec.end(), -1);
+  if (it != vec.end()) {
+    MS_LOG(EXCEPTION) << "Under pipeline parallelism, the output of the network does not support dynamic shapes.";
+  }
   auto zero_tensor = TensorConstructUtils::CreateZerosTensor(out_shape_type.second, out_shapes.at(index));
   return zero_tensor;
 }
@@ -579,7 +782,8 @@ static AnfNodePtr CreateTupleZeroTensor(const FuncGraphPtr &graph, const AnfNode
   return temp_tuple;
 }
 
-void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNodePtr &user_node, int64_t order) {
+void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNodePtr &user_node, int64_t order,
+                                           int64_t index) {
   auto node_stage_info = node->user_data<NodeStageInfo>();
   auto user_node_stage_info = user_node->user_data<NodeStageInfo>();
   auto node_stage = node_stage_info->stage();
@@ -627,7 +831,7 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
   if (micro != nullptr) {
     recv->AddPrimalAttr(MICRO, micro);
   }
-  manager_->Replace(node, recv);
+  manager_->SetEdge(user_node, index, recv);
 }
 
 void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNodePtr &node, int64_t *order) {
@@ -653,7 +857,7 @@ void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNo
       micro = MakeValue(int64_t(0));
     }
     if (node_stage != user_node_stage) {
-      InsertSendReceive(node, user_node, *order);
+      InsertSendReceive(node, user_node, *order, user_pair.second);
       (*order) += 1;
       if (send_param) {
         parameter_color_map_[pre_node].insert(user_node_stage);
@@ -801,6 +1005,7 @@ void PipelineInterleave::CutBorder() {
     // Modify for lizard cyclomatic complexity.
     CutBorderForNode(shared_cell_, node, &order);
   }
+  HandleSharedParam(&order);
   RemoveMonadNode();
 }
 
@@ -937,6 +1142,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::GenerateMainGraphSend(const std::ve
                                                                    const ValuePtr &index) {
   std::vector<AnfNodePtr> sends;
   auto index_value = GetValue<int64_t>(index);
+  int64_t send_input_idx = 0;
   for (size_t i = 0; i < nodes.size(); ++i) {
     auto send = nodes[i];
     auto csend = send->cast<CNodePtr>();
@@ -951,7 +1157,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::GenerateMainGraphSend(const std::ve
       continue;
     }
     auto micro_value = GetValue<int64_t>(micro);
-    auto send_input = CreateTupleGetItemNode(main_graph_, node, i);
+    auto send_input = CreateTupleGetItemNode(main_graph_, node, send_input_idx);
     if (node->cast<CNodePtr>()->HasPrimalAttr(SEQ_CHUNK)) {
       send->cast<CNodePtr>()->AddPrimalAttr(SEQ_CHUNK, node->cast<CNodePtr>()->GetPrimalAttr(SEQ_CHUNK));
     }
@@ -963,6 +1169,7 @@ std::vector<AnfNodePtr> PipelinePostProcess::GenerateMainGraphSend(const std::ve
       new_send->AddPrimalAttr(SEQ_CHUNK, node->cast<CNodePtr>()->GetPrimalAttr(SEQ_CHUNK));
     }
     sends.emplace_back(new_send);
+    send_input_idx += 1;
   }
   return sends;
 }
@@ -976,6 +1183,13 @@ AnfNodePtr PipelinePostProcess::GenerateMainGraphRecv(const AnfNodePtr &fg_node,
     auto param = crecv->user_data<AnfNode>(INPUT_PARAM);
     MS_EXCEPTION_IF_NULL(param);
     new_recv = GenNewNodeFromOld(recv, param, 0, 0);
+    auto param_node = param->cast<ParameterPtr>();
+    if (param_node != nullptr) {
+      const auto &recv_param_info = param_node->param_info();
+      if (recv_param_info != nullptr) {
+        recv_param_info->set_is_pipeline_shared_param(true);
+      }
+    }
   } else {
     auto index = cuser->GetPrimalAttr(INDEX);
     MS_EXCEPTION_IF_NULL(index);
@@ -1288,8 +1502,10 @@ void PipelineInterleave::FreezeGradient() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
     constexpr std::string_view optUCE = "UCE:1";
     constexpr std::string_view optTTP = "TTP:1";
+    constexpr std::string_view optARF = "ARF:1";
     bool enableTFT =
-      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos);
+      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos ||
+                          tftEnv.find(optARF) != std::string::npos);
     for (auto &node : nodes) {
       if (!IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatusV2) && !IsTFTAllReduce(node)) {
         continue;
@@ -1379,6 +1595,13 @@ bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optim
     auto csub_graph_output = sub_graph_output->cast<CNodePtr>();
     if (!IsPrimitiveCNode(csub_graph_output->input(1), prim::kPrimReceive)) {
       continue;
+    }
+    auto recv = csub_graph_output->input(1)->cast<CNodePtr>();
+    if (recv->HasPrimalAttr(FREEZE)) {
+      auto freeze_v = recv->GetPrimalAttr(FREEZE);
+      if (GetValue<bool>(freeze_v)) {
+        continue;
+      }
     }
     auto call_node_input = cnode->input(1);
     if (!IsValueNode<tensor::Tensor>(call_node_input)) {

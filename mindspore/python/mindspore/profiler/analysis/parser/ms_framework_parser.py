@@ -20,15 +20,16 @@ from typing import List, Dict, Any, Optional
 from mindspore import log as logger
 from mindspore.profiler.common.tlv_decoder import TLVDecoder
 from mindspore.profiler.common.file_manager import FileManager
-from mindspore.profiler.common.constant import ProfilerActivity, FileConstant
+from mindspore.profiler.common.constant import ProfilerActivity, FileConstant, DeviceTarget
 from mindspore.profiler.analysis.parser.base_parser import BaseParser
 from mindspore.profiler.analysis.parser.timeline_event.fwk_event import FwkFixSizeFormat, OpRangeStructField
+from mindspore.profiler.common.log import ProfilerLogger
 
 
 class FrameworkParser(BaseParser):
     """Parser for MindSpore framework profiling data."""
 
-    _OP_RANGE_FILE_NAME = "op_range_{}"
+    _OP_RANGE_FILE_NAME = "mindspore.op_range"
     _CPU_OP_TIMESTAMP_FILE_NAME = "cpu_op_execute_timestamp_{}.txt"
 
     def __init__(self, next_parser: Optional[BaseParser] = None, **kwargs):
@@ -38,14 +39,18 @@ class FrameworkParser(BaseParser):
         self._activities = kwargs.get("activities")
         self._step_list = kwargs.get("step_list")
         self._framework_path = kwargs.get("framework_path")
+        self._device_target = kwargs.get("device_target")
+        self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
         self._op_range_path = os.path.join(
             self._framework_path,
-            self._OP_RANGE_FILE_NAME.format(self._rank_id)
+            self._OP_RANGE_FILE_NAME
         )
         self._cpu_op_path = os.path.join(
             self._framework_path,
             self._CPU_OP_TIMESTAMP_FILE_NAME.format(self._rank_id),
         )
+        ProfilerLogger.init(self._ascend_ms_dir)
+        self._logger = ProfilerLogger.get_instance()
 
     def _parse(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Parse MindSpore framework profiling data.
@@ -61,7 +66,9 @@ class FrameworkParser(BaseParser):
         if ProfilerActivity.CPU.value not in self._activities:
             return data
         mindspore_op_list = self._parse_op_range_data()
+        self._logger.info("FrameworkParser parse op range done.")
         cpu_op_lines = self._parse_cpu_op_data()
+        self._logger.info("FrameworkParser parse cpu op done.")
         data.update(
             {
                 "mindspore_op_list": mindspore_op_list,
@@ -76,6 +83,9 @@ class FrameworkParser(BaseParser):
         Returns:
             List[Dict]: List of parsed MindSpore operation events.
         """
+        if self._device_target == DeviceTarget.CPU.value:
+            return []
+
         if not os.path.exists(self._op_range_path):
             logger.error("Failed to find op_range data. Skipping parse host profiler data.")
             return []
@@ -85,6 +95,7 @@ class FrameworkParser(BaseParser):
             op_range_list = TLVDecoder.decode(
                 op_range_bytes, FwkFixSizeFormat.OpRangeStruct, struct.calcsize(FwkFixSizeFormat.OpRangeStruct)
             )
+            self._logger.info("FrameworkParser parse op range done, op_range_list length: %d", len(op_range_list))
             if not op_range_list:
                 logger.error(
                     f"Failed to decode op_range data: empty result from file {self._op_range_path}"
@@ -107,13 +118,13 @@ class FrameworkParser(BaseParser):
             return op_range_list
 
         first_step = min(
-            op[FileConstant.FIX_SIZE_DATA][OpRangeStructField.STEP_ID.value]
+            op[FileConstant.FIX_SIZE_DATA][OpRangeStructField.STEP.value]
             for op in op_range_list
         )
         adjusted_step_list = [step - 1 + first_step for step in self._step_list]
         return [
             op for op in op_range_list
-            if op[FileConstant.FIX_SIZE_DATA][OpRangeStructField.STEP_ID.value] in adjusted_step_list
+            if op[FileConstant.FIX_SIZE_DATA][OpRangeStructField.STEP.value] in adjusted_step_list
         ]
 
     def _parse_cpu_op_data(self) -> List[str]:

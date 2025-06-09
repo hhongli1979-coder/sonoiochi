@@ -3,10 +3,10 @@ mindspore.ops.CollectiveGather
 
 .. py:class:: mindspore.ops.CollectiveGather(dest_rank, group=GlobalComm.WORLD_COMM_GROUP)
 
-    对通信组的输入张量进行聚合。操作会将每张卡的输入Tensor的第0维度上进行聚合，发送到对应卡上。
+    对通信组的输入张量进行聚合。操作会将每张卡的输入Tensor的第0维度进行聚合，发送到对应卡上。
 
     .. note::
-        只有目标为dest_rank的进程(全局的进程编号)才会收到聚合操作后的输出。其他进程只得到一个形状为[1]的张量，且该张量没有数学意义。
+        只有目标为dest_rank的进程（全局的进程编号）才会收到聚合操作后的输出。其他进程只得到一个形状为[1]的张量，且该张量没有数学意义。
 
 
     参数：
@@ -17,7 +17,7 @@ mindspore.ops.CollectiveGather
         - **input_x** (Tensor) - 输入待聚合的Tensor，Tensor的shape为 :math:`(x_1, x_2, ..., x_R)` 。
 
     输出：
-        Tensor，Tensor第0维等于各输入数据第0维的累加，其他shape维度相同
+        Tensor，Tensor第0维等于各输入数据第0维的累加，其他shape维度相同\
         即 :math:`(\sum x_1, x_2, ..., x_R)` 。
 
     异常：

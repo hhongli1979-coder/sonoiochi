@@ -18,10 +18,11 @@
 #include <algorithm>
 #include <stack>
 #include <memory>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace sparse_softmax_cpu {
 namespace {
 constexpr size_t kIndicesShapeSize = 2;
 constexpr size_t kValuesShapeSize = 1;
@@ -175,8 +176,11 @@ bool SparseSoftmaxCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTen
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset output failed. Error no: " << ret;
   }
   auto *indices_addr = static_cast<I *>(inputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(indices_addr);
   auto *values_addr = static_cast<T *>(inputs[kIndex1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(values_addr);
   auto *output_addr = static_cast<T *>(outputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_addr);
   const size_t indices_length = inputs[kIndex0]->size() / sizeof(I);
   const size_t values_length = inputs[kIndex1]->size() / sizeof(T);
   std::vector<T> exp_values;
@@ -255,5 +259,6 @@ const std::vector<std::pair<KernelAttr, SparseSoftmaxCpuKernelMod::KernelRunFunc
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseSoftmax, SparseSoftmaxCpuKernelMod);
+}  // namespace sparse_softmax_cpu
 }  // namespace kernel
 }  // namespace mindspore

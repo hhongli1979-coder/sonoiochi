@@ -23,6 +23,7 @@
 #include "minddata/dataset/engine/datasetops/dataset_op.h"
 #include "minddata/dataset/engine/perf/info_collector.h"
 #include "minddata/dataset/util/task_manager.h"
+#include "minddata/utils.h"
 #ifdef WITH_BACKEND
 #include "utils/numa_interface.h"
 #include "utils/ms_context.h"
@@ -152,7 +153,7 @@ void ExecutionTree::PrintNode(std::ostream &out, const std::shared_ptr<DatasetOp
 Status ExecutionTree::Launch() {
   uint64_t start_time = GetSyscnt();
   // opencv limit too many threads
-#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #ifdef WITH_BACKEND
   // Here we do numa bind for performance optimization, as our test result,
   // if we do numa bind when get_dataset_size launch a tree, we'll get a
@@ -163,7 +164,9 @@ Status ExecutionTree::Launch() {
   // Now we only support GPU scenario and the single process scenario of Ascend,
   // now we remove the target_link of numa with _c_dataengine, and user can use
   // a config api to control whether to open numa feature.
-  if (numa_enable_ && rank_id_ >= 0) {
+  auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
+  if (numa_enable_ && rank_id_ >= 0 && !bind_core_manager.is_enable_thread_bind_core_) {
+    MS_LOG(INFO) << "Numa start bind.";
     if (handle_ == nullptr) {
       handle_ = GetNumaAdapterHandle();
       if (handle_ == nullptr) {
@@ -205,7 +208,14 @@ Status ExecutionTree::Launch() {
     // Set the state of the Operator as running. This only matters in Leaf ops, CacheOp and TakeOp
     itr->state_ = DatasetOp::OpState::kDeOpRunning;
     if (!itr->inlined()) {
-      RETURN_IF_NOT_OK(tg_->CreateAsyncTask(itr->NameWithID(), std::ref(*itr), nullptr, itr->id()));
+      Status create_status = tg_->CreateAsyncTask(itr->NameWithID(), std::ref(*itr), nullptr, itr->id());
+      if (create_status.StatusCode() == StatusCode::kMDInterrupted) {
+        // If CreateAsyncTask is interrupted, the pipeline may be already in error,
+        // try to retrieve the error status here
+        RETURN_IF_NOT_OK(TaskManager::GetMasterThreadRc());
+      } else {
+        RETURN_IF_NOT_OK(create_status);
+      }
       // Set if this task group has data queue op
       if (itr->Name() == kDeviceQueueOp) {
         tg_->HasDataQueue(true);

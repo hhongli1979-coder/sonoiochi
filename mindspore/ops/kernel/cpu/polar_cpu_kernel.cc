@@ -21,8 +21,11 @@
 #include <cmath>
 #include <tuple>
 #include <type_traits>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
+namespace mindspore {
+namespace kernel {
+namespace polar_cpu {
 namespace {
 constexpr size_t kPolarInputsNum = 2;
 constexpr size_t kPolarOutputsNum = 1;
@@ -33,9 +36,6 @@ constexpr size_t kPolarOutputsNum = 1;
     break;                                     \
   }
 }  // namespace
-
-namespace mindspore {
-namespace kernel {
 bool PolarCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   input1_dtype_ = inputs[0]->dtype_id();
   return true;
@@ -60,8 +60,11 @@ template <typename T>
 bool PolarCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
   const auto abs = static_cast<T *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(abs);
   const auto angle = static_cast<T *>(inputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(angle);
   auto output_addr = static_cast<std::complex<T> *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_addr);
   size_t output_size = outputs[0]->size() / sizeof(std::complex<T>);
   auto task = [output_addr, abs, angle](size_t start, size_t end) {
     for (size_t i = start; i < end; ++i) {
@@ -83,5 +86,6 @@ std::vector<KernelAttr> PolarCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Polar, PolarCpuKernelMod);
+}  // namespace polar_cpu
 }  // namespace kernel
 }  // namespace mindspore

@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,6 +48,14 @@
 #include "include/common/utils/utils.h"
 #include "include/common/utils/python_adapter.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_w.h"
 
 namespace mindspore {
 namespace parse {
@@ -178,6 +186,9 @@ void Parser::UpdateTopFuncGraph(const FuncGraphPtr &func_graph) { top_func_graph
 void Parser::InitParserEnvironment(const py::object &obj) {
   Parser::top_func_graph_ = FuncGraphWeakPtr();
   ScopeManager::GetInstance().ClearScope();
+  if (obj.ptr() == nullptr) {
+    return;
+  }
   (void)python_adapter::CallPyFn(PYTHON_MOD_PARSE_MODULE, PYTHON_PARSE_GENERATE_SCOPE, obj);
   // CellList need convert to FuncGraph in Parse, add flag for input from top graph.
   if (py::hasattr(obj, PYTHON_CELL_AS_LIST)) {
@@ -583,6 +594,9 @@ FuncGraphPtr Parser::ParseFuncGraph() {
   for (auto &func_block_item : func_block_list_) {
     MS_EXCEPTION_IF_NULL(func_block_item);
     MS_EXCEPTION_IF_NULL(func_block_item->func_graph());
+
+    func_block_item->ReplaceNodeWithItsHook();
+
     if (!func_block_item->isolated_nodes().empty()) {
       // Find unused variables.
       func_block_item->FindIsolatedNodes();
@@ -774,6 +788,14 @@ FunctionBlockPtr Parser::ParseDefFunction(const py::object &node, const Function
     function_name = class_name + '_' + cell_construct;
     MS_LOG(DEBUG) << "The generated function full name: " << function_name;
   }
+
+  // If meet trace_begin or trace_end, throw exception.
+  constexpr auto trace_begin = "_jit_trace_begin";
+  constexpr auto trace_end = "_jit_trace_end";
+  if (function_name == trace_begin || function_name == trace_end) {
+    MS_LOG(EXCEPTION) << "Do not support using " << function_name << "under ast mode or graph mode.";
+  }
+
   // Normalize the name.
   std::replace(function_name.begin(), function_name.end(), '.', '_');
   std::replace(function_name.begin(), function_name.end(), '<', '_');
@@ -1126,7 +1148,8 @@ FunctionBlockPtr Parser::ParseExpr(const FunctionBlockPtr &block, const py::obje
           block->AddIsolatedNode(call_node);
         }
       } else {
-        WriteAssignVars(block, target_node, call_node);
+        bool need_reorder = py::cast<bool>(expand_info[3]);
+        WriteAssignVars(block, target_node, call_node, need_reorder);
       }
     }
   }
@@ -1580,11 +1603,21 @@ bool Parser::CompareNotEqual(const FunctionBlockPtr &block, const py::object &le
 
 bool Parser::CompareGreater(const FunctionBlockPtr &, const py::object &left_obj, const py::object &comparator_obj,
                             bool *bool_res) const {
-  auto comparator_type_name = ast_->GetNodeType(comparator_obj)->node_name();
-  if (comparator_type_name != "Num" || (!py::isinstance<py::int_>(left_obj) && !py::isinstance<py::float_>(left_obj))) {
+  if (!py::isinstance<py::int_>(left_obj) && !py::isinstance<py::float_>(left_obj)) {
+    MS_LOG(DEBUG) << "left_obj is not int or float.";
     return false;
   }
-  py::object num_value = python_adapter::GetPyObjAttr(comparator_obj, "n");
+  py::object num_value;
+  auto comparator_type_name = ast_->GetNodeType(comparator_obj)->node_name();
+  if (comparator_type_name == "Num") {
+    num_value = python_adapter::GetPyObjAttr(comparator_obj, "n");
+  } else if (comparator_type_name == "Constant") {
+    // The type_name is "Constant" in py3.9.
+    num_value = python_adapter::GetPyObjAttr(comparator_obj, "value");
+  } else {
+    MS_LOG(DEBUG) << "comparator_type_name is not Num or Constant.";
+    return false;
+  }
   MS_LOG(DEBUG) << "num_value: " << py::str(num_value);
 
   if (!py::isinstance<py::int_>(num_value) && !py::isinstance<py::float_>(num_value)) {
@@ -1794,22 +1827,15 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   // If the expression is to create Tensor(including adapter tensor) without jit annotation,
   // using functional api to create corresponding tensor since the functional api has jit annotation.
   auto class_tensor_object = call_function_node->user_data<py::object>(kClassTensorObject);
-  ClassInstanceType class_tensor_type = CLASS_INSTANCE_TYPE_INVALID;
   if (class_tensor_object != nullptr) {
     auto call_location = GetLocation(node);
     if (call_location != nullptr && call_location->comments().empty()) {
-      class_tensor_type = ClassInstanceType(
+      ClassInstanceType class_tensor_type = ClassInstanceType(
         ast_->CallParserObjMethod(PYTHON_PARSE_GET_CLASS_TENSOR_TYPE, *class_tensor_object).cast<int32_t>());
       AnfNodePtr new_call_function_node = nullptr;
       if (class_tensor_type == CLASS_INSTANCE_TYPE_TENSOR) {
         constexpr auto tensor_func_str = "__ms_tensor_func__";
         new_call_function_node = block->MakeResolveSymbol(tensor_func_str);
-      } else if (class_tensor_type == CLASS_INSTANCE_TYPE_ADAPTER_TENSOR) {
-        constexpr auto adapter_convert_function = "get_adapter_convert_function";
-        py::object generate_func = ast_->CallParserObjMethod(adapter_convert_function, *class_tensor_object);
-        if (!py::isinstance<py::none>(generate_func)) {
-          new_call_function_node = NewValueNode(ParsePythonCode(generate_func));
-        }
       }
       if (new_call_function_node != nullptr) {
         MS_LOG(INFO) << "Convert Tensor call node " << call_function_node->DebugString()
@@ -1847,10 +1873,6 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
         call_cnode->set_interpret_internal_type(true);
       }
     }
-  }
-  if (class_tensor_type == CLASS_INSTANCE_TYPE_ADAPTER_TENSOR) {
-    MS_LOG(DEBUG) << "Current adapter tensor node: " << call_cnode->DebugString();
-    call_cnode->set_user_data<bool>(fallback::kAdapterTensor, std::make_shared<bool>(true));
   }
   return call_cnode;
 }
@@ -1987,21 +2009,11 @@ AnfNodePtr Parser::ParseMsTensor(const FunctionBlockPtr &block, const py::object
     if (global_dict.contains(module_name)) {
       py::object module_obj = global_dict[py::str(module_name)];
       std::string module_str = py::cast<std::string>(py::str(module_obj));
-      // The module of Tensor imported from MsAdapter could be:
-      // module 'msadapter' or module 'msadapter.pytorch' and so on.
-      if (module_str.find("module 'mindspore'") != std::string::npos ||
-          module_str.find("module 'mindtorch") != std::string::npos ||
-          module_str.find("module 'msadapter") != std::string::npos) {
+      if (module_str.find("module 'mindspore'") != std::string::npos) {
         std::string script_text = py::cast<std::string>(ast()->GetAstNodeText(node));
         AnfNodePtr interpret_node = MakeInterpretNode(block, value_node, script_text);
         interpret_node->set_interpret(true);
         interpret_node->set_interpret_internal_type(true);
-        if ((module_str.find("module 'mindtorch") != std::string::npos ||
-             module_str.find("module 'msadapter") != std::string::npos) &&
-            py::hasattr(module_obj, "Tensor")) {
-          py::object tensor_obj = py::getattr(module_obj, "Tensor");
-          interpret_node->set_user_data<py::object>(kClassTensorObject, std::make_shared<py::object>(tensor_obj));
-        }
         return interpret_node;
       }
     }
@@ -2539,13 +2551,7 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   if (!py::isinstance<py::none>(value_id) && !value_id_is_builtins) {
     value_obj = GetValuePythonObject(value_id);
   }
-  bool is_adapter = false;
   if (!py::isinstance<py::none>(value_obj)) {
-    if (py::hasattr(value_obj, "adapter_flag")) {
-      is_adapter = py::cast<bool>(py::getattr(value_obj, "adapter_flag"));
-    }
-  }
-  if (!py::isinstance<py::none>(value_obj) && !is_adapter) {
     AnfNodePtr getitem_node =
       block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimGetAttr), value, NewValueNode(str_getitem)});
     new_node = block->func_graph()->NewCNodeInOrder({getitem_node, slice});
@@ -2699,7 +2705,14 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   py::object value_object = python_adapter::GetPyObjAttr(node, "value");
   AnfNodePtr target_node = nullptr;
 
-  const auto &ns = block->GetAstOpNameSpace(op_object);
+  py::tuple ns;
+  auto enable_augassign = common::GetCompileConfig("JIT_ENABLE_AUGASSIGN_INPLACE") == "1";
+  MS_LOG(DEBUG) << "enable_augassign: " << enable_augassign;
+  if (enable_augassign) {
+    ns = block->GetAugAssignAstOpNameSpace(op_object);
+  } else {
+    ns = block->GetAstOpNameSpace(op_object);
+  }
   auto op_node = block->MakeResolveAstOpNameSpace(ns);
 
   AnfNodePtr value_node = ParseExprNode(block, value_object);
@@ -3848,8 +3861,8 @@ void Parser::HandleAssignStarred(const FunctionBlockPtr &block, const py::object
   block->WriteVariable(name_id, assigned_node);
 }
 
-void Parser::HandleAssignName(const FunctionBlockPtr &block, const py::object &target,
-                              const AnfNodePtr &assigned_node) const {
+void Parser::HandleAssignName(const FunctionBlockPtr &block, const py::object &target, const AnfNodePtr &assigned_node,
+                              bool need_reorder) const {
   MS_EXCEPTION_IF_NULL(block);
   MS_EXCEPTION_IF_NULL(assigned_node);
   py::str name = python_adapter::GetPyObjAttr(target, "id");
@@ -3868,7 +3881,7 @@ void Parser::HandleAssignName(const FunctionBlockPtr &block, const py::object &t
     }
   }
   MS_LOG(DEBUG) << "Assign name: `" << name_id << "` to node: " << assigned_node->DebugString();
-  block->WriteVariable(name_id, assigned_node);
+  block->WriteVariable(name_id, assigned_node, need_reorder);
 }
 
 void Parser::HandleAssignTupleWithStarredExpression(const FunctionBlockPtr &block, const py::object &target,
@@ -4161,13 +4174,13 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
 }
 
 void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &target_object,
-                             const AnfNodePtr &value_node) {
+                             const AnfNodePtr &value_node, bool need_reorder) {
   MS_EXCEPTION_IF_NULL(value_node);
   auto ast_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, target_object)));
   MS_LOG(DEBUG) << "target_object: " << target_object << ", value_node: " << value_node->DebugString()
                 << ", ast_type: " << ast_type;
   if (ast_type == AST_SUB_TYPE_NAME) {
-    HandleAssignName(block, target_object, value_node);
+    HandleAssignName(block, target_object, value_node, need_reorder);
   } else if (ast_type == AST_SUB_TYPE_TUPLE || ast_type == AST_SUB_TYPE_LIST) {
     HandleAssignTupleOrList(block, target_object, value_node);
   } else if (ast_type == AST_SUB_TYPE_SUBSCRIPT) {
@@ -4876,7 +4889,7 @@ bool ParseFunctionAst::InitParseAstInfo(const std::string &python_mod_get_parse_
   if (type == RESOLVE_TYPE_FUNCTION) {
     target_type_ = PARSE_TARGET_FUNCTION;
     function_ = obj_;
-  } else if (type == RESOLVE_TYPE_METHOD) {
+  } else if (type == RESOLVE_TYPE_METHOD || type == RESOLVE_TYPE_BUILTIN_METHOD) {
     // Process the method ,need get the method's self obj
     target_type_ = PARSE_TARGET_METHOD;
     py::object method_object = python_adapter::GetPyObjAttr(obj_, PYTHON_GET_METHOD_SELF_CLASS);
@@ -5054,6 +5067,76 @@ bool Parser::IsSubscriptReferenceType(const py::object &obj) {
   auto node_type = ast_->GetNodeType(slice_node);
   auto node_name = node_type->node_name();
   return node_name != "Slice";
+}
+
+void AttachIsolatedNodes(const FuncGraphPtr &func_graph, const OrderedSet<AnfNodePtr> &isolated_nodes) {
+  if (isolated_nodes.empty()) {
+    return;
+  }
+  std::vector<AnfNodePtr> states;
+  (void)states.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+  constexpr int recursive_level = 2;
+  for (const auto &node : isolated_nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    MS_LOG(DEBUG) << "Adding dependency, node: " << node->DebugString(recursive_level) << " in "
+                  << func_graph->ToString();
+    if (node->func_graph() == func_graph) {
+      (void)states.emplace_back(node);
+    } else {
+      MS_LOG(INFO) << "Ignored FV dependency, node: " << node->DebugString(recursive_level) << " in "
+                   << func_graph->ToString();
+    }
+  }
+
+  AnfNodePtr state = nullptr;
+  constexpr size_t no_state_size = 1;
+  constexpr size_t only_one_state_size = 2;
+  if (states.size() == no_state_size) {
+    // Only MakeTuple, no state left.
+    return;
+  } else if (states.size() == only_one_state_size) {
+    // If there are only MakeTuple and another node in states(the states size is 2),
+    // do not need to MakeTuple, just use the node.
+    state = states[1];
+  } else {
+    state = func_graph->NewCNode(std::move(states));
+    if (state != nullptr && state->debug_info() != nullptr) {
+      state->debug_info()->set_location(nullptr);
+    }
+  }
+
+  AnfNodePtr old_output = nullptr;
+  auto return_node = func_graph->get_return();
+  if (return_node != nullptr) {
+    const size_t return_input_size = 2;
+    if (return_node->size() < return_input_size) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Length of inputs of output node is less than 2";
+    }
+    old_output = return_node->input(1);
+  } else {
+    old_output = NewValueNode(kNone);
+  }
+  AnfNodePtr stop_grad_node = func_graph->NewCNode({NewValueNode(prim::kPrimStopGradient), state});
+  CNodePtr depend_node = func_graph->NewCNode({NewValueNode(prim::kPrimDepend), old_output, stop_grad_node});
+  if (stop_grad_node->debug_info() != nullptr) {
+    stop_grad_node->debug_info()->set_location(nullptr);
+  }
+  if (old_output->debug_info() != nullptr && depend_node->debug_info() != nullptr) {
+    depend_node->debug_info()->set_location(old_output->debug_info()->location());
+  }
+  // We add this attribute for @constexpr use scene, since we must infer them before other nodes.
+  // That means isolated nodes will be evaluated first. It's not complete, but works in most scenes.
+  depend_node->AddAttr(kAttrTopoSortRhsFirst, MakeValue(true));
+  MS_EXCEPTION_IF_NULL(state);
+  MS_LOG(INFO) << "Attached for side-effect nodes, depend_node: " << depend_node->DebugString()
+               << ", state: " << state->DebugString(recursive_level);
+  func_graph->set_output(depend_node, true);
+  // Update new return node's debug_info with old one.
+  if (return_node != nullptr && return_node->debug_info() != nullptr) {
+    auto new_return = func_graph->get_return();
+    MS_EXCEPTION_IF_NULL(new_return);
+    new_return->set_debug_info(return_node->debug_info());
+  }
 }
 
 struct CompileConfigCollectRegister {

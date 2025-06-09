@@ -21,9 +21,9 @@
 #include <vector>
 #include <cmath>
 
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "kernel/cpu/arithmetic_cpu_kernel.h"
-#include "kernel/cpu/cpu_kernel.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "kernel/cpu/nnacl/arithmetic_parameter.h"
 #include "kernel/cpu/nnacl/fp32/mul_fp32.h"
 #include "kernel/cpu/nnacl/fp32/power_fp32.h"
@@ -31,13 +31,14 @@
 
 namespace mindspore {
 namespace kernel {
+namespace addcdiv_cpu {
 namespace {
-#define ADD_KERNEL(t1, t2, t3, t4, t5) \
-  KernelAttr()                         \
-    .AddInputAttr(kNumberType##t1)     \
-    .AddInputAttr(kNumberType##t2)     \
-    .AddInputAttr(kNumberType##t3)     \
-    .AddInputAttr(kNumberType##t4)     \
+#define ADDCDIV_ADD_KERNEL(t1, t2, t3, t4, t5) \
+  KernelAttr()                                 \
+    .AddInputAttr(kNumberType##t1)             \
+    .AddInputAttr(kNumberType##t2)             \
+    .AddInputAttr(kNumberType##t3)             \
+    .AddInputAttr(kNumberType##t4)             \
     .AddOutputAttr(kNumberType##t5)
 const int64_t kOutputNum = 1;
 const int64_t kInputNum = 4;
@@ -120,11 +121,11 @@ T abs(T num) {
 template <typename T1, typename T2>
 bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
-  auto *input0 = static_cast<T1 *>(inputs[kInputData]->device_ptr());
-  const auto *input1 = static_cast<T1 *>(inputs[kInputX1]->device_ptr());
-  const auto *input2 = static_cast<T1 *>(inputs[kInputX2]->device_ptr());
-  const auto *input3 = static_cast<T2 *>(inputs[kInputValue]->device_ptr());
-  auto *output = static_cast<T1 *>(outputs[kOutputData]->device_ptr());
+  auto *input0 = GetDeviceAddress<T1>(inputs, kInputData);
+  const auto *input1 = GetDeviceAddress<T1>(inputs, kInputX1);
+  const auto *input2 = GetDeviceAddress<T1>(inputs, kInputX2);
+  const auto *input3 = GetDeviceAddress<T2>(inputs, kInputValue);
+  auto *output = GetDeviceAddress<T1>(outputs, kOutputData);
 
   if ((inputx_shape_size_ + inputy_shape_size_ + value_shape_size_ + data_shape_size_) == 0) {
     auto eps_if_zero = static_cast<T1>(1e-6);
@@ -186,19 +187,30 @@ bool AddcdivCpuKernelMod::AddcdivCompute(const std::vector<KernelTensor *> &inpu
 
 std::vector<KernelAttr> AddcdivCpuKernelMod::GetOpSupport() {
   static const std::vector<KernelAttr> kernel_attr_list = {
-    ADD_KERNEL(Float32, Float32, Float32, Float16, Float32), ADD_KERNEL(Float32, Float32, Float32, Float32, Float32),
-    ADD_KERNEL(Float32, Float32, Float32, Float64, Float32), ADD_KERNEL(Float32, Float32, Float32, Int32, Float32),
-    ADD_KERNEL(Float32, Float32, Float32, Int64, Float32),   ADD_KERNEL(Float64, Float64, Float64, Float16, Float64),
-    ADD_KERNEL(Float64, Float64, Float64, Float32, Float64), ADD_KERNEL(Float64, Float64, Float64, Float64, Float64),
-    ADD_KERNEL(Float64, Float64, Float64, Int32, Float64),   ADD_KERNEL(Float64, Float64, Float64, Int64, Float64),
-    ADD_KERNEL(Float16, Float16, Float16, Float16, Float16), ADD_KERNEL(Float16, Float16, Float16, Float32, Float16),
-    ADD_KERNEL(Float16, Float16, Float16, Float64, Float16), ADD_KERNEL(Float16, Float16, Float16, Int32, Float16),
-    ADD_KERNEL(Float16, Float16, Float16, Int64, Float16),   ADD_KERNEL(Int64, Int64, Int64, Float16, Int64),
-    ADD_KERNEL(Int64, Int64, Int64, Float32, Int64),         ADD_KERNEL(Int64, Int64, Int64, Float64, Int64),
-    ADD_KERNEL(Int64, Int64, Int64, Int32, Int64),           ADD_KERNEL(Int64, Int64, Int64, Int64, Int64)};
+    ADDCDIV_ADD_KERNEL(Float32, Float32, Float32, Float16, Float32),
+    ADDCDIV_ADD_KERNEL(Float32, Float32, Float32, Float32, Float32),
+    ADDCDIV_ADD_KERNEL(Float32, Float32, Float32, Float64, Float32),
+    ADDCDIV_ADD_KERNEL(Float32, Float32, Float32, Int32, Float32),
+    ADDCDIV_ADD_KERNEL(Float32, Float32, Float32, Int64, Float32),
+    ADDCDIV_ADD_KERNEL(Float64, Float64, Float64, Float16, Float64),
+    ADDCDIV_ADD_KERNEL(Float64, Float64, Float64, Float32, Float64),
+    ADDCDIV_ADD_KERNEL(Float64, Float64, Float64, Float64, Float64),
+    ADDCDIV_ADD_KERNEL(Float64, Float64, Float64, Int32, Float64),
+    ADDCDIV_ADD_KERNEL(Float64, Float64, Float64, Int64, Float64),
+    ADDCDIV_ADD_KERNEL(Float16, Float16, Float16, Float16, Float16),
+    ADDCDIV_ADD_KERNEL(Float16, Float16, Float16, Float32, Float16),
+    ADDCDIV_ADD_KERNEL(Float16, Float16, Float16, Float64, Float16),
+    ADDCDIV_ADD_KERNEL(Float16, Float16, Float16, Int32, Float16),
+    ADDCDIV_ADD_KERNEL(Float16, Float16, Float16, Int64, Float16),
+    ADDCDIV_ADD_KERNEL(Int64, Int64, Int64, Float16, Int64),
+    ADDCDIV_ADD_KERNEL(Int64, Int64, Int64, Float32, Int64),
+    ADDCDIV_ADD_KERNEL(Int64, Int64, Int64, Float64, Int64),
+    ADDCDIV_ADD_KERNEL(Int64, Int64, Int64, Int32, Int64),
+    ADDCDIV_ADD_KERNEL(Int64, Int64, Int64, Int64, Int64)};
   return kernel_attr_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Addcdiv, AddcdivCpuKernelMod);
+}  // namespace addcdiv_cpu
 }  // namespace kernel
 }  // namespace mindspore

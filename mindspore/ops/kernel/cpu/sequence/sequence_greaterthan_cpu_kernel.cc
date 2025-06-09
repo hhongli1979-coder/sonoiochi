@@ -18,8 +18,7 @@
 #include <algorithm>
 #include <utility>
 #include <complex>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "include/common/thread_pool.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -79,9 +78,8 @@ bool SequenceGreaterThanCpuKernelMod::LaunchKernel(const std::vector<KernelTenso
   if (output_addr != nullptr) {
     output_addr[0] = flag;
     return true;
-  } else {
-    return false;
   }
+  return false;
 }
 
 #define ADD_KERNEL(x_dtype, y_dtype, x_type, y_type)                 \

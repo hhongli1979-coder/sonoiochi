@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include <string>
 #include "mindapi/base/type_id.h"
-#include "acme/include/acme.h"
+#include "include/internal.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,6 +36,7 @@ namespace kernel {
 #define INPUT_NUM_8 8
 #define INPUT_NUM_9 9
 #define INPUT_NUM_10 10
+#define INPUT_NUM_11 11
 #define OUTPUT_NUM_1 1
 #define OUTPUT_NUM_2 2
 #define OUTPUT_NUM_3 3
@@ -52,6 +53,7 @@ namespace kernel {
 #define INDEX_7 7
 #define INDEX_8 8
 #define INDEX_9 9
+#define INDEX_10 10
 enum InternalKernelMapDtype : int { INTERNEL_KERNEL_MAP_INPUT = 0, INTERNEL_KERNEL_MAP_OUTPUT = 1 };
 class InternalKernelModInOutMap {
  public:
@@ -64,8 +66,10 @@ class InternalKernelModInOutMap {
   std::vector<int> GetKernelInMap(const std::string &op_name, bool *is_mutable);
   std::vector<int> GetKernelOutMap(const std::string &op_name, bool *is_mutable);
 
-  std::vector<acme::DataType> MapAcmeInputDtypes(const std::string &op_name, const std::vector<TypeId> &ms_dtypes);
-  std::vector<acme::DataType> MapAcmeOutputDtypes(const std::string &op_name, const std::vector<TypeId> &ms_dtypes);
+  std::vector<internal::DataType> MapInternalInputDtypes(const std::string &op_name,
+                                                         const std::vector<TypeId> &ms_dtypes);
+  std::vector<internal::DataType> MapInternalOutputDtypes(const std::string &op_name,
+                                                          const std::vector<TypeId> &ms_dtypes);
 
  private:
   std::map<std::string, std::vector<int>> input_idx_;  /* ms idx */

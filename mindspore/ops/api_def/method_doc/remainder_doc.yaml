@@ -7,9 +7,9 @@ remainder:
 
     Supports broadcasting to a common shape and implicit type promotion.
 
-    .. math::
+    .. code:: python
 
-        remainder(input, other) = input - input.div(other, rounding\_mode="floor") * other
+        remainder(input, other) == input - input.div(other, rounding_mode="floor") * other
 
     .. note::
         Complex inputs are not supported. At least one input need to be tensor, but not both are bool tensors.
@@ -26,8 +26,8 @@ remainder:
         Tensor, with dtype promoted and shape broadcasted.
 
     Raises:
-        TypeError: If `self` and `other` are not of types: (tensor, tensor), (tensor, number), (tensor, bool),
-            (number, tensor) or (bool, tensor).
+        TypeError: If `self` and `other` are not of types: (Tensor, Tensor), (Tensor, Number),
+            (Tensor, bool), (Number, Tensor) or (bool, Tensor).
         ValueError: If `self` and `other` are not broadcastable.
 
     Supported Platforms:
@@ -52,9 +52,9 @@ remainder:
     both dtypes cannot be bool, and the shapes of them could be broadcast. When the inputs are one tensor
     and one scalar, the scalar could only be a constant.
 
-    .. math::
+    .. code:: python
 
-        remainder(input, other) = input - input.div(other, rounding\_mode="floor") * other
+        remainder(input, other) == input - input.div(other, rounding_mode="floor") * other
 
     .. warning::
         - When the elements of input exceed 2048, there might be accuracy problems.
@@ -73,7 +73,7 @@ remainder:
         and the data type is the one with higher precision.
 
     Raises:
-        TypeError: If neither `self` nor `divisor` is one of the following: Tensor, number, bool.
+        TypeError: If neither `self` nor `divisor` is one of the following: Tensor, Number, bool.
         ValueError: If the shape of `self` and `divisor` cannot be broadcasted to each other.
 
     Supported Platforms:
@@ -81,7 +81,7 @@ remainder:
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, ops
+        >>> from mindspore import Tensor
         >>> x = Tensor(np.array([-4.0, 5.0, 6.0]).astype(np.float16))
         >>> y = Tensor(np.array([3.0, 2.0, 3.0]).astype(np.float16))
         >>> output = x.remainder(divisor=y)

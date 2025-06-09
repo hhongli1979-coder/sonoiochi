@@ -20,9 +20,10 @@ from enum import Enum
 from typing import Any, Dict, List
 from abc import ABC
 
-from mindspore import log as logger
-from mindspore.profiler.parser.ascend_analysis.tlv_decoder import TLVDecoder
+from mindspore.profiler.common.tlv_decoder import TLVDecoder
 from mindspore.profiler.common.file_manager import FileManager
+from mindspore.profiler.common.log import ProfilerLogger
+from mindspore.profiler.common.constant import ProfilerActivity, FileConstant
 
 
 class OpMemoryIndexEnum(Enum):
@@ -63,13 +64,11 @@ class OpMemoryEvent(BaseEvent):
     FIX_DATA_FORMAT = "<i11QI4B"
     FIX_DATA_SIZE = struct.calcsize(FIX_DATA_FORMAT)
     FREE_VALUE = 18446744073709551615  # 2^64 - 1
-    NAME_KEY = 3
+    NAME_KEY = 13
 
     def __init__(self, data: Dict):
         super().__init__(data)
-        self.fix_size_data = struct.unpack(
-            self.FIX_DATA_FORMAT, self._origin_data.get("fix_size_bytes")
-        )
+        self.fix_size_data = self._origin_data[FileConstant.FIX_SIZE_DATA]
 
     @property
     def device_id(self):
@@ -192,7 +191,7 @@ class AscendOpMemoryViewer:
         "Device Type",
     ]
     DEVICE_TYPE_FMT = "NPU:{}"
-    NS_TO_US = 1024
+    NS_TO_US = 1000
     BYTES_TO_KB = 1024
     BYTES_TO_MB = 1024 * 1024
     EMPTY_VALUE = "N/A"
@@ -202,6 +201,10 @@ class AscendOpMemoryViewer:
         self._enable_profile_memory = kwargs.get("profile_memory", False)
         self._framework_path = kwargs.get("framework_path")
         self._ascend_profiler_output_path = kwargs.get("ascend_profiler_output_path")
+        self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
+        self._activities = kwargs.get("activities")
+        ProfilerLogger.init(self._ascend_ms_dir)
+        self._logger = ProfilerLogger.get_instance()
         self._op_memory_events = None
         self._op_memory_data = []
         self._addr_to_event_map = defaultdict(list)
@@ -210,7 +213,11 @@ class AscendOpMemoryViewer:
         """
         Save step trace time data to csv file
         """
-        if not self._enable_profile_memory:
+        self._logger.info("AscendOpMemoryViewer start")
+
+        # No frame work data is collected when no CPU is passed in activities
+        if ProfilerActivity.CPU.value not in self._activities or \
+                not self._enable_profile_memory:
             return
 
         try:
@@ -218,24 +225,30 @@ class AscendOpMemoryViewer:
             self._calculate_op_memory_data()
             self._write_data()
         except Exception as e:  # pylint: disable=W0703
-            logger.error(f"Failed to save op memory data: {str(e)}")
+            self._logger.error("Failed to save op memory data: %s", str(e), exc_info=True)
+        self._logger.info("AscendOpMemoryViewer end")
 
     def _read_fwk_binary_file(self):
         """
         Read fwk binary file
         """
+        self._logger.info("Read fwk binary file start")
         op_name_file_path = os.path.join(self._framework_path, self.FWK_BINARY_FILE_NAME)
         raw_bin_data = FileManager.read_file_content(op_name_file_path, mode="rb")
-        self._op_memory_events = TLVDecoder.decode(
-            raw_bin_data, OpMemoryEvent, OpMemoryEvent.FIX_DATA_SIZE
+        op_memory_decode_data = TLVDecoder.decode(
+            raw_bin_data, OpMemoryEvent.FIX_DATA_FORMAT, OpMemoryEvent.FIX_DATA_SIZE
         )
+        self._op_memory_events = [OpMemoryEvent(data) for data in op_memory_decode_data]
         self._op_memory_events = sorted(self._op_memory_events, key=lambda x: x.create_at)
+        self._logger.info("Read fwk binary file done, %d events", len(self._op_memory_events))
 
     def _calculate_op_memory_data(self):
         """
         Calculate op memory data
         """
+        self._logger.info("Calculate op memory data start")
         if not self._op_memory_events:
+            self._logger.info("No op memory events")
             return
 
         for event in self._op_memory_events:
@@ -246,31 +259,53 @@ class AscendOpMemoryViewer:
             self._op_memory_data.extend(row_data_list)
 
         self._op_memory_data = sorted(self._op_memory_data, key=lambda x: x[self.ALLOC_TIME_INDEX])
+        self._logger.info("Calculate op memory data done")
 
     def _combine_alloc_and_free_event(self, alloc_event: OpMemoryEvent, free_event=None):
         """
         Combine alloc and free event
         """
         if not alloc_event:
-            logger.error("Alloc event is None")
+            self._logger.error("Alloc event is None")
             return []
 
         return [
-            alloc_event.owner, # "Name"
-            alloc_event.size / self.BYTES_TO_KB, # "Size(KB)"
-            alloc_event.create_at / self.NS_TO_US, # "Allocation Time(us)"
-            self.EMPTY_VALUE if free_event is None else free_event.create_at / self.NS_TO_US, # "Release Time(us)"
-            self.EMPTY_VALUE, # "Active Release Time(us)"
-            self.EMPTY_VALUE if free_event is None else (free_event.create_at - alloc_event.create_at) / self.NS_TO_US, # "Duration(us)"
-            self.EMPTY_VALUE, # "Active Duration(us)"
-            alloc_event.alloc_size / self.BYTES_TO_MB, # "Allocation Total Allocated(MB)"
-            alloc_event.used_size / self.BYTES_TO_MB, # "Allocation Total Reserved(MB)"
-            alloc_event.alloc_size / self.BYTES_TO_MB, # "Allocation Total Active(MB)"
-            self.EMPTY_VALUE if free_event is None else free_event.alloc_size / self.BYTES_TO_MB, # "Release Total Allocated(MB)"
-            self.EMPTY_VALUE if free_event is None else free_event.used_size / self.BYTES_TO_MB, # "Release Total Reserved(MB)"
-            self.EMPTY_VALUE if free_event is None else free_event.alloc_size / self.BYTES_TO_MB, # "Release Total Active(MB)"
-            alloc_event.stream_ptr, # "Stream Ptr"
-            self.DEVICE_TYPE_FMT.format(alloc_event.device_id), # "Device Type"
+            alloc_event.owner,  # "Name"
+            alloc_event.size / self.BYTES_TO_KB,  # "Size(KB)"
+            alloc_event.create_at / self.NS_TO_US,  # "Allocation Time(us)"
+            (
+                self.EMPTY_VALUE
+                if free_event is None
+                else free_event.create_at / self.NS_TO_US
+            ),  # "Release Time(us)"
+            self.EMPTY_VALUE,  # "Active Release Time(us)"
+            (
+                self.EMPTY_VALUE
+                if free_event is None
+                else (free_event.create_at - alloc_event.create_at) / self.NS_TO_US
+            ),  # "Duration(us)"
+            self.EMPTY_VALUE,  # "Active Duration(us)"
+            alloc_event.alloc_size
+            / self.BYTES_TO_MB,  # "Allocation Total Allocated(MB)"
+            alloc_event.used_size / self.BYTES_TO_MB,  # "Allocation Total Reserved(MB)"
+            alloc_event.alloc_size / self.BYTES_TO_MB,  # "Allocation Total Active(MB)"
+            (
+                self.EMPTY_VALUE
+                if free_event is None
+                else free_event.alloc_size / self.BYTES_TO_MB
+            ),  # "Release Total Allocated(MB)"
+            (
+                self.EMPTY_VALUE
+                if free_event is None
+                else free_event.used_size / self.BYTES_TO_MB
+            ),  # "Release Total Reserved(MB)"
+            (
+                self.EMPTY_VALUE
+                if free_event is None
+                else free_event.alloc_size / self.BYTES_TO_MB
+            ),  # "Release Total Active(MB)"
+            alloc_event.stream_ptr,  # "Stream Ptr"
+            self.DEVICE_TYPE_FMT.format(alloc_event.device_id),  # "Device Type"
         ]
 
     def _get_op_mem_row_data(self, event_list: List[OpMemoryEvent]):
@@ -280,7 +315,7 @@ class AscendOpMemoryViewer:
         res = []
 
         if not event_list:
-            logger.error("Event list length is less than 1")
+            self._logger.error("Event list length is less than 1")
             return res
 
         start_index = 0 if event_list[0].is_alloc else 1
@@ -295,7 +330,7 @@ class AscendOpMemoryViewer:
                 res.append(self._combine_alloc_and_free_event(alloc_event, free_event))
                 alloc_event, free_event = None, None
             elif alloc_event is None and free_event:
-                logger.error("Alloc event is None, but free event is not None")
+                self._logger.error("Alloc event is None, but free event is not None")
 
         if alloc_event:
             res.append(self._combine_alloc_and_free_event(alloc_event))
@@ -306,5 +341,7 @@ class AscendOpMemoryViewer:
         """
         Write data to csv file
         """
+        self._logger.info("Write data to csv file start")
         save_path = os.path.join(self._ascend_profiler_output_path, self.OUTPUT_FILE_NAME)
         FileManager.create_csv_file(save_path, self._op_memory_data, self.HEADERS)
+        self._logger.info("Write data to csv file done, %d rows, save path: %s", len(self._op_memory_data), save_path)

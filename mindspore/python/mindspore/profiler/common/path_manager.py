@@ -16,6 +16,8 @@
 import os
 import re
 import shutil
+import glob
+import stat
 
 from mindspore import log as logger
 from mindspore.profiler.common.constant import FileConstant
@@ -70,6 +72,44 @@ class PathManager:
         if file_size >= cls.MAX_FILE_SIZE:
             msg = f"file size exceeds the limit: {cls.MAX_FILE_SIZE}, file size: {file_size}"
             raise ProfilerPathErrorException(msg)
+
+    @classmethod
+    def get_directory_size(cls, directory: str, unit: str = 'MB') -> float:
+        """
+        Function Description:
+            Get the size of the directory
+        Parameter:
+            directory: the directory path
+            unit: the unit of the size, default is MB
+        Return:
+            float: the size of the directory
+        """
+        if not os.path.exists(directory):
+            logger.warning("Get directory size failed, %s not exists", directory)
+            return 0.0
+
+        cls.check_input_directory_path(directory)
+        unit_map = {
+            'B': 1,
+            'KB': 1024,
+            'MB': 1024 * 1024,
+            'GB': 1024 * 1024 * 1024
+        }
+
+        if unit not in unit_map:
+            logger.error("Invalid unit: %s", unit)
+            return 0.0
+
+        total_size = 0
+        for dirpath, _, filenames in os.walk(directory):
+            for filename in filenames:
+                file_path = os.path.join(dirpath, filename)
+                try:
+                    total_size += os.path.getsize(file_path)
+                except (OSError, FileNotFoundError):
+                    continue
+
+        return total_size / unit_map[unit]
 
     @classmethod
     def check_path_owner_consistent(cls, path: str):
@@ -301,5 +341,55 @@ class PathManager:
         return ""
 
     @classmethod
-    def get_abs_path(cls, path: str):
-        return os.path.abspath(path)
+    def get_profiler_info_path(cls, ascend_ms_dir: str) -> str:
+        """
+        Function Description:
+            Get profiler_info_*.json path from ascend_ms_dir
+        Parameter:
+            ascend_ms_dir: the directory path of profiler data, eg: xxx_ascend_ms
+        Return:
+            str type profiler_info_*.json path
+        """
+        prof_info_path_pattern = os.path.join(ascend_ms_dir, "profiler_info_*.json")
+        prof_info_paths = glob.glob(prof_info_path_pattern)
+
+        if not prof_info_paths:
+            raise ValueError(f"Cannot find profiler_info.json in the {ascend_ms_dir}")
+
+        if len(prof_info_paths) > 1:
+            logger.warning(
+                f"There are more than one profiler_info.json in the {ascend_ms_dir}, "
+                f"use the first one: {prof_info_paths[0]}"
+            )
+        return prof_info_paths[0]
+
+    @classmethod
+    def get_real_path(cls, path: str):
+        expanded_path = os.path.expanduser(path)
+        if os.path.islink(path):
+            msg = f"Invalid input path is a soft link: {path}"
+            raise ProfilerPathErrorException(msg)
+        return os.path.realpath(expanded_path)
+
+    @classmethod
+    def check_cann_lib_valid(cls, path: str) -> bool:
+        """
+        Function Description:
+           check if cann lib path is valid
+        Parameter:
+            path: the cann lib path to check
+        Return:
+            bool: True if the path is valid, False otherwise
+        """
+        lib_path = os.path.realpath(path)
+        if not os.path.exists(lib_path):
+            return False
+        if os.path.isdir(lib_path) or os.path.islink(lib_path):
+            return False
+        if bool(os.stat(lib_path).st_mode & stat.S_IWOTH):
+            return False
+        if os.name == 'nt':
+            return False
+        if os.stat(path).st_uid == 0 or os.stat(path).st_uid == os.getuid():
+            return True
+        return False

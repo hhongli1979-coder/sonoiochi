@@ -20,17 +20,17 @@
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
-#include "mindspore/ccsrc/include/common/utils/utils.h"
+
 #include "infer/ops_func_impl/reduce_arithmetic.h"
 
 namespace mindspore {
 namespace ops {
 
-ShapeArray NanSumFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
+ShapeArray NansumFuncImpl::InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const {
   return ReduceGeneralInferShape(primitive, input_infos);
 }
 
-std::vector<TypeId> NanSumFuncImpl::InferType(const PrimitivePtr &primitive,
+std::vector<TypeId> NansumFuncImpl::InferType(const PrimitivePtr &primitive,
                                               const InferInfoPtrList &input_infos) const {
   const auto &dtype = input_infos[kIndex3];
   TypeId output_type;

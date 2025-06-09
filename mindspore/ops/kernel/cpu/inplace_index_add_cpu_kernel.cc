@@ -23,10 +23,11 @@
 
 #include "include/common/thread_pool.h"
 #include "mindspore/ops/infer/inplace_index_add.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace inplace_index_add_cpu {
 
 bool InplaceIndexAddCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &outputs) {
@@ -109,9 +110,13 @@ bool InplaceIndexAddCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelT
                                                const std::vector<kernel::KernelTensor *> &,
                                                const std::vector<kernel::KernelTensor *> &outputs) {
   auto *x = static_cast<T *>(inputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(x);
   auto *indices = static_cast<int32_t *>(inputs[kIndex1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(indices);
   auto *y = static_cast<T *>(inputs[kIndex2]->device_ptr());
+  MS_EXCEPTION_IF_NULL(y);
   auto *output = static_cast<T *>(outputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output);
   CheckParams();
   // check indices's value is valid
   auto axis = LongToSize(axis_);
@@ -202,5 +207,6 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &InplaceIndexAddCpuKerne
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, InplaceIndexAdd, InplaceIndexAddCpuKernelMod);
+}  // namespace inplace_index_add_cpu
 }  // namespace kernel
 }  // namespace mindspore

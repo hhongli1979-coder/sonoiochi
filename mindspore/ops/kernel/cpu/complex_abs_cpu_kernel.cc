@@ -15,10 +15,11 @@
  */
 #include "kernel/cpu/complex_abs_cpu_kernel.h"
 #include <complex>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace complex_abs_cpu {
 bool ComplexAbsCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                   const std::vector<KernelTensor *> &outputs) {
   constexpr size_t input_num = 1;
@@ -32,9 +33,9 @@ template <typename T, typename T2>
 bool ComplexAbsCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                           const std::vector<kernel::KernelTensor *> &,
                                           const std::vector<kernel::KernelTensor *> &outputs) {
-  auto input_addr = static_cast<T *>(inputs[0]->device_ptr());
-  auto output_addr = static_cast<T2 *>(outputs[0]->device_ptr());
-  size_t output_size = outputs[0]->size() / sizeof(T2);
+  auto input_addr = static_cast<T *>(inputs[kIndex0]->device_ptr());
+  auto output_addr = static_cast<T2 *>(outputs[kIndex0]->device_ptr());
+  size_t output_size = outputs[kIndex0]->size() / sizeof(T2);
   auto task = [output_addr, input_addr](size_t start, size_t end) {
     for (size_t i = start; i < end; ++i) {
       T2 a = input_addr[i].real();
@@ -58,5 +59,6 @@ const std::vector<std::pair<KernelAttr, ComplexAbsCpuKernelMod::KernelRunFunc>> 
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ComplexAbs, ComplexAbsCpuKernelMod);
+}  // namespace complex_abs_cpu
 }  // namespace kernel
 }  // namespace mindspore

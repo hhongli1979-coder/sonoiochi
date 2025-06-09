@@ -23,6 +23,7 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/graph_scheduler/scheduler_helper.h"
 #include "include/common/utils/convert_utils.h"
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
@@ -30,6 +31,16 @@
 #include "abstract/abstract_function.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "kernel/framework_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
 
 namespace mindspore {
 namespace runtime {
@@ -385,15 +396,16 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, 0}, nullptr, tensor_size, output_format, output_type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, front_node.get());
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
-    address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    address = kernel_tensor->device_address();
   }
   MS_EXCEPTION_IF_NULL(address);
   MS_LOG(DEBUG) << "Create address for front node:" << front_node->DebugString()
                 << " backend node:" << backend_node->DebugString() << " index:" << front_node_with_index.second
                 << " addr:" << address << " size:" << tensor_size;
-  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, front_node.get());
-  UpdateRefCount(address.get(), true);
+  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, front_node);
+  address->set_new_ref_count(SIZE_MAX);
 }
 
 // Create a device tensor for front node.
@@ -458,8 +470,6 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
   if (is_map_parameter) {
     DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(device_context, front_node_with_index.first,
                                                            front_node_with_index.second);
-    UpdateRefCount(AnfAlgo::GetMutableOutputAddr(front_node_with_index.first, front_node_with_index.second).get(),
-                   true);
     return;
   }
 
@@ -479,27 +489,30 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
       // Create device tensor.
       const auto &sub_abstract = common::AnfAlgo::FetchAbstractByIndex(node->abstract(), front_node_with_index.second);
       MS_EXCEPTION_IF_NULL(sub_abstract);
-      const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
+      const auto &kernel_tensor = AnfAlgo::CreateKernelTensor(
         sub_abstract->BuildShape(), sub_abstract->BuildType(), sub_abstract->BuildValue(), nullptr, size,
         kOpFormat_DEFAULT, type_id, ShapeVector(), device_context->device_context_key().device_name_,
         device_context->device_context_key().device_id_);
+      AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, node.get());
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
-      address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+      address = kernel_tensor->device_address();
+      MS_LOG(INFO) << "Create kernel tensor:" << kernel_tensor->ToString()
+                   << " for node that has no corresponding backend node:" << node->DebugString();
     }
+    MS_EXCEPTION_IF_NULL(address);
+    address->set_new_ref_count(SIZE_MAX);
   } else {
     // Create device tensor.
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {node, front_node_with_index.second}, nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    AnfAlgo::SetOutputKernelTensor(kernel_tensor, front_node_with_index.second, node.get());
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
-    address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    address = kernel_tensor->device_address();
+    MS_LOG(INFO) << "Create kernel tensor:" << kernel_tensor->ToString()
+                 << " for node that has no corresponding backend node:" << node->DebugString();
   }
-  MS_EXCEPTION_IF_NULL(address);
-  MS_LOG(INFO) << "Create address for node that has no corresponding backend node:"
-               << common::AnfAlgo::GetNodeDebugString(node) << " addr:" << address << " size:" << size
-               << ", type id:" << type_id;
-  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, node.get());
-  UpdateRefCount(address.get(), true);
+  AnfAlgo::SetOutputAddr(address, front_node_with_index.second, node);
 }
 
 // Fetch all funcgraph by a seed graph, if a calls b, b calls c, and c calls a, return a set of a, b, c.
@@ -2023,6 +2036,9 @@ NodeWithIndexToContext ControlNodeParser::FetchBackendParameterWithContextByFron
                   << " for front node:" << front_parameter_with_index.first->DebugString()
                   << " index:" << front_parameter_with_index.second << " output size is 0.";
   }
+  if (!iter->second.empty()) {
+    return *(iter->second.begin());
+  }
   return {};
 }
 
@@ -2415,16 +2431,6 @@ void ControlNodeParser::ParseFrontToBackendKernel(const std::vector<KernelGraphP
       MS_EXCEPTION_IF_NULL(output_pair.second.first);
       auto real_node = output_pair.second.first;
       // get realnode for callinline
-      if (common::AnfAlgo::CheckPrimitiveType(real_node, prim::kPrimGEGraphOp)) {
-        auto kg = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(real_node, kAttrKernelGraph);
-        if (kg != nullptr) {
-          std::vector<KernelWithIndex> kg_output_list;
-          common::AnfAlgo::GetRealInputs(kg->get_return(), &kg_output_list);
-          if (output_pair.second.second < kg_output_list.size()) {
-            real_node = kg_output_list[output_pair.second.second].first;
-          }
-        }
-      }
       if (real_node->isa<CNode>()) {
         front_to_backend_kernels_[output_pair.first] = {output_pair.second, device_context};
       }
@@ -2693,22 +2699,6 @@ void CollectEffectiveOutputByGraph(const KernelGraphPtr &graph, DeviceContext *c
       continue;
     }
 
-    // check front_to_backend.second.first->isa<Parameter>() when callinline
-    if (common::AnfAlgo::CheckPrimitiveType(front_to_backend.second.first, prim::kPrimGEGraphOp)) {
-      auto kg = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(front_to_backend.second.first, kAttrKernelGraph);
-      MS_EXCEPTION_IF_NULL(kg);
-      std::vector<KernelWithIndex> kg_output_list;
-      common::AnfAlgo::GetRealInputs(kg->get_return(), &kg_output_list);
-
-      if (front_to_backend.second.second >= kg_output_list.size()) {
-        MS_LOG(EXCEPTION) << "The index " << front_to_backend.second.second
-                          << " is larger than CallInline graph output size: " << kg_output_list.size();
-      }
-      if (kg_output_list[front_to_backend.second.second].first->isa<Parameter>()) {
-        continue;
-      }
-    }
-
     // Skip the function input.
     const auto &abstract = front_to_backend.first.first->abstract();
     MS_EXCEPTION_IF_NULL(abstract);
@@ -2821,19 +2811,20 @@ AnfNodePtr GetRealOutputNode(const KernelWithIndex &front_pair, const KernelWith
   if (front_pair.first == nullptr || backend_pair.first == nullptr) {
     return nullptr;
   }
-  if (common::AnfAlgo::CheckPrimitiveType(backend_pair.first, prim::kPrimLoad) &&
-      common::AnfAlgo::CheckPrimitiveType(front_pair.first, prim::kPrimLoad)) {
-    const auto &backend_cnode = backend_pair.first->cast<CNodePtr>();
-    const auto &front_cnode = front_pair.first->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(backend_cnode);
-    MS_EXCEPTION_IF_NULL(front_cnode);
-    if (backend_cnode->inputs().size() > 1 && backend_cnode->input(1) != nullptr &&
-        backend_cnode->input(1)->isa<CNode>() && front_cnode->inputs().size() > 1 && front_cnode->input(1) != nullptr &&
-        front_cnode->input(1)->isa<CNode>()) {
-      return front_cnode->input(1);
-    }
+  if (!common::AnfAlgo::CheckPrimitiveType(backend_pair.first, prim::kPrimLoad) ||
+      !common::AnfAlgo::CheckPrimitiveType(front_pair.first, prim::kPrimLoad)) {
+    return nullptr;
   }
-  return nullptr;
+  MS_LOG(DEBUG) << "Check for backend node:" << backend_pair.first->DebugString()
+                << " and front node:" << front_pair.first->DebugString();
+  const auto &real_backend_node = common::AnfAlgo::VisitKernelWithReturnType(backend_pair.first, backend_pair.second);
+  const auto &real_front_node = common::AnfAlgo::VisitKernelWithReturnType(front_pair.first, front_pair.second);
+  MS_EXCEPTION_IF_NULL(real_backend_node.first);
+  MS_EXCEPTION_IF_NULL(real_front_node.first);
+  if (!real_backend_node.first->isa<CNode>() || !real_front_node.first->isa<CNode>()) {
+    return nullptr;
+  }
+  return real_front_node.first;
 }
 }  // namespace
 

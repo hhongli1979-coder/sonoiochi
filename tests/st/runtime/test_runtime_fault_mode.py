@@ -36,7 +36,8 @@ def test_all_gather_matmul_forward():
     with pytest.raises(RuntimeError) as err:
         Net()(x, y, 0)
         _pynative_executor.sync()
-    assert "Sync stream failed" in str(err.value)
+    assert (("SyncStream failed" in str(err.value)) or ("Sync Stream failed" in str(err.value))
+            or ("Sync stream failed" in str(err.value)))
 
 
 @arg_mark(plat_marks=["platform_ascend910b"], level_mark="level1", card_mark="onecard", essential_mark="essential")
@@ -49,7 +50,9 @@ def test_max_index_for_gather():
     @jit
     def foo(x, y, z):
         x = x - y
-        return ops.gather(z, y / x, 0)
+        z1 = y / x
+        z2 = ops.cast(z1, y.dtype)
+        return ops.gather(z, z2, 0)
 
     x = Tensor(2)
     y = Tensor(2)

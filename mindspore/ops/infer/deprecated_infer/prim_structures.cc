@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2024 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -55,6 +55,7 @@ void ProcessUnpackDict(const AbstractTuplePtr &key_tuple, const AbstractTuplePtr
 
   auto unpack_keys = key_elements[0];
   auto unpack_keys_tuple = unpack_keys->cast<AbstractTuplePtr>();
+  MS_EXCEPTION_IF_NULL(unpack_keys_tuple);
   const auto &unpack_keys_elements = unpack_keys_tuple->elements();
 
   auto unpack_values = value_elements[0];
@@ -359,6 +360,14 @@ AbstractBasePtr InferImplDictItems(const AnalysisEnginePtr &, const PrimitivePtr
   return std::make_shared<AbstractList>(items);
 }
 
+AbstractBasePtr InferImplInsertGradientOf(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                          const AbstractBasePtrList &args_abs_list) {
+  const std::string op_name = primitive->name();
+  constexpr int args_spec_size = 1;
+  CheckArgsSize(op_name, args_abs_list, args_spec_size);
+  return args_abs_list[0];
+}
+
 namespace {
 void CheckMutableArgAbstract(const AbstractBasePtr &abs) {
   if (abs->isa<AbstractSequence>()) {
@@ -439,6 +448,7 @@ AbstractBasePtr InferImplMutable(const AnalysisEnginePtr &, const PrimitivePtr &
 
 namespace {
 std::string GetRefKey(const AbstractRefPtr &ref_tensor) {
+  MS_EXCEPTION_IF_NULL(ref_tensor);
   const auto &ref_key_value = ref_tensor->ref_key_value();
   MS_EXCEPTION_IF_NULL(ref_key_value);
   auto ref_key = ref_key_value->cast_ptr<RefKey>();

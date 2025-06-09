@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,8 +23,8 @@
 #include <memory>
 #include <utility>
 #include <algorithm>
+#include "include/common/pybind_api/api_register.h"
 #include "mindspore/ops/op_def/structure_ops.h"
-#include "ops/op_def.h"
 #include "ir/core_ops_primitive.h"
 #include "frontend/operator/ops.h"
 #include "abstract/abstract_value.h"
@@ -33,7 +33,9 @@
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
-#include "pipeline/pynative/op_function/auto_generate/functional_map.h"
+#include "pipeline/jit/ps/static_analysis/prim_utils.h"
+#include "frontend/operator/composite/auto_generate/functional_map.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 void RegFunctional(const py::module *m) {
@@ -76,7 +78,7 @@ bool MatchExpectedDtype(const ops::OP_DTYPE &input_dtype, const ops::OP_DTYPE &e
     return true;
   }
   // Check List without checking its elements.
-  if (input_dtype == ops::OP_DTYPE::DT_LIST_ANY && list_dtype_list.find(expected_dtype) != tuple_dtype_list.end()) {
+  if (input_dtype == ops::OP_DTYPE::DT_LIST_ANY && list_dtype_list.find(expected_dtype) != list_dtype_list.end()) {
     return true;
   }
   return false;
@@ -141,121 +143,36 @@ ops::OP_DTYPE GetOpDtypeFromAbstract(const AbstractBasePtr &abs) {
   return ops::OP_DTYPE::DT_ANY;
 }
 
-std::set<std::string> *GetMethodKwonlyArgs(const std::string &functional_name) {
-  const auto &iter = ops::tensor_method_kwonlyargs_map.find(functional_name);
+std::set<std::string> *GetMethodKwonlyArgs(const std::string &prim_name) {
+  const auto &iter = ops::tensor_method_kwonlyargs_map.find(prim_name);
   if (iter != ops::tensor_method_kwonlyargs_map.end()) {
     return &iter->second;
   }
   return nullptr;
 }
 
-std::set<std::string> *GetFunctionKwonlyArgs(const std::string &functional_name) {
-  const auto &iter = ops::function_kwonlyargs_map.find(functional_name);
+std::set<std::string> *GetFunctionKwonlyArgs(const std::string &prim_name) {
+  const auto &iter = ops::function_kwonlyargs_map.find(prim_name);
   if (iter != ops::function_kwonlyargs_map.end()) {
     return &iter->second;
   }
   return nullptr;
 }
 
-void GetOpDtypeList(const std::string &prim_name, const abstract::AbstractBasePtrList &args_abs_list,
-                    std::vector<ops::OP_DTYPE> *position_args_dtype,
-                    std::map<std::string, ops::OP_DTYPE> *keyword_args_dtype) {
-  for (const auto &abs : args_abs_list) {
-    // Ignore monad.
-    if (abs->isa<abstract::AbstractMonad>()) {
-      continue;
+std::pair<size_t, bool> GetVarargsIndex(const std::string &prim_name, bool is_method) {
+  if (is_method) {
+    const auto &iter = ops::tensor_method_varargs_map.find(prim_name);
+    if (iter != ops::tensor_method_varargs_map.end()) {
+      return std::pair<size_t, bool>(iter->second, true);
     }
-    if (abs->isa<abstract::AbstractKeywordArg>()) {
-      auto kw_abs = abs->cast<abstract::AbstractKeywordArgPtr>();
-      const std::string &key = kw_abs->get_key();
-      if (keyword_args_dtype->find(key) != keyword_args_dtype->end()) {
-        MS_EXCEPTION(TypeError) << "Primitive[" << prim_name << "] got multiple values for argument '" << key << "'";
-      }
-      auto op_dtype = GetOpDtypeFromAbstract(kw_abs->get_arg());
-      keyword_args_dtype->insert(std::make_pair(key, op_dtype));
-    } else {
-      auto op_dtype = GetOpDtypeFromAbstract(abs);
-      (void)position_args_dtype->emplace_back(op_dtype);
+    return std::pair<size_t, bool>(0, false);
+  } else {
+    const auto &iter = ops::function_varargs_map.find(prim_name);
+    if (iter != ops::function_varargs_map.end()) {
+      return std::pair<size_t, bool>(iter->second, true);
     }
+    return std::pair<size_t, bool>(0, false);
   }
-}
-
-bool MatchPrimitiveWithPackArgs(const ops::OpDefPtr &op_def, const std::vector<ops::OP_DTYPE> &position_args_dtype,
-                                bool *need_pack) {
-  // For example: Reshape(tensor, 2, 3) -> Reshape(tensor, (2, 3))
-  constexpr auto requeired_size = 2;
-  constexpr auto index_allow_pack = 1;
-  const auto &op_args = op_def->args_;
-  bool allow_pack = op_args.size() == requeired_size && position_args_dtype.size() >= requeired_size &&
-                    (op_args[index_allow_pack].arg_dtype_ == ops::DT_TUPLE_INT ||
-                     op_args[index_allow_pack].arg_dtype_ == ops::DT_LIST_INT);
-  if (!allow_pack) {
-    return false;
-  }
-  bool all_int = std::all_of(position_args_dtype.begin() + index_allow_pack, position_args_dtype.end(),
-                             [](const auto &op_dtype) { return op_dtype == ops::DT_INT; });
-  if (all_int) {
-    *need_pack = true;
-  }
-  return all_int;
-}
-
-bool MatchPrimitiveArgs(const std::string &functional_name, const std::string &prim_name,
-                        const abstract::AbstractBasePtrList &args_abs_list, bool is_method, bool *need_pack) {
-  const auto &op_def = ops::GetOpDef(prim_name);
-  if (op_def == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Cannot find OpDef of Primitive[" << prim_name << "].";
-  }
-  // Separate position arguments and keyword arguments.
-  std::vector<ops::OP_DTYPE> position_args_dtype;
-  std::map<std::string, ops::OP_DTYPE> keyword_args_dtype;
-  GetOpDtypeList(prim_name, args_abs_list, &position_args_dtype, &keyword_args_dtype);
-  // If there is a single positional IntArray argument, allow a var-args stype IntArray,
-  // so x.reshape(2, 3) behaves as x.reshape((2, 3)).
-  if (is_method && keyword_args_dtype.empty() && MatchPrimitiveWithPackArgs(op_def, position_args_dtype, need_pack)) {
-    return true;
-  }
-  // Check args size.
-  const auto &op_args = op_def->args_;
-  MS_LOG(DEBUG) << "Matching Primitive" << prim_name << "], expect args number: " << op_args.size()
-                << ". The number of position args is " << position_args_dtype.size() << " and that of keyword args is "
-                << keyword_args_dtype.size() << ".";
-  if (position_args_dtype.size() + keyword_args_dtype.size() > op_args.size()) {
-    return false;
-  }
-  // Check keyword arguments.
-  for (const auto &[key, value] : keyword_args_dtype) {
-    auto op_indexes = op_def->indexes_;
-    const auto &iter = op_indexes.find(key);
-    if (iter == op_indexes.end()) {
-      MS_LOG(DEBUG) << "Mismatch: For Primitive[" << prim_name << "], no arg matching '" << key << "' could be found.";
-      return false;
-    }
-    // Check key index.
-    auto index_key = iter->second;
-    if (index_key < position_args_dtype.size()) {
-      MS_LOG(DEBUG) << "Mismatch: Primitive[" << prim_name << "] got multiple values for argument '" << key << "'.";
-      return false;
-    }
-    // Check value dtype.
-    auto op_arg = op_args[index_key];
-    if (!MatchPrimitiveArgDtype(prim_name, op_arg, value)) {
-      return false;
-    }
-  }
-  // Check position arguments.
-  const auto kwonly_list = is_method ? GetMethodKwonlyArgs(functional_name) : GetFunctionKwonlyArgs(functional_name);
-  for (size_t i = 0; i < position_args_dtype.size(); ++i) {
-    // position argument should not be keyword-only.
-    const auto &arg_name = op_args[i].arg_name_;
-    if (kwonly_list != nullptr && kwonly_list->find(arg_name) != kwonly_list->end()) {
-      return false;
-    }
-    if (!MatchPrimitiveArgDtype(prim_name, op_args[i], position_args_dtype[i])) {
-      return false;
-    }
-  }
-  return true;
 }
 
 std::string GetPrimName(const ValuePtr &prim) {
@@ -269,46 +186,222 @@ std::string GetPrimName(const ValuePtr &prim) {
   MS_LOG(INTERNAL_EXCEPTION) << "Expect Primitive or MetaFuncGraph, but got " << prim->ToString();
 }
 
-std::string BuildOtherTypeString(const TypePtr &arg_type) {
+template <typename ContainerType>
+std::string HandleContainer(const ContainerType *container, const std::string &type_name) {
+  MS_EXCEPTION_IF_NULL(container);
+  if (container->dynamic_len()) {
+    return type_name;
+  }
+
   std::stringstream ss;
+  ss << type_name << "<";
+  for (size_t i = 0; i < container->size(); ++i) {
+    if (i != 0) {
+      ss << ", ";
+    }
+    ss << BuildArgsTypeString(container->elements()[i]);
+  }
+  ss << ">";
+  return ss.str();
+}
+
+std::string BuildOtherTypeString(const TypePtr &arg_type) {
   if (arg_type->isa<Keyword>()) {
+    std::stringstream ss;
     auto kw_type = arg_type->cast_ptr<Keyword>();
     ss << kw_type->GetKey() << "=" << BuildArgsTypeString(kw_type->GetValue());
     return ss.str();
   }
+
   if (arg_type->isa<Tuple>()) {
     auto tuple_type = arg_type->cast_ptr<Tuple>();
-    if (tuple_type->dynamic_len()) {
-      return "tuple";
-    }
-    ss << "tuple<";
-    for (size_t i = 0; i < tuple_type->size(); ++i) {
-      if (i != 0) {
-        ss << ", ";
-      }
-      ss << BuildArgsTypeString(tuple_type->elements()[i]);
-    }
-    ss << ">";
-    return ss.str();
+    return HandleContainer(tuple_type, "tuple");
   }
+
   if (arg_type->isa<List>()) {
     auto list_type = arg_type->cast_ptr<List>();
-    if (list_type->dynamic_len()) {
-      return "list";
-    }
-    ss << "list<";
-    for (size_t i = 0; i < list_type->size(); ++i) {
-      if (i != 0) {
-        ss << ", ";
-      }
-      ss << BuildArgsTypeString(list_type->elements()[i]);
-    }
-    ss << ">";
-    return ss.str();
+    return HandleContainer(list_type, "list");
   }
+
   return arg_type->ToString();
 }
 }  // namespace
+
+void PrimitiveConverter::GetOpDtypeList() {
+  for (const auto &abs : input_args_abs_list_) {
+    // Ignore monad.
+    if (abs->isa<abstract::AbstractMonad>()) {
+      MS_LOG(DEBUG) << "Arg is a: AbstractMonad";
+      continue;
+    }
+    if (abs->isa<abstract::AbstractKeywordArg>()) {
+      auto kw_abs = abs->cast<abstract::AbstractKeywordArgPtr>();
+      const std::string &key = kw_abs->get_key();
+      auto op_dtype = GetOpDtypeFromAbstract(kw_abs->get_arg());
+      input_keyword_args_dtype_.insert(std::make_pair(key, op_dtype));
+      MS_LOG(DEBUG) << "Keyword arg is: " << key;
+    } else {
+      auto op_dtype = GetOpDtypeFromAbstract(abs);
+      (void)input_position_args_dtype_.emplace_back(op_dtype);
+      MS_LOG(DEBUG) << "Arg is a: " << op_dtype;
+    }
+  }
+}
+
+bool PrimitiveConverter::CheckKwargs(PrimitiveAttr *cur_prim) {
+  for (const auto &[key, value] : input_keyword_args_dtype_) {
+    const auto &op_indexes = cur_prim->op_def->indexes_;
+    const auto &expect_op_args = cur_prim->op_def->args_;
+    const auto &iter = op_indexes.find(key);
+    if (iter == op_indexes.end()) {
+      error_msgs_.push_back("match failed because incorrect keyword name: " + key);
+      is_keyword_ = true;
+      return false;
+    }
+    // Check key index.
+    auto index_key = iter->second;
+    if (index_key < input_position_args_dtype_.size() && !cur_prim->has_varargs) {
+      error_msgs_.push_back("Mismatch: Primitive[" + cur_prim->prim_name + "] got multiple values for argument '" +
+                            key + "'.");
+      return false;
+    }
+    // Check value dtype.
+    auto op_arg = expect_op_args[index_key];
+    if (!MatchPrimitiveArgDtype(cur_prim->prim_name, op_arg, value)) {
+      error_msgs_.push_back(functional_name_ + "(): argument '" + key + "' must be " +
+                            ops::EnumToString(op_arg.arg_dtype_) + " but got " + ops::EnumToString(value));
+      return false;
+    }
+  }
+  return true;
+}
+
+size_t PrimitiveConverter::GetPrimDefaultSize(const std::vector<ops::OpInputArg> &expect_op_args,
+                                              const std::string &prim_name, size_t varargs_index,
+                                              bool has_varargs) const {
+  auto default_dict = parse::GetPrimDefaultDict(prim_name);
+  bool has_default = !py::isinstance<py::none>(default_dict);
+  // The default value of vararg is ().
+  bool vararg_non_default =
+    has_varargs && ((has_default && !default_dict.contains(expect_op_args[varargs_index].arg_name_)) || !has_default);
+  size_t varargs_count = vararg_non_default ? 1 : 0;
+  if (!has_default) {
+    return varargs_count;
+  }
+  return varargs_count + default_dict.cast<py::dict>().size();
+}
+
+bool PrimitiveConverter::CheckExplicitSequence(PrimitiveAttr *cur_prim,
+                                               const std::vector<ops::OpInputArg> &expect_op_args) const {
+  MS_LOG(DEBUG) << "Check explicit sequence";
+  return input_position_args_dtype_.size() == (cur_prim->varargs_index + 1) &&
+         MatchPrimitiveArgDtype(cur_prim->prim_name, expect_op_args[cur_prim->varargs_index],
+                                input_position_args_dtype_[cur_prim->varargs_index]);
+}
+
+bool PrimitiveConverter::CheckImplicitTuple(PrimitiveAttr *cur_prim,
+                                            const std::vector<ops::OpInputArg> &expect_op_args) {
+  MS_LOG(DEBUG) << "Check implicit tuple";
+  for (size_t i = cur_prim->varargs_index; i < input_position_args_dtype_.size(); ++i) {
+    const auto &arg_name = expect_op_args[cur_prim->varargs_index].arg_name_;
+    // Variable parameters support only the integer type.
+    if (!MatchExpectedDtype(ops::OP_DTYPE::DT_INT, input_position_args_dtype_[i])) {
+      error_msgs_.push_back(functional_name_ + "(): argument '" + arg_name + "' (position " + std::to_string(i) +
+                            ") must be " + ops::EnumToString(expect_op_args[cur_prim->varargs_index].arg_dtype_) +
+                            ", not " + ops::EnumToString(input_position_args_dtype_[i]) + ".");
+      return false;
+    }
+  }
+  *need_pack_ = true;
+  return true;
+}
+
+bool PrimitiveConverter::CheckPositionArgs(PrimitiveAttr *cur_prim) {
+  size_t check_position = input_position_args_dtype_.size();
+  const auto kwonly_list =
+    is_method_ ? GetMethodKwonlyArgs(cur_prim->prim_name) : GetFunctionKwonlyArgs(cur_prim->prim_name);
+  const auto &op_def = ops::GetOpDef(cur_prim->prim_name);
+  const auto &expect_op_args = op_def->args_;
+
+  if (cur_prim->has_varargs && input_position_args_dtype_.size() > cur_prim->varargs_index) {
+    check_position = cur_prim->varargs_index;
+    if (!CheckExplicitSequence(cur_prim, expect_op_args) && !CheckImplicitTuple(cur_prim, expect_op_args)) {
+      return false;
+    }
+    // MetaFuncGraph does not support *args scenario
+    if (cur_prim->prim_name.find("DeprecatedTranspose") != std::string::npos) {
+      *need_pack_ = true;
+    }
+  }
+
+  MS_LOG(DEBUG) << "Check position args";
+  for (size_t i = 0; i < check_position; ++i) {
+    // position argument should not be keyword-only.
+    const auto &arg_name = expect_op_args[i].arg_name_;
+    if (kwonly_list != nullptr && kwonly_list->find(arg_name) != kwonly_list->end()) {
+      error_msgs_.push_back("Find arg_name " + arg_name + " in kwonly_list");
+      first_failed_position_ = i;
+      return false;
+    }
+    if (!MatchPrimitiveArgDtype(cur_prim->prim_name, expect_op_args[i], input_position_args_dtype_[i])) {
+      error_msgs_.push_back(functional_name_ + "(): argument '" + arg_name + "' (position " + std::to_string(i) +
+                            ") must be " + ops::EnumToString(expect_op_args[i].arg_dtype_) + ", not " +
+                            ops::EnumToString(input_position_args_dtype_[i]) + ".");
+      first_failed_position_ = i;
+      return false;
+    }
+  }
+  return true;
+}
+
+bool PrimitiveConverter::CheckArgsSize(PrimitiveAttr *cur_prim) {
+  // If no varargs , check args size
+  auto has_varargs_index_pair = GetVarargsIndex(cur_prim->prim_name, is_method_);
+  cur_prim->varargs_index = has_varargs_index_pair.first;
+  cur_prim->has_varargs = has_varargs_index_pair.second;
+  const auto &expect_op_args = cur_prim->op_def->args_;
+  size_t kwonly_size = 0;
+  auto kwonly_list = is_method_ ? GetMethodKwonlyArgs(cur_prim->prim_name) : GetFunctionKwonlyArgs(cur_prim->prim_name);
+  if (kwonly_list != nullptr) {
+    kwonly_size = kwonly_list->size();
+  }
+  auto inputs_size = input_position_args_dtype_.size() + input_keyword_args_dtype_.size();
+  size_t expect_positional_size = expect_op_args.size() - kwonly_size;
+  if (cur_prim->has_varargs || (inputs_size <= expect_op_args.size() && inputs_size >= expect_positional_size)) {
+    cur_prim->is_match_args_size = true;
+  }
+  MS_LOG(DEBUG) << "Expect args number: " << expect_op_args.size() << " kwonly_size: " << kwonly_size
+                << ". The number of input position args: " << input_position_args_dtype_.size()
+                << " and that of input keyword args: " << input_keyword_args_dtype_.size()
+                << " has_varargs: " << cur_prim->has_varargs;
+
+  if (!cur_prim->has_varargs && input_position_args_dtype_.size() > expect_positional_size) {
+    error_msgs_.push_back(
+      functional_name_ + "() takes " +
+      (is_method_ ? std::to_string(expect_positional_size - 1) : std::to_string(expect_positional_size)) +
+      " positional arguments but " + (is_method_ ? std::to_string(inputs_size - 1) : std::to_string(inputs_size)) +
+      (inputs_size > 2 ? " were" : " was") + " given.");
+    return false;
+  }
+
+  // Check the number of arguments.
+  auto least_size = expect_op_args.size() - GetPrimDefaultSize(expect_op_args, cur_prim->prim_name,
+                                                               cur_prim->varargs_index, cur_prim->has_varargs);
+  if (inputs_size < least_size) {
+    error_msgs_.push_back(functional_name_ + "() missing " + std::to_string(least_size - inputs_size) +
+                          " required argument");
+    return false;
+  }
+  return true;
+}
+
+bool PrimitiveConverter::MatchPrimitiveArgs(PrimitiveAttr *cur_prim) {
+  MS_LOG(DEBUG) << "Matching Primitive" << cur_prim->prim_name;
+  if (!CheckArgsSize(cur_prim) || !CheckKwargs(cur_prim) || !CheckPositionArgs(cur_prim)) {
+    return false;
+  }
+  return true;
+}
 
 std::string BuildArgsTypeString(const TypePtr &arg_type) {
   MS_EXCEPTION_IF_NULL(arg_type);
@@ -333,14 +426,77 @@ std::string BuildArgsTypeString(const TypePtr &arg_type) {
   return BuildOtherTypeString(arg_type);
 }
 
-std::string BuildFunctionalErrorMsg(const std::string &function_name, const std::vector<std::string> &arg_info_list,
-                                    bool is_method) {
+std::stringstream BuildApiInputInfo(const std::string &function_name, const std::vector<std::string> &arg_info_list) {
+  std::stringstream ss;
   std::string result = std::accumulate(
     arg_info_list.begin(), arg_info_list.end(), std::string(),
     [](const std::string &a, const std::string &b) -> std::string { return a.empty() ? b : a + ", " + b; });
-  std::stringstream ss;
   ss << "Failed calling " << function_name << " with \"" << function_name << "(" << result << ")\".\n";
   ss << "The valid calling should be:\n";
+  return ss;
+}
+
+std::string PrimitiveConverter::BuildMatchInfo(const std::vector<std::string> &arg_info_list) const {
+  MS_LOG(DEBUG) << "first_failed_position_ = " << first_failed_position_;
+  std::stringstream ss;
+  std::string result;
+  std::string info = "    match failed because invalid types: (";
+  std::string guide_line(info.size(), ' ');
+  result = std::accumulate(
+    arg_info_list.begin(), arg_info_list.end(), std::string(),
+    [](const std::string &a, const std::string &b) -> std::string { return a.empty() ? b : a + ", " + b; });
+  for (size_t i = 0; i < arg_info_list.size(); ++i) {
+    MS_LOG(DEBUG) << "size[" << i << "] = " << arg_info_list[i].size();
+    if (i + 1 < first_failed_position_) {
+      guide_line += std::string(arg_info_list[i].size(), ' ') + "  ";
+    } else {
+      guide_line += std::string(arg_info_list[i].size(), '~') + "~~";
+    }
+  }
+  ss << info << result << ")\n" << guide_line << "\n";
+  return ss.str();
+}
+
+std::string PrimitiveConverter::BuildDetailedErrorMsg(const std::vector<std::string> &arg_info_list) const {
+  const auto &signature_map =
+    is_method_ ? ops::tensor_method_overload_signature_map : ops::function_overload_signature_map;
+  auto it = signature_map.find(functional_name_);
+  std::stringstream ss;
+  if (it != signature_map.end()) {
+    if (prim_list_size_ == 1) {
+      if (!error_msgs_.empty()) {
+        ss << error_msgs_[0] << "\n";
+      }
+    } else if (match_index_.size() == 1) {
+      if (match_index_[0] < error_msgs_.size()) {
+        ss << error_msgs_[match_index_[0]] << "\n";
+      }
+    } else {
+      const std::vector<std::string> &valid_arg_options = it->second;
+      ss << BuildApiInputInfo(functional_name_, arg_info_list).str();
+      for (size_t i = 0; i < valid_arg_options.size(); ++i) {
+        const std::string &arg_option = valid_arg_options[i];
+        ss << "\"" << arg_option << "\"\n";
+        if (std::find(match_index_.begin(), match_index_.end(), i) == match_index_.end()) {
+          continue;
+        }
+        if (!is_keyword_) {
+          ss << BuildMatchInfo(arg_info_list);
+        } else {
+          ss << "\t" << error_msgs_[i] << "\n";
+        }
+      }
+    }
+    ss << std::endl;
+  } else {
+    MS_LOG(EXCEPTION) << "Valid arg options are not correctly generated." << std::endl;
+  }
+  return ss.str();
+}
+
+std::string BuildFunctionalErrorMsg(const std::string &function_name, const std::vector<std::string> &arg_info_list,
+                                    bool is_method) {
+  std::stringstream ss = BuildApiInputInfo(function_name, arg_info_list);
   const auto &signature_map =
     is_method ? ops::tensor_method_overload_signature_map : ops::function_overload_signature_map;
   auto it = signature_map.find(function_name);
@@ -384,11 +540,91 @@ bool IsFunctionalMethod(const TypeId &type_id, const std::string &method_name) {
          ops::tensor_method_overload_map.find(method_name) != ops::tensor_method_overload_map.end();
 }
 
+void PrimitiveConverter::PrintErrorMessages() {
+  // The order of tensor_method_overload_map is different with that of tensor_method_overload_signature_map.
+  if (has_deprecated_) {
+    if (!error_msgs_.empty()) {
+      std::string first_error = error_msgs_[0];
+      error_msgs_.erase(error_msgs_.begin());
+      error_msgs_.push_back(first_error);
+    }
+    for (auto &index : this->match_index_) {
+      if (index == 0) {
+        index = prim_list_size_ - 1;
+      } else {
+        index--;
+      }
+    }
+  }
+
+  for (auto &i : match_index_) {
+    MS_LOG(DEBUG) << "index=" << i;
+  }
+  for (auto &e : error_msgs_) {
+    MS_LOG(DEBUG) << "error_msgs_=" << e;
+  }
+
+  std::vector<std::string> arg_info_list;
+  // The first arg of method map is input tenspr
+  auto start = is_method_ ? input_args_abs_list_.begin() + 1 : input_args_abs_list_.begin();
+  (void)std::transform(start, input_args_abs_list_.cend(), std::back_inserter(arg_info_list),
+                       [](const AbstractBasePtr &op_abs) { return BuildArgsTypeString(op_abs->BuildType()); });
+  if (prim_list_size_ == 1 || match_index_.size() != 0) {
+    MS_EXCEPTION(TypeError) << BuildDetailedErrorMsg(arg_info_list);
+  } else {
+    MS_EXCEPTION(TypeError) << BuildFunctionalErrorMsg(functional_name_, arg_info_list, is_method_);
+  }
+}
+
+ValuePtr PrimitiveConverter::Convert() {
+  // Convert Function to Primitive.
+  const auto &overload_map = is_method_ ? ops::tensor_method_overload_map : ops::function_overload_map;
+  const auto &iter = overload_map.find(functional_name_);
+  if (iter == overload_map.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Functional[" << functional_name_ << "] does not support overloading.";
+  }
+  GetOpDtypeList();
+  const auto &prim_list = iter->second;
+  prim_list_size_ = prim_list.size();
+  ValuePtr match_prim = nullptr;
+  for (size_t i = 0; i < prim_list.size(); ++i) {
+    const auto &prim = prim_list[i];
+    const auto &prim_name = GetPrimName(prim);
+    const auto &op_def = ops::GetOpDef(prim_name);
+    if (op_def == nullptr) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Cannot find OpDef of Primitive[" << prim_name << "].";
+    }
+    PrimitiveAttr cur_prim = {
+      prim_name,
+      op_def,
+    };
+
+    if (MatchPrimitiveArgs(&cur_prim)) {
+      match_prim = prim;
+      break;
+    }
+
+    if (cur_prim.is_match_args_size) {
+      match_index_.push_back(i);
+    }
+    if (prim_name.find("Deprecated") != std::string::npos) {
+      has_deprecated_ = true;
+    }
+  }
+
+  if (match_prim != nullptr) {
+    return match_prim;
+  }
+
+  PrintErrorMessages();
+  return nullptr;
+}
+
 ValuePtr TransformFunctionalToPrimitive(const std::string &functional_name,
-                                        const abstract::AbstractBasePtrList &args_abs_list, bool is_method,
+                                        const abstract::AbstractBasePtrList &input_args_abs_list, bool is_method,
                                         bool *need_pack) {
   // Check cache.
-  auto hash_id = GetHashIdForFunctionalCache(functional_name, args_abs_list, is_method);
+  auto hash_id = GetHashIdForFunctionalCache(functional_name, input_args_abs_list, is_method);
   const auto &cache_iter = GetFunctionalConvertCache().find(hash_id);
   if (cache_iter != GetFunctionalConvertCache().end()) {
     const auto &prim = cache_iter->second.first;
@@ -396,41 +632,97 @@ ValuePtr TransformFunctionalToPrimitive(const std::string &functional_name,
     MS_LOG(DEBUG) << "Get functional cache: " << functional_name << ", primitive name: " << prim->ToString();
     return prim;
   }
-  // Convert Function to Primitive.
-  const auto &overload_map = is_method ? ops::tensor_method_overload_map : ops::function_overload_map;
-  const auto &iter = overload_map.find(functional_name);
-  if (iter == overload_map.end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Functional[" << functional_name << "] does not support overloading.";
-  }
-  const auto &prim_list = iter->second;
-  // Find matching Primitive.
+
   MS_LOG(DEBUG) << "Start looking for matched primitive for Functional[" << functional_name << "].";
-  ValuePtr match_prim = nullptr;
-  for (const auto &prim : prim_list) {
-    const auto &prim_name = GetPrimName(prim);
-    if (MatchPrimitiveArgs(functional_name, prim_name, args_abs_list, is_method, need_pack)) {
-      match_prim = prim;
-      break;
-    }
-  }
-  if (match_prim == nullptr) {
-    std::vector<std::string> arg_info_list;
-    (void)std::transform(args_abs_list.cbegin(), args_abs_list.cend(), std::back_inserter(arg_info_list),
-                         [](const AbstractBasePtr &op_abs) { return BuildArgsTypeString(op_abs->BuildType()); });
-    MS_EXCEPTION(TypeError) << BuildFunctionalErrorMsg(functional_name, arg_info_list, is_method);
-  }
+  PrimitiveConverter converter(functional_name, input_args_abs_list, is_method, need_pack);
+  ValuePtr match_prim = converter.Convert();
+
   MS_LOG(DEBUG) << "Convert Functional[" << functional_name << "] to Primitive: " << match_prim->ToString();
   GetFunctionalConvertCache()[hash_id] = std::make_pair(match_prim, *need_pack);
   return match_prim;
 }
 
-AnfNodePtrList GeneratePrimitivePackArgs(const AnfNodePtrList &inputs_list, const FuncGraphPtr &func_graph) {
-  constexpr auto index_data = 0;
-  constexpr auto index_args = 1;
-  AnfNodePtrList pack_args{NewValueNode(prim::kPrimMakeTuple)};
-  (void)std::copy(inputs_list.begin() + index_args, inputs_list.end(), std::back_inserter(pack_args));
-  auto pack_args_node = func_graph->NewCNodeInOrder(pack_args);
-  return {inputs_list[index_data], pack_args_node};
+AnfNodePtrList GeneratePrimitivePackPositionArgs(const FuncGraphPtr &func_graph,
+                                                 const std::vector<AnfNodePtr> &args_list, size_t position_args_size,
+                                                 size_t var_args_index) {
+  AnfNodePtrList nodes;
+  if (position_args_size <= var_args_index) {
+    for (size_t i = 0; i < position_args_size; ++i) {
+      (void)nodes.emplace_back(args_list[i]);
+    }
+  } else {
+    for (size_t i = 0; i < var_args_index; ++i) {
+      (void)nodes.emplace_back(args_list[i]);
+    }
+    AnfNodePtrList pack_args{NewValueNode(prim::kPrimMakeTuple)};
+    (void)std::copy(args_list.begin() + var_args_index, args_list.begin() + position_args_size,
+                    std::back_inserter(pack_args));
+    auto pack_args_node = func_graph->NewCNodeInOrder(pack_args);
+    nodes.emplace_back(pack_args_node);
+  }
+  return nodes;
+}
+
+void GeneratePrimitivePackKeywordArgs(const std::string &prim_name, const std::vector<ops::OpInputArg> &op_args,
+                                      std::map<std::string, AnfNodePtr> *key_map, size_t var_args_index,
+                                      AnfNodePtrList *nodes) {
+  size_t nodes_size = nodes->size();
+  for (size_t i = nodes_size; i < op_args.size(); ++i) {
+    const auto &arg_name = op_args[i].arg_name_;
+    const auto &iter = key_map->find(arg_name);
+    if (iter != key_map->end()) {
+      MS_LOG(DEBUG) << "Get args for Primitive[" << prim_name << "]: " << iter->second->DebugString();
+      (void)nodes->emplace_back(iter->second);
+      (void)key_map->erase(arg_name);
+    } else {
+      if (i == var_args_index) {
+        auto empty_tuple_value = std::make_shared<ValueTuple>(ValuePtrList());
+        (void)nodes->emplace_back(NewValueNode(empty_tuple_value));
+        continue;
+      }
+      auto default_arg = parse::GetArgDefaultValue(prim_name, arg_name);
+      if (default_arg == nullptr) {
+        break;
+      }
+      MS_LOG(DEBUG) << "Get the default value of '" << arg_name << "' attribute of Primitive[" << prim_name
+                    << "], which is " << default_arg->ToString() << ".";
+      (void)nodes->emplace_back(NewValueNode(default_arg));
+    }
+  }
+}
+
+AnfNodePtrList GeneratePrimitivePackArgs(const std::pair<std::string, bool> &params,
+                                         const std::vector<AnfNodePtr> &args_list,
+                                         const std::vector<ops::OpInputArg> &op_args,
+                                         const std::function<AbstractBasePtr(const AnfNodePtr &)> &eval_func,
+                                         const FuncGraphPtr &graph) {
+  const std::string &prim_name = params.first;
+  bool is_method = params.second;
+  size_t var_args_index = GetVarargsIndex(prim_name, is_method).first;
+  size_t args_size = args_list.size();
+  std::map<std::string, AnfNodePtr> key_map;
+  for (size_t idx = 0; idx < args_list.size(); ++idx) {
+    auto input = args_list[idx];
+    if (mindspore::IsMonad(input)) {
+      --args_size;
+      continue;
+    }
+    auto input_abs = eval_func(input);
+    if (input_abs->isa<abstract::AbstractKeywordArg>()) {
+      abstract::GetKeywordArgsMap(input_abs, op_args, input, graph, &key_map);
+    }
+  }
+  args_size -= key_map.size();
+  AnfNodePtrList nodes = GeneratePrimitivePackPositionArgs(graph, args_list, args_size, var_args_index);
+  GeneratePrimitivePackKeywordArgs(prim_name, op_args, &key_map, var_args_index, &nodes);
+
+  if (nodes.size() != op_args.size()) {
+    std::string args_type_str = (op_args.size() != 0 && op_args[0].as_init_arg_) ? "init arguments" : "inputs";
+    MS_EXCEPTION(TypeError) << "For Operator[" << prim_name << "], the number of " << args_type_str
+                            << " (including default arguments) should be " << op_args.size()
+                            << ", but the actual number of inputs is not satisfied, which is " << args_size << ".";
+  }
+  return nodes;
 }
 
 AnfNodePtr ConvertFunctionalToPrimitive(const std::string &functional_name, const AnfNodePtrList &inputs_list,
@@ -453,7 +745,8 @@ AnfNodePtr ConvertFunctionalToPrimitive(const std::string &functional_name, cons
   }
   AnfNodePtrList args_node_list;
   if (need_pack) {
-    args_node_list = GeneratePrimitivePackArgs(inputs_list, func_graph);
+    args_node_list = GeneratePrimitivePackArgs(std::make_pair(prim_name, is_method), inputs_list, op_def->args_,
+                                               eval_func, func_graph);
   } else {
     args_node_list =
       abstract::GeneratePrimitiveDefaultArgs(prim_name, inputs_list, op_def->args_, eval_func, func_graph);

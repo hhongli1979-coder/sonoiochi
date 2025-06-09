@@ -27,14 +27,23 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "include/common/utils/utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_f.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "abstract/abstract_function.h"
+#include "utils/file_utils.h"
 
 namespace {
 using mindspore::CNodePtr;
 using mindspore::FileUtils;
 using mindspore::FuncGraph;
 using mindspore::FuncGraphPtr;
+using mindspore::IOMonad;
+using mindspore::UMonad;
 using mindspore::ValueNode;
 using mindspore::ValueNodePtr;
+using mindspore::ValuePtr;
 
 void GetAllFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *all_func_graphs) {
   MS_ASSERT(all_func_graphs != nullptr);
@@ -50,12 +59,15 @@ void GetAllFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *al
       MS_ASSERT(node->cast<ValueNodePtr>() != nullptr);
       MS_ASSERT(node->cast<ValueNodePtr>()->value() != nullptr);
       MS_ASSERT((node->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>() != nullptr);
-      auto new_fg = (node->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
+      auto input_value_node = node->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(input_value_node);
+      auto new_fg = (input_value_node->value())->cast<FuncGraphPtr>();
       GetAllFuncGraphs(new_fg, all_func_graphs);
     }
     if (mindspore::utils::isa<CNodePtr>(node)) {
       auto cnode = node->cast<CNodePtr>();
       MS_ASSERT(cnode != nullptr);
+      MS_EXCEPTION_IF_NULL(cnode);
       for (auto &weak_input : cnode->weak_inputs()) {
         auto input = weak_input.lock();
         MS_EXCEPTION_IF_NULL(input);
@@ -64,7 +76,9 @@ void GetAllFuncGraphs(const FuncGraphPtr &func_graph, std::set<FuncGraphPtr> *al
             MS_ASSERT(input->cast<ValueNodePtr>() != nullptr);
             MS_ASSERT(input->cast<ValueNodePtr>()->value() != nullptr);
             MS_ASSERT((input->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>() != nullptr);
-            auto new_fg = (input->cast<ValueNodePtr>()->value())->cast<FuncGraphPtr>();
+            auto value_cnode = input->cast<ValueNodePtr>();
+            MS_EXCEPTION_IF_NULL(value_cnode);
+            auto new_fg = (value_cnode->value())->cast<FuncGraphPtr>();
             GetAllFuncGraphs(new_fg, all_func_graphs);
           }
         }
@@ -101,6 +115,18 @@ bool DeleteDirRecursively(const std::string &dir_name) {
     }
   }
   (void)(closedir(dir));
+  return true;
+}
+
+bool SetMonadType(const ValuePtr &value, mind_ir::AttributeProto *const attr_proto) {
+  if (value->isa<UMonad>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UMONAD);
+  } else if (value->isa<IOMonad>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_IOMONAD);
+  } else {
+    MS_LOG(ERROR) << "Unsupported Monad type: " << value->type_name();
+    return false;
+  }
   return true;
 }
 };  // namespace
@@ -229,7 +255,7 @@ bool IrExportBuilder::BuildPrimitives() {
 std::string IrExporter::GetDumpString(const FuncGraphPtr &func_graph) {
   auto dump_proto = GetDumpProto(func_graph);
   if (dump_proto == nullptr) {
-    MS_LOG(EXCEPTION) << "Get dump proto for graph " << func_graph->ToString() << " failed.";
+    MS_LOG(EXCEPTION) << "Failed to export MindIR! Get dump proto for graph failed: " << func_graph->ToString();
   }
   return builder_->GetProtoString();
 }
@@ -359,7 +385,7 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
   top_graph = true;
 
   if (!BuildFuncGraph(func_graph, graph_proto)) {
-    MS_LOG(ERROR) << "Build func_graph " << func_graph->ToString() << " failed.";
+    MS_LOG(ERROR) << "Failed to export MindIR! Build func graph failed: " << func_graph->ToString();
     return false;
   }
 
@@ -525,6 +551,8 @@ bool IrExportBuilder::BuildParameters(const FuncGraphPtr &func_graph, mind_ir::G
 
 bool IrExportBuilder::SetQuantizationParamToAttrProto(const std::shared_ptr<QuantizationParam> &quantization_param,
                                                       mind_ir::TensorProto_QuantParamProto *const quant_param_proto) {
+  MS_EXCEPTION_IF_NULL(quantization_param);
+  MS_EXCEPTION_IF_NULL(quant_param_proto);
   quant_param_proto->set_quant_algo_name(quantization_param->quant_algo_name());
   auto quant_param_attrs = quantization_param->attrs();
   for (auto &quant_param_attr : quant_param_attrs) {
@@ -566,6 +594,27 @@ bool IrExportBuilder::SetFunctorToAttrProto(const FunctorPtr &func, mind_ir::Att
   }
   if (!SetValueToAttributeProto(values, functor_proto->add_values())) {
     return false;
+  }
+  return true;
+}
+
+bool IrExportBuilder::SetScalarGraphHolderToAttrProto(const ops::ScalarGraphHolderPtr &scalar_graph_holder,
+                                                      mind_ir::AttributeProto *const attr_proto) {
+  auto *graph_holder_proto = attr_proto->mutable_graph_holder();
+  attr_proto->set_type(mind_ir::AttributeProto_AttributeType_SCALAR_GRAPH_HOLDER);
+  for (size_t i = 0; i < scalar_graph_holder->GetNodeSize(); i++) {
+    auto scalar_node = scalar_graph_holder->GetScalarNode(i);
+    MS_EXCEPTION_IF_NULL(scalar_node);
+    auto *scalar_node_proto = graph_holder_proto->add_scalar_node();
+    scalar_node_proto->set_scalar_op_type(static_cast<int>(scalar_node->type_));
+
+    (void)std::for_each(scalar_node->in_index_.begin(), scalar_node->in_index_.end(),
+                        [&scalar_node_proto](int64_t idx) { scalar_node_proto->add_in_index(idx); });
+    (void)std::for_each(scalar_node->value_.begin(), scalar_node->value_.end(),
+                        [&scalar_node_proto](int64_t value) { scalar_node_proto->add_value(value); });
+  }
+  for (auto idx : scalar_graph_holder->GetShapeIndex()) {
+    graph_holder_proto->add_input_shape_index(idx);
   }
   return true;
 }
@@ -643,7 +692,7 @@ bool IrExportBuilder::SetValueInfoProto(const AnfNodePtr &node, mind_ir::ValueIn
   } else {
     mind_ir::AttributeProto *attribute = value_proto->mutable_attr_info();
     if (!SetAbstractToNodeProto(node->abstract(), attribute)) {
-      MS_LOG(ERROR) << "Set shape to Proto for " << node->DebugString() << " failed.";
+      MS_LOG(ERROR) << "Failed to export data: " << node->DebugString() << ". Unsupported type or shape";
       return false;
     }
     value_proto->set_denotation(type->type_name());
@@ -884,7 +933,7 @@ bool IrExportBuilder::BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphP
     auto cnode = node->cast<CNodePtr>();
     if (cnode == func_graph->get_return()) {
       if (!BuildOutput(cnode, graph_proto)) {
-        MS_LOG(ERROR) << "Build output for graph " << func_graph->ToString() << " failed.";
+        MS_LOG_WITH_NODE(ERROR, cnode) << "Failed to export MindIR, this data type is not supported as a return value";
         return false;
       }
     } else {
@@ -1149,7 +1198,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const AbstractBasePtr &abs, mind_ir
   } else if (type->isa<MapTensorType>()) {
     return ConvertAbstractMapTensorToAttrProto(abs, attr_proto);
   } else {
-    MS_LOG(ERROR) << "Type of cnode need to be supported: " << type->type_name();
+    MS_LOG(ERROR) << "mindspore.export() cannot export data of this type: " << type->type_name();
     return false;
   }
 
@@ -1344,6 +1393,13 @@ bool IrExportBuilder::SetTensorTypeToAttributeProto(const ValuePtr &value, mind_
       return false;
     }
     tensor_proto->set_data_type(data_type);
+  } else if (elem_type->isa<BFloat>()) {
+    auto bfloat_value = elem_type->cast<BFloatPtr>();
+    auto data_type = GetMindirDataBitsBFloatType(bfloat_value->nbits());
+    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
+      return false;
+    }
+    tensor_proto->set_data_type(data_type);
   } else {
     MS_LOG(ERROR) << "Unsupported type " << elem_type->type_name();
     return false;
@@ -1464,14 +1520,7 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TYPE_NULL);
     MS_LOG(DEBUG) << "Attr string: " << value->type_name();
   } else if (value->isa<Monad>()) {
-    if (value->isa<UMonad>()) {
-      attr_proto->set_type(mind_ir::AttributeProto_AttributeType_UMONAD);
-    } else if (value->isa<IOMonad>()) {
-      attr_proto->set_type(mind_ir::AttributeProto_AttributeType_IOMONAD);
-    } else {
-      MS_LOG(ERROR) << "Unsupported Monad type: " << value->type_name();
-      return false;
-    }
+    return SetMonadType(value, attr_proto);
   } else if (value->isa<QuantizationParam>()) {
     auto quantization_param = value->cast<std::shared_ptr<QuantizationParam>>();
     attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
@@ -1483,6 +1532,8 @@ bool IrExportBuilder::SetValueToAttributeProto(const ValuePtr &value, mind_ir::A
     return SetFunctorToAttrProto(value->cast<FunctorPtr>(), attr_proto);
   } else if (value->isa<FuncGraph>()) {
     return SetFuncGraphToAttrProto(value->cast<FuncGraphPtr>(), attr_proto);
+  } else if (value->isa<ops::ScalarGraphHolder>()) {
+    return SetScalarGraphHolderToAttrProto(value->cast<ops::ScalarGraphHolderPtr>(), attr_proto);
   } else {
     MS_LOG(ERROR) << "Unsupported type: " << value->type_name();
     return false;
@@ -1567,6 +1618,15 @@ bool IrExportBuilder::SetTypeToAttributeProto_irs(const ValuePtr &value, mind_ir
     mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
     auto float_value = value->cast<FloatPtr>();
     auto data_type = GetMindirDataBitsFloatType(float_value->nbits());
+    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
+      return false;
+    }
+    tensor_proto->set_data_type(data_type);
+  } else if (value->isa<BFloat>()) {
+    attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
+    mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
+    auto bfloat_value = value->cast<BFloatPtr>();
+    auto data_type = GetMindirDataBitsBFloatType(bfloat_value->nbits());
     if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
       return false;
     }

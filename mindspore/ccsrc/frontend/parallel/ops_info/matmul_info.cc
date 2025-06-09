@@ -32,6 +32,8 @@
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/tensor_layout/tensor_redistribution.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 
 namespace mindspore {
 namespace parallel {
@@ -339,6 +341,11 @@ Status MatMul::CheckOutputStrategy(const StrategyPtr &out_strategy) {
   int64_t out_shard_a_or_ab = output_strategy[0];
   int64_t out_shard_c = output_strategy[1];
   if (out_shard_c != in_shard_c) {
+    if (is_in_layout_propagation_) {
+      MS_LOG(INFO) << name_ << ": The input strategy is (" << x_strategy << ", " << w_strategy << ")"
+                   << ", the second dimension of output strategy must be " << in_shard_c << ", but got " << out_shard_c;
+      return FAILED;
+    }
     MS_LOG(ERROR) << name_ << ": The input strategy is (" << x_strategy << ", " << w_strategy << ")"
                   << ", the second dimension of output strategy must be " << in_shard_c << ", but got " << out_shard_c;
     return FAILED;
@@ -349,6 +356,12 @@ Status MatMul::CheckOutputStrategy(const StrategyPtr &out_strategy) {
   } else if (out_shard_a_or_ab == in_shard_a * in_shard_b) {
     forward_reduce_scatter_ = true;
   } else {
+    if (is_in_layout_propagation_) {
+      MS_LOG(INFO) << name_ << ": The input strategy is (" << x_strategy << ", " << w_strategy << ")"
+                   << ", the first dimension of output strategy must be " << in_shard_a << " or "
+                   << in_shard_a * in_shard_b << ", but got " << out_shard_a_or_ab;
+      return FAILED;
+    }
     MS_LOG(ERROR) << name_ << ": The input strategy is (" << x_strategy << ", " << w_strategy << ")"
                   << ", the first dimension of output strategy must be " << in_shard_a << " or "
                   << in_shard_a * in_shard_b << ", but got " << out_shard_a_or_ab;
@@ -537,7 +550,7 @@ Status MatMul::CheckNDTPInputLayout(const TensorLayout &a_in_layout, const Tenso
     }
     if (ndtp_reduce_scatter_axis_ == -1) {
       // if ndtp_reduce_scatter_axis is not set, set it to the last axis of the output tensor for 2DTP.
-      ndtp_reduce_scatter_axis_ = a_in_layout.tensor_shape_before().array().size() - kIndex1;
+      ndtp_reduce_scatter_axis_ = SizeToLong(a_in_layout.tensor_shape_before().array().size() - kIndex1);
     }
     MS_LOG(INFO) << "2D TP inputLayout check pass, it is activated.";
     return SUCCESS;
@@ -578,24 +591,39 @@ Status MatMul::Check3DTPInputLayout(const TensorLayout &a_in_layout, const Tenso
   three_d_tp_ = true;
   if (ndtp_reduce_scatter_axis_ == -1) {
     // if ndtp_reduce_scatter_axis is not set, set it to the second last axis of the output tensor for 3DTP.
-    ndtp_reduce_scatter_axis_ = a_in_layout.tensor_shape_before().array().size() - kIndex2;
+    ndtp_reduce_scatter_axis_ = SizeToLong(a_in_layout.tensor_shape_before().array().size() - kIndex2);
   }
   MS_LOG(INFO) << "3D TP inputLayout check pass, it is activated.";
   return SUCCESS;
 }
 
+void log_func_mm(const std::ostringstream &oss, bool is_in_layout_propagation) {
+  if (is_in_layout_propagation) {
+    MS_LOG(INFO) << oss.str();
+  } else {
+    MS_LOG(ERROR) << oss.str();
+  }
+}
+
 Status MatMul::CheckInputLayout() {
   // Check all device matrix should be the same
   if (inputs_tensor_info_.size() != kSizeTwo) {
-    MS_LOG(ERROR) << "The size of input_tensor_layout for matmul is " << inputs_tensor_info_.size()
-                  << " rather than 2.";
+    if (is_in_layout_propagation_) {
+      MS_LOG(INFO) << ": The size of input_tensor_layout for matmul is " << inputs_tensor_info_.size()
+                   << " rather than 2.";
+    } else {
+      MS_LOG(ERROR) << "The size of input_tensor_layout for matmul is " << inputs_tensor_info_.size()
+                    << " rather than 2.";
+    }
     return FAILED;
   }
   auto in_layout0 = inputs_tensor_info_[kIndex0].tensor_layout();
   auto in_layout1 = inputs_tensor_info_[kIndex1].tensor_layout();
   if (in_layout0.device_arrangement_origin().array() != in_layout1.device_arrangement_origin().array()) {
-    MS_LOG(ERROR) << "The device_matrix of input0 " << in_layout0.device_arrangement_origin().array()
-                  << " dose not equal to device_matrix of input1 " << in_layout1.device_arrangement_origin().array();
+    std::ostringstream oss;
+    oss << "The device_matrix of input0 " << in_layout0.device_arrangement_origin().array()
+        << " does not equal to device_matrix of input1 " << in_layout1.device_arrangement_origin().array();
+    log_func_mm(oss, is_in_layout_propagation_);
     return FAILED;
   }
 
@@ -622,16 +650,20 @@ Status MatMul::CheckInputLayout() {
   (void)std::copy(n_v.begin(), n_v.end(), std::back_inserter(map_verify));
 
   if (in_layout0.tensor_map_before()[axis0] != in_layout1.tensor_map_before()[axis1]) {
-    MS_LOG(ERROR) << "The shard size of reduce_dim is not equal for input0 and input1";
+    std::ostringstream oss;
+    oss << "The shard size of reduce_dim is not equal for input0 and input1";
+    log_func_mm(oss, is_in_layout_propagation_);
     return FAILED;
   }
 
   std::sort(map_verify.begin(), map_verify.end());
   for (size_t i = 0; i + 1 < map_verify.size(); ++i) {
     if (map_verify[i] == map_verify[i + 1] && map_verify[i] > 0) {
-      MS_LOG(ERROR) << "The device_matrix " << in_layout0.device_arrangement_origin().array() << " axis "
-                    << in_layout0.device_arrangement_origin().array().size() - 1 - LongToSize(map_verify[i])
-                    << " has been shard for more than once and not sharding the reduce_dim for matmul.";
+      std::ostringstream oss;
+      oss << "The device_matrix " << in_layout0.device_arrangement_origin().array() << " axis "
+          << in_layout0.device_arrangement_origin().array().size() - 1 - LongToSize(map_verify[i])
+          << " has been shard for more than once and not sharding the reduce_dim for matmul.";
+      log_func_mm(oss, is_in_layout_propagation_);
       return FAILED;
     }
   }
@@ -639,7 +671,9 @@ Status MatMul::CheckInputLayout() {
     auto tensor_map_interleaved0 = in_layout0.tensor_map_before();
     auto reduce_axis_map = tensor_map_interleaved0[axis0];
     if (std::find(reduce_axis_map.begin(), reduce_axis_map.end(), 0) != reduce_axis_map.end()) {
-      MS_LOG(ERROR) << "Only support splitting micro interleaved in batch axis for matmul.";
+      std::ostringstream oss;
+      oss << "Only support splitting micro interleaved in batch axis for matmul.";
+      log_func_mm(oss, is_in_layout_propagation_);
       return FAILED;
     }
   }
@@ -647,7 +681,9 @@ Status MatMul::CheckInputLayout() {
     auto tensor_map_intereaved1 = in_layout1.tensor_map_before();
     if (std::any_of(tensor_map_intereaved1.begin(), tensor_map_intereaved1.end(),
                     [](const auto &map1) { return std::find(map1.begin(), map1.end(), 0) != map1.end(); })) {
-      MS_LOG(ERROR) << "Only support splitting micro interleaved in batch axis for matmul.";
+      std::ostringstream oss;
+      oss << "Only support splitting micro interleaved in batch axis for matmul.";
+      log_func_mm(oss, is_in_layout_propagation_);
       return FAILED;
     }
   }
@@ -658,8 +694,13 @@ Status MatMul::CheckInputLayout() {
 Status MatMul::CheckOutputLayout() {
   // Check all device matrix should be the same
   if (outputs_tensor_info_.size() != kSizeOne) {
-    MS_LOG(ERROR) << "The size of output_tensor_layout for matmul is " << outputs_tensor_info_.size()
-                  << " rather than 1.";
+    if (is_in_layout_propagation_) {
+      MS_LOG(INFO) << name_ << ": The size of output_tensor_layout for matmul is " << outputs_tensor_info_.size()
+                   << " rather than 1.";
+    } else {
+      MS_LOG(ERROR) << "The size of output_tensor_layout for matmul is " << outputs_tensor_info_.size()
+                    << " rather than 1.";
+    }
     return FAILED;
   }
   auto out_layout = outputs_tensor_info_[kIndex0].tensor_layout();
@@ -691,10 +732,14 @@ Status MatMul::CheckOutputLayout() {
                                                  output_extended_tensor_map,
                                                  output_infer_tensor_layout_.tensor_shape_before().array());
   if (reduce_scatter_out_layout != out_layout) {
+    if (is_in_layout_propagation_) {
+      MS_LOG(INFO) << name_ << ": The user configured output layout does not match the inferred output layout";
+      return FAILED;
+    }
     MS_LOG(ERROR) << "The user configured output layout { device_matrix:"
                   << out_layout.device_arrangement_origin().array() << ", tensor_map:" << out_layout.tensor_map_before()
                   << ", tensor_shape:" << out_layout.tensor_shape_before().array()
-                  << " } dose not match the inferred output layout { device_matrix:"
+                  << " } does not match the inferred output layout { device_matrix:"
                   << output_infer_tensor_layout_.device_arrangement_origin().array()
                   << ", tensor_map:" << output_infer_tensor_layout_.tensor_map_before()
                   << ", tensor_shape:" << output_infer_tensor_layout_.tensor_shape_before().array()
@@ -850,7 +895,7 @@ Status MatMul::InferOutputTensorInfo() {
   output_infer_tensor_layout_ = InferOutputLayout();
   if (output_infer_tensor_layout_.tensor_shape_before().array() != outputs_shape_[kIndex0]) {
     MS_LOG(ERROR) << "The infer output shape " << output_infer_tensor_layout_.tensor_shape_before().array()
-                  << " dose not match the output shape " << outputs_shape_[kIndex0];
+                  << " does not match the output shape " << outputs_shape_[kIndex0];
     return FAILED;
   }
   TensorInfo output_tensor_info(output_infer_tensor_layout_);

@@ -5,7 +5,6 @@
 [![Downloads](https://static.pepy.tech/badge/mindspore)](https://pepy.tech/project/mindspore)
 [![DockerHub](https://img.shields.io/docker/pulls/mindspore/mindspore-cpu.svg)](https://hub.docker.com/r/mindspore/mindspore-cpu)
 [![LICENSE](https://img.shields.io/github/license/mindspore-ai/mindspore.svg?style=flat-square)](https://github.com/mindspore-ai/mindspore/blob/master/LICENSE)
-[![Slack](https://img.shields.io/badge/slack-chat-green.svg?logo=slack)](https://join.slack.com/t/mindspore/shared_invite/zt-dgk65rli-3ex4xvS4wHX7UDmsQmfu8w)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](https://gitee.com/mindspore/mindspore/pulls)
 
 [View English](./README.md)
@@ -249,7 +248,6 @@ MindSpore的Docker镜像托管在[Docker Hub](https://hub.docker.com/r/mindspore
 
 ### 交流
 
-- [MindSpore Slack](https://join.slack.com/t/mindspore/shared_invite/zt-dgk65rli-3ex4xvS4wHX7UDmsQmfu8w) 开发者交流平台。
 - `#mindspore`IRC频道（仅用于会议记录）
 - 视频会议：待定
 - 邮件列表：<https://mailweb.mindspore.cn/postorius/lists>
@@ -274,6 +272,8 @@ MindSpore的版本有以下几种维护阶段：
 
 | **版本名** | **当前状态**  | **上线时间**          | **后续状态**                           | **EOL 日期**|
 |------------|--------------|----------------------|----------------------------------------|------------|
+| **r2.6**   | Maintained   | 2025-05-19           | Unmaintained <br> 2026-05-19 estimated | 2026-05-19 |
+| **r2.5**   | Maintained   | 2025-02-08           | Unmaintained <br> 2026-02-08 estimated | 2026-02-08 |
 | **r2.4**   | Maintained   | 2024-10-30           | Unmaintained <br> 2025-10-30 estimated | 2025-10-30 |
 | **r2.3**   | Maintained   | 2024-07-15           | Unmaintained <br> 2025-07-15 estimated | 2025-07-15 |
 | **r2.2**   | End Of Life  | 2023-10-18           |                                        | 2024-10-18 |

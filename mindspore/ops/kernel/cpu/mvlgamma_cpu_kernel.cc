@@ -18,11 +18,12 @@
 #include <map>
 #include <string>
 #include "kernel/cpu/mvlgamma_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/infer/mvlgamma.h"
 
 namespace mindspore {
 namespace kernel {
+namespace mvlgamma_cpu {
 namespace {
 constexpr double HALF = 0.5;
 constexpr double QUARTER = 0.25;
@@ -70,8 +71,8 @@ template <typename T>
 bool MvlgammaCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &,
                                         const std::vector<kernel::KernelTensor *> &outputs) {
-  auto input_x = static_cast<T *>(inputs[0]->device_ptr());
-  auto output_y = static_cast<T *>(outputs[0]->device_ptr());
+  auto input_x = static_cast<T *>(inputs[kIndex0]->device_ptr());
+  auto output_y = static_cast<T *>(outputs[kIndex0]->device_ptr());
 
   for (size_t i = 0; i < static_cast<size_t>(input_tensor_size_); i++) {
     *(output_y + i) = MvlgammaSingle<T>(*(input_x + i), attr_p_);
@@ -91,5 +92,6 @@ const std::vector<std::pair<KernelAttr, MvlgammaCpuKernelMod::KernelRunFunc>> &M
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Mvlgamma, MvlgammaCpuKernelMod);
+}  // namespace mvlgamma_cpu
 }  // namespace kernel
 }  // namespace mindspore

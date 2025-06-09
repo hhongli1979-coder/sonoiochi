@@ -16,13 +16,16 @@
 #include "kernel/cpu/lu_solve_cpu_kernel.h"
 #include <utility>
 #include <algorithm>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace lu_solve_cpu {
 namespace {
 constexpr size_t kDimNum = 2;
-}
+constexpr size_t kInputNum = 3;
+constexpr size_t kOutputNum = 1;
+}  // namespace
 
 int64_t get_element_num(const std::vector<int64_t> &shape) { return SizeToLong(SizeOf(shape)); }
 
@@ -61,6 +64,7 @@ void LuSolveCpuKernelMod::LuSolve(const std::vector<kernel::KernelTensor *> &inp
                                   const std::vector<kernel::KernelTensor *> &outputs, T1 *b_working_ptr,
                                   T1 *lu_working_ptr, int32_t *pivots_working_ptr, size_t b_stride, size_t a) {
   auto output_y = reinterpret_cast<T2 *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_y);
   size_t lu_dims = input_1_shape_.size();
   size_t lu_maxtrix_sizes = LongToSize(input_1_shape_[lu_dims - 2]);
   size_t b_dim = input_0_shape_.size();
@@ -87,8 +91,11 @@ template <typename T1, typename T2>
 bool LuSolveCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                        const std::vector<kernel::KernelTensor *> &outputs) {
   auto input_x0 = reinterpret_cast<T2 *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_x0);
   auto input_x1 = reinterpret_cast<T2 *>(inputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_x1);
   auto input_x2 = reinterpret_cast<int32_t *>(inputs[2]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_x2);
   auto input0_element_num = SizeOf(input_0_shape_);
   auto input1_element_num = SizeOf(input_1_shape_);
   auto output_element_num = SizeOf(output_shape_);
@@ -153,5 +160,6 @@ std::vector<KernelAttr> LuSolveCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LuSolve, LuSolveCpuKernelMod);
+}  // namespace lu_solve_cpu
 }  // namespace kernel
 }  // namespace mindspore

@@ -15,10 +15,11 @@
  */
 
 #include "kernel/cpu/shape_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace shape_cpu {
 bool ShapeCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   return MatchKernelFunc(kernel_name_, inputs, outputs);
 }
@@ -43,7 +44,7 @@ int ShapeCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
 
 bool ShapeCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                      const std::vector<KernelTensor *> &outputs) {
-  auto output_addr = GetDeviceAddress<int64_t>(outputs, 0);
+  auto output_addr = GetDeviceAddress<int64_t>(outputs, kIndex0);
   for (size_t i = 0; i < LongToSize(output_shape_[0]); ++i) {
     output_addr[i] = input_shape_[i];
   }
@@ -87,5 +88,6 @@ const std::vector<std::pair<KernelAttr, ShapeCpuKernelMod::KernelRunFunc>> &Shap
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Shape, ShapeCpuKernelMod);
+}  // namespace shape_cpu
 }  // namespace kernel
 }  // namespace mindspore

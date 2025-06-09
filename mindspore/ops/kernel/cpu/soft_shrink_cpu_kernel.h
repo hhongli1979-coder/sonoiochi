@@ -21,12 +21,13 @@
 #include <map>
 #include <utility>
 #include <functional>
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
-#include "kernel/common_utils.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
+#include "common/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
+namespace soft_shrink_cpu {
 class SoftShrinkCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<SoftShrinkCpuKernelMod> {
  public:
   SoftShrinkCpuKernelMod() = default;
@@ -51,8 +52,9 @@ class SoftShrinkCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelp
                     const std::vector<kernel::KernelTensor *> &workspace,
                     const std::vector<kernel::KernelTensor *> &outputs);
   size_t size_ = 1;
-  float lambd = 0.5;
+  float lambd_ = 0.5;
 };
+}  // namespace soft_shrink_cpu
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_SOFT_SHRINK_GRAD_CPU_KERNEL_H_

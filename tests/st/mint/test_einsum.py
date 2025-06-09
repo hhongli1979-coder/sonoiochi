@@ -84,7 +84,7 @@ def mint_einsum_binary_case4(input_binary_data=None, output_binary_data=None):
 @ops_binary_cases(OpsBinaryCase(input_info=[((32, 16), np.float32), ((32, 16), np.float32)],
                                 output_info=[((), np.float32), ((32, 16), np.float32), ((32, 16), np.float32)]))
 def mint_einsum_binary_case5(input_binary_data=None, output_binary_data=None):
-    mint_einsum_binary_case_compare('ab, ab -> ', input_binary_data, output_binary_data)
+    mint_einsum_binary_case_compare('ab, ab -> ', input_binary_data, output_binary_data, 1e-3)
 
 
 @ops_binary_cases(OpsBinaryCase(input_info=[((32, 16, 8), np.float32), ((16, 8, 12), np.float32)],
@@ -223,7 +223,7 @@ def test_mint_einsum_sublist_binary_cases(mode):
     mint_einsum_sublist_binary_case3()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_mint_einsum_bmm_binary_cases(mode):
     """

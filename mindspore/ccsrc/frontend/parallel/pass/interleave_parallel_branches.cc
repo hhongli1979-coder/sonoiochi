@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,12 +29,12 @@
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "mindspore/ops/op_def/other_op_name.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive.h"
 #include "frontend/optimizer/optimizer.h"
 #include "frontend/parallel/graph_util/graph_utils.h"
 #include "frontend/parallel/pass/interleave_branches_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore {
 namespace parallel {
@@ -178,7 +178,9 @@ void InterleaveParallelBranches(const FuncGraphPtr &graph) {
         optimize_matmul_dw_order = iter_forward->second;
         forward = false;
       }
-
+      if (!AnfUtils::IsRealKernel(node)) {
+        continue;
+      }
       auto current_scope = std::make_shared<InterLeaveScope>();
       current_scope->graph = child_graph;
       current_scope->fork_node = nullptr;

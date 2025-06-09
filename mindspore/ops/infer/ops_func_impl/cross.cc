@@ -21,6 +21,7 @@
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
 #include "ops_utils/op_constants.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 
 namespace mindspore {
 namespace ops {
@@ -40,6 +41,11 @@ void CheckCrossDim(const std::string &prim_name, const ShapeVector &input_shape,
       MS_EXCEPTION(ValueError) << "For '" << prim_name << "', dim must be between "
                                << -static_cast<int64_t>(input_shape.size()) << " and "
                                << static_cast<int64_t>(input_shape.size()) - 1 << " , but got " << dim_value << ".";
+    }
+    auto dim_index = dim_value < 0 ? dim_value + shape_size : dim_value;
+    if (input_shape[dim_index] != dim_size_value) {
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', dimension " << dim_value << " must be 3, but got "
+                               << input_shape[dim_index] << ".";
     }
   }
 }
@@ -83,16 +89,16 @@ TypePtr CrossFuncImpl::InferType(const PrimitivePtr &primitive, const std::vecto
 }
 
 TypePtrList CrossFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
   return {input_tensor->Dtype()};
 }
 
 ShapeArray CrossFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
   auto &input_shape = input_tensor->shape();
-  const auto &other_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  const auto &other_tensor = input_values[kInputIndex1]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(other_tensor);
   auto other_shape = other_tensor->shape();
   bool is_dynamic = IsDynamic(input_shape) || IsDynamic(other_shape);

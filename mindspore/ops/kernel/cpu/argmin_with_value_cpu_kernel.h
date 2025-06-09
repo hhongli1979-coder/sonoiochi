@@ -22,14 +22,17 @@
 #include <memory>
 #include <algorithm>
 
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
+namespace argmin_with_value_cpu {
 class ArgMinWithValueCpuKernelMod : public NativeCpuKernelMod {
  public:
   ArgMinWithValueCpuKernelMod() = default;
+  ArgMinWithValueCpuKernelMod(size_t index_output_idx, size_t value_output_idx)
+      : index_output_idx(index_output_idx), value_output_idx(value_output_idx) {}
   ~ArgMinWithValueCpuKernelMod() override = default;
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
@@ -58,7 +61,10 @@ class ArgMinWithValueCpuKernelMod : public NativeCpuKernelMod {
   size_t num_before_axis_{0};
   size_t num_after_axis_{0};
   size_t dim_axis_{0};
+  const size_t index_output_idx{0};
+  const size_t value_output_idx{1};
 };
+}  // namespace argmin_with_value_cpu
 }  // namespace kernel
 }  // namespace mindspore
 

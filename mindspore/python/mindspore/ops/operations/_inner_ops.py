@@ -21,7 +21,6 @@ import weakref
 import numpy as np
 
 from mindspore.common import Tensor
-from mindspore.common._stub_tensor import StubTensor
 from mindspore.ops import composite as C
 from mindspore.ops.operations.array_ops import Cast
 from mindspore.ops.operations._scalar_ops import bit_or, bit_and
@@ -29,18 +28,15 @@ from mindspore.ops import signature as sig
 from mindspore.ops.operations.math_ops import _infer_shape_reduce
 from mindspore.ops.primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive, \
     _run_op, _check_contains_variable
-from mindspore._c_expression import Tensor as Tensor_
+from mindspore._c_expression import TensorPy as Tensor_
 from mindspore._c_expression import typing, HookType
 from mindspore._c_expression import pyboost_generator
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
-from mindspore.common._stub_tensor import _convert_stub
 from mindspore.communication.management import GlobalComm, get_rank, _get_group, get_group_size
 from mindspore.common.api import _pynative_executor
-from mindspore.common._register_for_adapter import ms_adapter_registry
-from mindspore import ops
-from ..auto_generate import TensorCopySlices, SiLU, Cummin, TopKRouter, ExtractImagePatches, DecoderKVCache, \
+from ..auto_generate import TensorCopySlices, SiLU, Cummin, TopKRouter, TopPRouter, ExtractImagePatches, DecoderKVCache, \
     PromptKVCache, ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
 
 # Bit operation
@@ -81,7 +77,7 @@ class Generator(Primitive):
     def __call__(self, cmd, inputs):
         if cmd == 0:  # step cmd
             return inputs[0], inputs[1]
-        return _convert_stub(pyboost_generator(self, [cmd, inputs]))
+        return pyboost_generator(self, [cmd, inputs])
 
 
 class Quant(PrimitiveWithInfer):
@@ -536,7 +532,8 @@ class ConvertToDynamic(PrimitiveWithCheck):
           >>>         dynamic_input = self.convert_to_dynamic(input)
           >>>         reshaped_input = self.reshape(dynamic_input, new_shape)
           >>>
-          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="CPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE)
+          >>> ms.set_device(device_target="CPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicNet()
@@ -587,7 +584,8 @@ class GpuConvertToDynamicShape(PrimitiveWithCheck):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         reshaped_input = self.reshape(input, new_shape)
           >>>
-          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="GPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE)
+          >>> ms.set_device(device_target="GPU")
           >>> input = Tensor(np.array([0, 1, 2, 3])
           >>> new_shape = (2, 2)
           >>> net = TestDynamicShapeReshapeNet()
@@ -634,7 +632,8 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
           >>>         dynamic_shape_input = self.convert_to_dynamic_shape(input)
           >>>         self.error_on_dynamic_shape_input(dynamic_shape_input)
           >>>
-          >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="GPU")
+          >>> ms.set_context(mode=ms.GRAPH_MODE)
+          >>> ms.set_device(device_target="GPU")
           >>> input = Tensor(np.array([0])
           >>> net = TestDynamicShapeReshapeNet()
           >>> output = net(input, new_shape)
@@ -665,17 +664,17 @@ class ErrorOnDynamicShapeInput(PrimitiveWithInfer):
 
 class SequenceMask(PrimitiveWithCheck):
     """
-    Returns a mask tensor representing the first N positions of each cell.
+    Returns a mask tensor representing the first N positions of each cell. The internal element data type is bool.
 
     If lengths has shape [d_1, d_2, ..., d_n], then the resulting tensor mask has type and shape
     [d_1, d_2, ..., d_n, maxlen], with mask[i_1, i_2, ..., i_n, j] = (j < lengths[i_1, i_2, ..., i_n])
 
     Inputs:
-        - **lengths** (Tensor) - Tensor to calculate the mask for. All values in this tensor should be
+        - **lengths** (Tensor) - The input tensor. All values in this tensor should be
           less than or equal to `maxlen`. Values greater than `maxlen` will be treated as `maxlen`.
           Must be type int32 or int64.
 
-        - **maxlen** (int) - size of the last dimension of returned tensor. Must be positive and same
+        - **maxlen** (int) - Specify the length of the returned tensor. Must be positive and same
           type as elements in `lengths`.
 
     Outputs:
@@ -1409,9 +1408,9 @@ class PsROIPooling(PrimitiveWithInfer):
         >>>                                  group_size=7)
         >>> out, channel_map = psRoIPooling(features, rois)
         >>> print(out.shape)
-            [4, 21, 7, 7]
+        [4, 21, 7, 7]
         >>> print(channel_map.shape)
-            [4, 21, 7, 7]
+        [4, 21, 7, 7]
     """
 
     @prim_attr_register
@@ -1796,7 +1795,8 @@ class KMeansCentroids(PrimitiveWithInfer):
         >>> import mindspore.nn as nn
         >>> from mindspore import Tensor
         >>> from mindspore.ops import operations as P
-        >>> ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend")
+        >>> ms.set_context(mode=ms.GRAPH_MODE)
+        >>> ms.set_device(device_target="Ascend")
 
         >>> class Net(nn.Cell):
         >>>    def __init__(self):
@@ -2063,6 +2063,8 @@ class CheckBprop(PrimitiveWithInfer):
                              f"which is:{len(yshapes)} but got {len(xshapes)}.")
 
         def shape_equal(shape1, shape2):
+            if -2 in shape1 or -2 in shape2:
+                return True
             if len(shape1) != len(shape2):
                 return False
             for shape_axis1, shape_axis2 in zip(shape1, shape2):
@@ -2250,74 +2252,6 @@ class IsInstance(PrimitiveWithInfer):
         return out
 
 
-class ConvertToAdapterTensor(Primitive):
-    """
-    Convert a tensor from MindSpore's Tensor type to MSAdapter's Tensor type,
-    where MSAdapter's Tensor is a subclass of MindSpore's Tensor.
-
-    Inputs:
-        - **x** (Tensor) - The input tensor.
-
-    Outputs:
-        A tensor, whose type is MSAdapter's Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> x = Tensor([1, 2 ,3])
-        >>> x = ops.ConvertToAdapterTensor()(x)
-        >>> print(x)
-        [1 2 3]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize"""
-
-    def __call__(self, x):
-        """Run in PyNative mode"""
-        return ms_adapter_registry.tensor(x, cast_tensor=True)
-
-
-convert_to_adapter_tensor = ConvertToAdapterTensor()
-
-
-class ConvertToMsTensor(Primitive):
-    """
-    Convert a tensor from MSAdapter's Tensor type to MindSpore's Tensor type,
-    where MSAdapter's Tensor is a subclass of MindSpore's Tensor.
-
-    Inputs:
-        - **x** (Tensor) - The input tensor.
-
-    Outputs:
-        A tensor, whose type is MindSpore's Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> x = Tensor([1, 2 ,3])
-        >>> x = ops.ConvertToMsTensor()(x)
-        >>> print(x)
-        [1 2 3]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize"""
-
-    def __call__(self, x):
-        """Run in PyNative mode"""
-        if isinstance(x, StubTensor):
-            return StubTensor(stub=x.stub, tensor=x.tensor)
-        return ops.auto_generate.deepcopy(x)
-
-
-convert_to_ms_tensor = ConvertToMsTensor()
-
-
 class GetGrad(Primitive):
     """
         Use the position id or Parameter object to get the gradient from the output
@@ -2469,7 +2403,7 @@ class FFN(Primitive):
     The FFN computation is similar to Feed-Forward Network, it contains matmul + gelu + matmul.
 
     Args:
-        activation (string): The activation type, set to 'fastgelu' or 'gelu'.
+        activation (str): The activation type, set to 'fastgelu' or 'gelu'.
             Only support 'fastgelu' for now. Default: "fastgelu".
         inner_precise (int): The precise mode, set to 0 for high precision or 1 for high performance.
             Only support 1 for now. Default: 0.

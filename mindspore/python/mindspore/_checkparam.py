@@ -27,7 +27,7 @@ import numpy as np
 from mindspore import context
 from mindspore import log as logger
 from mindspore.common import dtype as mstype
-from mindspore._c_expression import Tensor as Tensor_
+from mindspore._c_expression import TensorPy as Tensor_
 
 EQ = 1  # ==
 NE = 2  # !=
@@ -1252,7 +1252,7 @@ def check_symbolic_shape(dynamic_inputs, actual_inputs):
         for index, (dyn_input, net_input) in enumerate(zip(dyn_inputs, net_inputs)):
             if isinstance(dyn_input, (tuple, list)):
                 run_check(dyn_input, net_input)
-            elif hasattr(dyn_input, "symbolic_shape"):
+            elif hasattr(dyn_input, "symbolic_shape") and getattr(dyn_input, "symbolic_shape") is not None:
                 _check_symbol(dyn_input, net_input, index, symbolic_shape_data)
 
     run_check(dynamic_inputs, actual_inputs)
@@ -1371,49 +1371,14 @@ def args_type_check(*type_args, **type_kwargs):
     return type_check
 
 
-def check_hook_fn(hook_type, hook_fn):
+def check_hook_fn(hook_fn):
     """Check hook fn"""
-    if context.get_context("mode") != context.PYNATIVE_MODE:
-        logger.warning(f"'{hook_type}' function is only supported in pynative mode, you can use "
-                       f"context.set_context to set pynative mode.")
-        return False
-
     if not isinstance(hook_fn, (FunctionType, MethodType)):
         raise TypeError(f"When using 'hook_type(hook_fn)', the type of 'hook_fn' must be python "
                         f"function, but got {type(hook_fn)}.")
 
     if hook_fn.__code__.co_name == "staging_specialize":
         raise TypeError(f"Decorating hook function {hook_fn.__name__} with '@jit' is not supported.")
-
-    tensor_hook_func_args_num = 1
-    pre_hook_func_args_num = 2
-    forward_hook_and_backward_hook_func_args_num = 3
-    # Real args number, exclude class method self param
-    hook_fn_args_num = len(inspect.signature(hook_fn).parameters)
-
-    if hook_type == "register_hook" and hook_fn_args_num != tensor_hook_func_args_num:
-        raise TypeError(f"Tensor hook function {hook_fn.__name__} arg num should be {tensor_hook_func_args_num}, but "
-                        f"got {hook_fn_args_num}")
-
-    if hook_type == "register_forward_pre_hook" and hook_fn_args_num != pre_hook_func_args_num:
-        raise TypeError(f"forward_pre_hook function {hook_fn.__name__} args num should be {pre_hook_func_args_num}, "
-                        f"but got {hook_fn_args_num}")
-
-    if (hook_type == "register_forward_hook" and
-            hook_fn_args_num != forward_hook_and_backward_hook_func_args_num):
-        raise TypeError(f"forward_hook function {hook_fn.__name__} args num should be "
-                        f"{forward_hook_and_backward_hook_func_args_num}, but got {hook_fn_args_num}")
-
-    if hook_type == "register_backward_pre_hook" and hook_fn_args_num != pre_hook_func_args_num:
-        raise TypeError(f"backward_pre_hook function {hook_fn.__name__} args num should be {pre_hook_func_args_num},"
-                        f" but got {hook_fn_args_num}")
-
-    if (hook_type == "register_backward_hook" and
-            hook_fn_args_num != forward_hook_and_backward_hook_func_args_num):
-        raise TypeError(f"backward_hook function {hook_fn.__name__} args num should be "
-                        f"{forward_hook_and_backward_hook_func_args_num}, but got {hook_fn_args_num}")
-
-    return True
 
 
 _set_record = {}

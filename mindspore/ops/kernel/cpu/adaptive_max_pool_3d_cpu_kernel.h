@@ -23,11 +23,12 @@
 #include <vector>
 #include <memory>
 
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
+namespace adaptive_max_pool_3d_cpu {
 class AdaptiveMaxPool3DCpuKernelMod : public NativeCpuKernelMod {
  public:
   AdaptiveMaxPool3DCpuKernelMod() = default;
@@ -52,8 +53,8 @@ class AdaptiveMaxPool3DCpuKernelMod : public NativeCpuKernelMod {
   void AdaptiveMaxPool3DCompute(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   template <typename T>
   void ComputeKernel(T *input_data, T *output_data, int32_t *indices_data, int64_t start_T, int64_t end_T) const;
-  std::vector<int64_t> input_shape_;
-  std::vector<int64_t> output_shape_;
+  std::vector<int64_t> input_shape_{};
+  std::vector<int64_t> output_shape_{};
   const size_t dimB = 0;
   const size_t dimD = 1;
   const size_t dimT = 2;
@@ -77,6 +78,7 @@ class AdaptiveMaxPool3DCpuKernelMod : public NativeCpuKernelMod {
   size_t input_num_dims_ = 0;
   TypeId dtype_;
 };
+}  // namespace adaptive_max_pool_3d_cpu
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_ADAPTIVE_MAX_POOL_3D_CPU_KERNEL_H_

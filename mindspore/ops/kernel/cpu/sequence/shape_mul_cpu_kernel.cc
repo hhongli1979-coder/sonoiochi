@@ -17,8 +17,7 @@
 #include "kernel/cpu/sequence/shape_mul_cpu_kernel.h"
 #include <algorithm>
 #include <complex>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "include/common/thread_pool.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -50,7 +49,6 @@ bool ShapeMulCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &input
                                         const std::vector<KernelTensor *> &outputs) {
   int64_t *input_addr = GetDeviceAddress<int64_t>(inputs, 0);
   int64_t *output_addr = GetDeviceAddress<int64_t>(outputs, 0);
-  MS_EXCEPTION_IF_NULL(output_addr);
   *output_addr = 1;
   for (int64_t i = 0; i < input_shape_[0]; i++) {
     *output_addr *= input_addr[i];

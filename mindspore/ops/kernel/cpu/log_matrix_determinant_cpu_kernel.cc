@@ -15,11 +15,12 @@
  */
 
 #include "kernel/cpu/log_matrix_determinant_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "Eigen/LU"
 
 namespace mindspore {
 namespace kernel {
+namespace log_matrix_determinant_cpu {
 namespace {
 constexpr size_t kInputSize = 1;
 constexpr size_t kOutputSize = 2;
@@ -108,9 +109,9 @@ bool LogMatrixDeterminantCpuKernelMod::Launch(const std::vector<kernel::KernelTe
 template <typename T>
 void LogMatrixDeterminantCpuKernelMod::LaunchLogMatrixDeterminant(const std::vector<KernelTensor *> &inputs,
                                                                   const std::vector<KernelTensor *> &outputs) {
-  auto input_x = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto output_sign = reinterpret_cast<T *>(outputs[0]->device_ptr());
-  auto output_y = reinterpret_cast<T *>(outputs[1]->device_ptr());
+  auto input_x = GetDeviceAddress<T>(inputs, 0);
+  auto output_sign = GetDeviceAddress<T>(outputs, 0);
+  auto output_y = GetDeviceAddress<T>(outputs, 1);
 
   size_t shape_size = shape_x_.size();
   int64_t m = shape_x_[shape_size - 1];
@@ -177,5 +178,6 @@ void LogMatrixDeterminantCpuKernelMod::LaunchLogMatrixDeterminant(const std::vec
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LogMatrixDeterminant, LogMatrixDeterminantCpuKernelMod);
+}  // namespace log_matrix_determinant_cpu
 }  // namespace kernel
 }  // namespace mindspore

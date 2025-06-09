@@ -17,11 +17,12 @@
 #include "kernel/cpu/self_adjoint_eig_cpu_kernel.h"
 #include <algorithm>
 #include <functional>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "Eigen/Dense"
 
 namespace mindspore::kernel {
-constexpr auto kSelfAdjopintEig = "SelfAdjopintEig";
+namespace self_adjoint_eig_cpu {
+constexpr auto kSelfAdjointEig = "SelfAdjointEig";
 constexpr const size_t kInputsNum = 1;
 constexpr const size_t kOutputsNum = 2;
 
@@ -109,10 +110,10 @@ bool SelfAdjointEigCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTe
       }
     }
   } else {
+    T *A = static_cast<T *>(new T[m * n]);
+    T *B = static_cast<T *>(new T[m]);
+    T *C = static_cast<T *>(new T[m * n]);
     for (int64_t batch = 0; batch < num_array; ++batch) {
-      T *A = static_cast<T *>(new T[m * n]);
-      T *B = static_cast<T *>(new T[m]);
-      T *C = static_cast<T *>(new T[m * n]);
       // Get the address of the input and output matrix for each batch
       for (int64_t i = 0; i < m * n; ++i) {
         A[i] = input[batch * m * n + i];
@@ -139,6 +140,9 @@ bool SelfAdjointEigCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTe
         }
       }
     }
+    delete[] A;
+    delete[] B;
+    delete[] C;
   }
   return true;
 }
@@ -168,4 +172,5 @@ std::vector<KernelAttr> SelfAdjointEigCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SelfAdjointEig, SelfAdjointEigCpuKernelMod);
+}  // namespace self_adjoint_eig_cpu
 }  // namespace mindspore::kernel

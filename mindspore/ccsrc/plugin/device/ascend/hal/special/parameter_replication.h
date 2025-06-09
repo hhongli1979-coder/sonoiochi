@@ -19,7 +19,8 @@
 
 #include <limits>
 #include <vector>
-#include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
+#include "hccl/hccl_types.h"
+#include "plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 
 namespace mindspore {
 namespace device {
@@ -59,15 +60,15 @@ class DataExchangeInfo {
   static constexpr size_t kDataExchangeInfoHeadSize = 2;
   // free device memory and parameter info
   std::vector<uint64_t> data_;
-  // sum of aligned parater size
+  // sum of aligned parameter size
   uint64_t size_sum_ = 0;
-  // max of aligned parater size
+  // max of aligned parameter size
   uint64_t size_max_ = 0;
 };
 
 class ParamReplication {
  public:
-  explicit ParamReplication(const GeDeviceResManager *res_mgr) : res_mgr_(res_mgr) {}
+  explicit ParamReplication(const AscendDeviceResManager *res_mgr) : res_mgr_(res_mgr) {}
   ~ParamReplication() = default;
 
   void Init();
@@ -81,7 +82,7 @@ class ParamReplication {
   int CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank);
 
  private:
-  const GeDeviceResManager *res_mgr_;
+  const AscendDeviceResManager *res_mgr_;
   size_t stream_id_ = 0;
   aclrtStream stream_ = nullptr;
   HcclComm comm_ = nullptr;

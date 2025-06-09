@@ -17,7 +17,7 @@
 
 #include <algorithm>
 
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "op_def/op_enum.h"
 #include "ops_utils/op_utils.h"
 
@@ -32,6 +32,7 @@
 using std::vector;
 namespace mindspore {
 namespace kernel {
+namespace fft_with_size_cpu {
 namespace {
 constexpr int kDimNum_FFT = 1;
 constexpr int kDimNum_IFFT = 2;
@@ -258,8 +259,8 @@ bool FFTWithSizeCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTenso
                                            const std::vector<kernel::KernelTensor *> &outputs) {
   std::vector<int64_t> checked_signal_size(raw_checked_signal_size_.begin(), raw_checked_signal_size_.end());
   const int64_t choose = FFTWithSize_choose(real_, inverse_);
-  auto p_x = reinterpret_cast<T1 *>(inputs[kIndex0]->device_ptr());
-  auto p_y = reinterpret_cast<T2 *>(outputs[kIndex0]->device_ptr());
+  auto p_x = GetDeviceAddress<T1>(inputs, kIndex0);
+  auto p_y = GetDeviceAddress<T2>(outputs, kIndex0);
   if constexpr (std::is_same<T1, T2>::value) {  // fft and ifft
     if (choose == kDimNum_FFT) {
       FFTWITHSIZE_SWITCH_DIM_CALCULATE(T1, T2, false, false);
@@ -312,5 +313,6 @@ std::vector<KernelAttr> FFTWithSizeCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, FFTWithSize, FFTWithSizeCpuKernelMod);
+}  // namespace fft_with_size_cpu
 }  // namespace kernel
 }  // namespace mindspore

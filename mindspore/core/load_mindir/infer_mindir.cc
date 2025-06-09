@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -191,6 +191,13 @@ AbstractBasePtr MindIREngine::InferPrimitiveShape(const PrimitivePtr &prim,
       if (infer.IsImplInferShapeAndType()) {
         return infer.InferShapeAndType(nullptr, prim, args_abs_list);
       }
+    } else {
+#if !defined(BUILD_LITE)
+      auto infer_res = abstract::InferAbstractByFuncImpl(prim, args_abs_list);
+      if (infer_res.has_value()) {
+        return infer_res.value();
+      }
+#endif
     }
 
     if (raise_exception_) {
@@ -358,6 +365,7 @@ void MindIREngine::SaveNodeInferResult(const AnfNodePtr &node, const AbstractBas
 
 void MindIREngine::EvalPrimitiveAbastract(const abstract::PrimitiveAbstractClosurePtr &func, const CNodePtr &node,
                                           const AbstractBasePtrListPtr &args) {
+  MS_EXCEPTION_IF_NULL(func);
   auto prim = func->prim();
   // Return Primitive
   if (prim->name() == prim::kPrimReturn->name()) {

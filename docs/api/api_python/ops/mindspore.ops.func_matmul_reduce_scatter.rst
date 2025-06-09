@@ -2,7 +2,7 @@ mindspore.ops.matmul_reduce_scatter
 ===================================
 
 .. py:function:: mindspore.ops.matmul_reduce_scatter(input, x2, group, world_size, *, reduce_op='sum', bias=None,\
-                                                     comm_turn=0, trans_input=False, trans_x2=False)
+                                                     comm_turn=0, trans_input=False, trans_x2=False) -> Tensor
 
     TP 切分场景下，实现 matmul 和 reducescatter 的融合，融合算子内部实现通信和计算流水并行。
 
@@ -13,25 +13,25 @@ mindspore.ops.matmul_reduce_scatter
         这是一个实验性 API，后续可能修改或删除。
 
     参数：
-        - **input** (Tensor) - matmul 左矩阵，dtype 支持 float16、bfloat16，shape 支持二维，数据格式支持 ND。
-        - **x2** (Tensor) - matmul 右矩阵，dtype 需要和 ``input`` 保持一致，shape 支持二维，数据格式支持 ND。
-        - **group** (str) - 通信组名称，可以由 ``create_group`` 方法创建，也可以使用默认组
+        - **input** (Tensor) - matmul 的左矩阵，dtype 支持 float16、bfloat16，shape 支持二维，数据格式支持 ND。
+        - **x2** (Tensor) - matmul 的右矩阵，dtype 需要和 ``input`` 一致，shape 支持二维，数据格式支持 ND。
+        - **group** (str) - 通信组名称，可以由 ``create_group`` 方法创建，或者使用默认组
           ``mindspore.communication.GlobalComm.WORLD_COMM_GROUP`` 。
-        - **world_size** (int) - 通信组的 rank 总数，要求与实际运行的卡数一致，支持 ``2`` 、 ``4`` 、 ``8`` 。
+        - **world_size** (int) - 通信组的总进程数，要求与实际运行的卡数一致，支持 ``2`` 、 ``4`` 、 ``8`` 。
 
     关键字参数：
-        - **reduce_op** (str, 可选) - reduce 操作类型。默认为 ``'sum'`` ，当前仅支持 ``'sum'`` 。
-        - **bias** (Tensor, 可选) - 默认为 ``None`` ，当前仅支持 ``None`` 。
-        - **comm_turn** (int, 可选) - 表示 rank 间通信切分粒度。默认为 ``0`` ，当前仅支持 ``0`` 。
-        - **trans_input** (bool, 可选) - 表示 ``input`` 是否转置。默认为 ``False`` ，当前仅支持 ``False`` 。
-        - **trans_x2** (bool, 可选) - 表示 ``x2`` 是否转置。默认为 ``False`` 。
+        - **reduce_op** (str, 可选) - reduce 操作类型。当前仅支持 ``'sum'`` 。默认 ``'sum'`` 。
+        - **bias** (Tensor, 可选) - 当前仅支持 ``None`` 。默认 ``None`` 。
+        - **comm_turn** (int, 可选) - 表示进程间通信切分粒度。当前仅支持 ``0`` 。默认 ``0`` 。
+        - **trans_input** (bool, 可选) - 表示 ``input`` 是否转置。当前仅支持 ``False`` 。默认 ``False`` 。
+        - **trans_x2** (bool, 可选) - 表示 ``x2`` 是否转置。默认 ``False`` 。
 
     返回：
         - **output** (Tensor) - matmul 和 reducescatter 融合计算的结果。
 
     .. note::
         - 使用该接口时，请确保驱动固件包和 CANN 包都为配套的 8.0.RC2 版本或者配套的更高版本，否则将会引发报错，比如 BUS ERROR 等。
-        - ``input`` 的 shape 为 (m, k)， ``x2`` 的 shape 为 (k, n)，要求 k 相等，且 k 的取值范围为 [256, 65535)，要求 m 是 ``world_size`` 的
+        - ``input`` 的 shape 为 (m, k)， ``x2`` 的 shape 为 (k, n)，要求 k 相等，且 k 的取值范围为 [256, 65535)，要求 m 是 ``world_size`` 的\
           整数倍。 ``output`` 的 shape 为 (m * world_size, n)。
         - 一个模型中的通算融合算子仅支持相同通信组。
 

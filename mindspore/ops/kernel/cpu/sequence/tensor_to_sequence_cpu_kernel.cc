@@ -20,8 +20,7 @@
 #include <complex>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/arithmetic_ops.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "include/common/thread_pool.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -60,7 +59,9 @@ bool TensorToSeqCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
     return true;
   }
   const auto input_addr = inputs[0]->device_ptr();
+  MS_EXCEPTION_IF_NULL(input_addr);
   auto output_addr = outputs[0]->device_ptr();
+  MS_EXCEPTION_IF_NULL(output_addr);
   auto input_size = inputs[0]->size();
   auto output_size = outputs[0]->size();
   if (input_size != output_size) {
