@@ -893,7 +893,7 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
         for node in stree.nodes():
             for after_name in after_name_list:
                 if node.get_name() == after_name:
-                    insert_ops = insert_ops_map[module+'/'+after_name]
+                    insert_ops = insert_ops_map['/'.join(module, after_name)]
                     _insert_ops(stree, node, insert_ops)
 
     def _process_controlflow_node(node: Node, stree: SymbolTree, full_path: str, path: str, targets: dict):
@@ -906,25 +906,25 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
             for input in inputs:
                 full_node_name = input.get_name()
                 node_name = _remove_digit(_remove_scope(full_node_name))
-                if _is_target_module(path + '/' + node_name,
+                if _is_target_module('/'.join(path, node_name),
                                      targets) and input.get_node_type() == NodeType.CellContainer:
                     enter_cell_loop = True
-                    if not _process_cellcontainer_node(input, full_path+'/'+full_node_name,
-                                                       path+'/'+node_name, targets):
+                    if not _process_cellcontainer_node(input, '/'.join(full_path, full_node_name),
+                                                       '/'.join(path, node_name), targets):
                         log.error("_process_cellcontainer_node for node: {} failed.".format(node_name))
                         return False
         for c_node in ctrl.nodes():
             c_node_name = c_node.get_name()
             c_node_type = c_node.get_node_type()
             if c_node.get_node_type() == NodeType.ControlFlow:
-                if not _process_controlflow_node(c_node, stree, full_path+'/'+c_node_name, path, targets):
+                if not _process_controlflow_node(c_node, stree, '/'.join(full_path, c_node_name), path, targets):
                     return False
-            elif c_node.get_node_type() == NodeType.Tree and _is_target_module(path + '/' + c_node_name, targets):
+            elif c_node.get_node_type() == NodeType.Tree and _is_target_module('/'.join(path, c_node_name), targets):
                 sub_stree = SymbolTree(c_node.symbol_tree)
                 _insert_input(sub_stree, arg_name='obf_metadata')
-                _insert_ops_by_name(sub_stree, after_name_list=targets.get(path + '/' + c_node_name, None),
-                                    module=path + '/' + c_node_name)
-                if not _traverse(sub_stree, full_path+'/'+c_node_name, path+'/'+c_node_name, targets):
+                _insert_ops_by_name(sub_stree, after_name_list=targets.get('/'.join(path, c_node_name), None),
+                                    module='/'.join(path, c_node_name)
+                if not _traverse(sub_stree, '/'.join(full_path, c_node_name), '/'.join(path, c_node_name), targets):
                     log.error("_traverse for node: {} failed.".format(c_node_name))
                     return False
                 if not _update_subnet(sub_stree, c_node):
@@ -945,10 +945,10 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
             sub_stree = SymbolTree(cell_node.symbol_tree)
             _insert_input(sub_stree, arg_name='obf_metadata')
             # insert input for each sub_stree in cell_container
-            if _is_target_module(path + '/' + str(i), targets) and cell_node.get_node_type() == NodeType.Tree:
-                _insert_ops_by_name(sub_stree, after_name_list=targets.get(path + '/' + str(i)),
-                                    module=path + '/' + str(i))
-                if not _traverse(sub_stree, full_path + '/' + str(i), path + '/' + str(i), targets):
+            if _is_target_module('/'.join(path, str(i)), targets) and cell_node.get_node_type() == NodeType.Tree:
+                _insert_ops_by_name(sub_stree, after_name_list=targets.get('/'.join(path, str(i))),
+                                    module='/'.join(path, str(i)))
+                if not _traverse(sub_stree, '/'.join(full_path, str(i)), '/'.join(path, str(i)), targets):
                     return False
         return True
 
@@ -962,15 +962,15 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
         for node in stree.nodes():
             node_name = node.get_name()
             if node.get_node_type() == NodeType.ControlFlow:
-                if not _process_controlflow_node(node, stree, full_path + '/' + node_name, path, targets):
+                if not _process_controlflow_node(node, stree, '/'.join(full_path, node_name), path, targets):
                     log.error("process controlflow node: {} failed.".format(node.get_name()))
                     return False
-            elif node.get_node_type() == NodeType.Tree and _is_target_module(path + '/' + node_name, targets):
+            elif node.get_node_type() == NodeType.Tree and _is_target_module('/'.join(path, node_name), targets):
                 sub_stree = node.get_sub_tree()
                 _insert_input(sub_stree, arg_name='obf_metadata')
-                _insert_ops_by_name(sub_stree, after_name_list=targets.get(path + '/' + node_name),
-                                    module=path + '/' + node_name)
-                if not _traverse(sub_stree, full_path + '/' + node_name, path + '/' + node_name, targets):
+                _insert_ops_by_name(sub_stree, after_name_list=targets.get('/'.join(path, node_name)),
+                                    module='/'.join(path, node_name))
+                if not _traverse(sub_stree, '/'.join(full_path, node_name), '/'.join(path, node_name), targets):
                     log.error("traverse sub_stree for node: {} failed.".format(node.get_name()))
                     return False
                 if not _update_subnet(sub_stree, node):
@@ -989,7 +989,7 @@ def _obfuscate_network(model, obf_config=None, data_parallel_num=1, **kwargs):
             targets[real_module] = []
         if target not in targets[real_module]:
             targets[real_module].append(target)
-        target_path = real_module + '/' + target
+        target_path = '/'.join(real_module, target)
         for op_info in insert_ops_info:
             real_op_info = op_info.copy()
             if not layer_id:
