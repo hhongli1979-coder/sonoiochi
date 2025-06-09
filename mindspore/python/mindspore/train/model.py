@@ -301,6 +301,7 @@ def _check_tft():
         if ascend_target == 'ascend910':
             raise ValueError("TFT is not supported when using ascend910")
         ms_mode = context.get_context("mode")
+        # TODO(fanrui)
         if ms_mode != mindspore.GRAPH_MODE:
             raise ValueError("TFT is only supported in GRAPH_MODE")
         jit_level = context.get_context("jit_level")
@@ -805,6 +806,7 @@ class Model:
         """
         if os.environ.get("MS_ENABLE_CKPT_D2H_ASYNC") != "1":
             return
+        # TODO(fanrui) - liubuyu
         if (context.get_context("mode") == context.GRAPH_MODE) and (context.get_context("device_target") == "Ascend"):
             cb_params.need_ckpt, cb_params.save_checkpoint_steps, \
             cb_params.last_triggered_step = self._check_need_ckpt(cb_params.list_callback)

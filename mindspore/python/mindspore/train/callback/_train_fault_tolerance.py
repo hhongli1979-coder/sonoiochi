@@ -356,6 +356,7 @@ class TrainFaultTolerance(Callback):
             logger.warning(f"TFT handle init ok.")
         mode = context.get_context("mode")
         device_target = context.get_context("device_target")
+        # TODO(fanrui)
         if device_target != "Ascend" or mode != context.GRAPH_MODE:
             raise ValueError(f"MindIO adataper only support on Ascend device with GRAPH Mode!"
                              f"device:{device_target}, run mode: {mode}")
