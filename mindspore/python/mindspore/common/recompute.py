@@ -234,7 +234,7 @@ def recompute(block, *args, **kwargs):
         kwargs(dict): Optional input for recompute function.
 
     Returns:
-        Same as return type of block.
+        Same as return type of blocks.
 
     Raises:
         TypeError: If `block` is not Cell object.
