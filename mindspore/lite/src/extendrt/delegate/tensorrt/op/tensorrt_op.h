@@ -191,7 +191,7 @@ typedef TensorRTOp *(*TensorRTGetOp)(const BaseOperatorPtr &base_operator, const
                                      const std::vector<TensorInfo> &outputs, const std::string &name);
 
 #define REGISTER_TENSORRT_CREATOR(KEY, TENSORRT_OP) \
-  REGISTER_CLASS_CREATOR(std::string, KEY, TensorRTGetOp, GetTensorRTOp<TENSORRT_OP>);
+  REGISTER_CLASS_CREATOR(std::string, KEY, TensorRTGetOp, GetTensorRTOp<TENSORRT_OP>)
 
 using TensorRTRegistrationFactory = AutoRegistrationFactory<std::string, TensorRTGetOp>;
 }  // namespace mindspore::lite

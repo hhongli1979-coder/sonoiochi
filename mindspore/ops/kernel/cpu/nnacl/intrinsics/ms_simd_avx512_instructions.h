@@ -417,13 +417,13 @@ static inline MS_FLOAT32X16 MS512_ERF_F32(MS_FLOAT32X16 src) {
   dst##5 = MS_MLA512_F32(dst##5, src##5, weight); \
   dst##6 = MS_MLA512_F32(dst##6, src##6, weight); \
   dst##7 = MS_MLA512_F32(dst##7, src##7, weight); \
-  dst##8 = MS_MLA512_F32(dst##8, src##8, weight);
+  dst##8 = MS_MLA512_F32(dst##8, src##8, weight)
 
 #define MS_FMADD512X4_F32(src, weight, dst)       \
   dst##1 = MS_MLA512_F32(src##1, weight, dst##1); \
   dst##2 = MS_MLA512_F32(src##2, weight, dst##2); \
   dst##3 = MS_MLA512_F32(src##3, weight, dst##3); \
-  dst##4 = MS_MLA512_F32(src##4, weight, dst##4);
+  dst##4 = MS_MLA512_F32(src##4, weight, dst##4)
 
 #define MS_SET_ZERO512X8_F32(dst)             \
   MS_FLOAT32X16 dst##1 = _mm512_setzero_ps(); \

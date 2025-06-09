@@ -95,7 +95,7 @@ class OpCoderRegister {
 
 #define REG_DYNAMIC_OPERATOR_CODER(target, data_type, operator_type, creator_func)                                  \
   static OpCoderRegister g_##target##data_type##operator_type##DynamicCreator(target, data_type, operator_type, "", \
-                                                                              creator_func, true);
+                                                                              creator_func, true)
 
 #define REG_BUILIN_CUSTOM_CODER(target, data_type, custom_type, creator_func) \
   static OpCoderRegister g_##target##data_type##operator_type##Creator(       \

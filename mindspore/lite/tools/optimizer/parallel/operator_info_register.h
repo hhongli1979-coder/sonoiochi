@@ -83,7 +83,7 @@ class OperatorInfoRegister {
 
 #define OPERATOR_INFO_REGISTER(operator_type, type_id, is_depth_wise, creator_func)                          \
   static OperatorInfoRegister g_name##operator_type##type_id##is_depth_wise##Creator(operator_type, type_id, \
-                                                                                     is_depth_wise, creator_func);
+                                                                                     is_depth_wise, creator_func)
 }  // namespace opt
 }  // namespace mindspore
 

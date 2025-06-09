@@ -54,7 +54,7 @@ class MS_API ModelParserRegistry {
 /// \param[in] fmk Define identification of a certain framework.
 /// \param[in] parserCreator Define function pointer of creating ModelParser.
 #define REG_MODEL_PARSER(fmk, parserCreator) \
-  static mindspore::registry::ModelParserRegistry g_##type##fmk##ModelParserReg(fmk, parserCreator);
+  static mindspore::registry::ModelParserRegistry g_##type##fmk##ModelParserReg(fmk, parserCreator)
 }  // namespace registry
 }  // namespace mindspore
 

@@ -46,10 +46,10 @@ void CuSparseApplyGeam(cusparseHandle_t handle, int m, int n, T alpha, cusparseM
 
 // Invoke different cusparse APIs with macro.
 #define GEAM_GET_BUFFER_SIZE(abbr, ...) \
-  CHECK_CUSPARSE_RET_WITH_EXCEPT(cusparse##abbr##csrgeam2_bufferSizeExt(__VA_ARGS__), "Get buffer size failed.");
+  CHECK_CUSPARSE_RET_WITH_EXCEPT(cusparse##abbr##csrgeam2_bufferSizeExt(__VA_ARGS__), "Get buffer size failed.")
 
 #define GEAM_APPLY(abbr, ...) \
-  CHECK_CUSPARSE_RET_WITH_EXCEPT(cusparse##abbr##csrgeam2(__VA_ARGS__), "apply geam failed.");
+  CHECK_CUSPARSE_RET_WITH_EXCEPT(cusparse##abbr##csrgeam2(__VA_ARGS__), "apply geam failed.")
 
 #define CUSPARSE_GEAM_GET_BUFFER_SIZE_SPECIALIZE(T, abbr)                                                              \
   template <>                                                                                                          \

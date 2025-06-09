@@ -106,7 +106,7 @@ OpParameter *PopulateOpParameter(const BaseOperatorPtr &base_operator) {
   return reinterpret_cast<OpParameter *>(op_parameter_ptr);
 }
 
-#define REG_OPERATOR_POPULATE(name, type, creator) static Registry g_##name(name, type, creator);
+#define REG_OPERATOR_POPULATE(name, type, creator) static Registry g_##name(name, type, creator)
 
 #define REG_OP_BASE_POPULATE(op)               \
   using mindspore::ops::kName##op;             \

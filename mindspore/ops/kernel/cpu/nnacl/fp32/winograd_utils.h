@@ -59,7 +59,7 @@ typedef struct TransFuncList {
   src[12] = MS_LDQ_F32(src_data + 12 * src_step); \
   src[13] = MS_LDQ_F32(src_data + 13 * src_step); \
   src[14] = MS_LDQ_F32(src_data + 14 * src_step); \
-  src[15] = MS_LDQ_F32(src_data + 15 * src_step);
+  src[15] = MS_LDQ_F32(src_data + 15 * src_step)
 
 #define Load36Data                                \
   src[0] = MS_LDQ_F32(src_data + 0 * src_step);   \
@@ -97,7 +97,7 @@ typedef struct TransFuncList {
   src[32] = MS_LDQ_F32(src_data + 32 * src_step); \
   src[33] = MS_LDQ_F32(src_data + 33 * src_step); \
   src[34] = MS_LDQ_F32(src_data + 34 * src_step); \
-  src[35] = MS_LDQ_F32(src_data + 35 * src_step);
+  src[35] = MS_LDQ_F32(src_data + 35 * src_step)
 
 #define Load64Data                                \
   src[0] = MS_LDQ_F32(src_data + 0 * src_step);   \
@@ -163,7 +163,7 @@ typedef struct TransFuncList {
   src[60] = MS_LDQ_F32(src_data + 60 * src_step); \
   src[61] = MS_LDQ_F32(src_data + 61 * src_step); \
   src[62] = MS_LDQ_F32(src_data + 62 * src_step); \
-  src[63] = MS_LDQ_F32(src_data + 63 * src_step);
+  src[63] = MS_LDQ_F32(src_data + 63 * src_step)
 
 #define LOAD_LINE_DATA(line)                                                               \
   MS_FLOAT32X4 s##line##0 = MS_LDQ_F32(src_ptr + line * src_point_stride + 0 * pack_tile); \
@@ -242,7 +242,7 @@ OutputTransFunc GetOutputTransFunc(int input_unit, int output_unit, ActType act_
   MS_STQ_F32(dst_data + dst_step * out_c + 2 * out_c, m[5]); \
   MS_STQ_F32(dst_data + 2 * dst_step * out_c, m[6]);         \
   MS_STQ_F32(dst_data + 2 * dst_step * out_c + out_c, m[7]); \
-  MS_STQ_F32(dst_data + 2 * dst_step * out_c + 2 * out_c, m[8]);
+  MS_STQ_F32(dst_data + 2 * dst_step * out_c + 2 * out_c, m[8])
 
 #define Store16Data                                               \
   MS_STQ_F32(dst_data, m[0]);                                     \
@@ -260,7 +260,7 @@ OutputTransFunc GetOutputTransFunc(int input_unit, int output_unit, ActType act_
   MS_STQ_F32(dst_data + 3 * dst_step * out_c, m[12]);             \
   MS_STQ_F32(dst_data + 3 * dst_step * out_c + out_c, m[13]);     \
   MS_STQ_F32(dst_data + 3 * dst_step * out_c + 2 * out_c, m[14]); \
-  MS_STQ_F32(dst_data + 3 * dst_step * out_c + 3 * out_c, m[15]);
+  MS_STQ_F32(dst_data + 3 * dst_step * out_c + 3 * out_c, m[15])
 
 #define Store25Data                                               \
   MS_STQ_F32(dst_data, m[0]);                                     \

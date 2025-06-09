@@ -47,7 +47,7 @@ class OpMapperRegistrar {
 };
 
 #define REG_MAPPER(primitive_type, mapper) \
-  static OpMapperRegistrar g_##primitive_type##MapperReg(#primitive_type, std::make_shared<mapper>());
+  static OpMapperRegistrar g_##primitive_type##MapperReg(#primitive_type, std::make_shared<mapper>())
 }  // namespace dpico
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_DPICO_MAPPER_OP_MAPPER_REGISTRY_H_
