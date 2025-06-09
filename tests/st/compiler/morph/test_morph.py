@@ -36,9 +36,9 @@ default_d = Tensor(4.0, ms.float32)
 def mul_by(*args):
     def inner(a, b=default_b, c=default_c, d=default_d):
         x = args[0] * a
-        x = x * default_b
-        x = x * default_c
-        x = x * default_d
+        x = x * b
+        x = x * c
+        x = x * d
         return x
     return inner
 
@@ -85,8 +85,30 @@ class TestMorphNet2(nn.Cell):
         out = o * self.weight1
         return out
 
+def fn_with_fv(weight, *args):
+    def inner(a, b=default_b, c=default_c, d=default_d):
+        x = args[0] * a
+        x = x * b
+        x = x * c
+        x = x * d
+        x = x * weight
+    return inner
+
+class TestMorphNet3(nn.Cell):
+    def __init__(self):
+        super(TestMorphNet3, self).__init__()
+        self.weight0 = Parameter(Tensor(np_weight0, ms.float32), name="weight0")
+        self.weight1 = Parameter(Tensor(np_weight1, ms.float32), name="weight1")
+        self.fn_with_fv = ops.Morph(fn_with_fv(self.weight1, NUMBER_100), infer_shape, infer_dtype)
+    
+    def construct(self, x):
+        o = x * self.weight0
+        o = self.fn_with_fv(o)
+        return o
+
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-@pytest.mark.parametrize("net, morph_call_time", [(TestMorphNet0(), 1), (TestMorphNet1(), 1), (TestMorphNet2(), 3)])
+@pytest.mark.parametrize("net, morph_call_time", [
+    (TestMorphNet0(), 1), (TestMorphNet1(), 1), (TestMorphNet2(), 3), (TestMorphNet3(), 1)])
 def test_morph_graph_mode(net, morph_call_time):
     """
     Feature: Morph Primitive
