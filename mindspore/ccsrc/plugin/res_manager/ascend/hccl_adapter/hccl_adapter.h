@@ -163,6 +163,9 @@ class ASCEND_RES_MANAGER_EXPORT HcclAdapter {
   static std::string GetHcclModeString(HcclMode hccl_mode);
   string DoGetHcomGroup(const string &original_group, const std::vector<uint32_t> &rank_ids) const;
 
+  void SimuExecMemcpy(void *send_buf, void *recv_buf, uint64_t count, const aclrtStream stream,
+                      std::string op_name) const;
+
   void *plugin_handle_ = nullptr;
 
   InitHcomGraphAdapterFunObj init_hcom_graph_adapter_ = nullptr;
