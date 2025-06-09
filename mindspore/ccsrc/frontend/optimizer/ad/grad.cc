@@ -434,7 +434,9 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
   auto res = f->k_graph();
   res->set_attr(kAttrBpropAutoMonadLevel, MakeValue<int>(level));
   auto tape = f->tape();
-  tape->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
+  // tape->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
+  tape->add_parameter(); // UMonad
+  tape->add_parameter(); // IOMonad
   if (is_top) {
     DFunctor::Clear();
   }

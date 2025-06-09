@@ -794,8 +794,12 @@ class SideEffectFinder {
     auto func = GetFuncFromAbstract(abs);
     if (func != nullptr) {
       info = ObtainEffectInfoForFuncGraph(func);
+    } else if (abs->isa<abstract::VirtualAbstractClosure>()) {
+      info = { EffectInfo::kDetected, true, true, false }
+    } else {
+      MS_LOG(INFO) << "CNode has no side effect: " << cnode->DebugString();
     }
-    MS_LOG(INFO) << "CNode has no side effect: " << cnode->DebugString();
+
     return info;
   }
 
