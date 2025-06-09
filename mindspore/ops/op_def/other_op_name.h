@@ -54,8 +54,12 @@ constexpr auto kAlltoAllOpName = "AlltoAll";
 constexpr auto kAllToAllOpName = "AllToAll";
 constexpr auto kAllToAllvOpName = "AllToAllv";
 constexpr auto kAlltoAllVOpName = "AlltoAllV";
+constexpr auto kAlltoAllVCOpName = "AlltoAllVC";
 constexpr auto kAlltoAllVGEOpName = "AlltoAllVGE";
+constexpr auto kAllGatherVOpName = "AllGatherV";
+constexpr auto kReduceScatterVOpName = "ReduceScatterV";
 constexpr auto kBarrierOpName = "Barrier";
+
 constexpr auto kMatMulAllReduceOpName = "MatMulAllReduce";
 constexpr auto kBatchISendIRecvOpName = "BatchISendIRecv";
 constexpr auto kCustomExtOpName = "CustomExt";
