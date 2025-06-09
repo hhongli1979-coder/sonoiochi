@@ -1983,7 +1983,8 @@ class Cell(Cell_):
 
     def update_parameters_name(self, prefix='', recurse=True):
         """
-        Adds the `prefix` string to the names of parameters.
+        Adds the `prefix` string to the names of parameters. After manually modifying the network structure,
+        it is recommended to call this interface to update parameter names.
 
         Args:
             prefix (str): The prefix string. Default: ``''`` .
