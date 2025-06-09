@@ -657,16 +657,18 @@ class SideEffectFinder {
       // Get partial branch input size.
       size_t extra_input_size = 0;
       const auto &switch_node = caller->input(0);
-      if (!IsPrimitiveCNode(switch_node, prim::kPrimSwitch)) {
+      if (IsPrimitiveCNode(switch_node, prim::kPrimSwitch)) {
+        const auto &switch_cnode = dyn_cast<CNode>(switch_node);
+        constexpr auto ignore_switch_and_cond_count = 2;
+        const auto &branch_node = switch_cnode->input(i + ignore_switch_and_cond_count);
+        if (IsPrimitiveCNode(branch_node, prim::kPrimPartial)) {
+          const auto &branch_cnode = branch_node->cast_ptr<CNode>();
+          constexpr auto ignore_partial_and_fg_count = 2;
+          extra_input_size = branch_cnode->size() - ignore_partial_and_fg_count;
+        }
+      } else if (switch_node->abstract() != nullptr && switch_node->abstract()->isa<abstract::AbstractFuncUnion>()) {
+      } else {
         MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, switch_node) << "Not switch CNode, " << switch_node->DebugString();
-      }
-      const auto &switch_cnode = dyn_cast<CNode>(switch_node);
-      constexpr auto ignore_switch_and_cond_count = 2;
-      const auto &branch_node = switch_cnode->input(i + ignore_switch_and_cond_count);
-      if (IsPrimitiveCNode(branch_node, prim::kPrimPartial)) {
-        const auto &branch_cnode = branch_node->cast_ptr<CNode>();
-        constexpr auto ignore_partial_and_fg_count = 2;
-        extra_input_size = branch_cnode->size() - ignore_partial_and_fg_count;
       }
 
       // Check inputs size.
@@ -678,9 +680,8 @@ class SideEffectFinder {
           constexpr auto recursive_count = 2;
           MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, caller)
             << "Fix switch branch parameters failed! " << caller->DebugString(recursive_count)
-            << ", branch: " << branch->ToString() << ", branch node: " << branch_node->DebugString(recursive_count)
-            << ", size: " << caller_input_size << " + " << extra_input_size << " not equal to "
-            << branch->parameters().size();
+            << ", branch: " << branch->ToString() << ", size: " << caller_input_size << " + " << extra_input_size
+            << " not equal to " << branch->parameters().size();
         }
       }
     }
@@ -791,11 +792,24 @@ class SideEffectFinder {
     EffectInfo info{EffectInfo::kDetected, false, false, false};
     auto abs = cnode->abstract();
     MS_EXCEPTION_IF_NULL(abs);
-    auto func = GetFuncFromAbstract(abs);
-    if (func != nullptr) {
-      info = ObtainEffectInfoForFuncGraph(func);
+    if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+      auto func = GetFuncFromAbstract(abs);
+      if (func != nullptr) {
+        info = ObtainEffectInfoForFuncGraph(func);
+      }
+    } else if (abs->isa<abstract::AbstractFuncUnion>()) {
+      auto func_union_abstract = dyn_cast<abstract::AbstractFuncUnion>(abs);
+      const auto &func_list = func_union_abstract->func_list();
+      for (auto func_abs : func_list) {
+        auto func = GetFuncFromAbstract(func_abs);
+        if (func != nullptr) {
+          auto func_info = ObtainEffectInfoForFuncGraph(func);
+          info.Merge(func_info);
+        }
+      }
     }
-    MS_LOG(INFO) << "CNode has no side effect: " << cnode->DebugString();
+
+    MS_LOG(INFO) << "The side effect info of " << cnode->DebugString() << " is " << info.ToString();
     return info;
   }
 
