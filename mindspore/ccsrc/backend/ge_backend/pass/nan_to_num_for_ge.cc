@@ -74,7 +74,7 @@ const AnfNodePtr NanToNumForGe::Process(const FuncGraphPtr &graph, const AnfNode
   }
 
   size_t idx1 = ops::GetInputIndexByName(common::AnfAlgo::GetCNodeName(cnode), "posinf");
-  ValuePtr posinf = MakeValue(std::numeric_limits<pyfloat>::max());
+  ValuePtr posinf = MakeValue(static_cast<pyfloat>(std::numeric_limits<float>::max()));
   if (dtype_id == kNumberTypeBFloat16) {
     posinf = MakeValue(BFLOAT16_MAX_VALUE);
   }
@@ -98,7 +98,7 @@ const AnfNodePtr NanToNumForGe::Process(const FuncGraphPtr &graph, const AnfNode
   }
 
   size_t idx2 = ops::GetInputIndexByName(common::AnfAlgo::GetCNodeName(cnode), "neginf");
-  ValuePtr neginf = MakeValue(std::numeric_limits<pyfloat>::lowest());
+  ValuePtr neginf = MakeValue(static_cast<pyfloat>(std::numeric_limits<float>::lowest()));
   if (dtype_id == kNumberTypeBFloat16) {
     neginf = MakeValue(BFLOAT16_MIN_VALUE);
   }
