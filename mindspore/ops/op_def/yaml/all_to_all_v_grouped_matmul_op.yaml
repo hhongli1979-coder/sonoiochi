@@ -1,0 +1,48 @@
+#operator all_to_all_v_all_gather_grouped_matmul
+all_to_all_v_grouped_matmul:
+  args:
+    gmm_x:
+      dtype: tensor
+    gmm_weight:
+      dtype: tensor
+    expert_token_num:
+      dtype: tensor
+    mm_x:
+      dtype: tensor
+    mm_weight:
+      dtype: tensor
+    group:
+      dtype: str
+      prim_init: True
+    world_size:
+      dtype: int
+      prim_init: True
+    send_counts:
+      dtype: tuple[int]
+      type_cast: list[int]
+      prim_init: True
+    recv_counts:
+      dtype: tuple[int]
+      type_cast: list[int]
+      prim_init: True
+    transpose_gmm_weight:
+      dtype: bool
+      default: False
+      prim_init: True
+    transpose_mm_weight:
+      dtype: bool
+      default: False
+      prim_init: True
+  returns:
+    gmm_y:
+      dtype: tensor
+    mm_y:
+      dtype: tensor
+    all_gather_out:
+      dtype: tensor
+    all_to_all_v_out:
+      dtype: tensor
+  dispatch:
+    enable: True
+    CPU: None
+    GPU: None
