@@ -95,6 +95,7 @@ bool RecordAnfGraph(const SubModuleId module, const std::string &name, const Fun
                     const DumpGraphParams &info, const std::string &file_type) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+  // TODO(fanrui)
   if (!mindspore::RecorderManager::Instance().RdrEnable() ||
       ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     return false;

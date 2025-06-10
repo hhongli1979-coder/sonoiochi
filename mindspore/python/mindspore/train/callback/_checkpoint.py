@@ -635,6 +635,7 @@ class ModelCheckpoint(Callback):
     def _update_save_step(self, cb_params):
         """update step if used async d2h copy"""
         step_num_in_epoch = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
+        # TODO(fanrui)
         if self._d2h_async and self._run_mode == context.GRAPH_MODE:
             step_num_in_epoch -= 1
         return step_num_in_epoch

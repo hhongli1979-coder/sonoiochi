@@ -138,6 +138,7 @@ class TftHandle:
 
         mode = context.get_context("mode")
         device_target = context.get_context("device_target")
+        # TODO(fanrui) - liubuyu
         if device_target != "Ascend" or mode != context.GRAPH_MODE:
             logger.warning(f"MindIO adataper only support on Ascend device with GRAPH Mode!"
                            f"device:{device_target}, run mode: {mode}")
