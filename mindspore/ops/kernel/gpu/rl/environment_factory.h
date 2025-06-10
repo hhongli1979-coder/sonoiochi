@@ -90,7 +90,7 @@ class EnvironmentRegister {
 // Helper macro for environment registration.
 #define MS_REG_GPU_ENV(NAME, ENVCLASS)                                                          \
   static_assert(std::is_base_of<Environment, ENVCLASS>::value, " must be base of Environment"); \
-  static const EnvironmentRegister g_##NAME##_gpu_env_reg(#NAME, []() { return new ENVCLASS(); });
+  static const EnvironmentRegister g_##NAME##_gpu_env_reg(#NAME, []() { return new ENVCLASS(); })
 }  // namespace kernel
 }  // namespace mindspore
 

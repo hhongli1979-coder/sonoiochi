@@ -80,7 +80,7 @@ typedef void (*OutputTransFunc)(const float *src_data, float *dst_data, const fl
   src[32] = MS_LD256_F32(src_data + 32 * src_step); \
   src[33] = MS_LD256_F32(src_data + 33 * src_step); \
   src[34] = MS_LD256_F32(src_data + 34 * src_step); \
-  src[35] = MS_LD256_F32(src_data + 35 * src_step);
+  src[35] = MS_LD256_F32(src_data + 35 * src_step)
 
 #define LoadAvx64Data                               \
   src[0] = MS_LD256_F32(src_data + 0 * src_step);   \
@@ -152,7 +152,7 @@ typedef void (*OutputTransFunc)(const float *src_data, float *dst_data, const fl
   MS_ST256_F32(dst_data, m[0]);                    \
   MS_ST256_F32(dst_data + out_c, m[1]);            \
   MS_ST256_F32(dst_data + dst_step * out_c, m[2]); \
-  MS_ST256_F32(dst_data + dst_step * out_c + out_c, m[3]);
+  MS_ST256_F32(dst_data + dst_step * out_c + out_c, m[3])
 
 #define StoreAvx9Data                                          \
   MS_ST256_F32(dst_data, m[0]);                                \
@@ -181,7 +181,7 @@ typedef void (*OutputTransFunc)(const float *src_data, float *dst_data, const fl
   MS_ST256_F32(dst_data + 3 * dst_step * out_c, m[12]);             \
   MS_ST256_F32(dst_data + 3 * dst_step * out_c + out_c, m[13]);     \
   MS_ST256_F32(dst_data + 3 * dst_step * out_c + 2 * out_c, m[14]); \
-  MS_ST256_F32(dst_data + 3 * dst_step * out_c + 3 * out_c, m[15]);
+  MS_ST256_F32(dst_data + 3 * dst_step * out_c + 3 * out_c, m[15])
 
 #define StoreAvx25Data                                              \
   MS_ST256_F32(dst_data, m[0]);                                     \
@@ -208,7 +208,7 @@ typedef void (*OutputTransFunc)(const float *src_data, float *dst_data, const fl
   MS_ST256_F32(dst_data + 4 * dst_step * out_c + out_c, m[21]);     \
   MS_ST256_F32(dst_data + 4 * dst_step * out_c + 2 * out_c, m[22]); \
   MS_ST256_F32(dst_data + 4 * dst_step * out_c + 3 * out_c, m[23]); \
-  MS_ST256_F32(dst_data + 4 * dst_step * out_c + 4 * out_c, m[24]);
+  MS_ST256_F32(dst_data + 4 * dst_step * out_c + 4 * out_c, m[24])
 
 void InputTransform4x4AvxUnit(const float *src_data, float *dst_data, int src_step, int dst_step, int real_c);
 

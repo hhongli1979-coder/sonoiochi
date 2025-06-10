@@ -40,7 +40,7 @@ typedef AscendNativeBaseKernel *(*AscendNativeKernelOp)(const std::vector<InferT
                                                         const InferContext *ctx, const void *stream, std::string name);
 
 #define REGISTER_ASCEND_NATIVE_CREATOR(KEY, ASCEND_NATIVE_KERNEL_OP) \
-  REGISTER_CLASS_CREATOR(std::string, KEY, AscendNativeKernelOp, GetAscendNativeKernelOp<ASCEND_NATIVE_KERNEL_OP>);
+  REGISTER_CLASS_CREATOR(std::string, KEY, AscendNativeKernelOp, GetAscendNativeKernelOp<ASCEND_NATIVE_KERNEL_OP>)
 
 using AscendNativeRegistrationFactory = AutoRegistrationFactory<std::string, AscendNativeKernelOp>;
 }  // namespace mindspore::kernel

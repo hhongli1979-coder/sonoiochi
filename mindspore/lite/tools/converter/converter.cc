@@ -69,7 +69,7 @@ namespace lite {
   do {                             \
     MS_LOG(ERROR) << str;          \
     std::cout << str << std::endl; \
-  } while (0);
+  } while (0)
 
 namespace {
 constexpr size_t kMaxNum1024 = 1024;

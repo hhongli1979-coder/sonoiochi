@@ -61,7 +61,7 @@ typedef struct TransFp16FuncList {
   src[12] = vld1q_f16(src_data + 12 * src_step); \
   src[13] = vld1q_f16(src_data + 13 * src_step); \
   src[14] = vld1q_f16(src_data + 14 * src_step); \
-  src[15] = vld1q_f16(src_data + 15 * src_step);
+  src[15] = vld1q_f16(src_data + 15 * src_step)
 
 #define Load16DataC4Fp16                        \
   src[0] = vld1_f16(src_data + 0 * src_step);   \
@@ -155,7 +155,7 @@ typedef struct TransFp16FuncList {
   src[32] = vld1_f16(src_data + 32 * src_step); \
   src[33] = vld1_f16(src_data + 33 * src_step); \
   src[34] = vld1_f16(src_data + 34 * src_step); \
-  src[35] = vld1_f16(src_data + 35 * src_step);
+  src[35] = vld1_f16(src_data + 35 * src_step)
 
 #define Load64DataFp16                           \
   src[0] = vld1q_f16(src_data + 0 * src_step);   \
@@ -221,7 +221,7 @@ typedef struct TransFp16FuncList {
   src[60] = vld1q_f16(src_data + 60 * src_step); \
   src[61] = vld1q_f16(src_data + 61 * src_step); \
   src[62] = vld1q_f16(src_data + 62 * src_step); \
-  src[63] = vld1q_f16(src_data + 63 * src_step);
+  src[63] = vld1q_f16(src_data + 63 * src_step)
 
 #define Load64DataC4Fp16                        \
   src[0] = vld1_f16(src_data + 0 * src_step);   \
@@ -287,7 +287,7 @@ typedef struct TransFp16FuncList {
   src[60] = vld1_f16(src_data + 60 * src_step); \
   src[61] = vld1_f16(src_data + 61 * src_step); \
   src[62] = vld1_f16(src_data + 62 * src_step); \
-  src[63] = vld1_f16(src_data + 63 * src_step);
+  src[63] = vld1_f16(src_data + 63 * src_step)
 
 #define LOAD_LINE_DATA_FP16(line)                                                        \
   float16x8_t s##line##0 = vld1q_f16(src_ptr + line * src_point_stride + 0 * pack_tile); \
@@ -372,7 +372,7 @@ OutputTransFp16Func GetOutputTransFp16Func(int input_unit, int output_unit, ActT
   vst1_f16(dst_data, m[0]);                    \
   vst1_f16(dst_data + out_c, m[1]);            \
   vst1_f16(dst_data + dst_step * out_c, m[2]); \
-  vst1_f16(dst_data + dst_step * out_c + out_c, m[3]);
+  vst1_f16(dst_data + dst_step * out_c + out_c, m[3])
 
 #define Store9DataFp16                                      \
   vst1q_f16(dst_data, m[0]);                                \
@@ -383,7 +383,7 @@ OutputTransFp16Func GetOutputTransFp16Func(int input_unit, int output_unit, ActT
   vst1q_f16(dst_data + dst_step * out_c + 2 * out_c, m[5]); \
   vst1q_f16(dst_data + 2 * dst_step * out_c, m[6]);         \
   vst1q_f16(dst_data + 2 * dst_step * out_c + out_c, m[7]); \
-  vst1q_f16(dst_data + 2 * dst_step * out_c + 2 * out_c, m[8]);
+  vst1q_f16(dst_data + 2 * dst_step * out_c + 2 * out_c, m[8])
 
 #define Store9DataC4Fp16                                   \
   vst1_f16(dst_data, m[0]);                                \
@@ -412,7 +412,7 @@ OutputTransFp16Func GetOutputTransFp16Func(int input_unit, int output_unit, ActT
   vst1q_f16(dst_data + 3 * dst_step * out_c, m[12]);             \
   vst1q_f16(dst_data + 3 * dst_step * out_c + out_c, m[13]);     \
   vst1q_f16(dst_data + 3 * dst_step * out_c + 2 * out_c, m[14]); \
-  vst1q_f16(dst_data + 3 * dst_step * out_c + 3 * out_c, m[15]);
+  vst1q_f16(dst_data + 3 * dst_step * out_c + 3 * out_c, m[15])
 
 #define Store16DataC4Fp16                                       \
   vst1_f16(dst_data, m[0]);                                     \
@@ -430,7 +430,7 @@ OutputTransFp16Func GetOutputTransFp16Func(int input_unit, int output_unit, ActT
   vst1_f16(dst_data + 3 * dst_step * out_c, m[12]);             \
   vst1_f16(dst_data + 3 * dst_step * out_c + out_c, m[13]);     \
   vst1_f16(dst_data + 3 * dst_step * out_c + 2 * out_c, m[14]); \
-  vst1_f16(dst_data + 3 * dst_step * out_c + 3 * out_c, m[15]);
+  vst1_f16(dst_data + 3 * dst_step * out_c + 3 * out_c, m[15])
 
 #define Store25DataFp16                                          \
   vst1q_f16(dst_data, m[0]);                                     \
@@ -484,7 +484,7 @@ OutputTransFp16Func GetOutputTransFp16Func(int input_unit, int output_unit, ActT
   vst1_f16(dst_data + 4 * dst_step * out_c + out_c, m[21]);     \
   vst1_f16(dst_data + 4 * dst_step * out_c + 2 * out_c, m[22]); \
   vst1_f16(dst_data + 4 * dst_step * out_c + 3 * out_c, m[23]); \
-  vst1_f16(dst_data + 4 * dst_step * out_c + 4 * out_c, m[24]);
+  vst1_f16(dst_data + 4 * dst_step * out_c + 4 * out_c, m[24])
 
 void OutputTransform4x2UnitFp16(const float16_t *src_data, float16_t *dst_data, const float16_t *bias_data,
                                 int src_step, int dst_step, int out_c, int r_w, int r_h, int r_c);

@@ -65,7 +65,7 @@ class DelegateRegistrar {
   static DelegateCreator<t> func = [](const std::shared_ptr<Context> &context, const ConfigInfos &config_infos) {     \
     return creator(context, config_infos);                                                                            \
   };                                                                                                                  \
-  static DelegateRegistrar<t> g_##device_type##provider##Delegate(device_type, provider, &func);
+  static DelegateRegistrar<t> g_##device_type##provider##Delegate(device_type, provider, &func)
 }  // namespace mindspore
 
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_FACTORY_H_

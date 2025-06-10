@@ -28,10 +28,8 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore::opt {
-// From:
-//   MakeList(arg1, arg2, ...)
-// To:
-//   MakeTuple(arg1, arg2, ...)
+// From: MakeList(arg1, arg2, ...)
+// To: MakeTuple(arg1, arg2, ...)
 AnfNodePtr MakeListPass::ConvertMakeListToMakeTuple(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node->func_graph());
@@ -47,10 +45,8 @@ AnfNodePtr MakeListPass::ConvertMakeListToMakeTuple(const CNodePtr &node) {
   return tuple_cnode;
 }
 
-// From:
-//   list_getitem(list, key)
-// To:
-//   TupleGetItem(list, key)
+// From: list_getitem(list, key)
+// To: TupleGetItem(list, key)
 AnfNodePtr MakeListPass::ConvertListGetItemToTupleGetItem(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node->func_graph());
@@ -70,10 +66,8 @@ AnfNodePtr MakeListPass::ConvertListGetItemToTupleGetItem(const CNodePtr &node) 
   return node->func_graph()->NewCNode({NewValueNode(prim::kPrimTupleGetItem), data, key});
 }
 
-// From:
-//   ListSetItem(list, index, item)
-// To:
-//   TupleSetItem(list, index, item)
+// From: ListSetItem(list, index, item)
+// To: TupleSetItem(list, index, item)
 AnfNodePtr MakeListPass::ConvertListSetItemToTupleSetItem(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node->func_graph());

@@ -905,7 +905,10 @@
       "mindspore/ops/kernel/gpu/cuda_impl/cuda_ops",
       "mindspore/ops/op_def",
       "mindspore/python",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_MINDIR",
@@ -1000,7 +1003,10 @@
       "mindspore/ops/kernel/cpu",
       "mindspore/ops/op_def",
       "mindspore/python",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_CLOUD_ASCEND",
@@ -1037,7 +1043,10 @@
       "mindspore/lite/tools/converter",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1085,7 +1094,10 @@
       "mindspore/lite/tools/converter",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_TF",
@@ -1129,7 +1141,10 @@
       "mindspore/lite/tools/converter/quantizer",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_SIM_SD3403"
@@ -1170,7 +1185,10 @@
       "mindspore/lite/tools/converter/micro/coder/wrapper/thread",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_CROP"
@@ -1238,7 +1256,10 @@
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
       "mindspore/ops/CMakeLists.txt",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_ARM64_Linux_TFLITE"
@@ -1307,7 +1328,10 @@
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
       "mindspore/ops/CMakeLists.txt",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1374,7 +1398,10 @@
       ".gitmodules",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1451,7 +1478,10 @@
       "mindspore/ops/CMakeLists.txt",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_X86_Cloud_Onnx",
@@ -1506,7 +1536,10 @@
       "mindspore/lite/tools/schema_gen",
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_X86_AVX512_CAFFE",
@@ -1577,7 +1610,10 @@
       "mindspore/ops/api_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/op_def",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_X86_ASAN"
@@ -1646,7 +1682,10 @@
       "mindspore/ops/op_def",
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/CMakeLists.txt",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_SIM_SD3403"
@@ -1713,7 +1752,10 @@
       "mindspore/ops/kernel/cpu/nnacl",
       "mindspore/ops/api_def",
       "mindspore/ops/op_def",
-      "mindspore/ops/CMakeLists.txt"
+      "mindspore/ops/CMakeLists.txt",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "ENVIRONMENT": "LITE"
   },
@@ -1748,7 +1790,10 @@
       "mindspore/ops/api_def",
       ".gitmodules",
       "mindspore/ops/kernel/cpu/nnacl",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"
@@ -1817,7 +1862,10 @@
       "mindspore/ops/kernel/cpu/nnacl",
       ".gitmodules",
       "mindspore/ops/op_def",
-      ".gitignore"
+      ".gitignore",
+      "include/c_api",
+      "mindspore/lite/include/train",
+      "mindspore/lite/include/registry"
     ],
     "LLT": [
       "Smoke_Lite_ARM32_3516D"

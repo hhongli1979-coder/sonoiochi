@@ -72,7 +72,6 @@ class ModelImpl {
                const std::shared_ptr<Context> &model_context);
 
   /// \brief Build a model from a encrypted weight file and a graph buffer so that it can run on a device.
-  ///
   /// \param[in] model_data Define the buffer of the loaded mindir_graph
   /// \param[in] data_size Define bytes number of model buffer.
   /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite,
@@ -80,7 +79,6 @@ class ModelImpl {
   /// \param[in] model_context Define the context used to store options during execution.
   /// \param[in] model_path Define the path of weight file
   /// \param[in] cryptoInfo Define the decryption information
-  ///
   /// \return Status.
   Status Build(const void *model_data, size_t data_size, ModelType model_type,
                const std::shared_ptr<Context> &model_context, const std::string &model_path,
@@ -97,10 +95,8 @@ class ModelImpl {
   Status Build(const std::string &model_path, ModelType model_type, const std::shared_ptr<Context> &model_context);
 
   /// \brief Build a model from func graph so that it can run on a device.
-  ///
   /// \param[in] func_graph FuncGraph compiled from frontend.
   /// \param[in] model_context Define the context used to store options during execution.
-  ///
   /// \return Status.
   Status Build(const FuncGraphPtr &func_graph, const std::shared_ptr<Context> &model_context);
 
@@ -150,9 +146,7 @@ class ModelImpl {
   Status Predict();
 
   /// \brief Change the size and or content of weight tensors
-  ///
   /// \param[in] weights A vector where model constant are arranged in sequence
-  ///
   /// \return Status.
   Status UpdateWeights(const std::vector<std::vector<MSTensor>> &weights);
 
@@ -234,7 +228,6 @@ class ModelImpl {
   Status BuildByBufferImpl(const void *model_data, size_t data_size, ModelType model_type,
                            const std::shared_ptr<Context> &model_context, const std::string &model_path = "");
   /// \brief Model build by buffer implementation for encrypted file, unified model build flow.
-  ///
   /// \param[in] model_data Define the buffer read from a model file.
   /// \param[in] data_size Define bytes number of model buffer.
   /// \param[in] model_type Define The type of model file. Options: ModelType::kMindIR, ModelType::kMindIR_Lite,
@@ -242,7 +235,6 @@ class ModelImpl {
   /// to store options during execution. \param[in] model_path Define the model_path, this param is used for net and
   /// weight divided case.
   /// \param[in] cryptoInfo Define the decryption information
-  ///
   /// \return value of config as string type.
   Status BuildByBufferImpl(const void *model_data, size_t model_size, ModelType model_type,
                            const std::shared_ptr<Context> &model_context, const std::string &model_path,
