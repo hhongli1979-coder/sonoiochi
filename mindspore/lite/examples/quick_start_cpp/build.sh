@@ -18,11 +18,23 @@ BASEPATH=$(cd "$(dirname $0)" || exit; pwd)
 get_version() {
     VERSION_STR=$(cat ${BASEPATH}/../../../../version.txt)
 }
+get_arch() {
+    ARCH_STR=$(arch)
+    echo "Arch: ${ARCH_STR}"
+    if [[ ${ARCH_STR} =~ "x86_64" ]]; then
+        MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
+    elif [[ ${ARCH_STR} =~ "aarch64" ]]; then
+        MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-aarch64"
+    else
+        echo "The arch(${ARCH_STR}) not support, exit now."
+        exit 1
+    fi
+}
 get_version
+get_arch
 MODEL_DOWNLOAD_URL="https://download.mindspore.cn/model_zoo/official/lite/quick_start/mobilenetv2.ms"
-MINDSPORE_FILE_NAME="mindspore-lite-${VERSION_STR}-linux-x64"
 MINDSPORE_FILE="${MINDSPORE_FILE_NAME}.tar.gz"
-MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/x86_64/${MINDSPORE_FILE}"
+MINDSPORE_LITE_DOWNLOAD_URL="https://ms-release.obs.cn-north-4.myhuaweicloud.com/${VERSION_STR}/MindSpore/lite/release/linux/${ARCH_STR}/${MINDSPORE_FILE}"
 
 mkdir -p build
 mkdir -p lib
@@ -34,9 +46,11 @@ if [ ! -e ${BASEPATH}/build/${MINDSPORE_FILE} ]; then
   wget -c -O ${BASEPATH}/build/${MINDSPORE_FILE} --no-check-certificate ${MINDSPORE_LITE_DOWNLOAD_URL}
 fi
 tar xzvf ${BASEPATH}/build/${MINDSPORE_FILE} -C ${BASEPATH}/build/
-cp -r ${BASEPATH}/build/${MINDSPORE_FILE_NAME}/runtime/lib/libmindspore-lite.a ${BASEPATH}/lib
-cp -r ${BASEPATH}/build/${MINDSPORE_FILE_NAME}/runtime/third_party/glog/libmindspore_glog.so* ${BASEPATH}/lib/libmindspore_glog.so
+
+cp -r ${BASEPATH}/build/${MINDSPORE_FILE_NAME}/runtime/lib/* ${BASEPATH}/lib/
+cp -r ${BASEPATH}/build/${MINDSPORE_FILE_NAME}/runtime/third_party/glog/* ${BASEPATH}/lib/
 cp -r ${BASEPATH}/build/${MINDSPORE_FILE_NAME}/runtime/include ${BASEPATH}/
+
 cd ${BASEPATH}/build || exit
 cmake ${BASEPATH}
 make
