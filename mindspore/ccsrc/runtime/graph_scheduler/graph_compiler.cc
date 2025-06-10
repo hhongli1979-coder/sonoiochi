@@ -523,6 +523,28 @@ void BuildStreamForCompileCache(const KernelGraphPtr &kernel_graph, const Device
   }
 }
 
+void BuildStreamForCompileCache(const KernelGraphPtr &kernel_graph, const DeviceContext *device_context) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  uint32_t max_stream_id = 0;
+  std::vector<AnfNodePtr> nodes = TopoSort(kernel_graph->get_return(), SuccIncoming, AlwaysInclude);
+  for (const auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    const auto &device_kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+    if (device_kernel_info == nullptr) {
+      MS_LOG(INFO) << "The node " << node->DebugString() << " has no device_kernel_info.";
+      continue;
+    }
+    uint32_t stream_id = device_kernel_info->stream_id();
+    max_stream_id = std::max(stream_id, max_stream_id);
+  }
+  size_t stream_id = 0;
+  while (max_stream_id >= device_context->device_res_manager_->QueryStreamSize()) {
+    device_context->device_res_manager_->CreateStream(&stream_id);
+    MS_LOG(INFO) << "Success to create stream id:" << stream_id << ".";
+  }
+}
+
 void GraphCompiler::CacheGraphKbk(const std::vector<KernelGraphPtr> &graphs) { session_->CacheKernelGraph(graphs); }
 
 bool GraphCompiler::CompileGraphForKernelRunModeUseCache(const FuncGraphPtr &func_graph,

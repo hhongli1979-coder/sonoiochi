@@ -220,6 +220,17 @@ OpParameter *PopulateCustomParameter(const void *prim) {
     return CreateCustomConv3DParameter(value);
   } else if (type == "GridSampler") {
     return CreateGridSamplerParameter(value);
+  } else if (type == "ThirdPartyModel") {
+    auto *param = static_cast<CustomParameter *>(malloc(sizeof(CustomParameter)));
+    if (param == nullptr) {
+      MS_LOG(ERROR) << "malloc CustomParameter failed.";
+      return nullptr;
+    }
+    memset(param, 0, sizeof(CustomParameter));
+    param->op_parameter_.type_ = PrimType_Inner_ThirdPartyModel;
+    // Just use the attr_data pointer to save the prim directly, the inner value is parsed as necessary.
+    param->attr_data[0] = static_cast<char *>(const_cast<void *>(prim));
+    return reinterpret_cast<OpParameter *>(param);
   } else {
     MS_LOG(WARNING) << "Unsupported custom type: " << type;
   }

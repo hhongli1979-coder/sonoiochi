@@ -42,6 +42,19 @@ struct MS_API LiteGraph {
     std::vector<uint32_t> output_indices_;
     int quant_type_;
     int device_type_ = -1;
+
+    Node() = default;
+
+    Node(const Node &new_node)
+        : name_(new_node.name_),
+          op_type_(new_node.op_type_),
+          node_type_(new_node.node_type_),
+          primitive_(new_node.primitive_),
+          base_operator_(new_node.base_operator_),
+          input_indices_(new_node.input_indices_),
+          output_indices_(new_node.output_indices_),
+          quant_type_(new_node.quant_type_),
+          device_type_(new_node.device_type_) {}
   };
   struct SubGraph {
     std::string name_;
@@ -49,6 +62,15 @@ struct MS_API LiteGraph {
     std::vector<uint32_t> output_indices_;
     std::vector<uint32_t> node_indices_;
     std::vector<uint32_t> tensor_indices_;
+
+    SubGraph() = default;
+
+    SubGraph(const SubGraph &new_subgraph)
+        : name_(new_subgraph.name_),
+        input_indices_(new_subgraph.input_indices_),
+        output_indices_(new_subgraph.output_indices_),
+        node_indices_(new_subgraph.node_indices_),
+        tensor_indices_(new_subgraph.tensor_indices_) {}
   };
   std::string name_;
   std::string version_;

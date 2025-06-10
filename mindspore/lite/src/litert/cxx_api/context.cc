@@ -50,6 +50,10 @@ constexpr auto kModelOptionAscendDynamicBatchSize = "mindspore.option.ascend.dyn
 constexpr auto kModelOptionAscendDynamicImageSize = "mindspore.option.ascend.dynamic_image_size";
 constexpr auto kModelOptionAscendBufferOptimize = "mindspore.option.ascend.buffer_optimize";
 constexpr auto kModelOptionAscendRankID = "mindspore.option.ascend.rank_id";
+constexpr auto kModelOptionHIAIDeviceID = "mindspore.option.hiai.device_id";
+constexpr auto kModelOptionHIAIPerformanceMode = "mindspore.option.hiai.performance_mode";
+constexpr auto kModelOptionHIAIPriority = "mindspore.option.hiai.priority";
+constexpr auto kModelOptionHIAIEnableFP16 = "mindspore.option.hiai.enable_fp16";
 #ifdef USE_GLOG
 extern "C" {
 extern void mindspore_log_init();
@@ -462,6 +466,86 @@ std::vector<char> GPUDeviceInfo::GetPrecisionModeChar() const {
   MS_LOG(ERROR) << "Unsupported Feature.";
   std::vector<char> ret;
   return ret;
+}
+
+void HIAIDeviceInfo::SetDeviceID(size_t device_id) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionHIAIDeviceID] = device_id;
+}
+
+size_t HIAIDeviceInfo::GetDeviceID() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return 0;
+  }
+  return GetValue<size_t>(data_, kModelOptionHIAIDeviceID);
+}
+
+void HIAIDeviceInfo::SetPerformanceMode(int performance_mode) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionHIAIPerformanceMode] = performance_mode;
+}
+
+int HIAIDeviceInfo::GetPerformanceMode() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return 0;
+  }
+  return GetValue<int>(data_, kModelOptionHIAIPerformanceMode);
+}
+
+void HIAIDeviceInfo::SetPriority(int priority) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionHIAIPriority] = priority;
+}
+
+int HIAIDeviceInfo::GetPriority() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return 0;
+  }
+  return GetValue<int>(data_, kModelOptionHIAIPriority);
+}
+
+void HIAIDeviceInfo::SetEnableFP16(bool is_fp16) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionHIAIEnableFP16] = is_fp16;
+}
+
+bool HIAIDeviceInfo::GetEnableFP16() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return false;
+  }
+  return GetValue<bool>(data_, kModelOptionHIAIEnableFP16);
+}
+
+void HIAIDeviceInfo::SetFrequency(int frequency) {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return;
+  }
+  data_->params[kModelOptionKirinNpuFrequency] = frequency;
+}
+
+int HIAIDeviceInfo::GetFrequency() const {
+  if (data_ == nullptr) {
+    MS_LOG(ERROR) << "Invalid context.";
+    return 0;
+  }
+  return GetValue<int>(data_, kModelOptionKirinNpuFrequency);
 }
 
 void AscendDeviceInfo::SetDeviceID(uint32_t device_id) {
