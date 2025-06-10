@@ -71,12 +71,21 @@ typedef struct CustomDeviceInfo {
   std::shared_ptr<DeviceInfoContext> user_defined_device_info_;
 } CustomDeviceInfo;
 
+typedef struct HIAIDeviceInfo {
+  size_t device_id_ = 0;
+  int priority_ = 0;
+  int performance_mode_ = 0;
+  bool enable_fp16_ = false;
+  int frequency_ = 3; /**< npu frequency inference, low 1, medium 2, high 3, extreme 4, other values will be set to 3 */
+} HIAIDeviceInfo;
+
 struct DeviceInfo {
   CpuDeviceInfo cpu_device_info_;
   GpuDeviceInfo gpu_device_info_;
   NpuDeviceInfo npu_device_info_;
   AscendDeviceInfo ascend_device_info_;
   CustomDeviceInfo custom_device_info_;
+  HIAIDeviceInfo hiai_device_info_;
 };
 
 struct DeviceContext {

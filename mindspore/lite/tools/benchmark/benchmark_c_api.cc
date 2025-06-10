@@ -125,6 +125,15 @@ int BenchmarkCApi::InitContext() {
     MSDeviceInfoSetFrequency(npu_device_info, kFrequencyDefault);
     MSContextAddDeviceInfo(context_, npu_device_info);
   }
+  if (flags_->device_ == "HIAI") {
+    MSDeviceInfoHandle hiai_device_info = MSDeviceInfoCreate(kMSDeviceTypeHIAI);
+    if (hiai_device_info == nullptr) {
+      BENCHMARK_LOG_ERROR("MSDeviceInfoCreate for hiai_device_info failed.");
+      return RET_ERROR;
+    }
+    MSDeviceInfoSetFrequency(hiai_device_info, kFrequencyDefault);
+    MSContextAddDeviceInfo(context_, hiai_device_info);
+  }
   MSDeviceInfoHandle cpu_device_info = MSDeviceInfoCreate(kMSDeviceTypeCPU);
   MSDeviceInfoSetEnableFP16(cpu_device_info, flags_->enable_fp16_);
   MSContextAddDeviceInfo(context_, cpu_device_info);

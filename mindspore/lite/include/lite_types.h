@@ -42,6 +42,7 @@ typedef enum {
   DT_NPU,    /**< NPU device type */
   DT_ASCEND, /**< ASCEND device type */
   DT_CUSTOM, /**< EXTEND device type */
+  DT_HIAI,   /**< HIAI NNRT device type */
   DT_END     /**< NO device type */
 } DeviceType;
 

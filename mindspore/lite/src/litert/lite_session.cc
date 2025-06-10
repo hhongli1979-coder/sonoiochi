@@ -46,6 +46,7 @@
 #endif
 #ifdef SUPPORT_NPU
 #include "src/litert/delegate/npu/npu_delegate.h"
+#include "src/litert/delegate/hiai/hiai_delegate.h"
 #endif
 #ifdef GPU_OPENCL
 #include "src/litert/kernel/opencl/opencl_subgraph.h"
@@ -648,6 +649,7 @@ int LiteSession::CompileGraph(Model *model) {
     this->context_->set_infer_checker(InferCheckerAll);
   }
   is_running_.store(false);
+  MS_LOG(INFO) << "CompileGraph for current model success.";
   return RET_OK;
 }
 
@@ -681,6 +683,25 @@ int LiteSession::SetAllocatorForDelegateKernels(const kernel::KernelExec *kernel
   }
   return RET_OK;
 }
+
+int LiteSession::CreateHIAIDelegate() {
+#ifdef SUPPORT_NPU
+  auto iter = std::find_if(context_->device_list_.begin(), context_->device_list_.end(),
+                           [](DeviceContext &device) { return device.device_type_ == lite::DT_HIAI; });
+  if (iter == context_->device_list_.end()) {
+    MS_LOG(ERROR) << "Found non device info";
+    return RET_ERROR;
+  }
+  delegate_ = std::make_shared<HIAIDelegate>(iter->device_info_.hiai_device_info_);
+  if (delegate_ == nullptr) {
+    MS_LOG(ERROR) << "New HIAI delegate failed";
+    return RET_ERROR;
+  }
+  delegate_device_type_ = DT_HIAI;
+  this->context_->delegate = delegate_;
+#endif
+  return RET_OK;
+};
 
 int LiteSession::DrawGraph(kernel::SubGraphKernel *graph) {
   if (graph == nullptr) {
@@ -785,6 +806,7 @@ int LiteSession::PrepareKernels(const Model *model) {
         MS_LOG(ERROR) << "Prepare kernel " << kernel->name() << " failed: " << ret;
         return ret;
       }
+      MS_LOG(INFO) << "Set Allocator For Delegate Kernels succcess.";
     }
 
     if (!is_train_session_ && kernel->desc().arch != kernel::kDelegate && kernel->desc().arch != kernel::kGPU) {
@@ -1114,6 +1136,9 @@ int LiteSession::InitDelegate() {
       ret = CreateNPUDelegate();
     } else if (context_->IsDeviceTypeEnabled(DT_GPU)) {
       ret = CreateTensorRTDelegate();
+    } else if (context_->IsDeviceTypeEnabled(DT_HIAI)) {
+      ret = CreateHIAIDelegate();
+      MS_LOG(INFO) << "CreateHIAIDelegate " << (ret != RET_OK ? "falied." : "succeed.");
     }
   }
 

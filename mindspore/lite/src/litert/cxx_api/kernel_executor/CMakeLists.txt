@@ -38,6 +38,10 @@ if(${MSLITE_ENABLE_NPU})
             ${CMAKE_CURRENT_SOURCE_DIR}/custom_om_infer.cc
             )
     list(APPEND KERNEL_EXECUTOR_SRC ${CUSTOM_OM_CXX})
+    set(HIAI_CUSTOM_OM_CXX
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../delegate/hiai/hiai_model_kernel.cc
+            )
+    list(APPEND KERNEL_EXECUTOR_SRC ${HIAI_CUSTOM_OM_CXX})
 endif()
 
 add_library(kernel_executor SHARED ${KERNEL_EXECUTOR_SRC})

@@ -474,6 +474,9 @@ if(SUPPORT_NPU)
     add_subdirectory(litert/delegate/npu)
     target_link_libraries(mindspore-lite npu_kernel_mid)
     target_link_libraries(mindspore-lite_static npu_kernel_mid)
+    add_subdirectory(litert/delegate/hiai)
+    target_link_libraries(mindspore-lite hiai_kernel_mid)
+    target_link_libraries(mindspore-lite_static hiai_kernel_mid)
 endif()
 
 if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX

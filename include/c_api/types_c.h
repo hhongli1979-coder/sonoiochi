@@ -39,6 +39,8 @@ typedef enum MSDeviceType {
   kMSDeviceTypeGPU,
   kMSDeviceTypeKirinNPU,
   // add new type here
+  kMSDeviceTypeHIAI,
+  // ohos-only device range: [60, 80)
   kMSDeviceTypeInvalid = 100,
 } MSDeviceType;
 

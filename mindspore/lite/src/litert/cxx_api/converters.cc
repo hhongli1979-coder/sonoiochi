@@ -86,6 +86,17 @@ Status ContextUtils::AddCustomDevice(lite::InnerContext *inner_context,
   return kSuccess;
 }
 
+Status ContextUtils::AddHIAIDevice(lite::InnerContext *inner_context, size_t device_id, int performance_mode,
+  int priority, bool enable_fp16) {
+lite::DeviceInfo device_info = {0};
+device_info.hiai_device_info_.device_id_ = device_id;
+device_info.hiai_device_info_.performance_mode_ = performance_mode;
+device_info.hiai_device_info_.priority_ = priority;
+device_info.hiai_device_info_.enable_fp16_ = enable_fp16;
+inner_context->device_list_.push_back({lite::DT_HIAI, device_info});
+return kSuccess;
+}
+
 void ContextUtils::ResetContextDefaultParam(Context *context) {
   if (context->GetInterOpParallelNum() == 0) {
     context->SetInterOpParallelNum(kDefaultInterOpParallelNum);
@@ -163,6 +174,10 @@ std::shared_ptr<lite::InnerContext> ContextUtils::Convert(Context *context) {
       ret = AddAscendDevice(inner_context.get(), device.get());
     } else if (device->GetDeviceType() == kCustomDevice) {
       ret = AddCustomDevice(inner_context.get(), device);
+    } else if (device->GetDeviceType() == kHIAI) {
+      auto hiai_device_info = device->Cast<HIAIDeviceInfo>();
+      ret = AddHIAIDevice(inner_context.get(), hiai_device_info->GetDeviceID(), hiai_device_info->GetPerformanceMode(),
+                          hiai_device_info->GetPriority(), hiai_device_info->GetEnableFP16());
     }
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "Add device failed!";

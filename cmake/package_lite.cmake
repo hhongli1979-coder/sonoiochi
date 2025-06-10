@@ -376,6 +376,8 @@ if(PLATFORM_ARM64)
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${DDK_LIB_PATH}/libhiai_ir_build.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${DDK_LIB_PATH}/libhiai_model_compatible.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
         if(EXISTS "${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so")
             install(FILES ${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so
                     DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib COMPONENT ${RUNTIME_COMPONENT_NAME})
@@ -622,6 +624,8 @@ if(PLATFORM_ARM64)
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
             install(FILES ${DDK_LIB_PATH}/libhiai_ir_build.so DESTINATION ${TEST_CASE_DIR}
                     COMPONENT ${RUNTIME_COMPONENT_NAME})
+            install(FILES ${DDK_LIB_PATH}/libhiai_model_compatible.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
+                    COMPONENT ${RUNTIME_COMPONENT_NAME})
             if(EXISTS "${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so")
                 install(FILES ${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so
                         DESTINATION ${TEST_CASE_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
@@ -635,6 +639,8 @@ elseif(PLATFORM_ARM32)
         install(FILES ${DDK_LIB_PATH}/libhiai_ir.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${DDK_LIB_PATH}/libhiai_ir_build.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        install(FILES ${DDK_LIB_PATH}/libhiai_model_compatible.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         if(EXISTS "${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so")
             install(FILES ${DDK_LIB_PATH}/libhiai_hcl_model_runtime.so

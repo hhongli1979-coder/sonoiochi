@@ -161,6 +161,15 @@ int KirinNPUDeviceInfo::GetFrequency() const {
   return GetAnyValueI32(data_->params, kModelOptionKirinNpuFrequency);
 }
 
+void HIAIDeviceInfo::SetFrequency(int frequency) {
+  MS_EXCEPTION_IF_NULL(data_);
+  SetAnyValue(&data_->params[kModelOptionKirinNpuFrequency], frequency);
+}
+int HIAIDeviceInfo::GetFrequency() const {
+  MS_EXCEPTION_IF_NULL(data_);
+  return GetAnyValueI32(data_->params, kModelOptionKirinNpuFrequency);
+}
+
 void GPUDeviceInfo::SetDeviceID(uint32_t device_id) {
   MS_EXCEPTION_IF_NULL(data_);
   SetAnyValue(&data_->params[kModelOptionGPUDeviceID], device_id);
