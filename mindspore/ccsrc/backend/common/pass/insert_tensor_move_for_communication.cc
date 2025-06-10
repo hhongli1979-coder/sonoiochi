@@ -57,10 +57,11 @@ bool InsertTensorMoveForCommunication::Run(const FuncGraphPtr &graph) {
 
   std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
   std::vector<CNodePtr> communication_op_list;
+  static const std::unordered_set<std::string> SkipNodes = {kMatMulAllReduceOpName, kAlltoAllVOpName,
+                                                            kMoeDistributeCombine, kMoeDistributeDispatch};
   for (auto &node : node_list) {
     if (node == nullptr || !common::AnfAlgo::IsCommunicationOp(node) ||
-        common::AnfAlgo::GetCNodeName(node) == kMatMulAllReduceOpName ||
-        common::AnfAlgo::GetCNodeName(node) == kAlltoAllVOpName) {
+        SkipNodes.count(common::AnfAlgo::GetCNodeName(node)) != 0) {
       continue;
     }
     auto communication_op = node->cast<CNodePtr>();
