@@ -28,6 +28,9 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
 
 using ge::DT_BF16;
+using ge::DT_FLOAT8_E4M3FN;
+using ge::DT_FLOAT8_E5M2;
+using ge::DT_HIFLOAT8;
 using ge::DT_BOOL;
 using ge::DT_COMPLEX128;
 using ge::DT_COMPLEX32;
