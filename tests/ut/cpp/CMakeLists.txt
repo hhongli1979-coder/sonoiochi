@@ -95,10 +95,11 @@ file(GLOB_RECURSE UT_PS_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./ps/*.cc ./pl
         ./plugin/device/ascend/hal/hardware/ascend_watch_dog_thread_test.cc)
 file(GLOB_RECURSE UT_CCSRC_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./ccsrc/*.cc)
 file(GLOB_RECURSE UT_OTHERS_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./debug/*.cc ./place/*.cc)
-file(GLOB_RECURSE UT_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./stub/*.cc ./common/*.cc ./mock/*.cc
+file(GLOB_RECURSE UT_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./stub/*.cc ./mock/*.cc
         ../../../mindspore/ccsrc/pybind_api/resource/manager.cc
         ../../../mindspore/ccsrc/common/python_utils.cc
         ../../../mindspore/ccsrc/pybind_api/utils/log_adapter_py.cc)
+file(GLOB_RECURSE UT_ADDRESS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ./common/*.cc)
 
 if(NOT ENABLE_CPU OR WIN32 OR APPLE)
     file(GLOB_RECURSE UT_DISTRIBUTED_SRCS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
@@ -136,6 +137,7 @@ endif()
 
 set(REPEATED_DEFINED_FILE stub/ps/ps_core_stub.cc)
 list(REMOVE_ITEM UT_SRCS ${REPEATED_DEFINED_FILE})
+list(REMOVE_ITEM UT_ADDRESS ${REPEATED_DEFINED_FILE})
 
 find_package(Python3 COMPONENTS Interpreter Development)
 if(Python3_FOUND)
@@ -295,6 +297,7 @@ add_library(_ut_obj_static STATIC ${UT_SRCS})
 target_link_libraries(_ut_obj_static PRIVATE mindspore_ms_backend mindspore_pyboost mindspore_backend_manager
                       mindspore_res_manager mindspore_profiler mindspore_backend_common mindspore_ops_kernel_common
                       mindspore::protobuf)
+add_library(_ut_address SHARED ${UT_ADDRESS})
 foreach(comp ${ALL_UT_COMPS})
     add_executable(ut_${comp}_tests ${UT_${comp}_SRCS})
 
@@ -310,7 +313,7 @@ foreach(comp ${ALL_UT_COMPS})
     target_link_libraries(ut_${comp}_tests PRIVATE _c_mindrecord)
 
     target_link_libraries(ut_${comp}_tests PRIVATE -Wl,--start-group mindspore_frontend mindspore_pynative
-            _ut_obj_static -Wl,--end-group)
+            _ut_obj_static _ut_address -Wl,--end-group)
     target_link_libraries(ut_${comp}_tests PRIVATE mindspore_ms_backend mindspore_core mindspore_ops mindspore_common
             mindspore_backend_manager mindspore_res_manager mindspore_profiler mindspore_memory_pool
             mindspore_backend_common)

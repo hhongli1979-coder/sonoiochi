@@ -73,6 +73,7 @@ class TestDeviceAddress : public DeviceAddress {
   }
   virtual void *GetMutablePtr() const { return nullptr; }
   virtual void ClearDeviceMemory() {}
+  DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
   device::DeviceSynchronizerPtr NewDeviceSynchronizer() override { return nullptr; }
 };
 
