@@ -41,12 +41,13 @@ static const std::set<std::string> CANDIDATE_DYNAMIC_VALUE_OPS = {RESHAPE, STRID
 static const std::set<std::string> SPLIT_TENSOR_ONLY_FOR_FIRST_INPUT_OPS = {PAD_V3};
 // the input is tuple or list
 static const std::set<std::string> INPUT_IS_TUPLE_OR_LIST_OPS = {
-  CONCAT, STACK, ADDN, INCRE_FLASH_ATTENTION, MESHGRID, FUSED_INFER_ATTENTION_SCORE, GROUPED_MATMUL, STACK_EXT, CUSTOM};
+  CONCAT,     STACK,     ADDN,  INCRE_FLASH_ATTENTION, MESHGRID, FUSED_INFER_ATTENTION_SCORE, GROUPED_MATMUL,
+  INDEX_INFO, STACK_EXT, CUSTOM};
 // support new shapebase operator
 static const std::set<std::string> SUPPORT_NEW_SHAPEBASE_OPS = {VIRTUAL_DATA_SET, FUSED_INFER_ATTENTION_SCORE,
-                                                                GROUPED_MATMUL};
+                                                                GROUPED_MATMUL, INDEX_INFO};
 // new shapebase operator always run in new logic
-static const std::set<std::string> ALWAYS_NEW_SHAPEBASE_OPS = {CUSTOM};
+static const std::set<std::string> ALWAYS_NEW_SHAPEBASE_OPS = {CUSTOM, INDEX_INFO};
 // op list for allreduce pull down
 static const std::set<std::string> ALLREDUCE_PULL_DOWN_WHITE_LIST = {
   TUPLE_GETITEM_OP, RESHAPE, TRANSPOSE, MIRROR_OPERATOR, ADD, MUL, DIV, GATHERV2};
@@ -55,6 +56,7 @@ const int64_t TWO_INPUT_SIZE = 2;
 
 constexpr int64_t DYNAMIC_DIM_VAL = -1;
 constexpr int64_t kFineGrainedInterleavedBlockIndexMax = 1000;
+constexpr int64_t TOTAL_OPS_MAX = 0x7fffffff;
 
 extern size_t TOTAL_OPS;
 extern std::map<AnfNodePtr, std::pair<AnfNodePtr, int64_t>> g_RefMap;
@@ -163,6 +165,7 @@ void FindPreNodeCrossFuncGraph(CNodePtr *cnode, int64_t out_index);
 bool CrossInterNode(CNodePtr *prev_cnode, ValueNodePtr *prev_prim_anf_node, PrimitivePtr *prev_prim);
 bool IsCarePrevCNode(const CNodePtr &prev_cnode, const PrimitivePtr &prev_prim);
 void SetSharedParameterFlag(const FuncGraphPtr &root, const AnfNodePtr &parameter);
+Shapes ConvertDatasetLayoutToStrategy();
 StrategyPtr GenerateStandAloneStrategy(const Shapes &inputs_shape);
 StrategyPtr GenerateStandAloneStrategyForNewShapes(const NewShapes &inputs_shape);
 StrategyPtr GenerateBatchParallelStrategy(const OperatorInfoPtr operator_, const PrimitivePtr prim);
@@ -175,6 +178,11 @@ size_t GetDeviceCapacity();
 bool IsIgnoreSplitTensor(const CNodePtr &node, int64_t index);
 bool MergeConcatSlice(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager);
 void UpdateMicroBatchInterleavedStatus(const std::vector<AnfNodePtr> &all_nodes);
+Status GetLayoutFromAttrValue(const ValuePtr &layout_item, std::vector<std::string> *alias_name,
+                              std::vector<int64_t> *device_matrix_vector,
+                              std::vector<std::vector<int64_t>> *tensor_map_vector, bool *interleaved_parallel);
+Status ConvertValueTupleToTensorLayoutVector(const ValueTuplePtr &in_layout_value, const NewShapes &inputs_shape,
+                                             std::vector<TensorLayoutBasePtr> *out_tensor_layouts);
 Status ExtractUserConfigLayout(const mindspore::HashMap<std::string, ValuePtr> &prim_attrs, const Shapes &inputs_shape,
                                const Shapes &outputs_shape,
                                std::vector<std::shared_ptr<TensorLayout>> *in_tensor_layouts,
@@ -215,6 +223,8 @@ TensorLayouts GetLossNodeGradOutputLayout(const LossNodeInfo &node_info);
 LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph);
 void MarkForwardCNode(const FuncGraphPtr &root);
 void InsertVirtualOutput(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes);
+int64_t LongAdd(int64_t base, int64_t shift);
+bool IsCommunicateNode(const AnfNodePtr &node);
 }  // namespace parallel
 }  // namespace mindspore
 

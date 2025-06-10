@@ -21,15 +21,16 @@
 #include <memory>
 #include <functional>
 #include "ir/tensor.h"
-#include "transform/acl_ir/acl_helper.h"
-#include "transform/acl_ir/op_api_convert.h"
+#include "kernel/ascend/acl_ir/acl_helper.h"
+#include "kernel/ascend/acl_ir/op_api_convert.h"
 #include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace kernel {
+namespace split_tensor {
 
 int64_t SplitTensorAscend::GetDimValue(KernelTensor *axis_ptr) const noexcept {
-  auto axis_vec = transform::ConvertKernelTensor<std::vector<int64_t>>(axis_ptr);
+  auto axis_vec = device::ascend::ConvertKernelTensor<std::vector<int64_t>>(axis_ptr);
   auto dim = axis_vec[0];
   return dim;
 }
@@ -49,7 +50,7 @@ std::vector<KernelTensor *> SplitTensorAscend::GetSplitRealOutputs(const std::ve
   std::vector<KernelTensor *> split_results;
   for (auto &output : outputs) {
     if (IsTuple(output)) {
-      converted_output_ = transform::ConvertKernelTensor<std::vector<KernelTensorPtr>>(output);
+      converted_output_ = device::ascend::ConvertKernelTensor<std::vector<KernelTensorPtr>>(output);
       std::transform(converted_output_.begin(), converted_output_.end(), std::back_inserter(split_results),
                      [](const KernelTensorPtr &tensor) -> KernelTensor * { return tensor.get(); });
     } else {
@@ -61,22 +62,23 @@ std::vector<KernelTensor *> SplitTensorAscend::GetSplitRealOutputs(const std::ve
 
 void SplitTensorAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
-  auto split_int = GetDimValue(inputs[kIndex1]);
-  auto axis = GetDimValue(inputs[kIndex2]);
+  auto split_size = GetDimValue(inputs[kIndex1]);
+  auto dim = GetDimValue(inputs[kIndex2]);
   std::vector<KernelTensor *> split_outputs = GetSplitRealOutputs(outputs);
-  GetWorkspaceForResize(inputs[kIndex0], split_int, axis, split_outputs);
+  GetWorkspaceForResize(inputs[kIndex0], split_size, dim, split_outputs);
 }
 
 bool SplitTensorAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto split_int = GetDimValue(inputs[kIndex1]);
-  auto axis = GetDimValue(inputs[kIndex2]);
+  auto split_size = GetDimValue(inputs[kIndex1]);
+  auto dim = GetDimValue(inputs[kIndex2]);
   std::vector<KernelTensor *> split_outputs = GetSplitRealOutputs(outputs);
-  RunOp(stream_ptr, workspace, inputs[kIndex0], split_int, axis, split_outputs);
+  RunOp(stream_ptr, workspace, inputs[kIndex0], split_size, dim, split_outputs);
   return true;
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(SplitTensor, SplitTensorAscend);
+}  // namespace split_tensor
 }  // namespace kernel
 }  // namespace mindspore

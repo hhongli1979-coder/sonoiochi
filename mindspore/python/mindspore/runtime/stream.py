@@ -19,11 +19,15 @@ from mindspore._c_expression import synchronize as synchronize_
 from mindspore._c_expression import current_stream as current_stream_
 from mindspore._c_expression import default_stream as default_stream_
 from mindspore._c_expression import communication_stream as communication_stream_
-from mindspore._c_expression import DeviceManagerConf
 
 from mindspore import _checkparam as Validator
 from .event import Event
+from .device import _is_supported
 
+function_stream_status = {'record_event': False, 'wait_event': False, 'wait_stream': False,
+                          'query': False, 'synchronize': False, 'set_cur_stream': False,
+                          'current_stream': False, 'default_stream': False,
+                          'communication_stream': False, 'StreamCtx': False}
 
 class Stream(Stream_):
     r"""
@@ -36,6 +40,9 @@ class Stream(Stream_):
         priority (int, optional): priority of the stream, lower numbers represent higher priorities.
             By default, streams have priority ``0``.
         kwargs (dict): keyword arguments.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU``
     """
 
     def __init__(self, priority=0, **kwargs):
@@ -65,6 +72,9 @@ class Stream(Stream_):
         Raises:
             TypeError: If 'event' is neither a :class:`mindspore.runtime.Event` nor a ``None``.
 
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
         Examples:
             >>> import mindspore as ms
             >>> import numpy as np
@@ -85,10 +95,10 @@ class Stream(Stream_):
              [5. 5. 5.]
              [5. 5. 5.]]
         """
-        if not DeviceManagerConf.get_instance().is_device_enable():
-            raise RuntimeError(
-                "The device has not been initialized, please set 'mindspore.set_device' first."
-            )
+        if not function_stream_status['record_event']:
+            function_stream_status['record_event'] = True
+            if not _is_supported():
+                return None
         if event is None:
             event = Event()
         if not isinstance(event, Event):
@@ -109,6 +119,9 @@ class Stream(Stream_):
         Raises:
             TypeError: If 'event' is not a :class:`mindspore.runtime.Event`.
 
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
         Examples:
             >>> import mindspore as ms
             >>> import numpy as np
@@ -129,10 +142,10 @@ class Stream(Stream_):
              [5. 5. 5.]
              [5. 5. 5.]]
         """
-        if not DeviceManagerConf.get_instance().is_device_enable():
-            raise RuntimeError(
-                "The device has not been initialized, please set 'mindspore.set_device' first."
-            )
+        if not function_stream_status['wait_event']:
+            function_stream_status['wait_event'] = True
+            if not _is_supported():
+                return
         if not isinstance(event, Event):
             raise TypeError(
                 f"For 'wait_event', the argument 'event' should be Event,"
@@ -153,6 +166,9 @@ class Stream(Stream_):
         Raises:
             TypeError: If 'stream' is not a :class:`mindspore.runtime.Stream`.
 
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
         Examples:
             >>> import mindspore as ms
             >>> import numpy as np
@@ -171,10 +187,10 @@ class Stream(Stream_):
             >>> print(d)
             [[4. 4.]]
         """
-        if not DeviceManagerConf.get_instance().is_device_enable():
-            raise RuntimeError(
-                "The device has not been initialized, please set 'mindspore.set_device' first."
-            )
+        if not function_stream_status['wait_stream']:
+            function_stream_status['wait_stream'] = True
+            if not _is_supported():
+                return
         if not isinstance(stream, Stream):
             raise TypeError(
                 f"For 'wait_stream', the argument 'stream' should be Stream,"
@@ -186,6 +202,9 @@ class Stream(Stream_):
         r"""
         Wait for all the kernels in this stream to complete.
 
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
         Examples:
             >>> import mindspore as ms
             >>> import numpy as np
@@ -200,10 +219,6 @@ class Stream(Stream_):
             >>> assert s1.query()
         """
         # pylint: disable=useless-super-delegation
-        if not DeviceManagerConf.get_instance().is_device_enable():
-            raise RuntimeError(
-                "The device has not been initialized, please set 'mindspore.set_device' first."
-            )
         super().synchronize()
 
     def query(self):
@@ -213,6 +228,9 @@ class Stream(Stream_):
         Returns:
             A boolean indicating if all kernels in this stream are completed.
 
+        Supported Platforms:
+            ``Ascend`` ``GPU``
+
         Examples:
             >>> import mindspore as ms
             >>> import numpy as np
@@ -226,11 +244,11 @@ class Stream(Stream_):
             >>> s1.synchronize()
             >>> assert s1.query()
         """
+        if not function_stream_status['query']:
+            function_stream_status['query'] = True
+            if not _is_supported():
+                return None
         # pylint: disable=useless-super-delegation
-        if not DeviceManagerConf.get_instance().is_device_enable():
-            raise RuntimeError(
-                "The device has not been initialized, please set 'mindspore.set_device' first."
-            )
         return super().query()
 
     def __eq__(self, other):
@@ -254,6 +272,9 @@ def synchronize():
     r"""
     Synchronize all streams on current device.(Each MindSpore process only occupies one device)
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
@@ -267,10 +288,10 @@ def synchronize():
         >>> ms.runtime.synchronize()
         >>> assert s1.query()
     """
-    if not DeviceManagerConf.get_instance().is_device_enable():
-        raise RuntimeError(
-            "The device has not been initialized, please set 'mindspore.set_device' first."
-        )
+    if not function_stream_status['synchronize']:
+        function_stream_status['synchronize'] = True
+        if not _is_supported():
+            return
     synchronize_()
 
 
@@ -286,6 +307,9 @@ def set_cur_stream(stream):
     Raises:
         TypeError: If 'stream' is neither a :class:`mindspore.runtime.Stream` nor a ``None``.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore as ms
         >>> ms.set_device("Ascend", 0)
@@ -296,10 +320,10 @@ def set_cur_stream(stream):
         >>> assert ms.runtime.current_stream() == s1
         >>> ms.runtime.set_cur_stream(ms.runtime.default_stream())
     """
-    if not DeviceManagerConf.get_instance().is_device_enable():
-        raise RuntimeError(
-            "The device has not been initialized, please set 'mindspore.set_device' first."
-        )
+    if not function_stream_status['set_cur_stream']:
+        function_stream_status['set_cur_stream'] = True
+        if not _is_supported():
+            return
     if stream is None:
         return
     if not isinstance(stream, Stream):
@@ -317,16 +341,19 @@ def current_stream():
     Returns:
         stream (Stream), current stream.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore as ms
         >>> ms.set_device("Ascend", 0)
         >>> cur_stream = ms.runtime.current_stream()
         >>> assert cur_stream == ms.runtime.default_stream()
     """
-    if not DeviceManagerConf.get_instance().is_device_enable():
-        raise RuntimeError(
-            "The device has not been initialized, please set 'mindspore.set_device' first."
-        )
+    if not function_stream_status['current_stream']:
+        function_stream_status['current_stream'] = True
+        if not _is_supported():
+            return None
     return Stream(stream=current_stream_())
 
 
@@ -337,16 +364,19 @@ def default_stream():
     Returns:
         stream (Stream), default stream.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore as ms
         >>> ms.set_device("Ascend", 0)
         >>> cur_stream = ms.runtime.current_stream()
         >>> assert cur_stream == ms.runtime.default_stream()
     """
-    if not DeviceManagerConf.get_instance().is_device_enable():
-        raise RuntimeError(
-            "The device has not been initialized, please set 'mindspore.set_device' first."
-        )
+    if not function_stream_status['default_stream']:
+        function_stream_status['default_stream'] = True
+        if not _is_supported():
+            return None
     return Stream(stream=default_stream_())
 
 
@@ -357,16 +387,19 @@ def communication_stream():
     Returns:
         stream (Stream), communication stream.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore as ms
         >>> ms.set_device("Ascend", 0)
         >>> ms.runtime.communication_stream()
         Stream(device_name=Ascend, device_id:0, stream id:1)
     """
-    if not DeviceManagerConf.get_instance().is_device_enable():
-        raise RuntimeError(
-            "The device has not been initialized, please set 'mindspore.set_device' first."
-        )
+    if not function_stream_status['default_stream']:
+        function_stream_status['default_stream'] = True
+        if not _is_supported():
+            return None
     return Stream(stream=communication_stream_())
 
 
@@ -383,6 +416,9 @@ class StreamCtx:
     Raises:
         TypeError: If 'stream' is neither a :class:`mindspore.runtime.Stream` nor a ``None``.
 
+    Supported Platforms:
+        ``Ascend`` ``GPU``
+
     Examples:
         >>> import mindspore as ms
         >>> import numpy as np
@@ -398,10 +434,10 @@ class StreamCtx:
     """
 
     def __init__(self, ctx_stream):
-        if not DeviceManagerConf.get_instance().is_device_enable():
-            raise RuntimeError(
-                "The device has not been initialized, please set 'mindspore.set_device' first."
-            )
+        if not function_stream_status['StreamCtx']:
+            function_stream_status['StreamCtx'] = True
+            if not _is_supported():
+                return
         if ctx_stream is not None and not isinstance(ctx_stream, Stream):
             raise TypeError(
                 f"For 'StreamCtx', the argument 'ctx_stream' should be Stream,"

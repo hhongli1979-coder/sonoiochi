@@ -3,7 +3,7 @@ log10:
         Returns the logarithm to the base 10 of a tensor element-wise.
 
         .. math::
-            y_i = \log_10(x_i)
+            y_i = \log_{10}(x_i)
 
         .. warning::
             - This is an experimental API that is subject to change or deletion.
@@ -28,8 +28,8 @@ log10:
         Examples:
             >>> import mindspore
             >>> import numpy as np
-            >>> from mindspore import Tensor, mint
+            >>> from mindspore import Tensor, ops
             >>> x = Tensor(np.array([3.0, 5.0, 7.0]), mindspore.float32)
-            >>> output = mint.log10(x)
+            >>> output = ops.auto_generate.log10_ext(x)
             >>> print(output)
             [0.47712136 0.69897    0.845098  ]

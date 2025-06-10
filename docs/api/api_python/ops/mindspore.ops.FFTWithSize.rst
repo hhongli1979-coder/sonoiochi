@@ -48,12 +48,12 @@ mindspore.ops.FFTWithSize
   
         - **norm** (str，可选) - 表示该操作的规范化方式，可选值：[ ``"backward"`` , ``"forward"`` , ``"ortho"`` ]。默认值： ``"backward"`` 。
   
-          - "backward"，正向变换不缩放，逆变换按 :math:`1/n` 缩放，其中 `n` 表示输入 `x` 的元素数量。。
+          - "backward"，正向变换不缩放，逆变换按 :math:`1/n` 缩放，其中 `n` 表示输入 `x` 的元素数量。
           - "ortho"，正向变换与逆变换均按 :math:`1/\sqrt n` 缩放。
           - "forward"，正向变换按 :math:`1/n` 缩放，逆变换不缩放。
   
         - **onesided** (bool，可选) - 控制输入是否减半以避免冗余。默认值： ``True`` 。
-        - **signal_sizes** (tuple，可选) - 原始信号的大小（RFFT变换之前的信号，不包含batch这一维），只有在IRFFT模式下和设置 `onesided` 为True时需要该参数，需要满足
+        - **signal_sizes** (tuple，可选) - 原始信号的大小（RFFT变换之前的信号，不包含batch这一维），只有在IRFFT模式下和设置 `onesided` 为True时需要该参数，需要满足\
           以下条件。默认值： ``()`` 。
 
           - `signal_sizes` 的长度等于IRFFT的 `signal_ndim` ： :math:`len(signal\_sizes)=signal\_ndim` 。

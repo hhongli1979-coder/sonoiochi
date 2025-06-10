@@ -1,6 +1,6 @@
 mindspore.Tensor.add\_
 ======================
 
-.. py:method:: mindspore.Tensor.add_(other, *, alpha=1)
+.. py:method:: mindspore.Tensor.add_(other) -> Tensor
 
-    详情请参考 :func:`mindspore.mint.func_add`。
+    :func:`mindspore.Tensor.add` 的in-place版本。

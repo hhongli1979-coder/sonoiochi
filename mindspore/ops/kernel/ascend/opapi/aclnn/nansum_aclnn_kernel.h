@@ -20,15 +20,16 @@
 #include <utility>
 #include "ops/base_operator.h"
 #include "kernel/ascend/opapi/aclnn_kernel_mod.h"
-#include "transform/acl_ir/acl_convert.h"
+#include "kernel/ascend/acl_ir/acl_convert.h"
 
 namespace mindspore {
 namespace kernel {
+namespace nansum {
 
-class NanSumAscend : public AclnnKernelMod {
+class NansumAscend : public AclnnKernelMod {
  public:
-  NanSumAscend() : AclnnKernelMod(std::move("aclnnReduceNansum")) {}
-  ~NanSumAscend() = default;
+  NansumAscend() : AclnnKernelMod(std::move("aclnnReduceNansum")) {}
+  ~NansumAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
@@ -40,6 +41,7 @@ class NanSumAscend : public AclnnKernelMod {
   bool keep_dim_{false};
   TypeId dtype_;
 };
+}  // namespace nansum
 }  // namespace kernel
 }  // namespace mindspore
 

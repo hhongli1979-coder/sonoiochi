@@ -23,6 +23,7 @@
 #include "mindspore/ops/infer/ctc_loss_v2_grad.h"
 namespace mindspore {
 namespace kernel {
+namespace ctcloss_v2_grad_cpu {
 namespace {
 #define CTC_GRAD_KERNEL std::vector<std::pair<KernelAttr, CTCLossV2GradCpuKernelMod::KernelRunFunc>>
 
@@ -139,14 +140,23 @@ bool CTCLossV2GradCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTen
                                              const std::vector<kernel::KernelTensor *> &workspace,
                                              const std::vector<kernel::KernelTensor *> &outputs) const {
   auto grad_out = static_cast<scalar_t *>(inputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(grad_out);
   auto log_probs = static_cast<scalar_t *>(inputs[kIndex1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(log_probs);
   auto targets = static_cast<target_t *>(inputs[kIndex2]->device_ptr());
+  MS_EXCEPTION_IF_NULL(targets);
   auto input_lengths = static_cast<target_t *>(inputs[kIndex3]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_lengths);
   auto target_lengths = static_cast<target_t *>(inputs[kIndex4]->device_ptr());
+  MS_EXCEPTION_IF_NULL(target_lengths);
   auto neg_log_likelihood = static_cast<scalar_t *>(inputs[kIndex5]->device_ptr());
+  MS_EXCEPTION_IF_NULL(neg_log_likelihood);
   auto log_alpha = static_cast<scalar_t *>(inputs[kIndex6]->device_ptr());
+  MS_EXCEPTION_IF_NULL(log_alpha);
   auto log_beta = static_cast<scalar_t *>(workspace[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(log_beta);
   auto grad = static_cast<scalar_t *>(outputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(grad);
 
   constexpr scalar_t neginf = -std::numeric_limits<scalar_t>::infinity();
   std::fill(grad, grad + (T_ * batch_size_ * num_labels_), neginf);
@@ -253,5 +263,6 @@ const CTC_GRAD_KERNEL &CTCLossV2GradCpuKernelMod::GetFuncList() const {
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, CTCLossV2Grad, CTCLossV2GradCpuKernelMod);
+}  // namespace ctcloss_v2_grad_cpu
 }  // namespace kernel
 }  // namespace mindspore

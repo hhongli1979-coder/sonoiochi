@@ -21,12 +21,13 @@
 #include "include/common/thread_pool.h"
 #include "mindspore/ops/infer/grad/kl_div_loss_grad.h"
 #include "mindspore/ops/op_def/op_name.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "kernel/cpu/eigen/eigen_common_utils.h"
 #include "kernel/cpu/kl_div_loss_grad_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
+namespace kl_div_loss_grad_cpu {
 const size_t kInputsNum = 3;
 const size_t kOutputsNum = 1;
 
@@ -132,9 +133,9 @@ template <typename T>
 bool KLDivLossGradCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &,
                                              const std::vector<KernelTensor *> &outputs) {
-  auto *input_grad = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
-  auto *input_target = reinterpret_cast<T *>(inputs[kIndex2]->device_ptr());
-  auto *y = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
+  auto *input_grad = GetDeviceAddress<T>(inputs, kIndex0);
+  auto *input_target = GetDeviceAddress<T>(inputs, kIndex2);
+  auto *y = GetDeviceAddress<T>(outputs, kIndex0);
 
   Eigen::Map<Eigen::Array<T, Eigen::Dynamic, 1>> array_grad(input_grad, input_grad_shape_size_, 1);
   Eigen::Map<Eigen::Array<T, Eigen::Dynamic, 1>> array_target(input_target, input_target_shape_size_, 1);
@@ -186,5 +187,6 @@ std::vector<std::pair<KernelAttr, KLDivLossGradCpuKernelMod::KLDivLossGradFunc>>
     &KLDivLossGradCpuKernelMod::LaunchKernel<double>}};
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, KLDivLossGrad, KLDivLossGradCpuKernelMod);
+}  // namespace kl_div_loss_grad_cpu
 }  // namespace kernel
 }  // namespace mindspore

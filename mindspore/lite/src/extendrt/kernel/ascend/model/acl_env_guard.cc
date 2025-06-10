@@ -17,8 +17,8 @@
 #include "extendrt/kernel/ascend/model/acl_env_guard.h"
 #include "extendrt/kernel/ascend/model/model_infer.h"
 #include "common/log_adapter.h"
-#include "transform/symbol/acl_symbol.h"
-#include "transform/symbol/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
 namespace mindspore::kernel {
 namespace acl {
@@ -38,7 +38,7 @@ aclError AclInitAdapter::AclInit(const char *config_file) {
   }
 
   init_flag_ = true;
-  transform::LoadAscendApiSymbols();
+  device::ascend::LoadAscendApiSymbols();
   auto ret = CALL_ASCEND_API(aclInit, config_file);
   if (ret == ACL_ERROR_REPEAT_INITIALIZE) {
     MS_LOG(WARNING) << "acl is repeat init";
@@ -155,14 +155,26 @@ std::shared_ptr<AclEnvGuard> AclEnvGuard::GetAclEnv(std::string_view cfg_file) {
 
 void AclEnvGuard::AddModel(const std::shared_ptr<ModelInfer> &model_infer) {
   std::lock_guard<std::mutex> lock(global_acl_env_mutex_);
+  MS_LOG(INFO) << "Get global_acl_env_mutex_!";
   model_infers_.push_back(model_infer);
+}
+
+void AclEnvGuard::DeleteModel(const std::shared_ptr<ModelInfer> &model_infer) {
+  std::lock_guard<std::mutex> lock(global_acl_env_mutex_);
+  MS_LOG(INFO) << "Get global_acl_env_mutex_!";
+  for (auto it = model_infers_.begin(); it != model_infers_.end(); it++) {
+    if (*it == model_infer) {
+      model_infers_.erase(it);
+      break;
+    }
+  }
 }
 
 bool AclEnvGuard::Finalize() {
   std::lock_guard<std::mutex> lock(global_acl_env_mutex_);
   bool model_finalized =
     std::all_of(model_infers_.begin(), model_infers_.end(),
-                [](const std::shared_ptr<ModelInfer> &model_infer) { return model_infer->Finalize(); });
+                [](const std::shared_ptr<ModelInfer> &model_infer) { return model_infer->Finalize(true); });
   if (!model_finalized || global_acl_env_.use_count() > 1) {
     MS_LOG(ERROR) << "There is model has not been unloaded, and will not finalize acl.";
     return false;
@@ -175,5 +187,11 @@ bool AclEnvGuard::Finalize() {
   MS_LOG(INFO) << "Execute acl env finalize success.";
   return true;
 }
+
+int32_t AclEnvGuard::GetModelNum() {
+  std::lock_guard<std::mutex> lock(global_acl_env_mutex_);
+  return model_infers_.size();
+}
+
 }  // namespace acl
 }  // namespace mindspore::kernel

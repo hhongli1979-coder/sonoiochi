@@ -25,21 +25,28 @@ namespace ops {
 namespace {
 constexpr size_t kConv3dInputArgsSize = 7;
 constexpr size_t kConv3dStridePaddingDilationLen = 3;
+constexpr int64_t kConv3dExtSize5 = 5;
 
 int64_t GetOutputHWConv3d(const ShapeVector &input_shape, const ShapeVector &weight_shape, size_t shape_pos, size_t i,
                           const ArrayValue<int64_t> &stride, const ArrayValue<int64_t> &padding,
                           const ArrayValue<int64_t> &dilation, bool transposed, const ShapeVector &output_padding) {
+  auto i_stride = i % stride.size();
+  auto i_padding = i % padding.size();
+  auto i_dilation = i % dilation.size();
   if (input_shape[shape_pos] == abstract::Shape::kShapeDimAny ||
-      weight_shape[shape_pos] == abstract::Shape::kShapeDimAny || padding.IsValueUnknown(i) ||
-      dilation.IsValueUnknown(i) || stride.IsValueUnknown(i)) {
+      weight_shape[shape_pos] == abstract::Shape::kShapeDimAny || padding.IsValueUnknown(i_padding) ||
+      dilation.IsValueUnknown(i_dilation) || stride.IsValueUnknown(i_stride)) {
     return abstract::Shape::kShapeDimAny;
   }
 
   if (!transposed) {
-    return (input_shape[shape_pos] + 2 * padding[i] - dilation[i] * (weight_shape[shape_pos] - 1) - 1) / stride[i] + 1;
+    return (input_shape[shape_pos] + 2 * padding[i_padding] - dilation[i_dilation] * (weight_shape[shape_pos] - 1) -
+            1) /
+             stride[i_stride] +
+           1;
   } else {
-    return (input_shape[shape_pos] - 1) * stride[i] - 2 * padding[i] + dilation[i] * (weight_shape[shape_pos] - 1) +
-           output_padding[i] + 1;
+    return (input_shape[shape_pos] - 1) * stride[i_stride] - 2 * padding[i_padding] +
+           dilation[i_dilation] * (weight_shape[shape_pos] - 1) + output_padding[i] + 1;
   }
 }
 
@@ -134,36 +141,39 @@ ShapeArray Conv3DExtFuncImpl::ConvNdCommonInferShape(const PrimitivePtr &primiti
   if (!IsDynamic(input_shape) && !IsDynamic(weight_shape)) {
     abstract::CheckShapeAnyAndPositive(prim_name + " x_shape", input_shape);
     abstract::CheckShapeAnyAndPositive(prim_name + " w_shape", weight_shape);
-
+    auto weight_dim = SizeToLong(weight_shape.size());
+    if (weight_dim != kConv3dExtSize5) {
+      MS_LOG(EXCEPTION) << "The dim of argument[weight] must be equal 5, but got " << weight_dim;
+    }
     IndicesCheckPositiveVectorConv3d("stride", stride, prim_name, true);
     IndicesCheckPositiveVectorConv3d("padding", padding, prim_name, false);
     IndicesCheckPositiveVectorConv3d("dilation", dilation, prim_name, true);
-    (void)CheckAndConvertUtils::CheckInteger("stride", stride.size(), kGreaterEqual, kConv3dStridePaddingDilationLen);
-    (void)CheckAndConvertUtils::CheckInteger("padding", padding.size(), kGreaterEqual, kConv3dStridePaddingDilationLen);
-    (void)CheckAndConvertUtils::CheckInteger("dilation", dilation.size(), kGreaterEqual,
-                                             kConv3dStridePaddingDilationLen);
 
     auto group_opt = input_infos[kIndex6]->GetScalarValue<int64_t>();
     int64_t groups = group_opt.value();
     (void)CheckAndConvertUtils::CheckInteger("groups", groups, kGreaterEqual, 1);
     auto out_channels = weight_shape[kIndex0];
     (void)CheckAndConvertUtils::CheckInteger("out_channels", out_channels, kGreaterEqual, groups);
-    (void)CheckAndConvertUtils::CheckInteger("out_channels/groups", out_channels % groups, kEqual, 0);
+    (void)CheckAndConvertUtils::CheckInteger("out_channels mod groups", out_channels % groups, kEqual, 0);
 
     std::vector<int64_t> input_shape_with_padding;
     std::vector<int64_t> kernel_shape_with_dilation;
 
     auto in_channels = input_shape[kIndex1];
-    (void)CheckAndConvertUtils::CheckInteger("in_channels/groups", in_channels / groups, kEqual, weight_shape[kIndex1]);
+    if (in_channels / groups != weight_shape[kIndex1]) {
+      MS_EXCEPTION(ValueError) << "The argument error. in_channels/groups must be equal weight[1], "
+                               << "but in_channels/groups is " << in_channels / groups << ", and weight[1] is "
+                               << weight_shape[kIndex1];
+    }
     int64_t input_rank = SizeToLong(input_shape.size());
     for (int64_t i = 2; i < input_rank; i++) {
-      input_shape_with_padding.push_back(input_shape[i] + 2 * padding[i - 2]);
-      kernel_shape_with_dilation.push_back(dilation[i - 2] * (weight_shape[i] - 1) + 1);
+      input_shape_with_padding.push_back(input_shape[i] + 2 * padding[(i - 2) % padding.size()]);
+      kernel_shape_with_dilation.push_back(dilation[(i - 2) % dilation.size()] * (weight_shape[i] - 1) + 1);
       if (input_shape_with_padding.back() < kernel_shape_with_dilation.back()) {
         MS_EXCEPTION(ValueError) << "For [Conv3DExt], (Input_shape[i]{" << input_shape[i] << "} + 2 * padding[i-2]{"
-                                 << padding[i - 2] << "})can't be less then "
-                                 << "(delation[i-2]{" << dilation[i - 2] << "} * (weight_shape[i]{" << weight_shape[i]
-                                 << "} - 1) + 1).";
+                                 << padding[(i - 2) % padding.size()] << "})can't be less then "
+                                 << "(delation[i-2]{" << dilation[(i - 2) % dilation.size()] << "} * (weight_shape[i]{"
+                                 << weight_shape[i] << "} - 1) + 1).";
       }
     }
   }
@@ -186,9 +196,13 @@ ShapeArray Conv3DExtFuncImpl::InferShape(const PrimitivePtr &primitive, const In
   auto &weight_tensor = input_infos[kIndex1];
   auto input_shape = input_tensor->GetShape();
   auto weight_shape = weight_tensor->GetShape();
-
   if (IsDynamicRank(input_shape) || IsDynamicRank(weight_shape)) {
     return InferDynamicRank(input_shape, weight_shape);
+  }
+
+  int64_t input_rank = SizeToLong(input_shape.size());
+  if (input_rank != kConv3dExtSize5 && input_rank != kConv3dExtSize5 - 1) {
+    MS_EXCEPTION(ValueError) << "For [Conv3d], the dim of argument[input] must be equal to 4 or 5.";
   }
 
   int64_t weight_rank = SizeToLong(weight_shape.size());

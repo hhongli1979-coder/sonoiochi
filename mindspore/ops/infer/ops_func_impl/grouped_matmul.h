@@ -17,34 +17,42 @@
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GROUPED_MATMUL_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GROUPED_MATMUL_H_
 
-#include <memory>
-#include <vector>
 #include <set>
 #include <string>
-#include "mindapi/base/types.h"
-#include "ops/ops_func_impl/op_func_impl.h"
+#include "infer/ops_func_impl/grouped_matmul_base.h"
 
 namespace mindspore {
 namespace ops {
-class OPS_API GroupedMatmulFuncImpl : public OpFuncImpl {
+class OPS_API GroupedMatmulFuncImpl final : public GroupedMatmulBaseFuncImpl {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  std::set<int64_t> GetValueDependArgIndices() const override;
+  GroupedMatmulFuncImpl() {
+    idxes_.x = 0;
+    idxes_.weight = 1;
+    idxes_.split_item_offset = -4;
+    idxes_.group_type_offset = -3;
+    idxes_.transpose_a_offset = -2;
+    idxes_.transpose_b_offset = -1;
+  }
+  ~GroupedMatmulFuncImpl() = default;
+
+  TypeIdList InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+
+ protected:
+  void FetchGroupInfo(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+
+  int64_t FetchGroupListIndex(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+
+  int64_t FetchGroupListSize(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
+
+  int32_t PrivateCheckValidation(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos,
+                                 int64_t group_type) const override;
+
+  bool GetTransposeValue(const InferInfoPtrList &input_infos, int64_t transpose_index) const override;
 
  private:
-  void CheckSplitItem(const std::string &op_name, const int64_t split_mode) const;
-  void CheckGroupType(const std::string &op_name, const int64_t group_type) const;
-  void CheckSplitItemAndGroupType(const std::string &op_name, const int64_t group_type, const int64_t split_item) const;
-  void CheckInputType(const std::vector<AbstractBasePtr> &input_args, const std::string &op_name,
-                      const std::string &input_name, const size_t input_idx, const std::set<TypePtr> &check_list) const;
-  void CheckXWShapeForSingle(const std::string &op_name, const std::vector<int64_t> &x_shape,
-                             const std::vector<int64_t> &w_shape) const;
-  void CheckXWShapeForMulti(const std::string &op_name, const std::vector<int64_t> &x_shape,
-                            const std::vector<int64_t> &w_shape, const size_t idx) const;
-  int64_t GetInt64Attr(const std::vector<AbstractBasePtr> &input_args, const size_t idx, const std::string &op_name,
-                       const string &attr_name) const;
-  std::vector<std::vector<int64_t>> GetTupleShape(abstract::AbstractTuplePtr tuple_ptr) const;
+  bool EnableInternal(const std::string &op_name) const;
+
+  int64_t group_list_offset_{-5};
 };
 }  // namespace ops
 }  // namespace mindspore

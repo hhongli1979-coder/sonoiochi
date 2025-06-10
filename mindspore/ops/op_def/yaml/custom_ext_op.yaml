@@ -6,7 +6,7 @@ custom_ext:
       type_cast: list[tensor]
   returns:
     out:
-      dtype: tensor
+      dtype: tuple[tensor]
   function:
     disable: True
   class:
@@ -14,3 +14,5 @@ custom_ext:
   dispatch:
     enable: False
     Ascend: CustomExtAscend
+    CPU: None
+    GPU: None

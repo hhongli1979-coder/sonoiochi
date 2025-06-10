@@ -17,10 +17,11 @@
 #include "kernel/cpu/unravel_index_cpu_kernel.h"
 #include <algorithm>
 #include <utility>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace unravel_index_cpu {
 namespace {
 constexpr int64_t kParallelDataNums = 1024;
 }  // namespace
@@ -46,8 +47,11 @@ bool UnravelIndexCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &i
                                             const std::vector<kernel::KernelTensor *> &,
                                             const std::vector<KernelTensor *> &outputs) const {
   auto *IndicesData = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(IndicesData);
   auto *DimsData = reinterpret_cast<T *>(inputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(DimsData);
   auto *OutputData = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(OutputData);
   T DimsMulti = 1;
   for (size_t i = 0; i < (inputs[kIndex1]->size()) / sizeof(T); i++) {
     if (DimsData[i] <= 0) {
@@ -103,5 +107,6 @@ std::vector<KernelAttr> UnravelIndexCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnravelIndex, UnravelIndexCpuKernelMod);
+}  // namespace unravel_index_cpu
 }  // namespace kernel
 }  // namespace mindspore

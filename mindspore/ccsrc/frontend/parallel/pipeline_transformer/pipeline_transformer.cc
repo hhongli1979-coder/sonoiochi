@@ -24,6 +24,7 @@
 #include "base/base.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/structure_ops.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -49,6 +50,18 @@
 #include "utils/tensor_construct_utils.h"
 #include "frontend/parallel/parallel_node_check.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_v.h"
 
 namespace mindspore {
 namespace parallel {
@@ -90,6 +103,9 @@ static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
 }
 
 void PipelineTransformer::BroadCastGraphStage(const FuncGraphPtr &fg) {
+  if (fg == root_ || fg == main_graph_ || fg == shared_cell_) {
+    return;
+  }
   auto stage = fg->stage();
   auto value_nodes = fg->value_nodes();
   for (const auto &value_pair : value_nodes) {
@@ -235,6 +251,7 @@ bool PipelineTransformer::MainGraph() {
     }
   }
   if (!shared_cell_) {
+    MS_LOG(WARNING) << "Pipeline Parallel with no 'lazy_inline' is deprecated, '@lazy_inline' should be enabled";
     return true;
   }
   auto value_nodes = main_graph_->value_nodes();
@@ -394,20 +411,39 @@ bool PipelineTransformer::LabelParameterStart(const FuncGraphPtr &graph) {
   return false;
 }
 
+// find StridedSlice by DFS
+void PipelineTransformer::FindStridedSliceNodes(const AnfNodePtr &node, AnfNodeSet *strided_slice_nodes) const {
+  if (IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
+    strided_slice_nodes->push_back(node);
+    return;
+  }
+  if (!IsPrimitiveCNode(node, prim::kPrimDepend) && !IsPrimitiveCNode(node, prim::kPrimInsertGradientOf) &&
+      !IsPrimitiveCNode(node, prim::kPrimDumpGradient)) {
+    return;
+  }
+  auto node_user = manager_->node_users()[node];
+  for (const auto &user : node_user) {
+    FindStridedSliceNodes(user.first, strided_slice_nodes);
+  }
+}
+
 size_t PipelineTransformer::GetBatchAxisForInput(const AnfNodeIndexSet &input_node_users) const {
   Shapes inputs_tuple;
   for (const auto &input_node_user : input_node_users) {
-    auto node = input_node_user.first;
-    if (!IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
+    AnfNodeSet strided_slice_nodes;
+    FindStridedSliceNodes(input_node_user.first, &strided_slice_nodes);
+    if (strided_slice_nodes.size() == 0) {
       return 0;  // simply return 0 when dynamic shape
     }
-    auto cnode = node->cast<CNodePtr>();
-    auto value = GetValueNode(cnode->input(2));
-    if (value == nullptr) {
-      return 0;  // simply return 0 when dynamic shape
+    for (const auto &node : strided_slice_nodes) {
+      auto cnode = node->cast<CNodePtr>();
+      auto value = GetValueNode(cnode->input(2));
+      if (value == nullptr) {
+        return 0;  // simply return 0 when dynamic shape
+      }
+      auto tuple = GetValue<std::vector<int64_t>>(value);
+      inputs_tuple.push_back(tuple);
     }
-    auto tuple = GetValue<std::vector<int64_t>>(value);
-    inputs_tuple.push_back(tuple);
   }
   size_t batch_axis = 0;
   size_t batch_axis_count = 0;
@@ -430,12 +466,16 @@ size_t PipelineTransformer::GetBatchAxisForInput(const AnfNodeIndexSet &input_no
   return batch_axis;
 }
 
-size_t MicroSize(const AnfNodeIndexSet &input_node_users) {
+size_t PipelineTransformer::MicroSize(const AnfNodeIndexSet &input_node_users) const {
   size_t micro_size = 0;
   for (const auto &input_node_user : input_node_users) {
     auto node = input_node_user.first;
     if (IsPrimitiveCNode(node, prim::kPrimStridedSlice)) {
       micro_size++;
+    } else if (IsPrimitiveCNode(node, prim::kPrimDepend) || IsPrimitiveCNode(node, prim::kPrimInsertGradientOf) ||
+               IsPrimitiveCNode(node, prim::kPrimDumpGradient)) {
+      auto next_node_user = manager_->node_users()[node];
+      micro_size += MicroSize(next_node_user);
     }
   }
 
@@ -457,6 +497,14 @@ void PipelineTransformer::LabelMicroBatch() {
     if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
       auto data_users = manager_->node_users()[node_user.first];
       auto node_first = data_users.front().first;
+      for (const auto &data_user : data_users) {
+        auto data_node = data_user.first;
+        if (IsPrimitiveCNode(data_node, prim::kPrimTensorDump)) {
+          continue;
+        }
+        node_first = data_user.first;
+        break;
+      }
       if (!IsPrimitiveCNode(node_first, prim::kPrimStridedSlice) && !IsPrimitiveCNode(node_first, prim::kPrimShape)) {
         data_users.clear();
         data_users = node_user_map[node_first];
@@ -474,13 +522,17 @@ void PipelineTransformer::LabelMicroBatch() {
                         GetValue<int64_t>(GetValueNode(node_user.first->cast<CNodePtr>()->input(kIndex2))))
                    << "input, batch axis is " << batch_axis << ", micro size is : " << micro_size;
       for (auto &data_user : data_users) {
-        if (!IsPrimitiveCNode(data_user.first, prim::kPrimStridedSlice)) {
+        AnfNodeSet strided_slice_nodes;
+        FindStridedSliceNodes(data_user.first, &strided_slice_nodes);
+        if (strided_slice_nodes.size() == 0) {
           continue;
         }
-        auto micro = SetMicroBatch(data_user.first, micro_size, batch_axis);
-        SetStridedSliceStrategy(data_user.first);
-        auto cnode = data_user.first->cast<CNodePtr>();
-        BroadCastMicroBatch(cnode, &node_user_map, micro, 0);
+        for (const auto &strided_slice_node : strided_slice_nodes) {
+          auto micro = SetMicroBatch(strided_slice_node, micro_size, batch_axis);
+          SetStridedSliceStrategy(strided_slice_node);
+          auto cnode = strided_slice_node->cast<CNodePtr>();
+          BroadCastMicroBatch(cnode, &node_user_map, micro, 0);
+        }
       }
     }
   }
@@ -838,13 +890,34 @@ AnfNodeIndexSet PipelineTransformer::GetParameterLoadUsers(const AnfNodePtr &nod
           continue;
         }
         const auto &param_users = param_iter->second;
-        users.insert(param_users.begin(), param_users.end());
+        for (const auto &u : param_users) {
+          if (IsPrimitiveCNode(u.first, prim::kPrimLoad)) {
+            const auto &load_users = node_users_map.at(u.first);
+            users.insert(load_users.begin(), load_users.end());
+          } else {
+            users.insert(u);
+          }
+        }
       } else {
         users.insert(user);
       }
     }
   }
   return users;
+}
+
+static bool IsFreezedGradGraph(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (IsValueNode<FuncGraph>(cnode->input(0))) {
+    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+    if (graph->has_flag(FREEZE)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer::HandleSharedParameter() {
@@ -1106,6 +1179,8 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   }
   send->AddPrimalAttr(MICRO, value);
   send->AddPrimalAttr(DEST_RANK, MakeValue(user_node_stage));
+  auto is_freeze = IsFreezedGradGraph(parameter);
+  send->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
   auto abstract = parameter->abstract();
   if (care_node) {
     abstract = care_node->abstract();
@@ -1163,11 +1238,20 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
     recv->AddPrimalAttr(PIPELINE_PARAM, value);
     auto param = care_node ? care_node : node;
     recv->set_user_data<AnfNode>(INPUT_PARAM, param);
+    auto param_node = param->cast<ParameterPtr>();
+    if (param_node != nullptr) {
+      const auto &recv_param_info = param_node->param_info();
+      if (recv_param_info != nullptr) {
+        recv_param_info->set_is_pipeline_shared_param(true);
+      }
+    }
   } else {
     recv->AddPrimalAttr(PIPELINE_BEGIN, value);
   }
   recv->AddPrimalAttr(MICRO, value);
   recv->AddPrimalAttr(SRC_RANK, MakeValue(node_stage));
+  auto is_freeze = IsFreezedGradGraph(node);
+  recv->AddPrimalAttr(FREEZE, MakeValue(is_freeze));
   auto node_abstract = node->abstract();
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
@@ -1522,17 +1606,13 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   std::vector<AnfNodePtr> send_input{input};
   auto send = CreateCNodeByInputsAndAttr(main_graph_, SEND, SEND, send_input, attrs);
-  AnfNodePtr care_node;
-  bool is_param = true;
-  auto op_info_pair = GetOpInfoPair(input, input, &care_node, &is_param);
-  auto tensor_info = GetTensorInfo(op_info_pair, is_param);
-  auto op_info = op_info_pair.first;
-  auto index = op_info_pair.second;
-  auto slice_shape = tensor_info.slice_shape();
-  auto shape_type_pair = GetShapeType(input, slice_shape, 0);
+  bool is_param = old->HasPrimalAttr(PIPELINE_END) ? false : true;
   auto prim = GetCNodePrimitive(send);
-  prim->set_attr(SHAPE, shape_type_pair.first);
-  prim->set_attr(DTYPE, shape_type_pair.second);
+  MS_EXCEPTION_IF_NULL(prim);
+  auto old_prim = GetCNodePrimitive(old);
+  MS_EXCEPTION_IF_NULL(old_prim);
+  prim->set_attr(SHAPE, old_prim->GetAttr(SHAPE));
+  prim->set_attr(DTYPE, old_prim->GetAttr(DTYPE));
   if (!is_param) {
     if (old_is_pipeline_param) {
       MS_LOG_WITH_NODE(EXCEPTION, send) << "The old send is pipeline_param, but new send is not pipeline_param.";
@@ -1542,14 +1622,14 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
     if (!old_is_pipeline_param) {
       MS_LOG_WITH_NODE(EXCEPTION, send) << "The old send is not pipeline_param, but new send is pipeline_param.";
     }
-    send->AddPrimalAttr(PARAM_INDEX, MakeValue(index));
+    send->AddPrimalAttr(PARAM_INDEX, old->GetPrimalAttr(PARAM_INDEX));
     send->AddPrimalAttr(PIPELINE_PARAM, value);
-    send->set_user_data<OperatorInfo>(op_info);
+    send->set_user_data<OperatorInfo>(old->user_data<OperatorInfo>());
   }
   send->AddPrimalAttr(MICRO, value);
-  auto abstract = input->abstract();
-  if (care_node) {
-    abstract = care_node->abstract();
+  const auto &abstract = old->abstract();
+  if (old->HasPrimalAttr(FREEZE)) {
+    send->AddPrimalAttr(FREEZE, old->GetPrimalAttr(FREEZE));
   }
   send->set_abstract(abstract);
   if (old->has_user_data<TensorLayout>()) {
@@ -1681,6 +1761,9 @@ AnfNodePtr PipelineTransformer::GenNewRecvFromOld(const AnfNodePtr &node, const 
   recv->set_abstract(abstract_clone);
 
   recv->AddPrimalAttr(MICRO, value);
+  if (cnode->HasPrimalAttr(FREEZE)) {
+    recv->AddPrimalAttr(FREEZE, cnode->GetPrimalAttr(FREEZE));
+  }
   recv->set_user_data<TensorLayout>(std::make_shared<TensorLayout>(*tensor_layout));
   recv->set_user_data<OperatorInfo>(node->user_data<OperatorInfo>());
   return recv;
@@ -2043,8 +2126,10 @@ void PipelineTransformer::FreezeGradient() {
     auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
     constexpr std::string_view optUCE = "UCE:1";
     constexpr std::string_view optTTP = "TTP:1";
+    constexpr std::string_view optARF = "ARF:1";
     bool enableTFT =
-      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos);
+      !tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos ||
+                          tftEnv.find(optARF) != std::string::npos);
     for (auto &node : nodes) {
       if (!IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatusV2) && !IsTFTAllReduce(node)) {
         continue;

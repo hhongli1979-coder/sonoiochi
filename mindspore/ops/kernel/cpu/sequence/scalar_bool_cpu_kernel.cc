@@ -17,8 +17,7 @@
 #include "kernel/cpu/sequence/scalar_bool_cpu_kernel.h"
 #include <utility>
 #include <algorithm>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "include/common/thread_pool.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 
 namespace mindspore {
@@ -49,9 +48,7 @@ bool ScalarBoolCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inp
                                           const std::vector<KernelTensor *> &,
                                           const std::vector<KernelTensor *> &outputs) {
   T *input_x = GetDeviceAddress<T>(inputs, 0);
-  MS_EXCEPTION_IF_NULL(input_x);
   bool *output = GetDeviceAddress<bool>(outputs, 0);
-  MS_EXCEPTION_IF_NULL(output);
   *output = static_cast<bool>(*input_x);
   return true;
 }

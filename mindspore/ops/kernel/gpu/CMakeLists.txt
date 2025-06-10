@@ -1,8 +1,6 @@
 include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 include_directories(${CUDNN_INCLUDE_PATH} ${CUDA_PATH} ${CUDA_INCLUDE_DIRS} ${CUPTI_INCLUDE_DIRS})
 
-include(${CMAKE_SOURCE_DIR}/cmake/gpu_env_setup.cmake)
-
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor -Wno-overloaded-virtual")
 endif()
@@ -71,7 +69,7 @@ set_property(SOURCE ${GPU_SRC_LIST} ${AKG_GPU_SRC_LIST}
 
 if(ENABLE_GPU)
     add_library(mindspore_ops_gpu STATIC ${GPU_SRC_LIST} ${AKG_GPU_SRC_LIST})
-    add_dependencies(mindspore_ops_gpu proto_input)
+    target_link_libraries(mindspore_ops_gpu PRIVATE mindspore_ops_kernel_common)
     if(CMAKE_SYSTEM_NAME MATCHES "Windows")
         target_compile_definitions(mindspore_ops_gpu PRIVATE BUILDING_GPU_DLL)
     endif()

@@ -15,15 +15,18 @@
  */
 
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
-#include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
 #include "mindapi/base/types.h"
 #include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/nn_ops.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "infer/renorm.h"
 #include "infer/scatter_update.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace expander {
@@ -186,17 +189,38 @@ REG_FALLBACK_BUILDER("Dense").SetBody(BODYFUNC(ib) {
   return {ret};
 });
 
+DEF_PURE_SHAPE_CALC(g_nonzero_ext_shapecalc)
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    auto &x_shape = inputs.at(kIndex0);
+    ShapeVector reshape_x_shape = x_shape;
+    if (x_shape.size() == 0) {
+      reshape_x_shape.push_back(kIndex1);
+    }
+    return {reshape_x_shape};
+  })
+  .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
+    int64_t ret_size = -1LL;
+    if (!IsDynamicRank(inputs[0])) {
+      if (inputs[0].size() == 0) {
+        ret_size = 1;
+      } else {
+        ret_size = inputs[0].size();
+      }
+    }
+    return {ret_size};
+  });
+
 REG_FALLBACK_BUILDER("NonZeroExt").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
-  auto output_tensor = ib->Emit("NonZero", {input});
   auto input_shape = input->shape();
   if (IsDynamicRank(input_shape)) {
     MS_EXCEPTION(ValueError)
       << "For `NonZeroExt` op, would use unstack op, the dynamic rank is not support on input be empty.";
   }
-  auto num = SizeToLong(input_shape.size());
-  auto output_tuple =
-    ib->Emit("Unstack", {output_tensor}, {{"num", MakeValue(num)}, {"axis", MakeValue<int64_t>(1LL)}});
+  auto shape = ib->ShapeCalc(g_nonzero_ext_shapecalc, {input})[0];
+  auto expanded_input = ib->Reshape(input, shape);
+  auto output_tensor = ib->Emit("NonZero", {expanded_input});
+  auto output_tuple = ib->Emit("Unstack", {output_tensor}, {{"axis", MakeValue<int64_t>(1LL)}});
   return {output_tuple};
 });
 
@@ -834,10 +858,10 @@ REG_FALLBACK_BUILDER("Index").SetBody(BODYFUNC(ib) {
       }
       // The InnerNonZero(input) output shape is (rank) * (non zero number)
       auto nonzero_tensor = ib->Emit("InnerNonZero", {tensor});
-      auto unstack_tensor = ib->Emit("Unstack", {nonzero_tensor}, {{"axis", MakeValue<int64_t>(0LL)}});
-      // The nonzero and unstack will generation tuple[tensor], the tuple size is input's rank
+      auto dim = ib->Value<int64_t>(0);
       for (int64_t j = 0; j < rank; j++) {
-        new_indices.emplace_back(ib->TupleGetItem(unstack_tensor, j));
+        auto select_tensor = ib->Emit("SelectExtView", {nonzero_tensor, dim, ib->Value<int64_t>(j)});
+        new_indices.emplace_back(select_tensor);
       }
     } else {
       new_indices.emplace_back(tensor);
@@ -924,12 +948,17 @@ REG_FALLBACK_BUILDER("InplaceIndexPut").SetBody(BODYFUNC(ib) {
                                    << srcIdx;
         }
       }
-      // The InnerNonZero(input) output shape is (rank) * (non zero number)
-      auto nonzero_tensor = ib->Emit("InnerNonZero", {tensor});
-      auto unstack_tensor = ib->Emit("Unstack", {nonzero_tensor}, {{"axis", MakeValue<int64_t>(0LL)}});
-      // The nonzero and unstack will generation tuple[tensor], the tuple size is input's rank
-      for (int64_t j = 0; j < rank; j++) {
-        new_indices.emplace_back(ib->TupleGetItem(unstack_tensor, j));
+      // For aclnnIndexPutImpl op, the indices element dtype supports bool.
+      if (type_id == kNumberTypeUInt8) {
+        // The InnerNonZero(input) output shape is (rank) * (non zero number)
+        auto nonzero_tensor = ib->Emit("InnerNonZero", {tensor});
+        auto dim = ib->Value<int64_t>(0);
+        for (int64_t j = 0; j < rank; j++) {
+          auto select_tensor = ib->Emit("SelectExtView", {nonzero_tensor, dim, ib->Value<int64_t>(j)});
+          new_indices.emplace_back(select_tensor);
+        }
+      } else {
+        new_indices.emplace_back(tensor);
       }
     } else {
       new_indices.emplace_back(tensor);

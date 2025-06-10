@@ -23,14 +23,15 @@
 #include <string>
 
 #include "utils/digamma_helper.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace polygamma_cpu {
 namespace {
 constexpr size_t kInputIndex0 = 0;
 constexpr size_t kInputIndex1 = 1;
-constexpr size_t kOutputIndex = 0;
+constexpr size_t kOutputIdx = 0;
 constexpr size_t kInputsNum = 2;
 constexpr size_t kOutputsNum = 1;
 }  // namespace
@@ -203,9 +204,9 @@ bool PolygammaCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor 
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputsNum, kernel_name_);
 
-  auto input_a = reinterpret_cast<T1 *>(inputs[0]->device_ptr());
-  auto input_x = reinterpret_cast<T2 *>(inputs[1]->device_ptr());
-  auto output_y = reinterpret_cast<T2 *>(outputs[0]->device_ptr());
+  auto input_a = GetDeviceAddress<T1>(inputs, kIndex0);
+  auto input_x = GetDeviceAddress<T2>(inputs, kIndex1);
+  auto output_y = GetDeviceAddress<T2>(outputs, kIndex0);
 
   for (int64_t i = 0; i < x_tensor_size_; i++) {
     *(output_y + i) = ScalarPolygamma<T1, T2>(*input_a, *(input_x + i));
@@ -224,5 +225,6 @@ std::vector<KernelAttr> PolygammaCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Polygamma, PolygammaCpuKernelMod);
+}  // namespace polygamma_cpu
 }  // namespace kernel
 }  // namespace mindspore

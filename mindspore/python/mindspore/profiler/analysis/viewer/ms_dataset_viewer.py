@@ -18,14 +18,14 @@ from collections import defaultdict
 from typing import List, Dict, Any
 
 from mindspore import log as logger
-from mindspore.profiler.common.constant import FileConstant, EventConstant
+from mindspore.profiler.common.constant import FileConstant
 from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
 from mindspore.profiler.analysis.parser.timeline_event.fwk_event import (
     FwkCompleteEvent,
     OpRangeStructField,
-    FwkArgsDecoder
 )
+from mindspore.profiler.common.log import ProfilerLogger
 
 
 class MsDatasetViewer(BaseViewer):
@@ -41,30 +41,37 @@ class MsDatasetViewer(BaseViewer):
             kwargs.get("ascend_profiler_output_path"),
             self._DATASET_FILE_NAME
         )
+        self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
+        ProfilerLogger.init(self._ascend_ms_dir)
+        self._logger = ProfilerLogger.get_instance()
 
     def save(self, data: Dict[str, Any]) -> None:
         """Process and save dataset profiling data."""
+        self._logger.info("MsDatasetViewer start")
         try:
             op_range_list = data.get("mindspore_op_list", [])
             dataset_statistics = self._calculate_data(op_range_list)
             self._save_data(dataset_statistics)
         except Exception as e: # pylint: disable=W0703
-            logger.error("Failed to save dataset.csv: %s", e)
+            self._logger.error("Failed to save dataset.csv: %s", e, exc_info=True)
+        self._logger.info("MsDatasetViewer end")
 
     def _save_data(self, dataset_statistics: List[List[Any]]) -> None:
         """Save dataset statistics to a CSV file."""
         if not dataset_statistics:
             return
+        self._logger.info("Save dataset statistics start")
         FileManager.create_csv_file(self._save_path, dataset_statistics, self._COL_NAMES)
+        self._logger.info("Save dataset statistics done")
 
     def _calculate_data(self, fwk_tlv_data: List[Dict]) -> List[List[Any]]:
         """Calculate statistics for dataset operations."""
         dataset_op_data = []
         for data in fwk_tlv_data:
-            if (data[FileConstant.FIX_SIZE_DATA][OpRangeStructField.START_NS.value] <
-                    data[FileConstant.FIX_SIZE_DATA][OpRangeStructField.END_NS.value]):  # dur > 0
-                name = data.get(FwkArgsDecoder.TLV_TYPES.get(EventConstant.OP_NAME), "")
-                if name.split('::')[0] == self._DATASET_OP_PREFIX:
+            if (data[FileConstant.FIX_SIZE_DATA][OpRangeStructField.START_TIME_NS.value] <
+                    data[FileConstant.FIX_SIZE_DATA][OpRangeStructField.END_TIME_NS.value]):  # dur > 0
+                name = data.get(OpRangeStructField.MODULE_GRAPH.value, "")
+                if name == self._DATASET_OP_PREFIX:
                     dataset_op_data.append(FwkCompleteEvent(data))
 
         dataset_op_stats = defaultdict(list)

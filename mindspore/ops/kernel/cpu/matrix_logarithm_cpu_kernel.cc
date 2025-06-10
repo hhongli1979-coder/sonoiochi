@@ -19,12 +19,13 @@
 #include <complex>
 #include <cmath>
 #include <chrono>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "Eigen/Core"
 #include "unsupported/Eigen/CXX11/Tensor"
 
 namespace mindspore {
 namespace kernel {
+namespace matrix_logarithm_cpu {
 namespace {
 constexpr size_t kInputSize = 1;
 constexpr size_t kOutputSize = 1;
@@ -91,8 +92,8 @@ std::vector<KernelAttr> MatrixLogarithmCpuKernelMod::GetOpSupport() {
 template <typename T>
 void MatrixLogarithmCpuKernelMod::LaunchMatrixLogarithm(const std::vector<KernelTensor *> &inputs,
                                                         const std::vector<KernelTensor *> &outputs) {
-  auto input_x = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto output_y = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  auto input_x = GetDeviceAddress<T>(inputs, 0);
+  auto output_y = GetDeviceAddress<T>(outputs, 0);
   typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> MatrixXd;
   size_t shape_size = shape_x_.size();
   auto m = IntToSize(shape_x_[shape_size - 1]);
@@ -122,5 +123,6 @@ void MatrixLogarithmCpuKernelMod::LaunchMatrixLogarithm(const std::vector<Kernel
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, MatrixLogarithm, MatrixLogarithmCpuKernelMod);
+}  // namespace matrix_logarithm_cpu
 }  // namespace kernel
 }  // namespace mindspore

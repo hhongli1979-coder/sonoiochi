@@ -16,13 +16,16 @@
 #include "kernel/cpu/apply_proximal_gradient_descent_cpu_kernel.h"
 #include <algorithm>
 #include <functional>
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
 #include "kernel/cpu/nnacl/op_base.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "kernel/cpu/nnacl/fp32_grad/apply_proximal_gradient_descent_fp32.h"
 #include "kernel/cpu/nnacl/intrinsics/ms_simd_instructions.h"
 #include "ops_utils/op_utils.h"
 
+namespace mindspore {
+namespace kernel {
+namespace apply_proximal_gradient_descent_cpu {
 namespace {
 constexpr size_t kApplyProximalGradientDescentInputsNum = 5;
 constexpr size_t kApplyProximalGradientDescentOutputsNum = 1;
@@ -56,9 +59,6 @@ T Max(T x, T y) {
   return y;
 }
 }  // namespace
-
-namespace mindspore {
-namespace kernel {
 bool ApplyProximalGradientDescentCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                                     const std::vector<KernelTensor *> &outputs) {
   dtype_ = inputs[0]->dtype_id();
@@ -149,11 +149,11 @@ int ApplyProximalGradientDescentCpuKernelMod::Resize(const std::vector<KernelTen
 template <typename T>
 void ApplyProximalGradientDescentCpuKernelMod::LaunchKernelDefault(const std::vector<KernelTensor *> &inputs,
                                                                    const std::vector<KernelTensor *> &) {
-  auto var_addr = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto alpha_addr = reinterpret_cast<T *>(inputs[1]->device_ptr());
-  auto l1_addr = reinterpret_cast<T *>(inputs[2]->device_ptr());
-  auto l2_addr = reinterpret_cast<T *>(inputs[3]->device_ptr());
-  auto delta_addr = reinterpret_cast<T *>(inputs[4]->device_ptr());
+  auto var_addr = GetDeviceAddress<T>(inputs, kIndex0);
+  auto alpha_addr = GetDeviceAddress<T>(inputs, kIndex1);
+  auto l1_addr = GetDeviceAddress<T>(inputs, kIndex2);
+  auto l2_addr = GetDeviceAddress<T>(inputs, kIndex3);
+  auto delta_addr = GetDeviceAddress<T>(inputs, kIndex4);
   auto task = [this, &var_addr, &alpha_addr, &l1_addr, &l2_addr, &delta_addr](size_t start, size_t end) {
     auto cur_input_elements = end - start;
     for (size_t b = 0; b < static_cast<size_t>(batch_size_); b++) {
@@ -214,5 +214,6 @@ bool ApplyProximalGradientDescentCpuKernelMod::Launch(const std::vector<kernel::
   return true;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ApplyProximalGradientDescent, ApplyProximalGradientDescentCpuKernelMod);
+}  // namespace apply_proximal_gradient_descent_cpu
 }  // namespace kernel
 }  // namespace mindspore

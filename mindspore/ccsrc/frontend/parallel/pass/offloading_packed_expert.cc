@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Huawei Technologies Co., Ltd
+ * Copyright 2024-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,6 +37,15 @@
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "frontend/parallel/device_matrix.h"
 #include "pipeline/jit/ps/action.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace parallel {
@@ -134,8 +143,6 @@ CNodePtrPair FindAlltoallPair(const FuncGraphManagerPtr &manager, const CNodePtr
     CNodePtrPair null_alltoall_pair(nullptr, nullptr);
     return null_alltoall_pair;
   }
-
-  MS_LOG(INFO) << "check if keynode has expert_num and pe_num " << GetCNodePrimitive(marked_node)->name();
 
   CNodePtrPair alltoall_pair(front_alltoall, back_alltoall);
   return alltoall_pair;
@@ -421,7 +428,10 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
   for (size_t j = 0; j < value_ptr_vec.size(); j++) {
     auto shape_value = GetValue<int64_t>(value_ptr_vec[j]);
     if (j == scale_dim) {
-      shape_value /= SizeToLong(scale_factor);
+      auto shape_change = shape_value / SizeToLong(scale_factor);
+      if (shape_change > 0) {
+        shape_value = shape_change;
+      }
     }
     new_shape.push_back(shape_value);
   }
@@ -432,7 +442,10 @@ CNodePtr CloneReshapeNode(const AnfNodePtr &input_node, mindspore::HashMap<CNode
 
   std::vector<TypeId> dtypes = {common::AnfAlgo::GetOutputInferDataType(input_cnode, 0)};
   auto shape = common::AnfAlgo::GetOutputInferShape(input_cnode, 0);
-  shape[scale_dim] /= SizeToLong(scale_factor);
+  auto shape_change = shape[scale_dim] / SizeToLong(scale_factor);
+  if (shape_change > 0) {
+    shape[scale_dim] = shape_change;
+  }
   std::vector<ShapeVector> shapes(1, shape);
   common::AnfAlgo::SetOutputInferTypeAndShape(dtypes, shapes, reshape_cnode.get());
   reshape_cnode->set_scope(input_cnode->scope());

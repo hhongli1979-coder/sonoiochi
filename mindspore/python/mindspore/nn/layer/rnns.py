@@ -256,6 +256,7 @@ class _DynamicGRUAscend(Cell):
         self.gru = P.DynamicGRUV2(gate_order='rzh')
         self.transpose = P.Transpose()
         self.dtype = mstype.float16
+        self.cast = P.Cast()
 
     def construct(self, x, h_0, seq_length, w_ih, w_hh, b_ih, b_hh):
         '''Dynamic GRU module on Ascend'''
@@ -688,7 +689,7 @@ class GRU(_RNNBase):
     are learnable weights between the output and the input in the formula. For instance,
     :math:`W_{ir}, b_{ir}` are the weight and bias used to transform from input :math:`x` to :math:`r`.
     Details can be found in paper
-    `Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation
+    `Learning Phrase Representations using RNN Encoder-Decoder for Statistical Machine Translation
     <https://aclanthology.org/D14-1179.pdf>`_.
 
     Note:

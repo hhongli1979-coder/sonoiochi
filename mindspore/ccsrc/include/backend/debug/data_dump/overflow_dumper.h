@@ -19,12 +19,11 @@
 #include <memory>
 #include <string>
 #include <map>
-#include "include/common/utils/anfalgo.h"
-#include "mindspore/ccsrc/kernel/kernel.h"
+#include "common/kernel.h"
 
 namespace mindspore {
 namespace debug {
-class BACKEND_EXPORT OverflowDumper {
+class BACKEND_COMMON_EXPORT OverflowDumper {
  public:
   OverflowDumper() = default;
   virtual ~OverflowDumper() = default;

@@ -23,11 +23,12 @@
 #include <complex>
 
 #include "mindspore/ops/infer/renorm.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "include/common/thread_pool.h"
 
 namespace mindspore {
 namespace kernel {
+namespace renorm_cpu {
 namespace {
 constexpr size_t kRenormInputsNum = 1;
 constexpr size_t kRenormOutputsNum = 1;
@@ -109,8 +110,8 @@ bool RenormCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> 
                                       const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kRenormInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kRenormOutputsNum, kernel_name_);
-  auto *x = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
-  auto *output = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
+  auto *x = GetDeviceAddress<T>(inputs, kIndex0);
+  auto *output = GetDeviceAddress<T>(outputs, kIndex0);
   CheckAndInitParams();
 
   auto axis_size = axis_size_;      // maximum parallel number
@@ -169,5 +170,6 @@ std::vector<KernelAttr> RenormCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Renorm, RenormCpuKernelMod);
+}  // namespace renorm_cpu
 }  // namespace kernel
 }  // namespace mindspore

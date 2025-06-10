@@ -18,11 +18,12 @@
 #include <algorithm>
 #include <functional>
 #include <unordered_map>
-#include "kernel/ops_utils.h"
+#include "common/kernel_utils.h"
 #include "infer/ops_func_impl/resize_linear_1d_grad.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore::kernel {
+namespace resize_linear_1d_grad_cpu {
 constexpr auto kResizeLinear1DGrad = "ResizeLinear1DGrad";
 constexpr const size_t kResizeLinear1DGradInputsNum = 3;
 constexpr const size_t kResizeLinear1DGradOutputsNum = 1;
@@ -51,9 +52,7 @@ bool ResizeLinear1DGradCpuKernelMod::LaunchKernel(const std::vector<kernel::Kern
                                                   const std::vector<KernelTensor *> &workspace,
                                                   const std::vector<kernel::KernelTensor *> &outputs) {
   auto grad_output = GetDeviceAddress<T>(inputs, kIndex0);
-  MS_ERROR_IF_NULL_W_RET_VAL(grad_output, false);
   auto grad_input = GetDeviceAddress<T>(outputs, kIndex0);
-  MS_ERROR_IF_NULL_W_RET_VAL(grad_input, false);
 
   if (output_width_ == input_width_) {
     auto task = [grad_output, grad_input](size_t start, size_t end) {
@@ -176,4 +175,5 @@ int ResizeLinear1DGradCpuKernelMod::Resize(const std::vector<KernelTensor *> &in
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, ResizeLinear1DGrad, []() {
   return std::make_shared<ResizeLinear1DGradCpuKernelMod>(kResizeLinear1DGrad);
 });
+}  // namespace resize_linear_1d_grad_cpu
 }  // namespace mindspore::kernel

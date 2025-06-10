@@ -33,7 +33,7 @@ struct BinaryCrossEntropyParams {
   ShapeVector logits;
   ShapeVector labels;
   ShapeVector weight;
-  int64_t mode;  // 0-----None, 1------reducemean, 2-------reducesum
+  int64_t mode;  // 0-----ReduceSum, 1------ReduceMean, 2-------None
   ShapeVector expect_shape;
   TypePtr type;
 };
@@ -47,7 +47,7 @@ class TestBinaryCrossEntropyExpander : public TestGraphKernelExpander,
   void SetUp() override {
     SetDeviceTarget(kAscendDevice);
     std::map<std::string, std::string> jit_config;
-    jit_config["graph_kernel_flags"] = "--kernel_generator=DVM";
+    jit_config["graph_kernel_flags"] = "--kernel_generator=DVM --enable_expand_ops=BinaryCrossEntropy";
     graphkernel::GraphKernelFlags::SaveJitConfig(jit_config);
   }
 };

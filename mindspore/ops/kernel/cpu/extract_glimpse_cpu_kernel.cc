@@ -23,9 +23,12 @@
 #include <cmath>
 #include <tuple>
 #include <type_traits>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/infer/extract_glimpse.h"
 
+namespace mindspore {
+namespace kernel {
+namespace extract_glimpse_cpu {
 namespace {
 const size_t kDataSizeThreshold = 4 * 1024;
 using std::random_device;
@@ -37,8 +40,6 @@ std::uniform_real_distribution<float> dis_uniform(-1, 1);
 std::normal_distribution<float> dis_normal(kNumber10, kNumber11);
 }  // namespace
 
-namespace mindspore {
-namespace kernel {
 bool ExtractGlimpseCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                       const std::vector<KernelTensor *> &outputs) {
   constexpr size_t input_num = 3;
@@ -99,6 +100,7 @@ bool ExtractGlimpseCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *
 }
 
 void Necessity(uint64_t un, bool u_n, float *y_d, uint64_t p_y, string no) {
+  MS_EXCEPTION_IF_NULL(y_d);
   if (u_n) {
     y_d[p_y + un] = dis_uniform(gen);
   } else if (no == "zero") {
@@ -145,9 +147,13 @@ bool ExtractGlimpseCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTe
   const size_t kNumber8 = 8;
   const size_t kNumber1024 = 1024;
   float *x_data = static_cast<float *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(x_data);
   int32_t *ss_data = static_cast<int32_t *>(inputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(ss_data);
   float *offsets_data = static_cast<float *>(inputs[kInputIndex3]->device_ptr());
+  MS_EXCEPTION_IF_NULL(offsets_data);
   float *y_data = static_cast<float *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(y_data);
   uint64_t batch_cnt = static_cast<uint64_t>(input_shape_[0]);
   uint64_t image_height = static_cast<uint64_t>(input_shape_[1]);
   uint64_t image_width = static_cast<uint64_t>(input_shape_[kInputIndex3]);
@@ -225,5 +231,6 @@ std::vector<KernelAttr> ExtractGlimpseCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ExtractGlimpse, ExtractGlimpseCpuKernelMod);
+}  // namespace extract_glimpse_cpu
 }  // namespace kernel
 }  // namespace mindspore

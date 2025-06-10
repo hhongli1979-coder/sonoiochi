@@ -16,8 +16,11 @@
 #include "kernel/cpu/adaptive_max_pool_3d_cpu_kernel.h"
 
 #include <functional>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
+namespace mindspore {
+namespace kernel {
+namespace adaptive_max_pool_3d_cpu {
 namespace {
 #define ADAPTIVE_MAX_POOL_3D_COMPUTE_CASE(TYPENUM, DTYPE) \
   case (TYPENUM): {                                       \
@@ -25,9 +28,6 @@ namespace {
     break;                                                \
   }
 }  // namespace
-
-namespace mindspore {
-namespace kernel {
 constexpr size_t kInputNumDims5 = 5;
 constexpr size_t kInputShapeDims4 = 4;
 
@@ -59,6 +59,10 @@ int AdaptiveMaxPool3DCpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
     return KRET_RESIZE_FAILED;
   }
   auto output_size_shape = inputs[kIndex1]->GetShapeVector();
+  if (CHECK_SHAPE_NULL(input_shape_, kernel_name_, "input") ||
+      CHECK_SHAPE_NULL(output_size_shape, kernel_name_, "output")) {
+    return KRET_RESIZE_FAILED;
+  }
   if (output_size_shape.size() != 1) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', output size dimensions should be equal to 1, but got "
                   << output_size_shape.size() << ".";
@@ -151,6 +155,7 @@ bool AdaptiveMaxPool3DCpuKernelMod::Launch(const std::vector<KernelTensor *> &in
     output_shape_.push_back(input_shape_[1]);
   }
   auto output_size_ptr = static_cast<int32_t *>(inputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_size_ptr);
   const size_t kOutputSizeDims = 3;
   for (size_t i = 0; i < kOutputSizeDims; ++i) {
     const int32_t elem = output_size_ptr[i];
@@ -258,8 +263,11 @@ template <typename T>
 void AdaptiveMaxPool3DCpuKernelMod::AdaptiveMaxPool3DCompute(const std::vector<KernelTensor *> &inputs,
                                                              const std::vector<KernelTensor *> &outputs) {
   auto input_data = static_cast<T *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_data);
   auto output_data = static_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_data);
   auto indices_data = static_cast<int32_t *>(outputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(indices_data);
   if (input_shape_.size() == kInputShapeDims4) {
     (void)input_shape_.insert(input_shape_.begin(), 1);
   }
@@ -283,12 +291,13 @@ void AdaptiveMaxPool3DCpuKernelMod::AdaptiveMaxPool3DCompute(const std::vector<K
     ComputeKernel(input_data, output_data, indices_data, start, end);
   };
 
-  // The AdaptiveMaxPool3D will be reinit in graph mode, so the ParallelLaunchAutoSearch dose not work, use
+  // The AdaptiveMaxPool3D will be reinit in graph mode, so the ParallelLaunchAutoSearch does not work, use
   // ParallelLaunch instead.
   const float block_size = 1.0;
   ParallelLaunch(shard_adaptive_max_pool_3d, output_size_T_, block_size);
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, AdaptiveMaxPool3D, AdaptiveMaxPool3DCpuKernelMod);
+}  // namespace adaptive_max_pool_3d_cpu
 }  // namespace kernel
 }  // namespace mindspore

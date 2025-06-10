@@ -1,11 +1,11 @@
 #operator split_tensor
 split_tensor:
   args:
-    input_x:
+    input:
       dtype: tensor
-    split_int:
+    split_size:
       dtype: int
-    axis:
+    dim:
       dtype: int
       default: 0
   returns:
@@ -14,6 +14,7 @@ split_tensor:
   view: True
   dispatch:
     enable: True
+    CPU: None
+    GPU: None
   function:
     disable: True
-    

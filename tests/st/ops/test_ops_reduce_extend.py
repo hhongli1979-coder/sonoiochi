@@ -15,12 +15,8 @@
 import pytest
 import numpy as np
 import mindspore as ms
-import mindspore.ops.function as F
 import mindspore.common.dtype as mstype
-from mindspore import nn
-from mindspore import Tensor
-from mindspore.ops.function import prod
-from mindspore.ops.function.math_func import mean_ext as mean
+from mindspore import nn, Tensor, mint, value_and_grad
 from mindspore.ops.composite import GradOperation
 from tests.st.utils import test_utils
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -48,7 +44,7 @@ class ProdNet(nn.Cell):
         self.dtype = dtype
 
     def construct(self, x, keep_dims=False):
-        return prod(x, self.axis, keep_dims, self.dtype)
+        return mint.prod(x, self.axis, keep_dims, dtype=self.dtype)
 
 
 class ProdGradNet(nn.Cell):
@@ -62,15 +58,15 @@ class ProdGradNet(nn.Cell):
 
 
 def mean_func(x, axis=None, keep_dims=False, dtype=None):
-    return mean(x, axis, keep_dims, dtype)
+    return mint.mean(x, axis, keep_dims, dtype=dtype)
 
 
 def sum_func(x, axis=None, keep_dims=False, dtype=None):
-    return F.sum(x, axis, keep_dims, dtype=dtype)
+    return mint.sum(x, axis, keep_dims, dtype=dtype)
 
 
 def prod_func(x, axis=None, keep_dims=False, dtype=None):
-    return prod(x, axis, keep_dims, dtype)
+    return mint.prod(x, axis, keep_dims, dtype=dtype)
 
 
 @test_utils.run_with_cell
@@ -448,3 +444,36 @@ def test_prod_default_dtype(axis, in_dtype, context_mode):
     x1 = generate_random_input((3, 4, 5), mstype.dtype_to_nptype(in_dtype))
     grads = ProdGradNet(ProdNet(axis, None))(Tensor(x1), False)
     np.testing.assert_equal(grads.dtype, in_dtype)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@pytest.mark.parametrize("mode", ["pynative", "kbk"])
+def test_mean_scalar_view_tensor(mode):
+    """
+    Feature: pyboost function.
+    Description: test function mean backward with scalar view tensor.
+    Expectation: expect correct result.
+    """
+    def mean_stack_func(x1, x2, x3):
+        y1 = mint.mean(x1)
+        y2 = mint.mean(x2)
+        y3 = mint.mean(x3)
+        z = mint.stack([y1, y2, y3], dim=0)
+        return z
+
+    if mode == 'pynative':
+        ms.context.set_context(mode=ms.PYNATIVE_MODE)
+    elif mode == 'kbk':
+        ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O0')
+    else:
+        ms.context.set_context(mode=ms.GRAPH_MODE, jit_level='O2')
+
+    x1 = Tensor(0.01, ms.float32)
+    x2 = Tensor(0.01, ms.float32)
+    x3 = Tensor(0.01, ms.float32)
+    _, grads = value_and_grad(mean_stack_func, grad_position=(0, 1, 2))(x1, x2, x3)
+
+    for grad in grads:
+        np.testing.assert_equal(grad.shape, ())
+        np.testing.assert_equal(grad.dtype, ms.float32)
+        np.testing.assert_allclose(grad.asnumpy(), np.array(1).astype(np.float32), rtol=0)

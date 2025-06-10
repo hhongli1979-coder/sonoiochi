@@ -24,7 +24,7 @@
 #include <utility>
 #include "ir/dtype.h"
 #include "ir/kernel_info_dev.h"
-#include "kernel/kernel.h"
+#include "common/kernel.h"
 #include "include/backend/visible.h"
 namespace mindspore {
 class GraphKernelInfo {
@@ -36,7 +36,7 @@ class GraphKernelInfo {
 
 using GraphKernelInfoCreator = std::function<std::shared_ptr<GraphKernelInfo>()>;
 
-class BACKEND_EXPORT GraphKernelInfoManager {
+class BACKEND_COMMON_EXPORT GraphKernelInfoManager {
  public:
   static GraphKernelInfoManager &Instance() {
     static GraphKernelInfoManager instance{};

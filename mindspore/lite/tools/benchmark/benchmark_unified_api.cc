@@ -504,8 +504,6 @@ int BenchmarkUnifiedApi::InitMSContext(const std::shared_ptr<mindspore::Context>
 #ifndef ENABLE_CLOUD_FUSION_INFERENCE
   if (flags_->delegate_mode_ == "CoreML") {
     context->SetBuiltInDelegate(kCoreML);
-  } else if (flags_->delegate_mode_ == "NNAPI") {
-    context->SetBuiltInDelegate(kNNAPI);
   }
   context->SetEnableParallel(flags_->enable_parallel_);
 #endif
@@ -894,6 +892,7 @@ int BenchmarkUnifiedApi::MarkPerformance() {
   std::cout << "Running warm up loops..." << std::endl;
   std::vector<MSTensor> outputs;
   for (int i = 0; i < flags_->warm_up_loop_count_; i++) {
+    outputs = {};
     auto status = ms_model_.Predict(ms_inputs_for_api_, &outputs);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "Inference error ";
@@ -914,6 +913,7 @@ int BenchmarkUnifiedApi::MarkPerformance() {
       tensor.MutableData();  // prepare data
     }
     auto start = GetTimeUs();
+    outputs = {};
     auto status = ms_model_.Predict(ms_inputs_for_api_, &outputs, ms_before_call_back_, ms_after_call_back_);
     if (status != kSuccess) {
       MS_LOG(ERROR) << "Inference error ";
@@ -1461,6 +1461,10 @@ int BenchmarkUnifiedApi::GetBenchmarkResult() {
     if (status != RET_OK) {
       MS_LOG(ERROR) << "Run MarkAccuracy error: " << status;
       std::cout << "Run MarkAccuracy error: " << status << std::endl;
+      Status finalize_ret = ms_model_.Finalize();
+      if (finalize_ret == kSuccess) {
+        MS_LOG(INFO) << "Benchmark finalize executed success.";
+      }
       return status;
     }
   } else {

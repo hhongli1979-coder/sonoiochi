@@ -18,9 +18,11 @@
 #include <complex>
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
 
 namespace mindspore {
 namespace kernel {
+namespace unsorted_segment_arithmetic_cpu {
 namespace {
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
@@ -95,8 +97,11 @@ bool UnsortedSegmentArithmeticCpuKernelMod::LaunchKernel(const std::vector<kerne
   T init_value = GetInitValue<T>(kernel_name_);
 
   T *input_src_addr = reinterpret_cast<T *>(inputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_src_addr);
   S *ids_src_addr = reinterpret_cast<S *>(inputs[kIndex1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(ids_src_addr);
   T *output_src_addr = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_src_addr);
 
   for (int64_t i = 0; i < batch_size_; i++) {
     T *input_addr = input_src_addr + i * in_stride_;
@@ -240,5 +245,6 @@ MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnsortedSegmentMin, UnsortedSegmentAri
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnsortedSegmentMax, UnsortedSegmentArithmeticCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnsortedSegmentSum, UnsortedSegmentArithmeticCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, UnsortedSegmentProd, UnsortedSegmentArithmeticCpuKernelMod);
+}  // namespace unsorted_segment_arithmetic_cpu
 }  // namespace kernel
 }  // namespace mindspore

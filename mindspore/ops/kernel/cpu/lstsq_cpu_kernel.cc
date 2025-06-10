@@ -16,11 +16,12 @@
 
 #include "kernel/cpu/lstsq_cpu_kernel.h"
 #include <Eigen/Dense>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "kernel/common_utils.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "common/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
+namespace lstsq_cpu {
 namespace {
 constexpr size_t kLstsqInputsNum = 2;
 constexpr size_t kLstsqOutputsNum = 1;
@@ -50,6 +51,12 @@ int LstsqCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
 
   input_0_shape_ = inputs[kIndex0]->GetDeviceShapeVector();
   input_1_shape_ = inputs[kIndex1]->GetDeviceShapeVector();
+  if (IsShapeNone(input_0_shape_)) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the input can not be a empty tensor, but got: " << input_0_shape_;
+  }
+  if (IsShapeNone(input_1_shape_)) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", the input can not be a empty tensor, but got: " << input_1_shape_;
+  }
   if (input_0_shape_.size() != kXDimNum) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the input x tensor's rank must be 2 for 'Lstsq' Op, but x tensor's rank is "
@@ -89,8 +96,11 @@ template <typename T1, typename T2>
 void LstsqCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
   auto input_0_addr = reinterpret_cast<T2 *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_0_addr);
   auto input_1_addr = reinterpret_cast<T2 *>(inputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_1_addr);
   auto output_addr = reinterpret_cast<T2 *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_addr);
   size_t m = static_cast<size_t>(input_0_shape_[0]);
   size_t n = static_cast<size_t>(input_0_shape_[1]);
   size_t k = 0;
@@ -128,5 +138,6 @@ void LstsqCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Lstsq, LstsqCpuKernelMod);
+}  // namespace lstsq_cpu
 }  // namespace kernel
 }  // namespace mindspore

@@ -19,11 +19,12 @@
 #include <algorithm>
 #include <string>
 #include <map>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/infer/stack.h"
 
 namespace mindspore {
 namespace kernel {
+namespace pack_cpu {
 namespace {
 constexpr size_t kPackOutputsNum = 1;
 }  // namespace
@@ -73,6 +74,7 @@ bool PackFwdCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num_, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPackOutputsNum, kernel_name_);
   auto *output = reinterpret_cast<char *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output);
   std::vector<char *> inputs_host;
   for (size_t i = 0; i < inputs.size(); i++) {
     (void)inputs_host.emplace_back(reinterpret_cast<char *>(inputs[i]->device_ptr()));
@@ -136,5 +138,6 @@ std::vector<KernelAttr> PackFwdCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Stack, PackFwdCpuKernelMod);
+}  // namespace pack_cpu
 }  // namespace kernel
 }  // namespace mindspore

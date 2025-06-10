@@ -25,11 +25,11 @@
 #include "include/common/utils/parallel_context.h"
 #include "proto/topology.pb.h"
 #include "kernel/framework_utils.h"
-#include "kernel/cpu/rpc/rpc_recv_kernel.h"
+#include "plugin/device/cpu/kernel/rpc/rpc_recv_kernel.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
 #include "include/backend/distributed/collective/collective_manager.h"
-
+#include "mindspore/core/include/utils/ms_utils.h"
 namespace mindspore {
 namespace kernel {
 HcomReceiveKernel::~HcomReceiveKernel() {
@@ -127,6 +127,16 @@ int HcomReceiveKernel::ReceiveShapeForDynamic() {
   return KRET_OK;
 }
 
+bool HcomReceiveKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  bool ret = HcclKernel::Init(inputs, outputs);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Failed to init HcomReceiveKernel";
+  }
+  auto shape_v = GetValue<std::vector<int64_t>>(primitive_->GetAttr("shape"));
+  is_dynamic_shape_ = (std::count(shape_v.cbegin(), shape_v.cend(), -1) > 0);
+  return true;
+}
+
 int HcomReceiveKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   if (!CalcTypeShapeAndCount(inputs, outputs)) {
     return KRET_RESIZE_FAILED;
@@ -151,6 +161,12 @@ int HcomReceiveKernel::Resize(const std::vector<KernelTensor *> &inputs, const s
     }
 
     return KRET_OK;
+  }
+  static auto simu = common::IsCompileSimulation();
+  if (simu) {
+    MS_LOG(EXCEPTION) << "For " << kernel_name_
+                      << ", the output shape depends on the actual execution, and it will affect the accuracy of "
+                         "memory in dryrun mode.";
   }
 
   real_shape_.clear();

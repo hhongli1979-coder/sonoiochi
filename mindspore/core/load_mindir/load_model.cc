@@ -46,6 +46,7 @@
 #include "proto/mind_ir.pb.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "utils/ms_context.h"
+#include "ops/scalar_graph_holder.h"
 
 using std::string;
 using std::vector;
@@ -191,7 +192,7 @@ std::shared_ptr<T> ParserScalarAttrValue(const std::string &attr_name, const min
 std::shared_ptr<abstract::AbstractTuple> ParserAttrShape(
   const std::string &attr_name, const mindspore::HashMap<string, abstract::AbstractBasePtr> &kv) {
   std::string str = attr_name;
-  auto replace = [&](const string &orgStr, const string &newStr) {
+  auto replace = [&str](const string &orgStr, const string &newStr) {
     std::string::size_type pos;
     while ((pos = str.find(orgStr)) != std::string::npos) {
       (void)str.replace(pos, orgStr.length(), newStr);
@@ -427,11 +428,13 @@ class MSANFModelParser {
     const mind_ir::TensorProto &attr_tensor);
   ValuePtr GenerateFunctorValue(const mind_ir::FunctorProto &functor_proto);
   FuncGraphPtr GenerateFuncGraphValue(const mind_ir::GraphProto &graph_proto);
+  ValuePtr GenerateScalarGraphHolderValue(const mind_ir::ScalarGraphHolderProto &graph_holder_proto);
   bool little_endian() const { return little_endian_; }
   mindspore::HashMap<std::string, abstract::AbstractBasePtr> GetAbstractForNode(
     const mind_ir::AttributeProto &attr_proto);
   AnfNodePtr GetAnfNode(const std::string &node_name);
   tensor::TensorPtr GenerateTensorPtrFromTensorProto(const mind_ir::TensorProto &attr_tensor);
+  ValuePtr GenerateTensorValue(const mind_ir::TensorProto &tensor_proto);
 
   static tensor::TensorPtr GetIncTensor(const std::string &tensor_name);
   static void SetIncTensor(const std::string &tensor_name, const tensor::TensorPtr &tensor);
@@ -452,36 +455,40 @@ class MSANFModelParser {
   std::list<std::pair<const CNodePtr, const mind_ir::AttributeProto *>> node_abstract_protos_;
 };
 
+ValuePtr MSANFModelParser::GenerateTensorValue(const mind_ir::TensorProto &tensor_proto) {
+  if (tensor_proto.has_raw_data()) {
+    // For real tensor.
+    tensor::TensorPtr tensor_info = GenerateTensorPtrFromTensorProto(tensor_proto);
+    if (tensor_info == nullptr) {
+      MS_LOG(ERROR) << "Failed to get the tensor for ValueNode.";
+      return nullptr;
+    }
+    return tensor_info;
+  } else if (tensor_proto.name() == kGraphInputQuantParam) {
+    auto quantization_param_vector = GenerateQuantizationParam(tensor_proto);
+    if (!quantization_param_vector.empty()) {
+      return quantization_param_vector[0];
+    }
+  } else {
+    // For data type.
+    const int attr_tensor_type = tensor_proto.data_type();
+    auto iter = kDefaultValueSwitchMap.find(attr_tensor_type);
+    if (iter == kDefaultValueSwitchMap.end()) {
+      MS_LOG(ERROR) << "Obtain ValueNode attr in type-form has not support input type: " << attr_tensor_type;
+      return nullptr;
+    }
+    return TypeIdToType(iter->second);
+  }
+  MS_LOG(ERROR) << "Failed to get the tensor for value.";
+  return nullptr;
+}
+
 ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributeProto &attr_proto) {
   auto attr_name = attr_proto.name();
   switch (attr_proto.type()) {
     case mind_ir::AttributeProto_AttributeType_TENSORS: {
       mind_ir::TensorProto tensor_proto = attr_proto.tensors(0);
-      if (tensor_proto.has_raw_data()) {
-        // For real tensor.
-        tensor::TensorPtr tensor_info = GenerateTensorPtrFromTensorProto(tensor_proto);
-        if (tensor_info == nullptr) {
-          MS_LOG(ERROR) << "Failed to get the tensor for ValueNode.";
-          return nullptr;
-        }
-        return tensor_info;
-      } else if (tensor_proto.name() == kGraphInputQuantParam) {
-        auto quantization_param_vector = GenerateQuantizationParam(tensor_proto);
-        if (!quantization_param_vector.empty()) {
-          return quantization_param_vector[0];
-        }
-      } else {
-        // For data type.
-        const int attr_tensor_type = tensor_proto.data_type();
-        auto iter = kDefaultValueSwitchMap.find(attr_tensor_type);
-        if (iter == kDefaultValueSwitchMap.end()) {
-          MS_LOG(ERROR) << "Obtain ValueNode attr in type-form has not support input type: " << attr_tensor_type;
-          return nullptr;
-        }
-        return TypeIdToType(iter->second);
-      }
-      MS_LOG(ERROR) << "Failed to get the tensor for value.";
-      return nullptr;
+      return GenerateTensorValue(tensor_proto);
     }
     case mind_ir::AttributeProto_AttributeType_NONE: {
       return kNone;
@@ -518,6 +525,9 @@ ValuePtr MSANFModelParser::GetValueFromAttributeProto(const mind_ir::AttributePr
         return nullptr;
       }
       return graph_value;
+    }
+    case mind_ir::AttributeProto_AttributeType_SCALAR_GRAPH_HOLDER: {
+      return GenerateScalarGraphHolderValue(attr_proto.graph_holder());
     }
     default: {
       ValuePtr value = ObtainCNodeAttrInSingleScalarForm(attr_proto);
@@ -560,6 +570,33 @@ ValuePtr MSANFModelParser::GenerateFunctorValue(const mind_ir::FunctorProto &fun
   }
   MS_LOG(INFO) << "Unknown functor type: " << type;
   return kValueAny;
+}
+
+ValuePtr MSANFModelParser::GenerateScalarGraphHolderValue(const mind_ir::ScalarGraphHolderProto &graph_holder_proto) {
+  auto scalar_graph_holder = std::make_shared<ops::ScalarGraphHolder>();
+  std::vector<size_t> input_shape_index;
+  for (int i = 0; i < graph_holder_proto.input_shape_index_size(); ++i) {
+    (void)input_shape_index.emplace_back(graph_holder_proto.input_shape_index(i));
+  }
+  scalar_graph_holder->SetShapeIndex(input_shape_index);
+
+  std::vector<std::shared_ptr<ops::ScalarNode>> scalar_nodes;
+  for (int i = 0; i < graph_holder_proto.scalar_node_size(); ++i) {
+    const mind_ir::ScalarNodeProto &scalar_node_proto = graph_holder_proto.scalar_node(i);
+    auto scalar_op_type = static_cast<ops::ScalarOpType>(scalar_node_proto.scalar_op_type());
+    std::vector<int64_t> input_index;
+    for (int idx = 0; idx < scalar_node_proto.in_index_size(); ++idx) {
+      (void)input_index.emplace_back(scalar_node_proto.in_index(idx));
+    }
+    std::vector<int64_t> value;
+    for (int idx = 0; idx < scalar_node_proto.value_size(); ++idx) {
+      (void)value.emplace_back(scalar_node_proto.value(idx));
+    }
+    auto scalar_node = std::make_shared<ops::ScalarNode>(scalar_op_type, input_index, value);
+    scalar_nodes.emplace_back(scalar_node);
+  }
+  scalar_graph_holder->SetScalarNodes(scalar_nodes);
+  return scalar_graph_holder;
 }
 
 tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_ir::TensorProto &attr_tensor) {
@@ -1088,7 +1125,7 @@ bool MSANFModelParser::BuildInputForFuncGraph(const ParameterPtr &node, const mi
           auto ref_key_value = parameter_abs_value->cast<StringImmPtr>();
           if (ref_key_value != nullptr && ref_key_value->value() == tensor_proto.ref_key() &&
               parameter->cast<ParameterPtr>()->default_param() != nullptr) {
-            node->set_default_param(parameter->cast<ParameterPtr>()->default_param());
+            node->set_default_param(parameter->cast<ParameterPtr>()->default_param_raw());
             break;
           }
         }
@@ -2438,6 +2475,12 @@ const LayoutMap MSANFModelParser::ParseLayout(const mind_ir::ModelProto &model_p
       cur_layout->set_peer_rank(peer_rank);
       cur_layout->set_sr_tag(sr_tag);
     }
+
+    std::vector<int64_t> opt_shard_slice_shape;
+    for (int num = 0; num < layout_proto.opt_shard_slice_shape_int_size(); ++num) {
+      (void)opt_shard_slice_shape.emplace_back(layout_proto.opt_shard_slice_shape_int(num));
+    }
+    cur_layout->set_opt_shard_slice_shape(opt_shard_slice_shape);
     ret[name] = cur_layout;
   }
   return ret;
@@ -2540,8 +2583,10 @@ abstract::AbstractBasePtr MSANFModelParser::BuildAbstractFunction(const mind_ir:
       auto &inputs = partial_node->inputs();
       const size_t kPartial_args_begin_pos = 2;
       const size_t kPartial_fn_pos = 1;
-      if (inputs.size() <= kPartial_args_begin_pos) {
-        MS_LOG(ERROR) << "Partial node input size is wrong.";
+      if (inputs.size() < kPartial_args_begin_pos) {
+        MS_LOG(ERROR) << "The input size of Partial node is expected to be greater or equal than "
+                      << kPartial_args_begin_pos << ", but got " << inputs.size()
+                      << ", node: " << partial_node->DebugString();
         return nullptr;
       }
       (void)std::transform(inputs.begin() + kPartial_args_begin_pos, inputs.end(), std::back_inserter(args_spec_list),
@@ -2821,7 +2866,7 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name,
     MS_LOG(EXCEPTION) << "The length of the file name exceeds the limit.";
   }
   char abs_path_buff[PATH_MAX];
-  vector<string> files;
+  std::vector<string> files;
 
 #ifdef _WIN32
   _fullpath(abs_path_buff, file_name.c_str(), PATH_MAX);

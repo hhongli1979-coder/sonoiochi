@@ -20,10 +20,11 @@
 #include <complex>
 #include <map>
 #include "kernel/cpu/sparse_concat_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace sparse_concat_cpu {
 namespace {
 constexpr size_t kCOOTensorNum = 3;
 constexpr size_t kSparseConcatOutputNum = 3;
@@ -123,10 +124,14 @@ bool SparseConcatCpuKernelMod::SparseConcat(const std::vector<kernel::KernelTens
                                             const std::vector<kernel::KernelTensor *> &outputs, const size_t shape_size,
                                             const int size) {
   auto output_indices = static_cast<int64_t *>(outputs[kOutputIndicesStart]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_indices);
   auto output_values = static_cast<S *>(outputs[kOutputValuesStart]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_values);
   auto output_shape = static_cast<int64_t *>(outputs[kOutputShapesStart]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_shape);
   auto input_coo_num = input_num_ / kCOOTensorNum;
   const auto &first_shape_ptr = reinterpret_cast<T *>(inputs[kSpInputShapesStart * input_coo_num]->device_ptr());
+  MS_EXCEPTION_IF_NULL(first_shape_ptr);
   std::map<size_t, int64_t> dim_position_map = {};
   int shape_cnt = 0;
   std::vector<int64_t> in_indices = {};
@@ -222,5 +227,6 @@ bool SparseConcatCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTens
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseConcat, SparseConcatCpuKernelMod);
+}  // namespace sparse_concat_cpu
 }  // namespace kernel
 }  // namespace mindspore

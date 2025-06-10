@@ -40,6 +40,12 @@
 #include "infer/cxx_api/mat_mul_fusion.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "ir/dtype.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_i.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_o.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_q.h"
 
 namespace mindspore::lite::quant {
 namespace {
@@ -1128,6 +1134,8 @@ CNodePtr InsertQuantNodeManager::NewAscendAntiQuantCNode(const FuncGraphPtr &fun
 
 CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1,
                                             const AnfNodePtr &input_2) {
+  MS_CHECK_TRUE_MSG(input_1 != nullptr, nullptr, "input_1 is nullptr.");
+  MS_CHECK_TRUE_MSG(input_2 != nullptr, nullptr, "input_2 is nullptr.");
   auto prim_c = std::make_shared<ops::MulFusion>();
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   auto prim = prim_c->GetPrim();
@@ -1146,6 +1154,8 @@ CNodePtr InsertQuantNodeManager::NewMulNode(const FuncGraphPtr &func_graph, cons
 
 CNodePtr InsertQuantNodeManager::NewAddNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input_1,
                                             const AnfNodePtr &input_2) {
+  MS_CHECK_TRUE_MSG(input_1 != nullptr, nullptr, "input_1 is nullptr.");
+  MS_CHECK_TRUE_MSG(input_2 != nullptr, nullptr, "input_2 is nullptr.");
   auto prim_c = std::make_shared<ops::AddFusion>();
   MS_CHECK_TRUE_MSG(prim_c != nullptr, nullptr, "prim_c is nullptr.");
   auto prim = prim_c->GetPrim();

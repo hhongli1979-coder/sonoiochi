@@ -17,8 +17,7 @@
 #include "kernel/cpu/sequence/sequence_equal_cpu_kernel.h"
 #include <algorithm>
 #include <complex>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "include/common/thread_pool.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
@@ -59,7 +58,6 @@ bool SequenceEqualCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &
   const auto x_addr = GetDeviceAddress<T>(inputs, 0);
   const auto y_addr = GetDeviceAddress<S>(inputs, 1);
   bool *output_addr = GetDeviceAddress<bool>(outputs, 0);
-  MS_EXCEPTION_IF_NULL(output_addr);
   if (x_size_ != y_size_ || is_inputs_type_diff_) {
     *output_addr = false;
     return true;

@@ -22,10 +22,11 @@
 #include <complex>
 #include "ir/tensor.h"
 #include "infer/print.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace print_cpu {
 using mindspore::tensor::Tensor;
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
@@ -92,7 +93,7 @@ bool PrintCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
 template <typename T>
 void PrintCpuKernelMod::LaunchKernel(size_t index, const std::vector<kernel::KernelTensor *> &inputs) {
   if (input_sizes_[index] == 0) {
-    auto num = reinterpret_cast<T *>(inputs[index]->device_ptr());
+    auto num = GetDeviceAddress<T>(inputs, index);
     if constexpr (std::is_same<T, char>::value) {
       size_t str_len = inputs[index]->size();
       // Avoid memory reuse with dirty data.
@@ -144,5 +145,6 @@ std::vector<KernelAttr> PrintCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Print, PrintCpuKernelMod);
+}  // namespace print_cpu
 }  // namespace kernel
 }  // namespace mindspore

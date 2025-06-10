@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,8 @@
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/step_parallel.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace parallel {
@@ -91,7 +93,7 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
       continue;
     }
     if (pipeline_micro >= 0 && !cnode->HasPrimalAttr(parallel::MICRO)) {
-      MS_LOG(INFO) << "communication cnode :" << cnode->DebugString() << " dose not contains micro info.";
+      MS_LOG(INFO) << "communication cnode :" << cnode->DebugString() << " does not contains micro info.";
       continue;
     }
     size_t micro_interleaved_fp_bp_comm_order =

@@ -20,10 +20,11 @@
 #include <utility>
 #include <memory>
 #include <map>
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
 namespace mindspore {
 namespace kernel {
+namespace lower_bound_cpu {
 class LowerBoundCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<LowerBoundCpuKernelMod> {
  public:
   LowerBoundCpuKernelMod() = default;
@@ -44,13 +45,14 @@ class LowerBoundCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelp
   template <typename I, typename O>
   bool LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                     const std::vector<kernel::KernelTensor *> &outputs);
-  std::vector<int64_t> sorted_x_shape_;
-  std::vector<int64_t> values_shape_;
-  std::vector<int64_t> output_shape_;
+  std::vector<int64_t> sorted_x_shape_{};
+  std::vector<int64_t> values_shape_{};
+  std::vector<int64_t> output_shape_{};
   size_t sorted_x_num_;
   size_t values_num_;
   size_t output_num_;
 };
+}  // namespace lower_bound_cpu
 }  // namespace kernel
 }  // namespace mindspore
 

@@ -15,6 +15,13 @@
  */
 
 #include "include/backend/debug/tft_adapter/tft_wait_sem.h"
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+#include <unistd.h>
+#include <dirent.h>
+#endif
+#include <signal.h>
+#include <string>
+#include <sstream>
 #include <mutex>
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
@@ -22,6 +29,11 @@
 namespace mindspore {
 namespace debug {
 namespace tft {
+namespace {
+constexpr size_t kMaxPathNameLen = 256;
+constexpr size_t kMaxProcFileLen = 128;
+}  // namespace
+bool TFTWaitSem::isEnable_ = false;
 TFTWaitSem &TFTWaitSem::GetInstance() {
   static TFTWaitSem instance;
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
@@ -32,30 +44,101 @@ TFTWaitSem &TFTWaitSem::GetInstance() {
 }
 
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
-void TFTWaitSem::Wait() { sem_wait(&(GetInstance().waitSem_)); }
-void TFTWaitSem::Post() { sem_post(&(GetInstance().waitSem_)); }
-void TFTWaitSem::Clear() { sem_destroy(&(GetInstance().waitSem_)); }
+void TFTWaitSem::Wait() {
+  while (sem_trywait(&waitSem_) != 0) {
+    if (HasThreadsExited()) {
+      MS_LOG(WARNING) << "Found mindio heartbeat or processor exited, no need to wait semaphore.";
+      // mindio registered SIGTERM, here restore it to default action
+      signal(SIGTERM, SIG_DFL);
+      break;
+    }
+    MS_LOG(INFO) << "Semaphore for tft is not released, check it later.";
+    sleep(2);
+  }
+}
+
+void TFTWaitSem::Post() { sem_post(&waitSem_); }
+
+void TFTWaitSem::Clear() { sem_destroy(&waitSem_); }
+
+void TFTWaitSem::RecordThreads(bool is_start) {
+  char path[kMaxPathNameLen];
+  if (snprintf_s(path, sizeof(path), kMaxProcFileLen, "/proc/%d/task", getpid()) < 0) {
+    MS_LOG(ERROR) << "snprintf_s encountered an error when constructing file path.";
+    tft_thread_ids_.clear();
+    return;
+  }
+
+  DIR *proc_dir = opendir(path);
+  if (proc_dir == nullptr) {
+    MS_LOG(ERROR) << "Open path " << path << "failed.";
+    tft_thread_ids_.clear();
+    return;
+  }
+
+  if (is_start) {
+    tft_thread_ids_.clear();
+  }
+
+  // /proc available, iterate through tasks...
+  struct dirent *entry;
+  while ((entry = readdir(proc_dir)) != NULL) {
+    if (entry->d_name[0] == '.') continue;
+    auto thread_id = atoi(entry->d_name);
+    if (is_start) {
+      (void)tft_thread_ids_.insert(thread_id);
+    } else {
+      // clear original tids, and insert tft newly created tids
+      if (tft_thread_ids_.erase(thread_id) == 0) {
+        (void)tft_thread_ids_.insert(thread_id);
+      }
+    }
+  }
+  (void)closedir(proc_dir);
+
+  if (!is_start) {
+    std::ostringstream oss;
+    for (const auto &tid : tft_thread_ids_) {
+      oss << " " << tid;
+    }
+    MS_LOG(INFO) << "TFT create " << tft_thread_ids_.size() << " new threads, thread ids are" << oss.str();
+  }
+}
+
+bool TFTWaitSem::HasThreadsExited() {
+  char path[kMaxPathNameLen];
+  for (const auto &tid : tft_thread_ids_) {
+    if (snprintf_s(path, sizeof(path), kMaxProcFileLen, "/proc/%d/task/%d", getpid(), tid) < 0) {
+      MS_LOG(ERROR) << "snprintf_s encountered an error when constructing file path.";
+      continue;
+    }
+    if (access(path, F_OK) == -1) {
+      return true;
+    }
+  }
+  return false;
+}
 #else
 void TFTWaitSem::Wait() {}
 void TFTWaitSem::Post() {}
 void TFTWaitSem::Clear() {}
+void TFTWaitSem::RecordThreads(bool is_start) {}
+bool TFTWaitSem::HasThreadsExited() { return false; }
 #endif
 TFTWaitSem::TFTWaitSem() {}
 TFTWaitSem::~TFTWaitSem() {}
+void TFTWaitSem::Enable() { isEnable_ = true; }
 bool TFTWaitSem::IsEnable() {
   auto msContext = MsContext::GetInstance();
   if (msContext->get_param<int>(MS_CTX_EXECUTION_MODE) != kGraphMode ||
       msContext->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
     return false;
   }
-  auto tftEnv = common::GetEnv("MS_ENABLE_TFT");
-  constexpr std::string_view optUCE = "UCE:1";
-  constexpr std::string_view optTTP = "TTP:1";
-  if (!tftEnv.empty() && (tftEnv.find(optUCE) != std::string::npos || tftEnv.find(optTTP) != std::string::npos)) {
-    return true;
-  }
-  return false;
+  return isEnable_;
 }
+void TFTWaitSem::StartRecordThreads() { RecordThreads(true); }
+
+void TFTWaitSem::FinishRecordThreads() { RecordThreads(false); }
 }  // namespace tft
 }  // namespace debug
 }  // namespace mindspore

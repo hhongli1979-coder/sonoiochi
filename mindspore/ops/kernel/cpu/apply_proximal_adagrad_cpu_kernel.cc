@@ -16,7 +16,7 @@
 
 #include "kernel/cpu/apply_proximal_adagrad_cpu_kernel.h"
 #include <algorithm>
-#include "kernel/common_utils.h"
+#include "common/common_utils.h"
 #include "kernel/cpu/nnacl/op_base.h"
 #include "kernel/cpu/nnacl/fp32_grad/apply_proximal_adagrad_fp32.h"
 #include "kernel/cpu/nnacl/intrinsics/ms_simd_instructions.h"
@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace kernel {
+namespace apply_proximal_adagrad_cpu {
 constexpr size_t kApplyProximalAdagradInputsNum = 6;
 constexpr size_t kVarIndex = 0;
 constexpr size_t kAccIndex = 1;
@@ -137,11 +138,17 @@ bool ApplyProximalAdagradCpuKernelMod::Launch(const std::vector<kernel::KernelTe
                                               const std::vector<kernel::KernelTensor *> &) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kApplyProximalAdagradInputsNum, kernel_name_);
   auto var = reinterpret_cast<float *>(inputs[kVarIndex]->device_ptr());
+  MS_EXCEPTION_IF_NULL(var);
   auto accum = reinterpret_cast<float *>(inputs[kAccIndex]->device_ptr());
+  MS_EXCEPTION_IF_NULL(accum);
   auto lr = reinterpret_cast<float *>(inputs[kLRIndex]->device_ptr());
+  MS_EXCEPTION_IF_NULL(lr);
   auto l1 = reinterpret_cast<float *>(inputs[kL1Index]->device_ptr());
+  MS_EXCEPTION_IF_NULL(l1);
   auto l2 = reinterpret_cast<float *>(inputs[kL2Index]->device_ptr());
+  MS_EXCEPTION_IF_NULL(l2);
   auto grad = reinterpret_cast<float *>(inputs[kGradIndex]->device_ptr());
+  MS_EXCEPTION_IF_NULL(grad);
 
   auto task = [this, &var, &accum, &lr, &l1, &l2, &grad](size_t start, size_t end) {
     auto cur_input_elements = end - start;
@@ -161,5 +168,6 @@ bool ApplyProximalAdagradCpuKernelMod::Launch(const std::vector<kernel::KernelTe
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ApplyProximalAdagrad, ApplyProximalAdagradCpuKernelMod);
+}  // namespace apply_proximal_adagrad_cpu
 }  // namespace kernel
 }  // namespace mindspore

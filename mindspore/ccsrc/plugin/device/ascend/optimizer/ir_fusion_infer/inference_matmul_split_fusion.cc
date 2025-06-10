@@ -16,7 +16,7 @@
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_matmul_split_fusion.h"
 #include <vector>
 #include <set>
-#include "plugin/device/ascend/optimizer/common/gllo_utils.h"
+#include "backend/common/pass/common/gllo_utils.h"
 #include "mindspore/ops/op_def/nn_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "include/backend/optimizer/helper.h"
@@ -24,6 +24,13 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_q.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace opt {
@@ -34,9 +41,6 @@ bool InferenceMatmulSplitFusion::Run(const FuncGraphPtr &graph) {
   bool changed = false;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->IsEnableInferBoost()) {
-    return false;
-  }
   constexpr auto kInferenceMatmulSplitSiluName = "InferenceMatmulSplitSilu";
   constexpr auto kInferenceMatmulSplitName = "InferenceMatmulSplit";
   auto enable_op_list = ms_context->ms_internal_enable_custom_kernel_list();
@@ -184,13 +188,16 @@ bool InferenceMatmulSplitFusion::CheckSplitSize(const AnfNodePtr &weight_cnode, 
   auto split_size = split_cnode->input(kIndex2)->cast<ValueNodePtr>();
   auto split_size_shape = GetValue<std::vector<int64_t>>(split_size->value());
   auto weight_shape = BaseShapeToShape(AnfAlgo::GetOutputDetailShape(weight_cnode, 0));
+  auto reshape_cnode = split_cnode->input(kIndex1)->cast<CNodePtr>();
+  auto reshape_shape = common::AnfAlgo::GetOutputInferShape(reshape_cnode, kIndex0);
   unsigned int total_size = 0;
   for (size_t i = 0; i < num_split; i++) {
     total_size += split_size_shape[i];
   }
   const int64_t axis_n = 0;
-  if (weight_shape[axis_n] != total_size) {
-    MS_LOG(DEBUG) << "check split size failed";
+  if (weight_shape[axis_n] != total_size || reshape_shape.size() != kDim3) {
+    MS_LOG(DEBUG) << "check split size failed, weight_shape_n: " << weight_shape[axis_n]
+                  << ", total_size: " << total_size << ", reshape_size: " << reshape_shape.size();
     return false;
   }
   MS_LOG(DEBUG) << "check split size pass";

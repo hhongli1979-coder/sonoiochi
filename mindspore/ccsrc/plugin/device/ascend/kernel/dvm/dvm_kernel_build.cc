@@ -25,9 +25,16 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/debug/anf_ir_dump.h"
-#include "mindspore/ops/op_def/auto_generate/gen_ops_name.h"
 #include "mindspore/ops/op_def/math_ops.h"
+#include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
+#include "backend/common/graph_kernel/graph_kernel_helper.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/res_manager/ascend/collective/dvm_collective_comm_lib.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
 namespace mindspore {
 namespace kernel {
@@ -46,6 +53,10 @@ enum OpType {
   OP_REDUCE,
   OP_SLICE,
   OP_MATMUL,
+  OP_GMM,
+  OP_COMM,
+  OP_TG,
+  OPTypeEnd
 };
 
 ShapeVector GetAxisList(const AnfNodePtr &axis_input) {
@@ -113,6 +124,9 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"StridedSlice", {OP_SLICE, 1}},
   {ops::kNameMatMul, {OP_MATMUL, 0}},
   {ops::kNameBatchMatMul, {OP_MATMUL, 0}},
+  {ops::kNameGroupedMatmul, {OP_GMM, 0}},
+  {"TupleGetItem", {OP_TG, 0}},
+  {"AllReduce", {OP_COMM, 0}},
 };
 
 TypeId GetValueNodeType(const AnfNodePtr &node) {
@@ -220,27 +234,12 @@ class OpBuilder {
       }
       case OP_NEG: {
         auto obj = GetInput(node->input(1));
-        if (kernel_->GetDType(obj) == dvm::kInt32) {
-          auto op = kernel_->Binary(dvm::BinaryOpType::kMul, obj, -1);
-          EmitOp(anf_node, op);
-        } else {
-          auto op = kernel_->Binary(dvm::BinaryOpType::kMul, obj, -1.0f);
-          EmitOp(anf_node, op);
-        }
+        auto op = kernel_->Binary(dvm::BinaryOpType::kMul, obj, -1);
+        EmitOp(anf_node, op);
         break;
       }
       case OP_ASSIGN: {
-        auto out_type = AnfAlgo::GetOutputDeviceDataType(node, 0);
-        auto input2 = EmitCast(GetInput(node->input(2)), out_type);
-        // store the second input of assign to the output of subgraph
-        // the output addr of subgraph equals to the corresponding parameter addr of subgraph
-        if (outputs_.find(node) != outputs_.end()) {
-          ops_map_[anf_node] = kernel_->Store(nullptr, input2);
-          outputs_[anf_node] = ops_map_[anf_node];
-        } else {
-          MS_LOG_WITH_NODE(EXCEPTION, node)
-            << "AssignOp " << node->fullname_with_scope() << " is not in graph kernel 's outputs.";
-        }
+        HandlerAssignOp(node);
         break;
       }
       case OP_ELEMENY: {
@@ -259,6 +258,18 @@ class OpBuilder {
       }
       case OP_MATMUL: {
         HandlerMatMulOp(node, prim, prim_name);
+        break;
+      }
+      case OP_GMM: {
+        HandlerGroupedMatmulOp(node, prim);
+        break;
+      }
+      case OP_COMM: {
+        HandlerCollectiveCommOp(node);
+        break;
+      }
+      case OP_TG: {
+        EmitOp(node, GetInput(node->input(kIndex1)));
         break;
       }
       default:
@@ -319,6 +330,21 @@ class OpBuilder {
   }
 
  private:
+  void HandlerAssignOp(const AnfNodePtr &anf_node) {
+    const CNodePtr &node = anf_node->cast<CNodePtr>();
+    auto out_type = AnfAlgo::GetOutputDeviceDataType(node, kIndex0);
+    auto input2 = EmitCast(GetInput(node->input(kIndex2)), out_type);
+    // store the second input of assign to the output of subgraph
+    // the output addr of subgraph equals to the corresponding parameter addr of subgraph
+    if (outputs_.find(node) != outputs_.end()) {
+      ops_map_[anf_node] = kernel_->Store(nullptr, input2);
+      outputs_[anf_node] = ops_map_[anf_node];
+    } else {
+      MS_LOG_WITH_NODE(EXCEPTION, node) << "AssignOp " << node->fullname_with_scope()
+                                        << " is not in graph kernel 's outputs.";
+    }
+  }
+
   void HandlerReduceOp(const CNodePtr &node, const PrimitivePtr &prim, int op_type) {
     auto keep_dims_attr = prim->GetAttr(kAttrKeepDims);
     MS_EXCEPTION_IF_NULL(keep_dims_attr);
@@ -343,17 +369,42 @@ class OpBuilder {
     }
   }
 
+  void HandlerCollectiveCommOp(const CNodePtr &node) {
+    auto prim = GetCNodePrimitive(node);
+    auto group_name = GetValue<std::string>(prim->GetAttr(kAttrGroup));
+    auto comm_ptr = device::ascend::DvmCollectiveCommLib::GetInstance().GetCommunicator(group_name);
+    auto op = kernel_->AllReduce(GetInput(node->input(kIndex1)), comm_ptr.get());
+    EmitOp(node, op);
+  }
+
   void HandlerMatMulOp(const CNodePtr &node, const PrimitivePtr &prim, const std::string &prim_name) {
     // Input: (prim, a, b)
     constexpr auto kMatMulInputNum = 3;
-    if (node->size() != kMatMulInputNum) {
+    constexpr auto kMatMulBiasAddInputNum = 4;
+    if (node->size() == kMatMulInputNum || node->size() == kMatMulBiasAddInputNum) {
+      auto transpose_a = GetValue<bool>(prim->GetAttr(kTransposeA));
+      auto transpose_b = GetValue<bool>(prim->GetAttr(kTransposeB));
+      auto op =
+        kernel_->MatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a, transpose_b,
+                        node->size() == kMatMulBiasAddInputNum ? GetInput(node->input(kIndex3)) : nullptr);
+      EmitOp(node, op);
+    } else {
       MS_LOG_WITH_NODE(EXCEPTION, node) << "Input size of " << prim_name << " should be " << kMatMulInputNum
                                         << " but got " << node->size();
     }
+  }
+
+  void HandlerGroupedMatmulOp(const CNodePtr &node, const PrimitivePtr &prim) {
     auto transpose_a = GetValue<bool>(prim->GetAttr(kTransposeA));
     auto transpose_b = GetValue<bool>(prim->GetAttr(kTransposeB));
-    auto op = kernel_->MatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a, transpose_b,
-                              nullptr);
+    auto group_type = GetValue<int64_t>(prim->GetAttr("group_type"));
+    auto bias_node = node->input(kIndex3);
+    dvm::NDObject *bias_op = nullptr;
+    if (AnfAlgo::GetInputDeviceShape(node, kIndex2) != ShapeVector{0}) {
+      bias_op = GetInput(bias_node);
+    }
+    auto op = kernel_->GroupedMatMul(GetInput(node->input(kIndex1)), GetInput(node->input(kIndex2)), transpose_a,
+                                     transpose_b, bias_op, GetInput(node->input(kIndex8)), dvm::GroupType(group_type));
     EmitOp(node, op);
   }
 
@@ -514,17 +565,15 @@ class OpBuilder {
   bool empty_input_{false};
 };
 
-std::unordered_map<dvm::DType, TypeId> OpBuilder::v_type_map = {{dvm::DType::kFloat32, TypeId::kNumberTypeFloat32},
-                                                                {dvm::DType::kFloat16, TypeId::kNumberTypeFloat16},
-                                                                {dvm::DType::kBool, TypeId::kNumberTypeBool},
-                                                                {dvm::DType::kInt32, TypeId::kNumberTypeInt32},
-                                                                {dvm::DType::kBFloat16, TypeId::kNumberTypeBFloat16}};
+std::unordered_map<dvm::DType, TypeId> OpBuilder::v_type_map = {
+  {dvm::DType::kFloat32, TypeId::kNumberTypeFloat32}, {dvm::DType::kFloat16, TypeId::kNumberTypeFloat16},
+  {dvm::DType::kBool, TypeId::kNumberTypeBool},       {dvm::DType::kInt32, TypeId::kNumberTypeInt32},
+  {dvm::DType::kInt64, TypeId::kNumberTypeInt64},     {dvm::DType::kBFloat16, TypeId::kNumberTypeBFloat16}};
 
-std::unordered_map<TypeId, dvm::DType> OpBuilder::ms_type_map = {{TypeId::kNumberTypeFloat32, dvm::DType::kFloat32},
-                                                                 {TypeId::kNumberTypeFloat16, dvm::DType::kFloat16},
-                                                                 {TypeId::kNumberTypeBool, dvm::DType::kBool},
-                                                                 {TypeId::kNumberTypeInt32, dvm::DType::kInt32},
-                                                                 {TypeId::kNumberTypeBFloat16, dvm::DType::kBFloat16}};
+std::unordered_map<TypeId, dvm::DType> OpBuilder::ms_type_map = {
+  {TypeId::kNumberTypeFloat32, dvm::DType::kFloat32}, {TypeId::kNumberTypeFloat16, dvm::DType::kFloat16},
+  {TypeId::kNumberTypeBool, dvm::DType::kBool},       {TypeId::kNumberTypeInt32, dvm::DType::kInt32},
+  {TypeId::kNumberTypeInt64, dvm::DType::kInt64},     {TypeId::kNumberTypeBFloat16, dvm::DType::kBFloat16}};
 
 size_t GetSubGraphNums(FuncGraphPtr graph_kernel) {
   auto output = graph_kernel->get_return()->cast<CNodePtr>()->input(1);
@@ -671,11 +720,12 @@ class SingleDvmKernelBuilder : public DvmKernelBuilder {
  private:
   dvm::KernelType GetKernelType(std::vector<AnfNodePtr> *nodes) {
     auto iter = std::find_if(nodes->begin(), nodes->end(), [](const AnfNodePtr &node) {
-      return IsPrimitiveCNode(node, prim::kPrimMatMul) || IsPrimitiveCNode(node, prim::kPrimBatchMatMul);
+      return IsPrimitiveCNode(node, prim::kPrimMatMul) || IsPrimitiveCNode(node, prim::kPrimBatchMatMul) ||
+             IsPrimitiveCNode(node, prim::kPrimGroupedMatmul);
     });
     if (iter != nodes->end()) {
       std::rotate(nodes->begin(), iter, iter + 1);
-      return dvm::KernelType::kStaticMix;
+      return is_dynamic_ ? dvm::KernelType::kDynMix : dvm::KernelType::kStaticMix;
     } else {
       return is_dynamic_ ? dvm::KernelType::kDynShape : dvm::KernelType::kStaticShape;
     }
@@ -790,17 +840,17 @@ KernelModPtr DvmOpBuild(const AnfNodePtr &anf_node) {
   if (!init) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    bool enable_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? true : false;
+    bool enable_deterministic = ms_context->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON";
+    bool enable_tuning = graphkernel::GraphKernelFlags::GetInstance().online_tuning > 0;
+    if (enable_tuning && enable_deterministic) {
+      enable_tuning = false;
+      MS_LOG(WARNING) << "Since the result is required to be deterministic, online tuning is disabled.";
+    }
+    dvm::SetOnlineTuning(enable_tuning);
     dvm::SetDeterministic(enable_deterministic);
     init = true;
-    MS_LOG(INFO) << "Set dvm deterministic " << (enable_deterministic ? "true" : "false");
-  }
-  static bool tuning_init = false;
-  if (!tuning_init) {
-    bool enable_tuning = graphkernel::GraphKernelFlags::GetInstance().online_tuning > 0 ? true : false;
-    dvm::SetOnlineTuning(enable_tuning);
-    tuning_init = true;
-    MS_LOG(INFO) << "Set dvm online tuning " << (enable_tuning ? "true" : "false");
+    MS_LOG(INFO) << "Set dvm deterministic " << enable_deterministic;
+    MS_LOG(INFO) << "Set dvm online tuning " << enable_tuning;
   }
   MS_EXCEPTION_IF_NULL(anf_node);
   auto scope = anf_node->fullname_with_scope();

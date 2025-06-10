@@ -37,7 +37,7 @@ class ConstantPadNd_(Cell):
                 msg = f"For '{self.cls_name}', the length of parameter 'padding' with tuple " \
                       f"type must equal to {padding_length}, but got {len(padding)}."
                 raise ValueError(msg)
-            validator.check_positive_int_sequence(self.padding, "padding", self.cls_name)
+            validator.check_non_negative_int_sequence(self.padding, "padding", self.cls_name)
         else:
             msg = f"For '{self.cls_name}', 'padding' must be positive integer or tuple/list of {padding_length}" \
                   f" positive integers, but got {padding}."
@@ -52,6 +52,9 @@ class ConstantPad1d(ConstantPadNd_):
     Pad the last dimension of `input` tensor using `padding` and `value`.
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
@@ -118,6 +121,9 @@ class ConstantPad2d(ConstantPadNd_):
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
         value (Union[int, float]): Specifies padding value.
@@ -169,6 +175,9 @@ class ConstantPad3d(ConstantPadNd_):
     Pad the last 3 dimension of `input` tensor using `padding` and `value`.
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
@@ -234,6 +243,9 @@ class ZeroPad1d(ZeroPadNd_):
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
 
@@ -295,6 +307,9 @@ class ZeroPad2d(ZeroPadNd_):
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
 
@@ -343,6 +358,9 @@ class ZeroPad3d(ZeroPadNd_):
     Pad the last 3 dimension of `input` tensor with 0 using `padding`.
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
@@ -407,7 +425,7 @@ class ReflectionPadNd_(Cell):
                 msg = f"For '{self.cls_name}', the length of parameter 'padding' with tuple type must " \
                       f"equal to {padding_length}, but got {len(padding)}."
                 raise ValueError(msg)
-            validator.check_positive_int_sequence(self.padding, "padding", self.cls_name)
+            validator.check_non_negative_int_sequence(self.padding, "padding", self.cls_name)
         else:
             msg = f"For '{self.cls_name}', 'padding' must be positive integer or tuple/list of {padding_length}" \
                   f" positive integers, but got {padding}."
@@ -422,6 +440,9 @@ class ReflectionPad1d(ReflectionPadNd_):
     Pad the last dimension of `input` tensor using the reflection of the input boundary.
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
@@ -466,6 +487,9 @@ class ReflectionPad2d(ReflectionPadNd_):
     Pad the last 2 dimension of `input` tensor using the reflection of the input boundary.
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
@@ -516,6 +540,9 @@ class ReflectionPad3d(ReflectionPadNd_):
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
 
@@ -534,6 +561,7 @@ class ReflectionPad3d(ReflectionPadNd_):
 
     Supported Platforms:
         ``Ascend``
+
     Examples:
         >>> import numpy as np
         >>> import mindspore as ms
@@ -580,7 +608,7 @@ class ReplicationPadNd_(Cell):
                 msg = f"For '{self.cls_name}', the length of parameter 'padding' with tuple type must " \
                       f"equal to {padding_length}, but got {len(padding)}."
                 raise ValueError(msg)
-            validator.check_positive_int_sequence(self.padding, "padding", self.cls_name)
+            validator.check_non_negative_int_sequence(self.padding, "padding", self.cls_name)
         else:
             msg = f"For '{self.cls_name}', 'padding' must be positive integer or tuple/list of {padding_length} " \
                   f"positive integers, but got {padding}."
@@ -596,6 +624,9 @@ class ReplicationPad1d(ReplicationPadNd_):
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
 
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
 
@@ -603,7 +634,7 @@ class ReplicationPad1d(ReplicationPadNd_):
         - **input** (Tensor) - 2D or 3D input Tensor with shape: :math:`(C, W_{in})` or :math:`(N, C, W_{in})`.
 
     Outputs:
-        Tensor, the tensor after padding.
+        The tensor after padding.
 
     Raises:
         TypeError: If `padding` is not an integer of a list or tuple of 2 integers.
@@ -641,6 +672,9 @@ class ReplicationPad2d(ReplicationPadNd_):
     Pad the last 2 dimension of `input` tensor using the replication of the input boundary.
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.
@@ -697,6 +731,9 @@ class ReplicationPad3d(ReplicationPadNd_):
     Pad the last 3 dimension of `input` tensor using the replication of the input boundary.
 
     For more information, please refer to :func:`mindspore.mint.nn.functional.pad`.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
 
     Args:
         padding (Union[int, tuple, list]): Specifies padding size.

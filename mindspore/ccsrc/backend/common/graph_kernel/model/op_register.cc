@@ -110,7 +110,7 @@ OP_REGISTER("LayoutTransform", LayoutTransformOp);
 OP_REGISTER("MatMul", MatMulOp);
 OP_REGISTER("PadAkg", PadAkgOp);
 OP_REGISTER("UnPadAkg", UnPadAkgOp);
-OP_REGISTER("BatchMatMul", OpaqueOp);
+OP_REGISTER("BatchMatMul", MatMulOp);
 OP_REGISTER("CumSum", OpaqueOp);
 OP_REGISTER("OneHot", OpaqueOp);
 OP_REGISTER("StridedSlice", StridedSliceOp);
@@ -126,6 +126,9 @@ OP_REGISTER("Conv2D", Conv2dOp);
 OP_REGISTER("TransData", OpaqueOp);
 OP_REGISTER("ElemAny", ElemAnyOp);
 OP_REGISTER("Pool2D", Pool2DOp);
+OP_REGISTER("AllReduce", OpaqueOp);
+OP_REGISTER("AllGather", OpaqueOp);
+OP_REGISTER("ReduceScatter", OpaqueOp);
 // virtual ops
 OP_REGISTER("Assign", VirtualOp);
 OP_REGISTER("TupleGetItem", TupleGetItemOp);

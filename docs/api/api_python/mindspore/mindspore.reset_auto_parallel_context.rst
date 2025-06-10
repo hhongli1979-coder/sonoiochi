@@ -3,7 +3,8 @@ mindspore.reset_auto_parallel_context
 
 .. py:function:: mindspore.reset_auto_parallel_context()
 
-    重置自动并行的配置为默认值。如果某个程序具有不同并行模式下的任务，需要提前调用reset_auto_parallel_context()并为下一个任务设置新的并行模式。
+    重置自动并行的配置为默认值，此接口将在后续版本中废弃，请使用接口 :class:`mindspore.parallel.auto_parallel.AutoParallel` 代替。
+        
 
     - device_num: 1。
     - global_rank: 0。
@@ -22,5 +23,7 @@ mindspore.reset_auto_parallel_context
     - pipeline_stages: 1。
     - pipeline_result_broadcast: False。
     - fusion_threshold: 64。
-    - dump_local_norm: False。
     - auto_pipeline: False。
+    - dump_local_norm: False。
+    - dump_local_norm_path: ''。
+    - dump_device_local_norm: False。

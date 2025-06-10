@@ -23,12 +23,13 @@
 #include "Eigen/Core"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "mindspore/ops/infer/truncated_normal.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "kernel/common_utils.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "common/common_utils.h"
 #include "kernel/philox_random.h"
 
 namespace mindspore {
 namespace kernel {
+namespace truncated_normal_cpu {
 namespace {
 const int32_t kMax = 2;
 const uint32_t kInputNum = 1;
@@ -87,7 +88,7 @@ bool TruncatedNormalCPUKernelMod::Launch(const std::vector<KernelTensor *> &inpu
 template <typename T1, typename T2, typename T3>
 bool TruncatedNormalCPUKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &outputs) {
-  auto input = reinterpret_cast<T1 *>(inputs[0]->device_ptr());
+  auto input = GetDeviceAddress<T1>(inputs, kIndex0);
   size_t input_elem_num = inputs[0]->size() / sizeof(T1);
   for (size_t i = 0; i < input_elem_num; i++) {
     if (input[i] <= 0) {
@@ -95,7 +96,7 @@ bool TruncatedNormalCPUKernelMod::LaunchKernel(const std::vector<KernelTensor *>
     }
   }
 
-  auto output = reinterpret_cast<T2 *>(outputs[0]->device_ptr());
+  auto output = GetDeviceAddress<T2>(outputs, kIndex0);
   size_t output_elem_num = outputs[0]->size() / sizeof(T2);
 
   std::normal_distribution<double> dis(0, 1);
@@ -142,5 +143,6 @@ std::vector<KernelAttr> TruncatedNormalCPUKernelMod::GetOpSupport() {
   return support_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, TruncatedNormal, TruncatedNormalCPUKernelMod);
+}  // namespace truncated_normal_cpu
 }  // namespace kernel
 }  // namespace mindspore

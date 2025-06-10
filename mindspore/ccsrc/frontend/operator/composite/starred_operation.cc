@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,9 @@
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/array_ops.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -34,6 +37,20 @@ using mindspore::abstract::AbstractSequence;
 using mindspore::abstract::AbstractSequencePtr;
 using mindspore::abstract::AbstractTensor;
 using mindspore::abstract::AbstractTuple;
+
+namespace {
+void SetSequenceElementsUseFlagsForStarred(const AbstractBasePtrList &args_abs_list) {
+  // Handle for DDE.
+  for (size_t i = 0; i < args_abs_list.size(); ++i) {
+    MS_EXCEPTION_IF_NULL(args_abs_list[i]);
+    if (args_abs_list[i]->isa<abstract::AbstractSequence>()) {
+      MS_LOG(DEBUG) << "Starred operation is consuming tuple/list arguments[" << i
+                    << "]: " << args_abs_list[i]->ToString();
+      SetSequenceElementsUseFlagsRecursively(args_abs_list[i], true);
+    }
+  }
+}
+}  // namespace
 
 // x = (1, 2, 3, 4)
 // a, *b, c = x    // targets(a, *b, c) = assign(x)
@@ -54,6 +71,7 @@ FuncGraphPtr StarredGetItem::GenerateFuncGraph(const AbstractBasePtrList &args_a
                       << ", but got " << args_abs_list.size();
   }
 
+  SetSequenceElementsUseFlagsForStarred(args_abs_list);
   auto first_input__abs = args_abs_list[sequence_index];
   MS_EXCEPTION_IF_NULL(first_input__abs);
   if (!first_input__abs->isa<AbstractSequence>()) {
@@ -113,6 +131,7 @@ FuncGraphPtr StarredUnpack::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     MS_LOG(EXCEPTION) << "For 'StarredUnpack', the number of input should be " << starred_unpack_args_size
                       << ", but got " << args_abs_list.size();
   }
+  SetSequenceElementsUseFlagsForStarred(args_abs_list);
   auto &unpack_arg = args_abs_list[sequence_index];
   MS_EXCEPTION_IF_NULL(unpack_arg);
   FuncGraphPtr ret_graph = std::make_shared<FuncGraph>();
@@ -200,6 +219,7 @@ std::pair<std::vector<int64_t>, int64_t> StarredUnpackMerge::GetStarredUnpackMer
 // StarredUnpackMerge(StarredUnpack(*[1, 2]), (3, 4), (1, 0), 1) --> (1, 2, (3, 4))
 // a: (1, 2, (3, 4))
 FuncGraphPtr StarredUnpackMerge::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  SetSequenceElementsUseFlagsForStarred(args_abs_list);
   // Check inputs, and get flags info.
   auto [starred_flags, is_tuple] = GetStarredUnpackMergeFlags(args_abs_list);
 

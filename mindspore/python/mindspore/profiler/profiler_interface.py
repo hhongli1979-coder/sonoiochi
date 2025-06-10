@@ -20,6 +20,9 @@ from mindspore.common.api import _pynative_executor
 from mindspore.profiler.common.registry import PROFILERS
 from mindspore.profiler.platform.base_profiler import BaseProfiler
 from mindspore.profiler.common.profiler_context import ProfilerContext
+from mindspore.profiler.common.log import ProfilerLogger
+from mindspore.profiler.common.profiler_path_manager import ProfilerPathManager
+from mindspore.profiler.common.profiler_meta_data import ProfilerMetaData
 
 
 class ProfilerInterface:
@@ -38,6 +41,8 @@ class ProfilerInterface:
         if cls.is_initialized:
             return
 
+        ProfilerPathManager().set_ascend_ms_dir()
+        ProfilerPathManager().create_profiler_paths()
         platforms = ProfilerContext().device_target_set
         for device_target in platforms:
             cls.platform_profilers_set.add(PROFILERS.modules.get(device_target)())
@@ -89,13 +94,23 @@ class ProfilerInterface:
             logger.warning("ProfilerInterface finalize failed, profiler has not been initialized.")
             return
 
+        ProfilerMetaData.dump_metadata()
         for profiler in cls.platform_profilers_set:
             profiler.finalize()
             profiler = None
 
+        logger.info("ProfilerInterface finalize")
+
+    @classmethod
+    def clear(cls):
+        """ProfilerInterface clear"""
+        if not cls.is_initialized:
+            logger.warning("ProfilerInterface clear failed, profiler has not been initialized.")
+            return
         cls.platform_profilers_set.clear()
         cls.is_initialized = False
-        logger.info("ProfilerInterface finalize")
+        ProfilerLogger.destroy()
+        logger.info("ProfilerInterface clear")
 
     @classmethod
     def delete_dir(cls):

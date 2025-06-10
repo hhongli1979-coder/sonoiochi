@@ -20,7 +20,12 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <queue>
 #include <atomic>
+#include <utility>
+#include <thread>
+#include <functional>
+#include <mutex>
 #include <unordered_map>
 #include "utils/ms_utils.h"
 #include "include/backend/distributed/constants.h"
@@ -43,11 +48,28 @@ using DeviceContextKey = device::DeviceContextKey;
 using DeviceContextManager = device::DeviceContextManager;
 using CollectiveCommunicationLib = device::CollectiveCommunicationLib;
 using CommunicationGroupPtr = device::CommunicationGroupPtr;
+using GroupOptions = device::GroupOptions;
+
+// Data types for creating communication groups function.
+
+// Creating communicator function object, refers to CollectiveManager::CreateDeviceCommunicator.
+using CreateDeviceCommFunc = std::function<bool(const std::string &)>;
+// FIFO queue of communicator initialization tasks. The element is a pair and group name and its communicator's buffer
+// size.
+using InitCommTaskQueue = std::queue<std::pair<std::string, int32_t>>;
+// Group list to be initialized in order. The element will not be deleted.
+using InitCommTaskList = std::vector<std::string>;
+// Initialization task results for each group.
+// Key is group name. Value is a pair of result(true/flase) and error info(if false).
+using GroupToResultMap = std::unordered_map<std::string, std::pair<bool, std::string>>;
+
+// Interval of initializing each communicator in queue is 300 milliseconds.
+const uint32_t kInitCommInterval = 300;
 
 // The collective communication API.
 // MindSpore uses OpenMPI on CPU, NCCL on GPU, HCCL on Ascend, to achieve distributed training.
 // Besides, MindSpore also has its own communication library which is implemented on the CPU side.
-class BACKEND_EXPORT CollectiveManager {
+class BACKEND_COMMON_EXPORT CollectiveManager {
  public:
   ~CollectiveManager();
   DISABLE_COPY_AND_ASSIGN(CollectiveManager);
@@ -60,10 +82,20 @@ class BACKEND_EXPORT CollectiveManager {
   bool Finalize();
 
   // Create communication group.
-  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks);
+  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
+                                const GroupOptions &config = {});
 
   // Destroy the communication group.
   bool DestroyCommunicationGroup(const std::string &group_name);
+
+  // Destroy device communication group for resume training.
+  bool DestroyDeviceSideCommunicationGroup(const std::string &group_name);
+
+  // Call HcclSetGlobalCommInfo to pass necessary info in world group.
+  void SetGlobalCommInfo(CommunicationGroupPtr group, const std::string &group_name);
+
+  // Get the inner comm name of the specified group.
+  std::string GetCommName(const std::string &group_name);
 
   // Get the rank id of this process in the specified group.
   uint32_t GetRankId(const std::string &group_name);
@@ -103,14 +135,39 @@ class BACKEND_EXPORT CollectiveManager {
   // Return collective manager is initialized.
   bool initialized() const { return inited_.load(); }
   std::unordered_map<std::string, std::vector<uint32_t>> get_group_map() { return group_map_; }
+  std::vector<std::pair<std::string, std::vector<uint32_t>>> get_group_info() { return group_infos_; }
 
   CollectiveCommunicationLib *device_comm_lib() { return device_comm_lib_instance_; }
+
+  void CacheInitedGroups(const std::string &name);
+  void ClearCacheInitedGroups();
+  size_t InitedGroupSize();
 
   // Initialize and finalize Dummy communication lib.
   bool InitializeDummyCommLib();
   bool FinalizeDummyCommLib();
 
   bool ResumeHcclComm();
+  // clean unique if after group build success when using ARF
+  void ClearUniqueID(const std::string &group_name);
+
+  // Return whether initializing global comm asynchronizely.
+  bool IsAsyncInitGlobalComm();
+
+  // This interface will create communicator handle, including preprocessing like root info generating.
+  bool CreateDeviceCommunicator(const std::string &group_name, const int32_t buffsize = -1);
+
+  // Submit init task to init_comm_task_queue_.
+  void SubmitCreateDeviceCommTask(const std::string &group_name, const int32_t hccl_buffsize = -1);
+
+  // Wait all communicator to be initialized.
+  bool WaitAllCommInitDone();
+
+  // Wait specified group's communicator to be initialized.
+  bool WaitCommInitDone(const std::string &group_name);
+
+  // Set device id by DeviceManagerConf::set_device.
+  void SetDeviceIDEnvByRuntimeConf();
 
  private:
   CollectiveManager();
@@ -133,6 +190,15 @@ class BACKEND_EXPORT CollectiveManager {
 
   // Get timeout window for communicator initialization.
   int64_t GetCommunicatorInitTimeout();
+
+  void SetCommBuffSize(const std::string &group_name, const int32_t buffsize);
+
+  // This method will consume the tasks in init_comm_task_queue_.
+  void RunInitCommTasks();
+
+  // Set distributed meta data to libmindspore_core.so so that low level modules can access distributed meta data while
+  // bypassing CollectiveManager module.
+  void SetDistributedMeta();
 
   std::atomic_bool inited_;
   std::atomic_bool finalized_;
@@ -195,6 +261,25 @@ class BACKEND_EXPORT CollectiveManager {
   // This member uses to assign local rank and size for each group.
   std::vector<size_t> all_host_hashs_;
   std::unordered_map<std::string, std::vector<uint32_t>> group_map_;
+
+  // This thread launches tasks in init_comm_task_queue_ in FIFO order.
+  std::thread run_init_comm_task_thread_;
+  std::atomic<bool> stop_init_comm_{false};
+
+  // Initializing task for every asynchronizely initialized communication group.
+  // For each asynchronizely initialized comm, we need to store and wait for them in order to avoid dead lock.
+  mutable std::mutex task_queue_mutex_;
+  std::condition_variable task_queue_blocker_;
+  InitCommTaskQueue init_comm_task_queue_;
+  InitCommTaskList task_list_;
+
+  // Group name to each init comm result map.
+  mutable std::mutex init_result_mutex_;
+  std::condition_variable result_blocker_;
+  GroupToResultMap group_name_to_result_;
+  std::vector<std::pair<std::string, std::vector<uint32_t>>> group_infos_;
+  mutable std::mutex cache_mutes_;
+  std::vector<std::string> inited_groups_;
 };
 
 // For scheduler node, CollectiveManager is not initialized. Return 0 as rank id.

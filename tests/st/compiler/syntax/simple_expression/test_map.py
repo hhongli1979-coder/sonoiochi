@@ -180,7 +180,8 @@ def test_map_param_cast():
     input_me_x = Tensor(np.random.randn(2, 3, 4, 5).astype(np.float64))
 
     net = MapNet()
-    with pytest.raises(Exception, match="Data type conversion of 'Parameter' is not supported"):
+    err_msg = "Data type conversion is not supported for a 'Parameter'"
+    with pytest.raises(Exception, match=err_msg):
         ret = net(input_me_x)
         print("ret:", ret)
 
@@ -203,7 +204,7 @@ def test_fallback_map_with_numpy():
     assert operator.eq(out, (2, 3, 4, 5))
 
 
-@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_fallback_map_with_numpy_and_tensor():
     """
     Feature: JIT Fallback

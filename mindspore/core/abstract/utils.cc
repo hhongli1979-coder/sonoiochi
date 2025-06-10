@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,7 +29,8 @@ const std::map<TypeId, size_t> type_map = {
   {kNumberTypeInt32, 4},       {kNumberTypeInt64, 8},    {kNumberTypeUInt, 4},    {kNumberTypeUInt8, 1},
   {kNumberTypeUInt16, 2},      {kNumberTypeUInt32, 4},   {kNumberTypeUInt64, 8},  {kNumberTypeFloat, 4},
   {kNumberTypeFloat16, 2},     {kNumberTypeFloat32, 4},  {kNumberTypeFloat64, 8}, {kNumberTypeComplex64, 8},
-  {kNumberTypeComplex128, 16}, {kNumberTypeBFloat16, 2}, {kNumberTypeInt4, 1}};
+  {kNumberTypeComplex128, 16}, {kNumberTypeBFloat16, 2}, {kNumberTypeInt4, 1},    {kNumberTypeFloat8E4M3FN, 1},
+  {kNumberTypeFloat8E5M2, 1},  {kNumberTypeHiFloat8, 1}};
 
 ValuePtr ValueJoin(const ValuePtr &value1, const ValuePtr &value2) {
   MS_EXCEPTION_IF_NULL(value1);
@@ -267,7 +268,7 @@ AbstractBasePtr MakeAbstract(const ShapeVector &shape, const TypeId &type) {
   return std::make_shared<abstract::AbstractTensor>(TypeIdToType(type), std::make_shared<Shape>(shape));
 }
 
-AbstractBasePtr MakeAbstract(const ShapeArray &shapes, const std::vector<TypeId> &types) {
+AbstractBasePtr MakeAbstract(const ShapeArray &shapes, const std::vector<TypeId> &types, bool is_tuple_output) {
   if (shapes.size() == 0 && types.size() == 0) {
     return std::make_shared<abstract::AbstractNone>();
   }
@@ -276,7 +277,7 @@ AbstractBasePtr MakeAbstract(const ShapeArray &shapes, const std::vector<TypeId>
   for (size_t i = 0; i < shapes.size(); ++i) {
     abstracts.push_back(MakeAbstract(shapes[i], types[i]));
   }
-  if (abstracts.size() == 1) {
+  if (!is_tuple_output && abstracts.size() == 1) {
     return abstracts[0];
   } else {
     ValuePtrList values;
@@ -308,6 +309,10 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
     auto shape_tuple = base_shape->cast_ptr<TupleShape>();
     auto type_tuple = type->cast_ptr<Tuple>();
     AbstractBasePtrList ptr_list;
+    if (shape_tuple->size() != type_tuple->size()) {
+      MS_LOG(EXCEPTION) << "The shape or type may be wrong, shape: " << base_shape->ToString()
+                        << ", type: " << type->ToString();
+    }
     for (size_t it = 0; it < shape_tuple->size(); ++it) {
       auto tensor_it = MakeAbstract((*shape_tuple)[it], (*type_tuple)[it]);
       ptr_list.push_back(tensor_it);
@@ -318,6 +323,10 @@ AbstractBasePtr MakeAbstract(const BaseShapePtr &base_shape, const TypePtr &type
     auto shape_list = base_shape->cast_ptr<ListShape>();
     auto type_list = type->cast_ptr<List>();
     AbstractBasePtrList ptr_list;
+    if (shape_list->size() != type_list->size()) {
+      MS_LOG(EXCEPTION) << "The shape or type may be wrong, shape: " << base_shape->ToString()
+                        << ", type: " << type->ToString();
+    }
     for (size_t it = 0; it < shape_list->size(); ++it) {
       auto tensor_it = MakeAbstract((*shape_list)[it], (*type_list)[it]);
       ptr_list.push_back(tensor_it);

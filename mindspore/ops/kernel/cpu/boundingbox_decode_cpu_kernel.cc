@@ -16,10 +16,11 @@
 
 #include "kernel/cpu/boundingbox_decode_cpu_kernel.h"
 #include <utility>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace boundingbox_decode_cpu {
 namespace {
 const size_t kInputRank = 2;
 const size_t kLastDim = 4;
@@ -131,23 +132,23 @@ template <typename T>
 bool BoundingBoxDecodeCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &,
                                                  const std::vector<KernelTensor *> &outputs) {
-  auto anchor_box = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto deltas = reinterpret_cast<T *>(inputs[1]->device_ptr());
-  auto bboxes = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  auto anchor_box = GetDeviceAddress<T>(inputs, kIndex0);
+  auto deltas = GetDeviceAddress<T>(inputs, kIndex1);
+  auto bboxes = GetDeviceAddress<T>(outputs, kIndex0);
 
-  T ms1 = static_cast<T>(max_shape_[0]);
-  T ms2 = static_cast<T>(max_shape_[1]);
+  T ms1 = static_cast<T>(max_shape_[kIndex0]);
+  T ms2 = static_cast<T>(max_shape_[kIndex1]);
 
   if (inputs[0]->size() != inputs[1]->size()) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the dtype of inputs 'anchor_box' and 'deltas' must be the same, "
                      "but got the memory size of 'anchor_box': "
-                  << inputs[0]->size() << " and 'deltas': " << inputs[1]->size();
+                  << inputs[kIndex0]->size() << " and 'deltas': " << inputs[kIndex1]->size();
     return false;
   }
 
   const size_t coordinate = 4;
-  const size_t block_size = inputs[0]->size() / sizeof(T);
+  const size_t block_size = inputs[kIndex0]->size() / sizeof(T);
   if ((block_size % coordinate) != 0) {
     MS_LOG(ERROR) << "For '" << kernel_name_
                   << "', the memory size of input 'anchor_box' must be a multiple of 4, "
@@ -226,5 +227,6 @@ std::vector<KernelAttr> BoundingBoxDecodeCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, BoundingBoxDecode, BoundingBoxDecodeCpuKernelMod);
+}  // namespace boundingbox_decode_cpu
 }  // namespace kernel
 }  // namespace mindspore

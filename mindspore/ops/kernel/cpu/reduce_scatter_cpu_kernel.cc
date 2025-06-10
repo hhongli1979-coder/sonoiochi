@@ -15,12 +15,13 @@
  */
 
 #include "kernel/cpu/reduce_scatter_cpu_kernel.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/mpi/mpi_interface.h"
 #include "mindspore/ops/infer/reduce_scatter.h"
 
 namespace mindspore {
 namespace kernel {
+namespace reduce_scatter_cpu {
 namespace {
 constexpr auto kOP = "op";
 constexpr auto kRanksGroup = "group";
@@ -51,11 +52,14 @@ bool ReduceScatterCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *>
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kReduceScatterInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kReduceScatterOutputsNum, kernel_name_);
   auto *input_addr = reinterpret_cast<float *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_addr);
   auto *output_addr = reinterpret_cast<float *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_addr);
   auto output_data_num = outputs[0]->size() / sizeof(float);
   return MPIReduceScatter(input_addr, output_addr, ranks_group_, output_data_num, op_type_);
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, _HostReduceScatter, ReduceScatterCpuKernelMod);
+}  // namespace reduce_scatter_cpu
 }  // namespace kernel
 }  // namespace mindspore

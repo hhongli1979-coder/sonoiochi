@@ -15,7 +15,6 @@
  */
 
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
-#include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
 #include "ops_utils/op_utils.h"
@@ -143,7 +142,11 @@ REG_FALLBACK_BUILDER("ZerosLikeExt").SetBody(BODYFUNC(ib) {
     dtype = ib->Value(static_cast<int64_t>(input_type));
   }
   auto dtype_type = GetValue<int64_t>(dtype->BuildValue());
-  auto out = ib->Cast(org_out, static_cast<TypeId>(dtype_type));
+  auto dtype_id = static_cast<TypeId>(dtype_type);
+  if (dtype_id == kNumberTypeUInt64) {
+    return {};
+  }
+  auto out = ib->Cast(org_out, dtype_id);
   return {out};
 });
 
@@ -215,25 +218,25 @@ REG_FALLBACK_BUILDER("FillTensor").SetBody(BODYFUNC(ib) {
   return {out};
 });
 
-NodePtrList SplitTensorFallbackFunc(FallbackIRBuilder *ib, const NodePtr &input, const NodePtr &split_int,
-                                    int64_t axis) {
+NodePtrList SplitTensorFallbackFunc(FallbackIRBuilder *ib, const NodePtr &input, const NodePtr &split_size,
+                                    int64_t dim) {
   constexpr int64_t SPLIT_LOOP_SIZE = 32;
-  auto split_int_val = GetValue<int64_t>(split_int->BuildValue());
+  auto split_size_val = GetValue<int64_t>(split_size->BuildValue());
   const auto &input_shape = input->shape();
-  auto dimSize = input_shape[axis];
-  if (static_cast<int64_t>(split_int_val) == dimSize) {
+  auto dimShape = input_shape[dim];
+  if (static_cast<int64_t>(split_size_val) == dimShape) {
     return {input};
   } else {
-    int64_t numSplit = (split_int_val + dimSize - 1) / split_int_val;
-    int64_t lastSplitSize = split_int_val - (static_cast<int64_t>(split_int_val) * numSplit - dimSize);
-    std::vector<int64_t> splitVector(numSplit, static_cast<int64_t>(split_int_val));
+    int64_t numSplit = (split_size_val + dimShape - 1) / split_size_val;
+    int64_t lastSplitSize = split_size_val - (static_cast<int64_t>(split_size_val) * numSplit - dimShape);
+    std::vector<int64_t> splitVector(numSplit, static_cast<int64_t>(split_size_val));
     splitVector[numSplit - 1] = lastSplitSize;
     // Using loop splitting in the AiCore scene of the SplitV operator or when the number of outputs exceeds 32
     if (splitVector.size() > SPLIT_LOOP_SIZE) {
       std::vector<mindspore::expander::NodePtr> subTensors;
       const int64_t loopSize = (SizeToLong(splitVector.size()) + SPLIT_LOOP_SIZE - 1) / SPLIT_LOOP_SIZE;
       const int64_t lastSize = SizeToLong(splitVector.size()) % SPLIT_LOOP_SIZE;
-      const size_t dim = input->shape().size();
+      const size_t dimSize = input->shape().size();
       // Construct splitsize as a new splitSize based on loopSize and lastSize
       std::vector<int64_t> newSplitSize;
       std::vector<int64_t> splitTmp;
@@ -262,14 +265,14 @@ NodePtrList SplitTensorFallbackFunc(FallbackIRBuilder *ib, const NodePtr &input,
       int64_t offsetVal = 0;
       for (size_t sliceIndex = 0; sliceIndex < newSplitSize.size(); sliceIndex++) {
         // Calculate offset, increasing offset block by block
-        std::vector<int64_t> offsetVector(dim, 0);
+        std::vector<int64_t> offsetVector(dimSize, 0);
         offsetVal += sliceIndex == 0 ? 0 : newSplitSize[sliceIndex - 1];
-        offsetVector[static_cast<size_t>(axis)] = offsetVal;
+        offsetVector[static_cast<size_t>(dim)] = offsetVal;
         // Calculate size, which is consistent with the output block size
         std::vector<int64_t> sizeVector;
-        for (size_t selfIndex = 0; selfIndex < dim; selfIndex++) {
+        for (size_t selfIndex = 0; selfIndex < dimSize; selfIndex++) {
           int64_t sizeValue =
-            selfIndex == static_cast<size_t>(axis) ? newSplitSize[sliceIndex] : input->shape()[selfIndex];
+            selfIndex == static_cast<size_t>(dim) ? newSplitSize[sliceIndex] : input->shape()[selfIndex];
           sizeVector.emplace_back(sizeValue);
         }
         // Using Slice to process each block
@@ -278,7 +281,7 @@ NodePtrList SplitTensorFallbackFunc(FallbackIRBuilder *ib, const NodePtr &input,
         // Using SPLitV to slice
         auto out = ib->Emit("SplitV", {slice},
                             {{"size_splits", MakeValue(splitList[sliceIndex])},
-                             {"split_dim", MakeValue<int64_t>(axis)},
+                             {"split_dim", MakeValue<int64_t>(dim)},
                              {"num_split", MakeValue<int64_t>(splitList[sliceIndex].size())}});
         for (size_t i = 0; i < splitList[sliceIndex].size(); i++) {
           subTensors.emplace_back(ib->TupleGetItem(out, i));
@@ -288,7 +291,7 @@ NodePtrList SplitTensorFallbackFunc(FallbackIRBuilder *ib, const NodePtr &input,
     } else {
       auto out = ib->Emit("SplitV", {input},
                           {{"size_splits", MakeValue(splitVector)},
-                           {"split_dim", MakeValue<int64_t>(axis)},
+                           {"split_dim", MakeValue<int64_t>(dim)},
                            {"num_split", MakeValue<int64_t>(splitVector.size())}});
       return {out};
     }
@@ -296,7 +299,7 @@ NodePtrList SplitTensorFallbackFunc(FallbackIRBuilder *ib, const NodePtr &input,
 }
 
 NodePtrList SplitWithSizeFallbackFunc(FallbackIRBuilder *ib, const NodePtr &input, const NodePtr &split_size,
-                                      int64_t axis) {
+                                      int64_t dim) {
   constexpr int64_t SPLIT_LOOP_SIZE = 32;
   auto split_size_shape = GetValue<std::vector<int64_t>>(split_size->BuildValue());
   if (split_size_shape.size() == 1) {
@@ -305,7 +308,7 @@ NodePtrList SplitWithSizeFallbackFunc(FallbackIRBuilder *ib, const NodePtr &inpu
     std::vector<mindspore::expander::NodePtr> subTensors;
     const int64_t loopSize = (SizeToLong(split_size_shape.size()) + SPLIT_LOOP_SIZE - 1) / SPLIT_LOOP_SIZE;
     const int64_t lastSize = SizeToLong(split_size_shape.size()) % SPLIT_LOOP_SIZE;
-    const size_t dim = input->shape().size();
+    const size_t dimSize = input->shape().size();
     // 1. Construct splitsize as a new splitSize based on loopSize and lastSize
     std::vector<int64_t> newSplitSize;
     std::vector<int64_t> splitTmp;
@@ -334,14 +337,14 @@ NodePtrList SplitWithSizeFallbackFunc(FallbackIRBuilder *ib, const NodePtr &inpu
     int64_t offsetVal = 0;
     for (size_t sliceIndex = 0; sliceIndex < newSplitSize.size(); sliceIndex++) {
       // Calculate offset, increasing offset block by block
-      std::vector<int64_t> offsetVector(dim, 0);
+      std::vector<int64_t> offsetVector(dimSize, 0);
       offsetVal += sliceIndex == 0 ? 0 : newSplitSize[sliceIndex - 1];
-      offsetVector[static_cast<size_t>(axis)] = offsetVal;
+      offsetVector[static_cast<size_t>(dim)] = offsetVal;
       // Calculate size, which is consistent with the output block size
       std::vector<int64_t> sizeVector;
-      for (size_t selfIndex = 0; selfIndex < dim; selfIndex++) {
+      for (size_t selfIndex = 0; selfIndex < dimSize; selfIndex++) {
         int64_t sizeValue =
-          selfIndex == static_cast<size_t>(axis) ? newSplitSize[sliceIndex] : input->shape()[selfIndex];
+          selfIndex == static_cast<size_t>(dim) ? newSplitSize[sliceIndex] : input->shape()[selfIndex];
         sizeVector.emplace_back(sizeValue);
       }
       // Using Slice to process each block
@@ -349,7 +352,7 @@ NodePtrList SplitWithSizeFallbackFunc(FallbackIRBuilder *ib, const NodePtr &inpu
       // Using SPLitV to slice
       auto out = ib->Emit("SplitV", {slice},
                           {{"size_splits", MakeValue(splitList[sliceIndex])},
-                           {"split_dim", MakeValue<int64_t>(axis)},
+                           {"split_dim", MakeValue<int64_t>(dim)},
                            {"num_split", MakeValue<int64_t>(splitList[sliceIndex].size())}});
       for (size_t i = 0; i < splitList[sliceIndex].size(); i++) {
         subTensors.emplace_back(ib->TupleGetItem(out, i));
@@ -359,7 +362,7 @@ NodePtrList SplitWithSizeFallbackFunc(FallbackIRBuilder *ib, const NodePtr &inpu
   } else {
     auto out = ib->Emit("SplitV", {input},
                         {{"size_splits", MakeValue(split_size->BuildValue())},
-                         {"split_dim", MakeValue<int64_t>(axis)},
+                         {"split_dim", MakeValue<int64_t>(dim)},
                          {"num_split", MakeValue<int64_t>(split_size_shape.size())}});
     return {out};
   }
@@ -367,39 +370,39 @@ NodePtrList SplitWithSizeFallbackFunc(FallbackIRBuilder *ib, const NodePtr &inpu
 
 REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
-  auto split_int = ib->GetInput(kIndex1);
-  auto axis = ib->GetInput(kIndex2);
-  if (!IsValueKnown(axis->BuildValue()) || !IsValueKnown(split_int->BuildValue())) {
-    MS_EXCEPTION(ValueError) << "For `SplitWithTensor` , the `split_int` and `axis` must currently be a constant!";
+  auto split_size = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+  if (!IsValueKnown(dim->BuildValue()) || !IsValueKnown(split_size->BuildValue())) {
+    MS_EXCEPTION(ValueError) << "For `SplitWithTensor` , the `split_size` and `dim` must currently be a constant!";
   }
   const auto &input_shape = input->shape();
-  auto axis_val = GetValue<int64_t>(axis->BuildValue());
+  auto dim_val = GetValue<int64_t>(dim->BuildValue());
   if (IsDynamicRank(input_shape)) {
     MS_EXCEPTION(ValueError)
       << "For `SplitTensor` op, the variable `input` is with dynamic rank, which is unsupported for now!";
   }
-  if (axis_val < 0) {
-    axis_val += SizeToLong(input_shape.size());
+  if (dim_val < 0) {
+    dim_val += SizeToLong(input_shape.size());
   }
-  if (input_shape[axis_val] == abstract::Shape::kShapeDimAny) {
+  if (input_shape[dim_val] == abstract::Shape::kShapeDimAny) {
     MS_EXCEPTION(ValueError)
       << "For `Chunk` op, the target dim of `input` is with dynamic shape, which is unsupported for now!";
   }
-  return SplitTensorFallbackFunc(ib, input, split_int, axis_val);
+  return SplitTensorFallbackFunc(ib, input, split_size, dim_val);
 });
 
 REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
-  auto axis = ib->GetInput(kIndex2);
-  if (!IsValueKnown(axis->BuildValue())) {
-    MS_EXCEPTION(ValueError) << "For `SplitWithSize` , the `split_int` and `axis` must currently be a constant!";
+  auto dim = ib->GetInput(kIndex2);
+  if (!IsValueKnown(dim->BuildValue())) {
+    MS_EXCEPTION(ValueError) << "For `SplitWithSize` , the `split_size` and `dim` must currently be a constant!";
   }
   const auto &input_shape = input->shape();
-  auto axis_val = GetValue<int64_t>(axis->BuildValue());
-  if (axis_val < 0 && !IsDynamicRank(input_shape)) {
-    axis_val += SizeToLong(input_shape.size());
+  auto dim_val = GetValue<int64_t>(dim->BuildValue());
+  if (dim_val < 0 && !IsDynamicRank(input_shape)) {
+    dim_val += SizeToLong(input_shape.size());
   }
-  return SplitWithSizeFallbackFunc(ib, input, ib->GetInput(kIndex1), axis_val);
+  return SplitWithSizeFallbackFunc(ib, input, ib->GetInput(kIndex1), dim_val);
 });
 
 REG_FALLBACK_BUILDER("Chunk").SetBody(BODYFUNC(ib) {
@@ -441,13 +444,19 @@ REG_FALLBACK_BUILDER("Chunk").SetBody(BODYFUNC(ib) {
 
 REG_FALLBACK_BUILDER("InsertGemV2InBackward").SetBody(BODYFUNC(ib) { return {ib->GetInput(kIndex0)}; });
 
-REG_FALLBACK_BUILDER("UnstackExt").SetBody(BODYFUNC(ib) {
+REG_FALLBACK_BUILDER("UnstackExtView").SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
   auto input_shape = input->shape();
   auto num = SizeToLong(input_shape.size());
   auto output_tuple = ib->Emit("Unstack", {input}, {{"num", MakeValue(num)}, {"axis", MakeValue(axis->BuildValue())}});
   return {output_tuple};
+});
+
+REG_FALLBACK_BUILDER("TransposeView").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto perm = ib->GetInput(kIndex1);
+  return {ib->Transpose(input, perm)};
 });
 }  // namespace expander
 }  // namespace mindspore

@@ -26,11 +26,12 @@
 #include <utility>
 #include <vector>
 
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
+namespace coalesce_cpu {
 class CoalesceCpuKernelMod : public NativeCpuKernelMod {
  public:
   CoalesceCpuKernelMod() = default;
@@ -60,8 +61,9 @@ class CoalesceCpuKernelMod : public NativeCpuKernelMod {
   size_t values_size_{0};
   size_t shape_size_{0};
   size_t jump = 0;
-  ShapeVector y_shape_shape_;
+  ShapeVector y_shape_shape_{};
 };
+}  // namespace coalesce_cpu
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_COALESCE_CPU_KERNEL_H_

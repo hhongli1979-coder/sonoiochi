@@ -13,17 +13,21 @@
 # limitations under the License.
 # ============================================================================
 """Ascend kernel details viewer"""
-import os
 import csv
+import os
 from decimal import Decimal
 
-from mindspore import log as logger
 from mindspore.profiler.analysis.viewer.base_viewer import BaseViewer
-from mindspore.profiler.analysis.parser.timeline_assembly_factory.trace_view_container import TraceViewContainer
-from mindspore.profiler.common.constant import OpSummaryHeaders
+from mindspore.profiler.common.constant import (
+    JitLevel,
+    ProfilerLevel,
+    OpSummaryHeaders,
+    ProfilerActivity
+)
+from mindspore.profiler.common.log import ProfilerLogger
 from mindspore.profiler.common.path_manager import PathManager
-from mindspore.profiler.common.constant import TimelineLayerName
-from mindspore.profiler.common.constant import ProfilerStepNameConstant, JitLevel, ProfilerLevel
+
+from mindspore import log as logger
 
 
 class AscendKernelDetailsViewer(BaseViewer):
@@ -58,27 +62,34 @@ class AscendKernelDetailsViewer(BaseViewer):
             kwargs.get("ascend_profiler_output_path"),
             self.KERNEL_DETAILS_FILE_NAME
         )
+        self._ascend_ms_dir = kwargs.get("ascend_ms_dir")
         self._is_set_schedule = kwargs.get("is_set_schedule")
         self._jit_level = kwargs.get("jit_level")
         self._profiler_level = kwargs.get("profiler_level")
+        self._activities = kwargs.get("activities")
         self.op_summary_headers = None
         self.op_summary = None
         self.trace_container = None
         self.kernel_details_headers = None
+        ProfilerLogger.init(self._ascend_ms_dir)
+        self._logger = ProfilerLogger.get_instance()
 
     def save(self, data):
         """
         Save kernel details to csv file.
         """
+        self._logger.info("AscendKernelDetailsViewer start")
         try:
             if self._profiler_level == ProfilerLevel.LevelNone.value:
                 return
             self._check_input_data(data)
-            self._update_kernel_name()
+            self._update_kernel_name_and_step_id()
             self._update_headers()
             self._write_data()
+            self._logger.info("Kernel details saved done")
         except Exception as e:  # pylint: disable=W0703
-            logger.warning("Failed to save kernel details: %s", str(e))
+            self._logger.error("Failed to save kernel details: %s", str(e), exc_info=True)
+        self._logger.info("AscendKernelDetailsViewer end")
 
     def _check_input_data(self, data):
         """
@@ -98,12 +109,14 @@ class AscendKernelDetailsViewer(BaseViewer):
         """
         Write data to csv file.
         """
+        self._logger.info("Kernel details saved start")
         PathManager.check_directory_path_writeable(os.path.dirname(self._save_path))
         with open(self._save_path, "w", newline="", encoding="utf-8") as csvfile:
             writer = csv.writer(csvfile)
             writer.writerow(self.kernel_details_headers)
             for row in self.op_summary:
                 writer.writerow([row[field] for field in self.op_summary_headers])
+        self._logger.info("Kernel details saved done")
 
     def _update_headers(self):
         """
@@ -123,24 +136,39 @@ class AscendKernelDetailsViewer(BaseViewer):
                 if header not in self.LEVEL0_EXCLUDE_HEADERS
             ]
 
-        if not self._is_set_schedule or self._jit_level == JitLevel.GRAPH_LEVEL:
+        if (not self._is_set_schedule or self._jit_level == JitLevel.GRAPH_LEVEL or
+                not self.trace_container.get_step_id_time_dict()):
             self.op_summary_headers.remove(OpSummaryHeaders.STEP_ID.value)
+
         # rename headers
         self.kernel_details_headers = [
             self.RENAME_HEADERS.get(header, header)
             for header in self.op_summary_headers
         ]
 
-    def _update_kernel_name(self):
+    def _update_kernel_name_and_step_id(self):
         """
-        Update op summary op name to framework launch op name.
+        Update kernel op name to framework launch op name and step id.
         """
-        step_id_to_time_dict = _generate_step_id_dict_by_trace_container(self.trace_container)
+        self._logger.info("Update kernel name start")
+
         dev_kernels = self.trace_container.hardware_op_event
+        step_id_to_time_dict = self.trace_container.get_step_id_time_dict()
+
+        # activities parameter NPU+CPU、CPU
+        if ProfilerActivity.CPU.value in self._activities:
+            self._update_kernel_detail_op_name_and_step_id(dev_kernels, step_id_to_time_dict)
+
+    def _update_kernel_detail_op_name_and_step_id(self, dev_kernels, step_id_to_time_dict):
+        """
+        Update op summary op name and step id in NPU+CPU、CPU scenes.
+        """
         _generate_hardware_op_event_step_id(dev_kernels, step_id_to_time_dict)
 
-        if dev_kernels is None or not dev_kernels:
-            logger.warning("device kernels is empty")
+        if not dev_kernels and self._jit_level != JitLevel.GRAPH_LEVEL:
+            logger.warning(
+                "Cannot find the device kernels with MindSpore framework launch op, "
+            )
             return
 
         # build device kernel to framework launch op map
@@ -168,7 +196,7 @@ class AscendKernelDetailsViewer(BaseViewer):
                 step_id = _get_step_id_by_ts(Decimal(dev_kernel_ts), step_id_to_time_dict)
 
             if fwk_langch_op_name is None:
-                logger.info(
+                self._logger.warning(
                     "Can not find fwk launch op for dev kernel %s, ts %s",
                     dev_kernel_name,
                     dev_kernel_ts,
@@ -177,8 +205,8 @@ class AscendKernelDetailsViewer(BaseViewer):
             else:
                 launch_ops[index] = f"{fwk_langch_op_name}/{dev_kernel_name}"
 
-            if step_id is None and self._is_set_schedule:
-                logger.info(
+            if step_id is None and self._is_set_schedule and self._jit_level != JitLevel.GRAPH_LEVEL:
+                self._logger.warning(
                     "Can not find step id for dev kernel %s, ts %s",
                     dev_kernel_name,
                     dev_kernel_ts,
@@ -190,26 +218,10 @@ class AscendKernelDetailsViewer(BaseViewer):
         self.op_summary[OpSummaryHeaders.OP_NAME.value] = launch_ops
 
         # update op summary step id
-        if self._is_set_schedule:
-            if not self._jit_level == JitLevel.GRAPH_LEVEL:
-                self.op_summary[OpSummaryHeaders.STEP_ID.value] = step_ids
+        if self._is_set_schedule and self._jit_level != JitLevel.GRAPH_LEVEL:
+            self.op_summary[OpSummaryHeaders.STEP_ID.value] = step_ids
 
-
-def _generate_step_id_dict_by_trace_container(trace_container: TraceViewContainer):
-    """
-    Generate the step id to time dict.
-    """
-    # Retrieve all events from the trace container for the Mindspore timeline layer
-    events = trace_container.get_pool_by_name(TimelineLayerName.MINDSPORE.value).get_all_events()
-
-    # Filter events that contain "ProfilerStep" and create a dictionary mapping (start_ts, end_ts) to step ID
-    step_id_to_time_dict = {}
-    for event in events:
-        event_name = event.name
-        if ProfilerStepNameConstant.PROFILER_STEP in event_name:
-            step_id_to_time_dict[event.name.split("#")[-1]] = (event.ts, event.dur + event.ts)
-
-    return step_id_to_time_dict
+        self._logger.info("Update kernel name done")
 
 
 def _generate_hardware_op_event_step_id(hardware_op_events_dict: dict, step_id_to_time_dict: dict):

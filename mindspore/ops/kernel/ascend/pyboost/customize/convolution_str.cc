@@ -17,32 +17,39 @@
 #include "kernel/ascend/pyboost/customize/convolution_str.h"
 #include <memory>
 #include "kernel/ascend/pyboost/auto_generate/constant_pad_nd.h"
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "kernel/common/pyboost/pyboost_utils.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                    const BaseTensorPtr &input_tensor,
-                                                    const BaseTensorPtr &weight_tensor,
-                                                    const std::optional<BaseTensorPtr> &bias_tensor,
-                                                    const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
-                                                    const ValueTuplePtr &dilation, const BoolImmPtr &transposed,
-                                                    const ValueTuplePtr &output_padding, const Int64ImmPtr &group) {
+namespace {
+void ExpandParamIfNeeded(std::vector<int64_t> *const param, size_t expect_dim);
+}  // namespace
+tensor::TensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                                                const TensorPtr &weight_tensor,
+                                                const std::optional<TensorPtr> &bias_tensor,
+                                                const ValueTuplePtr &stride, const Int64ImmPtr &padding_enum,
+                                                const ValueTuplePtr &dilation, const BoolImmPtr &transposed,
+                                                const ValueTuplePtr &output_padding, const Int64ImmPtr &group) {
   OpRunner::InferOpOutput(op, input_tensor, weight_tensor, bias_tensor, stride, padding_enum, dilation, transposed,
                           output_padding, group);
   // Convert ValueTuple to std::vector
+  const auto &weight_shape = weight_tensor->shape();
+  auto spatial_len = weight_shape.size() - kIndex2;
   std::vector<int64_t> stride_vector = ConvertValueTupleToVector<int64_t>(stride);
+  ExpandParamIfNeeded(&stride_vector, spatial_len);
   std::vector<int64_t> dilation_vector = ConvertValueTupleToVector<int64_t>(dilation);
+  ExpandParamIfNeeded(&dilation_vector, spatial_len);
   std::vector<int64_t> output_padding_vector = ConvertValueTupleToVector<int64_t>(output_padding);
+  ExpandParamIfNeeded(&output_padding_vector, spatial_len);
   // Convert ValuePtr to c++ scalar
   auto transposed_imm = GetValue<bool>(transposed);
   auto group_imm = GetValue<int64_t>(group);
   auto padding_enum_imm = GetValue<int64_t>(padding_enum);
 
-  BaseTensorPtr input_tensor_new = input_tensor;
+  TensorPtr input_tensor_new = input_tensor;
   auto k = weight_tensor->data().ndim();
   auto dim = static_cast<size_t>(k - 2);
   std::vector<int64_t> pad_vector = std::vector<int64_t>(dim, 0);
@@ -99,7 +106,6 @@ tensor::BaseTensorPtr ConvolutionStrAscendCustomize(const std::shared_ptr<OpRunn
       input_tensor_new =
         constant_pad_nd_op->Call(input_tensor, std::make_shared<ValueTuple>(pad_nd), zero);  // 注意是否可用
 
-      // auto output_padding(static_cast<size_t>(dim));
       pad_vector = padding_l;
     }
   } else if (padding_enum_imm == PadMode::VALID) {

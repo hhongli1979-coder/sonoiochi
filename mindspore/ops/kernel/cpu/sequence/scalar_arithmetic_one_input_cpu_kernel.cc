@@ -24,8 +24,7 @@
 #include <unordered_map>
 #include <complex>
 #include "mindspore/ops/op_def/arithmetic_ops.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "include/common/thread_pool.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 
 namespace mindspore {
@@ -90,9 +89,7 @@ bool ScalarOneInputCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> 
   MathImplFunc compute_func = iter->second;
 
   T *input_x = GetDeviceAddress<T>(inputs, 0);
-  MS_EXCEPTION_IF_NULL(input_x);
   S *output = GetDeviceAddress<S>(outputs, 0);
-  MS_EXCEPTION_IF_NULL(output);
   compute_func(input_x, output);
   return true;
 }

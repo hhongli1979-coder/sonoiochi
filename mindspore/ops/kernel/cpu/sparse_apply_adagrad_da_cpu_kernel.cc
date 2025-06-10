@@ -21,27 +21,29 @@
 #include <memory>
 #include <map>
 
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace sparse_apply_adagrad_da_cpu {
+using namespace sparse_optimizer_cpu;
 namespace {
 constexpr size_t kSparseApplyAdagradDAInputsNum = 9;
 constexpr size_t kSparseApplyAdagradDAOutputsNum = 1;
 
 using KernelRunFunc = SparseApplyAdagradDACpuKernelMod::KernelRunFunc;
 
-#define ADD_KERNEL(t1, t2, t3, t4, t5, t6, t7, t8, t9, t10) \
-  KernelAttr()                                              \
-    .AddInputAttr(kNumberType##t1)                          \
-    .AddInputAttr(kNumberType##t2)                          \
-    .AddInputAttr(kNumberType##t3)                          \
-    .AddInputAttr(kNumberType##t4)                          \
-    .AddInputAttr(kNumberType##t5)                          \
-    .AddInputAttr(kNumberType##t6)                          \
-    .AddInputAttr(kNumberType##t7)                          \
-    .AddInputAttr(kNumberType##t8)                          \
-    .AddInputAttr(kNumberType##t9)                          \
+#define SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(t1, t2, t3, t4, t5, t6, t7, t8, t9, t10) \
+  KernelAttr()                                                                      \
+    .AddInputAttr(kNumberType##t1)                                                  \
+    .AddInputAttr(kNumberType##t2)                                                  \
+    .AddInputAttr(kNumberType##t3)                                                  \
+    .AddInputAttr(kNumberType##t4)                                                  \
+    .AddInputAttr(kNumberType##t5)                                                  \
+    .AddInputAttr(kNumberType##t6)                                                  \
+    .AddInputAttr(kNumberType##t7)                                                  \
+    .AddInputAttr(kNumberType##t8)                                                  \
+    .AddInputAttr(kNumberType##t9)                                                  \
     .AddOutputAttr(kNumberType##t10)
 }  // namespace
 
@@ -96,7 +98,7 @@ int SparseApplyAdagradDACpuKernelMod::Resize(const std::vector<KernelTensor *> &
   if (var_shape.empty()) {
     MS_LOG(EXCEPTION) << "For SparseApplyAdagradDA, var must be at least 1D.";
   } else {
-    var_first_dim_size_ = LongToSize(var_shape[0]);
+    var_first_dim_size_ = LongToSize(var_shape[kIndex0]);
   }
   if (var_shape.size() != grad_shape.size()) {
     MS_LOG(EXCEPTION) << "For SparseApplyAdagradDA, rank(grad) should be same as rank(var), but got rank(grad): "
@@ -149,17 +151,17 @@ bool SparseApplyAdagradDACpuKernelMod::LaunchKernel(const std::vector<kernel::Ke
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kSparseApplyAdagradDAInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kSparseApplyAdagradDAOutputsNum, kernel_name_);
 
-  auto var = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto ga = reinterpret_cast<T *>(inputs[1]->device_ptr());
-  auto da = reinterpret_cast<T *>(inputs[2]->device_ptr());
-  auto g = reinterpret_cast<T *>(inputs[3]->device_ptr());
-  auto indices = reinterpret_cast<I *>(inputs[4]->device_ptr());
-  auto lr_scalar = reinterpret_cast<T *>(inputs[5]->device_ptr())[0];
-  auto l1_scalar = reinterpret_cast<T *>(inputs[6]->device_ptr())[0];
-  auto l2_scalar = reinterpret_cast<T *>(inputs[7]->device_ptr())[0];
-  int64_t global_step_scalar_int64 = reinterpret_cast<int64_t *>(inputs[8]->device_ptr())[0];
+  auto var = GetDeviceAddress<T>(inputs, kIndex0);
+  auto ga = GetDeviceAddress<T>(inputs, kIndex1);
+  auto da = GetDeviceAddress<T>(inputs, kIndex2);
+  auto g = GetDeviceAddress<T>(inputs, kIndex3);
+  auto indices = GetDeviceAddress<I>(inputs, kIndex4);
+  auto lr_scalar = GetDeviceAddress<T>(inputs, kIndex5)[kIndex0];
+  auto l1_scalar = GetDeviceAddress<T>(inputs, kIndex6)[kIndex0];
+  auto l2_scalar = GetDeviceAddress<T>(inputs, kIndex7)[kIndex0];
+  int64_t global_step_scalar_int64 = GetDeviceAddress<int64_t>(inputs, kIndex8)[kIndex0];
   T global_step_scalar = static_cast<T>(global_step_scalar_int64);
-  auto output = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  auto output = GetDeviceAddress<T>(outputs, kIndex0);
 
   auto gs_lr = global_step_scalar * lr_scalar;
   for (size_t i = 0; i < indices_size_; ++i) {
@@ -196,37 +198,44 @@ bool SparseApplyAdagradDACpuKernelMod::LaunchKernel(const std::vector<kernel::Ke
 
 const std::vector<std::pair<KernelAttr, KernelRunFunc>> &SparseApplyAdagradDACpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, KernelRunFunc>> func_list = {
-    {ADD_KERNEL(Int8, Int8, Int8, Int8, Int32, Int8, Int8, Int8, Int64, Int8),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Int8, Int8, Int8, Int8, Int32, Int8, Int8, Int8, Int64, Int8),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int32_t, int8_t>},
-    {ADD_KERNEL(Int16, Int16, Int16, Int16, Int32, Int16, Int16, Int16, Int64, Int16),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Int16, Int16, Int16, Int16, Int32, Int16, Int16, Int16, Int64, Int16),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int32_t, int16_t>},
-    {ADD_KERNEL(Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int64, Int32),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int64, Int32),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int32_t, int32_t>},
-    {ADD_KERNEL(Int64, Int64, Int64, Int64, Int32, Int64, Int64, Int64, Int64, Int64),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Int64, Int64, Int64, Int64, Int32, Int64, Int64, Int64, Int64, Int64),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int32_t, int64_t>},
-    {ADD_KERNEL(Float16, Float16, Float16, Float16, Int32, Float16, Float16, Float16, Int64, Float16),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Float16, Float16, Float16, Float16, Int32, Float16, Float16, Float16, Int64,
+                                        Float16),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int32_t, float16>},
-    {ADD_KERNEL(Float32, Float32, Float32, Float32, Int32, Float32, Float32, Float32, Int64, Float32),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Float32, Float32, Float32, Float32, Int32, Float32, Float32, Float32, Int64,
+                                        Float32),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int32_t, float>},
-    {ADD_KERNEL(Float64, Float64, Float64, Float64, Int32, Float64, Float64, Float64, Int64, Float64),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Float64, Float64, Float64, Float64, Int32, Float64, Float64, Float64, Int64,
+                                        Float64),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int32_t, double>},
-    {ADD_KERNEL(Int8, Int8, Int8, Int8, Int64, Int8, Int8, Int8, Int64, Int8),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Int8, Int8, Int8, Int8, Int64, Int8, Int8, Int8, Int64, Int8),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int64_t, int8_t>},
-    {ADD_KERNEL(Int16, Int16, Int16, Int16, Int64, Int16, Int16, Int16, Int64, Int16),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Int16, Int16, Int16, Int16, Int64, Int16, Int16, Int16, Int64, Int16),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int64_t, int16_t>},
-    {ADD_KERNEL(Int32, Int32, Int32, Int32, Int64, Int32, Int32, Int32, Int64, Int32),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Int32, Int32, Int32, Int32, Int64, Int32, Int32, Int32, Int64, Int32),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int64_t, int32_t>},
-    {ADD_KERNEL(Int64, Int64, Int64, Int64, Int64, Int64, Int64, Int64, Int64, Int64),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Int64, Int64, Int64, Int64, Int64, Int64, Int64, Int64, Int64, Int64),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int64_t, int64_t>},
-    {ADD_KERNEL(Float16, Float16, Float16, Float16, Int64, Float16, Float16, Float16, Int64, Float16),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Float16, Float16, Float16, Float16, Int64, Float16, Float16, Float16, Int64,
+                                        Float16),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int64_t, float16>},
-    {ADD_KERNEL(Float32, Float32, Float32, Float32, Int64, Float32, Float32, Float32, Int64, Float32),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Float32, Float32, Float32, Float32, Int64, Float32, Float32, Float32, Int64,
+                                        Float32),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int64_t, float>},
-    {ADD_KERNEL(Float64, Float64, Float64, Float64, Int64, Float64, Float64, Float64, Int64, Float64),
+    {SPARSE_APPLY_ADAGRAD_DA_ADD_KERNEL(Float64, Float64, Float64, Float64, Int64, Float64, Float64, Float64, Int64,
+                                        Float64),
      &SparseApplyAdagradDACpuKernelMod::LaunchKernel<int64_t, double>}};
   return func_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseApplyAdagradDA, SparseApplyAdagradDACpuKernelMod);
+}  // namespace sparse_apply_adagrad_da_cpu
 }  // namespace kernel
 }  // namespace mindspore

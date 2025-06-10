@@ -26,13 +26,14 @@
 #include <utility>
 #include <vector>
 #include "ir/tensor.h"
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
 using std::string;
 using std::vector;
 
 namespace mindspore {
 namespace kernel {
+namespace ragged_tensor_to_tensor_cpu {
 #define TYPE1_flat Eigen::TensorMap<Eigen::Tensor<TYPE1, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned>
 #define TYPE2_flat Eigen::TensorMap<Eigen::Tensor<TYPE2, 1, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned>
 
@@ -77,12 +78,13 @@ class RaggedTensorToTensorCpuKernelMod : public NativeCpuKernelMod {
   int64_t ragged_rank_;
   TypeId shape_dtype_{kTypeUnknown};
   TypeId values_dtype_{kTypeUnknown};
-  std::vector<int64_t> values_shape_;
-  std::vector<int64_t> output_shape_;
-  std::vector<int64_t> default_values_shape_;
-  std::vector<std::string> row_partition_types_;
-  std::vector<std::vector<int64_t>> row_partition_shape_list_;
+  std::vector<int64_t> values_shape_{};
+  std::vector<int64_t> output_shape_{};
+  std::vector<int64_t> default_values_shape_{};
+  std::vector<std::string> row_partition_types_{};
+  std::vector<std::vector<int64_t>> row_partition_shape_list_{};
 };
+}  // namespace ragged_tensor_to_tensor_cpu
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_RMSPROP_CPU_KERNEL_H_

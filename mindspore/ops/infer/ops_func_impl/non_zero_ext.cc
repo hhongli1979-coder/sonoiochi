@@ -22,10 +22,10 @@
 #include "utils/check_convert_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
 #include "ops_utils/op_constants.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
 
 namespace mindspore {
 namespace ops {
-constexpr int64_t kNonZeroExtInputMinDim = 1;
 
 BaseShapePtr NonZeroExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) const {
@@ -33,9 +33,6 @@ BaseShapePtr NonZeroExtFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   MS_CHECK_VALUE(!IsDynamic(x_shape), primitive->name() + "error: shape should not has dynamic values");
   auto x_rank = SizeToLong(x_shape.size());
-  MS_CHECK_VALUE(x_rank >= kNonZeroExtInputMinDim,
-                 CheckAndConvertUtils::FormatCheckIntegerMsg("dimension of 'x'", x_rank, kGreaterEqual,
-                                                             kNonZeroExtInputMinDim, primitive));
   // x_num is the multiply of shape elements
   auto x_num = std::accumulate(x_shape.begin(), x_shape.end(), int64_t(1), std::multiplies<int64_t>());
   // tuple nums is the rank of input tensor
@@ -71,13 +68,10 @@ int32_t NonZeroExtFuncImpl::CheckValidation(const PrimitivePtr &primitive,
 }
 
 ShapeArray NonZeroExtFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   auto x_shape = x_tensor->shape();
   auto x_rank = SizeToLong(x_shape.size());
-  MS_CHECK_VALUE(x_rank >= kNonZeroExtInputMinDim,
-                 CheckAndConvertUtils::FormatCheckIntegerMsg("dimension of 'x'", x_rank, kGreaterEqual,
-                                                             kNonZeroExtInputMinDim, primitive));
   // x_num is the multiply of shape elements
   auto x_num = std::accumulate(x_shape.begin(), x_shape.end(), int64_t(1), std::multiplies<int64_t>());
   // tuple nums is the rank of input tensor
@@ -93,7 +87,7 @@ ShapeArray NonZeroExtFuncImpl::InferShape(const PrimitivePtr &primitive, const V
 }
 
 TypePtrList NonZeroExtFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &x_tensor = input_values[kIndex0]->cast<tensor::BaseTensorPtr>();
+  const auto &x_tensor = input_values[kIndex0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(x_tensor);
   const auto x_shape = x_tensor->shape();
   auto x_rank_size = x_shape.size();

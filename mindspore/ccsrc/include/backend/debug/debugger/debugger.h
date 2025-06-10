@@ -26,7 +26,7 @@
 #include "google/protobuf/repeated_field.h"
 #include "include/backend/debug/tensor_data.h"
 #include "include/backend/kernel_graph.h"
-#include "include/backend/device_address.h"
+#include "common/device_address.h"
 #include "include/backend/visible.h"
 #include "runtime/hardware/device_context.h"
 
@@ -48,7 +48,7 @@ namespace mindspore {
 using mindspore::device::DeviceContext;
 
 class DebugServices;
-class BACKEND_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
+class BACKEND_COMMON_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
  public:
   static std::shared_ptr<Debugger> GetInstance();
 

@@ -16,6 +16,8 @@ index_add\_:
             dim (int): The dimension along which to index.
             index (Tensor): Add the value of "self Tensor" and `source` along the dimension of the `dim` according to the specified index value, with data type int32. The `index` must be 1D with the same size as the size of `source` in the `dim` dimension. The values of `index` should be in [0, b), where the b is the size of "self Tensor" in the `dim` dimension.
             source (Tensor): The input tensor with the value to add. Must have same data type as "self Tensor". The shape must be the same as "self Tensor" except the `dim` th dimension.
+
+        Keyword Args:
             alpha (number, optional): The scalar multiplier for source. Default: ``1``.
             
         Returns:
@@ -38,7 +40,7 @@ index_add\_:
             >>> x = Tensor(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), mindspore.float32)
             >>> index = Tensor(np.array([0, 2]), mindspore.int32)
             >>> y = Tensor(np.array([[0.5, 1.0], [1.0, 1.5], [2.0, 2.5]]), mindspore.float32)
-            >>> output = x.index_add_(1, index, y, 1)
+            >>> output = x.index_add_(1, index, y, alpha=1)
             >>> print(output)
             [[ 1.5  2.   4. ]
              [ 5.   5.   7.5]

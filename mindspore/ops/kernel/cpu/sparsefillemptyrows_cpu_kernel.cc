@@ -25,10 +25,11 @@
 #include <string>
 #include <vector>
 #include <functional>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace sparsefillemptyrows_cpu {
 namespace {
 constexpr size_t kIndicesSizeNum = 2;
 constexpr size_t kIndicesLastDim = 2;
@@ -60,15 +61,15 @@ inline Eigen::DenseIndex EigenShapeCast(const std::vector<KernelTensor *> &input
     break;                                               \
   }
 
-#define ADD_KERNEL(t1, t2, t3, t4, t5, t6, t7, t8) \
-  KernelAttr()                                     \
-    .AddInputAttr(kNumberType##t1)                 \
-    .AddInputAttr(kNumberType##t2)                 \
-    .AddInputAttr(kNumberType##t3)                 \
-    .AddInputAttr(kNumberType##t4)                 \
-    .AddOutputAttr(kNumberType##t5)                \
-    .AddOutputAttr(kNumberType##t6)                \
-    .AddOutputAttr(kNumberType##t7)                \
+#define SPARSEFILLEMPTYROWS_ADD_KERNEL(t1, t2, t3, t4, t5, t6, t7, t8) \
+  KernelAttr()                                                         \
+    .AddInputAttr(kNumberType##t1)                                     \
+    .AddInputAttr(kNumberType##t2)                                     \
+    .AddInputAttr(kNumberType##t3)                                     \
+    .AddInputAttr(kNumberType##t4)                                     \
+    .AddOutputAttr(kNumberType##t5)                                    \
+    .AddOutputAttr(kNumberType##t6)                                    \
+    .AddOutputAttr(kNumberType##t7)                                    \
     .AddOutputAttr(kNumberType##t8)
 }  // namespace
 
@@ -108,18 +109,24 @@ template <typename T>
 bool SparseFillEmptyRowsCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                                    const std::vector<kernel::KernelTensor *> &outputs) {
   auto indices_ptr = reinterpret_cast<int64_t *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(indices_ptr);
   Eigen::DSizes<Eigen::DenseIndex, kIndex2> indices_size(EigenShapeCast(inputs, kInput_indices, 0),
                                                          EigenShapeCast(inputs, kInput_indices, 1));
   Eigen::TensorMap<Eigen::Tensor<int64_t, kIndex2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned> a_indices(
     indices_ptr, indices_size);
   auto values_ptr = reinterpret_cast<T *>(inputs[kIndex1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(values_ptr);
   auto dense_shape_ptr = reinterpret_cast<int64_t *>(inputs[kIndex2]->device_ptr());
+  MS_EXCEPTION_IF_NULL(dense_shape_ptr);
   const auto *default_value = reinterpret_cast<T *>(inputs[kIndex3]->device_ptr());
+  MS_EXCEPTION_IF_NULL(default_value);
   const int64_t N = inputs[kInput_indices]->GetShapeVector()[0];
   const int64_t dense_rows = dense_shape_ptr[0];
   int64_t rank = inputs[kInput_indices]->GetShapeVector()[1];
   auto output_empty_row_indicator_ptr = reinterpret_cast<bool *>(outputs[kOutput_empty_row_indicator]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_empty_row_indicator_ptr);
   auto output_reverse_index_map_ptr = reinterpret_cast<int64_t *>(outputs[kOutput_reverse_index_map]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_reverse_index_map_ptr);
   out_empty_row_indicator_shape_.push_back(dense_rows);
   out_reverse_index_shape_.push_back(N);
   if (dense_rows == 0) {
@@ -158,6 +165,7 @@ bool SparseFillEmptyRowsCpuKernelMod::LaunchKernel(const std::vector<kernel::Ker
   out_indice_shape_.push_back(rank);
   out_values_shape_.push_back(scratch[dense_rows - 1]);
   auto output_y_indices_ptr = reinterpret_cast<int64_t *>(outputs[kOutput_y_indices]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_y_indices_ptr);
   auto ret1 = memset_s(output_y_indices_ptr, scratch[dense_rows - 1] * rank * sizeof(int64_t), 0,
                        scratch[dense_rows - 1] * rank * sizeof(int64_t));
   if (ret1 != EOK) {
@@ -168,6 +176,7 @@ bool SparseFillEmptyRowsCpuKernelMod::LaunchKernel(const std::vector<kernel::Ker
   Eigen::TensorMap<Eigen::Tensor<int64_t, kIndex2, Eigen::RowMajor, Eigen::DenseIndex>, Eigen::Aligned>
     a_output_y_indices(output_y_indices_ptr, output_y_indices_size);
   auto output_y_values_ptr = reinterpret_cast<T *>(outputs[kOutput_y_values]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_y_values_ptr);
   for (int64_t i = 0; i < scratch[dense_rows - 1]; ++i) {
     output_y_values_ptr[i] = (*default_value);
   }
@@ -230,20 +239,20 @@ void SparseFillEmptyRowsCpuKernelMod::UpdateOutputShapeAndSize(const std::vector
 
 std::vector<KernelAttr> SparseFillEmptyRowsCpuKernelMod::GetOpSupport() {
   static std::vector<KernelAttr> support_list = {
-    ADD_KERNEL(Int64, Int8, Int64, Int8, Int64, Int8, Bool, Int64),
-    ADD_KERNEL(Int64, UInt8, Int64, UInt8, Int64, UInt8, Bool, Int64),
-    ADD_KERNEL(Int64, Int16, Int64, Int16, Int64, Int16, Bool, Int64),
-    ADD_KERNEL(Int64, UInt16, Int64, UInt16, Int64, UInt16, Bool, Int64),
-    ADD_KERNEL(Int64, Int32, Int64, Int32, Int64, Int32, Bool, Int64),
-    ADD_KERNEL(Int64, UInt32, Int64, UInt32, Int64, UInt32, Bool, Int64),
-    ADD_KERNEL(Int64, Int64, Int64, Int64, Int64, Int64, Bool, Int64),
-    ADD_KERNEL(Int64, UInt64, Int64, UInt64, Int64, UInt64, Bool, Int64),
-    ADD_KERNEL(Int64, Float16, Int64, Float16, Int64, Float16, Bool, Int64),
-    ADD_KERNEL(Int64, Float32, Int64, Float32, Int64, Float32, Bool, Int64),
-    ADD_KERNEL(Int64, Bool, Int64, Bool, Int64, Bool, Bool, Int64),
-    ADD_KERNEL(Int64, Float64, Int64, Float64, Int64, Float64, Bool, Int64),
-    ADD_KERNEL(Int64, Complex64, Int64, Complex64, Int64, Complex64, Bool, Int64),
-    ADD_KERNEL(Int64, Complex128, Int64, Complex128, Int64, Complex128, Bool, Int64)};
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Int8, Int64, Int8, Int64, Int8, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, UInt8, Int64, UInt8, Int64, UInt8, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Int16, Int64, Int16, Int64, Int16, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, UInt16, Int64, UInt16, Int64, UInt16, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Int32, Int64, Int32, Int64, Int32, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, UInt32, Int64, UInt32, Int64, UInt32, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Int64, Int64, Int64, Int64, Int64, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, UInt64, Int64, UInt64, Int64, UInt64, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Float16, Int64, Float16, Int64, Float16, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Float32, Int64, Float32, Int64, Float32, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Bool, Int64, Bool, Int64, Bool, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Float64, Int64, Float64, Int64, Float64, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Complex64, Int64, Complex64, Int64, Complex64, Bool, Int64),
+    SPARSEFILLEMPTYROWS_ADD_KERNEL(Int64, Complex128, Int64, Complex128, Int64, Complex128, Bool, Int64)};
   return support_list;
 }
 
@@ -274,5 +283,6 @@ bool SparseFillEmptyRowsCpuKernelMod::Launch(const std::vector<KernelTensor *> &
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseFillEmptyRows, SparseFillEmptyRowsCpuKernelMod);
+}  // namespace sparsefillemptyrows_cpu
 }  // namespace kernel
 }  // namespace mindspore

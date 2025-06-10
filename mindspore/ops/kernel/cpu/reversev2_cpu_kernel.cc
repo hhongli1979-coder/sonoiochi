@@ -19,12 +19,13 @@
 #include <algorithm>
 #include <utility>
 #include "Eigen/Core"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "kernel/cpu/nnacl/errorcode.h"
 #include "utils/tensor_iterator.h"
 
 namespace mindspore {
 namespace kernel {
+namespace reversev2_cpu {
 namespace {
 constexpr size_t kReverseV2InputsNum = 2;
 constexpr size_t kReverseV2OutputsNum = 1;
@@ -91,7 +92,9 @@ bool ReverseV2CpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kReverseV2InputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kReverseV2OutputsNum, kernel_name_);
   auto input_data = reinterpret_cast<T *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_data);
   auto output_data = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_data);
   if (input_shape_.empty()) {
     *output_data = *input_data;
     return true;
@@ -205,5 +208,6 @@ std::vector<KernelAttr> ReverseV2CpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReverseV2, ReverseV2CpuKernelMod);
+}  // namespace reversev2_cpu
 }  // namespace kernel
 }  // namespace mindspore

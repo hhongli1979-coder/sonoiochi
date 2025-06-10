@@ -1040,7 +1040,8 @@ Dimensions MakeStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops, c
     } else if (input_size == 0) {
       strategy = {};
     } else {
-      MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Tensor shape " << input_size << " is unexpected.";
+      MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Tensor shape " << input_size
+                        << " is unexpected, currently setting strategies of five or more dimensions is not supported.";
     }
   }
   return strategy;
@@ -1163,6 +1164,7 @@ Strategies PrepareStrategy(Graph::NodeType *node, const std::vector<std::shared_
     return MakeDataParallelStrategy(node, ops, iter_ops);
   } else if (type == ONEHOT) {
     auto prim_anf_node = GetValueNode<PrimitivePtr>(ops[iter_ops]->cnode()->input(0));
+    MS_EXCEPTION_IF_NULL(prim_anf_node);
     auto in_stra = prim_anf_node->GetAttr(IN_STRATEGY);
     auto in_stra_var = GetValue<std::vector<Shape>>(in_stra);
     Dimensions sub_stra = in_stra_var.at(0);
@@ -1248,7 +1250,9 @@ Dimensions CopyIncomingOperatorOutputStrategy(Graph::NodeType *node,
       strategy.push_back(FloatToLong(1 / node->tensor_parm.tensor_str.str_h));
       strategy.push_back(FloatToLong(1 / node->tensor_parm.tensor_str.str_w));
     } else {
-      MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Tensor's shape is unknown.";
+      MS_LOG(EXCEPTION)
+        << ops[iter_ops]->name()
+        << ": Tensor's shape is illegal, currently setting strategies of five or more dimensions is not supported.";
     }
     break;
   }
@@ -1527,7 +1531,15 @@ Dimensions PrepareIncomingOperatorInputStrategy(const std::shared_ptr<OperatorIn
 
 Dimensions GetAxisList(const std::vector<std::shared_ptr<OperatorInfo>> &ops, const int64_t iter_ops) {
   Dimensions axis_list;
-  auto axis_param = ops[LongToSize(iter_ops)]->attrs().find(AXIS)->second;
+  if (ops.size() <= LongToSize(iter_ops)) {
+    MS_LOG(EXCEPTION) << "iter_ops out of range";
+  }
+  MS_LOG(INFO) << "Get axis list from: " << ops[LongToSize(iter_ops)]->name();
+  auto op_input_value = ops[LongToSize(iter_ops)]->input_value();
+  if (op_input_value.size() <= kIndex1) {
+    MS_LOG(EXCEPTION) << "operator has only 1 input";
+  }
+  auto axis_param = op_input_value[kIndex1];
   std::vector<ValuePtr> elements;
   if (axis_param->isa<ValueTuple>()) {
     elements = axis_param->cast<ValueTuplePtr>()->value();

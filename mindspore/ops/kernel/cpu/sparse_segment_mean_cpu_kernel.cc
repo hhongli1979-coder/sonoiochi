@@ -17,11 +17,12 @@
 #include "kernel/cpu/sparse_segment_mean_cpu_kernel.h"
 #include <algorithm>
 #include <functional>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace kernel {
+namespace sparse_segment_mean_cpu {
 bool SparseSegmentMeanCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
   constexpr size_t inputs_num = 3;
@@ -61,9 +62,13 @@ template <typename DataType, typename IndexType>
 bool SparseSegmentMeanCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                                  const std::vector<kernel::KernelTensor *> &outputs) {
   auto x_ptr = reinterpret_cast<DataType *>(inputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(x_ptr);
   auto indices_ptr = reinterpret_cast<IndexType *>(inputs[kIndex1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(indices_ptr);
   auto segment_ids_ptr = reinterpret_cast<IndexType *>(inputs[kIndex2]->device_ptr());
+  MS_EXCEPTION_IF_NULL(segment_ids_ptr);
   auto y_ptr = reinterpret_cast<DataType *>(outputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(y_ptr);
   auto any = [](auto... args) -> bool { return ((args == nullptr) || ...); };
   if (any(x_ptr, indices_ptr, segment_ids_ptr, y_ptr)) {
     return false;
@@ -183,5 +188,6 @@ std::vector<KernelAttr> SparseSegmentMeanCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SparseSegmentMean, SparseSegmentMeanCpuKernelMod);
+}  // namespace sparse_segment_mean_cpu
 }  // namespace kernel
 }  // namespace mindspore

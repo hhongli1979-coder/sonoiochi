@@ -19,6 +19,7 @@ from configparser import ConfigParser, NoSectionError, NoOptionError
 
 from mindspore import log as logger
 from mindspore.version import __version__ as ms_version
+from mindspore.profiler.common.util import get_cann_version
 from mindspore.profiler.common.singleton import Singleton
 from mindspore.profiler.common.file_manager import FileManager
 from mindspore.profiler.common.path_manager import PathManager
@@ -42,6 +43,7 @@ class ProfilerInfo:
         "cann_profiler_info": {
         },
         "ms_version": "x.x.x",
+        "cann_version": x.x.x",
     }
     """
     HOST_START_LOG = "host_start.log"
@@ -61,6 +63,7 @@ class ProfilerInfo:
     CANN_PROFILER_INFO = "cann_profiler_info"
     ANALYSIS_COST_TIME = "analysis_cost_time"
     MS_VERSION = "ms_version"
+    CANN_VERSION = "cann_version"
     CONTEXT_MODE = "context_mode"
     JIT_LEVEL = "jit_level"
 
@@ -73,6 +76,7 @@ class ProfilerInfo:
             self.CANN_PROFILER_INFO: {},
             self.ANALYSIS_COST_TIME: {},
             self.MS_VERSION: ms_version,
+            self.CANN_VERSION: get_cann_version(),
             self.CONTEXT_MODE: -1,
             self.JIT_LEVEL: "",
         }
@@ -84,11 +88,10 @@ class ProfilerInfo:
         self._clock_monotonic_raw_info = 0 # from start info file
         self._localtime_diff = 0
 
-    def load_info(self, ascend_ms_dir: str, rank_id: int) -> None:
+    def load_info(self, info_file_path: str) -> None:
         """"
-        Load profiler info from ascend ms dir.
+        Load profiler info from profiler_info_*.json path.
         """
-        info_file_path = os.path.join(ascend_ms_dir, self.PROFILER_INFO_FILE.format(rank_id))
         self._profiler_info = FileManager.read_json_file(info_file_path)
 
     def load_time_parameters(self, msprof_profile_path: str, msprof_profile_host_path: str) -> None:
@@ -284,8 +287,13 @@ class ProfilerInfo:
         if not isinstance(cpu_info, dict):
             raise RuntimeError("cpu_info[0] must be a dictionary")
 
+        freq_str = cpu_info.get("Frequency", self._freq)
+        if not freq_str:
+            logger.warning("Frequency is empty, use default frequency: %s", str(self._freq))
+            return
+
         try:
-            freq = float(cpu_info.get("Frequency", self._freq))
+            freq = float(freq_str)
         except ValueError as e:
             raise ValueError(
                 "Convert frequency to float failed, please check msprof information"

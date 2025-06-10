@@ -30,10 +30,13 @@ from mindspore.profiler.common.constant import (
     DeviceTarget,
     ProfilerLevel,
     ProfilerActivity,
-    AicoreMetrics
+    AicoreMetrics,
+    ExportType,
+    HostSystem
 )
 from mindspore.profiler.common.profiler_output_path import ProfilerOutputPath
 from mindspore.profiler.common.profiler_parameters import ProfilerParameters
+from mindspore.profiler.common.constant import AnalysisMode
 from mindspore.profiler.common.singleton import Singleton
 from mindspore.profiler.schedule import Schedule
 
@@ -55,8 +58,10 @@ class ProfilerContext:
         self._device_target: Optional[str] = None
         self._dynamic_status: Optional[bool] = None
         self._step_list: Optional[int] = None
+        self._mode: str = AnalysisMode.SYNC_MODE.value
         self._pretty: bool = False
         self._profiler_path_mgr: ProfilerOutputPath = None
+        self._on_trace_ready_output_path = None
         self._jit_level: Optional[str] = ""
         self._context_mode: Optional[int] = -1
 
@@ -69,11 +74,31 @@ class ProfilerContext:
         """
         Set profiler parameters and paths
         """
+        # output_path and on_trace_ready cannot be set at the same time. If both are set,
+        # only paths in on_trace_ready take effect
+        if self._on_trace_ready_output_path:
+            final_path = self._on_trace_ready_output_path
+            if "output_path" in kwargs:
+                logger.warning(f"Both on_trace_ready path and output_path are provided. "
+                               f"The on_trace_ready path takes effect. Final path is {final_path}")
+            kwargs["output_path"] = final_path
+
         self._profiler_params_mgr: ProfilerParameters = ProfilerParameters(**kwargs)
         self._profiler_path_mgr: ProfilerOutputPath = ProfilerOutputPath(
             device_id=int(self._device_id), rank_id=int(self._rank_id)
         )
+
         self._profiler_path_mgr.output_path = self._profiler_params_mgr.output_path
+
+    @property
+    def on_trace_ready_output_path(self) -> str:
+        """Get the on trace ready output path."""
+        return self._on_trace_ready_output_path
+
+    @on_trace_ready_output_path.setter
+    def on_trace_ready_output_path(self, value: str):
+        """Set the tensorboard profile path to on trace ready output path."""
+        self._on_trace_ready_output_path = value
 
     def to_dict(self) -> Dict[str, Any]:
         """
@@ -87,6 +112,7 @@ class ProfilerContext:
             "device_target": self._device_target,
             "dynamic_status": self._dynamic_status,
             "step_list": self._step_list,
+            "mode": self._mode,
             "jit_level": self._jit_level,
             "context_mode": self._context_mode
         }
@@ -102,16 +128,21 @@ class ProfilerContext:
             if param in profiler_parameters:
                 if param == "profiler_level":
                     value = ProfilerLevel(profiler_parameters[param])
-                elif param == "aicore_metrics":
+                elif param == "aic_metrics":
                     value = AicoreMetrics(profiler_parameters[param])
                 elif param == "activities":
                     value = [ProfilerActivity(activity) for activity in profiler_parameters[param]]
+                elif param == "export_type":
+                    value = [ExportType(export_type) for export_type in profiler_parameters[param]]
+                elif param == "host_sys":
+                    value = [HostSystem(host_sys) for host_sys in profiler_parameters[param]]
                 elif param == "schedule":
                     continue
                 else:
                     value = profiler_parameters[param]
 
                 setattr(self._profiler_params_mgr, param, value)
+        setattr(self._profiler_params_mgr, "is_set_schedule", profiler_parameters["is_set_schedule"])
 
     @property
     def device_target_set(self) -> Set[str]:
@@ -263,6 +294,16 @@ class ProfilerContext:
         return self._profiler_params_mgr.mstx
 
     @property
+    def mstx_domain_include(self) -> List[str]:
+        """Get the mstx domain include from ProfilerParameters."""
+        return self._profiler_params_mgr.mstx_domain_include
+
+    @property
+    def mstx_domain_exclude(self) -> List[str]:
+        """Get the mstx domain exclude from ProfilerParameters."""
+        return self._profiler_params_mgr.mstx_domain_exclude
+
+    @property
     def data_simplification(self) -> bool:
         """Get the data simplification from ProfilerParameters."""
         return self._profiler_params_mgr.data_simplification
@@ -275,6 +316,11 @@ class ProfilerContext:
                            f"but got {type(value)}, reset to True.")
             value = True
         self._profiler_params_mgr.data_simplification = value
+
+    @property
+    def record_shapes(self) -> bool:
+        """Get the record shapes from ProfilerParameters."""
+        return self._profiler_params_mgr.record_shapes
 
     @property
     def device_target(self) -> str:
@@ -352,6 +398,29 @@ class ProfilerContext:
                            f"but got {type(value)}, reset to False.")
             value = False
         self._pretty = value
+
+    @property
+    def mode(self) -> str:
+        """Get the analysis mode."""
+        return self._mode
+
+    @mode.setter
+    def mode(self, mode: str) -> None:
+        """Set analysis mode value."""
+        if not isinstance(mode, str):
+            logger.warning(f"For Profiler.analyse(), the parameter mode must be str, "
+                           f"but got {type(mode)}, reset to {AnalysisMode.SYNC_MODE.value}.")
+            self._mode = AnalysisMode.SYNC_MODE.value
+            return
+
+        mode_range = [m.value for m in AnalysisMode]
+        if mode not in mode_range:
+            logger.warning(f"For Profiler.analyse(), the parameter mode must be one of {mode_range}, "
+                           f"but got {mode}, reset to {AnalysisMode.SYNC_MODE.value}.")
+            self._mode = AnalysisMode.SYNC_MODE.value
+            return
+
+        self._mode = mode
 
     @property
     def schedule(self) -> Schedule:

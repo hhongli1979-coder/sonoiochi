@@ -16,17 +16,18 @@
 
 #include "kernel/cpu/elu_cpu_kernel.h"
 #include "nnacl/fp32/activation_fp32.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace elu_cpu {
 template <typename T>
 bool EluCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &workspace,
                                    const std::vector<KernelTensor *> &outputs) {
-  const auto *in = reinterpret_cast<T *>(inputs[0]->device_ptr());
-  auto *out = reinterpret_cast<T *>(outputs[0]->device_ptr());
-  const size_t lens = outputs[0]->size() / sizeof(T);
+  const auto *in = GetDeviceAddress<T>(inputs, kIndex0);
+  auto *out = GetDeviceAddress<T>(outputs, kIndex0);
+  const size_t lens = outputs[kIndex0]->size() / sizeof(T);
   auto alpha = inputs[kIndex1]->GetValueWithCheck<float>();
 
   auto task = [in, out, alpha](size_t start, size_t end) {
@@ -58,5 +59,6 @@ const std::vector<std::pair<KernelAttr, EluCpuKernelMod::KernelRunFunc>> &EluCpu
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Elu, EluCpuKernelMod);
+}  // namespace elu_cpu
 }  // namespace kernel
 }  // namespace mindspore

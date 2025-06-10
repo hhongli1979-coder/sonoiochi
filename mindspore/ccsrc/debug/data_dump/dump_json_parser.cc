@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2024 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,9 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include <algorithm>
 #include <fstream>
-#include "debug/data_dump/npy_header.h"
+#include <chrono>
+#include <thread>
+#include "debug/dump/npy_header.h"
 #include "debug/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/debug/anf_dump_utils.h"
@@ -39,6 +41,7 @@ constexpr auto kPath = "path";
 constexpr auto kNetName = "net_name";
 constexpr auto kSavedData = "saved_data";
 constexpr auto kIteration = "iteration";
+constexpr auto kInitialIteration = "initial_iteration";
 constexpr auto kInputOutput = "input_output";
 constexpr auto kKernels = "kernels";
 constexpr auto kSupportDevice = "support_device";
@@ -87,6 +90,15 @@ constexpr auto kSupportedStatisticsategory =
 }  // namespace
 
 namespace mindspore {
+
+void DumpJsonParser::SetInitialIteration(uint32_t initial_iteration) {
+  Parse();
+  dump_user_step_flag_ = true;
+  cur_dump_iter_ = initial_iteration;
+  cur_user_dump_iter_ = initial_iteration;
+  initial_dump_iter_ = initial_iteration;
+}
+
 auto DumpJsonParser::CheckJsonKeyExist(const nlohmann::json &content, const std::string &key) {
   nlohmann::json::const_iterator iter = content.find(key);
   if (iter == content.end()) {
@@ -161,7 +173,6 @@ void DumpJsonParser::Parse() {
   if (already_parsed_) {
     return;
   }
-  already_parsed_ = true;
   if (!IsDumpEnabled()) {
     return;
   }
@@ -199,6 +210,7 @@ void DumpJsonParser::Parse() {
   JudgeDumpEnabled();
   CheckStatCalcModeVaild();
   ParseStatisticCategory(j);
+  already_parsed_ = true;
 }
 
 void DumpJsonParser::ParseStatisticCategory(const nlohmann::json &content) {
@@ -366,7 +378,20 @@ void DumpJsonParser::CopyMSCfgJsonToDir(uint32_t rank_id) {
   }
 }
 
-bool DumpJsonParser::GetIterDumpFlag() const { return e2e_dump_enabled_ && IsDumpIter(cur_dump_iter_); }
+uint32_t DumpJsonParser::cur_dump_iter() const { return dump_user_step_flag_ ? cur_user_dump_iter_ : cur_dump_iter_; }
+
+void DumpJsonParser::UpdateDumpIter(int cur_step_count) {
+  cur_dump_iter_ = static_cast<uint32_t>(cur_step_count) + initial_dump_iter_;
+}
+
+void DumpJsonParser::UpdateUserDumpStep(const uint32_t step) {
+  if (!dump_user_step_flag_) {
+    MS_LOG(WARNING) << "Costomized step function has not enabled, step update does not work!";
+  }
+  cur_user_dump_iter_ += step;
+}
+
+bool DumpJsonParser::GetIterDumpFlag() const { return e2e_dump_enabled_ && IsDumpIter(cur_dump_iter()); }
 
 bool DumpJsonParser::DumpEnabledForIter() const {
   const auto &dump_control = DumpControl::GetInstance();
@@ -374,7 +399,7 @@ bool DumpJsonParser::DumpEnabledForIter() const {
     MS_LOG(INFO) << (dump_control.dump_switch() ? "Dynamic switch is on, dump for every iteration." : "Dump is end.");
     return dump_control.dump_switch() && (e2e_dump_enabled_ || async_dump_enabled_);
   }
-  return (e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter_);
+  return (e2e_dump_enabled_ || async_dump_enabled_) && IsDumpIter(cur_dump_iter());
 }
 
 /*
@@ -512,8 +537,9 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
       CheckOverflowSetting();
     }
   }
-  ParseOverflowNumber(*common_dump_settings);  // The overflow number field is optional.
-  ParseSavedData(*common_dump_settings);       // saved data optional
+  ParseOverflowNumber(*common_dump_settings);    // The overflow number field is optional.
+  ParseSavedData(*common_dump_settings);         // saved data optional
+  ParseInitialIteration(*common_dump_settings);  // saved initial iter
 }
 
 void DumpJsonParser::ParseE2eSyncDumpEnable(const nlohmann::json &content) {
@@ -529,7 +555,14 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (e2e_dump_setting == content.end()) {
-    MS_LOG(INFO) << "No e2e_dump_settings";
+    constexpr int kMaxWarnings = 3;
+    constexpr auto kWarningInterval = std::chrono::milliseconds(1000);
+    for (int i = 0; i < kMaxWarnings; ++i) {
+      MS_LOG(WARNING) << "[Dump Alert " << i + 1 << "/" << kMaxWarnings << "]: "
+                      << "For 'Dump', in the scenario where 'jit_level' is 'O0' or 'O1', please configure "
+                         "'e2e_dump_setting', otherwise there will be no data.";
+      std::this_thread::sleep_for(kWarningInterval);
+    }
     return;
   }
 
@@ -589,9 +622,6 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
   if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
     if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
       MS_LOG(EXCEPTION) << "Set dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
-    }
-    if (IsGeDump()) {
-      MS_LOG(EXCEPTION) << "Set dump is not supported in GE dump. Please set dump_mode to 0 or 1.";
     }
   }
 }
@@ -697,6 +727,16 @@ void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
     MS_LOG(WARNING) << "Dump is not enabled. ";
   } else {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. Async or E2E should be enabled. ";
+  }
+}
+
+void DumpJsonParser::ParseInitialIteration(const nlohmann::json &content) {
+  auto json_iter = content.find(kInitialIteration);
+  if (json_iter != content.end()) {
+    CheckJsonUnsignedType(*json_iter, kInitialIteration);
+    initial_dump_iter_ = *json_iter;
+    cur_dump_iter_ = initial_dump_iter_;
+    cur_user_dump_iter_ = initial_dump_iter_;
   }
 }
 
@@ -923,13 +963,11 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
     case static_cast<uint32_t>(DUMP_WHOLE):
       break;
     case static_cast<uint32_t>(DUMP_AICORE_OVERFLOW):
-    case static_cast<uint32_t>(DUMP_ATOMIC_OVERFLOW):
-      if (!IsGeDump()) {
-        MS_LOG(INFO) << "Op_debug_mode should be 0, 3, 4. When set to 1 or 2, it would be reset to 3 and overflow dump "
-                        "is enabled.";
-        op_debug_mode_ = static_cast<uint32_t>(DUMP_BOTH_OVERFLOW);
-      }
-      break;
+    case static_cast<uint32_t>(DUMP_ATOMIC_OVERFLOW): {
+      MS_LOG(INFO) << "Op_debug_mode should be 0, 3, 4. When set to 1 or 2, it would be reset to 3 and overflow dump "
+                      "is enabled.";
+      op_debug_mode_ = static_cast<uint32_t>(DUMP_BOTH_OVERFLOW);
+    } break;
     case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW): {
       break;
     }
@@ -950,17 +988,10 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
                            "whole tensor would be saved when exception occur.";
         sample_mode_ = 0;
       }
-      if (async_dump_enabled_ && IsGeDump()) {
-        MS_LOG(EXCEPTION) << "For ge dump, op_debug_mode should be 0, 1, 2, 3.";
-      }
       break;
     }
     default:
-      if (!IsGeDump()) {
-        MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 3, 4";
-      } else {
-        MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
-      }
+      MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 3, 4";
   }
   if (op_debug_mode_ != static_cast<uint32_t>(DUMP_WHOLE) && dump_mode_ != static_cast<uint32_t>(DUMP_ALL)) {
     MS_LOG(WARNING) << "Overflow dump or exception dump do not support specify kernels, the dump_mode is set to 0";
@@ -1041,15 +1072,6 @@ void DumpJsonParser::JudgeDumpEnabled() {
       async_dump_enabled_ = false;
       e2e_dump_enabled_ = false;
       MS_LOG(WARNING) << "Dump is not enabled. device_id:" << device_id << " not support";
-    }
-  }
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
-    if (async_dump_enabled_ && IsGeDump()) {
-      if (context->IsKByKExecutorMode()) {
-        MS_LOG(WARNING)
-          << "When jit_level is set to 'o0' or 'o1', async_dump only support acl dump method, ie. set environment "
-             "MS_ACL_DUMP_CFG_PATH to the same path with MINDSPORE_DUMP_CONFIG. In fact, e2e dump is preferable.";
-      }
     }
   }
   JsonConfigToString();
@@ -1241,11 +1263,6 @@ bool DumpJsonParser::IsHCCLKernelInput(const std::string &kernel_name) const {
     return true;
   }
   return false;
-}
-
-bool DumpJsonParser::IsGeDump() {
-  auto enable_ge_dump = common::GetEnv("ENABLE_MS_GE_DUMP");
-  return enable_ge_dump == "1";
 }
 
 bool DumpJsonParser::IsDeviceStatHighPrecisionMode() const { return device_stat_precision_mode_ == kHighPrecision; }

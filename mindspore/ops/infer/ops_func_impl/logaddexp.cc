@@ -31,9 +31,10 @@
 #include "base/base.h"
 #include "ops_utils/op_utils.h"
 #include "ops/ops_func_impl/simple_infer.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
 
 namespace mindspore::ops {
-static inline void IsValidType(const std::string &type_name, const TypeId &t, const TypePtr &type) {
+static inline void IsValidLogAddExpType(const std::string &type_name, const TypeId &t, const TypePtr &type) {
   static const std::set<TypeId> valid_types = {kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeBFloat16};
   if (valid_types.find(t) == valid_types.end()) {
     MS_EXCEPTION(TypeError) << "For primitive[LogAddExp], the input argument [" << type_name
@@ -60,16 +61,16 @@ ShapeArray LogAddExpFuncImpl::InferShape(const PrimitivePtr &primitive, const Va
 }
 
 TypePtrList LogAddExpFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
-  const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::BaseTensorPtr>();
-  const auto &other_tensor = input_values[kInputIndex1]->cast<tensor::BaseTensorPtr>();
+  const auto &input_tensor = input_values[kInputIndex0]->cast<tensor::TensorPtr>();
+  const auto &other_tensor = input_values[kInputIndex1]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(other_tensor);
   const auto &input_type = input_tensor->Dtype();
   const auto &other_type = other_tensor->Dtype();
   const auto &input_type_id = input_tensor->Dtype()->type_id();
   const auto &other_type_id = other_tensor->Dtype()->type_id();
-  IsValidType("input", input_type_id, input_type);
-  IsValidType("other", other_type_id, other_type);
+  IsValidLogAddExpType("input", input_type_id, input_type);
+  IsValidLogAddExpType("other", other_type_id, other_type);
   return {input_type};
 }
 

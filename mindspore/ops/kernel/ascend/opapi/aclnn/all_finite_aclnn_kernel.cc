@@ -15,10 +15,13 @@
  */
 #include "kernel/ascend/opapi/aclnn/all_finite_aclnn_kernel.h"
 #include "ir/tensor.h"
+#include "utils/log_adapter.h"
 #include "runtime/device/kernel_runtime.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
 namespace mindspore {
 namespace kernel {
+namespace all_finite {
 namespace {
 static constexpr size_t kAlignSize = 512;
 }  // namespace
@@ -30,7 +33,11 @@ bool AllFiniteAscend::Launch(const std::vector<KernelTensor *> &inputs, const st
                              const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
-  aclrtMemsetAsync(outputs[kIndex0]->device_ptr(), kAlignSize, 0, kAlignSize, stream_ptr);
+  auto ret = CALL_ASCEND_API(aclrtMemsetAsync, outputs[kIndex0]->device_ptr(), kAlignSize, 0, kAlignSize, stream_ptr);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Call runtime aclrtMemsetAsync error, ret[" << ret << "]";
+    return false;
+  }
   release_func_ = nullptr;
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto res = GEN_EXECUTOR_CUST(op_type_, inputs[i], outputs[kIndex0]);
@@ -40,5 +47,6 @@ bool AllFiniteAscend::Launch(const std::vector<KernelTensor *> &inputs, const st
 }
 
 MS_ACLNN_KERNEL_FACTORY_REG(AllFinite, AllFiniteAscend);
+}  // namespace all_finite
 }  // namespace kernel
 }  // namespace mindspore

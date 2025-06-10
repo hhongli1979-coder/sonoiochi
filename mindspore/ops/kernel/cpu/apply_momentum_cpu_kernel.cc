@@ -16,17 +16,18 @@
 
 #include "kernel/cpu/apply_momentum_cpu_kernel.h"
 #include <complex>
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
+namespace apply_momentum_cpu {
 namespace {
 constexpr size_t kApplyMomentumInputsNum = 5;
 }  // namespace
 
 bool ApplyMomentumCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
-  dtype_ = inputs[0]->dtype_id();
+  dtype_ = inputs[kIndex0]->dtype_id();
   return true;
 }
 
@@ -39,17 +40,17 @@ bool ApplyMomentumCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *>
                                        const std::vector<kernel::KernelTensor *> &,
                                        const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kApplyMomentumInputsNum, kernel_name_);
-  if (inputs[0]->size() != inputs[1]->size()) {
+  if (inputs[kIndex0]->size() != inputs[kIndex1]->size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the type of input 'accumulation' and 'variable' must be "
                          "same, but got the memory size of 'accumulation': "
-                      << inputs[1]->size() << " and 'variable': " << inputs[0]->size();
+                      << inputs[kIndex1]->size() << " and 'variable': " << inputs[kIndex0]->size();
   }
-  if (inputs[0]->size() != inputs[3]->size()) {
+  if (inputs[kIndex0]->size() != inputs[kIndex3]->size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the type of input 'gradient' and 'variable' must be "
                          "same, but got the memory size of 'gradient': "
-                      << inputs[3]->size() << " and 'variable': " << inputs[0]->size();
+                      << inputs[kIndex3]->size() << " and 'variable': " << inputs[kIndex0]->size();
   }
 
   if (dtype_ == kNumberTypeFloat32) {
@@ -90,12 +91,12 @@ bool ApplyMomentumCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *>
 template <typename T>
 void ApplyMomentumCpuKernelMod::LaunchApplyMomentum(const std::vector<KernelTensor *> &inputs,
                                                     const std::vector<KernelTensor *> &) {
-  T *weight = static_cast<T *>(inputs[0]->device_ptr());
-  T *accumulate = static_cast<T *>(inputs[1]->device_ptr());
-  T learning_rate = static_cast<T *>(inputs[2]->device_ptr())[0];
-  const T *gradient = static_cast<T *>(inputs[3]->device_ptr());
-  T moment = static_cast<T *>(inputs[4]->device_ptr())[0];
-  size_t elem_num = inputs[0]->size() / sizeof(T);
+  T *weight = static_cast<T *>(inputs[kIndex0]->device_ptr());
+  T *accumulate = static_cast<T *>(inputs[kIndex1]->device_ptr());
+  T learning_rate = static_cast<T *>(inputs[kIndex2]->device_ptr())[0];
+  const T *gradient = static_cast<T *>(inputs[kIndex3]->device_ptr());
+  T moment = static_cast<T *>(inputs[kIndex4]->device_ptr())[0];
+  size_t elem_num = inputs[kIndex0]->size() / sizeof(T);
 
   auto task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; ++i) {
@@ -106,42 +107,49 @@ void ApplyMomentumCpuKernelMod::LaunchApplyMomentum(const std::vector<KernelTens
   ParallelLaunchAutoSearch(task, elem_num, this, &parallel_search_info_);
 }
 
-#define ADD_KERNEL_1(dtype)              \
-  {                                      \
-    KernelAttr()                         \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddOutputAttr(kNumberType##dtype) \
-      .AddOutInRef(0, 0)                 \
+#define APPLY_MOMENTUM_ADD_KERNEL_1(dtype) \
+  {                                        \
+    KernelAttr()                           \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddOutputAttr(kNumberType##dtype)   \
+      .AddOutInRef(0, 0)                   \
   }
-#define ADD_KERNEL_2(dtype)              \
-  {                                      \
-    KernelAttr()                         \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddInputAttr(kNumberType##dtype)  \
-      .AddOutputAttr(kNumberType##dtype) \
-      .AddOutputAttr(kNumberType##dtype) \
-      .AddOutInRef(0, 0)                 \
+#define APPLY_MOMENTUM_ADD_KERNEL_2(dtype) \
+  {                                        \
+    KernelAttr()                           \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddInputAttr(kNumberType##dtype)    \
+      .AddOutputAttr(kNumberType##dtype)   \
+      .AddOutputAttr(kNumberType##dtype)   \
+      .AddOutInRef(0, 0)                   \
   }
 
 std::vector<KernelAttr> ApplyMomentumCpuKernelMod::GetOpSupport() {
   static std::vector<KernelAttr> kernel_attr_list = {
-    ADD_KERNEL_1(Float32),    ADD_KERNEL_2(Float32),   ADD_KERNEL_1(Float16),   ADD_KERNEL_2(Float16),
-    ADD_KERNEL_1(Int8),       ADD_KERNEL_2(Int8),      ADD_KERNEL_1(UInt8),     ADD_KERNEL_2(UInt8),
-    ADD_KERNEL_1(Int16),      ADD_KERNEL_2(Int16),     ADD_KERNEL_1(UInt16),    ADD_KERNEL_2(UInt16),
-    ADD_KERNEL_1(UInt32),     ADD_KERNEL_2(UInt32),    ADD_KERNEL_1(Int32),     ADD_KERNEL_2(Int32),
-    ADD_KERNEL_1(Int64),      ADD_KERNEL_2(Int64),     ADD_KERNEL_1(UInt64),    ADD_KERNEL_2(UInt64),
-    ADD_KERNEL_1(Float64),    ADD_KERNEL_2(Float64),   ADD_KERNEL_1(Complex64), ADD_KERNEL_2(Complex64),
-    ADD_KERNEL_1(Complex128), ADD_KERNEL_2(Complex128)};
+    APPLY_MOMENTUM_ADD_KERNEL_1(Float32),    APPLY_MOMENTUM_ADD_KERNEL_2(Float32),
+    APPLY_MOMENTUM_ADD_KERNEL_1(Float16),    APPLY_MOMENTUM_ADD_KERNEL_2(Float16),
+    APPLY_MOMENTUM_ADD_KERNEL_1(Int8),       APPLY_MOMENTUM_ADD_KERNEL_2(Int8),
+    APPLY_MOMENTUM_ADD_KERNEL_1(UInt8),      APPLY_MOMENTUM_ADD_KERNEL_2(UInt8),
+    APPLY_MOMENTUM_ADD_KERNEL_1(Int16),      APPLY_MOMENTUM_ADD_KERNEL_2(Int16),
+    APPLY_MOMENTUM_ADD_KERNEL_1(UInt16),     APPLY_MOMENTUM_ADD_KERNEL_2(UInt16),
+    APPLY_MOMENTUM_ADD_KERNEL_1(UInt32),     APPLY_MOMENTUM_ADD_KERNEL_2(UInt32),
+    APPLY_MOMENTUM_ADD_KERNEL_1(Int32),      APPLY_MOMENTUM_ADD_KERNEL_2(Int32),
+    APPLY_MOMENTUM_ADD_KERNEL_1(Int64),      APPLY_MOMENTUM_ADD_KERNEL_2(Int64),
+    APPLY_MOMENTUM_ADD_KERNEL_1(UInt64),     APPLY_MOMENTUM_ADD_KERNEL_2(UInt64),
+    APPLY_MOMENTUM_ADD_KERNEL_1(Float64),    APPLY_MOMENTUM_ADD_KERNEL_2(Float64),
+    APPLY_MOMENTUM_ADD_KERNEL_1(Complex64),  APPLY_MOMENTUM_ADD_KERNEL_2(Complex64),
+    APPLY_MOMENTUM_ADD_KERNEL_1(Complex128), APPLY_MOMENTUM_ADD_KERNEL_2(Complex128)};
   return kernel_attr_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ApplyMomentum, ApplyMomentumCpuKernelMod);
+}  // namespace apply_momentum_cpu
 }  // namespace kernel
 }  // namespace mindspore

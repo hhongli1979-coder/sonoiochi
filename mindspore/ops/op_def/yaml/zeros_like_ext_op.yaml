@@ -15,3 +15,4 @@ zeros_like_ext:
     dispatch:
         enable: True
         Ascend: ZerosLikeExtAscend
+        GPU: None

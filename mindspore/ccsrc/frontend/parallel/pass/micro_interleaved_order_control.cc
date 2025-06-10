@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +30,11 @@
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/pass/pass_utils.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "include/common/utils/anfalgo.h"
 
 namespace mindspore {
 namespace parallel {
@@ -123,7 +128,7 @@ bool ExtractInterLeavedCommNode(const std::vector<CNodePtr> &origin_nodes_topolo
       continue;
     }
     if (block_id >= 0 && !cnode->HasPrimalAttr(block_index)) {
-      MS_LOG(INFO) << "communication cnode :" << cnode->DebugString() << " dose not contains " << block_index
+      MS_LOG(INFO) << "communication cnode :" << cnode->DebugString() << " does not contains " << block_index
                    << " info.";
       continue;
     }
@@ -199,9 +204,9 @@ void InsertDepend(const FuncGraphManagerPtr &manager, const CNodePtr &comm_node_
   auto node_users = manager->node_users();
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  const bool not_o2 = context->GetJitLevel() != kAttrJitLevelO2;
+  const bool not_ge = !common::AnfAlgo::IsBackendGe();
   AnfNodePtr comm_node_a_user = nullptr;
-  if (not_o2) {
+  if (not_ge) {
     for (const auto &pair : manager->node_users()[comm_node_a]) {
       comm_node_a_user = pair.first;
       if (IsPrimitiveCNode(pair.first, prim::kPrimMatMul)) {
@@ -241,7 +246,7 @@ void InsertDepend(const FuncGraphManagerPtr &manager, const CNodePtr &comm_node_
   depend_node2->set_abstract(comm_node_b->abstract()->Clone());
   SetEdgeForDepend(node_users, manager, comm_node_b, depend_node2, !grad_comm_opt_enabled);
 
-  if (not_o2) {
+  if (not_ge) {
     if (comm_node_a_user != nullptr) {
       std::vector<AnfNodePtr> depend5_inputs{NewValueNode(prim::kPrimDepend), comm_node_b, comm_node_a_user};
       auto depend_node5 = comm_node_b->func_graph()->NewCNode(depend5_inputs);

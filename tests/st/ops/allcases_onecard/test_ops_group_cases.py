@@ -1,6 +1,7 @@
 import copy
 import numpy as np
 import mindspore as ms
+import pytest
 from tests.st.common.multi_process_actuator import run_cases_multi_process, get_max_worker
 from tests.mark_utils import arg_mark
 from tests.st.ops import (
@@ -19,15 +20,17 @@ from tests.st.ops import (
     test_ops_add_layer_norm,
     test_ops_add_rms_norm,
     test_ops_apply_rotary_pos_emb,
+    test_ops_concat,
     test_ops_conv2d,
     test_ops_conv3d_ext,
     test_ops_dropout_ext,
     test_ops_embedding_feature_mapping,
     test_ops_expm1,
-    test_ops_fill_,
     test_ops_flash_attention_score,
+    test_ops_speed_fusion_attention,
     test_ops_fold,
     test_ops_gcd,
+    test_ops_gelu,
     test_ops_generate_eod_mask_v2,
     test_ops_hardswish,
     test_ops_histc_ext,
@@ -36,13 +39,13 @@ from tests.st.ops import (
     test_ops_index,
     test_ops_inplace_addmm,
     test_ops_inplace_index_put,
-    test_ops_masked_fill_,
     test_ops_prompt_flash_attention,
     test_ops_rms_norm,
     test_ops_rotary_position_embedding,
     test_ops_rotated_iou,
     test_ops_smooth_l1_loss,
     test_ops_squeeze,
+    test_ops_svd,
     test_ops_swiglu,
     test_ops_transpose,
     test_ops_unbind,
@@ -51,11 +54,16 @@ from tests.st.ops import (
     test_ops_var,
 )
 from tests.st.mint import (
+    test_addmv,
+    test_cdist,
     test_diff,
     test_float_power,
+    test_matmul,
     test_multinomial,
     test_nan_to_num,
     test_nn_linear,
+    test_nn_AvgPool3d,
+    test_nn_kldivloss,
 )
 
 ops_group_cases_registry_level0 = [
@@ -67,7 +75,7 @@ ops_group_cases_registry_level0 = [
     #     memory(int): memory will be used during case running
     #     parameter(tuple(tuple(any))): a parameter list for cases, support muti-parameters
     # '''
-    [test_func_conv2d.test_ops_conv2d_default, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
+    [test_func_conv2d.test_conv2d_binary_cases, ("ascend910b",), 246, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_func_conv2d.test_ops_conv2d_padding_same, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_matmul_conv_hf32.test_hf32, ("ascend910b",), 4, (("KBK", "PYBOOST"),)],
     [test_mint_avg_pool2d.test_avg_pool2d_and_double_backward, ("ascend910b",), 4,
@@ -81,7 +89,7 @@ ops_group_cases_registry_level0 = [
      ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_mint_nansum.test_mint_nansum, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_moeffn.test_ffn_forward_net, ("ascend910b",), 16, None],
-    [test_moeffn.test_ffn_forward_mode, ("ascend910b",), 16, (('GE', 'KBK', 'pynative'),)],
+    [test_moeffn.test_ffn_forward_mode, ("ascend910b",), 16, (('KBK', 'pynative'),)],
     [test_nn_conv2d.test_nn_conv2d_default, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_nn_conv2d.test_nn_conv2d_padding_same, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_ops_adaptive_avg_pool1d.test_adaptive_avg_pool1d, ("ascend910b",), 32, (('pynative', 'KBK'),)],
@@ -97,12 +105,12 @@ ops_group_cases_registry_level0 = [
     [test_ops_dropout_ext.test_nn_DropoutExt_normal, ("ascend910b",), 4, (('kbk', 'pynative'),)],
     [test_ops_embedding_feature_mapping.test_embedding_feature_mapping_test, ("ascend910b",), 4, None],
     [test_ops_expm1.test_ops_expm1_normal, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
-    [test_ops_fill_.test_ops_fill__normal, ("ascend910b",), 4, (("pynative",),)],
     [test_ops_flash_attention_score.test_ops_flash_attention_score, ("ascend910b",), 36,
      ((ms.GRAPH_MODE, ms.PYNATIVE_MODE), (ms.float16, ms.bfloat16))],
+    [test_ops_speed_fusion_attention.test_speed_fusion_attention_normal, ("ascend910b",), 38, ((ms.PYNATIVE_MODE,),)],
     [test_ops_fold.test_fold, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_ops_gcd.test_ops_gcd_binary_cases, ("ascend910b",), 26, (("pynative", "KBK", "GRAPH"),)],
-    [test_ops_generate_eod_mask_v2.test_generate_eod_mask_v2, ("ascend910b",), 62, (("GE", "KBK", "PYBOOST"),)],
+    [test_ops_generate_eod_mask_v2.test_generate_eod_mask_v2, ("ascend910b",), 62, (("KBK", "PYBOOST"),)],
     [test_ops_hardswish.test_ops_hardswish_normal, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_ops_histc_ext.test_ops_histc_ext_normal, ("ascend910b",), 36, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_ops_index_fill_scalar.test_ops_index_fill_scalar, ("ascend910b",), 4, (("pynative", "KBK"),)],
@@ -114,17 +122,19 @@ ops_group_cases_registry_level0 = [
      ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_ops_inplace_index_put.test_inplace_index_put_backward, ("ascend910b",), 4,
      ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
-    [test_ops_masked_fill_.test_ops_masked_fill__normal, ("ascend910b",), 4, (("pynative",),)],
     [test_ops_prompt_flash_attention.test_ops_prompt_flash_attention_normal, ("ascend910b",), 38,
      ((ms.GRAPH_MODE, ms.PYNATIVE_MODE), (ms.float16, ms.bfloat16), ("BSH", "BNSD"))],
     [test_ops_rms_norm.test_rms_norm_forward, ("ascend910b",), 16,
-     (('pynative', 'KBK', 'GE'), (np.float32, np.float16))],
+     (('pynative', 'KBK'), (np.float32, np.float16))],
     [test_ops_rotary_position_embedding.test_ops_rotary_position_embedding, ("ascend910b",), 36,
      ((ms.GRAPH_MODE, ms.PYNATIVE_MODE), (ms.float32, ms.float16, ms.bfloat16), (0, 1))],
     [test_ops_rotated_iou.test_ops_rotated_iou_binary_cases, ("ascend910b",), 4, ((ms.PYNATIVE_MODE,),)],
     [test_ops_smooth_l1_loss.test_ops_smooth_l1_loss_normal, ("ascend910b",), 4,
      (("pynative", "KBK", "graph"), ("mean", "sum", "none"))],
     [test_ops_squeeze.test_ops_squeeze_normal, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
+    [test_ops_svd.test_ops_svd_normal, ("ascend910b",), 4,
+     (('pynative', 'kbk', 'ge'), (np.float32, np.float64, np.complex64, np.complex128))],
+    [test_ops_svd.test_ops_svd_selfcases, ("ascend910b",), 4, (('pynative', 'kbk', 'ge'), (np.float32,))],
     [test_ops_swiglu.test_ops_swiglu_normal, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE), (0, 2, -1))],
     [test_ops_transpose.test_ops_transpose_normal, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_ops_unbind.test_ops_unbind_forward, ("ascend910b",), 3, (('pynative',),)],
@@ -146,8 +156,13 @@ ops_group_cases_registry_level0 = [
     [test_float_power.test_float_power_scalar_tensor_backward, ("ascend910b",), 4,
      ((ms.GRAPH_MODE, ms.PYNATIVE_MODE), (np.float32,))],
     [test_multinomial.test_multinomial_std, ("ascend910b",), 4, (('pynative', 'KBK',),)],
-    [test_nan_to_num.test_nan_to_num_std, ("ascend910b",), 32, (('pynative', 'KBK', 'GE'),)],
+    [test_nan_to_num.test_nan_to_num_std, ("ascend910b",), 32, (('pynative', 'KBK'),)],
     [test_nn_linear.test_mint_nn_linear_binary_cases_910b, ("ascend910b",), 21, (("pynative", "KBK"),)],
+    [test_nn_AvgPool3d.test_mint_avg_pool3d_binary_cases, ("ascend910b",), 20, (("pynative", "KBK"),)],
+    [test_addmv.test_mint_addmv_normal, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE,),)],
+    [test_cdist.test_mint_cdist_binary_cases, ("ascend910b",), 4, (("KBK", "GRAPH"),)],
+    [test_matmul.test_matmul_binary_cases, ("ascend910b",), 282, (('pynative', 'KBK'),)],
+    [test_nn_kldivloss.test_mint_nn_kldivloss_normal, ("ascend910b",), 4, (('pynative', 'KBK'),)],
 ]
 
 
@@ -160,11 +175,15 @@ ops_group_cases_registry_level1 = [
     #     memory(int): memory will be used during case running
     #     parameter(tuple(tuple(any))): a parameter list for cases, support muti-parameters
     # '''
-    [test_dynamic_quant.test_dynamic_quant_f16, ("ascend910b",), 16, (("GE", "KBK"),)],
-    [test_dynamic_quant.test_dynamic_quant_bf16, ("ascend910b",), 16, (("GE", "KBK"),)],
+    [test_dynamic_quant.test_dynamic_quant_f16, ("ascend910b",), 16, (("KBK"),)],
+    [test_dynamic_quant.test_dynamic_quant_bf16, ("ascend910b",), 16, (("KBK"),)],
+    [test_func_conv2d.test_ops_conv2d_default, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_func_conv2d.test_conv2d_with_bf16, ("ascend910b",), 4, None],
     [test_func_conv2d.test_conv2d_backward, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
     [test_func_conv2d.test_conv2d_vmap, ("ascend910b",), 4, ((ms.GRAPH_MODE, ms.PYNATIVE_MODE),)],
+    [test_ops_concat.test_concat_binary_cases, ("ascend910b",), 1172, (('pynative', 'kbk'),)],
+    [test_ops_gelu.test_ops_gelu_binary_cases, ("ascend910b",), 968, (('pynative', 'kbk', 'ge'),)],
+    [test_nn_kldivloss.test_mint_nn_kldivloss_broadcast, ("ascend910b",), 4, (('pynative', 'KBK'),)],
 ]
 
 
@@ -255,6 +274,7 @@ def ops_group_cases_process(platform, level):
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.no_taskset
 def test_ops_group_case_ascend910b_level0():
     """
     Feature: test all level0 cases on ascend910b
@@ -265,6 +285,7 @@ def test_ops_group_case_ascend910b_level0():
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@pytest.mark.no_taskset
 def test_ops_group_case_ascend910b_level1():
     """
     Feature: test all level1 cases on ascend910b

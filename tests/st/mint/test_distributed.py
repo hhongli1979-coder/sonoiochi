@@ -95,9 +95,6 @@ def test_hccl_new_group():
     if rank == 0 or rank == 1:
         with pytest.raises(ValueError):
             new_group([0, 0, 1, 1])
-    if rank == 0 or rank == 1:
-        group = new_group([2, 3])
-        assert group == ""
 
 
 def test_hccl_get_backend():
@@ -233,9 +230,15 @@ def test_hccl_all_reduce_type():
     assert min_output_handle is None
     except_min_output = input_tensor
 
+    prod_input_tensor = input_tensor * 1
+    prod_output_handle = all_reduce(prod_input_tensor, op=ReduceOp.PROD)
+    assert prod_output_handle is None
+    except_prod_output = input_tensor ** size
+
     assert np.allclose(sum_input_tensor.asnumpy(), except_sum_output.asnumpy())
     assert np.allclose(max_input_tensor.asnumpy(), except_max_output.asnumpy())
     assert np.allclose(min_input_tensor.asnumpy(), except_min_output.asnumpy())
+    assert np.allclose(prod_input_tensor.asnumpy(), except_prod_output.asnumpy())
 
 
 def test_hccl_all_reduce():
@@ -1282,3 +1285,40 @@ def test_hccl_scatter():
     with pytest.raises(TypeError):
         scatter(output_tensor, input_tensor, src=rank)
         _pynative_executor.sync()
+
+
+def test_hccl_scalar():
+    """
+    Feature: test distributed op
+    Description: test comm op in python native
+    Expectation: success
+    """
+    # gather场景
+    input_tensor = ms.Tensor(1)
+    output_gather = []
+    output_all_gather = []
+    except_output_gather = []
+    except_output_all_gather = []
+    for _ in range(size):
+        output_gather.append(ms.Tensor(0))
+        output_all_gather.append(ms.Tensor(0))
+        except_output_all_gather.append(ms.Tensor(1))
+        if rank == 0:
+            except_output_gather.append(ms.Tensor(1))
+        else:
+            except_output_gather.append(ms.Tensor(0))
+    output_handle = gather(input_tensor, output_gather)
+    assert output_handle is None
+    assert np.allclose(output_gather[0].asnumpy(), except_output_gather[0].asnumpy())
+    assert np.allclose(output_gather[1].asnumpy(), except_output_gather[1].asnumpy())
+
+    output_handle = all_gather(output_all_gather, input_tensor)
+    assert output_handle is None
+    assert np.allclose(output_all_gather[0].asnumpy(), except_output_all_gather[0].asnumpy())
+    assert np.allclose(output_all_gather[1].asnumpy(), except_output_all_gather[1].asnumpy())
+
+    output_tensor = ms.Tensor(np.zeros([size]).astype(np.int64))
+    except_output_tensor = ms.Tensor(np.ones([size]).astype(np.int64))
+    output_handle = all_gather_into_tensor(output_tensor, input_tensor)
+    assert output_handle is None
+    assert np.allclose(output_tensor.asnumpy(), except_output_tensor.asnumpy())

@@ -254,7 +254,9 @@ DataQueueStatus DataQueueMgr::SetThreadDevice(const std::string &channel_name) c
 void UpdateGetNextWithDataQueueItems(const AnfNodePtr &data_kernel, const std::vector<device::DataQueueItem> &data) {
   auto kernel_info = dynamic_cast<device::KernelInfo *>(data_kernel->kernel_info());
   std::vector<std::shared_ptr<device::DeviceAddress>> device_tensors;
-  for (auto &device_tensor : kernel_info->output_address_list()) {
+  for (auto &kernel_tensor : kernel_info->output_kernel_tensor_list()) {
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    const auto &device_tensor = kernel_tensor->device_address();
     MS_EXCEPTION_IF_NULL(device_tensor);
     device_tensors.push_back(device_tensor);
   }
@@ -294,10 +296,7 @@ void RetryPeakItemFromDataQueue(const AnfNodePtr &data_kernel, const std::shared
   auto front_ret = DataQueueStatus::TIMEOUT;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_context);
-  uint32_t op_timeout = device_context->GetExecuteTimeout();
+  uint32_t op_timeout = ms_context->get_param<uint32_t>(MS_CTX_OP_TIMEOUT);
   time_t start_time = time(nullptr);
   while (front_ret == DataQueueStatus::TIMEOUT && ((time(nullptr) - start_time) < op_timeout || op_timeout == 0)) {
     front_ret = data_queue->FrontAsync(data);

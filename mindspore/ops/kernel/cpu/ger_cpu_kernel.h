@@ -26,12 +26,13 @@
 #include <map>
 #include <utility>
 
-#include "kernel/cpu/cpu_kernel.h"
-#include "include/common/factory/ms_factory.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "common/ms_factory.h"
 #include "kernel/cpu/nnacl/arithmetic_parameter.h"
 
 namespace mindspore {
 namespace kernel {
+namespace ger_cpu {
 class GerCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<GerCpuKernelMod> {
  public:
   GerCpuKernelMod() = default;
@@ -89,15 +90,16 @@ class GerCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<GerC
   std::string kernel_type_{"Unknown"};
   TypeId input_type_1_{kTypeUnknown};
   TypeId input_type_2_{kTypeUnknown};
-  std::vector<size_t> input_shape_1_;
-  std::vector<size_t> input_shape_2_;
-  std::vector<size_t> output_shape_;
+  std::vector<size_t> input_shape_1_{};
+  std::vector<size_t> input_shape_2_{};
+  std::vector<size_t> output_shape_{};
   size_t batches_{1};
   size_t in1dim_{1};
   size_t in2dim_{1};
   size_t outdim_{1};
   const size_t max_dims_{7};
 };
+}  // namespace ger_cpu
 }  // namespace kernel
 }  // namespace mindspore
 

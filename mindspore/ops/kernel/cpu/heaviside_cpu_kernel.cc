@@ -24,11 +24,12 @@
 #include <utility>
 #include <vector>
 
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "kernel/cpu/cpu_kernel.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
+namespace heaviside_cpu {
 namespace {
 const size_t kHeavisideInputsNum = 2;
 const size_t kHeavisideOutputsNum = 1;
@@ -73,8 +74,11 @@ bool HeavisideCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
                                          const std::vector<KernelTensor *> &outputs) {
   BroadcastIterator base_iter(input0_shape, input1_shape, output_shape);
   const T *input0 = static_cast<const T *>(inputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input0);
   const T *input1 = static_cast<const T *>(inputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input1);
   auto *output = static_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output);
   auto task = [this, &input0, &input1, &output, &base_iter](size_t start, size_t end) {
     auto iter = base_iter;
     iter.SetPos(start);
@@ -125,5 +129,6 @@ std::vector<KernelAttr> HeavisideCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Heaviside, HeavisideCpuKernelMod);
+}  // namespace heaviside_cpu
 }  // namespace kernel
 }  // namespace mindspore

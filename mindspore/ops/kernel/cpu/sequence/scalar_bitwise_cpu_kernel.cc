@@ -19,8 +19,7 @@
 #include <utility>
 #include <complex>
 #include "mindspore/ops/op_def/arithmetic_ops.h"
-#include "include/common/thread_pool.h"
-#include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 
 namespace mindspore {
@@ -82,11 +81,8 @@ bool ScalarBitwiseCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kOutputNum, kernel_name_);
 
   T *input_x = GetDeviceAddress<T>(inputs, kInputx);
-  MS_EXCEPTION_IF_NULL(input_x);
   S *input_y = GetDeviceAddress<S>(inputs, kInputy);
-  MS_EXCEPTION_IF_NULL(input_y);
   N *output = GetDeviceAddress<N>(outputs, 0);
-  MS_EXCEPTION_IF_NULL(output);
   auto x = static_cast<N>(*input_x);
   auto y = static_cast<N>(*input_y);
   if (kernel_type_ == kScalarBitwiseAnd) {

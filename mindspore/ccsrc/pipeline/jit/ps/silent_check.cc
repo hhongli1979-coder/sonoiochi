@@ -41,10 +41,8 @@
 #include "ir/scalar.h"
 #include "ir/tensor.h"
 #include "ir/value.h"
-#include "kernel/kernel_build_info.h"
+#include "common/kernel_build_info.h"
 #include "mindapi/base/shape_vector.h"
-#include "op_def/auto_generate/gen_ops_name.h"
-#include "op_def/auto_generate/gen_ops_primitive.h"
 #include "op_def/framework_ops.h"
 #include "op_def/structure_ops.h"
 #include "op_def/other_ops.h"
@@ -57,6 +55,14 @@
 #include "utils/ms_utils.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "availability/silent_check/silent_check.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_l.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_r.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_n.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -125,6 +131,9 @@ bool HasFloat16Type(const abstract::AbstractBasePtr &abs_base) {
   }
   if (abs_base->isa<abstract::AbstractSequence>()) {
     auto abs_seq = abs_base->cast<abstract::AbstractSequencePtr>();
+    if (abs_seq->dynamic_len()) {
+      return HasFloat16Type(abs_seq->dynamic_len_element_abs());
+    }
     for (size_t i = 0; i < abs_seq->size(); ++i) {
       if (HasFloat16Type((*abs_seq)[i])) {
         return true;
@@ -317,7 +326,14 @@ CNodePtr SilentCheckV2::GetLastGradNode(const FuncGraphPtr &func_graph, const An
   auto &node_users = manager->node_users();
   std::queue<AnfNodePtr> candidates;
   std::set<AnfNodePtr> visited;
-  candidates.push(start_node);
+  auto push_candidate_node = [&candidates, &visited](const AnfNodePtr &cand_node) {
+    if (visited.count(cand_node)) {
+      return;
+    }
+    candidates.push(cand_node);
+    visited.insert(cand_node);
+  };
+  push_candidate_node(start_node);
   while (!candidates.empty()) {
     auto node = candidates.front();
     candidates.pop();
@@ -340,7 +356,8 @@ CNodePtr SilentCheckV2::GetLastGradNode(const FuncGraphPtr &func_graph, const An
         if (grad_node_map.count(node_unique_id)) {
           auto grad_node = grad_node_map[node_unique_id]->cast<CNodePtr>();
           // normally dout is a tensor, so here expect grad-node input1 is a tensor
-          if (grad_node != nullptr && grad_node->input(kIndex1)->abstract()->isa<abstract::AbstractTensor>()) {
+          if (grad_node != nullptr && grad_node->size() > kIndex1 &&
+              grad_node->input(kIndex1)->abstract()->isa<abstract::AbstractTensor>()) {
             MS_LOG(INFO) << "Found grad node " << grad_node->DebugString()
                          << " based on start node: " << start_node->DebugString() << " for graph "
                          << func_graph->ToString();
@@ -356,15 +373,14 @@ CNodePtr SilentCheckV2::GetLastGradNode(const FuncGraphPtr &func_graph, const An
           auto param = fg->parameters()[elem.second - 1]->cast<ParameterPtr>();
           MS_LOG(INFO) << "Encounter func_graph: " << fg->ToString() << " user_node param_index=" << elem.second << "/"
                        << fg->parameters().size() << " param_name=" << param->name();
-          candidates.push(param);
+          push_candidate_node(param);
         } else {
-          candidates.push(user_node);
+          push_candidate_node(user_node);
         }
       } else {
-        candidates.push(user_node);
+        push_candidate_node(user_node);
       }
     }
-    visited.insert(node);
   }
 
   MS_LOG(INFO) << "Not found grad node based on start node: " << start_node->DebugString() << " for graph "
@@ -406,11 +422,8 @@ void SilentCheckV2::GetLastGradNode() {
 
 bool SilentCheckV2::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  scale_sense_ = GetScaleSense(func_graph);
-  auto manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
 
-  auto fn_insert_check_node = [this, &func_graph, &manager](const AnfNodePtrList &nodes) -> bool {
+  auto fn_mark_node_need_check = [this](AnfNodePtrList &nodes) -> bool {
     bool changed = false;
     for (auto &node : nodes) {
       MS_EXCEPTION_IF_NULL(node);
@@ -436,21 +449,19 @@ bool SilentCheckV2::Run(const FuncGraphPtr &func_graph) {
       if (!((cnode == last_grad_node_) || NeedCheckCommOperator(cnode->input(ops::kInputIndex0)))) {
         continue;
       }
-      // add attriute "need_silent_check" to primitive
-      auto prim = GetCNodePrimitive(cnode);
-      if (prim != nullptr) {
-        MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Add attribute " << silentcheck::kAttrNeedSilentCheck << " to prim "
-                                        << prim->name() << " " << cnode->fullname_with_scope();
-        prim->AddAttr(silentcheck::kAttrNeedSilentCheck, MakeValue<bool>(true));
-      }
+      // add attriute "need_silent_check" to cnode
+      auto silent_check_op_type = common::AnfAlgo::IsCommunicationOp(cnode) ? silentcheck::kSilentCheckGradCommOp
+                                                                            : silentcheck::kSilentCheckGradLastOp;
+      cnode->AddPrimalAttr(silentcheck::kAttrSilentCheckOpType, MakeValue<int>(silent_check_op_type));
     }
     return changed;
   };
 
   if (func_graph == root_) {
-    return fn_insert_check_node(GetRootGraphTopoNodes());
+    return fn_mark_node_need_check(GetRootGraphTopoNodes());
   } else {
-    return fn_insert_check_node(TopoSort(func_graph->get_return()));
+    auto graph_nodes = TopoSort(func_graph->get_return());
+    return fn_mark_node_need_check(graph_nodes);
   }
 }
 
@@ -498,6 +509,12 @@ bool SilentCheckPass(const ResourcePtr &resource) {
   }
 
   return true;
+}
+
+bool IsEnableSilentCheck() {
+  auto checker = silentcheck::SilentCheckerBase::GetInstance();
+  return checker != nullptr && checker->IsNpuAsdEnable() &&
+         MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode;
 }
 }  // namespace pipeline
 }  // namespace mindspore

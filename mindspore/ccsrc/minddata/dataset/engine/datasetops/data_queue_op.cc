@@ -210,7 +210,6 @@ Status DataQueueOp::CheckExceptions(const TensorRow &row) const {
   for (const auto &item : row) {
     CHECK_FAIL_RETURN_UNEXPECTED(item->type().IsNumeric(),
                                  "Invalid datatype, cannot send string, or Python dict to device.");
-    CHECK_FAIL_RETURN_UNEXPECTED(item->HasData(), "Invalid data, the data send to device is null.");
   }
   return Status::OK();
 }
@@ -227,7 +226,7 @@ Status DataQueueOp::operator()() {
   }
 #endif
   if (device_type_ == DeviceType::Ascend) {
-#ifndef ENABLE_TEST
+#ifdef WITH_BACKEND
     if (create_data_info_queue_) {
       // This place has a race condition with GetDataInfo, so the first one
       // arrive here will do the initialize work.
@@ -243,7 +242,7 @@ Status DataQueueOp::operator()() {
 
 #endif
   } else if (device_type_ == DeviceType::GPU) {
-#ifndef ENABLE_TEST
+#ifdef WITH_BACKEND
     if (create_data_info_queue_) {
       // This place has a race condition with GetDataInfo, so the first one
       // arrive here will do the initialize work.

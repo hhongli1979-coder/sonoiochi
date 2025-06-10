@@ -30,6 +30,7 @@ from omegaconf import OmegaConf
 import mindspore as ms
 from mindspore.nn.wrap.loss_scale import DynamicLossScaleUpdateCell, FixedLossScaleUpdateCell
 
+from tests.device_utils import set_device
 from tests.mark_utils import arg_mark
 
 workspace = os.path.dirname(os.path.realpath(__file__))
@@ -68,9 +69,10 @@ def init_env(mode=0, debug=False, seed=42):
     ms.set_context(
         mode=mode,
         device_target="Ascend",
-        device_id=device_id,
-        ascend_config={"precision_mode": "allow_fp32_to_fp16"},  # Only effective on Ascend 901B
+        device_id=device_id,  # Only effective on Ascend 901B
     )
+    set_device()
+    ms.device_context.ascend.op_precision.precision_mode("allow_fp32_to_fp16")
 
     return device_id, rank_id, device_num
 
@@ -98,7 +100,7 @@ def load_pretrained_model(pretrained_ckpt, net, unet_initialize_random=False):
 
         ms.load_param_into_net(net, param_dict)
     else:
-        logger.warning("Checkpoint file %s dose not exist!!!", pretrained_ckpt)
+        logger.warning("Checkpoint file %s does not exist!!!", pretrained_ckpt)
 
 
 def build_model_from_config(config, args=None):
@@ -448,7 +450,7 @@ def main(args):
     os.environ.pop("MS_ENABLE_ACLNN")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_sd2_1p():
     """
     Feature: Stable diffusion 2.0 1p test

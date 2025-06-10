@@ -102,17 +102,6 @@ file(GLOB CXX_API_SRCS
         ${SRC_DIR}/litert/cxx_api/model/*.cc
         ${SRC_DIR}/litert/cxx_api/graph/*.cc
         ${SRC_DIR}/litert/cxx_api/tensor/*.cc)
-if(MSLITE_ENABLE_PARALLEL_INFERENCE)
-    set(CXX_API_SRCS
-            ${CXX_API_SRCS}
-            ${SRC_DIR}/extendrt/cxx_api/model_pool/predict_task_queue.cc
-            ${SRC_DIR}/extendrt/cxx_api/model_pool/model_worker.cc
-            ${SRC_DIR}/extendrt/cxx_api/model_pool/model_pool.cc
-            ${SRC_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner.cc
-            ${SRC_DIR}/extendrt/cxx_api/model_pool/model_parallel_runner_impl.cc
-            ${SRC_DIR}/extendrt/cxx_api/model_pool/resource_manager.cc
-            )
-endif()
 
 if(MSLITE_ENABLE_RUNTIME_PASS)
         file(GLOB KERNEL_ONLINE_FUSION_SRC ${SRC_DIR}/litert/pass/online_fusion/*.cc)
@@ -326,6 +315,8 @@ set(LITE_SRC
         ${CORE_DIR}/ir/anf.cc
         ${CORE_DIR}/base/base.cc
         ${OPS_DIR}/op_def/auto_generate/gen_lite_ops.cc
+        ${OPS_DIR}/kernel/common/device_address.cc
+        ${OPS_DIR}/kernel/common/device_type.cc
         )
 
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
@@ -342,6 +333,7 @@ add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
 
 target_compile_definitions(converter_src_mid PRIVATE BACKEND_DLL)
+target_compile_definitions(converter_src_mid PRIVATE BACKEND_COMMON_DLL)
 target_compile_definitions(quantizer_mid PRIVATE BACKEND_DLL)
 
 add_dependencies(mindspore_converter nnacl_mid)
