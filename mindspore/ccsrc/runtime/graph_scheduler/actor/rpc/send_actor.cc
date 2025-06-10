@@ -18,6 +18,7 @@
 
 #include <utility>
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace runtime {

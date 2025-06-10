@@ -26,6 +26,7 @@
 #include "runtime/graph_scheduler/execution_order_check/comm_execution_order_check.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "runtime/device/stream_synchronizer.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"

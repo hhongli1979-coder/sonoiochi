@@ -35,6 +35,7 @@
 #include <limits>
 #include "utils/convert_utils_base.h"
 #include "utils/ms_utils.h"
+#include "utils/vlog_value.h"
 
 // namespace to support utils module definition
 namespace mindspore {
@@ -796,15 +797,19 @@ void InitVerboseLogLevel() {
 }
 
 void DispVerboseLogTags() {
+#ifndef ENABLE_ANDROID
   MS_VLOG(VL_DISP_VLOG_TAGS) << VL_FLOW << ": start of end to end flow related log level";
   MS_VLOG(VL_DISP_VLOG_TAGS) << VL_CORE << ": start of submodule log level";
   MS_VLOG(VL_DISP_VLOG_TAGS) << VL_USER_CUSTOM << ": start of user defined log level";
+  MS_VLOG(VL_DISP_VLOG_TAGS) << VL_USER_CUSTOM << ": -------------------------------";
 
   static std::map<int, std::string> used_tags = {
+    {VL_FLOW, "mindspore overall execution flow"},
     {VL_ASCEND_KERNEL_SELECT, "ascend kernel select tag"},
     {VL_DISP_VLOG_TAGS, "log level for printing vlog tags already been used"},
     {VL_PRINT_DUMP_V0, "verbose level0 for print and tensordump, etc."},
     {VL_PRINT_DUMP_V1, "verbose level1 for print and tensordump, etc."},
+    {VL_DUMP, "device statistic dump tag"},
     {VL_DISTRIBUTED_FD, "log for cluster under layer socket operation"},
     {VL_DISTRIBUTED_TRACE, "log for cluster business message"},
     {VL_ASCEND_SILENT_CHECK, "verbose level for silent check."},
@@ -812,11 +817,24 @@ void DispVerboseLogTags() {
     {VL_UCE_DEVICE_MEM, "verbose log for uce of type device memory error."},
     {VL_UCE_HBM_MUTLI_BIT_ECC, "verbose log for uce of type hbm mutit bit ecc error."},
     {VL_GE_EXECUTOR, "verbose log for ge graph executor"},
+    // runtime framework related tag
+    {VL_RUNTIME_FRAMEWORK, "runtime framework graph execution tag"},
+    {VL_RUNTIME_FRAMEWORK_ACTOR, "runtime framework actor tag"},
+    {VL_RUNTIME_FRAMEWORK_KERNEL, "runtime framework kernel tag"},
+    {VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS, "runtime framework device address tag"},
+    {VL_RUNTIME_FRAMEWORK_ACTOR_MSG, "runtime framework actor message tag"},
+    {VL_RUNTIME_FRAMEWORK_MEMORY, "runtime framework memory tag"},
+    {VL_RUNTIME_FRAMEWORK_PRINT_PROF, "runtime framework print profile tag"},
+    {VL_RUNTIME_FRAMEWORK_OTHER, "runtime framework other tag"},
+    {VL_RUNTIME_FRAMEWORK_MEMORY_ALLOCATE_CHECK, "runtime framework memory allocation check tag"},
+    // custom operator tag
+    {VL_CUSTOM_OP, "runtime framework custom operator tag"},
   };
 
   for (auto &[tag, desc] : used_tags) {
     MS_VLOG(VL_DISP_VLOG_TAGS) << tag << ": " << desc;
   }
+#endif
 }
 
 const std::string GetSubModuleName(SubModuleId module_id) {

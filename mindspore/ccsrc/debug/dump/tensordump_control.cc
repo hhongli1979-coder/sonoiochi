@@ -23,6 +23,7 @@
 #include "debug/dump/tensordump_control.h"
 #include "utils/distributed_meta.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/file_utils.h"
 
 namespace {

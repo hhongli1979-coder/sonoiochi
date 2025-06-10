@@ -29,6 +29,7 @@
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 #include "include/backend/distributed/recovery/recovery_context.h"

@@ -19,6 +19,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/device_address_utils.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/ms_utils.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/backend/distributed/collective/collective_manager.h"

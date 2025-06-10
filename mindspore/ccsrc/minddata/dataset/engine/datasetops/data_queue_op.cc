@@ -32,6 +32,7 @@
 #include "include/backend/distributed/embedding_cache/data_queue_manager.h"
 #include "utils/ms_context.h"
 #endif
+#include "utils/vlog_value.h"
 namespace mindspore {
 namespace dataset {
 #ifdef WITH_BACKEND
@@ -540,7 +541,7 @@ Status DataQueueOp::SendDataToAscend() {
         CollectOpInfo(this->NameWithID(), "PushToAscend", start_time, {{"TensorRowFlags", curr_row.FlagName()}}));
       if (curr_row.Timer()->Enabled()) {
         // VL_MD is 10900
-        VLOG_MD(curr_row.Timer()->Summary());
+        MS_VLOG(VL_MD) << curr_row.Timer()->Summary();
       }
       PrintEndInfoWhenFirstBatch(&first_push_flag_);
       ProfilingRecorder(is_profiling_enable, profiling_node, send_batch, tdt_cost, &batch_start_time, &end_time,
@@ -1007,7 +1008,7 @@ Status DataQueueOp::SendDataToGPU() {
       PrintBeginInfoWhenFirstBatch(first_push_flag_);
       if (current_row.Timer()->Enabled()) {
         // VL_MD is 10900
-        VLOG_MD(current_row.Timer()->Summary());
+        MS_VLOG(VL_MD) << current_row.Timer()->Summary();
       }
       RETURN_IF_NOT_OK(receive_queues_[num_buf++ % num_workers_]->Add(std::move(current_row)));
       PrintEndInfoWhenFirstBatch(&first_push_flag_);
@@ -1191,7 +1192,7 @@ void DataQueueOp::DetectPerBatchTime(const uint64_t *start_time, uint64_t *end_t
 
 void DataQueueOp::PrintBeginInfoWhenFirstBatch(const bool &first_push_flag) const {
   if (first_push_flag != true) {
-    VLOG_FLOW("Loading dataset and begin to push first batch into device ...");
+    MS_VLOG(VL_FLOW) << "Loading dataset and begin to push first batch into device ...";
     MS_LOG(INFO) << "Loading dataset and begin to push first batch into device ...";
   }
 }
@@ -1202,7 +1203,7 @@ void DataQueueOp::PrintEndInfoWhenFirstBatch(bool *first_push_flag) const {
     return;
   }
   if (*first_push_flag != true) {
-    VLOG_FLOW("Loading dataset and push first batch into device successful.");
+    MS_VLOG(VL_FLOW) << "Loading dataset and push first batch into device successful.";
     MS_LOG(INFO) << "Loading dataset and push first batch into device successful.";
     *first_push_flag = true;
   }

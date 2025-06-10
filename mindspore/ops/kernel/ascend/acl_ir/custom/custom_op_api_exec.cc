@@ -15,6 +15,7 @@
  */
 
 #include "kernel/ascend/acl_ir/custom/custom_op_api_exec.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore::device::ascend {
 namespace {

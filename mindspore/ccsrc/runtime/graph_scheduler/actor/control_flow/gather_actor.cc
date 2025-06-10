@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/control_flow/gather_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace runtime {

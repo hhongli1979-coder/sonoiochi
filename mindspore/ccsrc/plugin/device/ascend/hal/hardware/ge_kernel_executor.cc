@@ -43,6 +43,7 @@
 #include "plugin/res_manager/ascend/mbuf_manager/tensorreport_utils.h"
 #include "plugin/res_manager/ascend/hal_manager/ascend_hal_manager.h"
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #include "utils/ms_exception.h"
 #ifdef ENABLE_DVM
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel_build.h"

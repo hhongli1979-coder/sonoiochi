@@ -17,6 +17,7 @@
 #include "ps/core/communicator/ssl_client.h"
 #include "ps/core/communicator/ssl_wrapper.h"
 #include "utils/ms_exception.h"
+#include "utils/vlog_value.h"
 #include "distributed/rpc/tcp/ssl_socket_operation.h"
 
 namespace mindspore {

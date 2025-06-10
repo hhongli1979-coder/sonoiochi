@@ -24,6 +24,7 @@
 #include "nlohmann/json.hpp"
 #include "utils/ms_context.h"
 #include "utils/ms_exception.h"
+#include "utils/vlog_value.h"
 #include "proto/topology.pb.h"
 #include "include/backend/distributed/ps/ps_context.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"

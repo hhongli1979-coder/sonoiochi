@@ -21,6 +21,7 @@
 
 #ifdef USE_GLOG
 #include "utils/log_adapter.h"
+#include "utils/vlog_value.h"
 #else
 #include "common/log_adapter.h"
 #endif

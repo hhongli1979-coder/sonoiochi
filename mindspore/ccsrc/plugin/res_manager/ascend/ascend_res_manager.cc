@@ -39,6 +39,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "utils/file_utils.h"
 #include "utils/distributed_meta.h"
+#include "utils/vlog_value.h"
 #include "graph/def_types.h"
 #include "acl/acl_rt.h"
 #include "plugin/res_manager/ascend/collective/ccool_collective_comm_lib.h"

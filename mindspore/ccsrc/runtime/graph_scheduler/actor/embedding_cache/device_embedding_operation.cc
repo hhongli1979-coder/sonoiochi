@@ -21,6 +21,7 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "runtime/graph_scheduler/actor/embedding_cache/embedding_cache_prefetch_actor.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace runtime {

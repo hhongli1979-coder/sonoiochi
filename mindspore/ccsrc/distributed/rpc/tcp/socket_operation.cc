@@ -26,6 +26,7 @@
 
 #include "actor/log.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace distributed {

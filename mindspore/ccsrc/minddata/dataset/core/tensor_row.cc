@@ -20,6 +20,7 @@
 #include <utility>
 
 #include "minddata/dataset/core/config_manager.h"
+#include "utils/vlog_value.h"
 
 namespace mindspore {
 namespace dataset {

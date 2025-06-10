@@ -39,6 +39,7 @@
 #include "mindspore/ops/op_def/structure_op_name.h"
 #include "utils/convert_utils_base.h"
 #include "utils/ms_context.h"
+#include "utils/vlog_value.h"
 #include "ir/graph_utils.h"
 
 #if !defined(BUILD_LITE)
@@ -517,6 +518,9 @@ std::string GetFormatMode() {
   }
   return format_mode;
 }
+
+// Display profile info.
+COMMON_EXPORT void DispProfInfo(const std::string &info) { MS_VLOG(VL_FLOW) << info; }
 
 AnfNodeWeakPtrList SuccDeeperWithAttrGraph(const AnfNodePtr &node) {
   if (node == nullptr) {

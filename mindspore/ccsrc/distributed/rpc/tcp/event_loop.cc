@@ -30,6 +30,7 @@
 
 #include "actor/log.h"
 #include "utils/convert_utils_base.h"
+#include "utils/vlog_value.h"
 #include "include/backend/distributed/rpc/tcp/constants.h"
 
 namespace mindspore {
