@@ -35,6 +35,7 @@ ShapeVector CallbackImpl::GetInputShape(const AnfNodePtr &node, size_t i) { retu
 ShapeVector CallbackImpl::GetOutputShape(const AnfNodePtr &node, size_t i) { return GetOutputInferShape(node, i); }
 
 ShapeVector CallbackImpl::GetInputInferShape(const AnfNodePtr &node, size_t i) {
+  MS_CHECK_TRUE_MSG(node != nullptr, lite::RET_NULL_PTR, "node is nullptr!");
   KernelWithIndex kernel_with_index = AnfUtils::VisitKernel(node->cast<CNodePtr>()->input(i + 1), 0);
   return GetOutputInferShape(kernel_with_index.first, kernel_with_index.second);
 }

@@ -320,6 +320,7 @@ void SetInputParameterName(const FuncGraphPtr &func_graph) {
 void SetInputParameterAbstractName(const FuncGraphPtr &func_graph) {
   for (auto &input : func_graph->get_inputs()) {
     auto parameter = input->cast<ParameterPtr>();
+    MS_CHECK_TRUE_MSG(parameter != nullptr, lite::RET_NULL_PTR, "parameter is nullptr!");
     if (!parameter->has_default()) {
       auto abstract = parameter->abstract();
       if (abstract != nullptr && abstract->name().empty()) {
