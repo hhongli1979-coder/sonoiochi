@@ -252,6 +252,7 @@ bool GraphCaptureManager::IsWeightOrKVCache(GraphParameterStore *cur_graph_param
 void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
   OpContext<KernelTensor> *const context, size_t stream_id, const std::vector<KernelRunnerPtr> &kernel_runners,
   std::queue<std::vector<KernelTensorPtr>> *memory_free_lists) {
+  MS_LOG(INFO) << "Begin fetch all kernels inputs before capture graph.";
   size_t kernel_num = kernel_runners.size();
   auto cur_graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   MS_EXCEPTION_IF_NULL(cur_graph_parameter_store);
