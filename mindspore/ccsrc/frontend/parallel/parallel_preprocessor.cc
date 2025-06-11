@@ -151,6 +151,9 @@ static void PreProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPtr
           auto cnode = input->cast<CNodePtr>();
           MS_EXCEPTION_IF_NULL(cnode);
           manager->SetEdge(fa_cnode, index + 1, cnode->input(kIndex1));
+          MS_LOG(ERROR) << name_ << ": This is a test case";
+          MS_LOG(ERROR) << name_ << ": This is a test case";
+          MS_LOG(ERROR) << name_ << ": This is a test case";
           MS_LOG(DEBUG) << "Eliminate TensorToTuple for " << fa_cnode->fullname_with_scope() << ", index is "
                         << index + 1;
         } else {
@@ -236,6 +239,7 @@ static std::shared_ptr<TensorLayout> FindPrevParallelCareNodeLayout(const AnfNod
     return nullptr;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
+  MS_LOG(ERROR) << name_ << ": This is a test case";
   MS_EXCEPTION_IF_NULL(cnode);
   if (!IsValueNode<Primitive>(cnode->input(0))) {
     return nullptr;
