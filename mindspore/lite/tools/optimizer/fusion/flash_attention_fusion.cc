@@ -297,7 +297,7 @@ const CNodePtr PD2DecoderPattern(const CNodePtr &q_trans_BNSD) {
   }
 
   auto q_conv = q_reshape_BSH->input(kNumIndex1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_MSG(q_conv != nullptr,nullptr, "q_conv is nullptr!");
+  MS_CHECK_TRUE_MSG(q_conv != nullptr, nullptr, "q_conv is nullptr!");
   if (!CheckPrimitiveType(q_conv, prim::kPrimConv2DFusion)) {
     MS_LOG(INFO) << "node is not check op type: " << q_conv->fullname_with_scope();
     return nullptr;
