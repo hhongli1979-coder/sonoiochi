@@ -344,7 +344,7 @@ def _transform_safetensors(src_safetensors_dir, dst_safetensors_dir, ckpt_prefix
     _check_transform_safetensors(src_safetensors_dir, ckpt_prefix, src_strategy_file, dst_strategy_file)
     _check_output_format(output_format)
     _make_dir(dst_safetensors_dir, "path")
-    all_safetensor_files_map = _collect_safetensor_files(src_safetensors_dir)
+    all_safetensors_files_map = _collect_safetensors_files(src_safetensors_dir)
 
     dst_strategy_dict = _build_searched_strategy(dst_strategy_file)
     pipeline_stage_num = _extract_pipeline_stage_num(src_strategy_file)
@@ -359,7 +359,7 @@ def _transform_safetensors(src_safetensors_dir, dst_safetensors_dir, ckpt_prefix
         for _, src_strategy_dict in stage_dict.items():
             p = mp.Process(target=_transform_stage_safetensors,
                            args=(src_strategy_dict, dst_strategy_dict, ckpt_prefix,
-                                 dst_safetensors_dir, output_format, all_safetensor_files_map, process_num,
+                                 dst_safetensors_dir, output_format, all_safetensors_files_map, process_num,
                                  _transform_param_list))
             p.start()
             processes.append(p)
@@ -370,12 +370,12 @@ def _transform_safetensors(src_safetensors_dir, dst_safetensors_dir, ckpt_prefix
     else:
         src_strategy_dict = _build_searched_strategy(src_strategy_file)
         _transform_stage_safetensors(src_strategy_dict, dst_strategy_dict, ckpt_prefix,
-                                     dst_safetensors_dir, output_format, all_safetensor_files_map, process_num,
+                                     dst_safetensors_dir, output_format, all_safetensors_files_map, process_num,
                                      _transform_param_list=None)
 
 
 def _transform_stage_safetensors(src_strategy_dict, dst_strategy_dict, ckpt_prefix,
-                                 dst_safetensors_dir, output_format, all_safetensor_files_map, process_num,
+                                 dst_safetensors_dir, output_format, all_safetensors_files_map, process_num,
                                  _transform_param_list):
     """Transform distributed safetensors by stage"""
     src_stage_device_num = _get_device_num_from_strategy(src_strategy_dict)
@@ -387,21 +387,21 @@ def _transform_stage_safetensors(src_strategy_dict, dst_strategy_dict, ckpt_pref
     needed_rank_list_map = _find_needed_ranks(src_strategy_dict, dst_strategy_dict)
     for needed_rank_list, rank in needed_rank_list_map.items():
         for needed_rank in needed_rank_list.split("-"):
-            if int(needed_rank) not in all_safetensor_files_map:
-                raise ValueError("The safetensor file of rank{} is needed for converting rank{}'s safetensor, "
+            if int(needed_rank) not in all_safetensors_files_map:
+                raise ValueError("The safetensors file of rank{} is needed for converting rank{}'s safetensors, "
                                  "but it is missing.".format(needed_rank, rank))
     dst_stage_num = _extract_pipeline_stage_num(dst_strategy_dict)
     if not (len(needed_rank_list_map) == 1 and dst_stage_num > 1) and process_num > len(needed_rank_list_map):
         ms.log.warning("The value of process_num cannot be greater than that of needed_rank_list_map.")
         process_num = len(needed_rank_list_map)
-    _transform_safetensors_with_parallel(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
+    _transform_safetensors_with_parallel(needed_rank_list_map, all_safetensors_files_map, src_stage_device_num,
                                          dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
                                          origin_src_strategy_list, origin_dst_strategy_list, ckpt_prefix,
                                          dst_safetensors_dir, process_num, output_format,
                                          _transform_param_list)
 
 
-def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, process_num):
+def _distribute_files_by_size(all_safetensors_files_map, needed_rank_list_map, process_num):
     """
     Distributes files across multiple processes based on file size to balance the processing load.
     """
@@ -420,7 +420,7 @@ def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, pr
         return part_list_dict
 
     rank_size = dict()
-    for rank_id, file_name in all_safetensor_files_map.items():
+    for rank_id, file_name in all_safetensors_files_map.items():
         tmp_size = os.path.getsize(file_name) / 1024 / 1024
         rank_size[rank_id] = tmp_size
     # Obtain the rank and size required by all parts.
@@ -457,7 +457,7 @@ def _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, pr
     return part_list_dict
 
 
-def _transform_safetensors_with_parallel(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
+def _transform_safetensors_with_parallel(needed_rank_list_map, all_safetensors_files_map, src_stage_device_num,
                                          dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
                                          origin_src_strategy_list, origin_dst_strategy_list, ckpt_prefix,
                                          dst_safetensors_dir, process_num, output_format,
@@ -475,12 +475,12 @@ def _transform_safetensors_with_parallel(needed_rank_list_map, all_safetensor_fi
 
         for name, layout in layout_map.items():
             pipe_param_list[layout[6][0]].append(name)
-    part_list_dict = _distribute_files_by_size(all_safetensor_files_map, needed_rank_list_map, process_num)
+    part_list_dict = _distribute_files_by_size(all_safetensors_files_map, needed_rank_list_map, process_num)
     processes = []
     if process_num > 1:
         for i in range(process_num):
             p = mp.Process(target=_transform_safetensors_single, args=(
-                part_list_dict[i], all_safetensor_files_map, src_stage_device_num, dst_stage_device_num,
+                part_list_dict[i], all_safetensors_files_map, src_stage_device_num, dst_stage_device_num,
                 src_strategy_dict, dst_strategy_dict, origin_src_strategy_list, origin_dst_strategy_list,
                 ckpt_prefix, dst_safetensors_dir, output_format, _transform_param_list, pipe_param_list[i]))
             p.start()
@@ -488,7 +488,7 @@ def _transform_safetensors_with_parallel(needed_rank_list_map, all_safetensor_fi
         for p in processes:
             p.join()
     else:
-        _transform_safetensors_single(part_list_dict[0], all_safetensor_files_map, src_stage_device_num,
+        _transform_safetensors_single(part_list_dict[0], all_safetensors_files_map, src_stage_device_num,
                                       dst_stage_device_num, src_strategy_dict, dst_strategy_dict,
                                       origin_src_strategy_list, origin_dst_strategy_list, ckpt_prefix,
                                       dst_safetensors_dir, output_format, _transform_param_list,
@@ -505,7 +505,7 @@ def _count_redundancy_list(rank_num, param_name, redundancy_dict, device_num):
     return set()
 
 
-def _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dict, saftensor_dict, redundancy_dict,
+def _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dict, safetensors_dict, redundancy_dict,
                                     needed_rank, device_num, choice_func):
     """Find the rank_id under redundant groups."""
     io_time = 0
@@ -533,14 +533,14 @@ def _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dic
                 if not isinstance(choice_out, (bool, str)):
                     raise ValueError("For 'unified_safetensors', the return value type of the function "
                                      f"'choice_func' must be bool or str, but got {type(choice_out)}.")
-            saftensor_dict[param_name] = output
+            safetensors_dict[param_name] = output
         else:
             raise ValueError(f"For _transform_safetensors_single, {param_name} should be in "
                              f"{redundancy_ranks}, but in {single_param_dict[param_name]}.")
     return io_time
 
 
-def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
+def _transform_safetensors_single(needed_rank_list_map, all_safetensors_files_map, src_stage_device_num,
                                   dst_stage_device_num,
                                   src_strategy_dict, dst_strategy_dict, origin_src_strategy_list,
                                   origin_dst_strategy_list,
@@ -570,8 +570,8 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
             redundancy_dict[origin_param_name] = redundancy_new
         file_dict = {}
         single_param_dict = {}
-        for file_id, _ in all_safetensor_files_map.items():
-            f = _fast_safe_open(all_safetensor_files_map.get(file_id), framework="np")
+        for file_id, _ in all_safetensors_files_map.items():
+            f = _fast_safe_open(all_safetensors_files_map.get(file_id), framework="np")
             file_dict[file_id] = f
             for param_name in f.keys():
                 if param_name not in single_param_dict.keys():
@@ -588,14 +588,14 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
         needed_rank_list = needed_rank_list_key.split("-")
         for needed_rank in needed_rank_list:
             if pipe_param_list:
-                saftensor_dict = dict()
+                safetensors_dict = dict()
                 if src_strategy_file is not None:
                     io_time = _find_remove_redundancy_rank_id(pipe_param_list, single_param_dict, file_dict,
-                                                              saftensor_dict, redundancy_dict, needed_rank,
+                                                              safetensors_dict, redundancy_dict, needed_rank,
                                                               device_num, choice_func)
                     io_cost_time += io_time
                 else:
-                    with _fast_safe_open(all_safetensor_files_map.get(int(needed_rank)), framework="np") as f:
+                    with _fast_safe_open(all_safetensors_files_map.get(int(needed_rank)), framework="np") as f:
                         if not unified_flag:
                             all_param_name_set = set(f.keys())
                             src_param_name_set = set(src_strategy_list_keys)
@@ -622,15 +622,15 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                                 if not isinstance(choice_out, (bool, str)):
                                     raise ValueError("For 'unified_safetensors', the return value type of the function "
                                                      f"'choice_func' must be bool or str, but got {type(choice_out)}.")
-                            saftensor_dict[param_name] = output
+                            safetensors_dict[param_name] = output
             else:
                 start_time = time.time()
-                saftensor_dict = load_file(all_safetensor_files_map.get(int(needed_rank)))
+                safetensors_dict = load_file(all_safetensors_files_map.get(int(needed_rank)))
                 end_time = time.time()
                 cost_time = end_time - start_time
                 io_cost_time += cost_time
 
-            for param_name, param in saftensor_dict.items():
+            for param_name, param in safetensors_dict.items():
                 src_rank = int(needed_rank) % src_stage_device_num
                 param_total_dict[param_name][src_rank] = param
                 param_attr_dict[param_name][src_rank] = (True, False)
@@ -650,15 +650,15 @@ def _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map
                                                                   param_attr_dict, src_strategy_list, dst_strategy_list,
                                                                   param_total_dict_keys, src_strategy_file, choice_func)
             if file_index is not None:
-                save_safetensor_file = f"part{file_index}.{output_format}"
-                save_safetensor_file_dir = dst_safetensors_dir
+                save_safetensors_file = f"part{file_index}.{output_format}"
+                save_safetensors_file_dir = dst_safetensors_dir
             else:
-                save_safetensor_file = f"{ckpt_prefix}{transform_rank}.{output_format}"
-                save_safetensor_file_dir = os.path.join(dst_safetensors_dir, "rank_{}".format(transform_rank))
+                save_safetensors_file = f"{ckpt_prefix}{transform_rank}.{output_format}"
+                save_safetensors_file_dir = os.path.join(dst_safetensors_dir, "rank_{}".format(transform_rank))
 
-            if not os.path.exists(save_safetensor_file_dir):
-                _make_dir(save_safetensor_file_dir, "path")
-            save_file_name = os.path.join(save_safetensor_file_dir, save_safetensor_file)
+            if not os.path.exists(save_safetensors_file_dir):
+                _make_dir(save_safetensors_file_dir, "path")
+            save_file_name = os.path.join(save_safetensors_file_dir, save_safetensors_file)
             if _transform_param_list is not None:
                 _transform_param_list.append({save_file_name: transform_param_dict})
             else:
@@ -723,8 +723,8 @@ def transform_safetensors_by_stage(src_safetensors_dir, dst_safetensors_dir, ckp
         if not os.path.exists(local_file):
             raise ValueError("safetensor file {} in rank {} not exits: ".format(local_file, rank))
     for rank, file_name in safetensor_files_map.items():
-        saftensor_dict = load_file(file_name)
-        for param_name, param in saftensor_dict.items():
+        safetensors_dict = load_file(file_name)
+        for param_name, param in safetensors_dict.items():
             # cut the parameter not in the pipeline stage.
             if _parameter_not_in_local_stage(param_name, origin_src_strategy_list, src_strategy_list) \
                     and _parameter_not_in_local_stage(param_name, origin_dst_strategy_list, dst_strategy_list):
@@ -778,8 +778,8 @@ def transform_safetensors_by_rank(rank_id, safetensor_files_map, save_safetensor
     origin_dst_strategy_list = _extract_layout_map(dst_strategy_file)
     origin_src_strategy_list = _extract_layout_map(src_strategy_file)
     for rank, file_name in safetensor_files_map.items():
-        saftensor_dict = load_file(file_name)
-        for param_name, param in saftensor_dict.items():
+        safetensors_dict = load_file(file_name)
+        for param_name, param in safetensors_dict.items():
             # cut the parameter not in the pipeline stage.
             if _parameter_not_in_local_stage(param_name, origin_src_strategy_list, src_strategy_list) \
                     and _parameter_not_in_local_stage(param_name, origin_dst_strategy_list, dst_strategy_list):
@@ -804,33 +804,33 @@ def _extrace_number(file_name):
     return number_ls[-2:]
 
 
-def _collect_safetensor_files(src_safetensors_dir, format='safetensors', file_suffix=None):
+def _collect_safetensors_files(src_safetensors_dir, format='safetensors', file_suffix=None):
     """
     Collects all safetensors files from the specified directory and its subdirectories.
     """
     if os.path.isfile(src_safetensors_dir) and format == 'safetensors' and src_safetensors_dir.endswith('safetensors'):
         return {0: src_safetensors_dir}
     safetensors_rank_dir_list = os.path.join(src_safetensors_dir, "rank_[0-9]*")
-    all_safetensor_files_map = {}
-    for safetensor_dir in glob.glob(safetensors_rank_dir_list):
-        if not os.path.isdir(safetensor_dir):
-            ms.log.warning("{} is not a directory.".format(safetensor_dir))
+    all_safetensors_files_map = {}
+    for safetensors_dir in glob.glob(safetensors_rank_dir_list):
+        if not os.path.isdir(safetensors_dir):
+            ms.log.warning("{} is not a directory.".format(safetensors_dir))
             continue
-        rank_id_str = safetensor_dir.split('rank_')[-1]
+        rank_id_str = safetensors_dir.split('rank_')[-1]
         if not rank_id_str.isdigit():
             ms.log.warning("{} is not a expected directory, the directory should end with rank_0/rank_1.....".
-                           format(safetensor_dir))
+                           format(safetensors_dir))
             continue
         rank_id = int(rank_id_str)
         if file_suffix is None:
-            safetensor_file_name = os.path.join(safetensor_dir, f"*.{format}")
+            safetensors_file_name = os.path.join(safetensors_dir, f"*.{format}")
         else:
-            safetensor_file_name = os.path.join(safetensor_dir, f"*{file_suffix}.{format}")
-        rank_ckpts = glob.glob(safetensor_file_name)
+            safetensors_file_name = os.path.join(safetensors_dir, f"*{file_suffix}.{format}")
+        rank_ckpts = glob.glob(safetensors_file_name)
         rank_ckpts.sort(key=_extrace_number)
         if rank_ckpts:
-            all_safetensor_files_map[rank_id] = rank_ckpts[-1]
-    return all_safetensor_files_map
+            all_safetensors_files_map[rank_id] = rank_ckpts[-1]
+    return all_safetensors_files_map
 
 
 def _find_needed_ranks(src_strategy_dict, dst_strategy_dict):
@@ -911,10 +911,10 @@ def _transform_parallel_safetensor(rank_id, param_total_dict, param_attr_dict, s
                                                                                 from_tensor_map, to_full_tensor_shape,
                                                                                 to_dev_matrix, to_tensor_map)
 
-        # when the from_layout is less devices, the safetensor_map for map[device_num] should using map[0]
+        # when the from_layout is less devices, the safetensors_map for map[device_num] should using map[0]
         device_list = list(range(0, np.prod(from_tensor_layout[0])))
         if rank_id % device_num not in param_attr_dict[param_name] and src_strategy_file is None:
-            raise ValueError("The safetensor of rank {} is missing.".format(rank_id % device_num))
+            raise ValueError("The param: {} in rank {} is missing.".format(param_name, rank_id % device_num))
         param_rank_map = _get_needed_rank_transform_operator_map_by_layouts(from_tensor_layout, to_tensor_layout,
                                                                             device_list, rank_id)
 
@@ -964,10 +964,10 @@ def _split_weight_dict(weights, num_groups):
     return groups
 
 
-def _save_hyper_param(split_dst_file, all_safetensor_files_map, name_list, dst_dir):
+def _save_hyper_param(split_dst_file, all_safetensors_files_map, name_list, dst_dir):
     """save hyper param"""
     if not split_dst_file or (split_dst_file and split_dst_file[0] == 1):
-        with _fast_safe_open(all_safetensor_files_map.get(0), framework="np") as f:
+        with _fast_safe_open(all_safetensors_files_map.get(0), framework="np") as f:
             all_key = f.keys()
             hyper_parameter = set(all_key) - set(name_list)
             if hyper_parameter:
@@ -1091,9 +1091,9 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
     _make_dir(dst_dir, "path")
     if os.path.isfile(src_dir):
         raise ValueError("For 'unified_safetensors', the 'src_dir' can not be a file.")
-    all_safetensor_files_map = _collect_safetensor_files(src_dir, format="safetensors", file_suffix=file_suffix)
-    all_ckpt_files_map = _collect_safetensor_files(src_dir, format="ckpt", file_suffix=file_suffix)
-    if all_safetensor_files_map and all_ckpt_files_map:
+    all_safetensors_files_map = _collect_safetensors_files(src_dir, format="safetensors", file_suffix=file_suffix)
+    all_ckpt_files_map = _collect_safetensors_files(src_dir, format="ckpt", file_suffix=file_suffix)
+    if all_safetensors_files_map and all_ckpt_files_map:
         raise ValueError("For 'unified_safetensors', the 'src_dir' cannot contain "
                          "both ckpt file and safetensors file simultaneously")
     src_strategy_dict = _build_searched_strategy(src_strategy_file)
@@ -1105,13 +1105,13 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
     needed_rank_list_map = _find_needed_ranks(src_strategy_dict, dst_strategy_dict=None)
     for needed_rank_list, rank in needed_rank_list_map.items():
         for needed_rank in needed_rank_list.split("-"):
-            if int(needed_rank) not in all_safetensor_files_map:
-                raise ValueError("The safetensor file of rank{} is needed for converting rank{}'s safetensor, "
+            if int(needed_rank) not in all_safetensors_files_map:
+                raise ValueError("The safetensors file of rank{} is needed for converting rank{}'s safetensors, "
                                  "but it is missing.".format(needed_rank, rank))
     layout_map = _convert_to_list(src_strategy_dict)
 
     actual_params = set()
-    for _, file_name in all_safetensor_files_map.items():
+    for _, file_name in all_safetensors_files_map.items():
         with _fast_safe_open(file_name, framework="np") as f:
             actual_params.update(f.keys())
             merge_with_redundancy = _check_remove_redundancy(merge_with_redundancy, f)
@@ -1126,7 +1126,7 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
 
     param_size_dict = {}
     param_total_size = 0
-    for _, file_name in all_safetensor_files_map.items():
+    for _, file_name in all_safetensors_files_map.items():
         with _fast_safe_open(file_name, framework="np") as f:
             for k in f.keys():
                 if k in name_list:
@@ -1161,17 +1161,15 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
                 sub_list.append(item)
             else:
                 sub_list.append([-1])
-    else:
-        sub_list = split_list
-
-    _save_hyper_param(split_dst_file, all_safetensor_files_map, name_list, dst_dir)
-    _save_parameter_map_json(split_list, choice_func, split_dst_file, dst_dir, param_total_size)
-
-    if split_dst_file:
         split_num = end_index - start_index
         res = list(range(start_index, end_index))
     else:
+        sub_list = split_list
         res = [i for i in range(split_num)]
+
+    _save_hyper_param(split_dst_file, all_safetensors_files_map, name_list, dst_dir)
+    _save_parameter_map_json(split_list, choice_func, split_dst_file, dst_dir, param_total_size)
+
     max_process = min(split_num, max_process_num)
     res = _split_list(res, max_process)
     processes = []
@@ -1181,7 +1179,7 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
     if max_process > 1:
         for i in range(max_process):
             p = mp.Process(target=_transform_safetensors_single_semaphore, args=(
-                needed_rank_list_map, all_safetensor_files_map, src_stage_device_num, dst_stage_device_num,
+                needed_rank_list_map, all_safetensors_files_map, src_stage_device_num, dst_stage_device_num,
                 src_strategy_dict, None, origin_src_strategy_list, origin_dst_strategy_list,
                 "", dst_dir, "safetensors", None, sub_list, res[i], True, src_strategy_name, choice_func))
             p.start()
@@ -1189,14 +1187,14 @@ def unified_safetensors(src_dir, src_strategy_file, dst_dir, merge_with_redundan
         for p in processes:
             p.join()
     else:
-        _transform_safetensors_single_semaphore(needed_rank_list_map, all_safetensor_files_map, src_stage_device_num,
+        _transform_safetensors_single_semaphore(needed_rank_list_map, all_safetensors_files_map, src_stage_device_num,
                                                 dst_stage_device_num, src_strategy_dict, None,
                                                 origin_src_strategy_list, origin_dst_strategy_list, "",
                                                 dst_dir, "safetensors", None, sub_list,
                                                 res[0], True, src_strategy_name, choice_func)
 
 
-def _transform_safetensors_single_semaphore(needed_rank_list_map, all_safetensor_files_map,
+def _transform_safetensors_single_semaphore(needed_rank_list_map, all_safetensors_files_map,
                                             src_stage_device_num,
                                             dst_stage_device_num,
                                             src_strategy_dict, dst_strategy_dict, origin_src_strategy_list,
@@ -1207,7 +1205,7 @@ def _transform_safetensors_single_semaphore(needed_rank_list_map, all_safetensor
     """transform safetensors single semaphore"""
     total_io_cost_time = 0
     for i in file_index:
-        io_cost_time = _transform_safetensors_single(needed_rank_list_map, all_safetensor_files_map,
+        io_cost_time = _transform_safetensors_single(needed_rank_list_map, all_safetensors_files_map,
                                                      src_stage_device_num, dst_stage_device_num, src_strategy_dict,
                                                      dst_strategy_dict, origin_src_strategy_list,
                                                      origin_dst_strategy_list, ckpt_prefix, dst_safetensors_dir,
@@ -1347,7 +1345,7 @@ def _cal_transform_operator_stack_and_device_num(from_dev_matrix, from_tensor_ma
                                                                             to_full_tensor_shape,
                                                                             to_dev_matrix, to_tensor_map)
 
-    # when the from_layout is less devices, the safetensor_map for map[device_num] should using map[0]
+    # when the from_layout is less devices, the safetensors_map for map[device_num] should using map[0]
     device_list = list(range(0, np.prod(from_tensor_layout[0])))
     param_rank_map = _get_needed_rank_transform_operator_map_by_layouts(from_tensor_layout, to_tensor_layout,
                                                                         device_list, local_rank_id)
