@@ -40,6 +40,7 @@ class DetachBackward {
  private:
   bool IsNeedDetach(int64_t chunk, int64_t micro);
   void GetChunkNumMicroSize();
+  void AdapteDwOverlap(const FuncGraphPtr &fg);
   size_t HandleMonadNode(const FuncGraphPtr &dx_fg, const FuncGraphPtr &dw_fg, size_t partial_dw_size,
                          std::vector<size_t> *dw_index);
   std::vector<size_t> DetachDxAndDwGraph(const FuncGraphPtr &fg, bool is_dw_fg, const CNodePtr &partial_cnode,

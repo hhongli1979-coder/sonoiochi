@@ -1603,6 +1603,7 @@ void ResetPipelineConfig() {
   const auto pipeline_scheduler_temp = parallel_context->pipeline_scheduler_temp();
   parallel_context->set_pipeline_interleave(is_pp_interleave_temp);
   parallel_context->set_pipeline_scheduler(pipeline_scheduler_temp);
+}
 
 bool DetachBackward(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
