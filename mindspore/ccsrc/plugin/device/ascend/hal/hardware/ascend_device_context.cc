@@ -177,23 +177,32 @@ void AscendDeviceContext::Initialize() {
 void AscendDeviceContext::Destroy() {
   if (!IsNeedDestroy()) {
     // The device context is copied from main process by fork
-    MS_LOG(INFO) << "The device context is not initialized by current process, it doesn't need to be destroyed.";
+    MS_LOG(WARNING) << "The device context is not initialized by current process, it doesn't need to be destroyed.";
     return;
   }
 
   if (device_res_manager_ == nullptr) {
+    MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 111";
     return;
   }
+  MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 222";
   silentcheck::ascend::SilentChecker::GetInstance().ClearCheckHooks();
+  MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 333";
   // Device resource manager must be destroyed before 'FinalizeGe' unless some runtime APIs will throw exception.
   // for ge, has destropy in graph_executor->finalize
   device_res_manager_->Destroy();
+  MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 444";
 
   if (hccl::HcclAdapter::GetInstance().Inited()) {
+    MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 555";
     (void)hccl::HcclAdapter::GetInstance().FinalizeHccl();
+    MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 666";
   }
+  MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 777";
   if (deprecated_interface_ != nullptr) {
+    MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 888";
     (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
+    MS_LOG(WARNING) << "AscendDeviceContext::Destroy() 999";
   }
   initialized_ = false;
 }
