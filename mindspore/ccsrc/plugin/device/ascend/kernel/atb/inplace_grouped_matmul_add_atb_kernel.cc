@@ -70,6 +70,7 @@ void InplaceGroupedMatmulAddATBKernelMod::GetWorkSpaceInfo(const std::vector<Ker
 bool InplaceGroupedMatmulAddATBKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &workspace,
                                                  const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+                                                
   out_tensor_->set_device_ptr(inputs[kIndex3]->device_ptr());
   const auto &out_tensor = out_tensor_.get();
 
