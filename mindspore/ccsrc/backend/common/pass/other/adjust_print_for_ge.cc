@@ -89,6 +89,7 @@ void AdjustPrintForGe::UnfoldMakeTuple(const AnfNodePtr &input, int64_t *ptr_num
   }
 
   auto input_cnode = input->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(input_cnode);
   std::vector<AnfNodePtr> tuple_inputs = input_cnode->inputs();
   for (size_t tuple_inputs_index = 1; tuple_inputs_index < tuple_inputs.size(); ++tuple_inputs_index) {
     auto &tuple_input_node = tuple_inputs[tuple_inputs_index];

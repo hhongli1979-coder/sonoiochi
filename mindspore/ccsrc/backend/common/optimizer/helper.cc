@@ -313,7 +313,9 @@ AnfNodePtr CreateTensorInput(const KernelGraphPtr &kernel_graph, const AnfNodePt
   } else if (value->isa<ValueTuple>()) {
     tensor_ptr = CreateTupleTensor(value->cast<ValueTuplePtr>());
   } else if (value->isa<ValueList>()) {
-    tensor_ptr = CreateTupleTensor(std::make_shared<ValueTuple>(value->cast<ValueListPtr>()->value()));
+    auto ptr = value->cast<ValueListPtr>();
+    MS_EXCEPTION_IF_NULL(ptr);
+    tensor_ptr = CreateTupleTensor(std::make_shared<ValueTuple>(ptr->value()));
   } else {
     MS_LOG(EXCEPTION) << "The value should be a scalar or value tuple";
   }

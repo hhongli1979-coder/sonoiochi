@@ -1704,6 +1704,7 @@ bool AnfAlgo::IsNodeOutputDynamicRank(const AnfNodePtr &node) {
   }
   if (base_shape->isa<abstract::DynamicSequenceShape>()) {
     auto b_ptr = base_shape->cast<abstract::DynamicSequenceShapePtr>();
+    MS_EXCEPTION_IF_NULL(b_ptr);
     if (b_ptr->IsDimUnknown()) {
       return true;
     }
