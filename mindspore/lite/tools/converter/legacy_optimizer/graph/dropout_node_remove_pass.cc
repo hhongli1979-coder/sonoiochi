@@ -95,6 +95,7 @@ STATUS IsolateDropoutNode(schema::MetaGraphT *graphT, size_t nodeIdx) {
 
 STATUS DropoutNodeRemovePass::Run(schema::MetaGraphT *graph) {
   CHECK_NULL_RETURN(graph);
+  return RET_OK;
   bool ifChanged = false;
   for (size_t i = 0; i < graph->nodes.size(); i++) {
     auto &node = graph->nodes.at(i);

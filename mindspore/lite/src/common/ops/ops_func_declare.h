@@ -182,6 +182,7 @@
 #include "ops/scatter_elements.h"
 #include "ops/ops_func_impl/triu.h"
 #include "ops/ops_func_impl/tril.h"
+#include "ops/fusion/tree_ensemble_classifier.h"
 
 namespace mindspore::lite::ops {
 #define FUNC_MSOP2SCHEMAOP_DECLARE(OP) std::unique_ptr<schema::PrimitiveT> MSOp2SchemaOp(const mindspore::ops::OP *op);
@@ -418,6 +419,7 @@ FUNC_MSOP2SCHEMAOP_DECLARE(ScatterElements)
 FUNC_MSOP2SCHEMAOP_DECLARE(Triu)
 FUNC_MSOP2SCHEMAOP_DECLARE(Tril)
 FUNC_MSOP2SCHEMAOP_DECLARE(AdamWeightDecay)
+FUNC_MSOP2SCHEMAOP_DECLARE(TreeEnsembleClassifier)
 #endif
 }  // namespace mindspore::lite::ops
 #else

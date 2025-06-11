@@ -239,6 +239,7 @@ union PrimitiveType {
     Tril,
     AdamWeightDecay,
     FillV2,
+    TreeEnsembleClassifier,
 }
 
 table Abs {
@@ -1336,4 +1337,21 @@ table AdamWeightDecay {
 }
 
 table FillV2 {
+}
+
+table TreeEnsembleClassifier {
+    class_ids: [long];
+    class_nodeids: [long];
+    class_treeids: [long];
+    class_weights: [float];
+    classlabels_int64s: [long];
+    nodes_falsenodeids: [long];
+    nodes_featureids: [long];
+    nodes_missing_value_tracks_true: [long];
+    nodes_modes: [string];
+    nodes_nodeids: [long];
+    nodes_treeids: [long];
+    nodes_truenodeids: [long];
+    nodes_values: [float];
+    post_transform: string;
 }
