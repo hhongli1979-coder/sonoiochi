@@ -52,6 +52,7 @@ ValuePtr FuncGraphUtils::GetNodeValuePtr(AnfNodePtr input_node) {
     }
   } else if (input_node->isa<Parameter>()) {
     auto parameter = input_node->cast<ParameterPtr>();
+    MS_CHECK_TRUE_MSG(parameter != nullptr, lite::RET_NULL_PTR, "parameter is nullptr!");
     if (parameter->has_default()) {
       value = parameter->default_param();
     }

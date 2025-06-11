@@ -159,12 +159,15 @@ AnfNodePtr InferValueDeco::Run(const AnfNodePtr &node) {
 }
 
 AnfNodePtr PoolLayoutDeco::Run(const AnfNodePtr &node) {
+  MS_CHECK_TRUE_MSG(node != nullptr, RET_ERROR, "node is a nullptr.");
   auto cnode = QuickCloneCNode(node);
+  MS_CHECK_TRUE_MSG(cnode != nullptr, RET_ERROR, "cnode is a nullptr.");
   auto prev_node = AnfUtils::VisitKernel(node->cast<CNodePtr>()->input(1), 0).first;
   if (prev_node != nullptr) {
     auto sub_graph = GetCNodeFuncGraph(prev_node);
     if (sub_graph != nullptr) {
       auto sub_nodes = TopoSort(sub_graph->get_return());
+      MS_CHECK_TRUE_MSG(sub_nodes != nullptr, RET_ERROR, "sub_nodes is a nullptr.");
       for (auto sub_node : sub_nodes) {
         if (IsPrimitiveCNode(sub_node, prim::kPrimConv2D)) {
           AnfUtils::SetNodeAttr("layout_axis", GetCNodePrimitive(sub_node)->GetAttr("weight_coi"), cnode);
