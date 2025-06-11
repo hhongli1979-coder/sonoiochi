@@ -83,6 +83,7 @@ bool NeedCheckCommOperator(const AnfNodePtr &node) {
     return false;
   }
   auto prim = GetValuePtr<Primitive>(node);
+  MS_EXCEPTION_IF_NULL(prim);
   if (!common::AnfAlgo::IsCommunicationOp(prim->name())) {
     return false;
   }
@@ -124,10 +125,14 @@ ParameterPtr GetScaleSense(const FuncGraphPtr &func_graph) {
 bool HasFloat16Type(const abstract::AbstractBasePtr &abs_base) {
   MS_EXCEPTION_IF_NULL(abs_base);
   if (abs_base->isa<abstract::AbstractScalar>()) {
-    return abs_base->cast<abstract::AbstractScalarPtr>()->GetType()->type_id() == kNumberTypeFloat16;
+    auto ptr = abs_base->cast<abstract::AbstractScalarPtr>();
+    MS_EXCEPTION_IF_NULL(ptr);
+    return ptr->GetType()->type_id() == kNumberTypeFloat16;
   }
   if (abs_base->isa<abstract::AbstractTensor>()) {
-    return abs_base->cast<abstract::AbstractTensorPtr>()->element()->GetType()->type_id() == kNumberTypeFloat16;
+    auto ptr = abs_base->cast<abstract::AbstractTensorPtr>();
+    MS_EXCEPTION_IF_NULL(ptr);
+    return ptr->element()->GetType()->type_id() == kNumberTypeFloat16;
   }
   if (abs_base->isa<abstract::AbstractSequence>()) {
     auto abs_seq = abs_base->cast<abstract::AbstractSequencePtr>();
@@ -370,7 +375,9 @@ CNodePtr SilentCheckV2::GetLastGradNode(const FuncGraphPtr &func_graph, const An
         MS_EXCEPTION_IF_NULL(op);
         if (IsValueNode<FuncGraph>(op)) {
           FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(op);
+          MS_EXCEPTION_IF_NULL(fg);
           auto param = fg->parameters()[elem.second - 1]->cast<ParameterPtr>();
+          MS_EXCEPTION_IF_NULL(param);
           MS_LOG(INFO) << "Encounter func_graph: " << fg->ToString() << " user_node param_index=" << elem.second << "/"
                        << fg->parameters().size() << " param_name=" << param->name();
           push_candidate_node(param);
