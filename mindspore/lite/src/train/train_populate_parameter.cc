@@ -457,7 +457,7 @@ OpParameter *PopulateDropoutParameter(const void *prim) {
   MS_CHECK_TRUE_MSG(ret == EOK, nullptr, "memset_s failed");
   auto primitive = static_cast<const schema::Primitive *>(prim);
   auto value = primitive->value_as_Dropout();
-  MS_CHECK_TRUE_MSG(value != nullptr, lite::RET_NULL_PTR, "value is nullptr!");
+  MS_CHECK_TRUE_MSG(value != nullptr, nullptr, "value is nullptr!");
   dropout_parameter->op_parameter_.type_ = primitive->value_type();
   dropout_parameter->ratio_ = value->keep_prob();
   if (dropout_parameter->ratio_ < 0.f || dropout_parameter->ratio_ > 1.f) {
