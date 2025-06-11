@@ -344,6 +344,7 @@ void DetachBackward::HandleClosureGraph(const FuncGraphPtr &fg) {
   auto partial_node = closure_output->input(kIndex2)->cast<CNodePtr>();
   auto bwd_fg = GetValueNode<FuncGraphPtr>(partial_node->input(kIndex1));
   MS_EXCEPTION_IF_NULL(bwd_fg);
+  AdapteDwOverlap(bwd_fg);
   // detach dw fg
   auto dw_fg = BasicClone(bwd_fg);
   manager_->AddFuncGraph(dw_fg);
@@ -369,6 +370,19 @@ void DetachBackward::HandleClosureGraph(const FuncGraphPtr &fg) {
 
   // Handle dx dw data dependency
   HandleDataDependency(dw_index, fg, num_diff);
+}
+
+void DetachBackward::AdapteDwOverlap(const FuncGraphPtr &fg) {
+  auto nodes = fg->nodes();
+  for (const auto &node : nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimDepend)){
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (cnode->HasAttr("matmul_grad_depend1") || cnode->HasAttr("matmul_grad_depend2") || cnode->HasAttr("matmul_grad_depend3")) {
+      manager_->Replace(cnode, cnode->input(1));
+    }
+  }
 }
 
 void DetachBackward::Run() {

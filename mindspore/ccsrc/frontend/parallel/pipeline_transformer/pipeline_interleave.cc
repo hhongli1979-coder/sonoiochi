@@ -133,27 +133,31 @@ void PipelineInterleave::CreateSendReceiveGroup() {
     MS_LOG(EXCEPTION) << "Create forward Send communication group failed, the rank list is: " << rank_list;
   }
   group_.emplace_back(forward_send_group_name);
+  group_.emplace_back(forward_send_group_name);
+  group_.emplace_back(forward_send_group_name);
+  group_.emplace_back(forward_send_group_name);
 
-  Group backward_send_group;
-  auto backward_send_group_name = forward_send_group.name() + BACKWARD;
-  if (g_device_manager->CreateGroup(backward_send_group_name, dev_list, &backward_send_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create backward Send communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(backward_send_group_name);
 
-  Group forward_recv_group;
-  auto forward_recv_group_name = forward_send_group.name() + RECEIVE;
-  if (g_device_manager->CreateGroup(forward_recv_group_name, dev_list, &forward_recv_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create forward Receive communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(forward_recv_group_name);
-
-  Group backward_recv_group;
-  auto backward_recv_group_name = forward_recv_group_name + BACKWARD;
-  if (g_device_manager->CreateGroup(backward_recv_group_name, dev_list, &backward_recv_group) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create backward Receive communication group failed, the rank list is: " << rank_list;
-  }
-  group_.emplace_back(backward_recv_group_name);
+//  Group backward_send_group;
+//  auto backward_send_group_name = forward_send_group.name() + BACKWARD;
+//  if (g_device_manager->CreateGroup(backward_send_group_name, dev_list, &backward_send_group) != SUCCESS) {
+//    MS_LOG(EXCEPTION) << "Create backward Send communication group failed, the rank list is: " << rank_list;
+//  }
+//  group_.emplace_back(backward_send_group_name);
+//
+//  Group forward_recv_group;
+//  auto forward_recv_group_name = forward_send_group.name() + RECEIVE;
+//  if (g_device_manager->CreateGroup(forward_recv_group_name, dev_list, &forward_recv_group) != SUCCESS) {
+//    MS_LOG(EXCEPTION) << "Create forward Receive communication group failed, the rank list is: " << rank_list;
+//  }
+//  group_.emplace_back(forward_recv_group_name);
+//
+//  Group backward_recv_group;
+//  auto backward_recv_group_name = forward_recv_group_name + BACKWARD;
+//  if (g_device_manager->CreateGroup(backward_recv_group_name, dev_list, &backward_recv_group) != SUCCESS) {
+//    MS_LOG(EXCEPTION) << "Create backward Receive communication group failed, the rank list is: " << rank_list;
+//  }
+//  group_.emplace_back(backward_recv_group_name);
 }
 
 ValuePtr PipelineInterleave::SetMicroBatch(const AnfNodePtr &node, int64_t micro_size, size_t batch_axis) const {
