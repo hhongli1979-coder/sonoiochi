@@ -42,6 +42,16 @@ FuncGraphPtr FuncGraphReuseManager::GetSharedFuncGraph(
       return nullptr;
     }
   }
+  auto model_file_sec = config_info.find(lite::kConfigModelFileSection);
+  if (model_file_sec != config_info.end()) {
+    if (model_file_sec->second.find(lite::kConfigMindIRPathKey) != model_file_sec->second.end()) {
+      auto model_path = model_file_sec->second[lite::kConfigMindIRPathKey];
+      if (all_func_graphs_.find(model_path) != all_func_graphs_.end()) {
+        auto func_graph = all_func_graphs_[model_path];
+        return func_graph;
+      }
+    }
+  }
   MS_LOG(INFO) << "can not find model buf in all store function graphs";
   return nullptr;
 }
@@ -55,6 +65,13 @@ Status FuncGraphReuseManager::StoreFuncGraph(FuncGraphPtr func_graph,
       auto runner_id = id->second[lite::kInnerRunnerIDKey];
       all_func_graphs_[runner_id] = func_graph;
       return kSuccess;
+    }
+  }
+  auto model_file_sec = config_info.find(lite::kConfigModelFileSection);
+  if (model_file_sec != config_info.end()) {
+    if (model_file_sec->second.find(lite::kConfigMindIRPathKey) != model_file_sec->second.end()) {
+      auto model_path = model_file_sec->second[lite::kConfigMindIRPathKey];
+      all_func_graphs_[model_path] = func_graph;
     }
   }
   return kSuccess;
