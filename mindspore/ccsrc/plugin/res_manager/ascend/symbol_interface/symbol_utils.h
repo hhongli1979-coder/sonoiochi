@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_SYMBOL_SYMBOL_UTILS_H_
 #include <string>
 #include "utils/log_adapter.h"
+#include "utils/ms_utils.h"
 #ifndef BUILD_LITE
 #include "acl/acl.h"
 #include "utils/ms_exception.h"
@@ -41,6 +42,10 @@ extern "C" BACKEND_EXPORT FuncGetRecentErrMsg acl_get_recent_err_msg;
 const int thread_level = 0;
 
 inline mindspore::UCEError GetErrorType(int error_code) {
+  // NOTE(farnui): convert aicpu error to HCCE error for debugging
+  if (mindspore::common::GetEnv("DEBUG_HCCL_RECOMPUTE") == "1" && error_code == 507018) {
+    return mindspore::UCEError::kCommOpRetryFailError;
+  }
   switch (error_code) {
     case ACL_ERROR_RT_DEVICE_MEM_ERROR:
       return mindspore::UCEError::kDeviceMemError;

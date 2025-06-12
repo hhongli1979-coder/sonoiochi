@@ -241,6 +241,11 @@ uint32_t GenerateEodMaskV2CpuKernel::ComputeKernel(CpuKernelContext &ctx) {
   CUST_KERNEL_HANDLE_ERROR(ctx, CopyData(ctx, input, output, static_cast<size_t>(ele_num)),
                            "GenerateEodMaskV2 CopyData failed.");
 
+  // NOTE(fanrui): trigger aicpu error for debugging HCCE function
+  if (IsMatch(cur_step_, start_, error_mode_, steps_)) {
+    return KERNEL_STATUS_INNER_ERROR;
+  }
+
   // inject faults
   CUST_KERNEL_HANDLE_ERROR(ctx, FaultInjection(ctx, output, ele_num), "GenerateEodMaskV2 injected errors failed.");
 
