@@ -31,7 +31,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "ms_extension/common/tensor.h"
 #include "frontend/operator/func_register.h"
-#include "frontend/operator/runner_setter.h"
+#include "mindspore/ccsrc/frontend/operator/custom/runner_setter.h"
 
 namespace mindspore {
 namespace ops {

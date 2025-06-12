@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "frontend/operator/runner_setter.h"
+#include "mindspore/ccsrc/frontend/operator/custom/runner_setter.h"
 #include "utils/log_adapter.h"
 namespace ms::graph {
 

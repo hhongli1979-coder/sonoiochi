@@ -21,7 +21,7 @@
 #include "runtime/device/kernel_runtime.h"
 #include "ms_extension/graph/graph_extension.h"
 #include "ms_extension/common/utils.h"
-#include "frontend/operator/runner_setter.h"
+#include "mindspore/ccsrc/frontend/operator/custom/runner_setter.h"
 
 namespace mindspore {
 namespace kernel {

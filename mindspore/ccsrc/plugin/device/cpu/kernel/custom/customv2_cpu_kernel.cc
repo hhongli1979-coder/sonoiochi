@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/custom/customv2_cpu_kernel.h"
-#include "frontend/operator/runner_setter.h"
+#include "mindspore/ccsrc/frontend/operator/custom/runner_setter.h"
 
 namespace mindspore {
 namespace kernel {
