@@ -1149,6 +1149,7 @@ class CyclicLR(LRScheduler):
         return [param] * len(optimizer.param_groups)
 
     def scale_fn(self, x):
+        """Choose to use a custom scale_fn or not."""
         if self._scale_fn_custom is None:
             return self._scale_fn_ref(x)
         return self._scale_fn_custom(x)
