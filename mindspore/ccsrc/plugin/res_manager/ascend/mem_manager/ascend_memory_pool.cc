@@ -73,12 +73,30 @@ DefaultAscendMemoryPool::DefaultAscendMemoryPool() {
 }
 
 size_t DefaultAscendMemoryPool::EmptyCache() {
+  auto time1 = std::chrono::high_resolution_clock::now();
   LockGuard lock(AbstractDynamicMemPool::lock());
+  auto time2 = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> d1 = time2 - time1;
+  MS_LOG(ERROR) << "LockGuard time is " << d1.count() << " ms.";
   AbstractEnhancedDynamicMemPool::WaitPipelineHelper();
+  auto time3 = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> d2 = time3 - time2;
+  MS_LOG(ERROR) << "Wait pipeline helper time is " << d2.count() << " ms.";
   AbstractAscendMemoryPoolSupport::SyncAllStreams();
+  auto time4 = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double, std::milli> d3 = time4 - time3;
+  MS_LOG(ERROR) << "Sync all streams time is " << d3.count() << " ms.";
   if (IsEnableVmm()) {
+    auto start1 = std::chrono::high_resolution_clock::now();
     AbstractEnhancedDynamicMemPool::FreeIdleMemsByEagerFree();
-    return AbstractAscendMemoryPoolSupport::EmptyCache();
+    auto end1 = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double, std::milli> duration1 = end1 - start1;
+    MS_LOG(ERROR) << "Free idle mems by eager free time is " << duration1.count() << " ms.";
+    const size_t result = AbstractAscendMemoryPoolSupport::EmptyCache();
+    auto end2 = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double, std::milli> duration2 = end2 - end1;
+    MS_LOG(ERROR) << "Empty cache time is " << duration2.count() << " ms.";
+    return result;
   } else if (IsEnableEagerFree()) {
     auto ret = AbstractEnhancedDynamicMemPool::FreeIdleMemsByEagerFree();
     MS_LOG(INFO) << "Eager free memory size is " << ret.second << ".";
