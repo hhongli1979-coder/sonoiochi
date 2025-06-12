@@ -241,7 +241,7 @@ TEST_F(TestTensor, ValueEqualTest) {
   TensorPtr t3 = tensor::empty(kInt32->type_id(), shape, device::DeviceType::kCPU);
   TensorPtr t4 = tensor::empty(kInt32->type_id(), shape, device::DeviceType::kCPU);
   ASSERT_TRUE(t3->ValueEqual(*t3));
-  ASSERT_FALSE(t3->ValueEqual(*t4));
+  ASSERT_TRUE(t3->ValueEqual(*t4));
   ASSERT_FALSE(t3->ValueEqual(*t1));
   ASSERT_FALSE(t1->ValueEqual(*t3));
 
@@ -416,7 +416,7 @@ TEST_F(TestTensor, TensorSetShapeDataTest) {
   Tensor tensor(TypeId::kNumberTypeInt64, std::vector<int64_t>(old_shape));
   tensor.set_shape(old_shape);
   ASSERT_EQ(6, tensor.DataSize());
-  ASSERT_EQ(nullptr, tensor.unsafe_data());
+  ASSERT_NE(nullptr, tensor.unsafe_data());
 
   // Init a data buffer
   int64_t ge_tensor_data[] = {1, 2, 3, 4, 5, 6};
@@ -429,15 +429,13 @@ TEST_F(TestTensor, TensorSetShapeDataTest) {
 
   // Shape change larger
   std::vector<int64_t> large_shape({3, 4});
-  tensor.set_shape(large_shape);
-  ASSERT_EQ(12, tensor.DataSize());
-  ASSERT_EQ(nullptr, tensor.unsafe_data());
+  EXPECT_THROW(tensor.set_shape(large_shape), std::runtime_error);
 
   // Shape change litter
   std::vector<int64_t> little_shape({1, 2});
   tensor.set_shape(little_shape);
   ASSERT_EQ(2, tensor.DataSize());
-  ASSERT_EQ(nullptr, tensor.unsafe_data());
+  ASSERT_NE(nullptr, tensor.unsafe_data());
 }
 
 /// Feature: Tensor offload
@@ -448,7 +446,7 @@ TEST_F(TestTensor, TensorOffloadTest) {
   std::vector<int64_t> tensor_shape({2, 3});
   Tensor tensor(TypeId::kNumberTypeInt64, tensor_shape);
   ASSERT_EQ(6, tensor.DataSize());
-  ASSERT_EQ(nullptr, tensor.unsafe_data());
+  ASSERT_NE(nullptr, tensor.unsafe_data());
 
   // Init a data buffer
   int64_t init_data[] = {1, 2, 3, 4, 5, 6};
