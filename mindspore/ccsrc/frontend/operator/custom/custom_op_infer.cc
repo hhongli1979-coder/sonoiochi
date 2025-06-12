@@ -30,7 +30,7 @@
 #include "infer/ops_func_impl/custom_ext.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "ms_extension/common/tensor.h"
-#include "frontend/operator/func_register.h"
+#include "func_register.h"
 #include "mindspore/ccsrc/frontend/operator/custom/runner_setter.h"
 
 namespace mindspore {

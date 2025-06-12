@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "frontend/operator/func_register.h"
+#include "frontend/operator/custom/func_register.h"
 namespace ms::graph {
 
 FunctionRegistry &FunctionRegistry::GetInstance() {
