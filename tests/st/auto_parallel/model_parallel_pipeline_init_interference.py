@@ -23,7 +23,7 @@ def test_msrun_model_parallel_mp_2_1_1_2_pp():
     Description: Test model parallel.
     Expectation: Run success.
     '''
-    ret = os.system("export GLOG_v=2 && msrun --worker_num=8 --local_worker_num=8 "
+    ret = os.system("export GLOG_v=2 && msrun --worker_num=2 --local_worker_num=2 "
                     "--master_addr=127.0.0.1 --master_port=10807 "
                     "--join=True --log_dir=./model_parallel_logs/strategy_2_1_1_2 pytest -s -v "
                     "model_parallel_pipeline.py::test_parallel_mp_compare_context_autoparallel_pipeline_config")

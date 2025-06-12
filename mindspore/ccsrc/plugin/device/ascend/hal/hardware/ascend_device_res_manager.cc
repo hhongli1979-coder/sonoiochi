@@ -56,6 +56,7 @@ void AscendDeviceResManager::Initialize() {
   ascend_res_manager_ = dynamic_cast<AscendResManager *>(HalResManager::GetInstance().GetOrCreateResManager(res_key));
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   ascend_res_manager_->Initialize();
+  system_allocator_ = std::make_shared<AscendSystemAllocator>();
   initialized_ = true;
 }
 
@@ -237,6 +238,39 @@ DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *ptr, size_t s
 bool AscendDeviceResManager::Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->Copy(dst, src, size, kind, stream_id);
+}
+SharedCopyResType AscendDeviceResManager::SharedCopy(void *dst, const void *src, uint64_t size,
+                                                     size_t stream_id) const {
+  MS_EXCEPTION_IF_NULL(ascend_res_manager_);
+  MS_LOG(ERROR) << "Ascend backend SharedCopy";
+  // 1. 检查Ascend设备环境
+  auto ms_context = MsContext::GetInstance();
+  if (!ms_context || ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+    MS_LOG(ERROR) << "Only support Ascend backend!";
+    return SharedCopyResType::ShareCopyFail;
+  }
+
+  // 2. 获取SOC类型
+  const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
+  if (!soc_name_c) {
+    MS_LOG(ERROR) << "Get SOC name failed";
+    return SharedCopyResType::ShareCopyFail;
+  }
+  std::string soc_name(soc_name_c);
+  MS_LOG(ERROR) << "Ascend backend soc_name_c" << soc_name;
+
+  // 3. 根据SOC类型选择copy策略
+  void *ptr = nullptr;
+  if (soc_name.find("910B") != std::string::npos) {
+    MS_LOG(ERROR) << "Ascend backend SharedCopy 910B";
+    return SharedCopyResType::ShareH2H;
+  } else if (soc_name.find("910_93") != std::string::npos) {
+    MS_LOG(ERROR) << "Ascend backend SharedCopy 910_93";
+    if (ascend_res_manager_->Copy(dst, src, size, kD2H, stream_id)) {
+      return SharedCopyResType::SharedH2D;
+    }
+  }
+  return SharedCopyResType::ShareCopyFail;
 }
 
 bool AscendDeviceResManager::LoadCollectiveCommLib() {

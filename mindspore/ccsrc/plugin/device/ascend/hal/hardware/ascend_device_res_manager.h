@@ -26,11 +26,150 @@
 #include "utils/ms_context.h"
 #include "plugin/device/ascend/hal/device/ascend_kernel_runtime.h"
 #include "plugin/res_manager/ascend/ascend_res_manager.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include <sys/shm.h>
+#include "acl/acl.h"
 #include "common/device_address.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
+const int kSwapPermission = 0600;
+
+class AscendSystemAllocator : public AddressAllocator {
+ public:
+  void *Alloc(size_t size, uint32_t stream_id) override {
+    MS_LOG(ERROR) << "Ascend backend Alloc";
+    // 1. 检查Ascend设备环境
+    auto ms_context = MsContext::GetInstance();
+    if (!ms_context || ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+      MS_LOG(ERROR) << "Only support Ascend backend!";
+      return nullptr;
+    }
+
+    // 2. 获取SOC类型
+    const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
+    if (!soc_name_c) {
+      MS_LOG(ERROR) << "Get SOC name failed";
+      return nullptr;
+    }
+    std::string soc_name(soc_name_c);
+    MS_LOG(ERROR) << "Ascend backend soc_name_c" << soc_name;
+
+    // 3. 根据SOC类型选择内存分配策略
+    void *ptr = nullptr;
+    if (soc_name.find("910B") != std::string::npos) {
+      MS_LOG(ERROR) << "Ascend backend alloc 910B";
+      ptr = AllocWithSharedMemory(size);
+    } else if (soc_name.find("910_93") != std::string::npos) {
+      MS_LOG(ERROR) << "Ascend backend alloc 910_93";
+      ptr = AllocWithDeviceMemory(size);
+    } else {
+      MS_LOG(ERROR) << "Ascend not supported";
+      return nullptr;
+    }
+
+    if (ptr) {
+      MS_LOG(INFO) << "Allocated " << size << " bytes at " << ptr << " on SOC: " << soc_name;
+    } else {
+      MS_LOG(ERROR) << "Allocation failed for size: " << size;
+    }
+    return ptr;
+  }
+
+  bool Free(void *ptr) override {
+    if (!ptr) return true;
+
+    // 1. 获取SOC类型确定释放方式
+    const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
+    std::string soc_name(soc_name_c ? soc_name_c : "unknown");
+    bool ret = false;
+    MS_LOG(ERROR) << "Ascend backend Free soc_name_c" << soc_name;
+    if (soc_name.find("910B") != std::string::npos) {
+      MS_LOG(ERROR) << "Ascend backend Free 910B" << soc_name;
+      ret = FreeSharedMemory(ptr);
+    } else if (soc_name.find("910_93") != std::string::npos) {
+      MS_LOG(ERROR) << "Ascend backend Free 910_93" << soc_name;
+      ret = FreeHostMemory(ptr);
+    }
+    MS_LOG(ERROR) << "Free memory at " << ptr << " on SOC: " << soc_name << (ret ? " succeeded" : " failed");
+    return ret;
+  }
+
+ private:
+  // 共享内存分配（910B） 申请host内存
+  void *AllocWithSharedMemory(size_t size) {
+    auto key = std::hash<std::string>()("mindspore_shm");
+    int shm_id = shmget(key, size, IPC_CREAT | IPC_EXCL | 0666);
+    if (shm_id == -1) {
+      MS_LOG(ERROR) << "shmget failed: " << strerror(errno);
+      return nullptr;
+    }
+
+    void *ptr = shmat(shm_id, nullptr, 0);
+    if (ptr == (void *)-1) {
+      // 分配失败，释放内存
+      shmctl(shm_id, IPC_RMID, nullptr);
+      MS_LOG(ERROR) << "shmat failed: " << strerror(errno);
+      return nullptr;
+    }
+
+    // 记录分配信息以便释放
+    std::lock_guard<std::mutex> lock(mutex_);
+    shm_map_[ptr] = shm_id;
+    return ptr;
+  }
+
+  // 主机内存分配（910_93）
+  void *AllocWithDeviceMemory(size_t size) {
+    void *ptr = nullptr;
+    aclError ret = CALL_ASCEND_API(aclrtMallocHost, &ptr, size);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclrtMallocHost failed: " << ret;
+      return nullptr;
+    }
+    return ptr;
+  }
+
+  // 共享内存释放
+  bool FreeSharedMemory(void *ptr) {
+    int shm_id = -1;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      auto it = shm_map_.find(ptr);
+      if (it == shm_map_.end()) {
+        MS_LOG(ERROR) << "Unknown shared memory pointer";
+        return false;
+      }
+      shm_id = it->second;
+      shm_map_.erase(it);
+    }
+
+    if (shmdt(ptr) == -1) {
+      MS_LOG(ERROR) << "shmdt failed: " << strerror(errno);
+      return false;
+    }
+    shmctl(shm_id, IPC_RMID, nullptr);
+    return true;
+  }
+
+  // 主机内存释放
+  bool FreeHostMemory(void *ptr) {
+    aclError ret = CALL_ASCEND_API(aclrtFreeHost, ptr);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "aclrtFreeHost failed: " << ret;
+      return false;
+    }
+    return true;
+  }
+
+ private:
+  std::mutex mutex_;
+  std::unordered_map<void *, int> shm_map_;  // ptr -> shm_id
+};
+
 std::string GetCurrentDir();
 class AscendDeviceResManager : public DeviceResManager {
  public:
@@ -67,6 +206,8 @@ class AscendDeviceResManager : public DeviceResManager {
   void *GetStream() const { return ascend_res_manager_->GetStream(); }
   void *GetCopyDataStream() const;
   bool Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const override;
+  SharedCopyResType SharedCopy(void *dst, const void *src, uint64_t size, size_t stream_id) const override;
+
   // Relevant function to allocate and free device memory of raw ptr.
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
   void *AllocateStaticMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;
@@ -140,6 +281,7 @@ class AscendDeviceResManager : public DeviceResManager {
   void UceMemRepair(int32_t device_id) override;
   void StopDevice(int32_t device_id) override;
   std::vector<std::pair<device::DeviceMemPtr, size_t>> GetMemUceAddr() override;
+  std::shared_ptr<AddressAllocator> GetSystemAllocator() const override { return system_allocator_; }
 
  private:
   bool AllocateForHete(DeviceAddress *const &address, HeterogeneousInfoPtr hete_info) const;
@@ -147,6 +289,7 @@ class AscendDeviceResManager : public DeviceResManager {
 
   KernelRuntime *runtime_instance_ = nullptr;
   AscendResManager *ascend_res_manager_ = nullptr;
+  std::shared_ptr<AscendSystemAllocator> system_allocator_{nullptr};
   bool initialized_ = false;
 };
 }  // namespace ascend

@@ -19,7 +19,7 @@
 #include <utility>
 #include <algorithm>
 #include <map>
-
+#include <stdint.h>
 #include "pybind11/complex.h"
 
 #include "include/common/pybind_api/api_register.h"
@@ -784,6 +784,55 @@ uintptr_t TensorPybind::DataPtr(const TensorPtr &tensor) {
   auto *data_ptr = device_address->GetMutablePtr();
   MS_LOG(DEBUG) << "Get Tensor data ptr " << data_ptr;
   return reinterpret_cast<uintptr_t>(data_ptr);
+}
+
+uintptr_t TensorPybind::SwapMallocHost(const TensorPtr &tensor) {
+  // make sure op execute end before data copy
+  MS_LOG(ERROR) << "TensorPybind::SwapMallocHost enter";
+  runtime::Pipeline::Get().WaitForward();
+  // make device_address according to the information of original tensor
+  auto dtype = tensor->data_type();
+  auto shape = tensor->shape_c();
+  auto device_address_tmp = DeviceAddressMaker(nullptr, dtype, shape)
+                              .set_maker(GetDeviceAddressMaker(device::DeviceType::kAscend))  // kCPU
+                              .make_device_address();
+  MS_EXCEPTION_IF_NULL(device_address_tmp);
+  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_address_tmp);
+  MS_EXCEPTION_IF_NULL(device_address);
+  const auto device = device_address->device_name();
+  MS_LOG(ERROR) << "TensorPybind::SwapMallocHost device name" << device;
+  runtime::Pipeline::Get().WaitForward();
+  // allocate memory
+  auto device_context = device::DeviceContextManager::GetInstance().GetDeviceContext("Ascend");
+  // 使用DeviceResManager分配内 存
+  auto SystemAllocator = device_context->device_res_manager_->GetSystemAllocator();
+  device_address->set_allocator(SystemAllocator);
+  if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate failed via DeviceResManager";
+  }
+  auto shared_copy_res =
+    device_context->device_res_manager_->Copy(device_address, tensor->device_address(), device_address->stream_id());
+  if (shared_copy_res == SharedCopyResType::ShareCopyFail) {
+    // 需要调释放接口
+    return nullptr;
+  }
+  if (shared_copy_res == SharedCopyResType::SharedH2D) {
+    // 910_93 H2H copy
+    return reinterpret_cast<uintptr_t>(device_address.get());
+  }
+  if (shared_copy_res == SharedCopyResType::SharedH2H) {
+    // 910B H2H copy
+    auto ret_code = memcpy_s(device_address, static_cast<size_t>(device_address->GetSize()), tensor->device_address(),
+                             static_cast<size_t>(tensor->Size()));
+    if (ret_code != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to copy data into tensor, memcpy_s errorno: " << ret_code;
+      // 需要调释放接口
+      return nullptr;
+    }
+    MS_LOG(ERROR) << "Allocated memory with size " << device_address->GetSize();
+    return reinterpret_cast<uintptr_t>(device_address.get());
+  }
+  return nullptr;
 }
 
 TensorPtr TensorPybind::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
