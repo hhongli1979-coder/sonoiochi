@@ -19,7 +19,6 @@
 
 #include "include/common/visible.h"
 #include "utils/log_adapter.h"
-#include <pybind11/pybind11.h>
 #include <map>
 #include <string>
 #include <mutex>
@@ -35,7 +34,7 @@ class FRONTEND_EXPORT FunctionRegistry {
   template <typename Func>
   void registerFunction(const std::string &name, Func func) {
     std::lock_guard<std::mutex> lock(mutex_);
-    MS_LOG(ERROR) << "Register function for " << name;
+    MS_LOG(DEBUG) << "Register function for " << name;
     registry_[name] = reinterpret_cast<void *>(static_cast<typename std::decay<Func>::type>(func));
   }
 
@@ -44,7 +43,7 @@ class FRONTEND_EXPORT FunctionRegistry {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = registry_.find(name);
     if (it != registry_.end()) {
-      MS_LOG(ERROR) << "Find register func for " << name;
+      MS_LOG(DEBUG) << "Find register func for " << name;
       return reinterpret_cast<T>(it->second);
     } else {
       MS_LOG(EXCEPTION) << "Can not find register func, op name: " << name;

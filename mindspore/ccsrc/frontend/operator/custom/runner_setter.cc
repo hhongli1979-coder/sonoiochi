@@ -13,8 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/ccsrc/frontend/operator/custom/runner_setter.h"
+#include "frontend/operator/custom/runner_setter.h"
+#include "frontend/operator/custom/utils.h"
 #include "utils/log_adapter.h"
+#include "ms_extension/common/utils.h"
+
 namespace ms::graph {
 
 bool RunnerHolder::operator==(const mindspore::Value &other) const {
@@ -33,7 +36,9 @@ RunnerSetter &RunnerSetter::GetInstance() {
 
 void RunnerSetter::SetRunner(const GraphRunnerPtr &runner) {
   MS_EXCEPTION_IF_NULL(prim_);
+  auto output_num = runner->outputs().size();
   auto runner_value = std::make_shared<RunnerHolder>(runner);
-  prim_->AddAttr(kCustomGraphRunner, runner_value);
+  prim_->AddAttr(mindspore::ops::kCustomGraphRunner, runner_value);
+  prim_->AddAttr(mindspore::ops::kCustomOutputNum, mindspore::MakeValue(output_num));
 }
 }  // namespace ms::graph

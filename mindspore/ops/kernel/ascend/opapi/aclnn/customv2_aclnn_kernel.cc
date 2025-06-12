@@ -42,10 +42,10 @@ void CustomV2Ascend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
   }
   op_type_ = GetValue<std::string>(primitive_->GetAttr("op_name"));
 
-  if (!primitive_->HasAttr(ms::kCustomGraphRunner)) {
-    MS_LOG(EXCEPTION) << "Can not find attribute [" << ms::kCustomGraphRunner << "] for custom op " << op_type_;
+  if (!primitive_->HasAttr(ops::kCustomGraphRunner)) {
+    MS_LOG(EXCEPTION) << "Can not find attribute [" << ops::kCustomGraphRunner << "] for custom op " << op_type_;
   }
-  auto value = primitive_->GetAttr(ms::kCustomGraphRunner);
+  auto value = primitive_->GetAttr(ops::kCustomGraphRunner);
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<ms::graph::RunnerHolder>()) {
     auto holder_value = value->cast<ms::graph::RunnerHolderPtr>();

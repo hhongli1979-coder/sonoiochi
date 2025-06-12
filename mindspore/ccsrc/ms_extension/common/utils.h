@@ -16,9 +16,12 @@
 
 #ifndef MINDSPORE_CCSRC_EXTENSION_COMMON_UTILS_H_
 #define MINDSPORE_CCSRC_EXTENSION_COMMON_UTILS_H_
-namespace ms {
-
+namespace mindspore {
+namespace ops {
 constexpr auto kCustomGraphRunner = "custom_graph_runner";
-}
+constexpr auto kCustomOutputNum = "custom_output_num";
+constexpr auto kCustomOpName = "custom_op_name";
+}  // namespace ops
+}  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_EXTENSION_COMMON_UTILS_H_
