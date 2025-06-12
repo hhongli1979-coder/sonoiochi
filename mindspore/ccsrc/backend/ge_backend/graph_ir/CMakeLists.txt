@@ -9,6 +9,24 @@ if(ENABLE_D OR ENABLE_ACL)
         _mindspore_ascend_symbol_obj)
     list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/utils/config_manager.cc")
     list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/common/debug/common.cc")
+
+    # libmindspore_converter.so
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/backend/common/optimizer/graph_optimizer.cc")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/backend/common/optimizer/pattern_engine.cc")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/backend/common/optimizer/visitor.cc")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/utils/anfalgo.cc")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/utils/utils.cc")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/utils/convert_utils.cc")
+
+    # libmindspore_graph_ir.so
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/kernel/kernel_info.cc")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/utils/comm_manager.cc")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/utils/compile_cache_context.cc")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/utils/parallel_context.cc")
+
+    # mindir_serializer_mid
+#     list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/common/debug/mindir_exporter.cc")
+
     add_library(mindspore_graph_ir SHARED ${_TRANSFORM_SRC_LIST} $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>
         $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>)
     if (TARGET mindspore_ascend_res_manager)

@@ -414,4 +414,6 @@ if(NOT WIN32)
     target_link_libraries(mindspore_converter dl)
 endif()
 
+target_link_libraries(mindspore_converter mindspore_graph_ir)
+
 add_subdirectory(converter_lite)

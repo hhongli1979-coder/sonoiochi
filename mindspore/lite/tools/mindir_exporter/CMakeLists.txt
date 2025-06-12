@@ -30,7 +30,7 @@ add_library(ccsrc_debug_common_mid_ OBJECT
         # ${CCSRC_DIR}/utils/compile_cache_context.cc
         # ${CCSRC_DIR}/common/debug/mindir_exporter.cc
         # ${NEW_CCSRC_DIR}/common/debug/common.cc
-        ${NEW_CCSRC_DIR}/utils/compile_cache_context.cc
+        # ${NEW_CCSRC_DIR}/utils/compile_cache_context.cc
         ${NEW_CCSRC_DIR}/common/debug/mindir_exporter.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/../../src/extendrt/delegate/comm_group_info.cc
         )

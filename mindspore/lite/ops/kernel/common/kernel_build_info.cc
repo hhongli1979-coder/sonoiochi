@@ -305,24 +305,24 @@ std::string KernelBuildInfo::ToString() const {
   return output_buffer.str();
 }
 
-// bool KernelBuildInfo::IsSimilarityKernelBuildInfo(const KernelBuildInfo &other) const {
-//   if (inputs_format_ != other.inputs_format_ || outputs_format_ != other.outputs_format_) {
-//     if (op_pattern_ != kFormatAgnosticPattern) {
-//       return false;
-//     } else {
-//       MS_LOG(INFO) << "This kernel build info:" << this->ToString()
-//                    << ", other kernel build info: " << other.ToString();
-//     }
-//   }
-//   return !(inputs_device_type_ != other.inputs_device_type_ || outputs_device_type_ != other.outputs_device_type_);
-// }
+bool KernelBuildInfo::IsSimilarityKernelBuildInfo(const KernelBuildInfo &other) const {
+  if (inputs_format_ != other.inputs_format_ || outputs_format_ != other.outputs_format_) {
+    if (op_pattern_ != kFormatAgnosticPattern) {
+      return false;
+    } else {
+      MS_LOG(INFO) << "This kernel build info:" << this->ToString()
+                   << ", other kernel build info: " << other.ToString();
+    }
+  }
+  return !(inputs_device_type_ != other.inputs_device_type_ || outputs_device_type_ != other.outputs_device_type_);
+}
 
-// bool KernelBuildInfo::operator==(const KernelBuildInfo &other) const {
-//   if (kernel_type_ != other.kernel_type_ || processor_ != other.processor_) {
-//     return false;
-//   }
-//   return IsSimilarityKernelBuildInfo(other);
-// }
+bool KernelBuildInfo::operator==(const KernelBuildInfo &other) const {
+  if (kernel_type_ != other.kernel_type_ || processor_ != other.processor_) {
+    return false;
+  }
+  return IsSimilarityKernelBuildInfo(other);
+}
 
 // bool KernelBuildInfo::IsInputDefaultPadding() const { return input_reshape_type_.empty(); }
 
