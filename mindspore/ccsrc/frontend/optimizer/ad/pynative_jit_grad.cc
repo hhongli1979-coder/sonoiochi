@@ -487,6 +487,8 @@ void ClearGradCache() {
   jit_forward_resource.clear();
   original_bprop_graph.clear();
   check_invalid_dout_bprop_graph.clear();
+  origin_grad_graph_.clear();
+  filtered_grad_graph.clear();
 }
 
 void CheckBpropGraphHasInvalidDout(const std::string &cache_key, const std::vector<bool> &need_grads) {
