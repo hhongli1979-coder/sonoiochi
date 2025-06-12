@@ -25,7 +25,9 @@ if(ENABLE_D OR ENABLE_ACL)
     list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/utils/parallel_context.cc")
 
     # mindir_serializer_mid
-#     list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/common/debug/mindir_exporter.cc")
+    file(STRINGS "${TOP_DIR}/version.txt" VERSION)
+    add_definitions(-DVERSION=\"${VERSION}\")
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/common/debug/mindir_exporter.cc")
 
     add_library(mindspore_graph_ir SHARED ${_TRANSFORM_SRC_LIST} $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>
         $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>)
@@ -33,7 +35,7 @@ if(ENABLE_D OR ENABLE_ACL)
         target_link_libraries(mindspore_graph_ir PRIVATE mindspore_ascend_res_manager)
     endif()
 
-    target_link_libraries(mindspore_graph_ir PRIVATE mindspore_core mindspore_ops)
+    target_link_libraries(mindspore_graph_ir PRIVATE mindspore_core mindspore_ops mindspore::protobuf)
     find_library(ACL ascendcl ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(GE_RUNNER ge_runner ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
     find_library(GRAPH graph ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
