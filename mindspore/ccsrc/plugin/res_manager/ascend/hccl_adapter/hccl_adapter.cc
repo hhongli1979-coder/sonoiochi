@@ -33,10 +33,13 @@
 #include "include/backend/distributed/constants.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/common/utils/ms_device_shape_transfer.h"
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "debug/profiler/mstx/mstx_impl.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 
 static constexpr const auto kHcclPluginFileName = "libhccl_plugin.so";
 
@@ -77,6 +80,9 @@ static std::map<std::string, std::string> GenHcclOptions(uint32_t device_id, std
 }
 
 namespace mindspore::hccl {
+static bool dry_run = common::IsCompileSimulation();
+static bool simu_exec = common::IsExecuteSimulation();
+
 namespace {
 const char kDefaultGroup[] = "__default_group";
 constexpr uint32_t kDeviceNumOfServer = 8;
@@ -390,8 +396,7 @@ bool HcclAdapter::FinalizeHccl() {
 
 HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root,
                                       aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
-  if (MS_UNLIKELY(dry_run)) {
+  if (MS_UNLIKELY(dry_run) || MS_UNLIKELY(simu_exec)) {
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
@@ -407,10 +412,22 @@ HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType da
   return ret;
 }
 
+void HcclAdapter::SimuExecMemcpy(void *send_buf, void *recv_buf, uint64_t count, const aclrtStream stream,
+                                 std::string op_name) const {
+  auto cp_ret =
+    CALL_ASCEND_API(aclrtMemcpyAsync, recv_buf, count, send_buf, count, ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+  if (cp_ret != EOK) {
+    MS_LOG(ERROR) << "Simu " << op_name << "  aclrtMemcpy failed.";
+  }
+}
+
 HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
+    return HCCL_SUCCESS;
+  }
+  if (MS_UNLIKELY(simu_exec)) {
+    SimuExecMemcpy(send_buf, recv_buf, count, stream, "HcclAllReduce");
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
@@ -428,8 +445,11 @@ HcclResult HcclAdapter::HcclAllReduce(void *send_buf, void *recv_buf, uint64_t c
 
 HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                    HcclReduceOp op, uint32_t root, const aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
+    return HCCL_SUCCESS;
+  }
+  if (MS_UNLIKELY(simu_exec)) {
+    SimuExecMemcpy(send_buf, recv_buf, count, stream, "HcclReduce");
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
@@ -447,8 +467,11 @@ HcclResult HcclAdapter::HcclReduce(void *send_buf, void *recv_buf, uint64_t coun
 
 HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                     uint32_t root, HcclComm comm, aclrtStream stream) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
+    return HCCL_SUCCESS;
+  }
+  if (MS_UNLIKELY(simu_exec)) {
+    SimuExecMemcpy(send_buf, recv_buf, count, stream, "HcclScatter");
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
@@ -466,8 +489,11 @@ HcclResult HcclAdapter::HcclScatter(void *send_buf, void *recv_buf, uint64_t cou
 
 HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                           const HcclReduceOp op, const aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
+    return HCCL_SUCCESS;
+  }
+  if (MS_UNLIKELY(simu_exec)) {
+    SimuExecMemcpy(send_buf, recv_buf, count, stream, "HcclReduceScatter");
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
@@ -485,8 +511,11 @@ HcclResult HcclAdapter::HcclReduceScatter(void *send_buf, void *recv_buf, uint64
 
 HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t count, HcclDataType dataType,
                                       const aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
+    return HCCL_SUCCESS;
+  }
+  if (MS_UNLIKELY(simu_exec)) {
+    SimuExecMemcpy(send_buf, recv_buf, count, stream, "HcclAllGather");
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
@@ -504,8 +533,7 @@ HcclResult HcclAdapter::HcclAllGather(void *send_buf, void *recv_buf, uint64_t c
 
 HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType dataType, uint32_t destRank,
                                  const aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
-  if (MS_UNLIKELY(dry_run)) {
+  if (MS_UNLIKELY(dry_run) || MS_UNLIKELY(simu_exec)) {
     return HCCL_SUCCESS;
   }
   uint64_t rangeId = 0;
@@ -521,12 +549,67 @@ HcclResult HcclAdapter::HcclSend(void *send_buf, uint64_t count, HcclDataType da
   return ret;
 }
 
+TypeId HcclDataTypeToTypeId(HcclDataType hcclDataType) {
+  switch (hcclDataType) {
+    case HCCL_DATA_TYPE_INT8:
+      return kNumberTypeInt8;
+    case HCCL_DATA_TYPE_INT16:
+      return kNumberTypeInt16;
+    case HCCL_DATA_TYPE_INT32:
+      return kNumberTypeInt32;
+    case HCCL_DATA_TYPE_INT64:
+      return kNumberTypeInt64;
+    case HCCL_DATA_TYPE_UINT8:
+      return kNumberTypeUInt8;
+    case HCCL_DATA_TYPE_UINT16:
+      return kNumberTypeUInt16;
+    case HCCL_DATA_TYPE_UINT32:
+      return kNumberTypeUInt32;
+    case HCCL_DATA_TYPE_UINT64:
+      return kNumberTypeUInt64;
+    case HCCL_DATA_TYPE_FP16:
+      return kNumberTypeFloat16;
+    case HCCL_DATA_TYPE_FP32:
+      return kNumberTypeFloat32;
+    case HCCL_DATA_TYPE_FP64:
+      return kNumberTypeFloat64;
+    case HCCL_DATA_TYPE_BFP16:
+      return kNumberTypeBFloat16;
+    default:
+      return kTypeUnknown;
+  }
+}
+
 HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType dataType, uint32_t srcRank,
                                  const aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
+
+  if (MS_UNLIKELY(simu_exec)) {
+    auto output_type = HcclDataTypeToTypeId(dataType);
+    std::vector<float> init_value;
+    std::vector<float> host_data;
+    static const float kInitValue = 0.1f;
+    static const size_t kFp32TypeSize = abstract::TypeIdSize(kNumberTypeFloat32);
+    init_value.resize(count, kInitValue);
+    host_data.resize(count, 0);
+    void *host_ptr = init_value.data();
+    if (output_type != kNumberTypeFloat32) {
+      auto elem_num = count / abstract::TypeIdSize(output_type);
+      const trans::TypeIdArgs type_args{init_value.data(), SizeToLong(elem_num), kNumberTypeFloat32, output_type,
+                                        elem_num * kFp32TypeSize};
+      auto sync_ok = trans::TransDataType(type_args, host_data.data());
+      if (!sync_ok) {
+        MS_LOG(ERROR) << "simu receive trans data type failed.";
+        return HCCL_E_INTERNAL;
+      }
+      host_ptr = host_data.data();
+    }
+    SimuExecMemcpy(host_ptr, recv_buf, count, stream, "HcclRecv");
+    return HCCL_SUCCESS;
+  }
+
   uint64_t rangeId = 0;
   if (MS_UNLIKELY(mindspore::profiler::MstxImpl::GetInstance().IsEnable())) {
     size_t streamId = mindspore::device::ascend::AscendStreamMng::GetInstance().GetStreamId(stream);
@@ -541,7 +624,6 @@ HcclResult HcclAdapter::HcclRecv(void *recv_buf, uint64_t count, HcclDataType da
 }
 
 HcclResult HcclAdapter::HcclBarrier(const aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
@@ -550,7 +632,6 @@ HcclResult HcclAdapter::HcclBarrier(const aclrtStream stream, HcclComm hccl_comm
 
 HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint32_t itemNum, HcclComm comm,
                                             aclrtStream stream) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
@@ -569,7 +650,6 @@ HcclResult HcclAdapter::HcclBatchISendIRecv(HcclSendRecvItem *sendRecvInfo, uint
 }
 
 HcclResult HcclAdapter::HcclCommResume(HcclComm comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
@@ -865,7 +945,6 @@ bool HcclAdapter::UseHcclCM() const {
 
 HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::HcclAllToAllVParams params,
                                       HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
@@ -891,7 +970,6 @@ HcclResult HcclAdapter::HcclAlltoAllV(void *send_buf, void *recv_buf, hccl::Hccl
 HcclResult HcclAdapter::HcclReduceScatterV(void *send_buf, void *recv_buf, hccl::HcclReduceScatterVParams params,
                                            HcclDataType data_type, const HcclReduceOp op, const aclrtStream stream,
                                            HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
@@ -905,7 +983,6 @@ HcclResult HcclAdapter::HcclReduceScatterV(void *send_buf, void *recv_buf, hccl:
 
 HcclResult HcclAdapter::HcclAllGatherV(void *send_buf, void *recv_buf, hccl::HcclAllGatherVParams params,
                                        HcclDataType data_type, const aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
@@ -919,7 +996,6 @@ HcclResult HcclAdapter::HcclAllGatherV(void *send_buf, void *recv_buf, hccl::Hcc
 
 HcclResult HcclAdapter::HcclAllToAll(void *send_buf, void *recv_buf, hccl::HcclAllToAllParams params,
                                      HcclDataType dataType, aclrtStream stream, HcclComm hccl_comm) const {
-  static bool dry_run = common::IsCompileSimulation();
   if (MS_UNLIKELY(dry_run)) {
     return HCCL_SUCCESS;
   }
