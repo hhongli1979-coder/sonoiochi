@@ -1151,7 +1151,8 @@ void KernelActor::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t in
 }
 
 void KernelActor::CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                            OpContext<KernelTensor> *const context, size_t stream_id) {
+                                            OpContext<KernelTensor> *const context, size_t stream_id,
+                                            bool parallel_dispatch_param) {
   // The ignored input address that is not used in the kernel launch and no need copy.
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   auto device_tensor = kernel_tensor->device_address();
@@ -1175,6 +1176,11 @@ void KernelActor::CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_
       AnfAlgo::IsEquivalentFormat(kernel_tensor->format(), real_input_info->format_) &&
       device_tensor->type_id() == real_input_info->type_id_) {
     return;
+  }
+  if (parallel_dispatch_param) {
+    std::string error_info = GetAID().Name() + " not support copy input parameter for parallel dispatch, input index " +
+                             std::to_string(input_index);
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
   }
 
   uint64_t start_time = 0;

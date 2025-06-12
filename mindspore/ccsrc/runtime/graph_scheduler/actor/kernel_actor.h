@@ -293,7 +293,8 @@ class KernelActor : public DebugAwareActor {
   void CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index, OpContext<KernelTensor> *const context);
   // Use for graph parameter.
   void CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                 OpContext<KernelTensor> *const context, size_t stream_id);
+                                 OpContext<KernelTensor> *const context, size_t stream_id,
+                                 bool parallel_dispatch_param);
   // The processing before kernel launch: update the info of kernel launch.
   void PreLaunchKernel(OpContext<KernelTensor> *const context);
   // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.

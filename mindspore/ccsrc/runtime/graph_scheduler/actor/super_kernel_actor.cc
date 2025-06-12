@@ -768,7 +768,8 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
     }
 
     kernel_actor->CopyParameterDeviceTensor(kernel_actor->input_kernel_tensors_[parameter_index.first],
-                                            parameter_index.first, context, stream_id);
+                                            parameter_index.first, context, stream_id,
+                                            enable_infer_boost_ && enable_parallel_dispatch_);
   }
 }
 
