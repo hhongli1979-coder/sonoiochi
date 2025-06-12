@@ -24,6 +24,7 @@
 #include "utils/ms_context.h"
 #include "utils/llm_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 namespace runtime {
@@ -246,6 +247,10 @@ bool GraphParameterStore::RecordGraphInputsAndIsDyn(const GraphCompilerInfo *gra
 }
 
 void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callback) {
+  // when UCE related errors occured, no need to execute callback
+  if (UCEException::GetInstance().get_has_throw_error()) {
+    return;
+  }
   device::CallbackFunc callback_func = [tensor_data_in_callback]() {
     // Clear buffer automatically.
   };
