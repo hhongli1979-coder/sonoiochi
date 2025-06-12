@@ -28,6 +28,8 @@ from mindspore._c_expression.np_dtypes import np_version_valid
 if np_version_valid(False):
     from mindspore._c_expression.np_dtypes import bfloat16 as np_bfloat16
 
+# used for testing.
+
 # bool, int, float are not defined in __all__ to avoid conflict with built-in types.
 __dtype__ = [
     "bool_",
