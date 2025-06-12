@@ -1046,6 +1046,42 @@ def test_hccl_all_gather():
         all_gather(output_tensor, input_tensor)
         _pynative_executor.sync()
 
+def test_hccl_all_gather_diff_shape():
+    """
+    Feature: test distributed op
+    Description: test comm op in python native
+    Expectation: success
+    """
+    ## 同步场景多维tensor
+    ## rank0 : [0, 0], rank1: [[1, 1], [1, 1]], rank2: [[2, 2], [2, 2], [2, 2]]...
+    data = ms.Tensor(np.ones([rank + 1, 2]) * rank, dtype=ms.int64)
+    expect_output = np.concatenate(
+        [np.ones([ii + 1, 2]) * ii for ii in range(size)], axis=0
+    )
+    output_tensor = [ms.Tensor(np.zeros([ii + 1, 2]).astype(np.int64)) for ii in range(size)]
+    output_handle = all_gather(output_tensor, data)
+    assert output_handle is None
+    output_tensor = cat(output_tensor)
+    assert np.allclose(output_tensor.asnumpy(), expect_output)
+    # 同步场景一维tensor
+    ## rank 0: [0], rank 1: [1, 2] rank 2: [3, 4, 5] ...
+    total_num = (size * (size + 1)) // 2
+    start = rank * (rank + 1) // 2
+    data = ms.Tensor(list(range(start, start + rank + 1)), dtype=ms.int64)
+    expect_output = np.array(list(range(total_num)), dtype=np.int64)
+    output_tensor = [ms.Tensor(np.zeros([ii + 1]).astype(np.int64)) for ii in range(size)]
+    output_handle = all_gather(output_tensor, data)
+    assert output_handle is None
+    output_tensor = cat(output_tensor)
+    assert np.allclose(output_tensor.asnumpy(), expect_output)
+    # 异步场景
+    output_tensor = [ms.Tensor(np.zeros([ii + 1]).astype(np.int64)) for ii in range(size)]
+    output_handle = all_gather(output_tensor, data, async_op=True)
+    output_handle.wait()
+    assert output_handle is not None
+    output_tensor = cat(output_tensor)
+    assert np.allclose(output_tensor.asnumpy(), expect_output)
+
 
 def test_hccl_reduce_scatter():
     """
@@ -1102,12 +1138,6 @@ def test_hccl_reduce_scatter():
             ms.Tensor(np.zeros([3, 3]).astype(np.int32)),
         ]
         reduce_scatter(output_tensor, input_tensor1)
-    with pytest.raises(TypeError):
-        input_tensor1 = [
-            ms.Tensor(np.zeros([3, 3]).astype(np.float32)),
-            ms.Tensor(np.zeros([1, 3]).astype(np.float32)),
-        ]
-        reduce_scatter(output_tensor, input_tensor1)
     output_tensor = ms.Tensor(np.zeros([1, 3]).astype(np.float32))
     with pytest.raises(TypeError):
         reduce_scatter(output_tensor, input_tensor)
@@ -1119,6 +1149,41 @@ def test_hccl_reduce_scatter():
     output_tensor = ms.Tensor(np.zeros([3, 3]).astype(np.int32))
     with pytest.raises(TypeError):
         reduce_scatter(output_tensor, input_tensor)
+        _pynative_executor.sync()
+
+
+def test_hccl_reduce_scatter_diff_shape():
+    """
+    Feature: test distributed op
+    Description: test comm op in python native
+    Expectation: success
+    """
+    # 同步场景多维tensor
+    ## rank0 : [0, 0], rank1: [[1, 1], [1, 1]], rank2: [[2, 2], [2, 2], [2, 2]]...
+    input_list = [ms.Tensor(np.ones([ii + 1, 2]) * rank, dtype=ms.int32) for ii in range(size)]
+    output_tensor = ms.Tensor(np.zeros([rank + 1, 2]).astype(np.int32))
+    expect_output = np.ones([rank + 1, 2]) * rank * size
+    output_handle = reduce_scatter(output_tensor, input_list)
+    assert output_handle is None
+    assert np.allclose(output_tensor.asnumpy(), expect_output)
+    # 同步场景一维tensor
+    ## rank 0: [0], rank 1: [1, 2] rank 2: [2, 3, 4] ...
+    input_list = [ms.Tensor(list(range(ii, ii + ii + 1)), dtype=ms.int32) for ii in range(size)]
+    output_tensor = ms.Tensor(np.zeros([rank + 1]).astype(np.int32))
+    expect_output = (np.array(list(range(rank + 1)), dtype=np.int32) + rank) * size
+    output_handle = reduce_scatter(output_tensor, input_list)
+    assert output_handle is None
+    assert np.allclose(output_tensor.asnumpy(), expect_output)
+    # 异步场景
+    output_tensor = ms.Tensor(np.zeros([rank + 1]).astype(np.int32))
+    output_handle = reduce_scatter(output_tensor, input_list, async_op=True)
+    assert output_handle is not None
+    output_handle.wait()
+    assert np.allclose(output_tensor.asnumpy(), expect_output)
+    # output tensor shape not match real op output.
+    output_tensor = ms.Tensor(np.zeros([size+1]).astype(np.int32))
+    with pytest.raises(TypeError):
+        reduce_scatter(output_tensor, input_list)
         _pynative_executor.sync()
 
 

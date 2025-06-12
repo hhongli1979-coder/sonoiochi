@@ -2386,10 +2386,7 @@ def all_to_all_single(output,
 
 def _check_tensor_list(tensor_list, tensor, group_size):
     """check all elements in tensor_list are type of Tensor or tuple or list"""
-    if not tensor_list or len(tensor_list) != group_size:
-        raise TypeError(
-            f"The argument list tensor len must be equal to group rank size, but got {len(tensor_list)}."
-        )
+    _check_group_tensor_list(tensor_list, group_size)
     if tensor.dtype != tensor_list[0].dtype:
         raise TypeError(
             f"The argument list tensor type must be equal to tensor type, but got {tensor_list[0].dtype}."
@@ -2399,13 +2396,15 @@ def _check_tensor_list(tensor_list, tensor, group_size):
             f"The argument list tensor shape must be equal to tensor shape, but got {tensor_list[0].shape}."
         )
 
+def _check_group_tensor_list(tensor_list, group_size):
+    if not tensor_list or len(tensor_list) != group_size:
+        raise TypeError(
+            f"The argument list tensor len must be equal to group rank size, but got {len(tensor_list)}."
+        )
 
 def all_gather(tensor_list, tensor, group=None, async_op=False):
     """
     Gathers tensors from the specified communication group and returns the tensor list which is all gathered.
-
-    Note:
-        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         tensor_list (list[Tensor]): Output list.
@@ -2461,7 +2460,7 @@ def all_gather(tensor_list, tensor, group=None, async_op=False):
 
     """
     _check_all_tensors(tensor_list)
-    _check_all_tensor_same_dtype_and_shape(tensor_list)
+    _check_all_tensor_same_dtype(tensor_list)
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For all_gather_into_tensor, the input tensor must be tensor")
     if group is None:
@@ -2476,7 +2475,16 @@ def all_gather(tensor_list, tensor, group=None, async_op=False):
             f"The argument 'async_op' must be a bool, but got {type(async_op)}."
         )
     group_size = get_cache_group_size(group)
-    _check_tensor_list(tensor_list, tensor, group_size)
+    _check_group_tensor_list(tensor_list, group_size)
+
+    def _check_output_dtype(output, input_list):
+        if not output.dtype == input_list[0].dtype:
+            raise TypeError(
+                f"For all gather, the output dtype be same as input. Got output dtype {output.shape},\
+                and input dtype {input_list[0].dtype}"
+            )
+
+    _check_output_dtype(tensor, tensor_list)
     result = dist_comm_all_gather_op(tensor_list, tensor, group_size, group)
     _, handle = _deal_comm_outputs(result, async_op)
     return handle
@@ -2486,9 +2494,6 @@ def reduce_scatter(output, input_list, op=ReduceOp.SUM, group=None, async_op=Fal
     r"""
     Reduces and scatters tensors from the specified communication group and
     returns the tensor which is reduced and scattered.
-
-    Note:
-        The tensors must have the same shape and format in all processes of the collection.
 
     Args:
         output (Tensor): the output tensor.
@@ -2543,7 +2548,7 @@ def reduce_scatter(output, input_list, op=ReduceOp.SUM, group=None, async_op=Fal
     """
 
     _check_all_tensors(input_list)
-    _check_all_tensor_same_dtype_and_shape(input_list)
+    _check_all_tensor_same_dtype(input_list)
     if not isinstance(output, (Tensor, Tensor_)):
         raise TypeError("For reduce_scatter, the output tensor must be tensor")
     if group is None:
@@ -2564,7 +2569,25 @@ def reduce_scatter(output, input_list, op=ReduceOp.SUM, group=None, async_op=Fal
             "For reduce_scatter, the input op value must be one of sum, prod, min, max"
         )
     rank_size = get_cache_group_size(group)
-    _check_tensor_list(input_list, output, rank_size)
+    _check_group_tensor_list(input_list, rank_size)
+
+    def _check_output_shape(output, input_list):
+        rank = get_rank()
+        if not output.shape == input_list[rank].shape:
+            raise TypeError(
+                f"For reduce scatter, the output shape should be same as the shape of input_list[cur_rank]. Got output\
+                    shape {output.shape}, rank {rank} and input[rank] shape {input_list[rank].shape}"
+            )
+
+    def _check_output_dtype(output, input_list):
+        if not output.dtype == input_list[0].dtype:
+            raise TypeError(
+                f"For reduce scatter, the output dtype be same as input. Got output dtype {output.shape}, \
+                    and input dtype {input_list[0].dtype}"
+            )
+
+    _check_output_shape(output, input_list)
+    _check_output_dtype(output, input_list)
     result = dist_comm_reduce_scatter_op(output, input_list, rank_size, op, group)
     _, handle = _deal_comm_outputs(result, async_op)
     return handle
