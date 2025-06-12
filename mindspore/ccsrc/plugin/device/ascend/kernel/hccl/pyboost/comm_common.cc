@@ -75,8 +75,8 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const TensorPtr &
     comm_stream_id = device_context->device_res_manager_->GetCommunicationStreamIDByGroup(group_str);
   }
 
-  auto func = [device_context, op, group_str, input_tensor, op_stream_id = op->stream_id(), comm_handle, hccl_comm,
-               comm_stream_id, op_name, launch_func, rank]() {
+  auto func = [device_context, op, group_str, shape = input_tensor->shape(), op_stream_id = op->stream_id(),
+               comm_handle, hccl_comm, comm_stream_id, op_name, launch_func, rank]() {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeLaunchTask,
                                        op_name, false);
 
@@ -88,12 +88,12 @@ void CommonCommAscendFunc(const std::shared_ptr<OpRunner> &op, const TensorPtr &
 
     static runtime::KernelCache &cache = runtime::KernelCache::GetInstance();
     if (cache.need_add) {
-      cache.AddPyboostKernel(op->primitive()->name(), group_str, tensor::ShapeToString(input_tensor->shape()),
+      cache.AddPyboostKernel(op->primitive()->name(), group_str, tensor::ShapeToString(shape),
                              tensor::ShapeToString(op->output(0)->shape()), rank);
     }
     if (EnableExecuteOrderDump()) {
-      auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
-      execute_order_tracker.ProcessPyboostCommOp(op, group_str, comm_stream_id, input_tensor, op->output(0), rank);
+      // auto &execute_order_tracker = ExecuteOrderTracker::GetInstance();
+      // execute_order_tracker.ProcessPyboostCommOp(op, group_str, comm_stream_id, input_tensor, op->output(0), rank);
     }
     auto comm_stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(comm_stream_id);
 
