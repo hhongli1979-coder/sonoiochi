@@ -98,7 +98,6 @@ def run(net, seqLen, batch, num_head_q, num_head_k, hidden_dim, max_seq_len, que
     key_embed1 = key_embed1.astype(ms.float32).asnumpy()
     query1 = query2.reshape((batch, seqLen, num_head_q, hidden_dim)).transpose((0, 2, 1, 3))
     key1 = key2.reshape((batch, seqLen, num_head_k, hidden_dim)).transpose((0, 2, 1, 3))
-    #[B, N, S, D]->B, S, N, D
     print("query1.shape:", query1.shape)
     query_embed2, key_embed2 = net.cal_truth_numpy(query1, key1, position_ids, query_dtype, cos_format)
     query_embed2 = query_embed2.transpose((0, 2, 1, 3)).reshape(query.shape)
