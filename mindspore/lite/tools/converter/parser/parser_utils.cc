@@ -22,7 +22,6 @@
 #include <vector>
 #include <unordered_map>
 #include "mindspore/ops/op_def/framework_ops.h"
-#include "infer/adam.h"
 #include "infer/apply_momentum.h"
 #include "infer/cxx_api/conv2d_fusion.h"
 #include "infer/cxx_api/conv2d_transpose_fusion.h"

@@ -24,7 +24,7 @@
 #include <functional>
 #include <map>
 
-#include "mindspore/ops/infer/sparse_apply_adagrad_da.h"
+#include "mindspore/ops/infer/ops_func_impl/sparse_apply_adagrad_d_a.h"
 #include "kernel/gpu/gpu_kernel.h"
 #include "common/ms_factory.h"
 
