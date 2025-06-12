@@ -577,9 +577,6 @@ void GEBackend::Clear() {
 bool GEBackend::OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) {
   std::unique_lock<std::mutex> lock(g_tsd_mutex);
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
-  if (ms_context_ptr->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
-    return true;
-  }
 
   if (UseSimulationApi()) {
     return true;
