@@ -33,11 +33,13 @@
 #include "runtime/hardware/device_context.h"
 #include "runtime/pipeline/async_rqueue.h"
 #include "ir/anf.h"
+#include "ir/mind_graph.h"
 
 namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceAddress;
 using mindspore::device::DeviceContext;
+using parameter_idx = std::pair<size_t, ParameterInfo>;
 
 struct OutputMemoryInfo {
   size_t size;
@@ -101,8 +103,8 @@ class SuperKernelActor : public DebugAwareActor {
     const {
     return kernel_input_to_graph_input_indices_;
   }
-  const mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, std::vector<size_t>>>>
-    &kernel_input_to_actor_output_indices() const {
+  const mindspore::HashMap<AnfNode *, std::vector<std::pair<size_t, std::vector<size_t>>>> &
+  kernel_input_to_actor_output_indices() const {
     return kernel_input_to_actor_output_indices_;
   }
   const std::set<std::pair<size_t, ParameterInfo>> &input_params_no_user() const { return input_params_no_user_; }
@@ -128,6 +130,8 @@ class SuperKernelActor : public DebugAwareActor {
                                  const std::string &actor_name);
 
  protected:
+  enum ExecutorType { CAPTURE_GRAPH = 0, KERNEL };
+
   void Init() override;
   void Run(OpContext<KernelTensor> *const context) override;
   void Finalize() override;
@@ -185,12 +189,17 @@ class SuperKernelActor : public DebugAwareActor {
 
   // Launch all kernels by execution order in kernel graph: graph_.
   bool LaunchAllKernels(OpContext<KernelTensor> *const context);
+  bool LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor,
+                    bool capture_mode = false);
 
   void TrackInputMemory();
 
   void FetchParameterInput(const KernelRunnerPtr &kernel_actor, OpContext<KernelTensor> *const context,
                            size_t stream_id = SIZE_MAX);
   void FreeInputParamWithoutUser(OpContext<KernelTensor> *const context);
+  void DealAllInputs(OpContext<KernelTensor> *const context, size_t stream_id);
+  void ReUpdateAddr(OpContext<KernelTensor> *const context, size_t stream_id);
+  void CheckWeightAndKV(size_t stream_id);
   void RecordKernelActorWeight();
 
   // Prepare non top cell input, such as internal parameter msg input, control flow msg input and const value.
@@ -208,6 +217,11 @@ class SuperKernelActor : public DebugAwareActor {
   // same for the communication operators on each concurrent thread.
   void RecreateCommunicationGroup();
   void ClearParallelDispatchResource();
+
+  bool CheckKernelSupportCapture(const KernelRunnerPtr &kernel_actor);
+  void FindSupportCaptureKernelPositions();
+  bool LaunchAllKernelsWithCaptureGraph(OpContext<KernelTensor> *const context);
+  bool LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor> *const context);
 
   friend class GraphScheduler;
   KernelGraphPtr graph_;
@@ -269,6 +283,12 @@ class SuperKernelActor : public DebugAwareActor {
   std::vector<KernelRunnerPtr> serial_launch_kernels_;
   HashMap<KernelRunner *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
 
+  std::vector<std::pair<size_t, size_t>> capture_kernel_range_positions_;
+  // std::vector<size_t> not_capture_kernel_positions_;
+  std::vector<std::pair<ExecutorType, size_t>> executors_;
+
+  bool enable_acl_graph_{false};
+
   static size_t parallel_dispatch_num_;
   static size_t parallel_slice_num_;
 
@@ -280,8 +300,13 @@ class SuperKernelActor : public DebugAwareActor {
 
   // Whether the actor include a control flow actor.
   bool enable_inline_control_flow_{false};
-};
 
+  std::vector<std::tuple<parameter_idx, KernelTensorPtr, KernelRunnerPtr>> fix_kernel_tensors_;
+  // std::vector<std::vector<KernelRunnerPtr>> fix_addrs;
+  std::map<KernelWithIndex, KernelTensorPtr> fix_addrs_;
+
+  std::map<KernelWithIndex, std::tuple<KernelTensorPtr, size_t, KernelRunnerPtr>> weight_kv_addrs_;
+};
 using SuperKernelActorPtr = std::shared_ptr<SuperKernelActor>;
 }  // namespace runtime
 }  // namespace mindspore
