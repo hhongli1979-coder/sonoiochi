@@ -21,3 +21,4 @@ batch_mat_mul:
   dispatch:
     enable: True
     Ascend: BatchMatMulAscend
+    InternalOpAscend: AutoGen
