@@ -103,6 +103,12 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddre
   // Asynchronously copy device memory to host side.
   bool AsyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr, size_t stream_id) const;
 
+  bool UpdateRemoteToDevice(int32_t device_id, void *addr, size_t size, void *stream_ptr, size_t offset = 0,
+                            bool sync = false) const override;
+  bool UpdateDeviceToRemote(int32_t device_id, void *addr, size_t size, void *stream_ptr, size_t offset = 0,
+                            bool sync = false) const override;
+  bool DetachDevice(int32_t device_id, void *addr, bool free_device = true) const override;
+
   void set_communication_ptr(uint8_t *communication_ptr) override {
     communication_ptr_ = communication_ptr;
     // The communication_ptr_ should free to memory pool instead of GetDevicePtr(), so must update device pointer

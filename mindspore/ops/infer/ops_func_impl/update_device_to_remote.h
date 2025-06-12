@@ -13,26 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_UPDATE_DEVICE_TO_REMOTE_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_UPDATE_DEVICE_TO_REMOTE_H_
 
-#ifndef MINDSPORE_CORE_OPS_DETACH_H_
-#define MINDSPORE_CORE_OPS_DETACH_H_
-#include <map>
-#include <memory>
-#include <string>
 #include <vector>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/op_func_impl.h"
+#include "mindspore/ops/infer/ops_func_impl/update_remote_to_device.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameDetach = "Detach";
-class OPS_API Detach : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(Detach);
-  Detach() : BaseOperator(kNameDetach) { InitIOName({"x"}, {"output"}); }
-  void Init() const {}
-};
+class OPS_API UpdateDeviceToRemoteFuncImpl : public UpdateRemoteToDeviceFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_DETACH_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_UPDATE_DEVICE_TO_REMOTE_H_

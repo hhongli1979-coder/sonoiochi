@@ -14,25 +14,26 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_TO_REMOTE_H_
-#define MINDSPORE_CORE_OPS_TO_REMOTE_H_
-#include <map>
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_DETACH_DEVICE_H
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_DETACH_DEVICE_H
 #include <memory>
-#include <string>
 #include <vector>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+
+#include "plugin/device/ascend/kernel/rts/rt_kernel.h"
 
 namespace mindspore {
-namespace ops {
-constexpr auto kNameToRemote = "ToRemote";
-class OPS_API ToRemote : public BaseOperator {
+namespace kernel {
+class DetachDeviceKernel : public RtKernel {
  public:
-  MIND_API_BASE_MEMBER(ToRemote);
-  ToRemote() : BaseOperator(kNameToRemote) { InitIOName({"x"}, {"output"}); }
-  void Init() const {}
+  DetachDeviceKernel() = default;
+  ~DetachDeviceKernel() override {}
+  bool Init(const AnfNodePtr &anf_node) override;
+  bool Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
+              const std::vector<KernelTensor *> &, void *) override;
 };
-}  // namespace ops
+
+MS_REG_RTKERNEL(detachdevice, DetachDeviceKernel);
+}  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_TO_REMOTE_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_RTS_DETACH_DEVICE_H

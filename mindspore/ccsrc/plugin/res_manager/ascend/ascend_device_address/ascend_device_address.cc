@@ -1053,6 +1053,23 @@ bool AscendDeviceAddress::CopyBetweenHostDevice(void *dst, const void *src, size
   return true;
 }
 
+bool AscendDeviceAddress::UpdateRemoteToDevice(int32_t device_id, void *addr, size_t size, void *stream_ptr,
+                                               size_t offset, bool sync) const {
+  MS_LOG(WARNING) << "try to get tensor from remote memory to device.";
+  return true;
+}
+
+bool AscendDeviceAddress::UpdateDeviceToRemote(int32_t device_id, void *addr, size_t size, void *stream_ptr,
+                                               size_t offset, bool sync) const {
+  MS_LOG(WARNING) << "try to get tensor from device to remote memory.";
+  return true;
+}
+
+bool AscendDeviceAddress::DetachDevice(int32_t device_id, void *addr, bool free_device) const {
+  MS_LOG(WARNING) << "try to detach device address.";
+  return true;
+}
+
 bool AscendDeviceAddress::CopyDeviceToHost(void *dst, const void *src, const size_t &size) const {
   SyncMemory(dst, src, size, ACL_MEMCPY_DEVICE_TO_HOST);
   return true;

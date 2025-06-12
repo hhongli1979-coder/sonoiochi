@@ -1,0 +1,10 @@
+#operator update_remote_to_device
+update_remote_to_device:
+  args:
+    input_x:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  labels:
+    side_effect_io: True

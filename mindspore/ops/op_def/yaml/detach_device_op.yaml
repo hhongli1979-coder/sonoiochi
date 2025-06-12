@@ -1,0 +1,10 @@
+#operator detach_device
+detach_device:
+  args:
+    input_x:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  labels:
+    side_effect_io: True
