@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_INTERNAL_KERNEL_IN_OUT_MAP_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_INTERNAL_KERNEL_IN_OUT_MAP_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_NTERNAL_KERNEL_IN_OUT_MAP_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_NTERNAL_KERNEL_IN_OUT_MAP_H_
 
 #include <set>
 #include <map>
@@ -91,4 +91,4 @@ class InternalKernelModInOutRegistrar {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_INTERNAL_KERNEL_IN_OUT_MAP_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_NTERNAL_KERNEL_IN_OUT_MAP_H_

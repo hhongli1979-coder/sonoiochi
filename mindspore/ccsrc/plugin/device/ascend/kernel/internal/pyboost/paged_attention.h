@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_PAGED_ATTENTION_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_PAGED_ATTENTION_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_PAGED_ATTENTION_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_PAGED_ATTENTION_H_
 
 #include <memory>
 #include <string>
@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 class PagedAttention : public InternalKernelInfo {
  public:
-  PagedAttention() : InternalKernelInfo(std::move("PagedAttention")) {}
+  PagedAttention() : InternalKernelInfo(std::move(internal::kInternalPagedAttentionOpName)) {}
   ~PagedAttention() = default;
 
   void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key_cache,
@@ -93,4 +93,4 @@ class PagedAttention : public InternalKernelInfo {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_PAGED_ATTENTION_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_PAGED_ATTENTION_H_

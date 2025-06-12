@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_PYBOOST_RESHAPE_AND_CACHE_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_PYBOOST_RESHAPE_AND_CACHE_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_RESHAPE_AND_CACHE_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_RESHAPE_AND_CACHE_H_
 
 #include <memory>
 #include <string>
@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 class ReshapeAndCache : public InternalKernelInfo {
  public:
-  ReshapeAndCache() : InternalKernelInfo(std::move("ReshapeAndCache")) {}
+  ReshapeAndCache() : InternalKernelInfo(std::move(internal::kInternalReshapeAndCacheOpName)) {}
   ~ReshapeAndCache() = default;
 
   void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &key,
@@ -40,4 +40,4 @@ class ReshapeAndCache : public InternalKernelInfo {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_PYBOOST_RESHAPE_AND_CACHE_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_RESHAPE_AND_CACHE_H_

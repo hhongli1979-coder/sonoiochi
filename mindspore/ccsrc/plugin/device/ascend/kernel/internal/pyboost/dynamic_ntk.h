@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INTERNAL_PYBOOST_DYNAMIC_NTK_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INTERNAL_PYBOOST_DYNAMIC_NTK_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_DYNAMIC_NTK_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_DYNAMIC_NTK_H_
 
 #include <memory>
 #include <string>
@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 class DynamicNTK : public InternalKernelInfo {
  public:
-  DynamicNTK() : InternalKernelInfo(std::move("DynamicNTK")) {}
+  DynamicNTK() : InternalKernelInfo(std::move(internal::kInternalDynamicNTKOpName)) {}
   ~DynamicNTK() = default;
 
   void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &position_ids_tensor,
@@ -43,4 +43,4 @@ class DynamicNTK : public InternalKernelInfo {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INTERNAL_PYBOOST_DYNAMIC_NTK_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_DYNAMIC_NTK_H_
