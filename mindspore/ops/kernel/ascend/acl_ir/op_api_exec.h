@@ -171,6 +171,7 @@ class GraphCache {
         ReleaseConvertTypes(converted_params_);
         if (release_executor_func != nullptr) {
           release_executor_func(executor_);
+          executor_ = nullptr;
         }
         break;
       case ProcessCacheType::kReleaseParams:
@@ -183,6 +184,15 @@ class GraphCache {
         break;
     }
     return {};
+  }
+
+  ~GraphCache() {
+    ReleaseConvertTypes(converted_params_);
+    auto release_executor_func = device::ascend::OpApiDefaultResource::GetInstance().release_executor_func();
+    if (executor_ != nullptr && release_executor_func != nullptr) {
+      release_executor_func(executor_);
+      executor_ = nullptr;
+    }
   }
 
  private:
