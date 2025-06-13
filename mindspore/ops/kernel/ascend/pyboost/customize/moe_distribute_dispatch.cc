@@ -90,12 +90,21 @@ std::shared_ptr<runtime::PyBoostDeviceTask> CreateMoeDispatchTask(
       const auto &outputs = op->outputs();
       PyBoostUtils::MallocOpInputs(device_context, x, expert_ids, scales, x_activate_mask, expert_scales);
       PyBoostUtils::MallocOpOutputs(device_context, outputs);
-      LAUNCH_ACLNN(aclnnMoeDistributeDispatch, device_context, op->stream_id(), x, expert_ids, scales, x_activate_mask,
-                   expert_scales, params.group_ep, params.ep_world_size, params.ep_rank_id, params.moe_expert_num,
-                   params.group_tp, params.tp_world_size, params.tp_rank_id, params.expert_shard_type,
-                   params.shared_expert_num, params.shared_expert_rank_num, params.quant_mode, params.global_bs,
-                   params.expert_token_nums_type, outputs[kExpandX], outputs[kDynamicScales], outputs[kExpandIdx],
-                   outputs[kExpertTokenNums], outputs[kEpRecvCounts], outputs[kTpRecvCounts], outputs[kExpandScales]);
+      if (common::IsDisableInternal("MoeDistributeDispatch")) {
+        MS_LOG(WARNING) << "pyboost MoeDistributeDispatch apply op_type: aclnnCamMoeDistributeDispatch";
+        LAUNCH_ACLNN(aclnnCamMoeDistributeDispatch, device_context, op->stream_id(), x, expert_ids, scales, x_activate_mask,
+                   expert_scales, group_ep_imm, ep_world_size_imm, ep_rank_id_imm, moe_expert_num_imm, group_tp_imm,
+                   tp_world_size_imm, tp_rank_id_imm, expert_shard_type_imm, shared_expert_num_imm,
+                   shared_expert_rank_num_imm, quant_mode_imm, global_bs_imm, expert_token_nums_type_imm, outputs[0],
+                   outputs[1], outputs[2], outputs[3], outputs[4], outputs[5], outputs[6]);
+      } else {
+        MS_LOG(WARNING) << "pyboost MoeDistributeDispatch apply op_type: aclnnMoeDistributeDispatch";
+        LAUNCH_ACLNN(aclnnMoeDistributeDispatch, device_context, op->stream_id(), x, expert_ids, scales, x_activate_mask,
+                   expert_scales, group_ep_imm, ep_world_size_imm, ep_rank_id_imm, moe_expert_num_imm, group_tp_imm,
+                   tp_world_size_imm, tp_rank_id_imm, expert_shard_type_imm, shared_expert_num_imm,
+                   shared_expert_rank_num_imm, quant_mode_imm, global_bs_imm, expert_token_nums_type_imm, outputs[0],
+                   outputs[1], outputs[2], outputs[3], outputs[4], outputs[5], outputs[6]);
+      }
       MS_LOG(DEBUG) << "Run device task MoeDistributeDispatch end";
     });
 }
