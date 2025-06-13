@@ -1,0 +1,150 @@
+/**
+ * Copyright 2025 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "debug/checksum/checksum.h"
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+#include "debug/checksum/checksum_kernel.h"
+#include "debug/checksum/checksum_mgr.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
+
+namespace mindspore {
+namespace checksum {
+using kernel::KernelTensorPtr;
+using tensor::Tensor;
+using tensor::TensorPtr;
+
+constexpr auto kMatMul = "MatMul";
+constexpr float kCheckSumThreshold = 1e-20;
+
+// set flag to simulation error, for test only
+namespace test {
+const std::string high_inject_error(16, '\xF0');
+const std::string low_inject_error(16, '\x00');
+const char kByteInjectFlag[] = "byte_inject";
+const char kLowInjectFlag[] = "low";
+
+void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &output_kernel_tensors) {
+  if (common::AnfAlgo::HasNodeAttr(kByteInjectFlag, cnode)) {
+    auto inject_mode = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kByteInjectFlag);
+    auto stream_id = AnfAlgo::GetStreamId(cnode);
+    auto inject_data = (inject_mode == kLowInjectFlag) ? low_inject_error : high_inject_error;
+    auto output = output_kernel_tensors[0];
+    size_t inject_size = std::min(inject_data.size(), output->size());
+    MS_LOG(WARNING) << "Inject error for Node: " << cnode->fullname_with_scope() << ", stream: " << stream_id
+                    << ", mode: " << inject_mode << ", inject size: " << inject_size;
+    auto ret = output->device_address()->AsyncHostToDevice(std::vector<int64_t>(), inject_size, kTypeUnknown,
+                                                           inject_data.c_str(), stream_id);
+    if (!ret) {
+      MS_LOG(ERROR) << "Inject error failed for Node: " << cnode->fullname_with_scope();
+    }
+  }
+}
+}  // namespace test
+
+inline TensorPtr KernelTensor2Tensor(KernelTensorPtr kernel_tensor) {
+  if (!kernel_tensor) {
+    return nullptr;
+  }
+  const void *src = kernel_tensor->device_ptr();
+  auto host_type = kernel_tensor->dtype_id();
+  auto host_shape = kernel_tensor->GetShapeVector();
+  auto device_tensor = kernel_tensor->device_address();
+  MS_EXCEPTION_IF_NULL(device_tensor);
+
+  TensorPtr out_tensor = std::make_shared<Tensor>(host_type, host_shape);
+  MS_EXCEPTION_IF_NULL(out_tensor);
+  size_t host_size = LongToSize(out_tensor->data().nbytes());
+  if (host_size == 0) {
+    MS_LOG(WARNING) << "kernel tensor size is 0, skip it.";
+    return out_tensor;
+  }
+  device_tensor->CopyDeviceToHostWithoutSyncStream(out_tensor->data_c(), host_size, src, host_size);
+  return out_tensor;
+}
+
+void CheckSumViaCallback(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_kernel_tensors,
+                         const std::vector<KernelTensor *> &output_kernel_tensors,
+                         const DeviceContext *device_context) {
+  // check dimension and dtype
+  if (!CheckSumKernel::IsCheckSumSupported(input_kernel_tensors, output_kernel_tensors)) {
+    MS_VLOG(VL_ASCEND_SILENT_CHECK) << "CheckSum is not supported for MatMul node: " << cnode->fullname_with_scope();
+    return;
+  }
+
+  // multi stream protect
+  auto stream_id = AnfAlgo::GetStreamId(cnode);
+  auto &multi_stream_controller =
+    device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+  if (stream_id != kDefaultStreamIndex) {
+    multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
+  }
+
+  // launch CheckSum kernel
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "Begin CheckSum for MatMul node: " << cnode->fullname_with_scope();
+  auto kernel = CheckSumKernel(device_context);
+  KernelTensorPtr result = kernel.LaunchKernelAsync(input_kernel_tensors, output_kernel_tensors, stream_id);
+
+  // callback
+  device::CallbackFunc callback_func = [result, cnode]() mutable {
+    auto tensor = KernelTensor2Tensor(result);
+    if (tensor == nullptr || tensor->data_type() != kNumberTypeFloat32 || tensor->DataSize() != 1) {
+      MS_LOG_WITH_NODE(EXCEPTION, cnode) << "CheckSum result is invalid";
+    }
+    float result_value = static_cast<float *>(tensor->data_c())[0];
+    if (result_value < kCheckSumThreshold) {
+      MS_VLOG(VL_ASCEND_SILENT_CHECK) << "End CheckSum for MatMul node: " << cnode->fullname_with_scope()
+                                      << ", result: " << result_value << ", threshold: " << kCheckSumThreshold;
+    } else {
+      MS_LOG(WARNING) << "CheckSum result " << result_value << " exceeds threshold " << kCheckSumThreshold
+                      << ", cnode: " << cnode->fullname_with_scope();
+      CheckSumMgr::GetInstance().SetCheckSumResult(true);
+    }
+  };
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  auto callback_ret = res_manager->LaunchCallback(callback_func, stream_id);
+  if (!callback_ret) {
+    MS_LOG(ERROR) << "Async check sum callback launch fail.";
+  }
+
+  // multi stream protect
+  if (stream_id != kDefaultStreamIndex) {
+    multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
+  }
+}
+
+void AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_kernel_tensors,
+                    const std::vector<KernelTensor *> &output_kernel_tensors, const DeviceContext *device_context) {
+  if (!CheckSumMgr::GetInstance().IsCheckSumEnable()) {
+    return;
+  }
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim != nullptr && prim->name() == kMatMul) {
+    // Inject error for test
+    test::InjectByteError(cnode, output_kernel_tensors);
+    CheckSumViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
+  }
+}
+}  // namespace checksum
+}  // namespace mindspore
