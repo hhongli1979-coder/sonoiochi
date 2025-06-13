@@ -84,7 +84,18 @@ class Utils {
   static std::vector<Py_ssize_t> FormatSubscript(const py::object &subscr, Py_ssize_t size);
 };
 
-enum class LogConfig : uint8_t { kAll = 0, kBytecode, kGuard, kGraphBreak, kTraceSource, kLogMax };
+enum class LogConfig : uint8_t {
+  kAll = 0,
+  kTraceSource,
+  kTraceBytecode,
+  kGuard,
+  kGraphBreak,
+  kBytecode,
+  kRecompiles,
+  kRecompilesVerbose,
+  kMisc,  // Miscellaneous logs, only for developer
+  kLogMax
+};
 
 extern bool g_pijit_log_conf[static_cast<int>(LogConfig::kLogMax)];
 extern const std::unordered_map<std::string, LogConfig> g_pijit_log_map;
@@ -95,13 +106,24 @@ inline std::string GetPiJitLogName(LogConfig cfg) {
   return it == g_pijit_log_map.end() ? "" : it->first;
 }
 
-inline bool IsPiJitDebugLogOn(LogConfig cfg) {
+inline bool IsPiJitLogOn(LogConfig cfg) {
   constexpr int kAllIndex = static_cast<int>(LogConfig::kAll);
   return g_pijit_log_conf[kAllIndex] ? true : g_pijit_log_conf[static_cast<int>(cfg)];
 }
 
-#define PIJIT_DEBUG_LOG(module)                                                               \
-  MSLOG_IF(mindspore::kDebug, IsPiJitDebugLogOn(module), mindspore::NoExceptionType, nullptr) \
+#define __PIJIT_ALWAYS_LOG(level, module)                                                               \
+  mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, SUBMODULE_ID, \
+                       mindspore::NoExceptionType, false, nullptr) < mindspore::LogStream()             \
+                                                                       << "[" << GetPiJitLogName(module) << "] "
+#define __PIJIT_ALWAYS_LOG_DEBUG(module) __PIJIT_ALWAYS_LOG(mindspore::kDebug, module)
+#define __PIJIT_ALWAYS_LOG_INFO(module) __PIJIT_ALWAYS_LOG(mindspore::kInfo, module)
+#define __PIJIT_ALWAYS_LOG_WARNING(module) __PIJIT_ALWAYS_LOG(mindspore::kWarning, module)
+#define __PIJIT_ALWAYS_LOG_ERROR(module) __PIJIT_ALWAYS_LOG(mindspore::kError, module)
+
+#define PIJIT_ALWAYS_LOG(level, module) __PIJIT_ALWAYS_LOG_##level(module)
+
+#define PIJIT_DEBUG_LOG(module)                                                          \
+  MSLOG_IF(mindspore::kDebug, IsPiJitLogOn(module), mindspore::NoExceptionType, nullptr) \
     << "[" << GetPiJitLogName(module) << "] "
 
 /* use python format pattern */

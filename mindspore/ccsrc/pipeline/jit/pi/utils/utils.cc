@@ -618,9 +618,14 @@ bool g_pijit_log_conf[static_cast<int>(LogConfig::kLogMax)] = {false};
 
 const std::unordered_map<std::string, LogConfig> g_pijit_log_map = {
   {"all", LogConfig::kAll},
-  {"bytecode", LogConfig::kBytecode},
+  {"trace_source", LogConfig::kTraceSource},
+  {"trace_bytecode", LogConfig::kTraceBytecode},
   {"guard", LogConfig::kGuard},
   {"graph_break", LogConfig::kGraphBreak},
+  {"bytecode", LogConfig::kBytecode},
+  {"recompiles", LogConfig::kRecompiles},
+  {"recompiles_verbose", LogConfig::kRecompilesVerbose},
+  {"misc", LogConfig::kMisc},
 };
 
 }  // namespace pijit

@@ -69,7 +69,6 @@ class GraphJitConfig {
   GraphJitConfig();
   explicit GraphJitConfig(const py::object &c);
   bool GetBoolConfig(Options o) const { return o > kBoolConf && o < kIntConf ? bool_conf[o - kBoolConf] : false; }
-  bool GetLogConfig(LogConfig config) const { return IsPiJitDebugLogOn(config); }
   int getIntConfig(Options o) const { return o > kIntConf && o < kOptionsCount ? int_conf[o - kIntConf] : 0; }
   const std::set<std::string> &allowed_inline_modules() const;
 
