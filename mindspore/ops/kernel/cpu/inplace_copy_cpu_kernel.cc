@@ -36,6 +36,29 @@ enum InplaceCopyMode : int {
   CastAndBroadCast,
 };
 
+void SafeMemcpy(void *dst, void *src, size_t data_size) {
+  size_t remain_size = data_size;
+  auto dst_ptr = reinterpret_cast<char *>(dst);
+  auto src_ptr = reinterpret_cast<char *>(src);
+  while (remain_size > SECUREC_MEM_MAX_LEN) {
+    auto ret = memcpy_s(dst_ptr, SECUREC_MEM_MAX_LEN, src_ptr, SECUREC_MEM_MAX_LEN);
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "For InplaceCopyCpu, memcpy_s error. Error no: " << ret << ", dst: " << dst_ptr
+                        << ", src: " << src_ptr << ", data_size: " << SECUREC_MEM_MAX_LEN;
+    }
+    remain_size -= SECUREC_MEM_MAX_LEN;
+    dst_ptr += SECUREC_MEM_MAX_LEN;
+    src_ptr += SECUREC_MEM_MAX_LEN;
+  }
+  if (remain_size != 0U) {
+    auto ret = memcpy_s(dst_ptr, remain_size, src_ptr, remain_size);
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "For InplaceCopyCpu, memcpy_s error. Error no: " << ret << ", dst: " << dst_ptr
+                        << ", src: " << src_ptr << ", data_size: " << remain_size;
+    }
+  }
+}
+
 template <typename T>
 void UncontinugousBroadCastTo(T *input, T *output, const std::vector<int64_t> &input_shape,
                               const std::vector<int64_t> &output_shape) {
@@ -125,10 +148,7 @@ void ContinugousBroadCastTo(T *input, T *output, int64_t broadcast_dim, size_t b
   if (copy_offsets.size() * copy_size > kParallelDataLenThreshold) {
     auto copy_task = [&](size_t start, size_t end) {
       for (size_t i = start; i < end; ++i) {
-        auto ret = memcpy_s(output + copy_offsets[i].second, copy_size, input + copy_offsets[i].first, copy_size);
-        if (ret != EOK) {
-          MS_LOG(EXCEPTION) << "ContinugousBroadCastTo memcpy_s error. Error no: " << ret << ".";
-        }
+        SafeMemcpy(output + copy_offsets[i].second, input + copy_offsets[i].first, copy_size);
       }
     };
     ParallelLaunch(copy_task, copy_offsets.size(), 1.0);
@@ -256,15 +276,13 @@ void InplaceCopyCpuKernelMod::InplaceCopySameDtypeSameShape(T *input, T *output,
   if (data_size <= kDataLenThreshold) {
     auto ret = memcpy_s(output, data_size, input, data_size);
     if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memcpy_s error. Error no: " << ret << ".";
+      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memcpy_s error. Error no: " << ret << ", dst: " << output
+                        << ", src: " << input << ", data_size: " << data_size;
     }
   } else {
     auto inplace_copy_task = [&](size_t start, size_t end) {
-      size_t length = (end - start) * sizeof(T);
-      auto ret = memcpy_s(output + start, length, input + start, length);
-      if (ret != EOK) {
-        MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memcpy_s error. Error no: " << ret << ".";
-      }
+      size_t length = LongToSize((SizeToLong(end) - SizeToLong(start))) * sizeof(T);
+      SafeMemcpy(output + start, input + start, length);
     };
     ParallelLaunchAutoSearch(inplace_copy_task, data_size / sizeof(T), this, &parallel_search_info_);
   }
@@ -300,10 +318,15 @@ void InplaceCopyCpuKernelMod::InplaceCopyBroadcastTo(T *input, T *output, const 
   }
 }
 
-#define INPLACE_COPY_CPU_KERNEL_REG(SELF_DTYPE, VALUE_DTYPE, S, T)                                               \
-  {                                                                                                              \
-    KernelAttr().AddInputAttr(SELF_DTYPE).AddInputAttr(VALUE_DTYPE).AddOutputAttr(SELF_DTYPE).AddOutInRef(0, 0), \
-      &InplaceCopyCpuKernelMod::LaunchKernel<S, T>                                                               \
+#define INPLACE_COPY_CPU_KERNEL_REG(SELF_DTYPE, VALUE_DTYPE, S, T) \
+  {                                                                \
+    KernelAttr()                                                   \
+      .AddInputAttr(SELF_DTYPE)                                    \
+      .AddInputAttr(VALUE_DTYPE)                                   \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)            \
+      .AddOutputAttr(SELF_DTYPE)                                   \
+      .AddOutInRef(0, 0),                                          \
+      &InplaceCopyCpuKernelMod::LaunchKernel<S, T>                 \
   }
 
 #define INPLACE_COPY_CPU_KERNEL_REG_BY_SELF(SELF_DTYPE, S)                                 \
