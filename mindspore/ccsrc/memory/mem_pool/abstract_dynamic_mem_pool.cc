@@ -28,6 +28,7 @@
 #include "include/backend/mem_reuse/mem_pool_util.h"
 #include "include/common/utils/utils.h"
 #include "utils/log_adapter.h"
+#include "debug/profiler/profiler.h"
 
 namespace mindspore {
 namespace device {
@@ -479,6 +480,7 @@ void AbstractDynamicMemPool::ReleaseDeviceRes() {
  *    5 expand block
  */
 DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persistent_mem, bool, uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kMemoryAlloc, "");
   size_t align_size = AlignMemorySize(size);
   LockGuard lock(lock_);
   auto &&mem_buf_allocator = AllocMemBuf(align_size, from_persistent_mem, stream_id);
@@ -608,6 +610,7 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
 // The main program entry of memory free.
 void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
   LockGuard lock(lock_);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kMemoryFree, "");
   (void)DoFreeTensorMem(device_addr);
 }
 
