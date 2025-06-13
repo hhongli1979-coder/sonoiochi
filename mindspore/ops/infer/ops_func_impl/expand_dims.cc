@@ -19,11 +19,20 @@
 #include <memory>
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops_utils/op_constants.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
 BaseShapePtr ExpandDimsFuncImpl::InferShape(const PrimitivePtr &primitive,
                                             const std::vector<AbstractBasePtr> &input_args) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto jit_level = context_ptr->GetJitLevel();
+  auto execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (execution_mode == kGraphMode && (jit_level == "O0" || jit_level == "O1")) {
+    MS_LOG(EXCEPTION) << "For KBK, '" << primitive->name() << "' has not been supported in KBK mode.";
+  }
+
   auto input_x_shape_vec = input_args[kIndex0]->GetShape()->GetShapeVector();
   if (IsDynamicRank(input_x_shape_vec)) {
     ShapeVector dyn_output{abstract::Shape::kShapeRankAny};
