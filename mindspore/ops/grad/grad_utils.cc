@@ -650,12 +650,14 @@ NodePtr Scatter_(BpropBuilder *ib, const NodePtr &input, const NodePtr &dim, con
     auto scatter_zero_dim_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
       return {ScatterZeroDim(e, input, dim, index, src, reduce)};
     };
-    auto scatter_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
-      return {e->Emit("Scatter", {input, dim, index, src, reduce})};
+    auto scatter_impl = [&ib, &input, &dim, &index, &src](Emitter *e) -> NodePtrList {
+      auto input_clone = ib->Emit("Clone", {input});
+      return {e->Emit("InplaceScatterSrc", {input_clone, dim, index, src})};
     };
     return ib->Conditional(is_zero_dim_cond, scatter_zero_dim_impl, scatter_impl);
   }
-  return ib->Emit("Scatter", {input, dim, index, src, reduce});
+  auto input_clone = ib->Emit("Clone", {input});
+  return ib->Emit("InplaceScatterSrc", {input_clone, dim, index, src});
 }
 
 NodePtr ScatterOrTensorScatterElements(BpropBuilder *ib, const NodePtr &input, const NodePtr &dim, const NodePtr &index,
@@ -663,8 +665,8 @@ NodePtr ScatterOrTensorScatterElements(BpropBuilder *ib, const NodePtr &input, c
   auto dim_val = dim->BuildValue();
   if (!IsValueKnown(dim_val)) {
     NodePtr dx_zeros = ib->Zeros(input);
-    auto dx = ib->Emit("Scatter", {dx_zeros, dim, index, src, ib->EmitValue(MakeValue<int64_t>(0))});
-    return dx;
+    (void)ib->Emit("InplaceScatterSrc", {dx_zeros, dim, index, src});
+    return dx_zeros;
   }
   auto input_shape = ib->GetShape(input);
   if (input_shape.size() == 0) {
@@ -675,12 +677,14 @@ NodePtr ScatterOrTensorScatterElements(BpropBuilder *ib, const NodePtr &input, c
     auto scatter_zero_dim_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
       return {ScatterZeroDim(e, input, dim, index, src, reduce)};
     };
-    auto scatter_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
-      return {e->Emit("Scatter", {input, dim, index, src, reduce})};
+    auto scatter_impl = [&ib, &input, &dim, &index, &src](Emitter *e) -> NodePtrList {
+      auto input_clone = ib->Emit("Clone", {input});
+      return {e->Emit("InplaceScatterSrc", {input_clone, dim, index, src})};
     };
     return ib->Conditional(is_zero_dim_cond, scatter_zero_dim_impl, scatter_impl);
   }
-  return ib->Emit("Scatter", {input, dim, index, src, reduce});
+  auto input_clone = ib->Emit("Clone", {input});
+  return ib->Emit("InplaceScatterSrc", {input_clone, dim, index, src});
 }
 
 NodePtr ArgminOrArgmaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &keep_dims,
@@ -947,7 +951,7 @@ NodePtr VectorNormGrad(BpropBuilder *ib, const NodePtr &input_node, const NodePt
   if (p_value == 2.0) {
     auto scale_v = ib->Div(dout, out);
     auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
-    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
+    (void)ib->Emit("InplaceMaskedFillTensor", {scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v))});
     return ib->Mul(input, scale_v);
   }
   if (std::isinf(p_value)) {
@@ -967,7 +971,7 @@ NodePtr VectorNormGrad(BpropBuilder *ib, const NodePtr &input_node, const NodePt
     auto max_cnt = ib->SumExt(ib->NotEqual(equal_max, tensor_zero), dim, ib->Value(true), ib->EmitValue(kNone));
     auto scale_v = ib->Div(dout, max_cnt);
     auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+    (void)ib->Emit("InplaceMaskedFillTensor", {scale_v, equal_zero, tensor_zero});
     auto grad_input = ib->Mul(input_scaled, scale_v);
     if (input_typeid == kNumberTypeBFloat16) {
       grad_input = ib->Cast(grad_input, kBFloat16);
@@ -980,14 +984,14 @@ NodePtr VectorNormGrad(BpropBuilder *ib, const NodePtr &input_node, const NodePt
     auto input_scaled = ib->Mul(ib->PowTensorScalar(input_abs, ib->Value(p_value - 1)), input_sgn);
     auto scale_v = ib->Div(dout, ib->PowTensorScalar(out, ib->Value(p_value - 1)));
     auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+    (void)ib->Emit("InplaceMaskedFillTensor", {scale_v, equal_zero, tensor_zero});
     return ib->Mul(input_scaled, scale_v);
   }
   auto input_abs = ib->Abs(input);
   auto input_scaled = ib->Mul(ib->PowTensorScalar(input_abs, ib->Value(p_value - 2)), input);
   auto scale_v = ib->Div(dout, ib->PowTensorScalar(out, ib->Value(p_value - 1)));
   auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-  scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+  (void)ib->Emit("InplaceMaskedFillTensor", {scale_v, equal_zero, tensor_zero});
   return ib->Mul(input_scaled, scale_v);
 }
 }  // namespace mindspore::expander::bprop
