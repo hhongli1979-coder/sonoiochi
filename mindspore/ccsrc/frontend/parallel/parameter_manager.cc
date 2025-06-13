@@ -97,7 +97,8 @@ static ParameterUsersInfo FindRefKeyNodeUsers(const RefKeyPair &ref_key_pair, bo
     MS_LOG(EXCEPTION) << "Find parameter by ref key node failed";
   }
   MS_EXCEPTION_IF_NULL(parameters[0]);
-  parameter_user_info.first = parameters[0]->cast<ParameterPtr>()->name();
+  auto parameters_ptr = parameters[0]->cast<ParameterPtr>();
+  parameter_user_info.first = parameters_ptr->name();
   parameter_user_info.second.first = parameters[0];
   MS_EXCEPTION_IF_NULL(cnode_func_graph);
   auto candidate_set_by_para = cnode_func_graph->manager()->node_users()[parameters[0]];
@@ -159,7 +160,9 @@ static ParameterUsersInfo FindParameterNodeUsers(const AnfNodePtr &node, const s
     }
   }
   MS_EXCEPTION_IF_NULL(node);
-  parameter_user_info.first = node->cast<ParameterPtr>()->name();
+  auto node_param = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(node_param);
+  parameter_user_info.first = node_param->name();
   parameter_user_info.second.first = node;
   return parameter_user_info;
 }
@@ -727,6 +730,7 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
     for (auto &be_cloned_parameter_node : sub_root_params) {
       MS_EXCEPTION_IF_NULL(be_cloned_parameter_node);
       auto be_cloned_parameter = be_cloned_parameter_node->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(be_cloned_parameter);
       auto param_value_in = be_cloned_parameter->param_info();
       // get the be cloned index
       MS_EXCEPTION_IF_NULL(param_value_in);
@@ -908,6 +912,7 @@ static std::pair<AnfNodePtr, bool> FindParameterByParameter(const AnfNodePtr &no
     MS_LOG_WITH_NODE(EXCEPTION, node) << "The node is not a parameter, node:" << node->DebugString();
   }
   auto node_param_ptr = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(node_param_ptr);
   if (node_param_ptr->has_default()) {
     auto param_ptr = node->user_data<parallel::TensorLayout>();
     if (param_ptr) {
@@ -1081,6 +1086,7 @@ ValuePtr ValueSequeueScale(const ValuePtr &value_seq, const Shape &scale, size_t
 void ReplaceAdaSumStridedSliceValue(const CNodePtr &stridedslice_cnode1,
                                     const std::shared_ptr<TensorLayout> &target_param_layout,
                                     size_t slice_expand_ratio) {
+  MS_EXCEPTION_IF_NULL(target_param_layout);
   auto target_param_info = std::make_shared<TensorInfo>(target_param_layout->SqueezeShape());
   MS_EXCEPTION_IF_NULL(target_param_info);
   Dimensions param_strategy = target_param_info->InferStrategy();
@@ -1299,12 +1305,16 @@ void HandleAdaSumPureModelParallel(const AnfNodePtr &node) {
   int64_t rank_dis = abs(origin_dest_rank - rank);
   if (rank_dis == ADASUM_MIN_DIS && IsPrimitiveCNode(pre_cnode, prim::kPrimStridedSlice)) {
     MS_EXCEPTION_IF_NULL(pre_cnode);
-    auto squeeze_node = pre_cnode->cast<CNodePtr>()->input(1);
+    auto pre_cnode_ptr = pre_cnode->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(pre_cnode_ptr);
+    auto squeeze_node = pre_cnode_ptr->input(1);
     if (!IsPrimitiveCNode(squeeze_node, prim::kPrimSqueeze)) {
       return;
     }
     MS_EXCEPTION_IF_NULL(squeeze_node);
-    auto squeeze_input = squeeze_node->cast<CNodePtr>()->input(1);
+    auto squeeze_node_ptr = squeeze_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(squeeze_node_ptr);
+    auto squeeze_input = squeeze_node_ptr->input(1);
     auto manager = squeeze_node->func_graph()->manager();
     AnfNodeIndexSet squeeze_input_node_user_set = manager->node_users()[squeeze_input];
     for (auto &squeeze_input_user : squeeze_input_node_user_set) {
@@ -1336,7 +1346,10 @@ bool HandleAdaSum(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_n
     std::string target_param;
     MS_EXCEPTION_IF_NULL(node);
     CNodePtr cnode = node->cast<CNodePtr>();
-    PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0)->cast<ValueNodePtr>());
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto cn_input = cnode->input(0);
+    MS_EXCEPTION_IF_NULL(cn_input);
+    PrimitivePtr prim = GetValueNode<PrimitivePtr>(cn_input->cast<ValueNodePtr>());
     MS_EXCEPTION_IF_NULL(prim);
     if (!prim->HasAttr(TARGET_PARAM)) {
       continue;
@@ -1408,6 +1421,7 @@ void ResetMirrorAttr(const PrimitivePtr &prim, const RankList &new_group) {
     MS_LOG(EXCEPTION) << "Create new mirror group failed in adasum, new group is: " << new_group;
   }
   auto new_group_name = MakeValue(adasum_mirror_group.name());
+  MS_EXCEPTION_IF_NULL(prim);
   prim->set_attr(GROUP, new_group_name);
   prim->set_attr(DEV_NUM, MakeValue<int64_t>(SizeToLong(new_group.size())));
   std::string rank_list_name = g_device_manager->FindRankListNameByHashName(adasum_mirror_group.name());
