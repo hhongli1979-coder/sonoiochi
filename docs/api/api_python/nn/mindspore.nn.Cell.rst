@@ -844,7 +844,7 @@
 
     .. py:method:: update_parameters_name(prefix='', recurse=True)
 
-        给网络参数名称添加 `prefix` 前缀字符串。
+        给网络参数名称添加 `prefix` 前缀字符串。手动修改网络结构后，建议调用此接口更新参数名。
 
         参数：
             - **prefix** (str) - 前缀字符串。默认值： ``''`` 。
