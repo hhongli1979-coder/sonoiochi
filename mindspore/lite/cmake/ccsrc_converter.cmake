@@ -24,8 +24,8 @@ if(MSLITE_ENABLE_CONVERTER)
     set(SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
     set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../tools)
 #     set(NEW_CCSRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ccsrc)
-    set(NEW_OPS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ops)
-    set(CCSRC_SRC
+#     set(NEW_OPS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../ops)
+#     set(CCSRC_SRC
         #     ${CCSRC_DIR}/backend/backend_manager/backend_jit_config.cc
         #     ${CCSRC_DIR}/backend/common/optimizer/pattern_engine.cc
         #     ${CCSRC_DIR}/backend/common/optimizer/visitor.cc
@@ -38,13 +38,13 @@ if(MSLITE_ENABLE_CONVERTER)
         #     ${OPS_DIR}/kernel/common/kernel_tensor.cc
         #     ${OPS_DIR}/kernel/common/kernel_factory.cc
         #     ${OPS_DIR}/kernel/common/format_utils.cc
-            ${NEW_OPS_DIR}/kernel/common/kernel_tensor.cc
-            ${NEW_OPS_DIR}/kernel/common/kernel_factory.cc
-            ${NEW_OPS_DIR}/kernel/common/format_utils.cc
+        #     ${NEW_OPS_DIR}/kernel/common/kernel_tensor.cc
+        #     ${NEW_OPS_DIR}/kernel/common/kernel_factory.cc
+        #     ${NEW_OPS_DIR}/kernel/common/format_utils.cc
         #     ${CCSRC_DIR}/utils/convert_utils.cc
         #     ${CCSRC_DIR}/common/env_vars.cc
         #     ${NEW_CCSRC_DIR}/utils/convert_utils.cc
-            )
+        #     )
 
     if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
         set(CCSRC_SRC ${CCSRC_SRC}
@@ -73,23 +73,23 @@ if(MSLITE_ENABLE_CONVERTER)
                 # ${CCSRC_DIR}/backend/common/session/anf_runtime_algorithm.cc
                 # ${CCSRC_DIR}/runtime/device/res_manager/hal_res_manager.cc
                 # ${CCSRC_DIR}/runtime/device/res_manager/multi_stream_controller.cc
-                ${NEW_OPS_DIR}/kernel/common/kernel_build_info.cc
+                # ${NEW_OPS_DIR}/kernel/common/kernel_build_info.cc
                 # ${NEW_CCSRC_DIR}/kernel/kernel_info.cc
                 # ${NEW_CCSRC_DIR}/utils/comm_manager.cc
                 ${SRC_DIR}/extendrt/utils/tensor_utils.cc
                 )
     endif()
 
-    if(NOT WIN32)
-        set(CCSRC_SRC ${CCSRC_SRC}
+#     if(NOT WIN32)
+#         set(CCSRC_SRC ${CCSRC_SRC}
                 # ${CCSRC_DIR}/utils/anfalgo.cc
                 # ${CCSRC_DIR}/utils/utils.cc
                 # ${CCSRC_DIR}/utils/parallel_context.cc
                 # ${NEW_CCSRC_DIR}/utils/anfalgo.cc
                 # ${NEW_CCSRC_DIR}/utils/utils.cc
                 # ${NEW_CCSRC_DIR}/utils/parallel_context.cc
-                )
-    endif()
+#                 )
+#     endif()
 
     if(ENABLE_GPU)
         add_compile_definitions(ENABLE_GPU)
