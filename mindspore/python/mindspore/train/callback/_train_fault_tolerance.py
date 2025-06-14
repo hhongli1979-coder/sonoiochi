@@ -355,8 +355,8 @@ class TrainFaultTolerance(Callback):
     def _only_enable_tsp(self):
         """Check if only configured MS_ENABLE_TFT='{TSP:1}'"""
         env_enable = os.getenv("MS_ENABLE_TFT", "")
-        non_nice_flags = ["TTP:1", "UCE:1", "ARF:1", "TRE:1"]
-        if any(flag in env_enable for flag in non_nice_flags):
+        non_tsp_flags = ["TTP:1", "UCE:1", "ARF:1", "TRE:1"]
+        if any(flag in env_enable for flag in non_tsp_flags):
             return False
         return "TSP:1" in env_enable
 
