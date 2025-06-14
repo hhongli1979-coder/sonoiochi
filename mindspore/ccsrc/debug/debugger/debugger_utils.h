@@ -58,6 +58,11 @@ BACKEND_COMMON_EXPORT void DumpDataViaCallback(const CNodePtr &cnode,
 
 BACKEND_COMMON_EXPORT std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr);
 
+BACKEND_COMMON_EXPORT void CheckSumViaCallback(const CNodePtr &cnode,
+                                               const std::vector<KernelTensor *> &input_kernel_tensors,
+                                               const std::vector<KernelTensor *> &output_kernel_tensors,
+                                               const DeviceContext *device_context);
+                                               
 // get the full name of a tensor, which is the name used in TensorLoader
 std::string GetTensorFullName(const debugger::TensorProto &tensor);
 }  // namespace mindspore

@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include "backend/common/session/session_basic.h"
+#include "debug/checksum/checksum_kernel.h"
 #include "debug/data_dump/device_statistic/kernel_launcher.h"
 #include "debug/data_dump/tensor_info_collect.h"
 #include "debug/data_dump/tensor_statistic.h"
@@ -836,6 +837,56 @@ std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
     error_info = "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
   return error_info;
+}
+
+void CheckSumViaCallback(const CNodePtr &cnode,
+                         const std::vector<KernelTensor *> &input_kernel_tensors,
+                         const std::vector<KernelTensor *> &output_kernel_tensors,
+                         const DeviceContext *device_context) {
+  auto debugger = Debugger::GetInstance();
+  if (!debugger) {
+    return;
+  }
+
+  // multi stream protect
+  auto stream_id = AnfAlgo::GetStreamId(cnode);
+  auto &multi_stream_controller =
+    device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+  if (stream_id != kDefaultStreamIndex) {
+    multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
+  }
+
+  // Check dimension and dtype
+  if (!checksum::CheckSumKernel::IsCheckSumSupported(input_kernel_tensors, output_kernel_tensors)) {
+    MS_VLOG(VL_ASCEND_SILENT_CHECK) << "CheckSum is not supported for MatMul node: " << cnode->fullname_with_scope();
+    return;
+  }
+  // launch CheckSum kernel
+  MS_VLOG(VL_ASCEND_SILENT_CHECK) << "CheckSum for MatMul node: " << cnode->fullname_with_scope();
+  auto kernel = checksum::CheckSumKernel(device_context);
+  auto result = kernel.LaunchKernelAsync(input_kernel_tensors, output_kernel_tensors, stream_id);
+  // TODO: callback print
+  device::CallbackFunc callback_func = [result, cnode]() mutable {
+    auto tensor = KernelTensor2Tensor(result);
+    MS_VLOG(VL_ASCEND_SILENT_CHECK) << "CheckSum test, cnode: " << cnode->fullname_with_scope() << ", shape: "
+                                    << ShapeToString(tensor->shape()) << ", type: "
+                                    << TypeIdToString(tensor->data_type()) << ", value: " << TensorToString(tensor);
+  };
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  auto callback_ret = res_manager->LaunchCallback(callback_func, stream_id);
+  if (!callback_ret) {
+    MS_LOG(ERROR) << "Async check sum callback launch fail.";
+  }
+  // multi stream protect
+  if (stream_id != kDefaultStreamIndex) {
+    multi_stream_controller->DispatchRecordWaitEvent(kDefaultStreamIndex, stream_id);
+  }
 }
 
 void Dump(const KernelGraphPtr &graph, uint32_t rank_id) {

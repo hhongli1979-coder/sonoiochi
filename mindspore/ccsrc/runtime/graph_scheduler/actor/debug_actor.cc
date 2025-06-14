@@ -32,6 +32,7 @@
 #endif
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
+#include "debug/checksum/checksum_mgr.h"
 #include "debug/profiler/profiling.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
 #include "debug/data_dump/overflow_counter.h"
@@ -51,6 +52,31 @@ void DebugActor::DebugPreLaunch(const AnfNodePtr &node, const std::vector<Kernel
 namespace {
 static const char kTensorDumpFlag[] = "td_flag";
 static const char kNameSeparator[] = "|";
+static const char kMatMul[] = "MatMul";
+const string high_inject_error(16, '\xFF');
+const string low_inject_error(16, '\x00');
+const string kByteInjectFlag{"byte_inject"};
+const string kLowByteInject{"low"};
+
+void InjectByteError(const CNodePtr &cnode, const std::vector<KernelTensor *> &output_kernel_tensors) {
+  if (common::AnfAlgo::HasNodeAttr(kByteInjectFlag, cnode)) {
+    auto inject_mode = common::AnfAlgo::GetNodeAttr<string>(cnode, kByteInjectFlag);
+    auto stream_id = AnfAlgo::GetStreamId(cnode);
+
+    auto inject_data = inject_mode == kLowByteInject ? low_inject_error : high_inject_error;
+    auto first_output = output_kernel_tensors.at(0);
+    const size_t inject_size = std::min(first_output->size(), inject_data.size());
+    MS_LOG(WARNING) << "error inject for node: " << cnode->fullname_with_scope() << "stream id is " << stream_id
+                    << ", inject mode is " << inject_mode << ", inject size is " << inject_size;
+    auto ret = first_output->device_address()->AsyncHostToDevice(std::vector<int64_t>(), inject_size, kTypeUnknown,
+                                                                 inject_data.c_str(), stream_id);
+    if (!ret) {
+      MS_LOG(ERROR) << cnode->fullname_with_scope() << " inject failed.";
+      return;
+    }
+  }
+}
+
 }  // namespace
 
 /*
@@ -87,6 +113,7 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Kerne
   MS_LOG(INFO) << "kernel by kernel debug for node: " << cnode->fullname_with_scope() << ", device type is "
                << device_context->GetDeviceType();
   if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
+    AscendCheckSum(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, device_context);
 #ifdef ENABLE_DEBUGGER
     AscendKbkDump(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, device_context);
 #endif
@@ -189,6 +216,24 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTe
   exec_order_ += 1;
 }
 #endif
+
+/*
+ * Feature group: CheckSum, Ascend.
+ * Target device group: Ascend.
+ * Runtime category: MindRT.
+ * Description: CheckSum for the MatMul operator.
+ */
+void DebugActor::AscendCheckSum(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_kernel_tensors,
+                                const std::vector<KernelTensor *> &output_kernel_tensors,
+                                const DeviceContext *device_context) {
+  if (!checksum::CheckSumMgr::GetInstance().IsCheckSumEnable()) return;
+  auto prim = GetCNodePrimitive(cnode);
+  if (prim != nullptr && prim->name() == kMatMul) {
+    InjectByteError(cnode, output_kernel_tensors);
+    CheckSumViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
+  }
+}
+
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend, GPU.
