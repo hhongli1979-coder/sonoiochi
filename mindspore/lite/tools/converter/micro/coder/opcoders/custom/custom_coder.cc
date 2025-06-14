@@ -32,10 +32,22 @@ std::map<Tensor *, void *> CustomCoder::const_tensor_map_;
 
 void CustomCoder::Populate(const void *prim) {
   auto op = static_cast<const schema::Primitive *>(prim)->value_as_Custom();
+  if (op == nullptr) {
+    MS_LOG(ERROR) << "Primitive is not Custom";
+    return;
+  }
   type_ = op->type()->str();
+  if (op->attr() == nullptr) {
+    MS_LOG(ERROR) << "Primitive attr is nullptr";
+    return;
+  }
   for (size_t i = 0; i < op->attr()->size(); ++i) {
     auto attr = op->attr()->Get(i);
     std::string data;
+    if (attr->data() == nullptr) {
+      MS_LOG(ERROR) << "attr data is nullptr";
+      return;
+    }
     for (size_t j = 0; j < attr->data()->size(); ++j) {
       data.push_back(static_cast<char>(attr->data()->Get(j)));
     }
