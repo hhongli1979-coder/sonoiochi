@@ -33,7 +33,6 @@ namespace mindspore {
 namespace opt {
 namespace {
 void LabelInputNodes(const CNodePtr &first_all2all) {
-  MS_LOG(ERROR) << "=======first_all2all:" << first_all2all->DebugString();
   std::queue<AnfNodePtr> anf_queue;
   anf_queue.push(first_all2all);
   std::unordered_set<AnfNodePtr> visited;
