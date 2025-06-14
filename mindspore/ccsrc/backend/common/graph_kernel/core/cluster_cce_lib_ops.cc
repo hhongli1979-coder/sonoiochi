@@ -109,6 +109,9 @@ void ClusterCceLibOps::ReorderSubGraphInputs(const AnfNodePtr &custom_node, cons
     return;
   }
   auto fg = GetCNodeFuncGraph(custom_cnode);
+  if (!fg) {
+    return;
+  }
   auto nodes = TopoSort(fg->output());
   for (auto &node : nodes) {
     bool node_in_oplist = std::any_of(op_list_.begin(), op_list_.end(),
