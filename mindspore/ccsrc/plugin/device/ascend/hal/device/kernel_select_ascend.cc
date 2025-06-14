@@ -732,7 +732,9 @@ std::tuple<bool, std::string, ExceptionType, bool> SelectKernelInfoWithMsg(const
 bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   MS_EXCEPTION_IF_NULL(node);
-
+  if (IsPrimitiveCNode(node, prim::kPrimCustomV2)) {
+    return true;
+  }
   if (IsPrimitiveCNode(node, prim::kPrimCustom)) {
     auto primitive = GetCNodePrimitive(node);
     auto op_type = GetValue<std::string>(primitive->GetAttr("reg_op_name"));

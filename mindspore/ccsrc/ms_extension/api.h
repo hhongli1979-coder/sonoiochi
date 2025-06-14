@@ -18,9 +18,11 @@
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
 
+#include "mindspore/ccsrc/frontend/operator/custom/func_register.h"
 #include "mindspore/ccsrc/pynative/grad/function.h"
 #include "ms_extension/common/tensor.h"
 #include "ms_extension/pynative/pyboost_extension.h"
+#include "ms_extension/graph/graph_extension.h"
 
 // ascend files
 #ifdef CUSTOM_ASCEND_OP

@@ -1,13 +1,12 @@
 approvers:
-- ginfung #
-- liangzhibo
-- huangbingjian
-- Margaret_wangrui
-- zh_qh
+- dayschan #
+- zichun_ye
+- yuchaojie
+- reku1997
+- jjfeing
+- liujunzhu
 
-reviewers:
-- dingjinshan
-- chaijinwei
+
 
 options:
     no_parent_owners: true

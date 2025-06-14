@@ -40,7 +40,7 @@ from mindspore.communication.management import get_rank, GlobalComm
 from ._ms_kernel import determine_variable_usage
 from ._custom_grad import autodiff_bprop
 from ._pyfunc_registry import add_pyfunc
-from ._custom_ops_utils import ExtensionBuilder, CustomCodeGenerator, CustomInfoGenerator
+from ._custom_ops_utils import ExtensionBuilder, CustomV2, CustomCodeGenerator, CustomInfoGenerator
 
 if platform.system() != "Windows":
     import fcntl
@@ -1417,8 +1417,23 @@ class CustomOpBuilder:
         """
         if self.name in CustomOpBuilder._loaded_ops:
             return CustomOpBuilder._loaded_ops[self.name]
+
+        @ms.jit_class
+        class ModuleWrapper:
+            def __init__(self, mod_name, module):
+                self.mod_name = mod_name
+                self.module = module
+
+            def __getattr__(self, op_name):
+                try:
+                    op_func = getattr(self.module, op_name)
+                    return CustomV2(op_name, op_func)
+                except AttributeError:
+                    raise AttributeError(f"Module '{self.mod_name}' has no attribute '{op_name}'")
+
         module_path = self.build()
         mod = self._import_module(module_path)
+        mod = ModuleWrapper(self.name, mod)
         CustomOpBuilder._loaded_ops[self.name] = mod
         return mod
 
