@@ -20,9 +20,14 @@ import mindspore.runtime as rt
 from mindspore.ops import operations as P
 from mindspore.common.api import _pynative_executor
 from tests.mark_utils import arg_mark
-from tests.device_utils import set_device
+from tests.device_utils import set_device, get_device_id
 import shutil
 import os
+import acl
+import numpy as np
+
+GB_TO_BYTE = 1024 << 20
+FLOAT32_SIZE = 4
 
 class Net(nn.Cell):
     def __init__(self):
@@ -290,3 +295,35 @@ def test_memory_replay():
             if os.path.isdir(d):
                 shutil.rmtree(d)
         raise e
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_huge_page_reserve_vmm():
+    """
+    Feature: reserve huge page for vmm.
+    Description: Test whether huge page memory is reserved for vmm.
+    Expectation: When huge page is reserved, use normal memory.
+    """
+    # huge page memory of Ascend device
+    ACL_HBM_MEM_HUGE = 4
+    # use a 100MB tensor to test whether huge page memory is reserved
+    test_tensor_size_gb = 0.1
+    # make sure the amount of huge page memory used is
+    # greater than the amount of free huge page memory
+    test_tensor_size_actual = test_tensor_size_gb * 2
+    tensor_size = int(GB_TO_BYTE * test_tensor_size_actual / FLOAT32_SIZE)
+    set_device()
+    os.environ['MS_ALLOC_CONF'] = "enable_vmm:true"
+    device_id = get_device_id()
+    acl.rt.set_device(int(device_id))
+    huge_page_free, _, ret = acl.rt.get_mem_info(ACL_HBM_MEM_HUGE)
+    assert ret == 0
+    huge_page_free_gb = round(huge_page_free / GB_TO_BYTE, 5)
+    huge_page_reserve_gb = max(huge_page_free_gb - test_tensor_size_gb, test_tensor_size_gb)
+    ms.runtime.set_memory(huge_page_reserve_size="%sGB" % huge_page_reserve_gb)
+    net = Net()
+    net(Tensor(np.random.rand(tensor_size), ms.float32))
+    huge_page_free, _, ret = acl.rt.get_mem_info(ACL_HBM_MEM_HUGE)
+    assert ret == 0
+    huge_page_free_gb = huge_page_free / GB_TO_BYTE
+    assert huge_page_free_gb >= huge_page_reserve_gb
+
