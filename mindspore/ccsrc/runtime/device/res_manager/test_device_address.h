@@ -270,13 +270,10 @@ class TestResManager : public device::HalResBase {
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override {}
   bool SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
-                size_t stream_id) const override {
-    return true;
-  }
+                size_t stream_id) const override;
+
   bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
-                 size_t stream_id) const override {
-    return true;
-  }
+                 size_t stream_id) const override;
 };
 }  // namespace test
 }  // namespace runtime
