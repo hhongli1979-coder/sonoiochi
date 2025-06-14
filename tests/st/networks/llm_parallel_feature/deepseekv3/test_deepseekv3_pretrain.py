@@ -92,6 +92,7 @@ def test_deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_deredundency_8p_gmm():
                               "pp_1f1b_overlap": "MorphAllGather,MorphReduceScatter"}
 
     deepseek_config = DeepseekConfig(parallel_speed_up_json=parallel_speed_up_json,
+                                     num_samples=2000,
                                      use_gmm=True,
                                      enable_deredundency=True,
                                      npu_nums_per_device=2)
