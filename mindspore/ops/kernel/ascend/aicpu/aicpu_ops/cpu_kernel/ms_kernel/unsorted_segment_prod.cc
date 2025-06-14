@@ -86,7 +86,8 @@ uint32_t UnsortedSegmentProdCpuKernel::UnsortedSegmentProdComputeTemplate(CpuKer
       max_core_num = IntegerCast<uint32_t>(ctx, reshapesize);
     }
     // calculation process
-    auto shard_unsorted_segment_prod = [&](int64_t start, int64_t end) {
+    auto shard_unsorted_segment_prod = [segmentids, numsegments, output_y, input_x, reshapesize, id_size](int64_t start,
+                                                                                                          int64_t end) {
       for (int64_t i = 0; i < id_size; i++) {
         if (*(segmentids + i) < *numsegments) {
           for (int64_t j = start; j < end; j++) {

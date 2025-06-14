@@ -128,7 +128,7 @@ uint32_t UpperBoundCpuKernel::UpperBoundCompute(CpuKernelContext &ctx) {
     if (sum_core_num > values_data_num) {
       sum_core_num = values_data_num;
     }
-    auto shard_compute = [&](size_t start, size_t end) {
+    auto shard_compute = [=, &values_data_addr, &sorted_x_data_addr, &output_data_addr](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         int64_t seq_row = i / values_data_column;
         int64_t low = seq_row * sorted_x_data_column;

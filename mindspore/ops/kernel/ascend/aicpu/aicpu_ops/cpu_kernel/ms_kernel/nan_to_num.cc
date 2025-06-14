@@ -63,7 +63,7 @@ uint32_t NanToNumCpuKernel::NanToNumCompute(CpuKernelContext &ctx) {
       }
     }
   } else {
-    auto shard_nan_to_num = [&](size_t start, size_t end) {
+    auto shard_nan_to_num = [x_size, x_addr, y_addr, attr_posinf, attr_neginf, attr_nan](size_t start, size_t end) {
       for (size_t i = 0; i < x_size; i++) {
         if (x_addr[i] > static_cast<T>(0) && std::isinf(static_cast<double>(x_addr[i]))) {
           y_addr[i] = static_cast<T>(attr_posinf);

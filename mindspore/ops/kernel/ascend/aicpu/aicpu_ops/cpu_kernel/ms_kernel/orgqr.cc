@@ -138,7 +138,7 @@ uint32_t OrgqrCpuKernel::OrgqrCompute(CpuKernelContext &ctx) {
     if (max_core_num > matrix_num) {
       max_core_num = matrix_num;
     }
-    auto shard_qr = [&](size_t start, size_t end) {
+    auto shard_qr = [y, x, tau, m, n, p](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         Eigen::Map<MartrixXd> martrix_y(y + i * m * n, m, n);
         Eigen::Map<MartrixXd> martrix_x(x + i * m * n, m, n);
@@ -201,7 +201,7 @@ uint32_t OrgqrCpuKernel::OrgqrComputeComplex(CpuKernelContext &ctx) {
     if (max_core_num > matrix_num) {
       max_core_num = matrix_num;
     }
-    auto shard_qr = [&](size_t start, size_t end) {
+    auto shard_qr = [y, x, m, n, p, tau](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         Eigen::Map<MartrixXd> martrix_y(y + i * m * n, m, n);
         Eigen::Map<MartrixXd> martrix_x(x + i * m * n, m, n);

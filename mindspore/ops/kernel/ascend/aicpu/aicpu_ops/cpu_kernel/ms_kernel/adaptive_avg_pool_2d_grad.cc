@@ -66,7 +66,7 @@ uint32_t AdaptiveAvgPool2dGradOutFrame(CpuKernelContext &ctx, AdaptiveCalcArgs<S
   if (max_core_num_total > total_size) {
     max_core_num_total = total_size;
   }
-  auto shard_init = [&](int64_t start, int64_t end) {
+  auto shard_init = [&args](int64_t start, int64_t end) {
     for (auto c = start; c < end; c++) {
       args.output_data[c] = 0;
     }

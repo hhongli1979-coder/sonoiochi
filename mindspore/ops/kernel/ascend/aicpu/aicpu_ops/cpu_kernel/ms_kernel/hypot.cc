@@ -94,7 +94,7 @@ uint32_t NoBcastComputeParallel(CpuKernelContext &ctx, const BcastShapeType &typ
     max_core_num = IntegerCast<uint32_t>(ctx, data_num);
   }
 
-  auto sharder_hypot = [&](int64_t start, int64_t end) {
+  auto sharder_hypot = [in0, in1, out, type, &ctx](int64_t start, int64_t end) {
     switch (type) {
       case BcastShapeType::SAME_SHAPE:
         for (int64_t i = start; i < end; ++i) {

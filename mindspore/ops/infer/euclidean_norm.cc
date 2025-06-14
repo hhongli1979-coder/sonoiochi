@@ -54,7 +54,7 @@ void ReduceAxes(std::vector<int64_t> *output_shape, std::vector<int64_t> *axes, 
   MS_EXCEPTION_IF_NULL(axes);
   MS_EXCEPTION_IF_NULL(output_shape);
   auto prim_name = primitive->name();
-  auto validateAndConvertAxis = [&](int64_t &axis) {
+  auto validateAndConvertAxis = [input_rank, prim_name](int64_t &axis) {
     CheckAndConvertUtils::CheckInRange("axes value", axis, kIncludeLeft, {-input_rank, input_rank}, prim_name);
     if (axis < 0) {
       axis += input_rank;

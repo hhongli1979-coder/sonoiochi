@@ -76,7 +76,7 @@ uint32_t GluCpuKernel::SplitWithDimZero(CpuKernelContext &ctx, T *input_data_ptr
   // set output[1]
   uint32_t min_core_num = 1;
   int64_t max_core_num = std::max(min_core_num, aicpu::CpuKernelUtils::GetCPUNum(ctx) - kResvCpuNum);
-  auto sharder_glu = [&](int64_t start, int64_t end) {
+  auto sharder_glu = [input_copy_ptr, output_data_ptr, input_data_ptr](int64_t start, int64_t end) {
     for (int64_t k = start; k < end; k++) {
       T val = *(input_copy_ptr + k);
       *(output_data_ptr + k) = (T(1) / (T(1) + exp(-val))) * (*(input_data_ptr + k));

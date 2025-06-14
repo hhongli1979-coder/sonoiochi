@@ -156,7 +156,9 @@ void FillCpuKernel::FillOutput(CpuKernelContext &ctx, const Tensor *value_tensor
       max_core_num = IntegerCast<uint32_t>(ctx, data_num);
     }
 
-    auto shared_fill = [&](int64_t start, int64_t end) { SpecialFillOutput<T>(start, end, output_data, value); };
+    auto shared_fill = [this, output_data, value](int64_t start, int64_t end) {
+      SpecialFillOutput<T>(start, end, output_data, value);
+    };
 
     CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, shared_fill);
   } else {

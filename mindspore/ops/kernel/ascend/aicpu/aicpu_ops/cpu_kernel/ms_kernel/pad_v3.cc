@@ -510,7 +510,7 @@ uint32_t PadV3CpuKernel::DoCompute(CpuKernelContext &ctx) {
     for (size_t i = 1; i < paddings.size(); i += kStep2) {
       std::swap(paddings[i - 1], paddings[i]);
     }
-    auto shard_padv3_reflcet = [&](int64_t start, int64_t end) {
+    auto shard_padv3_reflcet = [&ctx](int64_t start, int64_t end) {
       for (int p = start; p < end; p++) {
         ReflectModeCompute<T>(ctx, p);
       }
@@ -531,7 +531,7 @@ uint32_t PadV3CpuKernel::DoCompute(CpuKernelContext &ctx) {
     for (size_t i = 1; i < paddings.size(); i += kStep2) {
       std::swap(paddings[i - 1], paddings[i]);
     }
-    auto shard_padv3_edge = [&](int64_t start, int64_t end) {
+    auto shard_padv3_edge = [this, &ctx](int64_t start, int64_t end) {
       for (int p = start; p < end; p++) {
         EdgeModeCompute<T>(ctx, p);
       }

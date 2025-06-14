@@ -315,7 +315,7 @@ uint32_t PadV3GradCpuKernel::PadV3GradCompute(CpuKernelContext &ctx) {
     CUST_KERNEL_LOG_ERROR(ctx, "memset_s error, ret=%d", ret);
     return KERNEL_STATUS_INNER_ERROR;
   }
-  auto shard_padv3_grad = [&](int64_t start, int64_t end) {
+  auto shard_padv3_grad = [this, &input, &output](int64_t start, int64_t end) {
     for (int p = start; p < end; p++) {
       PadV3GradCompute1<T>(input, output, p);
     }

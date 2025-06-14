@@ -124,7 +124,7 @@ uint32_t XdivyCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
     if (data_num <= kParallelDataNumSameShapeMid) {
       max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
     }
-    auto sharder_div = [&](int64_t start, int64_t end) { SpecialCompute<T>(type, start, end, ctx); };
+    auto sharder_div = [type, &ctx](int64_t start, int64_t end) { SpecialCompute<T>(type, start, end, ctx); };
     if (max_core_num == 0) {
       CUST_KERNEL_LOG_ERROR(ctx, "max_core_num could not be 0.");
     }
@@ -148,7 +148,7 @@ uint32_t XdivyCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
     if (data_num <= kParallelDataNumMid) {
       max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
     }
-    auto sharder_div = [&](int64_t start, int64_t end) {
+    auto sharder_div = [out, in0, in1, &bcast](int64_t start, int64_t end) {
       for (int64_t i = start; i < end; ++i) {
         *(out + i) =
           *(in0 + bcast.GetBroadcastXIndex(i)) / *(in1 + bcast.GetBroadcastYIndex(i)) + static_cast<T>(EPSLON);

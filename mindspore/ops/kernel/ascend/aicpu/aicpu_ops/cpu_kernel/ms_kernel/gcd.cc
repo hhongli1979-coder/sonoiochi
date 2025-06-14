@@ -82,7 +82,7 @@ uint32_t GcdIOTypeCheck(CpuKernelContext &ctx, int32_t &dual_types) {
 template <class T1, class T2, class T3>
 uint32_t GcdElewiseCompute(CpuKernelContext &ctx, const T1 *x1_ptr, const T2 *x2_ptr, T3 *y_ptr, Bcast &bcast) {
   int64_t data_num = ctx.Output(kFirstOutputIndex)->NumElements();
-  auto gcd_shard = [&](int64_t start, int64_t end) {
+  auto gcd_shard = [x1_ptr, x2_ptr, y_ptr, &bcast](int64_t start, int64_t end) {
     for (int64_t i = start; i < end; ++i) {
       T3 x1_ele_abs = std::abs(static_cast<T3>(x1_ptr[bcast.GetBroadcastXIndex(i)]));
       T3 x2_ele_abs = std::abs(static_cast<T3>(x2_ptr[bcast.GetBroadcastYIndex(i)]));

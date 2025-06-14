@@ -96,7 +96,8 @@ uint32_t UnravelIndexCpuKernel ::UnravelCompute(CpuKernelContext &ctx) {
       max_core_num = data_num;
     }
 
-    auto sharder_unravel_index = [&](size_t start, size_t end) {
+    auto sharder_unravel_index = [indices_data, dims_data, output_data, dims_number, indices_number](size_t start,
+                                                                                                     size_t end) {
       for (auto j = start; j < end; j++) {
         T Quotient = *(indices_data + j);
         for (auto i = (dims_number - 1); i >= 0; i--) {

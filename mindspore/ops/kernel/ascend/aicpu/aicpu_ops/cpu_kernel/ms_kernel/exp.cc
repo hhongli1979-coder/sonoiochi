@@ -120,7 +120,7 @@ uint32_t ExpCpuKernel::ExpCompute(CpuKernelContext &ctx) {
     if (max_core_num > data_num) {
       max_core_num = data_num;
     }
-    auto shard_exp = [&](size_t start, size_t end) {
+    auto shard_exp = [output_y, input_x, base_, shift_, scale_](size_t start, size_t end) {
       for (size_t i = start; i < end; i++) {
         *(output_y + i) = pow(base_, shift_ + scale_ * (*(input_x + i)));
       }
@@ -169,7 +169,7 @@ uint32_t ExpCpuKernel::ExpCompute2(CpuKernelContext &ctx) {
       if (max_core_num > data_num) {
         max_core_num = data_num;
       }
-      auto shard_exp = [&](size_t start, size_t end) {
+      auto shard_exp = [&array_x, &output_y, &array_y](size_t start, size_t end) {
         array_y = array_x.exp();
         for (size_t i = start; i < end; i++) {
           *(output_y + i) = array_y(0, i);
@@ -199,7 +199,7 @@ uint32_t ExpCpuKernel::ExpCompute2(CpuKernelContext &ctx) {
       if (max_core_num > data_num) {
         max_core_num = data_num;
       }
-      auto shard_exp = [&](size_t start, size_t end) {
+      auto shard_exp = [array_base_, array_x, output_y](size_t start, size_t end) {
         array_y = array_base_.pow(array_x);
         for (size_t i = start; i < end; i++) {
           *(output_y + i) = array_y(0, i);

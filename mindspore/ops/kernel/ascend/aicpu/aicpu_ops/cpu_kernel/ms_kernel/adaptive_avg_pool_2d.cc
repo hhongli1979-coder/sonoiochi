@@ -106,7 +106,7 @@ void ComputeSingleThread(int64_t start, int64_t end, AdaptiveCalcArgs<SCALAR_T> 
 template <typename SCALAR_T>
 uint32_t AdaptiveAvgPool2dOutFrame(CpuKernelContext &ctx, AdaptiveCalcArgs<SCALAR_T> args, int64_t num) {
   TestFunc(ctx);
-  auto shard_frame = [&](int64_t start, int64_t end) { ComputeSingleThread(start, end, args); };
+  auto shard_frame = [&args](int64_t start, int64_t end) { ComputeSingleThread(start, end, args); };
   SWITCH_PARALLEL(ctx, shard_frame, args.size_d, num);
   return KERNEL_STATUS_OK;
 }
@@ -164,7 +164,7 @@ uint32_t AdaptiveAvgPool2dOutTemplate(CpuKernelContext &ctx) {
   if (input_dims == kthree) {
     AdaptiveAvgPool2dOutFrame<SCALAR_T>(ctx, args, num);
   } else {
-    auto shard_template = [&](int64_t start, int64_t end) {
+    auto shard_template = [&args, &ctx, num](int64_t start, int64_t end) {
       for (auto b = start; b < end; b++) {
         AdaptiveCalcArgs<SCALAR_T> sub_args = args;
         sub_args.input_data = args.input_data + b * args.in_stride_d * args.size_d;
