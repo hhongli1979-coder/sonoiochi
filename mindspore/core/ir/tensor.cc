@@ -565,7 +565,7 @@ std::string Tensor::DataToString(bool use_comma) const {
   return GetTensorDataString(data_type_, shape_, device_sync_->GetMutablePtr(), DataSize(), DataDim(), use_comma);
 }
 
-void *Tensor::unsafe_data() {
+void *Tensor::unsafe_data() const {
   if (device_sync_ == nullptr) {
     return nullptr;
   }
@@ -608,6 +608,7 @@ bool Tensor::Offload(const std::string &file_path) {
     offload_file_.clear();
   }
 
+  // Make CPU device address and not init the data in device address.
   device_sync_ = MakeDeviceAddress(data_type_, shape_);
   offload_file_ = file_path;
   return true;
