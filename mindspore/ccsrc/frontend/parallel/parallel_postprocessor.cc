@@ -436,11 +436,9 @@ static void PostProcessActualSeqLenInputForFlashAttentionScore(const FuncGraphPt
 
         MS_EXCEPTION_IF_NULL(move_out_cnode);
         manager->SetEdge(fa_cnode, index + 1, move_out_cnode);
-        MS_LOG(ERROR) << "Insert MoveTo for " << fa_cnode->fullname_with_scope() << ", index is " << index + 1;
 
         if (fa_inputs.at(index + 1) == fa_inputs.at(index + 2)) {
           manager->SetEdge(fa_cnode, index + 2, move_out_cnode);
-          MS_LOG(ERROR) << "Insert same MoveTo for " << fa_cnode->fullname_with_scope() << ", index is " << index + 2;
           break;
         }
       }
