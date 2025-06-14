@@ -32,6 +32,7 @@
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "frontend/operator/ops_front_infer_function.h"
+#include "frontend/operator/composite/do_trans_primitive.h"
 #include "include/common/utils/tensor_py.h"
 #include "include/common/pynative/grad_state.h"
 #include "include/common/pynative/adapter.h"
@@ -76,11 +77,10 @@ CNodePtr GenerateCNode(const FuncGraphPtr &func_graph, const PrimitivePtr &prim,
   auto node_inputs = args_inputs;
   if (ops::IsPrimitiveFunction(prim->name())) {
     auto primitive = std::make_shared<Primitive>(prim->name());
-    primitive->AddAttr("Converted", MakeValue(true));
-    const auto &new_prim = std::make_shared<prim::DoTransPrimitiveFunction>(primitive);
+    const auto &new_prim = std::make_shared<prim::DoTransPrimitive>(primitive);
+    new_prim->set_ignore_arg_handler(true);
     (void)node_inputs.insert(node_inputs.cbegin(), NewValueNode(new_prim));
   } else {
-    prim->AddAttr("Converted", MakeValue(true));
     (void)node_inputs.insert(node_inputs.cbegin(), NewValueNode(prim));
   }
   return func_graph->NewCNodeInOrder(node_inputs);

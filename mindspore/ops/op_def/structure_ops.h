@@ -115,21 +115,6 @@ GVAR_DEF(PrimitivePtr, kPrimGetNext, std::make_shared<Primitive>(kGetNextOpName)
 GVAR_DEF(PrimitivePtr, kPrimGetNextFromQueue, std::make_shared<Primitive>(kGetNextFromQueueOpName));
 GVAR_DEF(PrimitivePtr, kPrimDynamicGetNextV2, std::make_shared<Primitive>(kDynamicGetNextV2OpName));
 GVAR_DEF(PrimitivePtr, kPrimDynamicGetNextAscend, std::make_shared<Primitive>(kDynamicGetNextAscendOpName));
-
-class DoTransPrimitiveFunction : public Primitive {
- public:
-  explicit DoTransPrimitiveFunction(const PrimitivePtr &prim) : Primitive("T-PrimFunc-" + prim->name()), prim_(prim) {}
-
-  ~DoTransPrimitiveFunction() override = default;
-
-  MS_DECLARE_PARENT(DoTransPrimitiveFunction, Primitive)
-
-  const PrimitivePtr function() const { return prim_; }
-
- private:
-  PrimitivePtr prim_;
-};
-using DoTransPrimitiveFunctionPtr = std::shared_ptr<DoTransPrimitiveFunction>;
 }  // namespace prim
 }  // namespace mindspore
 

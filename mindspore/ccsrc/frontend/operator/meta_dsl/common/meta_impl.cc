@@ -25,6 +25,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/cc_implementations.h"
+#include "frontend/operator/composite/do_trans_primitive.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
 #include "mindspore/ops/op_def/framework_ops.h"
@@ -177,11 +178,11 @@ NodePtr MetaImpl::NewParam(const std::string &name) { return func_builder_stack_
 
 void MetaImpl::ConvertTypeIdToType(NodePtrList *nodes) {
   constexpr size_t index_prim = 0;
-  auto do_trans = GetValueNode<prim::DoTransPrimitiveFunctionPtr>(nodes->at(index_prim));
-  if (do_trans == nullptr) {
+  auto do_trans_prim = GetValueNode<prim::DoTransPrimitivePtr>(nodes->at(index_prim));
+  if (do_trans_prim == nullptr) {
     return;
   }
-  const auto &op_name = do_trans->function()->name();
+  const auto &op_name = do_trans_prim->op_name();
   const auto &op_def = mindspore::ops::GetOpDef(op_name);
   MS_EXCEPTION_IF_NULL(op_def);
   const auto &op_args = op_def->args_;
