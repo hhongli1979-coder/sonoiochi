@@ -14,20 +14,19 @@
  * limitations under the License.
  */
 
-#include "kernel/ascend/pyboost/customize/apply_rotary_pos_emb_ext.h"
+#include "kernel/ascend/aclnn/pyboost_impl/customize/apply_rotary_pos_emb_ext.h"
 #include <memory>
-#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/ascend/res_manager/stream_manager/ascend_stream_manager.h"
 #include "pyboost/op_register.h"
 #include "pyboost/pyboost_utils.h"
-#include "kernel/ascend/pyboost/aclnn_utils.h"
+#include "kernel/ascend/aclnn/pyboost_impl/aclnn_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr ApplyRotaryPosEmbExtAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                          const BaseTensorPtr &query, const BaseTensorPtr &key,
-                                                          const BaseTensorPtr &cos, const BaseTensorPtr &sin,
-                                                          const Int64ImmPtr &layout) {
+tensor::TensorPtr ApplyRotaryPosEmbExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &query,
+                                                      const TensorPtr &key, const TensorPtr &cos, const TensorPtr &sin,
+                                                      const Int64ImmPtr &layout) {
   MS_LOG(DEBUG) << "Call ApplyRotaryPosEmb start";
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), query, key, cos, sin);
   op->set_outputs({query, key});
