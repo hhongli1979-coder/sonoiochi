@@ -838,7 +838,8 @@ class _Context:
             raise TypeError(f"For step num, the value type should be int, but got {type(step)}, {step}")
         self.set_param(ms_ctx_param.last_triggered_step, step)
 
-    def _check_speedup_config_str_value(self, key, value):
+    @staticmethod
+    def _check_speedup_config_str_value(key, value):
         """check speedup config str value"""
         if key == "pp_1f1b_overlap" or key == "recompute_comm_overlap" \
                 or key == "recomputation_communication_overlap":
@@ -927,7 +928,7 @@ class _Context:
                                        f"Please use '{name_replace.get(key)}' instead.")
                     set_func, valid_type = valid_option.get(key)
                     if not isinstance(value, valid_type):
-                        if not ((key == "recompute_comm_overlap" or key == "recomputation_communication_overlap")
+                        if not (key in ("recompute_comm_overlap", "recomputation_communication_overlap")
                                 and isinstance(value, bool)):
                             raise TypeError(f"The value type of {key} must be {valid_type}, "
                                             f"but got value is {value} and type is {type(value)}.")
