@@ -86,13 +86,13 @@ void FusedInferAttentionScoreAscend::GetWorkSpaceInfo(const std::vector<KernelTe
   // Collect tensor elements to std::vector
   auto actual_seq_lengths_vector =
     ConvertTensorToVector("actual_seq_lengths", inputs[ops::kFusedInferAttentionScoreInputActualSeqLengthsIndex]);
-  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
+  //auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
   auto actual_seq_lengths_kv_vector =
     ConvertTensorToVector("actual_seq_lengths_kv", inputs[ops::kFusedInferAttentionScoreInputActualSeqLengthsKvIndex]);
-  auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, true);
+  //auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, true);
   auto actual_shared_prefix_len_vector = ConvertTensorToVector(
     "actual_shared_prefix_len", inputs[ops::kFusedInferAttentionScoreInputActualSharedPrefixLenIndex]);
-  auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, true);
+  //auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, true);
 
   // Convert to c++ scalar
   auto num_heads =
@@ -128,7 +128,7 @@ void FusedInferAttentionScoreAscend::GetWorkSpaceInfo(const std::vector<KernelTe
   GetWorkspaceForResize(
     inputs[ops::kFusedInferAttentionScoreInputQueryIndex], key_vector, value_vector,
     inputs[ops::kFusedInferAttentionScoreInputPseShiftIndex], inputs[ops::kFusedInferAttentionScoreInputAttnMaskIndex],
-    actual_seq_lengths_vector_pair, actual_seq_lengths_kv_vector_pair,
+    actual_seq_lengths_vector, actual_seq_lengths_kv_vector,
     inputs[ops::kFusedInferAttentionScoreInputDequantScale1Index],
     inputs[ops::kFusedInferAttentionScoreInputQuantScale1Index],
     inputs[ops::kFusedInferAttentionScoreInputDequantScale2Index],
@@ -144,7 +144,7 @@ void FusedInferAttentionScoreAscend::GetWorkSpaceInfo(const std::vector<KernelTe
     inputs[ops::kFusedInferAttentionScoreInputValueAntiquantScaleIndex],
     inputs[ops::kFusedInferAttentionScoreInputValueAntiquantOffsetIndex],
     inputs[ops::kFusedInferAttentionScoreInputKeySharedPrefixIndex],
-    inputs[ops::kFusedInferAttentionScoreInputValueSharedPrefixIndex], actual_shared_prefix_len_vector_pair, num_heads,
+    inputs[ops::kFusedInferAttentionScoreInputValueSharedPrefixIndex], actual_shared_prefix_len_vector, num_heads,
     scale_value_d, pre_tokens, next_tokens, input_layout_str, num_key_value_heads, sparse_mode, inner_precise,
     block_size, antiquant_mode, softmax_lse_flag, key_antiquant_mode, value_antiquant_mode,
     outputs[ops::kFusedInferAttentionScoreOutputAttentionOutIndex],
@@ -164,13 +164,13 @@ bool FusedInferAttentionScoreAscend::Launch(const std::vector<KernelTensor *> &i
   // Collect tensor elements to std::vector
   auto actual_seq_lengths_vector =
     ConvertTensorToVector("actual_seq_lengths", inputs[ops::kFusedInferAttentionScoreInputActualSeqLengthsIndex]);
-  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
+  //auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
   auto actual_seq_lengths_kv_vector =
     ConvertTensorToVector("actual_seq_lengths_kv", inputs[ops::kFusedInferAttentionScoreInputActualSeqLengthsKvIndex]);
-  auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, true);
+  //auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, true);
   auto actual_shared_prefix_len_vector = ConvertTensorToVector(
     "actual_shared_prefix_len", inputs[ops::kFusedInferAttentionScoreInputActualSharedPrefixLenIndex]);
-  auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, true);
+  //auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, true);
 
   // Convert to c++ scalar
   auto num_heads =
@@ -203,8 +203,8 @@ bool FusedInferAttentionScoreAscend::Launch(const std::vector<KernelTensor *> &i
 
   RunOp(stream_ptr, workspace, inputs[ops::kFusedInferAttentionScoreInputQueryIndex], key_vector, value_vector,
         inputs[ops::kFusedInferAttentionScoreInputPseShiftIndex],
-        inputs[ops::kFusedInferAttentionScoreInputAttnMaskIndex], actual_seq_lengths_vector_pair,
-        actual_seq_lengths_kv_vector_pair, inputs[ops::kFusedInferAttentionScoreInputDequantScale1Index],
+        inputs[ops::kFusedInferAttentionScoreInputAttnMaskIndex], actual_seq_lengths_vector,
+        actual_seq_lengths_kv_vector, inputs[ops::kFusedInferAttentionScoreInputDequantScale1Index],
         inputs[ops::kFusedInferAttentionScoreInputQuantScale1Index],
         inputs[ops::kFusedInferAttentionScoreInputDequantScale2Index],
         inputs[ops::kFusedInferAttentionScoreInputQuantScale2Index],
@@ -219,7 +219,7 @@ bool FusedInferAttentionScoreAscend::Launch(const std::vector<KernelTensor *> &i
         inputs[ops::kFusedInferAttentionScoreInputValueAntiquantScaleIndex],
         inputs[ops::kFusedInferAttentionScoreInputValueAntiquantOffsetIndex],
         inputs[ops::kFusedInferAttentionScoreInputKeySharedPrefixIndex],
-        inputs[ops::kFusedInferAttentionScoreInputValueSharedPrefixIndex], actual_shared_prefix_len_vector_pair,
+        inputs[ops::kFusedInferAttentionScoreInputValueSharedPrefixIndex], actual_shared_prefix_len_vector,
         num_heads, scale_value_d, pre_tokens, next_tokens, input_layout_str, num_key_value_heads, sparse_mode,
         inner_precise, block_size, antiquant_mode, softmax_lse_flag, key_antiquant_mode, value_antiquant_mode,
         outputs[ops::kFusedInferAttentionScoreOutputAttentionOutIndex],
