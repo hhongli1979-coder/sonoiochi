@@ -62,6 +62,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddre
 
   DeviceAddressPtr CloneDeviceAddress() override;
 
+  void CreateAllocator(std::shared_ptr<MemoryManager> mem_manager, std::shared_ptr<SwapManager> swap_manager) override;
+
   bool SyncDeviceToHost(size_t size, void *const host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
