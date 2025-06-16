@@ -292,7 +292,8 @@ const tensor::TensorPtr BoostModelATB::CreateMsTensorFromTensorDesc(const atb::T
   }
   tensor::TensorDataPtr data = tensor::MakeTensorData(msTensorType, msTensorShape);
   tensor::TensorPtr msTensor =
-    std::make_shared<tensor::Tensor>(msTensorType, msTensorShape, MakeDeviceAddress(msTensorType, msTensorShape, data));
+    std::make_shared<tensor::Tensor>(msTensorType, msTensorShape, MakeDeviceAddress(msTensorType, msTensorShape,
+                                                                                    std::move(data)));
 
   auto device_sync = msTensor->device_address();
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
