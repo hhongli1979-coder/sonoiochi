@@ -24,11 +24,18 @@
 #include "plugin/device/ascend/kernel/hccl/pyboost/comm_common.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "include/backend/distributed/collective/collective_manager.h"
+
+#ifdef ENABLE_ATB
+#include "atb/atb_infer.h"
+#include "kernel/ascend/pyboost/atb_utils.h"
+#endif
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
+
+  void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const ValueTuplePtr &gather_list,
                                       const TensorPtr &input_tensor, const Int64ImmPtr &rank_size,
                                       const StringImmPtr &group) {
   OpRunner::InferOpOutput(op, gather_list, input_tensor, rank_size, group);
@@ -37,6 +44,22 @@ void DistCommAllGatherAscendCustomize(const std::shared_ptr<OpRunner> &op, const
   PyBoostUtils::PrepareOpInputs(op->device_context(), kDefaultStreamIndex, gather_tensors, input_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
   auto rank_size_imm = GetValue<int64_t>(rank_size);
+  bool enable_atb = false;
+  #ifdef ENABLE_ATB
+    PyboostUtils::MallocOpInputs(op->device_context(), input_tensor);
+    PyboostUtils::MallocOpOutputs(op->device_context(), gather_tensors);
+    PyboostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+    atb::infer::AllGatherParam param;
+    param.rank = distributed::collective::CollectiveManager::instance()->local_rank_id();
+    param.rankSize = rank_size_imm;
+    param.rankRoot = 0;
+    param.backend = "hccl";
+    enable_atb = LaunchAtb("all_gather", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+  #endif
+  if (enable_atb) {
+    return;
+  }
+
   auto run_func = [op, gather_tensors, input_tensor, group, rank_size_imm]() {
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
     PyBoostUtils::MallocOpOutputs(op->device_context(), gather_tensors);
