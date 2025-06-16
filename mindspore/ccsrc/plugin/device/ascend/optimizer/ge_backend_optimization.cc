@@ -151,6 +151,7 @@ void GEBackendOptimizeACLAfterKernelSelect(const KernelGraphPtr &kernel_graph) {
   opt_acl_after_kernel_select_pm->AddPass(std::make_shared<SetFraczGroupAttr>());
   opt_acl_after_kernel_select_pm->AddPass(std::make_shared<FormatCastModifyOutput>());
   opt_acl_after_kernel_select_pm->AddPass(std::make_shared<InsertIdentity>());
+  opt_acl_after_kernel_select_pm->AddPass(std::make_shared<FormatCastModifyOutput>());
 
   int execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
   // graph_mode process the pass in OptimizeACLGraphAfterCreateKernel
