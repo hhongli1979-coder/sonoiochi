@@ -11,5 +11,6 @@ expand_as:
   view: True
   dispatch:
     enable: True
+    Ascend: ExpandAsAscend
     CPU: None
     GPU: None
