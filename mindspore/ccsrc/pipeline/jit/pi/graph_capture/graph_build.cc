@@ -2507,9 +2507,7 @@ ValueNode *GraphBuilder::BuildCallClassNode(CallNode *call_node) {
   }
   auto *t = static_cast<AbstractType *>(vobj);
   AObject::Type type = t->GetTypeType();
-  if (type == AObject::kTypeTensor && HandleCallTensorClass(call_node)) {
-    return call_node;
-  }
+  if (type == AObject::kTypeTensor && HandleCallTensorClass(call_node)) {return call_node;}
 
   const auto &params = call_node->getInputs();
   AObject *instance = nullptr;
