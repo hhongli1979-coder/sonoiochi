@@ -113,7 +113,7 @@ class MS_CORE_API TensorData {
   virtual const std::string file_path() const { return ""; }
 };
 
-using TensorDataPtr = std::shared_ptr<TensorData>;
+using TensorDataPtr = std::unique_ptr<TensorData>;
 
 constexpr auto kEllipsis = "...";
 constexpr auto kThreshold = 6;
@@ -590,47 +590,47 @@ template <template <class> class ImplClass = TensorDataImpl, typename... Args>
 TensorDataPtr MakeTensorData(TypeId data_type, Args &&... args) {
   switch (data_type) {
     case kNumberTypeBool:
-      return std::make_shared<ImplClass<bool>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<bool>>(std::forward<Args>(args)...);
     case kNumberTypeUInt8:
-      return std::make_shared<ImplClass<uint8_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<uint8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt4:
-      return std::make_shared<ImplClass<int8_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<int8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt8:
-      return std::make_shared<ImplClass<int8_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<int8_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt16:
-      return std::make_shared<ImplClass<int16_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<int16_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt:
     case kNumberTypeInt32:
-      return std::make_shared<ImplClass<int32_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<int32_t>>(std::forward<Args>(args)...);
     case kNumberTypeInt64:
-      return std::make_shared<ImplClass<int64_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<int64_t>>(std::forward<Args>(args)...);
     case kNumberTypeUInt16:
-      return std::make_shared<ImplClass<uint16_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<uint16_t>>(std::forward<Args>(args)...);
     case kNumberTypeUInt32:
-      return std::make_shared<ImplClass<uint32_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<uint32_t>>(std::forward<Args>(args)...);
     case kNumberTypeUInt64:
-      return std::make_shared<ImplClass<uint64_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<uint64_t>>(std::forward<Args>(args)...);
     case kNumberTypeFloat16:
-      return std::make_shared<ImplClass<float16>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<float16>>(std::forward<Args>(args)...);
     case kNumberTypeFloat:
-      return std::make_shared<ImplClass<float>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<float>>(std::forward<Args>(args)...);
     case kNumberTypeFloat32:
-      return std::make_shared<ImplClass<float>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<float>>(std::forward<Args>(args)...);
     case kNumberTypeFloat64:
-      return std::make_shared<ImplClass<double>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<double>>(std::forward<Args>(args)...);
 #ifndef KERNEL_EXECUTOR_ANDROID
     case kNumberTypeBFloat16:
-      return std::make_shared<ImplClass<bfloat16>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<bfloat16>>(std::forward<Args>(args)...);
 #endif
     case kNumberTypeComplex64:
-      return std::make_shared<ImplClass<ComplexStorage<float>>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<ComplexStorage<float>>>(std::forward<Args>(args)...);
     case kNumberTypeComplex128:
-      return std::make_shared<ImplClass<ComplexStorage<double>>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<ComplexStorage<double>>>(std::forward<Args>(args)...);
     case kObjectTypeString:
-      return std::make_shared<ImplClass<uint8_t>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<uint8_t>>(std::forward<Args>(args)...);
     case kObjectTypeTensorType:
     case kObjectTypeMapTensorType:
-      return std::make_shared<ImplClass<int>>(std::forward<Args>(args)...);
+      return std::make_unique<ImplClass<int>>(std::forward<Args>(args)...);
     default:
       break;
   }
