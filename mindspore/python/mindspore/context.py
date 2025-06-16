@@ -928,7 +928,7 @@ class _Context:
                                        f"Please use '{name_replace.get(key)}' instead.")
                     set_func, valid_type = valid_option.get(key)
                     if not isinstance(value, valid_type):
-                        if not ((key == "recompute_comm_overlap" or key == "recomputation_communication_overlap")
+                        if not (key in ("recompute_comm_overlap", "recomputation_communication_overlap")
                                 and isinstance(value, bool)):
                             raise TypeError(f"The value type of {key} must be {valid_type}, "
                                             f"but got value is {value} and type is {type(value)}.")
