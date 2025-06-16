@@ -2806,10 +2806,10 @@ bool AnfRuntimeAlgorithm::IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node,
   }
 
   // The new ignore input cannot be dumped, so it is not ignored when dump.
-  static bool is_enable_dump = !common::GetEnv(kMindsporeDumpConfig).empty();
-  if (is_enable_dump) {
-    return false;
-  }
+//  static bool is_enable_dump = !common::GetEnv(kMindsporeDumpConfig).empty();
+//  if (is_enable_dump) {
+//    return false;
+//  }
 
   auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, input_idx);
   auto cnode = kernel_with_index.first;
