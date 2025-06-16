@@ -24,7 +24,9 @@
 #include "frontend/operator/custom/runner_setter.h"
 #include "ir/anf.h"
 #include "ir/primitive.h"
+#include "abstract/abstract_value.h"
 #include "utils/file_utils.h"
+#include "mindapi/base/type_id.h"
 
 namespace mindspore {
 namespace ops {
@@ -233,8 +235,48 @@ std::vector<ms::Tensor> AutoInferUtils::CallInferCode(const std::string &filenam
   return ret;
 }
 
+MSTensorPtr AutoInferUtils::GenerateMsTensor(const AbstractBasePtr &input_arg) {
+  MS_EXCEPTION_IF_NULL(input_arg);
+  MS_EXCEPTION_IF_NULL(input_arg);
+  auto base_shape = input_arg->GetShape();
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if (!base_shape->isa<abstract::TensorShape>()) {
+    MS_LOG(EXCEPTION) << "Can not get tensor shape for input " << input_arg->ToString();
+  }
+  auto shape = base_shape->cast<abstract::TensorShapePtr>();
+  MS_EXCEPTION_IF_NULL(shape);
+
+  auto base_type = input_arg->GetType();
+  MS_EXCEPTION_IF_NULL(base_type);
+  if (!base_type->isa<TensorType>()) {
+    MS_EXCEPTION(TypeError) << "Can not get tensor type for input " << input_arg->ToString();
+  }
+  auto tensor_type = base_type->cast<TensorTypePtr>();
+  auto element = tensor_type->element();
+  MS_EXCEPTION_IF_NULL(element);
+  auto out = std::make_shared<ms::Tensor>(element->generic_type_id(), shape->shape());
+  return out;
+}
+
 std::vector<void *> AutoInferUtils::PrepareInputForAutoInfer(const std::vector<AbstractBasePtr> &input_args) {
-  return std::vector<void *>();
+  std::vector<void *> auto_infer_inputs;
+  for (const auto &input : input_args) {
+    MS_EXCEPTION_IF_NULL(input);
+    auto type = input->GetType();
+    MS_EXCEPTION_IF_NULL(type);
+    auto type_id = type->generic_type_id();
+    switch (type_id) {
+      case kObjectTypeTensorType: {
+        auto ms_tensor = GenerateMsTensor(input);
+        data_tensor_.emplace_back(ms_tensor);
+        (void)auto_infer_inputs.emplace_back(ms_tensor.get());
+        break;
+      }
+      default:
+        MS_LOG(EXCEPTION) << "Unsupported type:" << type->ToString();
+    }
+  }
+  return auto_infer_inputs;
 }
 
 std::vector<TypeId> AutoInferUtils::GetInputsTypeId(const std::vector<AbstractBasePtr> &input_args) const {

@@ -29,7 +29,7 @@ namespace mindspore {
 namespace ops {
 
 static const std::map<TypeId, std::string> custom_infer_type_map = {{kObjectTypeTensorType, "ms::Tensor"}};
-
+using MSTensorPtr = std::shared_ptr<ms::Tensor>;
 class AutoInferUtils {
  public:
   AutoInferUtils() = default;
@@ -48,8 +48,10 @@ class AutoInferUtils {
   std::string GetTargetPath(const std::string &source_file);
   std::vector<std::string> GetIncludeOption();
   std::vector<std::string> GetLibraryOption();
+  MSTensorPtr GenerateMsTensor(const AbstractBasePtr &input_arg);
 
   std::string ms_path_;
+  std::vector<MSTensorPtr> data_tensor_;
   std::vector<int64_t> data_int64_;
   std::vector<float> data_float_;
   std::vector<double> data_double_;
