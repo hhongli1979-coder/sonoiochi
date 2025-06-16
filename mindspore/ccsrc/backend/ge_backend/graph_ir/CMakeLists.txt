@@ -39,6 +39,9 @@ if(ENABLE_D OR ENABLE_ACL)
     list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ops/kernel/common/device_address.cc")
     list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ops/kernel/common/kernel_build_info.cc")
 
+    # libmindspore_graph_ir.so, remaining symbols
+    list(APPEND _TRANSFORM_SRC_LIST "${TOP_DIR}/mindspore/ccsrc/minddata/dataset/core/types.cc")
+
     add_library(mindspore_graph_ir SHARED ${_TRANSFORM_SRC_LIST} $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>
         $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>)
     if (TARGET mindspore_ascend_res_manager)
