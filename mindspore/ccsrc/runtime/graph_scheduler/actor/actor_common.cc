@@ -1040,7 +1040,7 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
 
   if (device_tensor->GetPtr() != nullptr) {
       MS_LOG(EXCEPTION) << "actor:" << from_aid.Name() << ", outer index: " << outer_index << ", inner index: "
-                        << inner_index << "has a default ptr, maby a mem leak."
+                        << inner_index << "has a default ptr, maby a mem leak.";
   }
   if (device_tensor->GetPtr() == nullptr) {
     auto mem_type = device_tensor->original_ref_count() == SIZE_MAX ? memory::mem_pool::MemType::kWeight
