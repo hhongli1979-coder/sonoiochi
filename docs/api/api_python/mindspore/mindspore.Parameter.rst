@@ -22,7 +22,7 @@
                 self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
                 self.param_b = Parameter(Tensor([2], ms.float32))
 
-          - 如果在list或tuple中的 `Parameter` 未命名，将会提供一个唯一值。例如，以下 `Parameter` 的名字是 **Parameter$1** and **Parameter$2**。
+          - 如果在list或tuple中的 `Parameter` 未命名，Mindspore将会为其提供一个唯一名字。例如，以下 `Parameter` 的名字是 **Parameter$1** and **Parameter$2**。
 
             .. code-block::
 
@@ -43,6 +43,13 @@
 
                 self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
                 self.param_tuple = (self.param_a, self.param_a)
+
+          - 如果一个 `Parameter` 未命名，且在 `nn.Cell` 外被使用，Mindspore将会为其提供一个唯一名字。例如，以下 `Parameter` 的名字是 **Parameter#1** and **Parameter#2**。
+
+            .. code-block::
+
+                param_a = Parameter(Tensor([1], ms.float32))
+                param_b = Parameter(Tensor([2], ms.float32))
 
         - **requires_grad** (bool) - 是否需要微分求梯度。默认值： ``True`` 。
         - **layerwise_parallel** (bool) - 在数据/混合并行模式下， `layerwise_parallel` 配置为 ``True`` 时，参数广播和梯度聚合时会过滤掉该 `Parameter` 。默认值： ``False`` 。
