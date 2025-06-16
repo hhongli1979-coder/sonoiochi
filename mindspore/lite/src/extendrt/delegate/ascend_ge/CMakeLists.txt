@@ -21,6 +21,8 @@ file(GLOB GE_EXECUTOR_SRC
     ${TOP_DIR}/mindspore/lite/tools/converter/adapter/acl/common/utils.cc
     )
 
+list(APPEND GE_EXECUTOR_SRC $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>
+    $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>)
 
 add_library(ascend_ge_plugin SHARED ${GE_EXECUTOR_SRC})
 

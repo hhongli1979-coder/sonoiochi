@@ -10,6 +10,9 @@ file(GLOB LLM_ENGINE_PLUGIN_SRC
     ${CCSRC_DIR}/plugin/device/ascend/hal/common/ascend_utils.cc
     )
 
+list(APPEND LLM_ENGINE_PLUGIN_SRC $<TARGET_OBJECTS:_mindspore_ascend_symbol_obj>
+    $<TARGET_OBJECTS:_mindspore_ascend_op_adapter_obj>)
+
 add_library(llm_engine_plugin SHARED ${LLM_ENGINE_PLUGIN_SRC})
 
 find_library(llm_engine libllm_engine.so ${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
