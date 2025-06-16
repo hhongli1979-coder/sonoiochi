@@ -20,7 +20,6 @@
 #include "include/common/utils/utils.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "frontend/ir/primitive_py.h"
-#include "pipeline/jit/ps/static_analysis/prim.h"
 #include "pipeline/jit/ps/static_analysis/prim_utils.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/check_convert_utils.h"
@@ -31,7 +30,6 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
 #include "ms_extension/common/tensor.h"
 #include "func_register.h"
-#include "mindspore/ccsrc/frontend/operator/custom/runner_setter.h"
 #include "frontend/operator/custom/utils.h"
 
 namespace mindspore {

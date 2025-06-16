@@ -52,8 +52,8 @@ class SwapNet(Cell):
         super().__init__()
         self.my_ops = CustomOpBuilder("my_ops", ['jit_test_files/graph_cpu_swap.cpp'], backend="Ascend").load()
 
-    def construct(self, x, y):
-        return self.my_ops.cpu_swap(x, y)
+    def construct(self, x, y, z, k):
+        return self.my_ops.cpu_swap(x, y, z, k)
 
 
 def test_graph_swap():
@@ -69,7 +69,7 @@ def test_graph_swap():
     y = ms.Tensor(np.ones((4, 5)).astype(np.int32))
     print(x.asnumpy())
     net = SwapNet()
-    output = net(x, y)
+    output = net(x, y, 10, 5)
     print(x.asnumpy())
     print(output)
 

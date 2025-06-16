@@ -37,7 +37,9 @@ class CustomSwap : public ms::graph::GraphRunner {
   }
 };
 
-std::vector<ms::Tensor> custom_swap(const ms::Tensor &x, const ms::Tensor &y) {
+std::vector<ms::Tensor> custom_swap(const ms::Tensor &x, const ms::Tensor &y, int64_t z, int64_t k) {
+  MS_LOG(ERROR) << "value z: " << z;
+  MS_LOG(ERROR) << "value k:" << k;
   auto runner = std::make_shared<CustomSwap>("Swap");
   runner->Run({x, y}, {x, y});
   return runner->outputs();
@@ -46,5 +48,6 @@ std::vector<ms::Tensor> custom_swap(const ms::Tensor &x, const ms::Tensor &y) {
 MS_PY_MODULE(cpu_swap, custom_swap);
 
 PYBIND11_MODULE(MS_EXTENSION_NAME, m) {
-  m.def("cpu_swap", &custom_swap, "swap", pybind11::arg("x"), pybind11::arg("y"));
+  m.def("cpu_swap", &custom_swap, "swap", pybind11::arg("x"), pybind11::arg("y"), pybind11::arg("z"),
+        pybind11::arg("k"));
 }

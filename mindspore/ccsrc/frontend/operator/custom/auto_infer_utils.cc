@@ -258,18 +258,38 @@ MSTensorPtr AutoInferUtils::GenerateMsTensor(const AbstractBasePtr &input_arg) {
   return out;
 }
 
+void AutoInferUtils::ClearData(size_t input_size) {
+  data_int64_.clear();
+  data_bool_.clear();
+  data_float_.clear();
+  data_double_.clear();
+  data_int64_.resize(input_size);
+  data_bool_.resize(input_size);
+  data_float_.resize(input_size);
+  data_double_.resize(input_size);
+}
+
 std::vector<void *> AutoInferUtils::PrepareInputForAutoInfer(const std::vector<AbstractBasePtr> &input_args) {
   std::vector<void *> auto_infer_inputs;
+  ClearData(input_args.size());
   for (const auto &input : input_args) {
     MS_EXCEPTION_IF_NULL(input);
     auto type = input->GetType();
     MS_EXCEPTION_IF_NULL(type);
-    auto type_id = type->generic_type_id();
+    auto type_id = type->type_id();
     switch (type_id) {
       case kObjectTypeTensorType: {
         auto ms_tensor = GenerateMsTensor(input);
         data_tensor_.emplace_back(ms_tensor);
         (void)auto_infer_inputs.emplace_back(ms_tensor.get());
+        break;
+      }
+      case kNumberTypeInt64: {
+        auto value = input->GetValue();
+        MS_EXCEPTION_IF_NULL(value);
+        auto value_value = GetValue<int64_t>(value);
+        data_int64_.emplace_back(value_value);
+        (void)auto_infer_inputs.emplace_back(&data_int64_.back());
         break;
       }
       default:
@@ -285,7 +305,7 @@ std::vector<TypeId> AutoInferUtils::GetInputsTypeId(const std::vector<AbstractBa
     MS_EXCEPTION_IF_NULL(item);
     auto type = item->GetType();
     MS_EXCEPTION_IF_NULL(type);
-    auto type_id = type->generic_type_id();
+    auto type_id = type->type_id();
     (void)input_types.emplace_back(type_id);
     MS_LOG(DEBUG) << "Input type id: " << type_id << ", type:" << type->ToString();
     MS_VLOG(VL_CUSTOM_OP) << "Input type id: " << type_id << ", type:" << type->ToString();
