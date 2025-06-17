@@ -237,64 +237,56 @@ AnfNodePtr ConvertInterpretedObjForResolve(const AnfNodePtr &origin_node, const 
   return nullptr;
 }
 
-AnfNodePtr TransformFuncValueNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func_graph,
-                                  const ValuePtr &value) {
+void TransformFuncValueNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func_graph, const ValuePtr &value) {
+  // The CellList or CellDict will be parsed as value_sequence or value_dict of const graph in it,
+  // Traverse and add the FuncGraph to the manager
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<FuncGraph>()) {
     auto fg = value->cast<FuncGraphPtr>();
     manager->AddFuncGraph(fg);
-    return NewValueNode(fg);
-  }
-  if (value->isa<Primitive>()) {
-    return NewValueNode(value);
-  }
-  // (1) The CellList or CellDict will be parsed as value_sequence or value_dict of const graph in it,
-  // So if there is graph in list, try to replace the node with make_tuple or make_dict of graph value node.
-  // We do this because the graph manager won't investigate the graph inside value_sequence or value_dict,
-  // change the vector of graph to be make_tuple or make_dict of graph value node.
-  // (2) the primitive value_tuple or value_sequence or value_dict may encounter to abstract error, make it all
-  // independent nodes.
-  if (value->isa<ValueSequence>()) {
-    std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimMakeTuple)};
-    bool is_all_func = true;
+  } else if (value->isa<ValueSequence>()) {
     auto value_sequence = value->cast<ValueSequencePtr>();
-    if (value_sequence->size() == 0) {
-      return nullptr;
-    }
     for (auto &elem : value_sequence->value()) {
-      auto node = TransformFuncValueNode(manager, func_graph, elem);
-      if (node == nullptr) {
-        is_all_func = false;
-      }
-      (void)inputs.emplace_back(node);
+      TransformFuncValueNode(manager, func_graph, elem);
     }
-    if (is_all_func) {
-      return func_graph->NewCNode(std::move(inputs));
-    }
-    return nullptr;
-  }
-  if (value->isa<ValueDictionary>()) {
-    std::vector<AnfNodePtr> keys{NewValueNode(prim::kPrimMakeTuple)};
-    std::vector<AnfNodePtr> values{NewValueNode(prim::kPrimMakeTuple)};
-    bool is_all_func = true;
+  } else if (value->isa<ValueDictionary>()) {
     for (auto &elem : value->cast<ValueDictionaryPtr>()->value()) {
-      (void)keys.emplace_back(NewValueNode(elem.first));
-      auto node = TransformFuncValueNode(manager, func_graph, elem.second);
-      if (node == nullptr) {
-        is_all_func = false;
-      }
-      (void)values.emplace_back(node);
+      TransformFuncValueNode(manager, func_graph, elem.second);
     }
-    if (is_all_func) {
-      return func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), func_graph->NewCNode(std::move(keys)),
-                                   func_graph->NewCNode(std::move(values))});
-    }
-    return nullptr;
   }
-
-  return nullptr;
 }
 
+bool HandleConstValueNodeInner(const AnfNodePtr &node, const FuncGraphPtr &func_graph,
+                               const FuncGraphManagerPtr &manager) {
+  if (IsValueNode<ValueSequence>(node) || IsValueNode<ValueDictionary>(node)) {
+    auto value = node->cast<ValueNodePtr>()->value();
+    TransformFuncValueNode(manager, func_graph, value);
+    return true;
+  }
+  return false;
+}
+
+void HandleConstValueNode(const AnfNodePtr &resolved_node, const FuncGraphPtr &func_graph,
+                          const FuncGraphManagerPtr &manager) {
+  // Handle const value node CellList/CellDict
+  bool is_converted = HandleConstValueNodeInner(resolved_node, func_graph, manager);
+  if (is_converted) {
+    return;
+  }
+  // Handle CNode such as {prim::kPrimMakeList/prim::kPrimMakeTuple, CellList/CellDict, elem2, ...}
+  if (IsPrimitiveCNode(resolved_node, prim::kPrimMakeTuple) || IsPrimitiveCNode(resolved_node, prim::kPrimMakeList)) {
+    auto cnode = resolved_node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    for (size_t index = kIndex1; index < inputs.size(); ++index) {
+      HandleConstValueNodeInner(inputs[index], func_graph, manager);
+    }
+    // Handle CNode such as {prim::kPrimMakeDict, (key1, key2, ...), (value1, CellList/CellDict, ...)}
+  } else if (IsPrimitiveCNode(resolved_node, prim::kPrimMakeDict)) {
+    auto cnode = resolved_node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    HandleConstValueNode(inputs[kIndex2], func_graph, manager);
+  }
+}
 }  // namespace
 
 void Resolver::ConvertLoadedGraph(const FuncGraphPtr &func_graph, const ValuePtr &value) {
@@ -428,13 +420,7 @@ AnfNodePtr Resolver::ResolveObjectAndAddToManager(const FuncGraphManagerPtr &man
   }
 
   // If the constant node is constant of vector of graph, add graph to manager.
-  if (IsValueNode<ValueSequence>(resolved_node) || IsValueNode<ValueDictionary>(resolved_node)) {
-    auto value = resolved_node->cast<ValueNodePtr>()->value();
-    auto new_node = TransformFuncValueNode(manager, node->func_graph(), value);
-    if (new_node != nullptr) {
-      resolved_node = new_node;
-    }
-  }
+  HandleConstValueNode(resolved_node, node->func_graph(), manager);
   fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;
 }
