@@ -397,16 +397,27 @@ py::object TensorPybind::GetUserData(const TensorPtr &tensor, const py::str &key
   return primitive_data->obj;
 }
 
+//static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_t item_size) {
+//  std::vector<ssize_t> strides;
+//  strides.reserve(shape.size());
+//  const auto ndim = shape.size();
+//  for (size_t i = 0; i < ndim; ++i) {
+//    auto stride = item_size;
+//    for (size_t j = i + 1; j < ndim; ++j) {
+//      stride *= shape[j];
+//    }
+//    strides.push_back(stride);
+//  }
+//  return strides;
+//}
+
 static std::vector<ssize_t> GetStrides(const std::vector<ssize_t> &shape, ssize_t item_size) {
-  std::vector<ssize_t> strides;
+  std::vector<ssize_t> strides(shape.size(), 1);
   strides.reserve(shape.size());
   const auto ndim = shape.size();
-  for (size_t i = 0; i < ndim; ++i) {
-    auto stride = item_size;
-    for (size_t j = i + 1; j < ndim; ++j) {
-      stride *= shape[j];
-    }
-    strides.push_back(stride);
+  strides.back() *= item_size;
+  for (size_t i = ndim-2; i >= 0; --i) {
+    strides[i] = (strides[i+1] * shape[i+1]);
   }
   return strides;
 }
