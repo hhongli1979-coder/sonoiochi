@@ -741,6 +741,8 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, PyFrameW
       }
       if (!just_compiled) {
         c->set_stat(JitCompileResults::GRAPH_CANDIDATE);
+        PIJIT_DEBUG_LOG(LogConfig::kRecompiles)
+          << "Recompile func: " << std::string(py::str(reinterpret_cast<PyObject *>(co)));
         return CodeHook(tstate, c, frame);
       }
       MS_LOG(EXCEPTION) << "shouldn't reach here";

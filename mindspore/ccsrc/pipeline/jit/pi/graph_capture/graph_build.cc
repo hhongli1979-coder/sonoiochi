@@ -2057,7 +2057,8 @@ bool GraphBuilder::DoImport(const Instr &instr) {
 
 bool GraphBuilder::DoByteCode(const Instr &instr) {
   TraceGuard trace_guard(GetLocation(instr));
-  MS_LOG(INFO) << "Do bytecode " << instr.ToString() << " at \"" << GetFileName(graph_) << ":" << instr.line() << "\"";
+  PIJIT_DEBUG_LOG(LogConfig::kTraceBytecode)
+    << "Trace bytecode: " << instr.ToString() << " at \"" << GetFileName(graph_) << ":" << instr.line() << "\"";
   if (current_block_->is_loop_head() && !graph_->Config().GetBoolConfig(GraphJitConfig::kLoopUnrolling)) {
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceLoop_Unsupported);
     return false;

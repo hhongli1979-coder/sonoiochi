@@ -140,6 +140,8 @@ class GraphAnalyzer {
   GraphBreakInfo graph_break_info_;
   bool need_interpret_{false};
 };
+
+CallNode *FindBreakAtCall(const Graph *graph);
 }  // namespace pijit
 }  // namespace mindspore
 

@@ -27,6 +27,7 @@
 #include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/graph_guard/cache.h"
+#include "pipeline/jit/pi/graph_capture/graph_analyzer.h"
 
 namespace mindspore {
 namespace pijit {
