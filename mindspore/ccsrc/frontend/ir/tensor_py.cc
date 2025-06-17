@@ -856,6 +856,9 @@ uintptr_t TensorPybind::DataPtr(const TensorPtr &tensor) {
 TensorPtr TensorPybind::MoveTo(const Tensor &self, const std::string &to, bool blocking) {
   py::gil_scoped_release gil_release;
   MS_LOG(INFO) << "Try move tensor to " << to;
+  MS_LOG(INFO) << "Tensor size " << self.Size();
+  MS_LOG(INFO) << "Tensor shape " << self.shape();
+  MS_LOG(INFO) << "Tensor dtype " << self.data_type();
   auto target_tensor = std::make_shared<tensor::Tensor>(self.data_type(), self.shape());
   target_tensor->set_device_address(nullptr);
   bool return_self = false;
