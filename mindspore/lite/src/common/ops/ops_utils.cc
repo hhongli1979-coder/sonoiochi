@@ -280,6 +280,7 @@ REG_MINDSPORE_OPERATOR(SparseFillEmptyRows)
 REG_MINDSPORE_OPERATOR(SparseReshape)
 REG_MINDSPORE_OPERATOR(SparseSegmentSum)
 REG_MINDSPORE_OPERATOR(AdamWeightDecay)
+REG_MINDSPORE_OPERATOR(TreeEnsembleClassifier)
 }  // namespace lite
 }  // namespace mindspore
 
