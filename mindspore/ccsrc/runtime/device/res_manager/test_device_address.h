@@ -273,7 +273,7 @@ class TestResManager : public device::HalResBase {
                 size_t stream_id) const override;
 
   bool AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
-                 size_t stream_id) const override;
+                 size_t stream_id, bool) const override;
 };
 }  // namespace test
 }  // namespace runtime

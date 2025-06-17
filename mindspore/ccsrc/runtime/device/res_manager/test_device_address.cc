@@ -47,11 +47,11 @@ REGISTER_DEVICE_ADDRESS_MAKER(device::DeviceType::kCPU, [](TypeId data_type, con
 
 bool TestResManager::SyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
               size_t stream_id) const {
-  return AsyncCopy(dst_device_sync, src_device_sync, stream_id);
+  return AsyncCopy(dst_device_sync, src_device_sync, stream_id, false);
 }
 
 bool TestResManager::AsyncCopy(const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync,
-                               size_t stream_id) const {
+                               size_t stream_id, bool) const {
   const auto &dst_device_address = dynamic_cast<const TestDeviceAddress *>(dst_device_sync.get());
   const auto &src_device_address = dynamic_cast<const TestDeviceAddress *>(src_device_sync.get());
   MS_EXCEPTION_IF_NULL(dst_device_address);
@@ -126,7 +126,7 @@ MS_REGISTER_HAL_COPY_FUNC(
     MS_EXCEPTION_IF_NULL(res_manager);
     return res_manager->SyncCopy(dst_device_sync, src_device_sync, stream_id);
   }),
-  ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id) {
+  ([](const DeviceSyncPtr &dst_device_sync, const DeviceSyncPtr &src_device_sync, size_t stream_id, bool) {
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
