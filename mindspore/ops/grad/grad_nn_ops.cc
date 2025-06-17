@@ -2849,7 +2849,7 @@ REG_BPROP_BUILDER("SigmoidGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dy, dgrad};
 });
 
-REG_BPROP_BUILDER("LogSigmoid").FreeUselessValues_O({i0}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("LogSigmoid").FreeUselessValues_IO({}, {i0}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(i0);
   auto out = ib->GetInput(i1);
   auto dout = ib->GetInput(i2);
