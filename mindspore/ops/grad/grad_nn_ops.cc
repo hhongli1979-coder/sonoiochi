@@ -480,6 +480,25 @@ void FreeTensorsOfThresholdGrad(const PynativeCallback &cb) {
   }
 }
 
+void FreeTensorsOfDense(const PynativeCallback &cb) {
+  auto &inputs = *cb.GetInputs();
+  if (!cb.IsNotRequiresGrad(i0) && cb.IsNotRequiresGrad(i1)) {
+    cb.FreeDeviceAddress(&inputs[i0]);
+    MS_LOG(DEBUG) << "Clear 'x' while 'w' is not require grad for Dense gradient.";
+  }
+  if (cb.IsNotRequiresGrad(i0) && !cb.IsNotRequiresGrad(i1)) {
+    cb.FreeDeviceAddress(&inputs[i1]);
+    MS_LOG(DEBUG) << "Clear 'w' while 'x' is not require grad for Dense gradient.";
+  }
+  if (cb.IsNotRequiresGrad(i0) && cb.IsNotRequiresGrad(i1)) {
+    cb.FreeDeviceAddress(&inputs[i0]);
+    cb.FreeDeviceAddress(&inputs[i1]);
+    MS_LOG(DEBUG) << "Clear 'x' and 'w' while they are not require grad for Dense gradient.";
+  }
+  cb.FreeDeviceAddress(&inputs[i2]);
+  cb.FreeOutputDeviceAddress();
+}
+
 REG_BPROP_BUILDERS_BEGIN(GradNnOps)
 REG_BPROP_BUILDER("Conv2D").FreeUselessValues(FreeTensorsOfMul).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(i0);
@@ -1468,7 +1487,7 @@ DEF_PURE_SHAPE_CALC(g_dense_shapecalc0)
     };
   });
 
-REG_BPROP_BUILDER("Dense").FreeUselessValues_IO({i2}, {}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Dense").FreeUselessValues(FreeTensorsOfDense).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(i0);
   auto w = ib->GetInput(i1);
   auto b = ib->GetInput(i2);
