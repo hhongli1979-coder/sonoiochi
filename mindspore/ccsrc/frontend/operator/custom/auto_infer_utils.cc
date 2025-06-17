@@ -46,6 +46,16 @@ std::string GetCurrentDir() {
   return "";
 #endif
 }
+
+#define PROCESS_INPUT(Type, Container)                       \
+  do {                                                       \
+    auto value = input->GetValue();                          \
+    MS_EXCEPTION_IF_NULL(value);                             \
+    auto value_value = GetValue<Type>(value);                \
+    Container.emplace_back(value_value);                     \
+    (void)auto_infer_inputs.emplace_back(&Container.back()); \
+    break;                                                   \
+  } while (0)
 }  // namespace
 
 std::string AutoInferUtils::GenerateHeaderCode() {
@@ -259,14 +269,21 @@ MSTensorPtr AutoInferUtils::GenerateMsTensor(const AbstractBasePtr &input_arg) {
 }
 
 void AutoInferUtils::ClearData(size_t input_size) {
+  data_tensor_.clear();
   data_int64_.clear();
+  data_int32_.clear();
   data_bool_.clear();
   data_float_.clear();
   data_double_.clear();
+  data_uint32_.clear();
+  data_uint64_.clear();
   data_int64_.resize(input_size);
+  data_int32_.resize(input_size);
   data_bool_.resize(input_size);
   data_float_.resize(input_size);
   data_double_.resize(input_size);
+  data_uint32_.resize(input_size);
+  data_uint64_.resize(input_size);
 }
 
 std::vector<void *> AutoInferUtils::PrepareInputForAutoInfer(const std::vector<AbstractBasePtr> &input_args) {
@@ -285,13 +302,27 @@ std::vector<void *> AutoInferUtils::PrepareInputForAutoInfer(const std::vector<A
         break;
       }
       case kNumberTypeInt64: {
-        auto value = input->GetValue();
-        MS_EXCEPTION_IF_NULL(value);
-        auto value_value = GetValue<int64_t>(value);
-        data_int64_.emplace_back(value_value);
-        (void)auto_infer_inputs.emplace_back(&data_int64_.back());
-        break;
+        PROCESS_INPUT(int64_t, data_int64_);
       }
+      case kNumberTypeInt32: {
+        PROCESS_INPUT(int32_t, data_int32_);
+      }
+      case kNumberTypeFloat32: {
+        PROCESS_INPUT(float, data_float_);
+      }
+      case kNumberTypeFloat64: {
+        PROCESS_INPUT(double, data_double_);
+      }
+      case kNumberTypeBool: {
+        PROCESS_INPUT(bool, data_bool_);
+      }
+      case kNumberTypeUInt32: {
+        PROCESS_INPUT(uint32_t, data_uint32_);
+      }
+      case kNumberTypeUInt64: {
+        PROCESS_INPUT(uint64_t, data_uint64_);
+      }
+
       default:
         MS_LOG(EXCEPTION) << "Unsupported type:" << type->ToString();
     }

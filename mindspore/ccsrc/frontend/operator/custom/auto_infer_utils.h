@@ -58,9 +58,12 @@ class AutoInferUtils {
   std::string ms_path_;
   std::vector<MSTensorPtr> data_tensor_;
   std::vector<int64_t> data_int64_;
+  std::vector<int32_t> data_int32_;
+  std::vector<char> data_bool_;
   std::vector<float> data_float_;
   std::vector<double> data_double_;
-  std::vector<bool> data_bool_;
+  std::vector<uint32_t> data_uint32_;
+  std::vector<uint64_t> data_uint64_;
 };
 
 }  // namespace ops

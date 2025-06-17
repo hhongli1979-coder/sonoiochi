@@ -39,7 +39,7 @@ class CustomSwap : public ms::graph::GraphRunner {
 
 std::vector<ms::Tensor> custom_swap(const ms::Tensor &x, const ms::Tensor &y, int64_t z, int64_t k) {
   MS_LOG(ERROR) << "value z: " << z;
-  MS_LOG(ERROR) << "value k:" << k;
+  MS_LOG(ERROR) << "value k: " << k;
   auto runner = std::make_shared<CustomSwap>("Swap");
   runner->Run({x, y}, {x, y});
   return runner->outputs();
