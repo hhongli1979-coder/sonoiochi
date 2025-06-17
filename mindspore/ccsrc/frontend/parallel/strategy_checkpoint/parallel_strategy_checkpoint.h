@@ -17,9 +17,15 @@
 #ifndef MINDSPORE_CCSRC_FRONTEND_PARALLEL_STRATEGY_CHEKCPOINT_PARALLEL_STRATEGY_CHECKPOINT_H_
 #define MINDSPORE_CCSRC_FRONTEND_PARALLEL_STRATEGY_CHEKCPOINT_PARALLEL_STRATEGY_CHECKPOINT_H_
 
+#include <pybind11/operators.h>
+#include <algorithm>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 #include <memory>
+#include <atomic>
+#include <thread>
+#include <iostream>
 #include <utility>
 #include "utils/hash_map.h"
 #include "frontend/parallel/strategy.h"
@@ -27,7 +33,9 @@
 #include "frontend/parallel/tensor_layout/tensor_layout.h"
 #include "frontend/parallel/tensor_layout/tensor_info.h"
 #include "frontend/parallel/strategy_checkpoint/strategy_checkpoint_info.h"
+#include "include/common/visible.h"
 
+namespace py = pybind11;
 namespace mindspore {
 namespace parallel {
 class StrategyCheckpoint {
@@ -65,6 +73,7 @@ class StrategyCheckpoint {
                             const TensorLayoutValueMap &out_tensor_layout_map,
                             const TensorLayoutValueMap &tensor_layout_newshape_map,
                             const TensorLayoutValueMap &out_tensor_layout_newshape_map);
+  void SaveStrategyParamLayout();
 
  private:
   std::string auto_op_strategy_file_;
@@ -86,6 +95,134 @@ class StrategyCheckpoint {
   bool save_format_json_ = true;
   StrategyCheckpointInfo strategy_checkpoint_info_;
   RankList common_mirror_group_;
+};
+
+class VectorUtils {
+ public:
+  template <typename T, typename = typename std::enable_if<std::is_arithmetic<T>::value>::type>
+  static std::string PrintVector(const std::vector<T> &vec) {
+    const int MAX_PRINT_NUM = 100;
+    std::stringstream ss;
+    ss << "[";
+    int size = std::min(static_cast<int>(vec.size()), MAX_PRINT_NUM);
+    for (int i = 0; i < size; ++i) {
+      ss << std::to_string(vec[i]);
+      if (i != size - 1) {
+        ss << ", ";
+      }
+    }
+    if (vec.size() > MAX_PRINT_NUM) {
+      ss << ", ... to be continue";
+    }
+    ss << "]";
+    return ss.str();
+  }
+
+  template <typename T, typename Dummy = std::enable_if_t<std::is_arithmetic<T>::value>>
+  static std::string PrintNestedVector(const std::vector<std::vector<T>> &double_vec) {
+    std::stringstream ss;
+    ss << '[';
+    for (size_t i = 0; i < double_vec.size(); ++i) {
+      ss << VectorUtils::PrintVector(double_vec[i]);
+      if (i + 1 < double_vec.size()) ss << ", ";
+    }
+    ss << ']';
+    return ss.str();
+  }
+};
+
+class FRONTEND_EXPORT StrategyInfo {
+ public:
+  StrategyInfo() = default;
+  ~StrategyInfo() = default;
+
+  void set_dev_matrix(const int64_t val) { dev_matrix_.push_back(val); }
+  const std::vector<int64_t> &dev_matrix() const { return dev_matrix_; }
+
+  void set_tensor_map(const std::vector<int64_t> &val) { tensor_map_.push_back(val); }
+  const std::vector<std::vector<int64_t>> &tensor_map() const { return tensor_map_; }
+
+  void set_tensor_shape(const std::vector<int64_t> &val) { tensor_shape_ = val; }
+  const std::vector<int64_t> &tensor_shape() const { return tensor_shape_; }
+
+  void set_field(int64_t val) { field_ = val; }
+  int64_t field() const { return field_; }
+
+  void set_opt_weight_shard_step(int64_t val) { opt_weight_shard_step_ = val; }
+  int64_t opt_weight_shard_step() const { return opt_weight_shard_step_; }
+
+  void set_opt_weight_shard_size(int64_t val) { opt_weight_shard_size_ = val; }
+  int64_t opt_weight_shard_size() const { return opt_weight_shard_size_; }
+
+  void set_param_split_shape(const int64_t val) { param_split_shape_.push_back(val); }
+  const std::vector<int64_t> &param_split_shape() const { return param_split_shape_; }
+
+  void set_indices_offset(const int64_t &val) { indices_offset_.push_back(val); }
+  const std::vector<int64_t> &indices_offset() const { return indices_offset_; }
+
+  void set_stage_id(int64_t val) { stage_id_ = val; }
+  int64_t stage_id() const { return stage_id_; }
+
+  void set_pipeline_stages(int64_t val) { pipeline_stages_ = val; }
+  int64_t pipeline_stages() const { return pipeline_stages_; }
+
+  void set_rank_list(const std::vector<int64_t> &val) { rank_list_ = val; }
+  const std::vector<int64_t> &rank_list() const { return rank_list_; }
+
+  std::string ToString() const;
+
+ private:
+  std::vector<int64_t> dev_matrix_;
+  std::vector<std::vector<int64_t>> tensor_map_;
+  std::vector<int64_t> tensor_shape_;
+  int64_t field_ = 0;
+  int64_t opt_weight_shard_step_ = 0;
+  int64_t opt_weight_shard_size_ = 0;
+  std::vector<int64_t> param_split_shape_;
+  std::vector<int64_t> indices_offset_;
+  int64_t stage_id_ = 0;
+  int64_t pipeline_stages_ = 1;
+  std::vector<int64_t> rank_list_;
+};
+
+using ParamStrategyMap = mindspore::HashMap<std::string, StrategyInfo>;
+using RankParamStrategy = mindspore::HashMap<uint32_t, ParamStrategyMap>;
+using SortedParamVec = std::vector<std::pair<std::string, StrategyInfo>>;
+using SortedRankParamVec = std::vector<SortedParamVec>;
+
+class FRONTEND_EXPORT StrategyLayout {
+ public:
+  StrategyLayout() = default;
+  ~StrategyLayout() = default;
+  StrategyLayout(const StrategyLayout &) = delete;
+  StrategyLayout &operator=(const StrategyLayout &) = delete;
+  static std::shared_ptr<StrategyLayout> GetInstance();
+  void SetParamStageIdRanks(const std::string &param_name, const int64_t &stage_id,
+                            const std::vector<int64_t> &rank_list);
+  mindspore::HashMap<std::string, std::pair<int64_t, std::vector<int64_t>>> ParamStageIdRankId() const;
+  void SetLayoutSaved(bool flag) { param_init_ = flag; }
+  bool LayoutSaved() const { return param_init_; }
+  void set_global_layout(uint32_t rank_id, const ParamStrategyMap &param_map);
+  py::dict global_layout() const;
+  py::dict local_layout() const;
+  std::string GlobalLayoutDebugString() const;
+  std::string LocalLayoutDebugString() const;
+
+ private:
+  SortedParamVec SortParamStrategy(const ParamStrategyMap &param_stra_map) const;
+  void SortGlobalLayout();
+  void EnsureSorted() const;
+  std::string DebugString(const SortedRankParamVec &layout) const;
+  py::dict ConvertLayoutToPyDict(const SortedRankParamVec &layout) const;
+
+  mindspore::HashMap<std::string, std::pair<int64_t, std::vector<int64_t>>> parameter_stage_ranks_map_;
+  RankParamStrategy global_rank_stra_map_;
+  SortedRankParamVec global_layout_list_;
+  SortedRankParamVec local_layout_list_;
+  bool param_init_ = false;
+  std::atomic<bool> layout_sorted_{false};
+  inline static std::shared_ptr<StrategyLayout> layout_instance_{nullptr};
+  mutable std::shared_mutex mutex_;
 };
 }  // namespace parallel
 }  // namespace mindspore

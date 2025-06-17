@@ -929,3 +929,10 @@ def test_pipeline_split_stage1_lazy_inline_2():
     pipeline_net = PipelineCell(net, 2)
     data = Tensor(np.ones([16, 16]), dtype=ms.float32)
     pipeline_net(data)
+
+    # predict does not support save strategies
+    local_info = pipeline_net.get_cur_params_metadata()
+    assert local_info is None
+
+    global_layout = pipeline_net.get_all_params_metadata()
+    assert global_layout is None

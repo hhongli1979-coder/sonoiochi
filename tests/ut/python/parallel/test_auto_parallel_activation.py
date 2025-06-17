@@ -63,3 +63,10 @@ def test_auto_parallel_activation():
     strategy2 = None
     net = Net(_w1, strategy1, strategy2)
     compile_net(net)
+
+    # Sharding_propagation supports saving strategies
+    local_info = net.get_cur_params_metadata()
+    print("local_info", local_info, flush=True)
+    param_list = local_info[0]["w1"]
+    param_layout = param_list[0].to_dict()
+    assert param_layout['tensor_map'] == ((1,), (0,))

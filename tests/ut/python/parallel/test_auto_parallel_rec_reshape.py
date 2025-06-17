@@ -149,3 +149,10 @@ def test_auto_parallel_reshape_basic():
     optimizer = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
     model = Model(network=net, optimizer=optimizer)
     model.train(epoch=1, train_dataset=_x)
+
+    # empty strategy
+    local_info = net.get_cur_params_metadata()
+    assert local_info is None
+
+    global_layout = net.get_all_params_metadata()
+    assert global_layout is None
