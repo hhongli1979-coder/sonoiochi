@@ -686,6 +686,10 @@ std::vector<ValueNode *> GetAliveNodes(const Graph *graph) {
   return alive_nodes;
 }
 
+// Check if the graph is break at calling subgraph.
+inline bool IsBreakAtCall(Graph *graph) { return FindBreakAtCall(graph) != nullptr; }
+}  // namespace
+
 // If the graph is break at calling subgraph, then return the CallNode at break bci, or else return nullptr.
 CallNode *FindBreakAtCall(const Graph *graph) {
   int break_bci = graph->GetStopTraceBci();
@@ -699,11 +703,6 @@ CallNode *FindBreakAtCall(const Graph *graph) {
   });
   return it != traced_nodes.rend() ? static_cast<CallNode *>(*it) : nullptr;
 }
-
-// Check if the graph is break at calling subgraph.
-inline bool IsBreakAtCall(Graph *graph) { return FindBreakAtCall(graph) != nullptr; }
-
-}  // namespace
 
 void GraphAnalyzer::UseDefAnalyze() {
   // Top-graph UD analyze
