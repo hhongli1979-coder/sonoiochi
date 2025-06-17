@@ -131,6 +131,7 @@ inline NodePtr ReduceCommonOpGrad(BpropBuilder *ib, const NodePtr &x, const Node
 TypeId PromoteBinaryDtype(TypeId t1, TypeId t2);
 NodePtr LGamma(BpropBuilder *ib, const NodePtr &x);
 bool CheckType(const TypePtr &check_type, const std::set<TypePtr> &template_types);
+bool NeedComputeGradForType(const TypePtr &check_type);
 ShapeVector PoolToNHWC(const ShapeVector &v);
 ShapeVector ConvToNHWC(const ShapeVector &v);
 ShapeVector GetShapeByRange(const ShapeVector &v, int64_t begin = 0, int64_t end = -1);

@@ -789,6 +789,17 @@ bool CheckType(const TypePtr &check_type, const std::set<TypePtr> &template_type
   });
 }
 
+bool NeedComputeGradForType(const TypePtr &check_type) {
+  std::set<TypeId> invalid_type_ids = {kNumberTypeBool,   kNumberTypeInt8,   kNumberTypeInt16, kNumberTypeInt32,
+                                       kNumberTypeInt64,  kNumberTypeInt,    kNumberTypeUInt8, kNumberTypeUInt16,
+                                       kNumberTypeUInt32, kNumberTypeUInt64, kNumberTypeUInt};
+  auto type_id = check_type->type_id();
+  if (invalid_type_ids.find(type_id) != invalid_type_ids.end()) {
+    return false;
+  }
+  return true;
+}
+
 ShapeVector PoolToNHWC(const ShapeVector &v) {
   ShapeVector new_v(v);
   new_v[i1] = v[i2];

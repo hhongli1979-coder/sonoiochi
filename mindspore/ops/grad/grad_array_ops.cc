@@ -1154,6 +1154,9 @@ REG_BPROP_BUILDER("UnstackExtView").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(i
 });
 
 REG_BPROP_BUILDER("StackExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(i0);
+  auto x_shapes = ib->GetShapes(x);
+  auto x_size = x_shapes.size();
   auto dout = ib->GetInput(i3);
   auto axis_node = ib->GetInput(i1);
   auto input_shape = ib->GetShape(dout);
@@ -1172,7 +1175,18 @@ REG_BPROP_BUILDER("StackExt").FreeUselessValues_IO({i0, i1}, {}).SetBody(BODYFUN
     axis += SizeToLong(input_shape.size());
   }
   auto ret = ib->Emit("UnstackExtView", {dout, ib->Value(axis)});
-  return {ret, ib->OutZeros(axis_node)};
+  NodePtrList res;
+  for (size_t i = 0; i < x_size; ++i) {
+    auto input = ib->TupleGetItem(x, i);
+    auto input_dtype = ib->GetDtype(input);
+    if (!NeedComputeGradForType(input_dtype)) {
+      auto slice_out = ib->OutZeros(input);
+      res.push_back(slice_out);
+      continue;
+    }
+    res.push_back(ib->Cast(ib->TupleGetItem(ret, i), input_dtype));
+  }
+  return {ib->MakeTuple(res), ib->OutZeros(axis_node)};
 });
 
 REG_BPROP_BUILDER("Contiguous").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -1583,8 +1597,17 @@ REG_BPROP_BUILDER("Concat").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
 
     NodePtrList tuple_out;
     for (size_t i = 0; i < input_nums; ++i) {
-      auto input = ib->Shape(ib->TupleGetItem(x, i));
-      auto slice_out = ib->Slice(dout, concat_offset[i], input);
+      auto input = ib->TupleGetItem(x, i);
+      auto input_dtype = ib->GetDtype(input);
+      if (!NeedComputeGradForType(input_dtype)) {
+        auto slice_out = ib->OutZeros(input);
+        tuple_out.push_back(slice_out);
+        continue;
+      }
+      auto slice_out = ib->Slice(dout, concat_offset[i], ib->Shape(input));
+      if (ib->GetDtypeId(input) != ib->GetDtypeId(slice_out)) {
+        slice_out = ib->Cast(slice_out, ib->GetDtypeId(slice_out));
+      }
       tuple_out.push_back(slice_out);
     }
     auto res = ib->MakeTuple(tuple_out);
