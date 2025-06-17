@@ -24,6 +24,7 @@
 #include "acl_rt_symbol.h"
 #include "acl_symbol.h"
 #include "acl_tdt_symbol.h"
+#include "hal_symbol.h"
 
 namespace mindspore::device::ascend {
 
