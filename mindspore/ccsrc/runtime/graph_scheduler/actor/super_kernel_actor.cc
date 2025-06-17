@@ -45,6 +45,7 @@ size_t SuperKernelActor::parallel_slice_num_ = 4;
 std::vector<std::pair<size_t, void *>> SuperKernelActor::streams_;
 std::vector<DeviceEventPtr> SuperKernelActor::events_;
 std::vector<AsyncRQueuePtr> SuperKernelActor::queues_;
+std::vector<AsyncRQueuePtr> SuperKernelActor::check_weight_queue_;
 
 static SpinLock spin_lock;
 static std::mutex mtx;
@@ -1258,23 +1259,36 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
       }
     } else if (need_replay_graph) {
       ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kGraphLaunch, GetAID().Name(), false);
-      auto result = std::async(std::launch::async, [this, context]() {
-        return GraphCaptureManager::GetInstance().CheckWeightAndKVCacheNotChange(context, static_cast<size_t>(0));
-      });
+      if (check_weight_queue_.empty()) {
+        auto check_weight_queue =
+          std::make_unique<AsyncRQueue>(std::string("check_weight"), runtime::kThreadWaitLevel::kLevelDevice);
+        MS_EXCEPTION_IF_NULL(check_weight_queue);
+        check_weight_queue->SetSpin(false);
+        check_weight_queue_.push_back(std::move(check_weight_queue));
+      }
+      const auto &cur_check_weight_queue = check_weight_queue_[0];
+      cur_check_weight_queue->Push(std::make_shared<BatchLaunchKernelTask>([this, context]() {
+        GraphCaptureManager::GetInstance().CheckWeightAndKVCacheNotChange(context, static_cast<size_t>(0));
+      }));
+      // auto result = std::async(std::launch::async, [this, context]() {
+      //   return GraphCaptureManager::GetInstance().CheckWeightAndKVCacheNotChange(context, static_cast<size_t>(0));
+      // });
       GraphCaptureManager::GetInstance().UpdateFixAddressBeforeReplayGraph(context, 0, &memory_free_lists_);
       if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithReplayGraph(context, kernel_actors_, this)) {
         MS_INTERNAL_EXCEPTION(RuntimeError) << "Replay graph failed for graph: " << graph_->ToString();
       }
-      try {
-        result.get();
-      } catch (const std::exception &e) {
-        if (context->error_info_.empty()) {
-          MsException::Instance().SetException();
-          std::string error_info = "Check failed graph[" + std::to_string(graph_->graph_id()) +
-                                   "] kernel by kernel failed, exception: " + e.what();
-          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
-        }
-      }
+      // try {
+      //   result.get();
+      // } catch (const std::exception &e) {
+      //   if (context->error_info_.empty()) {
+      //     MsException::Instance().SetException();
+      //     std::string error_info = "Check failed graph[" + std::to_string(graph_->graph_id()) +
+      //                              "] kernel by kernel failed, exception: " + e.what();
+      //     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
+      //   }
+      // }
+      GilReleaseWithCheck release_gil;
+      cur_check_weight_queue->Wait();
     }
   }
 
