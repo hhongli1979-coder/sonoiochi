@@ -22,6 +22,7 @@
 #include <google/protobuf/text_format.h>
 #include <fcntl.h>
 #include <string>
+#include <utility>
 #include <vector>
 #include <memory>
 #include <set>
@@ -36,6 +37,20 @@
 
 namespace mindspore {
 namespace lite {
+struct FuncGraphTree;
+using FuncGraphTreePtr = std::shared_ptr<FuncGraphTree>;
+struct FuncGraphTree {
+  FuncGraphPtr graph;
+  FuncGraphTreePtr parent;
+  // funcgraph -> control_flow_node name
+  std::unordered_map<FuncGraphTreePtr, std::string> graph_control_flow_node_map;
+  // onnx node name -> funcgraph node
+  std::shared_ptr<std::unordered_map<std::string, AnfNodePtr>> anf_nodes_map_;
+  // control flow node -> has added onnx input name
+  std::unordered_map<AnfNodePtr, std::vector<std::string>> control_flow_node_inputs_map;
+  explicit FuncGraphTree(FuncGraphPtr graph) : graph(std::move(graph)) {}
+};
+
 class OnnxModelParser : public converter::ModelParser {
  public:
   OnnxModelParser() = default;
@@ -76,16 +91,20 @@ class OnnxModelParser : public converter::ModelParser {
                               int *cond_graph_input_num);
   STATUS ConvertIfSubgraph(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &anf_graph,
                            const std::string &subgrah_name, const std::string &if_node_name,
-                           const std::string &root_node_name, std::vector<AnfNodePtr> *subgraph_extra_inputs);
+                           std::vector<AnfNodePtr> *subgraph_extra_inputs);
+
+  STATUS HandleGraphsInputs();
 
   onnx::ModelProto onnx_model_{};
   onnx::GraphProto onnx_root_graph_{};
   std::vector<FuncGraphPtr> all_subgraphs_{};
+  FuncGraphTreePtr func_graph_tree_;
   std::unordered_map<std::string, AnfNodePtr> anf_nodes_map_{};
   std::unordered_map<std::string, std::unordered_map<std::string, AnfNodePtr> *> control_nodes_map_{};
   std::unordered_map<std::string, std::string> child_root_map_{};  // for nest control flow node
   std::string model_file_{};
   bool has_subgraph_ = false;
+  ModelType save_type_ = kMindIR;
 };
 }  // namespace lite
 }  // namespace mindspore

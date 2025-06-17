@@ -30,6 +30,7 @@
 #include "mindspore/ops/op_def/lite_ops.h"
 #include "ops_utils/op_constants.h"
 #include "tools/converter/export_model.h"
+#include "src/common/utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -56,8 +57,8 @@ int32_t AdjustControlflowPass::AdjustControlflow(const CNodePtr &cnode, const Fu
     MS_LOG(ERROR) << "cnode is nullptr!";
     return lite::RET_ERROR;
   }
-  if (cnode->size() < ops::kSize3) {
-    MS_LOG(ERROR) << "If node size should larger than 3! current size:" << cnode->size();
+  if (cnode->size() < ops::kSize4) {
+    MS_LOG(ERROR) << "If node size should larger than 4! current size:" << cnode->size();
     return lite::RET_ERROR;
   }
   auto value_node = cnode->input(0)->cast<ValueNodePtr>();
@@ -125,32 +126,61 @@ int32_t AdjustControlflowPass::AdjustControlflow(const CNodePtr &cnode, const Fu
   return lite::RET_OK;
 }
 
+void moveInputsToFront(const FuncGraphPtr &func_graph) {
+  auto parameters = func_graph->parameters();
+  std::stable_partition(parameters.begin(), parameters.end(),
+                        [](AnfNodePtr node) { return !dyn_cast<Parameter>(node)->has_default(); });
+  func_graph->set_parameters(parameters);
+}
+
+STATUS delRedundantParameter(const FuncGraphPtr &func_graph) {
+  CHECK_NULL_RETURN(func_graph);
+  auto nodes = TopoSort(func_graph->get_return());
+  auto parameters = func_graph->parameters();
+  for (auto &parameter : parameters) {
+    CHECK_NULL_RETURN(parameter);
+    if (std::find(nodes.begin(), nodes.end(), parameter) == nodes.end() && parameter->isa<Parameter>()) {
+      func_graph->DropNode(parameter);
+    }
+  }
+  // for control-flow node, graph inputs must be in the front of parameter vector
+  moveInputsToFront(func_graph);
+  for (auto &node : nodes) {
+    if (!utils::isa<mindspore::CNode>(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    for (size_t i = 0; i < cnode->size(); ++i) {
+      auto origin_input = cnode->input(i);
+      MS_CHECK_TRUE_RET(origin_input != nullptr, lite::RET_ERROR);
+      if (IsValueNode<FuncGraph>(origin_input)) {
+        auto sub_func_graph = GetValueNode<FuncGraphPtr>(origin_input);
+        MS_CHECK_TRUE_RET(sub_func_graph != nullptr, lite::RET_ERROR);
+        auto delStatus = delRedundantParameter(sub_func_graph);
+        if (delStatus != lite::RET_OK) {
+          MS_LOG(INFO) << "STOP";
+        }
+        MS_CHECK_TRUE_MSG(delStatus != RET_ERROR, lite::RET_ERROR, "delRedundantParameter sub_func_graph failed!");
+      }
+    }
+  }
+  return lite::RET_OK;
+}
+
 bool AdjustControlflowPass::Run(const FuncGraphPtr &func_graph) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, false);
-  auto node_list = TopoSort(func_graph->get_return());
   auto manager = Manage(func_graph, true);
   if (manager == nullptr) {
     MS_LOG(ERROR) << "Manager is nullptr!";
     return false;
   }
-  for (auto &node : node_list) {
-    if (!utils::isa<CNodePtr>(node)) {
-      continue;
-    }
-    if (!opt::CheckPrimitiveType(node, prim::kPrimIf)) {
-      continue;
-    }
-    MS_LOG(INFO) << "begin process if node";
-    auto if_node = node->cast<CNodePtr>();
-    MS_CHECK_TRUE_RET(if_node != nullptr, false);
-    if (AdjustControlflow(if_node, func_graph) != lite::RET_OK) {
-      MS_LOG(ERROR) << "This node run AdjustControlflow failed! Node_name is: " << if_node->fullname_with_scope()
-                    << "!";
-      return false;
-    }
-    MS_LOG(INFO) << "This node run AdjustControlflowPass success : " << if_node->fullname_with_scope();
-  }
-  MS_LOG(INFO) << "AdjustControlflowPass end.";
+  auto new_param = std::make_shared<ConverterPara>();
+  new_param->fmk_type = converter::kFmkTypeMs;
+  new_param->save_type = kMindIR;
+
+  auto status = delRedundantParameter(func_graph);
+  MS_CHECK_TRUE_MSG(status == RET_OK, lite::RET_NULL_PTR, "delRedundantParameter main_graph failed!");
+  UpdateManager(func_graph);
   return true;
 }
 }  // namespace opt

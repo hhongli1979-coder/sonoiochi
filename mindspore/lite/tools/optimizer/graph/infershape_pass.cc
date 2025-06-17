@@ -329,6 +329,7 @@ STATUS InferShapePass::InferProcess(const FuncGraphPtr &func_graph) {
 
 STATUS InferShapePass::SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph) {
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
+  size_t start_index = CheckPrimitiveType(cnode, prim::kPrimWhile) ? kInputSizeThree : kInputSizeFour;
   auto sub_inputs = sub_graph->get_inputs();
   sub_inputs_map_[sub_graph] = sub_inputs;
   for (auto &node : sub_inputs) {
@@ -340,7 +341,7 @@ STATUS InferShapePass::SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPt
     last_underline = node_name.find_last_of("_");
     size_t index = 0;
     try {
-      index = static_cast<size_t>(std::stoi(node_name.substr(last_underline + 1))) + kInputSizeThree;
+      index = static_cast<size_t>(std::stoi(node_name.substr(last_underline + 1))) + start_index;
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Get index failed: " << e.what();
       return RET_ERROR;

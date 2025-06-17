@@ -85,7 +85,7 @@ backend::ge_backend::DfGraphPtr ModelConverter::ConvertFuncGraphToAIR(const Func
   opt::ReduceOptimization(anf_graph);
 #endif
   auto converter =
-    backend::ge_backend::NewConverter(anf_graph, "", backend::ge_backend::RefModeFlag::kRefModeNone, true);
+    backend::ge_backend::NewConverter(anf_graph, "", backend::ge_backend::RefModeFlag::kRefModeNone, true, true);
   std::string compute_graph_name = anf_graph->ToString();
   auto option = options_.lock();
   if (option != nullptr && !option->GetDumpModelName().empty()) {
