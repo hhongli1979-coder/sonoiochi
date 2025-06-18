@@ -56,8 +56,9 @@ class Generator:
     A generator that manages the state of random numbers and provides seed and offset for random functions.
     When the seed and offset are fixed, the random function generates the same random sequence.
 
-    .. note::
-        Graph mode does not support the use of multiple generators at the same time for now.
+    Keyword Args:
+        name (str, optional): Generator name. Only required when using multiple generators(including the default
+            generator) in GRAPH mode. Default: ``''``.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -76,11 +77,11 @@ class Generator:
         5
     """
 
-    def __init__(self):
+    def __init__(self, *, name=''):
         self._seed = Parameter(Tensor(0, mstype.int64),
-                               name="seed", requires_grad=False)
+                               name="seed"+name, requires_grad=False)
         self._offset = Parameter(
-            Tensor(0, mstype.int64), name="offset", requires_grad=False)
+            Tensor(0, mstype.int64), name="offset"+name, requires_grad=False)
 
         self._generator = GeneratorOp().set_device("CPU")
         self._generator.add_prim_attr("manual_seed", False)

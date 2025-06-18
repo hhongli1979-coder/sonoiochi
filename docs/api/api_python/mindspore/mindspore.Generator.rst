@@ -5,8 +5,9 @@ mindspore.Generator
 
     管理随机数状态的生成器，为随机函数提供seed和offset。当seed和offset固定时，随机函数产生相同的随机序列。
 
-    .. note:: 
-        图模式下暂不支持同时使用多个Generator。
+    关键字参数：
+        - **name** (str，可选) - Generator名。仅在需要在图模式中使用多个generator（包括默认generator）的场景下需要设置。
+            默认值： ``''`` 。
 
     .. py:method:: get_state()
 
