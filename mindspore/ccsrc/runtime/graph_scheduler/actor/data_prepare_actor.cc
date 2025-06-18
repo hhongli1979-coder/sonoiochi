@@ -609,6 +609,10 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   MS_LOG(DEBUG) << "Data prepare actor(" << GetAID().Name() << ") prepares data.";
   if (enable_input_optimize_) {
     PrepareDataBeforeInputOptimize(input_tensors, args, context, start_time);
+    if (UCEException::GetInstance().get_uce_flag()) {
+      MS_LOG(INFO) << "Clear UCE state.";
+      UCEException::GetInstance().clear_uce_error();
+    }
     return;
   }
 
