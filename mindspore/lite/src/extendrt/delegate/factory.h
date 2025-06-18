@@ -27,7 +27,6 @@
 #include "src/common/config_infos.h"
 
 namespace mindspore {
-using mindspore::device::GraphExecutor;
 // (zhaizhiqiang): Wrap graph executor as delegate.
 // typedef std::shared_ptr<GraphSinkDelegate> (*DelegateCreator)(const std::shared_ptr<Context> &);
 template <typename T>

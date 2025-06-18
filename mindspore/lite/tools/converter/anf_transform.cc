@@ -116,7 +116,7 @@
 #include "src/common/log_util.h"
 #include "src/common/string_utils.h"
 #include "src/common/config_infos.h"
-#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
+//#include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "tools/optimizer/fusion/groupnorm_fusion.h"
 #include "tools/optimizer/fusion/mul_reduce_fusion.h"
 #include "tools/optimizer/fusion/reshape_like_operator_ablation.h"
@@ -789,14 +789,14 @@ STATUS AnfTransform::TransformFuncGraph(const FuncGraphPtr &old_graph, const std
     return RET_ERROR;
   }
 
-#ifdef MSLITE_ENABLE_GRAPH_KERNEL
-  if (param->device.find("Ascend") == std::string::npos) {
-    if (GraphKernelOptimize(old_graph, param) != RET_OK) {
-      MS_LOG(ERROR) << "Do graphkernel optimization failed.";
-      return RET_ERROR;
-    }
-  }
-#endif
+  //#ifdef MSLITE_ENABLE_GRAPH_KERNEL
+  //  if (param->device.find("Ascend") == std::string::npos) {
+  //    if (GraphKernelOptimize(old_graph, param) != RET_OK) {
+  //      MS_LOG(ERROR) << "Do graphkernel optimization failed.";
+  //      return RET_ERROR;
+  //    }
+  //  }
+  //#endif
 
   status = DoFormatForMindIR(old_graph, param);
   if (status != RET_OK) {

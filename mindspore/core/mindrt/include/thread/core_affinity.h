@@ -20,18 +20,6 @@
 #include <vector>
 #include <thread>
 
-#ifdef __ANDROID__
-#define BIND_CORE
-#include <sched.h>
-#endif
-#ifdef _WIN32
-#define BIND_CORE
-#endif
-// Lite not support bind core.
-#if !defined(BUILD_LITE) && defined(__linux__)
-#define BIND_CORE
-#endif
-
 namespace mindspore {
 enum BindMode {
   Power_NoBind = 0,  // free schedule
@@ -62,12 +50,8 @@ class CoreAffinity {
   static float GetServerFrequency();
 
  private:
-#ifdef _WIN32
   int SetAffinity();
-#elif defined(BIND_CORE)
   int SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set);
-#endif
-
   int InitBindCoreId(size_t thread_num, BindMode bind_mode);
 
   int BindThreadsToCoreList(const std::vector<Worker *> &workers);

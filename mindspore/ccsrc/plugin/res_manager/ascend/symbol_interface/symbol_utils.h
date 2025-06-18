@@ -18,7 +18,6 @@
 #define MINDSPORE_CCSRC_TRANSFORM_SYMBOL_SYMBOL_UTILS_H_
 #include <string>
 #include "utils/log_adapter.h"
-#ifndef BUILD_LITE
 #include "acl/acl.h"
 #include "utils/ms_exception.h"
 #include "include/backend/visible.h"
@@ -28,7 +27,6 @@ extern "C" BACKEND_EXPORT FuncGetRecentErrMsg acl_get_recent_err_msg;
 
 #ifndef ACL_ERROR_RT_DEVICE_MEM_ERROR
 #define ACL_ERROR_RT_DEVICE_MEM_ERROR 507053
-#endif
 #ifndef ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR
 #define ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR 507054
 #endif

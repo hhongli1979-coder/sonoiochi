@@ -1,5 +1,4 @@
 if(NOT MSLITE_ENABLE_RUNTIME_CONVERT)
-    set(API_SRC ${API_SRC} ${CORE_DIR}/utils/status.cc)
     set(LITE_SRC ${LITE_SRC} ${LITE_DIR}/src/common/config_file.cc)
 endif()
 
@@ -108,14 +107,6 @@ if(MSLITE_ENABLE_EXPERIMENTAL_KERNEL)
     set(LITE_SRC ${LITE_SRC} ${EXPERIMENT_SRC})
 endif()
 
-if(MSLITE_ENABLE_RUNTIME_GLOG)
-    if(NOT MSLITE_ENABLE_RUNTIME_CONVERT AND NOT MSLITE_ENABLE_KERNEL_EXECUTOR
-            AND NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
-        set(LITE_SRC ${LITE_SRC}
-            ${CORE_DIR}/utils/log_adapter.cc)
-    endif()
-endif()
-
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
     file(GLOB RUNTIME_CONVERT_SRC
             ${LITE_DIR}/src/common/ops/ops_def.cc
@@ -207,32 +198,27 @@ if(MSLITE_ENABLE_MINDRT)
                 )
         set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
     endif()
-else()
-    set(LITE_SRC ${LITE_SRC}
-        ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
-        ${CORE_DIR}/mindrt/src/thread/threadpool.cc
-        )
 endif()
 
-if(MSLITE_ENABLE_GRAPH_KERNEL)
-    file(GLOB_RECURSE GRAPH_KERNEL_SRC
-        ${TOOLS_DIR}/graph_kernel/common/*.cc
-        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
-        ${OPS_DIR}/kernel/cpu/akg/akg_kernel_loader.cc
-        )
-    set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
-endif()
+#if(MSLITE_ENABLE_GRAPH_KERNEL)
+#    file(GLOB_RECURSE GRAPH_KERNEL_SRC
+#        ${TOOLS_DIR}/graph_kernel/common/*.cc
+#        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
+#        ${OPS_DIR}/kernel/cpu/akg/akg_kernel_loader.cc
+#        )
+#    set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
+#endif()
 
 if(NOT MSLITE_ENABLE_COREML)
     set(LITE_SRC ${LITE_SRC}
         ${LITE_DIR}/src/litert/delegate/coreml/stub/coreml_delegate_stub.cc)
 endif()
 
-set(MSLITE_GE_LITERT_SRC
-    ${MSLITE_GE_LITERT_SRC}
-    ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/graph_executor.cc
-    ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/litert_plugin_impl.cc
-    )
+ set(MSLITE_GE_LITERT_SRC
+     ${MSLITE_GE_LITERT_SRC}
+     ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/graph_executor.cc
+     ${LITE_DIR}/src/extendrt/delegate/graph_executor/litert/litert_plugin_impl.cc
+     )
 
 set(LITE_SRC ${LITE_SRC} ${MSLITE_GE_LITERT_SRC})
 
@@ -241,7 +227,7 @@ add_dependencies(msplugin_infer_lite_src_mid fbs_src fbs_inner_src)
 add_dependencies(msplugin_infer_lite_src_mid lite_src_common_mid)
 
 add_library(msplugin-ge-litert SHARED $<TARGET_OBJECTS:msplugin_infer_lite_src_mid>)
-target_link_libraries(msplugin-ge-litert lite_src_common_mid)
+target_link_libraries(msplugin-ge-litert lite_src_common_mid mindspore_core)
 
 add_dependencies(msplugin-ge-litert mindspore_converter)
 target_link_libraries(msplugin-ge-litert mindspore_converter)
@@ -267,9 +253,9 @@ if(PLATFORM_ARM32 OR PLATFORM_ARM64 AND NOT TARGET_HIMIX
         AND NOT TARGET_MIX210 AND NOT TARGET_OHOS_LITE AND NOT MACHINE_LINUX_ARM64)
     target_link_libraries(msplugin-ge-litert log)
 endif()
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
-    target_link_libraries(msplugin-ge-litert minddata_eager_mid minddata-lite)
-endif()
+#if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
+#    target_link_libraries(msplugin-ge-litert minddata_eager_mid minddata-lite)
+#endif()
 
 ########################## build optimize and float16 library #################################
 if(PLATFORM_ARM)

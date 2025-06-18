@@ -39,8 +39,8 @@
 #include "mindapi/base/base.h"
 #include "src/extendrt/delegate/graph_executor/litert/func_graph_reuse_manager.h"
 #include "load_mindir/load_model.h"
-#include "src/extendrt/delegate/plugin/tensorrt_executor_plugin.h"
-#include "src/extendrt/kernel/ascend/plugin/ascend_kernel_plugin.h"
+//#include "src/extendrt/delegate/plugin/tensorrt_executor_plugin.h"
+#include "src/extendrt/delegate/ascend_acl/ascend_allocator_plugin.h"
 #include "utils/ms_utils_secure.h"
 #include "infer/custom.h"
 #include "infer/return.h"
@@ -755,8 +755,8 @@ Status ModelImpl::Resize(const std::vector<MSTensor> &inputs, const std::vector<
     MS_LOG(ERROR) << "The size of inputs is incorrect.";
     return kLiteInputParamInvalid;
   }
-  std::vector<mindspore::tensor::Tensor> resize_inputs = TensorUtils::MSTensorToTensor(inputs);
-  return session_->Resize(graph_id_, resize_inputs, dims);
+  // std::vector<mindspore::tensor::Tensor> resize_inputs = TensorUtils::MSTensorToTensor(inputs);
+  return session_->Resize(graph_id_, inputs, dims);
 }
 
 std::vector<MSTensor> ModelImpl::GetInputs() {
@@ -823,13 +823,14 @@ MSTensor ModelImpl::GetOutputByTensorName(const std::string &name) {
 }
 
 Status ModelImpl::UpdateWeights(const std::vector<std::vector<MSTensor>> &weights) {
-  MS_CHECK_TRUE_MSG(session_ != nullptr, kLiteError, "Session is null, please build model first!");
-  size_t weights_size = weights.size();
-  std::vector<std::vector<mindspore::tensor::TensorPtr>> new_weights(weights_size);
-  for (size_t i = 0; i < weights_size; ++i) {
-    new_weights[i] = TensorUtils::MSTensorToTensorPtr(weights[i]);
-  }
-  return session_->UpdateWeights(new_weights);
+  // MS_CHECK_TRUE_MSG(session_ != nullptr, kLiteError, "Session is null, please build model first!");
+  // size_t weights_size = weights.size();
+  // std::vector<std::vector<mindspore::tensor::TensorPtr>> new_weights(weights_size);
+  // for (size_t i = 0; i < weights_size; ++i) {
+  //   new_weights[i] = TensorUtils::MSTensorToTensorPtr(weights[i]);
+  // }
+  // return session_->UpdateWeights(weights);
+  return kSuccess;
 }
 
 Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs,
@@ -840,41 +841,15 @@ Status ModelImpl::Predict(const std::vector<MSTensor> &inputs, std::vector<MSTen
     return kLiteError;
   }
   MS_EXCEPTION_IF_NULL(outputs);
-  std::vector<mindspore::tensor::Tensor> graph_inputs = TensorUtils::MSTensorToTensor(inputs);
-  std::vector<mindspore::tensor::Tensor> graph_outputs;
-  std::vector<mindspore::tensor::Tensor> org_graph_outputs;
-  if (!outputs->empty()) {
-    graph_outputs = TensorUtils::MSTensorToTensor(*outputs);
-    org_graph_outputs = graph_outputs;
-  }
-  auto ret = session_->RunGraph(graph_id_, graph_inputs, &graph_outputs, before, after);
+  auto ret = session_->RunGraph(graph_id_, inputs, outputs, before, after);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "ModelImpl::Predict RunGraph failed!ret = " << ret;
     return ret;
   }
-  bool output_remain = false;
-  if (!org_graph_outputs.empty() && org_graph_outputs.size() == graph_outputs.size()) {
-    output_remain = true;
-    for (size_t i = 0; i < org_graph_outputs.size(); i++) {
-      if (org_graph_outputs[i].data_ptr() != graph_outputs[i].data_ptr() ||
-          org_graph_outputs[i].device_address() != graph_outputs[i].device_address()) {
-        output_remain = false;
-        break;
-      }
-    }
-  }
-  if (!output_remain) {
-    auto session_outputs = session_->GetOutputNames(graph_id_);
-    if (session_outputs.empty() || session_outputs.size() != graph_outputs.size()) {
-      MS_LOG(ERROR) << "output name is wrong.";
-      return kLiteError;
-    }
-    *outputs = TensorUtils::TensorToMSTensor(graph_outputs, session_outputs);
-  }
   auto session_outputs = session_->GetOutputs(graph_id_);
-  if (graph_outputs.size() != session_outputs.size()) {
+  if (outputs->size() != session_outputs.size()) {
     MS_LOG(ERROR) << "Outputs count get from session " << session_outputs.size() << " != outputs count of RunGraph "
-                  << graph_outputs.size();
+                  << outputs->size();
     return kCoreFailed;
   }
   for (size_t i = 0; i < session_outputs.size(); i++) {
@@ -1077,12 +1052,12 @@ bool ModelImpl::CheckModelSupport(DeviceType device_type, ModelType model_type) 
     return false;
   }
 
-  if (device_type == kGPU) {
-    return lite::TensorRTExecutorPlugin::GetInstance().TryRegister().IsOk();
-  }
-  if (device_type == kAscend) {
-    return kernel::AscendKernelPlugin::TryRegister().IsOk();
-  }
+//  if (device_type == kGPU) {
+//    return lite::TensorRTExecutorPlugin::GetInstance().TryRegister().IsOk();
+//  }
+  // if (device_type == kAscend) {
+  //   return kernel::AscendKernelPlugin::TryRegister().IsOk();
+  // }
   return false;
 }
 

@@ -97,17 +97,17 @@ set(API_SRC ${CXX_API_SRCS} ${C_API_SRCS})
 if(NOT MSLITE_ENABLE_RUNTIME_CONVERT)
     set(API_SRC ${API_SRC} ${CORE_DIR}/utils/status.cc)
 endif()
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
-    file(GLOB CXX_API_TRAIN_SRCS
-            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/train/model.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/train/model_impl.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/metrics/*.cc
-            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/callback/*.cc
-            )
-    set(API_TRAIN_SRC
-            ${CXX_API_TRAIN_SRCS}
-            )
-endif()
+#if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
+#    file(GLOB CXX_API_TRAIN_SRCS
+#            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/train/model.cc
+#            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/train/model_impl.cc
+#            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/metrics/*.cc
+#            ${CMAKE_CURRENT_SOURCE_DIR}/litert/cxx_api/callback/*.cc
+#            )
+#    set(API_TRAIN_SRC
+#            ${CXX_API_TRAIN_SRCS}
+#            )
+#endif()
 
 if(SUPPORT_NPU)
     include_directories(${DDK_PATH})
@@ -151,12 +151,12 @@ set(LITE_SRC
 file(GLOB FORMAT_PASS_SRC "${CMAKE_CURRENT_SOURCE_DIR}/litert/pass/format_pass/*.cc")
 set(LITE_SRC ${LITE_SRC} ${FORMAT_PASS_SRC})
 
-if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${CMAKE_CURRENT_SOURCE_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
-            )
-endif()
+# if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
+#     set(LITE_SRC
+#             ${LITE_SRC}
+#             ${CMAKE_CURRENT_SOURCE_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
+#             )
+# endif()
 
 set(MODEL_LOADER_FRAMEWORK_SRC
         ${MODEL_LOADER_FRAMEWORK_SRC}
@@ -210,10 +210,6 @@ if(MSLITE_ENABLE_RUNTIME_GLOG)
     add_definitions(-DUSE_GLOG)
     string(REPLACE "-fno-rtti" "" CMAKE_C_FLAGS ${CMAKE_C_FLAGS})
     string(REPLACE "-fno-rtti" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
-    if(NOT MSLITE_ENABLE_RUNTIME_CONVERT AND NOT MSLITE_ENABLE_KERNEL_EXECUTOR)
-        set(LITE_SRC ${LITE_SRC}
-            ${CORE_DIR}/utils/log_adapter.cc)
-    endif()
 endif()
 
 if(MSLITE_ENABLE_RUNTIME_CONVERT)
@@ -274,11 +270,11 @@ if(MSLITE_GPU_BACKEND STREQUAL cuda)
             ${CUDA_RUNTIME_SRC}
             )
 endif()
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
-  set(TRAIN_SRC_WITH_MD
-          ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc
-          )
-endif()
+#if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
+#  set(TRAIN_SRC_WITH_MD
+#          ${CMAKE_CURRENT_SOURCE_DIR}/train/train_loop.cc
+#          )
+#endif()
 
 set(TRAIN_SRC
         ${API_TRAIN_SRC}
@@ -322,7 +318,6 @@ set(TRAIN_SRC
         )
 
 if(MSLITE_ENABLE_KERNEL_EXECUTOR AND NOT MSLITE_ENABLE_CONVERTER)
-    add_subdirectory(${CORE_DIR} mindspore_core)
     add_subdirectory(${OPS_DIR} mindspore_ops)
 endif()
 
@@ -342,28 +337,16 @@ if(MSLITE_ENABLE_MINDRT)
                 )
         set(LITE_SRC ${LITE_SRC} ${CONTROL_FLOW_ACTOR_SRC})
     endif()
-elseif(TARGET_AOS_ARM)
-    set(LITE_SRC ${LITE_SRC}
-            ${CORE_DIR}/mindrt/src/thread/aos_worker.cc
-            ${CORE_DIR}/mindrt/src/thread/hal_adapter.cc
-            ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
-            ${CORE_DIR}/mindrt/src/thread/threadpool.cc
-            )
-else()
-    set(LITE_SRC ${LITE_SRC}
-        ${CORE_DIR}/mindrt/src/thread/core_affinity.cc
-        ${CORE_DIR}/mindrt/src/thread/threadpool.cc
-        )
 endif()
 
-if(MSLITE_ENABLE_GRAPH_KERNEL)
-    file(GLOB_RECURSE GRAPH_KERNEL_SRC
-        ${TOOLS_DIR}/graph_kernel/common/*.cc
-        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
-        ${OPS_DIR}/kernel/cpu/akg/akg_kernle_loader.cc
-        )
-    set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
-endif()
+#if(MSLITE_ENABLE_GRAPH_KERNEL)
+#    file(GLOB_RECURSE GRAPH_KERNEL_SRC
+#        ${TOOLS_DIR}/graph_kernel/common/*.cc
+#        ${TOOLS_DIR}/graph_kernel/runtime/*.cc
+#        ${OPS_DIR}/kernel/cpu/akg/akg_kernle_loader.cc
+#        )
+#    set(LITE_SRC ${LITE_SRC} ${GRAPH_KERNEL_SRC})
+#endif()
 
 if(NOT MSLITE_ENABLE_COREML)
     set(LITE_SRC ${LITE_SRC}
@@ -378,6 +361,7 @@ if(MSLITE_EXPORT_COMPUTE_IR)
 endif()
 add_library(lite_src_mid OBJECT ${LITE_SRC})
 add_dependencies(lite_src_mid lite_src_common_mid fbs_src fbs_inner_src)
+target_link_libraries(lite_src_mid mindspore_core)
 
 if(MSLITE_ENABLE_ACL)
     if(NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
@@ -390,7 +374,7 @@ if(MSLITE_ENABLE_ACL)
 endif()
 
 add_library(mindspore-lite SHARED $<TARGET_OBJECTS:lite_src_mid>)
-target_link_libraries(mindspore-lite lite_src_common_mid securec)
+target_link_libraries(mindspore-lite lite_src_common_mid securec mindspore_core)
 set_target_properties(mindspore-lite PROPERTIES CLEAN_DIRECT_OUTPUT 1)
 
 if(APPLE)
@@ -489,10 +473,10 @@ if(TARGET_OHOS)
     target_link_libraries(mindspore-lite_static hilog_ndk.z.so)
 endif()
 
-if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
-    target_link_libraries(mindspore-lite minddata_eager_mid minddata-lite)
-    target_link_libraries(mindspore-lite_static minddata_eager_mid)
-endif()
+#if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "lite")
+#    target_link_libraries(mindspore-lite minddata_eager_mid minddata-lite)
+#    target_link_libraries(mindspore-lite_static minddata_eager_mid)
+#endif()
 
 if(SUPPORT_TRAIN)
   add_library(lite_train_src_mid OBJECT ${TRAIN_SRC})
@@ -502,21 +486,21 @@ if(SUPPORT_TRAIN)
   target_link_libraries(mindspore-lite-train lite_src_train_common_mid securec)
   set_target_properties(mindspore-lite-train PROPERTIES OUTPUT_NAME "mindspore-lite-train")
   set_target_properties(mindspore-lite-train PROPERTIES CLEAN_DIRECT_OUTPUT 1)
-  if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
-      target_link_libraries(mindspore-lite-train minddata-lite mindspore-lite)
-  else()
+#  if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
+#      target_link_libraries(mindspore-lite-train minddata-lite mindspore-lite)
+#  else()
       target_link_libraries(mindspore-lite-train mindspore-lite)
-  endif()
+#  endif()
 
   add_library(mindspore-lite-train_static STATIC $<TARGET_OBJECTS:lite_train_src_mid>)
   target_link_libraries(mindspore-lite-train_static lite_src_train_common_mid)
   set_target_properties(mindspore-lite-train_static PROPERTIES OUTPUT_NAME "mindspore-lite-train")
   set_target_properties(mindspore-lite-train_static PROPERTIES CLEAN_DIRECT_OUTPUT 1)
-  if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
-      target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
-  else()
+#  if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
+#      target_link_libraries(mindspore-lite-train_static minddata-lite mindspore-lite)
+#  else()
       target_link_libraries(mindspore-lite-train_static mindspore-lite)
-  endif()
+#  endif()
 endif()
 
 if(MSLITE_ENABLE_KERNEL_EXECUTOR)

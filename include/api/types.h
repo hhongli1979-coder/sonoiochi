@@ -350,6 +350,8 @@ class MS_API MSTensor {
   friend class ModelImpl;
   std::shared_ptr<Impl> impl_;
 };
+using MSTensorPtr = std::shared_ptr<MSTensor>;
+using MSTensorOrderMap = std::map<std::string, std::shared_ptr<MSTensor>>;
 
 class MS_API Buffer {
  public:

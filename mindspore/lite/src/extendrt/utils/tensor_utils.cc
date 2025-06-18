@@ -139,6 +139,7 @@ std::vector<MSTensor> TensorUtils::TensorToMSTensor(std::vector<mindspore::tenso
     auto &graph_tensor = tensors[i];
     std::string graph_tensor_name = tensor_names[i];
     graph_tensor.set_name(graph_tensor_name);
+    MS_LOG(ERROR) << "graph_tensor_name: " << graph_tensor_name;
     auto tensor_impl = std::make_shared<TensorTensorImpl>(graph_tensor);
     ms_tensors.emplace_back(MSTensor(tensor_impl));
   }

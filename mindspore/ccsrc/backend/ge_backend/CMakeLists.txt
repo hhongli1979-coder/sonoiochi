@@ -7,7 +7,7 @@ if(ENABLE_D OR ENABLE_ACL)
     list(APPEND _GE_BACKEND_SRC_LIST $<TARGET_OBJECTS:_mindspore_ge_utils_obj>)
     list(APPEND _GE_BACKEND_SRC_LIST $<TARGET_OBJECTS:_mindspore_ge_pass_obj>)
     list(APPEND _GE_BACKEND_SRC_LIST $<TARGET_OBJECTS:_mindspore_ge_executor_obj>)
-
+    list(APPEND _GE_BACKEND_SRC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/graph_ir/callbacks_ge.cc")
 
     set_property(SOURCE ${_GE_BACKEND_SRC_LIST}
           PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_RUNTIME_FRAMEWORK)

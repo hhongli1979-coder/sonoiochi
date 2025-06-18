@@ -92,7 +92,7 @@ add_subdirectory(${OPS_DIR} mindspore_ops)
 
 if(MSLITE_ENABLE_ACL)
     set(MODE_ASCEND_ACL ON)
-    include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
+#    include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
     add_subdirectory(adapter/acl)
     link_directories(${ASCEND_CANN_RUNTIME_PATH} ${ASCEND_TOOLKIT_RUNTIME_PATH})
 endif()
@@ -155,14 +155,15 @@ set(LITE_SRC ${API_SRC}
         ${SRC_DIR}/litert/weight_decoder.cc
         ${SRC_DIR}/litert/pack_weight_manager.cc
         ${SRC_DIR}/litert/huffman_decode.cc
-        ${SRC_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
-        ${SRC_DIR}/extendrt/delegate/plugin/tensorrt_executor_plugin.cc
+#        ${SRC_DIR}/extendrt/delegate/tensorrt/distribution/distribution_base.cc
+#        ${SRC_DIR}/extendrt/delegate/plugin/tensorrt_executor_plugin.cc
         ${SRC_DIR}/infer/primitive_type.cc
         ${LITE_DIR}/src/extendrt/mock/lite_runtime/populate/base_operator_populate_register.cc
         ${SRC_DIR}/control_flow/control_flow_scheduler.cc
         ${SRC_DIR}/control_flow/control_subgraph_creator.cc
-        ${SRC_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
-        ${SRC_DIR}/extendrt/kernel/ascend/plugin/ascend_allocator_plugin.cc
+        # ${SRC_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
+        # ${SRC_DIR}/extendrt/kernel/ascend/plugin/ascend_allocator_plugin.cc
+        ${SRC_DIR}/extendrt/delegate/ascend_acl/ascend_allocator_plugin.cc
 )
 
 if(MSLITE_ENABLE_CUSTOM_KERNEL)
@@ -170,12 +171,12 @@ if(MSLITE_ENABLE_CUSTOM_KERNEL)
     set(LITE_SRC ${LITE_SRC} ${KERNEL_REG_SRC})
 endif()
 
-if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
-    set(LITE_SRC
-            ${LITE_SRC}
-            ${SRC_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
-            )
-endif()
+# if(NOT ANDROID_NDK_TOOLCHAIN_INCLUDED)
+#     set(LITE_SRC
+#             ${LITE_SRC}
+#             ${SRC_DIR}/litert/kernel/ascend/plugin/ascend_kernel_plugin.cc
+#             )
+# endif()
 
 if(MSLITE_ENABLE_MODEL_PRE_INFERENCE)
     set(LITE_SRC
@@ -309,15 +310,14 @@ set(TFLITE_FBS_FILES
 ms_build_flatbuffers_lite(TFLITE_FBS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/parser/tflite/ tflite_fbs_src
         ${CMAKE_BINARY_DIR}/schema "inner")
 
-set(LITE_SRC
-        ${LITE_SRC}
-        ${CORE_DIR}/abstract/abstract_value.cc
-        ${CORE_DIR}/ir/anf.cc
-        ${CORE_DIR}/base/base.cc
-        ${OPS_DIR}/op_def/auto_generate/gen_lite_ops.cc
-        ${OPS_DIR}/kernel/common/device_address.cc
-        ${OPS_DIR}/kernel/common/device_type.cc
-        )
+# set(NEW_OPS_DIR ${LITE_DIR}/ops)
+# set(LITE_SRC
+#         ${LITE_SRC}
+        # ${OPS_DIR}/op_def/auto_generate/gen_lite_ops.cc
+        # ${OPS_DIR}/kernel/common/device_address.cc
+        # ${OPS_DIR}/kernel/common/device_type.cc
+        # ${NEW_OPS_DIR}/kernel/common/device_address.cc
+        # )
 
 set_property(SOURCE ${CONVERTER_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 set_property(SOURCE ${LITE_SRC} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
@@ -327,7 +327,6 @@ add_dependencies(converter_runtime_mid fbs_src fbs_inner_src)
 add_dependencies(converter_runtime_mid ccsrc_src_mid)
 target_compile_options(converter_runtime_mid PRIVATE "-Wno-stringop-overflow")
 add_library(mindspore_converter SHARED $<TARGET_OBJECTS:converter_runtime_mid>)
-
 add_library(converter_src_mid OBJECT ${CONVERTER_SRC})
 add_dependencies(converter_src_mid fbs_src fbs_inner_src)
 
@@ -414,5 +413,7 @@ endif()
 if(NOT WIN32)
     target_link_libraries(mindspore_converter dl)
 endif()
+
+target_link_libraries(mindspore_converter mindspore_graph_ir)
 
 add_subdirectory(converter_lite)

@@ -20,24 +20,18 @@
 #include <utility>
 #include <vector>
 
-#if defined(ENABLE_MINDDATA_PYTHON)
 #include <opencv2/imgproc/types_c.h>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc/imgproc.hpp>
-#endif
 
-#if defined(ENABLE_MINDDATA_PYTHON)
 #include "mindspore/lite/minddata/dataset/core/cv_tensor.h"
-#endif
 #include "mindspore/lite/minddata/dataset/core/tensor.h"
 #include "mindspore/lite/minddata/dataset/core/tensor_shape.h"
 #include "mindspore/lite/minddata/dataset/include/dataset/constants.h"
 #include "mindspore/lite/minddata/dataset/kernels/image/lite_cv/image_process.h"
 #include "mindspore/lite/minddata/dataset/kernels/image/lite_cv/lite_mat.h"
 #include "mindspore/lite/minddata/dataset/kernels/image/math_utils.h"
-#if defined(ENABLE_MINDDATA_PYTHON)
 #include "mindspore/lite/minddata/dataset/kernels/image/resize_cubic_op.h"
-#endif
 #include "mindspore/lite/minddata/dataset/util/random.h"
 
 constexpr int64_t hw_shape = 2;
@@ -46,7 +40,6 @@ constexpr int64_t hwc_rank = 3;
 #define MAX_INT_PRECISION 16777216  // float int precision is 16777216
 namespace mindspore {
 namespace dataset {
-#if defined(ENABLE_MINDDATA_PYTHON)
 bool IsNonEmptyPNG(const std::shared_ptr<Tensor> &input) {
   const unsigned char kPngMagic[] = "\x89\x50\x4E\x47";
   constexpr dsize_t kPngMagicLen = 4;
@@ -93,7 +86,6 @@ Status SwapRedAndBlue(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *ou
     RETURN_STATUS_UNEXPECTED("SwapRedBlue: " + std::string(e.what()));
   }
 }
-#endif
 
 bool IsNonEmptyJPEG(const std::shared_ptr<Tensor> &input) {
   const unsigned char *kJpegMagic = (unsigned char *)"\xFF\xD8\xFF";
@@ -305,7 +297,6 @@ static LDataType GetLiteCVDataType(const DataType &data_type) {
   }
 }
 
-#if defined(ENABLE_MINDDATA_PYTHON)
 Status DecodeCv(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   std::shared_ptr<CVTensor> input_cv = CVTensor::AsCVTensor(input);
   if (!input_cv->mat().data) {
@@ -327,17 +318,12 @@ Status DecodeCv(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *o
     RETURN_STATUS_UNEXPECTED("Decode: " + std::string(e.what()));
   }
 }
-#endif
 
 Status Decode(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   if (IsNonEmptyJPEG(input)) {
     return JpegCropAndDecode(input, output);
   } else {
-#if defined(ENABLE_MINDDATA_PYTHON)
     return DecodeCv(input, output);
-#else
-    RETURN_STATUS_UNEXPECTED("Decode: Decode only supports jpeg for android");
-#endif
   }
 }
 
@@ -465,7 +451,6 @@ Status Normalize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *
   return Status::OK();
 }
 
-#if defined(ENABLE_MINDDATA_PYTHON)
 int GetCVInterpolationMode(InterpolationMode mode) {
   switch (mode) {
     case InterpolationMode::kLinear:
@@ -551,64 +536,6 @@ Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
     RETURN_STATUS_UNEXPECTED("Resize: " + std::string(e.what()));
   }
 }
-
-#else
-Status Resize(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t output_height,
-              int32_t output_width, double fx, double fy, InterpolationMode mode) {
-  if (mode != InterpolationMode::kLinear) {
-    RETURN_STATUS_UNEXPECTED("Resize: Only Liner interpolation is supported currently.");
-  }
-  if (input->Rank() != 3 && input->Rank() != 2) {
-    RETURN_STATUS_UNEXPECTED("Resize: input image is not in shape of <H,W,C> or <H,W>");
-  }
-  if (input->type() != DataType::DE_UINT8) {
-    RETURN_STATUS_UNEXPECTED("Resize: image datatype is not uint8.");
-  }
-  // resize image too large or too small
-  const int height_width_scale_limit = 1000;
-  if (output_height == 0 || output_height > input->shape()[0] * height_width_scale_limit || output_width == 0 ||
-      output_width > input->shape()[1] * height_width_scale_limit) {
-    std::string err_msg =
-      "Resize: the resizing width or height 1) is too big, it's up to "
-      "1000 times the original image; 2) can not be 0.";
-    return Status(StatusCode::kMDShapeMisMatch, err_msg);
-  }
-  try {
-    LiteMat lite_mat_rgb;
-    TensorShape shape{output_height, output_width};
-    if (input->Rank() == 2) {
-      lite_mat_rgb.Init(input->shape()[1], input->shape()[0],
-                        const_cast<void *>(reinterpret_cast<const void *>(input->GetBuffer())),
-                        GetLiteCVDataType(input->type()));
-    } else {  // rank == 3
-      lite_mat_rgb.Init(input->shape()[1], input->shape()[0], input->shape()[2],
-                        const_cast<void *>(reinterpret_cast<const void *>(input->GetBuffer())),
-                        GetLiteCVDataType(input->type()));
-      int num_channels = input->shape()[2];
-      shape = shape.AppendDim(num_channels);
-    }
-    CHECK_FAIL_RETURN_UNEXPECTED(!lite_mat_rgb.IsEmpty(), "Resize: Init image tensor failed, return empty tensor.");
-
-    LiteMat lite_mat_resize;
-    std::shared_ptr<Tensor> output_tensor;
-    RETURN_IF_NOT_OK(Tensor::CreateEmpty(shape, input->type(), &output_tensor));
-
-    uint8_t *buffer = reinterpret_cast<uint8_t *>(&(*output_tensor->begin<uint8_t>()));
-
-    lite_mat_resize.Init(output_width, output_height, lite_mat_rgb.channel_, reinterpret_cast<void *>(buffer),
-                         GetLiteCVDataType(input->type()));
-    CHECK_FAIL_RETURN_UNEXPECTED(!lite_mat_resize.IsEmpty(), "Resize: Init image tensor failed, return empty tensor.");
-
-    bool ret = ResizeBilinear(lite_mat_rgb, lite_mat_resize, output_width, output_height);
-    CHECK_FAIL_RETURN_UNEXPECTED(ret, "Resize: bilinear resize failed.");
-
-    *output = output_tensor;
-  } catch (const std::exception &e) {
-    RETURN_STATUS_UNEXPECTED("Resize: " + std::string(e.what()));
-  }
-  return Status::OK();
-}
-#endif
 
 Status ResizePreserve(const TensorRow &inputs, int32_t height, int32_t width, int32_t img_orientation,
                       TensorRow *outputs) {

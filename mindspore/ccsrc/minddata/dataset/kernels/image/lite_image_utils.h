@@ -67,22 +67,6 @@ struct JpegErrorManagerCustom {
   jmp_buf setjmp_buffer;
 };
 
-#if defined(ENABLE_MINDDATA_PYTHON)
-bool IsNonEmptyPNG(const std::shared_ptr<Tensor> &input);
-
-/// \brief Returns Rescaled image
-/// \param input: Tensor of shape <H,W,C> or <H,W> and any OpenCv compatible type, see CVTensor.
-/// \param rescale: rescale parameter
-/// \param shift: shift parameter
-/// \param output: Rescaled image Tensor of same input shape and type DE_FLOAT32
-Status Rescale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, float rescale, float shift);
-
-/// \brief Swap the red and blue pixels (RGB <-> BGR)
-/// \param input: Tensor of shape <H,W,3> and any OpenCv compatible type, see CVTensor.
-/// \param output: Swapped image of same shape and type
-Status SwapRedAndBlue(std::shared_ptr<Tensor> input, std::shared_ptr<Tensor> *output);
-#endif
-
 bool IsNonEmptyJPEG(const std::shared_ptr<Tensor> &input);
 
 void JpegSetSource(j_decompress_ptr c_info, const void *data, int64_t data_size);

@@ -32,6 +32,7 @@
 #include "utils/compile_config.h"
 #include "utils/label.h"
 #include "ir/quantization_param.h"
+#include "src/extendrt/delegate/comm_group_info.h"
 #include "mindspore/lite/tools/converter/quantizer/quant_params.h"
 #include "mindspore/lite/tools/converter/quantizer/quantize_util.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_o.h"
@@ -663,7 +664,7 @@ int MindIRSerializer::SaveProtoToFile(mind_ir::ModelProto *model_proto, const st
     MS_LOG(INFO) << "No need to save proto to file";
     return RET_OK;
   }
-  auto realpath = Common::CreatePrefixPath(output_file, true);
+  auto realpath = CommGroupInfo::CreatePrefixPath(output_file, true);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path of file " << output_file << " failed.";
     return RET_ERROR;

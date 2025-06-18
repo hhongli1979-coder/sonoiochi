@@ -385,7 +385,7 @@ int ArithmeticBroadCastConstTensor(ArithmeticStruct *arithmetic) {
 
   CalcStructMultiplesAndStrides(arithmetic);
 
-#ifdef PARALLEL_INFERENCE
+#ifdef MSLITE_ENABLE_CLOUD_INFERENCE
   bool prefer_explicit_broadcast = false;
 #else
   bool prefer_explicit_broadcast = arithmetic->ndim_ != 1;
