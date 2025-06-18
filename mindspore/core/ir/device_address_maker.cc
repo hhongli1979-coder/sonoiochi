@@ -51,6 +51,7 @@ DeviceSyncPtr MakeDeviceAddress(TypeId data_type, const ShapeVector &shape, bool
   auto tensor_data = tensor::MakeTensorData(data_type, shape);
   // todo: use init after tensor::empty is replaced.
   auto ret = DeviceAddressMaker(init ? tensor_data->data() : nullptr, data_type, shape)
+    .set_deleter([tensor_data](void *, bool) {})
     .set_maker(GetDeviceAddressMaker(device_type))
     .make_device_address();
   ret->set_data(std::move(tensor_data));
@@ -62,6 +63,7 @@ DeviceSyncPtr MakeDeviceAddress(TypeId data_type, const ShapeVector &shape, tens
   // Just GET data ptr of tensor_data and don't init the data.
   // todo: use const_data() after tensor::empty is replaced.
   auto ret = DeviceAddressMaker(tensor_data->data(), data_type, shape)
+    .set_deleter([tensor_data](void *, bool) {})
     .set_maker(GetDeviceAddressMaker(device_type))
     .make_device_address();
   ret->set_data(std::move(tensor_data));

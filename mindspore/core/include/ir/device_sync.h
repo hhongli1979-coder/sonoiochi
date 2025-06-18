@@ -58,7 +58,7 @@ class DeviceSync {
 
   virtual device::DeviceType GetDeviceType() const { return device::DeviceType::kUnknown; }
 
-  virtual void set_data(tensor::TensorDataPtr  &&data) { MS_LOG(EXCEPTION) << "Not implement exception"; }
+  virtual void set_data(tensor::TensorDataPtr  &&data) { MS_LOG(DEBUG) << "Skip device address set_data"; }
   virtual const tensor::TensorDataPtr &data() const { MS_LOG(EXCEPTION) << "Not implement exception"; }
   virtual bool has_data() const { return false; }
 
