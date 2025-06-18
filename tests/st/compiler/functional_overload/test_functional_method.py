@@ -116,7 +116,7 @@ def test_method_clamp_exception():
     def func(x, min, max):
         return x.clamp(min, max)
 
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, TypeError)):
         func(ms.Tensor([1, 2, 3, 4, 5]), ms.Tensor([2]), 4)
 
 
@@ -225,7 +225,7 @@ def test_ms_fault_tensor_add_type_error_002():
         func(Tensor(np.array([2]).astype(np.float32)))
 
     assert "The valid calling should be:" in str(raise_info.value)
-    assert "Tensor.add(other=<number>, *, alpha=<number>)" in str(raise_info.value)
+    assert "Tensor.add(other=<number,Tensor>, *, alpha=<number,Tensor>)" in str(raise_info.value)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_ms_fault_tensor_add_type_error_003():
@@ -378,7 +378,7 @@ def test_method_too_many_parameters():
     with pytest.raises(TypeError) as raise_info:
         func(Tensor(1))
 
-    assert "Tensor.clamp(min=<number,None>, max=<number,None>)" in str(raise_info.value)
+    assert "Tensor.clamp(min=<number,Tensor,None>, max=<number,Tensor,None>)" in str(raise_info.value)
     assert "Tensor.clamp(min=<Tensor,None>, max=<Tensor,None>)" in str(raise_info.value)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -397,8 +397,8 @@ def test_method_wrong_keyword_name():
 
     assert "match failed because incorrect keyword name: a" in str(raise_info.value)
     assert "Tensor.max()" in str(raise_info.value)
-    assert "Tensor.max(dim=<int>, keepdim=<bool>)" in str(raise_info.value)
-    assert ("Tensor.max(axis=<int,Tuple,None,List>, keepdims=<bool>, *, initial=<number,None>, where=<bool,Tensor>, "
+    assert "Tensor.max(dim=<int,Tensor>, keepdim=<bool>)" in str(raise_info.value)
+    assert ("Tensor.max(axis=<int,Tensor,None>, keepdims=<bool>, *, initial=<number,Tensor,None>, where=<bool,Tensor>, "
             "return_indices=<bool>)") in str(raise_info.value)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -418,8 +418,8 @@ def test_method_wrong_type():
     assert "    match failed because invalid types: (int, list<int>)" in str(raise_info.value)
     assert "                                              ~~~~~~~~~~~" in str(raise_info.value)
     assert "Tensor.max()" in str(raise_info.value)
-    assert "Tensor.max(dim=<int>, keepdim=<bool>)" in str(raise_info.value)
-    assert ("Tensor.max(axis=<int,Tuple,None,List>, keepdims=<bool>, *, initial=<number,None>, where=<bool,Tensor>, "
+    assert "Tensor.max(dim=<int,Tensor>, keepdim=<bool>)" in str(raise_info.value)
+    assert ("Tensor.max(axis=<int,Tensor,None>, keepdims=<bool>, *, initial=<number,Tensor,None>, where=<bool,Tensor>, "
             "return_indices=<bool>)") in str(raise_info.value)
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level1', card_mark='onecard', essential_mark='unessential')

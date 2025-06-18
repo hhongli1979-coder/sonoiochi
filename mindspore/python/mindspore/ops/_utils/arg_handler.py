@@ -167,6 +167,8 @@ def scalar_tensor_to_float(op_name, arg_name, x):
 
 def normalize_int_sequence(op_name, arg_name, data):
     """Normalize mixed int sequence."""
+    if data is None or isinstance(data, Tensor):
+        return data
     if not isinstance(data, (tuple, list)):
         data = (data,)
     for item in data:
