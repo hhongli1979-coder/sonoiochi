@@ -26,11 +26,14 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr ZerosFuncImpl::InferShape(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
+  MS_LOG(ERROR) << "=============shape infer 1";
   auto shape_v = GetArrayValue<int64_t>(input_args[kInputIndex0]);
   if (!shape_v.has_value()) {
+    MS_LOG(ERROR) << "=============shape infer 2";
     ShapeVector dyn_output{abstract::TensorShape::kShapeRankAny};
     return std::make_shared<abstract::TensorShape>(dyn_output);
   }
+  MS_LOG(ERROR) << "=============shape infer 3";
 
   auto shape = shape_v.value();
   ShapeVector output_shape;
@@ -45,28 +48,35 @@ BaseShapePtr ZerosFuncImpl::InferShape(const PrimitivePtr &primitive,
       output_shape.push_back(shape_i);
     }
   }
+  MS_LOG(ERROR) << "=============shape infer 4";
 
   return std::make_shared<abstract::TensorShape>(output_shape);
 }
 
 TypePtr ZerosFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+  MS_LOG(ERROR) << "=============type infer 1";
   auto prim_name = primitive->name();
   auto dtype_type = input_args[kInputIndex1]->GetType();
   if (dtype_type->isa<TypeNone>()) {
+    MS_LOG(ERROR) << "=============type infer 1.5";
     return kFloat32;
   }
+  MS_LOG(ERROR) << "=============type infer 2";
   // check
   auto dtype_ptr = input_args[kInputIndex1]->GetValue();
   if (!dtype_ptr->isa<Int64Imm>()) {
     MS_EXCEPTION(TypeError) << "For '" << prim_name
                             << "', 'dtype' must be a TypeId, but got an invalid type: " << dtype_ptr->ToString() << ".";
   }
+  MS_LOG(ERROR) << "=============type infer 3";
   auto val = GetValue<int64_t>(dtype_ptr);
   auto output_type = TypeIdToType(static_cast<TypeId>(val));
+  MS_LOG(ERROR) << "=============type infer 4";
   return std::make_shared<TensorType>(output_type);
 }
 
 ShapeArray ZerosFuncImpl::InferShape(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  MS_LOG(ERROR) << "=============simple shape infer 1";
   auto shape_v = GetArrayValue<int64_t>(input_values[kInputIndex0]);
   auto shape = shape_v.value();
   for (size_t i = 0; i < shape_v->size(); i++) {
@@ -75,15 +85,19 @@ ShapeArray ZerosFuncImpl::InferShape(const PrimitivePtr &primitive, const ValueP
                    CheckAndConvertUtils::FormatCheckIntegerMsg(
                      "the " + std::to_string(i) + "th dimension of input shape", shape_i, kGreaterEqual, 0, primitive));
   }
+  MS_LOG(ERROR) << "=============simple shape infer 2";
   return {shape.ToVector()};
 }
 
 TypePtrList ZerosFuncImpl::InferType(const PrimitivePtr &primitive, const ValuePtrList &input_values) const {
+  MS_LOG(ERROR) << "=============simple type infer 1";
   auto prim_name = primitive->name();
   auto dtype = input_values[kIndex1];
   if (dtype->isa<None>()) {
+    MS_LOG(ERROR) << "=============simple type infer 1.5";
     return {kFloat32};
   }
+  MS_LOG(ERROR) << "=============simple type infer 2";
   if (!dtype->isa<Int64Imm>()) {
     MS_EXCEPTION(TypeError) << "For '" << prim_name
                             << "', 'dtype' must be a TypeId, but got an invalid type: " << dtype->ToString() << ".";
@@ -91,6 +105,7 @@ TypePtrList ZerosFuncImpl::InferType(const PrimitivePtr &primitive, const ValueP
   const auto &dtype_scalar = dtype->cast<Int64ImmPtr>();
   MS_EXCEPTION_IF_NULL(dtype_scalar);
   auto type_id = static_cast<TypeId>(dtype_scalar->value());
+  MS_LOG(ERROR) << "=============simple type infer 3";
   return {TypeIdToType(type_id)};
 }
 
