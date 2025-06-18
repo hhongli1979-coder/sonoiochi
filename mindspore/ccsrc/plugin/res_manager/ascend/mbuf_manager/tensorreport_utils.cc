@@ -53,7 +53,7 @@ OptimizerEventInfo &OptimizerEventInfo::GetInstance() {
 void OptimizerEventInfo::RecordEvent(bool is_optimizer_start, void *stream) {
   auto &opt_event = (is_optimizer_start ? optimizer_start_event_ : optimizer_end_event_);
   if (opt_event == nullptr) {
-    if (aclrtCreateEventExWithFlag(&opt_event, ACL_EVENT_TIME_LINE) != ACL_SUCCESS) {
+    if (aclrtCreateEventExWithFlag(&opt_event, ACL_EVENT_SYNC) != ACL_SUCCESS) {
       MS_LOG(ERROR) << "Create event for uce " << (is_optimizer_start ? "start" : "end") << " timestamp failed.";
       return;
     } else {
