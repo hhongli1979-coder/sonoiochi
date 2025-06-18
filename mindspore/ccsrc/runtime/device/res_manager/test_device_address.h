@@ -69,6 +69,18 @@ class TestDeviceAddress : public DeviceAddress {
   virtual void ClearDeviceMemory() {}
   DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
   device::DeviceSynchronizerPtr NewDeviceSynchronizer() override { return nullptr; }
+
+  void set_data(tensor::TensorDataPtr &&data) override {
+    data_ = std::move(data);
+  }
+
+  const tensor::TensorDataPtr &data() const override { return data_; }
+
+  bool has_data() const override { return data_ != nullptr; }
+
+ private:
+  // the data for numpy object.
+  tensor::TensorDataPtr data_;
 };
 
 class TestKernelMod : public kernel::KernelMod {
