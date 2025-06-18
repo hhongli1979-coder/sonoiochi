@@ -103,7 +103,7 @@ bool TestResManager::AsyncCopy(const DeviceSyncPtr &dst_device_sync, const Devic
   } else if (dst_type_id == kNumberTypeFloat64 && src_type_id == kNumberTypeFloat32) {
     device::FloatToDouble(dst_ptr, src_ptr, dst_device_address->GetSize() / sizeof(double));
   } else if (dst_type_id == kNumberTypeFloat32 && src_type_id == kNumberTypeFloat64) {
-    device::DoubleToFloat(dst_ptr, src_ptr, dst_device_address->GetSize() >> 1);
+    device::DoubleToFloat(dst_ptr, src_ptr, dst_device_address->GetSize() >> 2);
   } else if (dst_type_id == kNumberTypeInt16 && src_type_id == kNumberTypeInt32) {
     device::IntToShort(dst_ptr, src_ptr, dst_device_address->GetSize() >> 1);
   } else if (dst_type_id == kNumberTypeInt64 && src_type_id == kNumberTypeInt32) {
