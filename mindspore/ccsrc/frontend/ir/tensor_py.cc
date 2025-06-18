@@ -19,7 +19,7 @@
 #include <utility>
 #include <algorithm>
 #include <map>
-
+#include <stdint.h>
 #include "pybind11/complex.h"
 
 #include "include/common/pybind_api/api_register.h"
@@ -795,6 +795,48 @@ uintptr_t TensorPybind::DataPtr(const TensorPtr &tensor) {
   auto *data_ptr = device_address->GetMutablePtr();
   MS_LOG(DEBUG) << "Get Tensor data ptr " << data_ptr;
   return reinterpret_cast<uintptr_t>(data_ptr);
+}
+
+uintptr_t TensorPybind::SwapMallocHost(const TensorPtr &tensor) {
+  // make sure op execute end before data copy
+  MS_LOG(ERROR) << "TensorPybind::SwapMallocHost enter";
+  runtime::Pipeline::Get().WaitForward();
+  // make device_address according to the information of original tensor
+  auto dtype = tensor->data_type();
+  auto shape = tensor->shape_c();
+  auto device_address_tmp = DeviceAddressMaker(nullptr, dtype, shape)
+                              .set_maker(GetDeviceAddressMaker(device::DeviceType::kAscend))  // kCPU
+                              .make_device_address();
+  MS_EXCEPTION_IF_NULL(device_address_tmp);
+  const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_address_tmp);
+  MS_EXCEPTION_IF_NULL(device_address);
+  const auto device = device_address->device_name();
+  MS_LOG(ERROR) << "TensorPybind::SwapMallocHost device name" << device;
+  runtime::Pipeline::Get().WaitForward();
+  // allocate memory
+  auto device_context = device::DeviceContextManager::GetInstance().GetDeviceContext("Ascend");
+  // 使用DeviceResManager分配内存
+  auto SystemAllocator = device_context->device_res_manager_->GetSystemAllocator();
+  device_address->set_allocator(SystemAllocator);
+  if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate failed via DeviceResManager";
+  }
+  /*
+    MS_LOG(ERROR) << "Prepare to copy"
+                  << "deviceaddress_size" << device_address->GetSize() << " tensor size " << tensor->Size();
+    auto copy_type = (tensor->device_address()->GetDeviceType() == device::DeviceType::kAscend) ? device::CopyType::kD2H
+                                                                                                :
+    device::CopyType::kH2H; MS_LOG(ERROR) << "Copy type :" << copy_type; auto ret_code =
+    device_context->device_res_manager_->Copy( device_address->GetMutablePtr(),
+    tensor->device_address()->GetMutablePtr(), static_cast<uint64_t>(tensor->Size()), copy_type,
+    tensor->device_address()->stream_id()); if (!ret_code) { MS_LOG(EXCEPTION) << "Failed to copy data into tensor,
+    memcpy_s errorno: " << ret_code; device_context->device_res_manager_->FreeMemory(device_address.get()); return
+    reinterpret_cast<uintptr_t>(nullptr);
+    }
+  */
+  tensor->set_device_address(device_address_tmp);
+  MS_EXCEPTION_IF_NULL(device_address.get());
+  return reinterpret_cast<uintptr_t>(device_address->GetMutablePtr());
 }
 
 TensorPtr TensorPybind::MoveTo(const Tensor &self, const std::string &to, bool blocking) {

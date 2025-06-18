@@ -255,6 +255,7 @@ void CPUDeviceResManager::Destroy() {
 }
 
 void *CPUDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
+  MS_LOG(ERROR) << "CPUDeviceResManager::AllocateMemory!";
   return cpu_res_manager_->AllocateMemory(size, stream_id);
 }
 

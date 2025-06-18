@@ -92,7 +92,7 @@ std::shared_ptr<ResourceManager> ResourceManager::GetInstance() {
     ptr_.reset(temp);
   }
   mindspore::device::ascend::LoadAscendApiSymbols();
-  // mindspore::device::ascend::LoadHalSymbols();
+  mindspore::device::ascend::LoadHalSymbols();
   return ptr_;
 }
 

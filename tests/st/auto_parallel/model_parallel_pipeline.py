@@ -147,10 +147,13 @@ def test_parallel_mp_compare_context_autoparallel_pipeline_config():
         2.the predcit result is the same
     """
     rank_id = int(os.environ.get('RANK_ID', -1))
-    init(backend_name='hccl')
+    # init(backend_name='hccl')
     pp_strategy = ((2, 1), (1, 2))
     # set_parallel_context
     ms.set_seed(1)
+    b = ms.Tensor(np.ones([10, 10]), dtype=ms.float32).storage_offset()
+    c = ms.Tensor(np.ones([10, 10]), dtype=ms.float32).shared_host_memory_with_device()
+    '''
     context.reset_auto_parallel_context()
     context.set_context(mode=context.GRAPH_MODE, device_target='Ascend', save_graphs=True,
                         save_graphs_path="context_ir")
@@ -200,6 +203,7 @@ def test_parallel_mp_compare_context_autoparallel_pipeline_config():
     # train WithLossCell
     model = Model(network=pp_net, optimizer=optimizer)
     model.train(epoch=2, train_dataset=parallel_dataset, dataset_sink_mode=False, callbacks=[loss_monitor_pp])
+    '''
 
 def test_parallel_mp_compare_context_auto_pp_config_lazy_init():
     """

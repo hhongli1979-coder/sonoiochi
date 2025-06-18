@@ -19,6 +19,8 @@
 #include <runtime/base_type.h>
 
 #include "experiment/ascend_hal/driver/ascend_hal_error.h"
+#include "experiment/ascend_hal/driver/ascend_hal_define.h"
+#include "experiment/ascend_hal/driver/ascend_hal.h"
 #include "utils/dlopen_macro.h"
 
 namespace mindspore {

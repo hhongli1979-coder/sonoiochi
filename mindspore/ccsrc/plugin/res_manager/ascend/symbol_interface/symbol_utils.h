@@ -130,8 +130,10 @@ namespace mindspore::device::ascend {
 #define HAS_ASCEND_API(func_name) HasAscendApi(mindspore::device::ascend::func_name##_)
 
 std::string GetAscendPath();
+std::string GetDriverPath();
 void *GetLibHandler(const std::string &lib_path, bool if_global = false);
 void LoadAscendApiSymbols();
+void LoadHalSymbols();
 void LoadSimulationApiSymbols();
 }  // namespace mindspore::device::ascend
 

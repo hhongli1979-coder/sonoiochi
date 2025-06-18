@@ -206,9 +206,12 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
     return;
   }
+
   virtual bool Copy(void *dst, const void *src, uint64_t size, CopyType kind, size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+
+  virtual std::shared_ptr<AddressAllocator> GetSystemAllocator() const { return nullptr; }
   // Relevant function to allocate and free device memory of DeviceAddress.
   virtual bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;

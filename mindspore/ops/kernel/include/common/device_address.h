@@ -34,6 +34,9 @@
 #include "ir/device_type.h"
 #include "common/kernel_visible.h"
 #include "include/backend/device_synchronizer.h"
+#include <mutex>
+#include <unordered_map>
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {

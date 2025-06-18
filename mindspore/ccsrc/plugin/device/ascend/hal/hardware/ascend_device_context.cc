@@ -299,6 +299,7 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
   }
 
   device::ascend::LoadAscendApiSymbols();
+  device::ascend::LoadHalSymbols();
   SetContextSocVersion(ctx);
 });
 #endif

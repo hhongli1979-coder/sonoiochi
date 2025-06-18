@@ -33,7 +33,7 @@ void LoadHalApiSymbol(const std::string &driver_path) {
   }
   halHostRegister_ = DlsymAscendFuncObj(halHostRegister, base_handler);
   halHostUnregister_ = DlsymAscendFuncObj(halHostUnregister, base_handler);
-  MS_LOG(INFO) << "Load ascend hal api success!";
+  MS_LOG(ERROR) << "Load ascend hal api success!";
 }
 }  // namespace ascend
 }  // namespace device

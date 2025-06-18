@@ -427,6 +427,7 @@ bool AscendResManager::AllocateForHete(mindspore::device::DeviceAddress *const &
   return true;
 }
 void *AscendResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
+  MS_LOG(ERROR) << "AscendResManager::AllocateMemory!";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
