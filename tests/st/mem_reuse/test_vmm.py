@@ -29,7 +29,7 @@ from tests.device_utils import set_device
 def test_pynative_multi_stream_vmm():
     """
     Feature: Pynative Multi-stream VMM.
-    Description: Pynative Multi-stream VMM.
+    Description: Pynative Multi--stream VMM.
     Expectation: No exception.
     """
     set_device()
