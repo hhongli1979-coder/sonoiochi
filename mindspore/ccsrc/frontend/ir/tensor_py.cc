@@ -35,7 +35,7 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "runtime/device/move_to.h"
-#include "ir/base_tensor.h"
+// #include "ir/base_tensor.h"
 
 namespace mindspore {
 namespace tensor {
