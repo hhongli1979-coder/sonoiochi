@@ -233,7 +233,7 @@ class _ProcessManager:
                 self.msmgr.register_callbacks("MONITOR", self.monitor_rank_status)
                 self.enable_mindx = True
                 os.environ["MS_ENABLE_RECOVERY"] = str(1)
-            except Exception as e:  # pylint: disable=broad-except
+            except Exception as e:
                 logger.warning(f"mindx is not installed, using original mindspore recovery strategy.: {str(e)}")
 
     def run(self):
