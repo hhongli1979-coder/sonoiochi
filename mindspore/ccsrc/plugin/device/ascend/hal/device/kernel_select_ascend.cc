@@ -750,6 +750,11 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
     return false;
   }
 
+  if (common::AnfAlgo::IsCommunicationOp(node)) {
+    MS_LOG(DEBUG) << "Kernel " << op_name << " is comm op and not support aclnn";
+    return false;
+  }
+
   static std::unordered_map<std::string, bool> kIsEnableAclnnMap;
   std::string op_name = common::AnfAlgo::GetCNodeName(node);
   auto iter = kIsEnableAclnnMap.find(op_name);

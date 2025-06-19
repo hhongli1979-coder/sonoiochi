@@ -65,7 +65,7 @@ static bool CanBeIsolatedNode(const std::string &var_name, const AnfNodePtr &nod
     // this means that code like:
     //    _ = func_call()
     // will be ignored even if func_call() has side effects.
-    return !var_name.empty() && var_name != "_";
+    return !var_name.empty();  // && var_name != "_";
   }
   // Primitive cnode with side effects can be isolate nodes.
   auto effect_info = GetPrimEffectInfo(prim);

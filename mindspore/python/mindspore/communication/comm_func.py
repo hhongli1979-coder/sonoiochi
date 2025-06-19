@@ -24,7 +24,7 @@ from mindspore._c_expression import TensorPy as Tensor_
 from mindspore.ops import ReduceOp, cat
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.primitive import _primexpr
-from mindspore.ops.auto_generate.gen_ops_prim import (inner_comm_all_reduce_op, inner_comm_all_gather_op,
+from mindspore.ops.auto_generate.gen_ops_prim import (inner_comm_all_reduce_op,
                                                       inner_comm_all_to_all_v_op, inner_comm_irecv_op,
                                                       inner_comm_isend_op, inner_comm_reduce_scatter_op)
 from mindspore._c_expression import CommHandle as CommHandle_
@@ -34,7 +34,6 @@ import mindspore as ms
 
 __all__ = [
     'all_reduce',
-    'all_gather_into_tensor',
     'all_to_all_with_output_shape',
     'all_to_all_single_with_output_shape',
     'barrier',
@@ -256,74 +255,6 @@ def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async
     group = _get_group(group)
     tensor = _contiguous(tensor)
     output = inner_comm_all_reduce_op(tensor, op, group)
-    return _deal_comm_outputs(output, async_op)
-
-
-def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP, async_op=False):
-    """
-    Gathers tensors from the specified communication group and returns the tensor which is all gathered.
-
-    Note:
-        - The tensors must have the same shape and format in all processes of the collection.
-
-    Args:
-        tensor (Tensor): The input tensor to be all gathered into tensor.
-                        The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        group (str, optional): The communication group to work on. Default: ``GlobalComm.WORLD_COMM_GROUP`` , which
-            means ``"hccl_world_group"`` in Ascend, and ``"nccl_world_group"`` in GPU.
-        async_op (bool, optional): Whether this operator should be an async operator. Default: ``False`` .
-
-    Returns:
-        Tuple(Tensor, CommHandle), if the number of devices in the group is N,
-        then the shape of output tensor is :math:`(N, x_1, x_2, ..., x_R)`.
-        CommHandle is an async work handle, if `async_op` is set to True.
-        CommHandle will be None, when `async_op` is False.
-
-    Raises:
-        TypeError: If the type of the first input parameter is not Tensor, or `group` is not a str.
-        ValueError: If the local rank id of the calling process in the group
-                    is larger than the group's rank size.
-        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
-
-    Supported Platforms:
-        ``Ascend``
-
-    Examples:
-        .. note::
-            Before running the following examples, you need to configure the communication environment variables.
-
-            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
-            without any third-party or configuration file dependencies.
-            Please see the `msrun start up
-            <https://www.mindspore.cn/tutorials/en/master/parallel/msrun_launcher.html>`_
-            for more details.
-
-            This example should be run with 2 devices.
-
-        >>> import numpy as np
-        >>> import mindspore as ms
-        >>> import mindspore.communication as comm
-        >>>
-        >>> comm.init()
-        >>> input_tensor = ms.Tensor(np.ones([2, 8]).astype(np.float32))
-        >>> output, _ = comm.comm_func.all_gather_into_tensor(input_tensor)
-        >>> print(output)
-        [[1. 1. 1. 1. 1. 1. 1. 1.]
-         [1. 1. 1. 1. 1. 1. 1. 1.]
-         [1. 1. 1. 1. 1. 1. 1. 1.]
-         [1. 1. 1. 1. 1. 1. 1. 1.]]
-
-    """
-
-    if not isinstance(tensor, (Tensor, Tensor_)):
-        raise TypeError("For all_gather_into_tensor, the input tensor must be tensor")
-    group = _get_group(group)
-    global _GROPU_SIZE_CACHE
-    if group not in _GROPU_SIZE_CACHE:
-        _GROPU_SIZE_CACHE[group] = get_group_size(group)
-    group_size = _GROPU_SIZE_CACHE[group]
-    tensor = _contiguous(tensor)
-    output = inner_comm_all_gather_op(tensor, group_size, group)
     return _deal_comm_outputs(output, async_op)
 
 

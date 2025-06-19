@@ -26,6 +26,7 @@ class OPS_API DistCommAllGatherIntoTensorFuncImpl : public OpFuncImpl {
   ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
   std::vector<TypeId> InferType(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override;
   bool GeneralInferRegistered() const override { return true; };
+  std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex2, kInputIndex3}; };
 };
 }  // namespace ops
 }  // namespace mindspore

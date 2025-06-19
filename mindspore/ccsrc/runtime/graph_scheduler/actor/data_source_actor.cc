@@ -268,7 +268,13 @@ void HostQueueDataSourceActor::OnMemoryAllocFinish(OpContext<KernelTensor> *cons
         MS_LOG(INFO) << "Empty tuple sync";
         continue;
       }
-
+      if (i < data_node_with_indexs_.size() && common::AnfAlgo::HasAbstractRef(data_node_with_indexs_[i].first)) {
+        MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
+          << "Node:" << data_node_with_indexs_[i].first->DebugString() << " index:" << data_node_with_indexs_[i].second
+          << " set device address to host tensor, kernel tensor:" << kernel_tensors[i]->ToString();
+        host_tensor->set_device_address(kernel_tensors[i]->device_address());
+        kernel_tensors[i]->device_address()->set_new_ref_count(SIZE_MAX);
+      }
       if (enable_async_copy) {
         MS_LOG(INFO) << "Index :" << i
                      << ", data_node_with_indexs_[i].first : " << data_node_with_indexs_[i].first->DebugString();
