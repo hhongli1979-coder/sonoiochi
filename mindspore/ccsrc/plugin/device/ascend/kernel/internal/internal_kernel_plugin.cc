@@ -47,6 +47,7 @@ constexpr auto kQuantLinearSparseName = "QuantLinearSparse";
 constexpr auto kQuantBatchMatmulName = "QuantBatchMatmul";
 constexpr auto kGroupedMatmulName = "GroupedMatmul";
 constexpr auto kMlaPreprocessName = "MlaPreprocess";
+constexpr auto kGroupedMatmulSwigluQuantName = "GroupedMatmulSwigluQuant";
 constexpr auto CONST_2 = 2;
 constexpr auto Align16 = 16;
 constexpr auto kQuantLinearSparseBiasIdx = 5;  // primitive input weight deq_scale compress_idx bias
@@ -84,6 +85,8 @@ static IndexTable GroupedMatmulV4NzIndicesGetter(const AnfNodePtr &node) {
   return {{{}, {}}, {{}, {}}};
 }
 
+static IndexTable GroupedMatmulSwigluQuantNzIndicesGetter(const AnfNodePtr &node) { return {{{1}, {}}, {{1}, {}}}; }
+
 IndexTable MlaNzIndicesGetter(const AnfNodePtr &node) {
   constexpr auto kCtkvIndex = 2;
   auto ctkv_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, kCtkvIndex);
@@ -100,6 +103,7 @@ static std::unordered_map<std::string, GetNzIndicesFunc> kNzIndicesGetterMap = {
   {prim::kPrimGroupedMatmulV4->name(), GroupedMatmulV4NzIndicesGetter},
   {prim::kPrimMla->name(), MlaNzIndicesGetter},
   {prim::kPrimQuantBatchMatmul->name(), QbmmNzIndicesGetter},
+  {prim::kPrimGroupedMatmulSwigluQuant->name(), GroupedMatmulSwigluQuantNzIndicesGetter},
 };
 
 // unordered_map vector<vector<vector<size_t>>> represents:

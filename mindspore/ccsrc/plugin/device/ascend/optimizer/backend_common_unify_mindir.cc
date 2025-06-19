@@ -76,6 +76,7 @@
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_swiglu_fusion_v2.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/swiglu_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/swiglu_dynamic_quant_fusion.h"
+#include "plugin/device/ascend/optimizer/ir_fusion_infer/gmm_swiglu_dynamic_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/swiglu_reshape_dynamic_quant_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_add_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fusion_infer/inference_qbmm_allreduce_add_fusion.h"
@@ -196,6 +197,7 @@ PassManagerPtr GetBackendFusionGroupPassManager() {
   pm->AddFusionPass(std::make_shared<opt::RmsNormQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::AddCastRmsNormCastFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::ShapeReshapeFusion>(), infer_boost);
+  pm->AddFusionPass(std::make_shared<opt::GmmSwiGLUDynamicQuantFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::SplitConcatFusion>());
   pm->AddFusionPass(std::make_shared<opt::QMatmulElemFusion>(), infer_boost);
   pm->AddFusionPass(std::make_shared<opt::MatMulSigmoidAddFusion>(), infer_boost);
