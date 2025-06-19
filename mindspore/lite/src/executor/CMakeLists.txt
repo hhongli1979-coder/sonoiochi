@@ -277,7 +277,7 @@ if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
                 config_parser_mid mslite_converter_plugin mindspore_core mindspore_ops coder_mid
                 mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
         target_link_libraries(lite-unified-executor
-                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
+                ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_common_express_ir_obj)
     endif()
 
 
