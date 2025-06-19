@@ -244,7 +244,7 @@ def test_all_to_all_invalid_concat_dim_value_failed():
             out = self.alltoallv(x1)
             return out
 
-    with pytest.raises(IndexError):
+    with pytest.raises(ValueError):
         net = Net()
         _cell_graph_executor.compile(net, _x1)
 
