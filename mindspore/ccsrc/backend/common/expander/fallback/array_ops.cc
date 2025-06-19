@@ -81,6 +81,15 @@ DEF_PURE_SHAPE_CALC(g_flatten_ext_fallback_shapecalc)
     return {res};
   });
 
+REG_FALLBACK_BUILDER("InplaceScatterSrc").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto src = ib->GetInput(kIndex3);
+  auto reduce = ib->Value(static_cast<int64_t>(Reduce::REDUCE_NONE));
+  return {ib->Emit("Scatter", {input, dim, index, src, reduce})};
+});
+
 REG_FALLBACK_BUILDER("FlattenExt").SetBody(BODYFUNC(ib) {
   NodePtr input = ib->GetInput(kIndex0);
   NodePtr start_dim = ib->GetInput(kIndex1);
