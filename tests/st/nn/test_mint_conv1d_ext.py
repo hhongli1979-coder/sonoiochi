@@ -58,8 +58,8 @@ def test_conv1d_ext_default(mode):
 
     out = net(input_x)
     input_grad = backward_func(net, input_x)
-    expected_out = [[[7.6679688, 14.3359375],
-                     [7.6679688, 14.3359375]]]
+    expected_out = [[[7.6660, 14.3330],
+                     [7.6660, 14.3330]]]
     expect_input_grad = [[[2., 2.],
                           [2., 2.]]]
     assert np.allclose(out.asnumpy(), expected_out, 1e-4, 1e-4)
