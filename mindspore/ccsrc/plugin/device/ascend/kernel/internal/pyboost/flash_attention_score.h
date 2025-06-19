@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_FLASH_ATTENTION_SCORE_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_FLASH_ATTENTION_SCORE_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_FLASH_ATTENTION_SCORE_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_FLASH_ATTENTION_SCORE_H_
 
 #include <memory>
 #include <string>
@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 class FlashAttentionScore : public InternalKernelInfo {
  public:
-  FlashAttentionScore() : InternalKernelInfo(std::move("FlashAttentionScore")) {}
+  FlashAttentionScore() : InternalKernelInfo(std::move(internal::kInternalFlashAttentionScoreOpName)) {}
   ~FlashAttentionScore() = default;
 
   void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query, const BaseTensorPtr &key,
@@ -59,4 +59,4 @@ class FlashAttentionScore : public InternalKernelInfo {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_INTERNAL_PYBOOST_FLASH_ATTENTION_SCORE_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_FLASH_ATTENTION_SCORE_H_

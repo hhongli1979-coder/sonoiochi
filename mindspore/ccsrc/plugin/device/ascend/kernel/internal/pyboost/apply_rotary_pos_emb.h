@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INTERNAL_PYBOOST_APPLY_ROTARY_POS_EMB_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INTERNAL_PYBOOST_APPLY_ROTARY_POS_EMB_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_APPLY_ROTARY_POS_EMB_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_APPLY_ROTARY_POS_EMB_H_
 
 #include <memory>
 #include <string>
@@ -27,7 +27,7 @@ namespace mindspore {
 namespace kernel {
 class ApplyRotaryPosEmb : public InternalKernelInfo {
  public:
-  ApplyRotaryPosEmb() : InternalKernelInfo(std::move("ApplyRotaryPosEmb")) {}
+  ApplyRotaryPosEmb() : InternalKernelInfo(std::move(internal::kInternalApplyRotaryPosEmbOpName)) {}
   ~ApplyRotaryPosEmb() = default;
 
   void Call(const std::shared_ptr<pyboost::OpRunner> &op, const BaseTensorPtr &query_tensor,
@@ -43,4 +43,4 @@ class ApplyRotaryPosEmb : public InternalKernelInfo {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_INTERNAL_PYBOOST_APPLY_ROTARY_POS_EMB_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_INTERNAL_PYBOOST_APPLY_ROTARY_POS_EMB_H_
