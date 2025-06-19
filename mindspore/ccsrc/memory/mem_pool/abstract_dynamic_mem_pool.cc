@@ -85,7 +85,29 @@ void MemBufAllocator::ReleaseDeviceRes() {
   eager_free_mem_bufs_.clear();
 }
 
+// #define ALLOC_SIZE
+#ifdef ALLOC_SIZE
+constexpr size_t kSmallSize = 1048576;       // largest "small" allocation is 1 MiB
+constexpr size_t kSmallBuffer = 2097152;     // "small" allocations are packed in 2 MiB blocks
+constexpr size_t kLargeBuffer = 20971520;    // "large" allocations may be packed in 20 MiB blocks
+constexpr size_t kMinLargeAlloc = 10485760;  // allocations between 1 and 10 MiB may use kLargeBuffer
+constexpr size_t kRoundLarge = 2097152;      // round up large allocs to 2 MiB
+
+static size_t get_allocation_size(size_t size) {
+  if (size <= kSmallSize) {
+    return kSmallBuffer;
+  } else if (size < kMinLargeAlloc) {
+    return kLargeBuffer;
+  } else {
+    return kRoundLarge * ((size + kRoundLarge - 1) / kRoundLarge);
+  }
+}
+#endif
+
 MemBuf *MemBufAllocator::Malloc(size_t size) {
+#ifdef ALLOC_SIZE
+  size = get_allocation_size(size);
+#endif
   // Malloc with expand block first.
   if (MS_UNLIKELY(mem_blocks_.empty())) {
     return MallocExpandBlock(size);
@@ -103,7 +125,7 @@ MemBuf *MemBufAllocator::Malloc(size_t size) {
   // 2. Try to search available buf, free and eager free buf.
   candidate = SearchAvaliableMemBuf(size);
   if (MS_UNLIKELY(candidate != nullptr)) {
-    return candidate;
+    return MapAndSplitMemBuf(candidate, size);
   }
   // 3. Try to find in eager free mem bufs.
   it = eager_free_mem_bufs_.lower_bound(search_key_);
@@ -120,6 +142,54 @@ inline MemBuf *MemBufAllocator::SearchAvaliableMemBuf(size_t size) {
   if (!enable_eager_free_) {
     return nullptr;
   }
+
+  auto has_enough_space = [](MemBuf *mem_buf, size_t need_size) -> bool {
+    size_t free_size = 0;
+    while (mem_buf != nullptr && (mem_buf->status_ == MemBufStatus::kMemBufIdle || mem_buf->status_ == MemBufStatus::kMemBufEagerFree)) {
+      free_size += mem_buf->size_;
+      mem_buf = mem_buf->next_;
+    }
+    return free_size >= need_size;
+  };
+  // Since free mem buf is not big enough, try to search in eager free mem bufs.
+  for (auto it = eager_free_mem_bufs_.begin(); it != eager_free_mem_bufs_.end(); it++) {
+    auto mem_buf = *it;
+    if (mem_buf->prev_ != nullptr && mem_buf->prev_->status_ == MemBufStatus::kMemBufIdle) {
+      mem_buf = mem_buf->prev_;
+    }
+
+    if (has_enough_space(mem_buf, size)) {
+      if (mem_buf->status_ == MemBufStatus::kMemBufIdle) {
+        free_mem_bufs_.erase(mem_buf);
+        mem_buf->status_ = MemBufStatus::kMemBufEagerFree;
+      } else {
+        eager_free_mem_bufs_.erase(mem_buf);
+      }
+      // here need do a lot of job.
+      //  eager_free -> idle -> eager_free
+      //  idle -> eager_free -> idle
+      while (mem_buf->size_ < size) {
+        auto next = mem_buf->next_;
+        mem_buf->size_ += next->size_;
+        // remove next mem buf
+        mem_buf->next_ = next->next_;
+        if (next->next_ != nullptr) {
+          next->next_->prev_ = mem_buf;
+        }
+        if (next->status_ == MemBufStatus::kMemBufEagerFree) {
+          eager_free_mem_bufs_.erase(next);
+        } else {
+          free_mem_bufs_.erase(next);
+        }
+        delete next;
+      }
+
+      return mem_buf;
+    }
+  }
+
+  return nullptr;
+
   // Search from back to front, because the free mem buf is sorted by size.
   // More efficient way is to search more candidates, do it in the next version.
   for (auto backward_it = free_mem_bufs_.rbegin(); backward_it != free_mem_bufs_.rend(); backward_it++) {
@@ -154,6 +224,7 @@ inline MemBuf *MemBufAllocator::SearchAvaliableMemBuf(size_t size) {
       } else {
         eager_free_mem_bufs_.insert(next_buf);
       }
+      MS_LOG(INFO) << "Get candidates : " << mem_buf->ToJson() << ", next buf : " << next_buf->ToJson();
       return mem_buf;
     }
   }
@@ -354,6 +425,22 @@ std::string MemBufAllocator::DumpDebugInfo() const {
   for (const auto mem_buf : eager_free_mem_bufs_) {
     ss << "\t\t" << mem_buf->ToJson() << "\n";
   }
+  MemBuf *first_mem_buf = nullptr;
+  if (!free_mem_bufs_.empty()) {
+    first_mem_buf = *free_mem_bufs_.begin();
+  } else if (!eager_free_mem_bufs_.empty()) {
+    first_mem_buf = *eager_free_mem_bufs_.begin();
+  }
+  if (first_mem_buf != nullptr) {
+    while (first_mem_buf->prev_ != nullptr) {
+      first_mem_buf = first_mem_buf->prev_;
+    }
+    ss << "\tTotal mem buf : \n";
+    while (first_mem_buf != nullptr) {
+      ss << "\t\t" << first_mem_buf->ToJson() << "\n";
+      first_mem_buf = first_mem_buf->next_;
+    }
+  }
   return ss.str();
 }
 
@@ -418,7 +505,10 @@ MemBlock *MemBufAllocator::ExpandBlock(size_t size) {
   return mem_block;
 }
 
-AbstractDynamicMemPool::AbstractDynamicMemPool() {}
+AbstractDynamicMemPool::AbstractDynamicMemPool() {
+  tiny_allocator_ = GenerateAllocator(false, 0);
+  MS_LOG(WARNING) << "Initialize tiny allocator.";
+}
 
 void AbstractDynamicMemPool::Initialize(size_t init_size, size_t increase_size, size_t max_size) {
   const auto &value = common::GetConfigValue(common::kAllocConf, common::kAllocDefragMemoryStepFreq);
@@ -489,6 +579,9 @@ DeviceMemPtr AbstractDynamicMemPool::AllocTensorMem(size_t size, bool from_persi
   }
 
   (void)addr_mem_buf_allocators_.emplace(mem_buf_allocator.first->addr_, mem_buf_allocator);
+  static bool need_dump = common::GetEnv("need_dump") == "1";
+  if (need_dump)
+    DumpDynamicMemPoolDebugInfo();
   return mem_buf_allocator.first->addr_;
 }
 
@@ -546,9 +639,11 @@ std::pair<MemBuf *, MemBufAllocator *> AbstractDynamicMemPool::AllocMemBuf(size_
     }
   }
 
+  MS_LOG(INFO) << "Before alloc, mem stat : " << mem_stat_.ToJson();
   // Update stat.
   mem_stat_.used_size_ += mem_buf->size_;
   mem_stat_.UpdatePeakSize(enable_vmm_, GetVmmUsedMemSize());
+  MS_LOG(INFO) << "After alloc, mem stat : " << mem_stat_.ToJson() << ", vmm used size : " << GetVmmUsedMemSize();
   return std::make_pair(mem_buf, allocator);
 }
 
@@ -632,6 +727,11 @@ bool AbstractDynamicMemPool::DoFreeTensorMem(const DeviceMemPtr &device_addr) {
 }
 
 MemBufAllocator *AbstractDynamicMemPool::GetMemBufAllocator(size_t size, bool from_persistent_mem, uint32_t stream_id) {
+  if (tiny_allocator_ != nullptr && size <= kMBToByte) {
+    MS_LOG(WARNING) << "Get tiny allocator.";
+    return tiny_allocator_.get();
+  }
+
   auto key = std::make_pair(from_persistent_mem, stream_id);
   MemBufAllocatorPtr allocator = nullptr;
   auto &&it = stream_id_allocators_.find(key);
@@ -1067,8 +1167,14 @@ void AbstractDynamicMemPool::DumpDynamicMemPoolDebugInfo() {
     ss << stream_id_allocator.second->DumpDebugInfo();
   }
 
+  if (tiny_allocator_ != nullptr) {
+    ss << "\tTiny allocator info : \n";
+    tiny_allocator_->DumpDebugInfo();
+  }
+
   // Write info file.
   static std::atomic<size_t> file_count = 0;
+  MS_LOG(INFO) << "Dump file count : " << file_count;
   auto file_path =
     memory::mem_pool::GeneratePath(rank_id_getter_(), "MemoryDebugInfo" + std::to_string(file_count++), "txt");
   std::ofstream file_stream(file_path);
@@ -1099,8 +1205,8 @@ const std::pair<size_t, size_t> AbstractDynamicMemPool::FreeIdleMemsByEagerFree(
     MS_LOG(WARNING) << "Eager free count : " << eager_free_count_ << ", free memory : " << total_eager_free_size
                     << ", real free : " << total_real_free_size << ", not free : " << not_free_size << ".";
   } else {
-    MS_LOG(INFO) << "Eager free count : " << eager_free_count_ << ", free memory : " << total_eager_free_size
-                 << ", real free : " << total_real_free_size << ", not free : " << not_free_size << ".";
+    MS_LOG(WARNING) << "Eager free count : " << eager_free_count_ << ", free memory : " << total_eager_free_size
+                    << ", real free : " << total_real_free_size << ", not free : " << not_free_size << ".";
   }
 
   mem_stat_.eager_free_size_ += total_eager_free_size;

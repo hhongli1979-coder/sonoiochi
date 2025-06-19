@@ -87,7 +87,7 @@ void AscendDeviceResManager::SetAclDeterministic() { return ascend_res_manager_-
 
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
-  return ascend_res_manager_->AllocateMemory(address, stream_id);
+  return ascend_res_manager_->AllocateMemory(address, address->stream_id());
 }
 
 bool AscendDeviceResManager::AllocateForHete(mindspore::device::DeviceAddress *const &address,

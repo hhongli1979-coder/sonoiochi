@@ -278,7 +278,7 @@ size_t AscendVmmAdapter::EmptyCache() {
   physical_handle_size_ -= cache_handle_size;
   empty_size += cache_handle_size * kVmmAlignSize;
   cached_handle_sets_.clear();
-  MS_LOG(INFO) << "Empty cache size : " << empty_size << ".";
+  MS_LOG(INFO) << "Empty cache handle size : " << cache_handle_size << " memory size : " << empty_size << ".";
   return empty_size;
 }
 }  // namespace ascend

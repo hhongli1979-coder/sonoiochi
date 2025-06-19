@@ -357,9 +357,9 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
 
   void *device_ptr = nullptr;
 
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
+  // if (stream_id == UINT32_MAX) {
+  //   stream_id = address->stream_id();
+  // }
 
   const auto &hete_info = address->heterogeneous_info();
 
@@ -368,7 +368,7 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
     return AllocateForHete(address, hete_info);
   }
   device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
-                                                  address->need_recycle(), stream_id);
+                                                  address->need_recycle(), address->stream_id());
   if (!device_ptr) {
     return false;
   }

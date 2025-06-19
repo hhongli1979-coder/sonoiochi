@@ -78,7 +78,7 @@ bool GeDeviceResManager::AllocateMemory(device::DeviceAddress *const &address, u
   }
   MS_EXCEPTION_IF_NULL(mem_manager_);
   void *device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
-                                                        address->need_recycle(), stream_id);
+                                                        address->need_recycle(), address->stream_id());
 
   if (!device_ptr) {
     return false;
