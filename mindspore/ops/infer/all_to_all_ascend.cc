@@ -93,5 +93,6 @@ class AllToAllInfer : public abstract::OpInferBase {
   }
 };
 REGISTER_PRIMITIVE_OP_INFER_IMPL(AllToAll, prim::kPrimAllToAll, AllToAllInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(AlltoAll, prim::kPrimAlltoAll, AllToAllInfer, false);
 }  // namespace ops
 }  // namespace mindspore
