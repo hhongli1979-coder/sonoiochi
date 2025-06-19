@@ -24,11 +24,15 @@
 #include <utility>
 #include "acl/acl_rt.h"
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
+#include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
+#include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "ir/tensor.h"
 #include "utils/ms_context.h"
 #include "include/backend/mem_reuse/dynamic_mem_pool.h"
 #include "runtime/device/res_manager/hal_res_base.h"
-
+#include <sys/shm.h>
+#include "acl/acl.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -205,7 +209,6 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   // The collective communication library.
   std::function<CollectiveCommunicationLib *(void)> load_comm_lib_cb_;
   CollectiveCommunicationLib *collective_comm_lib_;
-
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
   DeviceEventPtrList device_events_{};

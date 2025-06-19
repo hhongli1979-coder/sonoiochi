@@ -33,6 +33,7 @@ struct ResKey {
 };
 
 enum class CopyType { kCopyTypeUnknown = 0, kH2D = 1, kD2H = 2, kD2D = 3, kCopyTypeEnd };
+enum class SharedCopyResType { ShareCopyFail = 0, SharedH2D = 1, ShareH2H = 2, kCopyTypeEnd };
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_RUNTIME_DEVICE_RES_MANAGER_UTILS_UTILS_H_

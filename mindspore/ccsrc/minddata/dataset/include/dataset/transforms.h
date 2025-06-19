@@ -25,7 +25,7 @@
 #include "include/api/dual_abi_helper.h"
 #include "include/api/status.h"
 #include "include/api/types.h"
-#include "include/dataset/constants.h"
+#include "constants.h"
 
 namespace mindspore {
 namespace dataset {
