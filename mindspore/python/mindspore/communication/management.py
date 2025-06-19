@@ -160,6 +160,30 @@ def init(backend_name=None):
         >>> from mindspore.communication import init
         >>> init()
     """
+
+    print('************************* entering mindspore.communication.init *************************', flush = True)
+    import os
+    from .grpcclient import client
+    rank = int(os.getenv('RANK_ID'))
+    ms_role = os.getenv('MS_ROLE')
+    print(f'************************* MS_ROLE: {ms_role} *************************', flush = True)
+    print(f'************************* RANK_ID: {rank} *************************', flush = True)
+    world_size = int(os.getenv('MS_WORKER_NUM'))
+    client_grpc = client.Client()
+    # ▒~V~R~V~R~_▒~V~R~V~R询▒~V~R~V~R~X▒~V~R~V~R▒~V~R~V~R~P▒~V~R~V~R▒~V~R~V~R~X▒~V~R~V~R▒~V~R~V~R~G份D▒~V~R~V~R~[▒~V~R~V~R~K
+    if not client_grpc.get_back_up_status() and ms_role != 'MS_SCHED':
+        # ▒~V~R~V~R~[▒~V~R~V~R~K0▒~V~R~V~R~E~H▒~V~R~V~R~P▒~V~R~V~R▒~V~R~V~R~J▒~V~R~V~Rdayubash
+        if rank == 0:
+            print('************************* rank 0 calling client_grpc.client_start_dayu *************************', flush = True)
+            client_grpc.client_start_dayu(world_size)
+        else:
+            print('************************* skipped client_grpc.client_start_dayu *************************', flush = True)
+        client_grpc.get_dayu_status()
+        print('************************* client_grpc.get_dayu_status finished *************************', flush = True)
+        client_grpc.close()
+        print('************************* client_grpc.close finished *************************', flush = True)
+    print('************************* simulator start dayu code finished *************************', flush = True)
+
     host_init = _host_distribute()
     device_target = context.get_context("device_target")
 
