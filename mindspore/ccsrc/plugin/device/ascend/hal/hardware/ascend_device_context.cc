@@ -41,6 +41,7 @@
 #include "utils/file_utils.h"
 #include "utils/ms_utils.h"
 #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
+#include "plugin/res_manager/ascend/mbuf_manager/tdt_manager.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_base_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
@@ -164,7 +165,7 @@ void AscendDeviceContext::Initialize() {
 
   InitDump();
   // open tsd
-  if (!GetDeprecatedInterface()->OpenTsd(ms_context)) {
+  if (!device::ascend::TdtManager::GetInstance().OpenTsd(ms_context)) {
     MS_LOG(EXCEPTION) << "Open tsd failed";
   }
   initialized_ = true;
@@ -190,9 +191,7 @@ void AscendDeviceContext::Destroy() {
   if (hccl::HcclAdapter::GetInstance().Inited()) {
     (void)hccl::HcclAdapter::GetInstance().FinalizeHccl();
   }
-  if (deprecated_interface_ != nullptr) {
-    (void)deprecated_interface_->CloseTsd(MsContext::GetInstance(), true);
-  }
+  (void)device::ascend::TdtManager::GetInstance().CloseTsd(MsContext::GetInstance(), true);
   initialized_ = false;
 }
 
@@ -203,14 +202,6 @@ void AscendDeviceContext::InitDump() const {
   }
   auto &dump_parser = DumpJsonParser::GetInstance();
   dump_parser.Parse();
-}
-
-DeprecatedInterface *AscendDeviceContext::GetDeprecatedInterface() {
-  // need lock when multi-threads
-  if (deprecated_interface_ == nullptr) {
-    deprecated_interface_ = std::make_unique<AscendDeprecatedInterface>();
-  }
-  return deprecated_interface_.get();
 }
 
 uint32_t AscendDeviceContext::GetDeviceCount() { return AscendHalManager::GetInstance().GetDeviceCount(); }

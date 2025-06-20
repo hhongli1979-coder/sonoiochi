@@ -29,6 +29,7 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "kernel/graph_kernel/graph_kernel_json_flags.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 #ifdef MSLITE_ENABLE_GRAPH_KERNEL
 #ifdef ENABLE_GPU
 #include <cuda.h>
@@ -1425,14 +1426,14 @@ bool GetGpuInfo(nlohmann::json *target_info) { return false; }
 #endif
 #else
 bool GetGpuInfo(nlohmann::json *target_info) {
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kGPUDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto deprecated_ptr = device_context->GetDeprecatedInterface();
-  MS_EXCEPTION_IF_NULL(deprecated_ptr);
-  auto major_version = deprecated_ptr->GetGPUCapabilityMajor();
-  auto minor_version = deprecated_ptr->GetGPUCapabilityMinor();
-  auto sm_count = deprecated_ptr->GetGPUMultiProcessorCount();
+  device::ResKey res_key{device::GetDeviceTypeByName(kGPUDevice),
+                         MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  auto gpu_res_manager = dynamic_cast<device::GPUResManager *>(res_manager);
+  MS_EXCEPTION_IF_NULL(gpu_res_manager);
+  auto major_version = gpu_res_manager->GetGPUCapabilityMajor();
+  auto minor_version = gpu_res_manager->GetGPUCapabilityMinor();
+  auto sm_count = gpu_res_manager->GetGPUMultiProcessorCount();
   if (major_version == -1 || minor_version == -1 || sm_count == -1) {
     return false;
   } else {
