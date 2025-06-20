@@ -29,6 +29,7 @@
 #include "mindspore/ops/op_def/conv_pool_ops.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
@@ -137,12 +138,12 @@ std::vector<PrimitivePtr> GkUtils::FilterExcludedOps(const std::vector<Primitive
     return ops;
   }
   std::vector<PrimitivePtr> dst_ops;
-  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kGPUDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_context);
-  auto deprecated_ptr = device_context->GetDeprecatedInterface();
-  MS_EXCEPTION_IF_NULL(deprecated_ptr);
-  auto major_compute_capability = deprecated_ptr->GetGPUCapabilityMajor();
+  device::ResKey res_key{device::GetDeviceTypeByName(kGPUDevice),
+                         MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)};
+  auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  auto gpu_res_manager = dynamic_cast<device::GPUResManager *>(res_manager);
+  MS_EXCEPTION_IF_NULL(gpu_res_manager);
+  auto major_compute_capability = gpu_res_manager->GetGPUCapabilityMajor();
   std::unordered_map<std::string, int> limited_capacity_ops = {
     {prim::kPrimConv2D->name(), 7}, {prim::kPrimMatMul->name(), 7}, {prim::kPrimBatchMatMul->name(), 7}};
   std::vector<std::string> final_filter_ops;

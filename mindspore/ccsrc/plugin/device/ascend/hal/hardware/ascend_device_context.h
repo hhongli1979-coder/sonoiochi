@@ -53,8 +53,6 @@ class AscendDeviceContext : public DeviceInterface<GeKernelExecutor, AscendDevic
 
   RunMode GetRunMode(const FuncGraphPtr &func_graph) const override;
 
-  DeprecatedInterface *GetDeprecatedInterface() override;
-
   static uint32_t GetDeviceCount();
   static std::string GetDeviceName(uint32_t);
   static AscendDeviceProperties GetDeviceProperties(uint32_t);
@@ -68,7 +66,6 @@ class AscendDeviceContext : public DeviceInterface<GeKernelExecutor, AscendDevic
 
   void InitDump() const;
 
-  std::unique_ptr<AscendDeprecatedInterface> deprecated_interface_;
   mutable bool initialized_aclop_{false};
 };
 }  // namespace ascend

@@ -126,9 +126,6 @@ class BACKEND_COMMON_EXPORT DeviceContext {
     dyn_kernel_executor_ = kernel_executor;
   }
 
-  // todo: delete
-  virtual DeprecatedInterface *GetDeprecatedInterface() { return nullptr; }
-
   virtual uint32_t GetExecuteTimeout() { return kOpTimeout; }
   virtual std::string GetAoeJobType() { return ""; }
   virtual std::string GetPrecisionMode() { return ""; }

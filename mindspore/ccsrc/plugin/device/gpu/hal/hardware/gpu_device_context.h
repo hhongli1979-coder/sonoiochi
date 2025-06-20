@@ -212,8 +212,6 @@ class GPUDeviceContext : public DeviceInterface<GPUKernelExecutor, GPUDeviceResM
 
   RunMode GetRunMode(const FuncGraphPtr &func_graph) const override { return RunMode::kKernelMode; }
 
-  DeprecatedInterface *GetDeprecatedInterface() override;
-
   static uint32_t GetDeviceCount();
   static std::string GetDeviceName(uint32_t device_id);
   static std::tuple<int, int> GetDeviceCapability(uint32_t device_id);

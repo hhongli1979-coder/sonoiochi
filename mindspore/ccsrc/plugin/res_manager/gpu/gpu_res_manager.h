@@ -117,6 +117,9 @@ class GPUResManager : public HalResBase {
   void ResetMaxMemoryReserved() override;
   void ResetMaxMemoryAllocated() override;
   bool InitDevice();
+  int GetGPUCapabilityMajor();
+  int GetGPUCapabilityMinor();
+  int GetGPUMultiProcessorCount();
 
  private:
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
