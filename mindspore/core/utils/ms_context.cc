@@ -558,6 +558,34 @@ std::string MsContext::GetBackend() {
   return backend;
 }
 
+std::map<std::string, std::string> MsContext::GetGptoOptions() const {
+  std::string gpto_options_str = get_param<std::string>(MS_CTX_GPTO_OPTIONS);
+  std::map<std::string, std::string> gpto_options_map = {};
+  nlohmann::json options_json = nlohmann::json::parse(gpto_options_str);
+  if (options_json.contains("mode")) {
+    options_json["mode"].get_to(gpto_options_map["mode"]);
+  }
+  if (options_json.contains("dynamic_tensor_info")) {
+    options_json["dynamic_tensor_info"].get_to(gpto_options_map["dynamic_tensor_info"]);
+  }
+  if (options_json.contains("profile_cost_info")) {
+    options_json["profile_cost_info"].get_to(gpto_options_map["profile_cost_info"]);
+  }
+  if (options_json.contains("passes")) {
+    options_json["passes"].get_to(gpto_options_map["passes"]);
+  }
+  if (options_json.contains("algo")) {
+    options_json["algo"].get_to(gpto_options_map["algo"]);
+  }
+  if (options_json.contains("verification")) {
+    options_json["verification"].get_to(gpto_options_map["verification"]);
+  }
+  if (options_json.contains("bias")) {
+    options_json["bias"].get_to(gpto_options_map["bias"]);
+  }
+  return gpto_options_map;
+}
+
 bool MsContext::IsKByKExecutorMode() {
   // Get jit level.
   std::string jit_level = GetJitLevel();

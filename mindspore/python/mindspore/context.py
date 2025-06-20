@@ -254,13 +254,46 @@ class _Context:
 
     def set_exec_order(self, exec_order):
         """
-        The execution order mode, support "bfs", "dfs".
+        The execution order mode, support "bfs", "dfs", "gpto".
         """
-        exec_order_modes = ["bfs", "dfs"]
+        exec_order_modes = ["bfs", "dfs", "gpto"]
         if exec_order not in exec_order_modes:
             raise ValueError(f"For 'context.set_context', the argument 'exec_order' must be one of "
                              f"{exec_order_modes}, but got {exec_order}.")
         self.set_param(ms_ctx_param.exec_order, exec_order)
+
+    def set_gpto_options(self, gpto_options):
+        """
+        Gpto options are required only if the execution order mode is "gpto".
+        """
+        if not isinstance(gpto_options, dict):
+            raise TypeError(f"For 'gpto_options', the type must be dict, but got {type(gpto_options)}.")
+
+        gpto_options_params = ["mode", "dynamic_tensor_info", "profile_cost_info", "passes", "algo", "verification",
+                               "bias"]
+        for key, value in gpto_options.items():
+            if not isinstance(key, str):
+                raise TypeError(f"For 'gpto_options', the type of key and value must be str, "
+                                f"but got {type(key)}. The error key is {key}.")
+            if not isinstance(value, str):
+                raise TypeError(f"For 'gpto_options', the type of key and value must be str, "
+                                f"but got {type(value)}. The error value is {value}")
+            if key not in gpto_options_params:
+                raise ValueError(f"For 'gpto_options', the key must be one of "
+                                 f"{gpto_options_params}, but got {key}")
+            if key == "dynamic_tensor_info" and not os.path.exists(value):
+                raise ValueError(f"For 'gpto_options', the path to dynamic_tensor_info: {dynamic_tensor_info} does not "
+                                 f"exist, please check whether the 'dynamic_tensor_info' is correct.")
+            if key == "profile_cost_info" and not os.path.exists(value):
+                raise ValueError(f"For 'gpto_options', the path to profile_cost_info: {profile_cost_info} does not "
+                                 f"exist, please check whether the 'profile_cost_info' is correct.")
+
+        if "mode" not in gpto_options:
+            gpto_options["mode"] = "basic"
+
+        options_str = json.dumps(gpto_options)
+        self.set_param(ms_ctx_param.gpto_options, options_str)
+
 
     def set_memory_offload(self, memory_offload):
         """
@@ -690,6 +723,7 @@ class _Context:
         'runtime_num_threads': set_runtime_num_threads,
         'memory_optimize_level': set_memory_optimize_level,
         'exec_order': set_exec_order,
+        'gpto_options' : set_gpto_options,
         'op_timeout': set_op_timeout,
         'memory_offload': set_memory_offload,
         'deterministic': set_deterministic,

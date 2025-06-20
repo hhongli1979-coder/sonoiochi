@@ -211,6 +211,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD,
   MS_CTX_TOPO_ORDER,
   MS_CTX_EXEC_ORDER,
+  MS_CTX_GPTO_OPTIONS,
   MS_CTX_OP_DEBUG_OPTION,
   MS_CTX_PP_1F1B_OVERLAP,
   MS_CTX_RECOMPUTE_COMM_OVERLAP,
@@ -318,6 +319,8 @@ class MS_CORE_API MsContext {
 
   void set_jit_status(const JitStatus &status) { jit_status_ = status; }
   enum JitStatus jit_status() const { return jit_status_; }
+
+  std::map<std::string, std::string> GetGptoOptions() const;
 
  private:
   void RefreshExecutionMode();

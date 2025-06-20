@@ -265,14 +265,16 @@ bool IsPassDisableForGPTO() {
   enable_pass_stage_var << stage_id;
   std::string enable_pass_per_stage = common::GetEnv(enable_pass_stage_var.str());
   if (enable_pass_per_stage != "" && (enable_pass_per_stage == "1" || enable_pass_per_stage == "3")) {
-    return True;
+    return true;
   }
   // Disable globally some passes
-  std::string enable_gpto = common::GetEnv("MS_ENABLE_GPTO");
-  if (enable_gpto == "1" || enable_gpto == "3") {
-    return True;
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto gpto_options = ms_context->GetGptoOptions();
+  if (gpto_options.find("passes") != gpto_options.end() && gpto_options.at("passes") == "off") {
+    return true;
   }
-  return False;
+  return false;
 }
 
 void GEAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {

@@ -739,8 +739,10 @@ void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &k
     enable_gpto_per_stage != "" && (enable_gpto_per_stage == "2" || enable_gpto_per_stage == "3");
 
   // Enable GPTO globally
-  std::string enable_gpto = common::GetEnv("MS_ENABLE_GPTO");
-  bool enable_gpto_opt = enable_gpto == "2" || enable_gpto == "3";
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto exec_order = ms_context->get_param<std::string>(MS_CTX_EXEC_ORDER);
+  bool enable_gpto_opt = exec_order == "gpto";
 
   if (enable_gpto_opt || enable_gpto_opt_per_stage) {
     MS_LOG(INFO) << "Current Exec Order Algo in MS Context is GPTO";

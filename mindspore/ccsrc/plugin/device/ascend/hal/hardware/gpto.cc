@@ -544,8 +544,34 @@ bool SortByCostMValue(const GptoTaskPtr &task1, const GptoTaskPtr &task2) {
            (task1->mc_value() == task2->mc_value() && task1->id() < task2->id())));
 }
 
+GPTO_OPTIONS_MODE GetGptoOptionsMode() {
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto gpto_options = ms_context->GetGptoOptions();
+  if (gpto_options.find("mode") != gpto_options.end() && gpto_options.at("mode") == "advance") {
+    return kAdvance;
+  }
+  return kBasic;
+}
+
+bool IsGptoDebug() {
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto gpto_options = ms_context->GetGptoOptions();
+  if (gpto_options.find("verification") != gpto_options.end() && gpto_options.at("verification") == "on") {
+    return true;
+  }
+  return false;
+}
+
 bool SkipAlgorithm(const size_t &task_sort, const size_t &pes_sort, const bool &multi_pe_for_one_type) {
-  std::string gpto_algo = common::GetEnv("MS_ENABLE_GPTO_ALGO");
+  std::string gpto_algo = "";
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto gpto_options = ms_context->GetGptoOptions();
+  if (gpto_options.find("algo") != gpto_options.end()) {
+    gpto_algo = gpto_options.at("algo");
+  }
   if (gpto_algo != "" && gpto_algo != TASK_SORT_NAMES[task_sort]) {
     return true;
   }
@@ -619,7 +645,7 @@ void MemAwareSchedulerLockFreeThreadSafe(
       }
       (*output)[task_sort][pes_sort].task_times.reserve(tasks.size());
       (*output)[task_sort][pes_sort].makespan = static_cast<Time>(SIZE_MAX);
-      if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
+      if (GetGptoOptionsMode() == kBasic) {
         (*output)[task_sort][pes_sort].memory_peak = static_cast<Memory>(0);
       } else {
         (*output)[task_sort][pes_sort].memory_peak = static_cast<Memory>(SIZE_MAX);
@@ -728,7 +754,7 @@ std::tuple<size_t, size_t, size_t, size_t> GetBestSolutions(
   // Data for min makespan
   Time min_makespan = static_cast<Time>(SIZE_MAX);
   Memory memory_of_min_makespan;
-  if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
+  if (GetGptoOptionsMode() == kBasic) {
     memory_of_min_makespan = static_cast<Memory>(0);
   } else {
     memory_of_min_makespan = static_cast<Memory>(SIZE_MAX);
@@ -745,8 +771,8 @@ std::tuple<size_t, size_t, size_t, size_t> GetBestSolutions(
   for (auto &taskSort_val : *output) {
     for (auto &pe_solution : taskSort_val.second) {
       const auto &solution = pe_solution.second;
-      if (((common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1" && solution.memory_peak > memory_of_min_makespan) ||
-           (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") != "1" &&
+      if (((GetGptoOptionsMode() == kBasic && solution.memory_peak > memory_of_min_makespan) ||
+           (GetGptoOptionsMode() != kBasic &&
             (solution.makespan < min_makespan ||
              (solution.makespan == min_makespan && solution.memory_peak < memory_of_min_makespan)))) &&
           solution.memory_peak + PARAMETER_SIZE <= MEMORY_LIMIT) {
@@ -935,7 +961,7 @@ void UpdateCandidates(std::set<GptoTaskPtr, TaskSortFunction> *candidate_tasks, 
   }
 
   // Special case for GPTO topological sorting
-  if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
+  if (GetGptoOptionsMode() == kBasic) {
     for (const auto &candidate : *candidate_tasks) {
       (*can_start)[candidate->id()] = std::max((*can_start)[candidate->id()], static_cast<Time>(*last_end));
     }
@@ -955,7 +981,7 @@ void UpdateCandidates(std::set<GptoTaskPtr, TaskSortFunction> *candidate_tasks, 
 
   for (auto successor : selected_task->children()) {
     const auto &succ_id = successor->id();
-    if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
+    if (GetGptoOptionsMode() == kBasic) {
       (*can_start)[succ_id] = std::max((*can_start)[succ_id], static_cast<Time>(*last_end));
     } else {
       if (selected_task->child_is_data_dep(successor)) {
@@ -1454,7 +1480,7 @@ SchedulingOutput MemAwareSchedulerCore(const std::vector<GptoTaskPtr> &tasks,
 
     if (selected_task == nullptr) {  // Out-of-memory for all candidates
       output.makespan = static_cast<Time>(SIZE_MAX);
-      if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
+      if (GetGptoOptionsMode() == kBasic) {
         output.memory_peak = static_cast<Memory>(0);
       } else {
         output.memory_peak = static_cast<Memory>(SIZE_MAX);
@@ -2146,7 +2172,13 @@ std::tuple<std::unordered_map<std::string, std::vector<Memory>>, std::unordered_
 GetTensorsWeight() {
   std::unordered_map<std::string, std::vector<Memory>> offline_out_tensors_map;
   std::unordered_map<std::string, std::vector<Memory>> offline_work_tensors_map;
-  std::string enable_gpto_tensors = common::GetEnv("MS_ENABLE_GPTO_TENSORS");
+  std::string enable_gpto_tensors = "";
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto gpto_options = ms_context->GetGptoOptions();
+  if (gpto_options.find("dynamic_tensor_info") != gpto_options.end()) {
+    enable_gpto_tensors = gpto_options.at("dynamic_tensor_info");
+  }
   if (enable_gpto_tensors == "") {
     return std::make_tuple(offline_out_tensors_map, offline_work_tensors_map);
   }
@@ -2710,7 +2742,14 @@ std::unordered_map<std::string, Time> GetProfCost() {
   std::unordered_map<std::string, Time> profiling_map;
   std::ifstream file;
   std::stringstream filename;
-  filename << common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST");
+
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto gpto_options = ms_context->GetGptoOptions();
+  if (gpto_options.find("profile_cost_info") != gpto_options.end()) {
+    filename << gpto_options.at("profile_cost_info");
+  }
+
   if (common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST_CLOUD") == "1") {
     auto parallel_context = parallel::ParallelContext::GetInstance();
     auto stages = parallel_context->pipeline_stage_split_num();
@@ -2753,7 +2792,13 @@ SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *devi
   scheduling_input.tasks.reserve(real_kernels.size());
 
   std::unordered_map<std::string, Time> profiling_map;
-  std::string enable_profile_as_cost = common::GetEnv("MS_ENABLE_GPTO_PROFILING_AS_COST");
+  std::string enable_profile_as_cost = "";
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto gpto_options = ms_context->GetGptoOptions();
+  if (gpto_options.find("profile_cost_info") != gpto_options.end()) {
+    enable_profile_as_cost = gpto_options.at("profile_cost_info");
+  }
   if (enable_profile_as_cost != "") {
     profiling_map = GetProfCost();
   }
@@ -3397,8 +3442,6 @@ void CalculateMemoryLimit(const KernelGraphPtr &kernel_graph, const std::pair<Ti
   MS_LOG(INFO) << "Memory Limit value: " << MEMORY_LIMIT;
 }
 
-bool IsGptoDebug() { return common::GetEnv("MS_ENABLE_GPTO_VERIFICATION") == "1"; }
-
 void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelGraphPtr &kernel_graph,
           std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> *mock_exec_order) {
   if (kernel_graph->is_from_single_op()) {
@@ -3474,20 +3517,20 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
     return;
   }
 
-  if (common::GetEnv("MS_ENABLE_OFFLINE_GPTO") != "1") {
-    // If online mode, generate appropriate events to impose schedule, memory safety, and execution order
-    if (common::GetEnv("MS_ENABLE_GPTO_TOPO_SORT") == "1") {
-      // Update execution order and trigger default data dependency events
-      UpdateExecutionOrder(kernel_graph, scheduling_output);
-    } else {
-      // Explicitly generate events and generate mock execution order including them
-      size_t num_schedule_events = ScheduleToEvents(scheduling_output);
-      size_t num_memory_events = 0;
-      if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() == kOptimizeO0) {
-        num_memory_events = MemorySafetyEvents(scheduling_output);
-      }
-      MockExecutionOrder(scheduling_output, mock_exec_order, num_schedule_events + num_memory_events);
+  const auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  const auto gpto_options = ms_context->GetGptoOptions();
+  if (GetGptoOptionsMode() == kBasic) {
+    // Update execution order and trigger default data dependency events
+    UpdateExecutionOrder(kernel_graph, scheduling_output);
+  } else if (GetGptoOptionsMode() == kAdvance) {
+    // Explicitly generate events and generate mock execution order including them
+    size_t num_schedule_events = ScheduleToEvents(scheduling_output);
+    size_t num_memory_events = 0;
+    if (runtime::RuntimeConf::GetInstance()->mem_optimize_level() == kOptimizeO0) {
+      num_memory_events = MemorySafetyEvents(scheduling_output);
     }
+    MockExecutionOrder(scheduling_output, mock_exec_order, num_schedule_events + num_memory_events);
   }
 
   if (IsGptoDebug()) {

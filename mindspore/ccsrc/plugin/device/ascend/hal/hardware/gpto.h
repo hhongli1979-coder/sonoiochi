@@ -45,6 +45,7 @@ using GptoTaskType = size_t;  // kVec, kCube, kComm, kComm2, ..., kCommN (arbitr
 enum GptoTensorType { kSimple = 0, kWorkspace, kGraphOutput, kGraphInput, kNumTensorTypes };
 enum class PEsSort { kSortByLoad = 0, kSortByValidStart, kNumPEsSort };
 enum GPTO_MODE { kComp = 1, kCompComm = 2, kCompCubeComm = 3, kCompCommGroup = 4, kNumModes = 5 };
+enum GPTO_OPTIONS_MODE { kBasic = 1, kAdvance = 2 };
 enum TaskSort {
   kSortByCostMax = 0,
   kSortByCostMin,
