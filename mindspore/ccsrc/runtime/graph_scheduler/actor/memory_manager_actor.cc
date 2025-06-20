@@ -21,6 +21,8 @@
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include <iostream>
+#include <chrono>
 
 namespace mindspore {
 namespace runtime {
@@ -50,7 +52,12 @@ void MemoryManagerActor::AllocateMemory(const std::vector<KernelTensorPtr> *allo
     try {
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
+        auto start = std::chrono::high_resolution_clock::now();
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+        auto end = std::chrono::high_resolution_clock::now();
+        auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start);
+        std::cout << "AllocateMemory execution time: " << duration.count() << " ns" << std::endl;
+
       } else {
         device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, from_aid.Name(), "ContinuousMemory", "", false);
 
@@ -91,7 +98,11 @@ void MemoryManagerActor::AllocateMemoryHP(const std::vector<KernelTensorPtr> *al
     try {
       bool success = false;
       if (device_tensor->continuous_device_addresses() == nullptr) {
+        auto start = std::chrono::high_resolution_clock::now();
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
+        auto end = std::chrono::high_resolution_clock::now();
+        auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start);
+        std::cout << "AllocateMemoryHP execution time: " << duration.count() << " ns" << std::endl;
       } else {
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
           << "Allocate continuous memory, device address : " << device_tensor << ".";
