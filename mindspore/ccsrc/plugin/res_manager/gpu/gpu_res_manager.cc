@@ -573,6 +573,45 @@ std::shared_ptr<void> GPUResManager::AllocateHostMemory(size_t size) const {
   });
 }
 
+int GPUResManager::GetGPUCapabilityMajor() {
+  // Check device computing capacity major.
+  int major_version = -1;
+  auto ret = cuDeviceGetAttribute(&major_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR fail, error message: " << msg;
+    return -1;
+  }
+  return major_version;
+}
+
+int GPUResManager::GetGPUCapabilityMinor() {
+  // Check device computing capacity minor.
+  int minor_version = -1;
+  auto ret = cuDeviceGetAttribute(&minor_version, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR fail, error message: " << msg;
+    return -1;
+  }
+  return minor_version;
+}
+
+int GPUResManager::GetGPUMultiProcessorCount() {
+  // Check device sm_count.
+  int sm_count = -1;
+  auto ret = cuDeviceGetAttribute(&sm_count, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, 0);
+  if (ret != CUDA_SUCCESS) {
+    const char *msg = nullptr;
+    cuGetErrorName(ret, &msg);
+    MS_LOG(ERROR) << "Get CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT fail, error message: " << msg;
+    return -1;
+  }
+  return sm_count;
+}
+
 MS_REGISTER_HAL_RES_MANAGER(kGPUDevice, DeviceType::kGPU, GPUResManager);
 }  // namespace gpu
 }  // namespace device

@@ -32,7 +32,6 @@
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "runtime/hardware/deprecated_interface.h"
 #include "runtime/device/res_manager/auto_mem_offload.h"
 #include "runtime/device/res_manager/memory_manager.h"
 #include "include/backend/optimizer/graph_optimizer.h"
@@ -100,9 +99,6 @@ class BACKEND_COMMON_EXPORT DeviceContext {
   std::shared_ptr<KernelExecutor> GetKernelExecutor() const { return kernel_executor_; }
 
   void SetKernelExecutor(const std::shared_ptr<KernelExecutor> &kernel_executor) { kernel_executor_ = kernel_executor; }
-
-  // todo: delete
-  virtual DeprecatedInterface *GetDeprecatedInterface() { return nullptr; }
 
   // Return whether this device context is initialized.
   bool initialized() const {

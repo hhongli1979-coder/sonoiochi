@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2024 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,22 +22,20 @@
 #include <map>
 #include "base/base.h"
 #include "utils/ms_context.h"
-#include "runtime/hardware/deprecated_interface.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-class AscendDeprecatedInterface : public DeprecatedInterface {
+class TdtManager {
  public:
-  AscendDeprecatedInterface() = default;
-  ~AscendDeprecatedInterface() override = default;
+  static TdtManager &GetInstance();
+  ~TdtManager() = default;
 
-  // for ge
-  void DumpProfileParallelStrategy(const FuncGraphPtr &func_graph) override;
+  bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr);
+  bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force);
 
-  bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr) override;
-  bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force) override;
-  bool IsTsdOpened(const std::shared_ptr<MsContext> &inst_context) override;
+ private:
+  TdtManager() = default;
 };
 }  // namespace ascend
 }  // namespace device
