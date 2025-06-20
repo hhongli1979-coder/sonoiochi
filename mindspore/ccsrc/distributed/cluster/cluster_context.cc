@@ -371,9 +371,16 @@ void ClusterContext::PostProcess() {
 
     // 4. Set whether enable cross cluster communication.
     if (IsEnableCrossCluster()) {
-      MS_LOG(WARNING) << "This node enable the cross cluster communication.";
-      enable_cross_cluster_ = true;
-      DistributedMeta::GetInstance()->set_enable_cross_cluster(enable_cross_cluster_);
+      auto ms_context = MsContext::GetInstance();
+      const bool pynative_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
+      if (pynative_mode) {
+        MS_LOG(INFO) << "Find the keyword 'cluster_list' in rank table, enable the cross cluster communication.";
+        enable_cross_cluster_ = true;
+        DistributedMeta::GetInstance()->set_enable_cross_cluster(enable_cross_cluster_);
+      } else {
+        MS_LOG(WARNING) << "Find the keyword 'cluster_list' in rank table, but the cross cluster communication only "
+                        << "supports PYNATIVE_MODE and does not support GRAPH_MODE now.";
+      }
     }
   }
 }
