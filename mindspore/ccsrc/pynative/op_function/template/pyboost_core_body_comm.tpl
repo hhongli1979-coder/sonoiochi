@@ -3,8 +3,11 @@ py::object ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_D
     auto op_run_info = PyNativeAlgo::PyBoost::Init_Pyboost(prim);
     std::string target;
     const auto &group_str = GetValue<std::string>(group);
+    bool is_lccl = true;
     if (group_str.compare(0, 4, "mccl") == 0) {
         target = "CPU";
+    } else if (group_str.compare(0,4,"lccl") == 0) {
+        is_lccl = true;
     } else {
         target = op_run_info->device_target;
     }
@@ -14,12 +17,18 @@ py::object ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_D
     auto py_output = tensor::MakeTuple<tensor::TensorWrapper, ${output_num}>();
     auto promises = tensor::TransformPromise(py_output);
 
-    auto comm_handle_py = std::make_shared<hal::CommHandlePy>(runtime::OpRunner::GetDeviceContext(target));
-    auto comm_handle_py_obj = py::cast(comm_handle_py);
+    py::object comm_handle_py_obj = py::none();
     kernel::pyboost::CommHandlePtr comm_handle{nullptr};
+    MS_LOG(WARNING) << "liuzihan debug is lccl " << is_lccl;
 
-    comm_handle_py->comm_handle()->CreateEvent();
-    comm_handle = comm_handle_py->comm_handle();
+    if (!is_lccl) {
+        auto comm_handle_py = std::make_shared<hal::CommHandlePy>(runtime::OpRunner::GetDeviceContext(target));
+        comm_handle_py_obj = py::cast(comm_handle_py);
+
+        comm_handle_py->comm_handle()->CreateEvent();
+        comm_handle = comm_handle_py->comm_handle();
+    }
+
     {
         GilReleaseWithCheck release_gil;
         op_run_info->source_type = source_type;
@@ -55,5 +64,5 @@ py::object ${func_name}_OP(const PrimitivePtr &prim, const std::vector<ops::OP_D
         );
         MS_LOG(DEBUG) << "Run ${func_name} end";
     }
-    return py::reinterpret_steal<py::object>(tensor::TransformOutput(py_output, comm_handle_py_obj.release().ptr()));
+    return py::reinterpret_steal<py::object>(tensor::TransformOutput(py_output, is_lccl ? nullptr : comm_handle_py_obj.release().ptr()));
 }

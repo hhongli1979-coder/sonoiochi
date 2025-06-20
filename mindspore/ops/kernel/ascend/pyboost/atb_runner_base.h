@@ -41,6 +41,7 @@ class ATBRunnerBase {
                                 const std::vector<tensor::TensorPtr> &outputs) = 0;
 
   virtual void Run(uint32_t stream_id, const device::DeviceContext *device_context) = 0;
+  virtual void RunSync(uint32_t stream_id, const device::DeviceContext *device_context) = 0;
 };
 
 #define MS_ATB_RUNNER_FACTORY_REG(NAME, DERIVE) MS_KERNEL_FACTORY_REG(ATBRunnerBase, NAME, DERIVE)

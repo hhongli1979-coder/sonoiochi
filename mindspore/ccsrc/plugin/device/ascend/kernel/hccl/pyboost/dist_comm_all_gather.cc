@@ -25,6 +25,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/symbol_utils.h"
 #include "include/backend/distributed/collective/collective_manager.h"
+#include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 
 #ifdef ENABLE_ATB
 #include "atb/atb_infer.h"
@@ -46,17 +47,35 @@ namespace pyboost {
   auto rank_size_imm = GetValue<int64_t>(rank_size);
   bool enable_atb = false;
   #ifdef ENABLE_ATB
-    PyboostUtils::MallocOpInputs(op->device_context(), input_tensor);
-    PyboostUtils::MallocOpOutputs(op->device_context(), gather_tensors);
-    PyboostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+    PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
+    PyBoostUtils::MallocOpOutputs(op->device_context(), gather_tensors);
+    PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
     atb::infer::AllGatherParam param;
     param.rank = distributed::collective::CollectiveManager::instance()->local_rank_id();
     param.rankSize = rank_size_imm;
     param.rankRoot = 0;
-    param.backend = "hccl";
-    enable_atb = LaunchAtb("all_gather", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+    param.backend = "lccl";
+    enable_atb = LaunchAtbSync("all_gather", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
   #endif
   if (enable_atb) {
+    const auto &op_name = op->primitive()->name();
+    auto stream = device::ascend::AscendStreamMng::GetInstance().GetStream(op->stream_id());
+
+    auto size = input_tensor->Size();
+    // MS_LOG(WARNING) << "liuzihan debug copy size " << size;
+    auto output_data_ptr = GetDevicePtrFromTensor(op_name, op->output(0));
+
+    for (int r = 0; r < rank_size_imm; r++) {
+      uint64_t offset = (uint64_t)(r * size);
+      // MS_LOG(WARNING) << "liuzihan debug rank " << r << " offset " << offset;
+      auto data_ptr = GetDevicePtrFromTensor(op_name, gather_tensors[r]);
+      auto cp_ret = CALL_ASCEND_API(aclrtMemcpyAsync, data_ptr, size, static_cast<char *>(output_data_ptr) + offset,
+                                    size, ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+      if (cp_ret != EOK) {
+        MS_LOG(EXCEPTION) << "aclrtMemcpy failed.";
+      }
+    }
+    // device::ascend::AscendStreamMng::GetInstance().SyncStream(stream);
     return;
   }
 

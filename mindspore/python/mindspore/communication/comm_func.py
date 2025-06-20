@@ -899,7 +899,7 @@ def _deal_comm_outputs(output, async_op, exec_sync=False):
     """
     if isinstance(output, tuple):
         if not async_op:
-            output[1].wait()
+            # output[1].wait()
             if exec_sync:
                 ms.runtime.synchronize()
             return (output[0], None)

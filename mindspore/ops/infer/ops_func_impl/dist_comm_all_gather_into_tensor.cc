@@ -31,14 +31,24 @@ ShapeArray DistCommAllGatherIntoTensorFuncImpl::InferShape(const PrimitivePtr &p
   auto rank_size = CheckRankSize(primitive->name(), value);
 
   auto input_shape = input_infos[kIndex1]->GetShape();
-  if (input_shape.size() == 0) {
-    return {ShapeVector({static_cast<int64_t>(rank_size)})};
+  auto res = input_shape;
+  res.push_back(0);
+  for (size_t i = res.size() - 1; i > 0; i--) {
+    res[i] = res[i - 1];
   }
-  input_shape[kIndex0] = input_shape[kIndex0] * rank_size;
+  res[0] = static_cast<int64_t>(rank_size);
+  MS_LOG(WARNING) << "liuzihan debug infer shape " << res;
+  return {res};
 
-  const auto &output_shape = input_infos[kIndex0]->GetShape();
-  CheckInferShape(primitive->name(), input_shape, output_shape);
-  return {input_shape};
+  // auto input_shape = input_infos[kIndex1]->GetShape();
+  // if (input_shape.size() == 0) {
+  //   return {ShapeVector({static_cast<int64_t>(rank_size)})};
+  // }
+  // input_shape[kIndex0] = input_shape[kIndex0] * rank_size;
+
+  // const auto &output_shape = input_infos[kIndex0]->GetShape();
+  // CheckInferShape(primitive->name(), input_shape, output_shape);
+  // return {input_shape};
 }
 
 std::vector<TypeId> DistCommAllGatherIntoTensorFuncImpl::InferType(const PrimitivePtr &primitive,
