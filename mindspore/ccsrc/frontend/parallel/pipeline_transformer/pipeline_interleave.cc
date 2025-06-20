@@ -602,7 +602,7 @@ void PipelineInterleave::InsertSendReceiveForParameter(const AnfNodePtr &param, 
   auto recv = graph->NewCNode(recv_input);
   auto recv_prim = GetCNodePrimitive(recv);
   recv_prim->set_attr(SRC_GLOBAL_RANK, MakeValue(rank_list[src_stage]));
-  recv->set_abstract(node->abstract());
+  recv->set_abstract(param->abstract());
   recv->AddPrimalAttr(CHUNK, MakeValue(chunk));
   recv->AddPrimalAttr(STAGE, MakeValue(dst_stage));
   recv->AddPrimalAttr(ORDER, MakeValue(order));
