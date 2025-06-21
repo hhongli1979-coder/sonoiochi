@@ -44,9 +44,9 @@
 #include "utils/ms_context.h"
 #include "include/common/debug/anf_ir_dump.h"
 #ifdef ENABLE_DUMP_IR
-#include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "include/backend/debug/data_dump/dump_utils.h"
-#include "include/backend/debug/debugger/proto_exporter.h"
+#include "debug/dump/dump_json_parser.h"
+#include "include/backend/debug/datadump/dump_utils.h"
+#include "include/backend/debug/datadump/proto_exporter.h"
 #include "backend/common/session/session_basic.h"
 #endif
 

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "debug/dump/utils.h"
+#include <string>
+#include "utils/log_adapter.h"
 #include "utils/distributed_meta.h"
 
 namespace mindspore {
@@ -24,6 +26,19 @@ std::uint32_t GetRankID() {
     rank_id = mindspore::DistributedMeta::GetInstance()->global_rank_id();
   }
   return rank_id;
+}
+
+bool CheckStoul(size_t *const output_digit, const std::string &input_str) {
+  try {
+    *output_digit = std::stoul(input_str);
+  } catch (const std::out_of_range &oor) {
+    MS_LOG(ERROR) << "Out of Range error: " << oor.what() << " when parse " << input_str;
+    return false;
+  } catch (const std::invalid_argument &ia) {
+    MS_LOG(ERROR) << "Invalid argument: " << ia.what() << " when parse " << input_str;
+    return false;
+  }
+  return true;
 }
 
 }  // namespace datadump

@@ -25,7 +25,7 @@
 #include "common/device_address.h"
 #include "ir/tensor.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
+#include "include/backend/debug/datadump/debugger.h"
 #endif
 #include "include/backend/kernel_graph.h"
 #include "include/backend/anf_runtime_algorithm.h"
@@ -101,7 +101,7 @@ class BACKEND_EXPORT KernelRuntime {
   // set debugger
   void SetDebugger() {
 #if !defined(_WIN32) && !defined(_WIN64)
-    debugger_ = Debugger::GetInstance();
+    debugger_ = datadump::Debugger::GetInstance();
 #endif
   }
 #endif
@@ -139,7 +139,6 @@ class BACKEND_EXPORT KernelRuntime {
   virtual DeviceAddressPtr CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                TypeId type_id, const KernelWithIndex &node_index) const = 0;
   virtual bool NodeOutputDeviceAddressExist(const AnfNodePtr &node, size_t index);
-  virtual bool KernelMemNotReuse(const AnfNodePtr &node);
 
   void AssignStaticMemory(const session::KernelGraph &graph);
   void AssignNodeOutputMem(MemType type, const AnfNodePtr &node, int index);
@@ -202,7 +201,7 @@ class BACKEND_EXPORT KernelRuntime {
   uint32_t device_id_{0};
   bool pynative_mode_profiling_flag_{false};
 #if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
-  std::shared_ptr<Debugger> debugger_;
+  std::shared_ptr<datadump::Debugger> debugger_;
 #endif
   size_t communication_stream_id_{kDefaultStreamIndex};
   void *stream_{nullptr};

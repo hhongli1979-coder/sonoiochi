@@ -37,7 +37,7 @@
 #include "pynative/base.h"
 
 #if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
-#include "include/backend/debug/debugger/debugger.h"
+#include "include/backend/debug/datadump/debugger.h"
 #endif
 #include "mindspore/ccsrc/debug/summary/summary.h"
 #include "runtime/hardware/device_context.h"
@@ -141,7 +141,7 @@ class BACKEND_COMMON_EXPORT SessionBasic : public KernelGraphMgr, public std::en
 #ifdef ENABLE_DEBUGGER
   // set debugger
   void SetDebugger() {
-    debugger_ = Debugger::GetInstance();
+    debugger_ = datadump::Debugger::GetInstance();
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     MS_EXCEPTION_IF_NULL(debugger_);
@@ -273,7 +273,7 @@ class BACKEND_COMMON_EXPORT SessionBasic : public KernelGraphMgr, public std::en
   uint32_t rank_id_{0};
   std::shared_ptr<Executor> executor_;
 #if defined(ENABLE_DEBUGGER) && !defined(_WIN32) && !defined(_WIN64)
-  std::shared_ptr<Debugger> debugger_;
+  std::shared_ptr<datadump::Debugger> debugger_;
 #endif
 };
 

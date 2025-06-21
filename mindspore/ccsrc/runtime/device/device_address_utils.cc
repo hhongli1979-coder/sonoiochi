@@ -40,8 +40,8 @@
 #include "frontend/ir/tensor_py.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/debug/datadump/debugger.h"
+#include "debug/dump/dump_json_parser.h"
 #include "common/device_type.h"
 #endif
 #include "runtime/pipeline/pipeline.h"
@@ -438,7 +438,7 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
 #ifdef ENABLE_DEBUGGER
-  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  auto &dump_json_parser = datadump::DumpJsonParser::GetInstance();
   bool enable_debug = dump_json_parser.InputNeedDump();
 #endif
   // store node without init args, means need device addr

@@ -45,7 +45,7 @@
 #include "include/common/debug/dump_proto.h"
 #include "kernel/graph_kernel_info.h"
 #include "kernel/framework_utils.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -61,7 +61,7 @@ void SetCpuRefMapToKernelInfo(const CNodePtr &apply_kernel, const std::vector<ke
 namespace session {
 void CPUSession::Init(uint32_t device_id) {
   // Dump json config file if dump is enabled
-  auto &json_parser = DumpJsonParser::GetInstance();
+  auto &json_parser = datadump::DumpJsonParser::GetInstance();
   json_parser.Parse();
   json_parser.CopyMSCfgJsonToDir(rank_id_);
   InitExecutor(kCPUDevice, device_id);

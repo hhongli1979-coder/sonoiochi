@@ -52,7 +52,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "pyboost/pyboost_utils.h"
 #include "pyboost/op_runner.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #include "include/backend/optimizer/helper.h"
 #include "plugin/device/ascend/hal/device/kernel_select_ascend.h"
 #include "kernel/ascend/opapi/aclnn_kernel_build.h"
