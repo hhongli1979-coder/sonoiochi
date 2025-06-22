@@ -1241,6 +1241,8 @@ REGISTER(AddcmulExtInfo);
 REGISTER(PolarInfo);
 REGISTER(IsCloseInfo);  // has not bprop
 REGISTER(RemainderTensorTensorInfo);
+REGISTER(FmodTensorInfo);
+REGISTER(InplaceCopyInfo);
 REGISTER(FmodScalarInfo);
 REGISTER(MulsInfo);
 REGISTER(FmodTensorInfo);
