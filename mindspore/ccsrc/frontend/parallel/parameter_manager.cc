@@ -94,7 +94,10 @@ static ParameterUsersInfo FindRefKeyNodeUsers(const RefKeyPair &ref_key_pair, bo
   if (parameters.size() != 1) {
     MS_LOG(EXCEPTION) << "Find parameter by ref key node failed";
   }
-  parameter_user_info.first = parameters[0]->cast<ParameterPtr>()->name();
+  MS_EXCEPTION_IF_NULL(parameters[0]);
+  auto para_ptr = parameters[0]->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(para_ptr);
+  parameter_user_info.first = para_ptr->name();
   parameter_user_info.second.first = parameters[0];
   auto candidate_set_by_para = cnode_func_graph->manager()->node_users()[parameters[0]];
   for (auto &candidate : candidate_set_by_para) {
@@ -154,7 +157,10 @@ static ParameterUsersInfo FindParameterNodeUsers(const AnfNodePtr &node, const s
       parameter_user_info.second.second.insert(candidate);
     }
   }
-  parameter_user_info.first = node->cast<ParameterPtr>()->name();
+  MS_EXCEPTION_IF_NULL(node);
+  auto node_pra_ptr = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(node_pra_ptr);
+  parameter_user_info.first = node_pra_ptr->name();
   parameter_user_info.second.first = node;
   return parameter_user_info;
 }
@@ -514,6 +520,7 @@ void SliceTensorObj(const ParameterPtr &parameter, const TensorLayoutPtr &tensor
     python_adapter::CallPyFn(SLICE_PARAMETER_FN_PATH, SLICE_TENSOR_FN_NAME, tensor_py, layout, rank_id);
   MS_LOG(INFO) << "Success Call Python _slice_parameter Fn to slice python parameter obj";
   auto new_tensor = tensor::ConvertToTensor(new_tensor_py);
+  MS_EXCEPTION_IF_NULL(new_tensor);
   MS_LOG(INFO) << "new p_tensor:" << new_tensor->name() << new_tensor->Size() << new_tensor->shape();
   parameter->set_default_param(tensor::ConvertToTensorPyWrapper(new_tensor_py));
 }
@@ -717,6 +724,7 @@ void SetClonedTensorShapeForOptimizer(const FuncGraphPtr &root) {
     AnfNodePtr cloned_from_node = nullptr;
     for (auto &be_cloned_parameter_node : sub_root_params) {
       auto be_cloned_parameter = be_cloned_parameter_node->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(be_cloned_parameter);
       auto param_value_in = be_cloned_parameter->param_info();
       // get the be cloned index
       auto &be_cloned_index = param_value_in->be_cloned_index();
@@ -894,6 +902,7 @@ static std::pair<AnfNodePtr, bool> FindParameterByParameter(const AnfNodePtr &no
     MS_LOG_WITH_NODE(EXCEPTION, node) << "The node is not a parameter, node:" << node->DebugString();
   }
   auto node_param_ptr = node->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(node_param_ptr);
   if (node_param_ptr->has_default()) {
     auto param_ptr = node->user_data<parallel::TensorLayout>();
     if (param_ptr && !param_ptr->opt_shard_group().empty() && param_ptr->opt_shard_mirror_group().empty() &&
@@ -1063,6 +1072,7 @@ void ReplaceAdaSumStridedSliceValue(const CNodePtr &stridedslice_cnode1,
                                     size_t slice_expand_ratio) {
   auto target_param_info = std::make_shared<TensorInfo>(target_param_layout->SqueezeShape());
   Dimensions param_strategy = target_param_info->InferStrategy();
+  MS_EXCEPTION_IF_NULL(stridedslice_cnode1);
   auto new_begin1_value =
     ValueSequeueScale(GetValueNode(stridedslice_cnode1->input(2)), param_strategy, slice_expand_ratio);
   auto new_end1_value =
@@ -1276,11 +1286,17 @@ void HandleAdaSumPureModelParallel(const AnfNodePtr &node) {
   auto pre_cnode = RealInputNode(cnode, 1);
   int64_t rank_dis = abs(origin_dest_rank - rank);
   if (rank_dis == ADASUM_MIN_DIS && IsPrimitiveCNode(pre_cnode, prim::kPrimStridedSlice)) {
-    auto squeeze_node = pre_cnode->cast<CNodePtr>()->input(1);
+    MS_EXCEPTION_IF_NULL(pre_cnode);
+    auto pre_cnnode_ptr = pre_cnode->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(pre_cnnode_ptr);
+    auto squeeze_node = pre_cnnode_ptr->input(1);
     if (!IsPrimitiveCNode(squeeze_node, prim::kPrimSqueeze)) {
       return;
     }
-    auto squeeze_input = squeeze_node->cast<CNodePtr>()->input(1);
+    MS_EXCEPTION_IF_NULL(squeeze_node);
+    auto squeeze_node_ptr = squeeze_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(squeeze_node_ptr);
+    auto squeeze_input = squeeze_node_ptr->input(1);
     auto manager = squeeze_node->func_graph()->manager();
     AnfNodeIndexSet squeeze_input_node_user_set = manager->node_users()[squeeze_input];
     for (auto &squeeze_input_user : squeeze_input_node_user_set) {
@@ -1311,6 +1327,7 @@ bool HandleAdaSum(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_n
     }
     std::string target_param;
     CNodePtr cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(cnode->input(0)->cast<ValueNodePtr>());
     if (!prim->HasAttr(TARGET_PARAM)) {
       continue;
@@ -1370,6 +1387,7 @@ bool HandleAdaSum(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_n
 }
 
 void ResetMirrorAttr(const PrimitivePtr &prim, const RankList &new_group) {
+  MS_EXCEPTION_IF_NULL(prim);
   if (new_group.size() == 1) {
     prim->set_attr(DEV_NUM, MakeValue<int64_t>(SizeToLong(new_group.size())));
     prim->set_attr(GROUP, MakeValue("one_rank_group"));
