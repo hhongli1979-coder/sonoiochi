@@ -361,7 +361,11 @@ def get_op_args(op_name: str, op_data: dict) -> List[OpArg]:
         elif 'tensor' not in type_cast and not arg_handler and not prim_init:
             # when type_cast: tensor is specified, single-element tensor cast to scalar is supported
             # by default, only 0-dim tensor is supported to cast to scalar
-            if arg_dtype in ['int', 'float', 'number']:
+            if arg_dtype == 'int':
+                arg_handler = '_scalar_tensor_to_int'
+            elif arg_dtype == 'float':
+                arg_handler = '_scalar_tensor_to_float'
+            elif arg_dtype == 'number':
                 arg_handler = '_scalar_tensor_to_scalar'
 
         op_arg = OpArg(arg_name, arg_dtype, type_cast, is_type_id, as_init_arg, default,

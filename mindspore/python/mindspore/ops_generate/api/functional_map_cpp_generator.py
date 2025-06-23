@@ -54,6 +54,8 @@ class FunctionalMapCppGenerator(BaseGenerator):
                                 "str_to_enum": ["str"],
                                 "_normalize_int_sequence": ["tuple[int]", "list[int]", "int"],
                                 "_scalar_tensor_to_scalar": ["tensor", "number"],
+                                "_scalar_tensor_to_int": ["tensor", "int"],
+                                "_scalar_tensor_to_float": ["tensor", "float"],
                                 "to_pair": ["tuple[int]", "list[int]", "int", "float"],
                                 "to_dilations": ["tuple[int]", "list[int]", "int"],
                                 "to_output_padding": ["tuple[int]", "list[int]", "int"],

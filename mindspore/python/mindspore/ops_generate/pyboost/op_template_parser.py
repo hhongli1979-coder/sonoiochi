@@ -63,6 +63,8 @@ class OpTemplateParser:
                                      "str_to_enum": "ops::OP_DTYPE::DT_INT",
                                      "_normalize_int_sequence": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "_scalar_tensor_to_scalar": "ops::OP_DTYPE::DT_NUMBER",
+                                     "_scalar_tensor_to_int": "ops::OP_DTYPE::DT_INT",
+                                     "_scalar_tensor_to_float": "ops::OP_DTYPE::DT_FLOAT",
                                      "to_pair": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_dilations": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_output_padding": "ops::OP_DTYPE::DT_TUPLE_INT",

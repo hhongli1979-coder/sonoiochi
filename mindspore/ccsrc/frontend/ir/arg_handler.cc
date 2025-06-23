@@ -145,7 +145,7 @@ py::object ToRates(const std::string &op_name, const std::string &arg_name, cons
   return ToVector(op_name, arg_name, rates);
 }
 
-py::object _NormalizeIntSequence(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+py::object NormalizeIntSequence(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
   if (!py::isinstance<py::list>(arg) && !py::isinstance<py::tuple>(arg)) {
     if (py::isinstance<py::int_>(arg)) {
       return py::cast(std::vector<int>({arg.cast<int>()}));
@@ -175,7 +175,7 @@ py::object _NormalizeIntSequence(const std::string &op_name, const std::string &
   return int_tuple;
 }
 
-py::object _ScalarTensorToScalar(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+py::object ScalarTensorToScalar(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
   if (py::isinstance<py::int_>(arg)) {
     return py::cast(arg.cast<int>());
   } else if (py::isinstance<py::float_>(arg)) {
@@ -210,6 +210,13 @@ py::object _ScalarTensorToScalar(const std::string &op_name, const std::string &
     }
   }
   return arg;
+}
+py::object ScalarTensorToInt(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+  return ScalarTensorToScalar(op_name, arg_name, arg);
+}
+
+py::object ScalarTensorToFloat(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+  return ScalarTensorToScalar(op_name, arg_name, arg);
 }
 }  // namespace pynative
 }  // namespace mindspore

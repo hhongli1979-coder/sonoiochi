@@ -152,6 +152,17 @@ def _scalar_tensor_to_scalar(op_name, arg_name, x):
     return x
 
 
+def _scalar_tensor_to_int(op_name, arg_name, x):
+    """convert tensor to int"""
+    # type check is left to arg parser
+    return _scalar_tensor_to_scalar(op_name, arg_name, x)
+
+
+def _scalar_tensor_to_float(op_name, arg_name, x):
+    """convert tensor to float"""
+    return _scalar_tensor_to_scalar(op_name, arg_name, x)
+
+
 def _normalize_int_sequence(op_name, arg_name, data):
     """Normalize mixed int sequence."""
     if data is None or isinstance(data, Tensor):
@@ -172,3 +183,8 @@ dtype_to_type_id = DtypeToEnum()
 # A function for converting str type to enum type are written here,
 # but the backend supports str input, and converting str input to enum input is not necessary.
 str_to_enum = StringToEnum()
+
+hidden_handlers = ['_scalar_tensor_to_scalar', '_scalar_tensor_to_int', '_scalar_tensor_to_float',
+                   '_normalize_int_sequence']
+normal_symbols = [name for name in globals() if not name.startswith('_')]
+__all__ = hidden_handlers + normal_symbols
