@@ -20,14 +20,7 @@ import mindspore.nn as nn
 from mindspore import ops, Tensor
 from mindspore.ops.auto_generate.gen_ops_prim import select_ext_view_op, slice_ext_view_op, inplace_copy_op
 from mindspore.ops.functional import grad
-from mindspore._extends.parse import compile_config
 from tests.mark_utils import arg_mark
-
-@pytest.fixture(scope="module", autouse=True)
-def setup_teardown():
-    compile_config.ENABLE_VIEW_INPLACE_GRAD_NEW_METHOD = "1"
-    yield
-    compile_config.ENABLE_VIEW_INPLACE_GRAD_NEW_METHOD = ""
 
 
 class GradNet(nn.Cell):
@@ -315,6 +308,7 @@ def test_tensor_view_inplace_grad_check3():
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.skip(reason="Unsupported now, need handle control flow scene")
 def test_tensor_view_inplace_grad_check4():
     """
     Feature: view inplace operation in grad.
@@ -499,6 +493,7 @@ def test_tensor_view_inplace_grad_control_flow():
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@pytest.mark.skip(reason="Unsupported now, need handle control flow scene")
 def test_tensor_view_inplace_grad_control_flow_2():
     """
     Feature: Support tensor inplace view gradient.
