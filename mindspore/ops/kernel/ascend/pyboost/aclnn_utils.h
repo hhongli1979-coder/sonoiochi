@@ -228,17 +228,11 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-struct MemBlock {
-  MemBlock(const DeviceContext *device_context, size_t size, uint32_t stream_id) {
-    ptr_ = device_context->device_res_manager_->AllocateMemory(size, stream_id);
-    if (ptr_ == nullptr) {
-      MS_LOG(EXCEPTION) << "Alloc failed, size:" << size << ", stream_id:" << stream_id;
-    }
-    device_context_ = device_context;
-  }
-  ~MemBlock() { device_context_->device_res_manager_->FreeMemory(ptr_); }
+struct OPS_ASCEND_API MemBlock {
+  MemBlock(const DeviceContext *device_context, size_t size, uint32_t stream_id);
+  ~MemBlock();
   void *ptr_;
-  const DeviceContext *device_context_;
+  // const DeviceContext *device_context_;
 };
 using MemBlockPtr = std::shared_ptr<MemBlock>;
 

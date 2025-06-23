@@ -72,6 +72,9 @@ class ASCEND_RES_MANAGER_EXPORT AscendResManager : public HalResBase {
   void *GetStream() const override { return AscendStreamMng::GetInstance().default_stream(); }
   void *GetCopyDataStream() const;
 
+  void *AllocateWorkspace(size_t size) const override;
+  void FreeWorkspace(void * ptr) override;
+  
   // Relevant function to allocate and free device memory of raw ptr.
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
   void *AllocateStaticMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const;

@@ -71,6 +71,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendMemAdapter {
   [[nodiscard]] int64_t GetMsUsedHbmSize() const { return ms_used_hbm_size_; }
   static size_t GetRoundUpAlignSize(size_t input_size);
   static size_t GetRoundDownAlignSize(size_t input_size);
+  void *Malloc(size_t size) const;
+  void Free(void *ptr);
 
  protected:
   AscendMemAdapter() = default;

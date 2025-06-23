@@ -43,6 +43,14 @@ uint64_t AscendMemoryManager::GetMsMaxMemSize() const { return AscendMemAdapter:
 
 uint64_t AscendMemoryManager::GetMsUsedHbmSize() const { return AscendMemAdapter::GetInstance()->GetMsUsedHbmSize(); }
 
+void *AscendMemoryManager::AllocateWorkspace(size_t size) const {
+  return AscendMemAdapter::GetInstance()->Malloc(size);
+}
+
+void AscendMemoryManager::FreeWorkspace(void *ptr) {
+  return AscendMemAdapter::GetInstance()->Free(ptr);
+}
+
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle,
                                                 uint32_t stream_id) {
   auto align_size = GetCommonAlignSize(size);
