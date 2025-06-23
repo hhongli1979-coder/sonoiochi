@@ -65,7 +65,8 @@ if(APPLE)
             -DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}
             -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
             PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2021-22570.patch
-            PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch)
+            PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch
+            PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2025-4565.patch)
 else()
     mindspore_add_pkg(protobuf_arm
             VER 3.13.0
@@ -81,7 +82,8 @@ else()
             -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
             -Dprotobuf_WITH_ZLIB=OFF
             PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2021-22570.patch
-            PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch)
+            PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch
+            PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2025-4565.patch)
 endif()
 
 include_directories(${protobuf_arm_INC})
