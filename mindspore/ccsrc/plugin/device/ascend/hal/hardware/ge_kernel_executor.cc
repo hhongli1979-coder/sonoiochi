@@ -1605,7 +1605,16 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
   auto res = GEN_EXECUTOR_FOR_RESIZE(std::string("aclnnInplaceCopy"), output_addr, input_addr);
   auto workspace_size = std::get<0>(res);
   auto executor = std::get<1>(res);
+  auto cache = std::get<2>(res);
+  auto fail_cache = std::get<3>(res);
   std::function<void()> release_func{nullptr};
+  if (fail_cache) {
+    release_func = [cache]() -> void {
+      cache(device::ascend::ProcessCacheType::kReleaseParams, std::vector<std::vector<void *>>{});
+    };
+  } else {
+    release_func = nullptr;
+  }
   if (workspace_size == 0) {
     RUN_OP_API_ASYNC(std::string("aclnnInplaceCopy"), nullptr, 0, executor, stream_ptr, release_func);
   } else {
