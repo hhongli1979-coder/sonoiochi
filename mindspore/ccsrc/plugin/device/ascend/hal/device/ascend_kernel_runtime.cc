@@ -30,7 +30,6 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/event/ascend_event.h"
 #include "debug/profiler/profiling.h"
@@ -551,7 +550,7 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream);
   if (!common::IsCompileSimulation()) {
-    if (ACL_ERROR_NONE !=
+    if (ACL_SUCCESS !=
         CALL_ASCEND_API(aclrtMemcpyAsync, dst, size, src, size, static_cast<aclrtMemcpyKind>(kind), stream)) {
       MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
       return false;

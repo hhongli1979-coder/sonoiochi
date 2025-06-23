@@ -83,9 +83,10 @@ class PyExecuteInitializer {
     const auto &kernel_tensor = dynamic_cast<const kernel::KernelTensor *>(abstract);
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     if (kernel_tensor->user_data() != nullptr) {
-      return std::make_shared<parse::PyObjectWrapper>(
-        kernel_tensor->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key)->obj,
-        "graph python obj");
+      const auto &user_data =
+        kernel_tensor->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
+      MS_EXCEPTION_IF_NULL(user_data);
+      return std::make_shared<parse::PyObjectWrapper>(user_data->obj, "graph python obj");
     }
 
     if (kernel_tensor->GetValueTrack() != nullptr && !kernel_tensor->GetValueTrack()->isa<ValueAny>()) {
@@ -157,6 +158,7 @@ class PyExecuteInitializer {
       size_t offset = 0;
       std::vector<ValuePtr> values;
       auto seq_value = value->cast_ptr<ValueSequence>();
+      MS_EXCEPTION_IF_NULL(seq_value);
       for (size_t i = 0; i < seq_value->size(); ++i) {
         auto [value, offset_inner] = ConstructInputValue((*seq_value)[i], input_abstract, input_index + offset);
         MS_EXCEPTION_IF_NULL(value);
@@ -211,6 +213,7 @@ class PyExecuteInitializer {
   static abstract::AbstractBasePtr GenerateAbstract(const py::object &output) {
     if (tensor::IsTensorPy(output)) {
       const auto &tensor = tensor::ConvertToTensor(output);
+      MS_EXCEPTION_IF_NULL(tensor);
       const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
       return tensor->ToAbstract();
     } else if (py::isinstance<py::bool_>(output)) {

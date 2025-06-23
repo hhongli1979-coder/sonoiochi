@@ -1368,7 +1368,9 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
   py::object code = cg.NewCode();
   auto parent = GetJitCompileResults(co_);
   JitCompileResults *child = CreateJitCompileResults(code.ptr());
+  MS_EXCEPTION_IF_NULL(child);
   child->set_stat(JitCompileResults::GRAPH_CANDIDATE);
+  MS_EXCEPTION_IF_NULL(parent);
   child->set_conf(parent->conf());
   child->set_tbs(parent->tbs());
   return code;
@@ -1727,8 +1729,6 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
 }
 
 py::object CodeBreakGenerator::MakeDispatchCode() {
-  auto jcr = GetJitCompileResults(co_);
-
   CodeGenerator code_gen(&interpret_, true);
 
   if (IsCopyCapturedInstructions()) {
@@ -1767,6 +1767,8 @@ py::object CodeBreakGenerator::MakeDispatchCode() {
   MakeReturn(&code_gen);
 
   std::string co_name = PyUnicode_AsUTF8(co_->co_name);
+  auto jcr = GetJitCompileResults(co_);
+  MS_EXCEPTION_IF_NULL(jcr);
   co_name = std::to_string(jcr->IncCodeCount()) + "R." + co_name;
 
   int nlocals = SizeToInt(code_gen.GetLocalsMap().size());
@@ -1811,6 +1813,7 @@ void CodeBreakGenerator::MakeReturn(CodeGenerator *code_gen) const {
 
 py::object CodeBreakGenerator::MakeInterpretCapturedCode() const {
   auto jcr = GetJitCompileResults(co_);
+  MS_EXCEPTION_IF_NULL(jcr);
 
   CodeGenerator code_gen(&interpret_, true);
   code_gen.SetGlobals(globals_);
@@ -1832,6 +1835,7 @@ py::object CodeBreakGenerator::MakeInterpretCapturedCode() const {
   py::object result = code_gen.NewCode();
 
   JitCompileResults *child = CreateJitCompileResults(result.ptr());
+  MS_EXCEPTION_IF_NULL(child);
   child->set_stat(JitCompileResults::GRAPH_CAPTURED);
   child->set_conf(jcr->conf());
   child->set_tbs(jcr->tbs());
@@ -2187,6 +2191,7 @@ std::string PrintNodeSet(const NodeSet &nodes) {
 
 py::object CodeBreakGenerator::MakeCapturedCode() const {
   auto jcr = GetJitCompileResults(co_);
+  MS_EXCEPTION_IF_NULL(jcr);
   if (jcr->conf()->GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {
     return MakeInterpretCapturedCode();
   }
@@ -2217,11 +2222,13 @@ void CodeBreakGenerator::Compile(const std::string &co_name, int co_argcount, in
   }
   // Set NativeFunc.
   auto parent = GetJitCompileResults(co_);
+  MS_EXCEPTION_IF_NULL(parent);
   if (stub.ptr() == nullptr) {
     parent->code()->SetNativeFunc(compile_result.first, compile_result.second, nullptr);
     parent->set_stat(JitCompileResults::GRAPH_CALLABLE);
   } else {
     JitCompileResults *child = CreateJitCompileResults(stub.ptr());
+    MS_EXCEPTION_IF_NULL(child);
     MS_EXCEPTION_IF_CHECK_FAIL(child->code() == nullptr, "must be a new stub code");
     child->set_code(child->codehub()->AddOptTarget(OptOption::CreateOptionByPoint(child)));
     child->code()->SetNativeFunc(compile_result.first, compile_result.second, nullptr);
@@ -2307,6 +2314,7 @@ py::object LoopBodyReCaptureCodeGenerator::MakeLoopBodyCode(int loopBodyStartBci
   (void)returnInstrs.emplace_back(std::make_unique<Instr>(RETURN_VALUE));
   std::move(returnInstrs.begin(), returnInstrs.end(), std::back_inserter(resultInstrs));
   auto jcr = GetJitCompileResults(co_);
+  MS_EXCEPTION_IF_NULL(jcr);
   if (jcr->conf()->GetLogConfig(GraphJitConfig::kAll)) {
     std::stringstream ss;
     for (auto &instr : resultInstrs) {
@@ -2329,7 +2337,9 @@ py::object LoopBodyReCaptureCodeGenerator::MakeLoopBodyCode(int loopBodyStartBci
                                "<pijit.loopBody>"};
   py::object code = CodeGenerator(std::move(ccode)).NewCode();
   auto parent = GetJitCompileResults(co_);
+  MS_EXCEPTION_IF_NULL(parent);
   JitCompileResults *child = CreateJitCompileResults(code.ptr());
+  MS_EXCEPTION_IF_NULL(child);
   child->set_stat(JitCompileResults::GRAPH_CANDIDATE);
   child->set_conf(parent->conf());
   child->set_tbs(parent->tbs());
@@ -2366,6 +2376,7 @@ bool LoopBodyReCaptureCodeGenerator::Prepare() {
   }
   std::sort(loopBodySortedBBs.begin(), loopBodySortedBBs.end(),
             [](Block *left, Block *right) { return left->id() < right->id(); });
+  MS_EXCEPTION_IF_NULL(jcr);
   if (jcr->conf()->GetLogConfig(GraphJitConfig::kAll)) {
     std::stringstream ss;
     ss << "====>DUMP LOOP BB START<====" << std::endl;
@@ -2409,6 +2420,7 @@ bool LoopBodyReCaptureCodeGenerator::Prepare() {
 
 py::object LoopBodyReCaptureCodeGenerator::Build() {
   auto jcr = GetJitCompileResults(co_);
+  MS_EXCEPTION_IF_NULL(jcr);
   if (jcr->conf()->GetLogConfig(GraphJitConfig::kAll)) {
     std::stringstream ss;
     ss << "Instrs Before ReCapture:" << std::endl;
@@ -2576,22 +2588,22 @@ void LocationTableEncoder::Add(int bci_delta, const CodeLocation &loc) {
   AddEntry(bci_delta, loc);
 }
 
-void ExceptionTableEncoder::WriteVariant(int value, int msb) {
+void ExceptionTableEncoder::WriteVariant(int value, int mask_bits) {
   const int kValidBits = 6;
   const int kContinuationBit = 1 << kValidBits;
   const int kValueMask = kContinuationBit - 1;
   const int kStart = 24;
   if (value >= (1 << kStart)) {
-    WriteByte((value >> kStart) | kContinuationBit | msb);
-    msb = 0;
+    WriteByte((value >> kStart) | kContinuationBit | mask_bits);
+    mask_bits = 0;
   }
   for (int left = kStart - kValidBits; left; left -= kValidBits) {
     if (value >= (1 << left)) {
-      WriteByte(((value >> left) & kValueMask) | kContinuationBit | msb);
-      msb = 0;
+      WriteByte(((value >> left) & kValueMask) | kContinuationBit | mask_bits);
+      mask_bits = 0;
     }
   }
-  WriteByte((value & kValueMask) | msb);
+  WriteByte((value & kValueMask) | mask_bits);
 }
 
 void ExceptionTableEncoder::WriteItem(const ExceptionTableItem &item) {

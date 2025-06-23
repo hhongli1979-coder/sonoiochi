@@ -153,6 +153,7 @@ int32_t GetReshapeParam(const AnfNodePtr &reshape_node, size_t index) {
     return -1;
   }
   auto reshape_cnode = reshape_node->cast<CNodePtr>();
+  MS_CHECK_TRUE_MSG(reshape_cnode != nullptr, -1, "reshape_cnode is nullptr");
   if (reshape_cnode->inputs().size() < kNumShapeSize3) {
     MS_LOG(WARNING) << "reshape_cnode size < 3!";
     return -1;
@@ -194,6 +195,10 @@ int32_t GetReshapeParam(const AnfNodePtr &reshape_node, size_t index) {
 }
 
 int64_t GetNumHeadForSD(const AnfNodePtr &q_trans_reshape) {
+  if (q_trans_reshape == nullptr) {
+    MS_LOG(WARNING) << "q_trans_reshape is nullptr.";
+    return -1;
+  }
   auto concat_cnode = q_trans_reshape->cast<CNodePtr>()->input(kNumIndex2)->cast<CNodePtr>();
   if (concat_cnode == nullptr) {
     MS_LOG(WARNING) << "concat_cnode is nullptr.";
@@ -296,6 +301,7 @@ const CNodePtr PD2DecoderPattern(const CNodePtr &q_trans_BNSD) {
   }
 
   auto q_conv = q_reshape_BSH->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_MSG(q_conv != nullptr, nullptr, "q_conv is nullptr!");
   if (!CheckPrimitiveType(q_conv, prim::kPrimConv2DFusion)) {
     MS_LOG(INFO) << "node is not check op type: " << q_conv->fullname_with_scope();
     return nullptr;
@@ -1498,6 +1504,7 @@ CNodePtr FlashAttentionFusion::PreMulInBNSDOutBSND(const FuncGraphPtr &func_grap
   auto manager = Manage(func_graph);
   MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
   std::vector<int32_t> new_perm = {kNumIndex0, kNumIndex2, kNumIndex1, kNumIndex3};
+  MS_CHECK_TRUE_RET(k_trans_BNDS != nullptr, nullptr);
   auto perm_node = BuildIntVecParameterNode(func_graph, new_perm, k_trans_BNDS->fullname_with_scope() + "_new_perm");
   MS_CHECK_TRUE_RET(perm_node != nullptr, nullptr);
   k_trans_BNDS->cast<CNodePtr>()->set_input(kNumIndex2, perm_node);
@@ -2062,7 +2069,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForMsSDPseShift(
 
   // V
   auto v_reshape = matmul_2->input(kNumIndex2)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(trans != nullptr, nullptr);
+  MS_CHECK_TRUE_RET(v_reshape != nullptr, nullptr);
   auto v_input = v_reshape->input(kNumIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(v_input != nullptr, nullptr);
 
@@ -2740,6 +2747,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForBaiChuanPattern(
   MS_CHECK_TRUE_RET(attention_mask_mul != nullptr, nullptr);
 
   auto add_up = add->input(kNumIndex2)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(add_up != nullptr, nullptr);
   auto mul = add_up->input(kNumIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(mul != nullptr, nullptr);
   auto matmul_1 = mul->input(kNumIndex1)->cast<CNodePtr>();

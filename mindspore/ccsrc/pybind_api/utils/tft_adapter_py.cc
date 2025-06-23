@@ -211,32 +211,37 @@ void RebuildSubCommunication() {
   MS_LOG(WARNING) << "All group init done";
   UCEException::GetInstance().set_force_stop_flag(false);
   UCEException::GetInstance().clear_uce_error();
+  UCEException::GetInstance().set_rootinfo_clean_flag(false);
   MS_LOG(WARNING) << "Rebuild communication end";
 }
 bool IsRebootNode() { return UCEException::GetInstance().is_reboot_node(); }
 
-void CleanUniqueId() {
+void CleanRootInfo() {
+  if (!UCEException::GetInstance().need_clean_rootinfo() || UCEException::GetInstance().check_rootinfo_clean_flag()) {
+    return;
+  }
   MS_LOG(WARNING) << "Start clean unique id";
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
   for (const auto &item : group_info) {
     distributed::collective::CollectiveManager::instance()->ClearUniqueID(item.first);
   }
+  UCEException::GetInstance().set_rootinfo_clean_flag(true);
   MS_LOG(WARNING) << "End clean unique id";
 }
 
 void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Try to pre-launch send recv. device id: " << device_id;
-  const auto &launch_orders = runtime::PreLaunchComm::GetInstance().GetPreLaunchOrder(true);
   static auto disable_pre_build_comm = common::IsDisableRuntimeConfig(common::kRuntimePreBuildCommKernel);
+  if (disable_pre_build_comm) {
+    return;
+  }
+  const auto &launch_orders = runtime::PreLaunchComm::GetInstance().GetPreLaunchOrder(true);
   for (auto graph_id : launch_orders) {
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_id);
     MS_EXCEPTION_IF_NULL(actor_set);
-    if (!disable_pre_build_comm) {
-      PROF_START(PreLaunchCommKernel);
-      MS_LOG(WARNING) << "Pre launch comm kernel, graph_id: " << graph_id;
-      runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
-      PROF_END(PreLaunchCommKernel);
-    }
+    PROF_START(PreLaunchCommKernel);
+    runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
+    PROF_END(PreLaunchCommKernel);
   }
   MS_LOG(WARNING) << "Pre-launch send recv success";
 }
@@ -258,7 +263,7 @@ void RegTFT(py::module *m) {
   (void)m->def(
     "_tft_finish_record_threads", []() { mindspore::debug::tft::TFTWaitSem::GetInstance().FinishRecordThreads(); },
     "TFT finish recording newly created threads");
-  (void)m->def("_clean_unique_id", &CleanUniqueId, "Clean unique id.");
+  (void)m->def("_clean_rootinfo", &CleanRootInfo, "Clean comm root info.");
   (void)m->def("_finalize_comm", &FinalizeCommunication, "Finalize comm.");
   (void)m->def("_rebuild_sub_group", &RebuildSubCommunication, "Rebuild comm.");
   (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");

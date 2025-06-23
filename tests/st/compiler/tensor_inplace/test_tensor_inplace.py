@@ -19,6 +19,7 @@ import mindspore.nn as nn
 from mindspore import context, Tensor, Parameter
 from mindspore import dtype as mstype
 from mindspore.ops import operations as P
+from mindspore.ops.auto_generate.gen_ops_prim import InplaceAddExt
 from tests.mark_utils import arg_mark
 
 context.set_context(mode=ms.GRAPH_MODE)

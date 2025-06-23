@@ -269,12 +269,13 @@ bool CollectiveManager::InitializeDummyCommLib() {
   MS_LOG(WARNING) << "Initializing dummy collective communication with rank size: " << global_rank_size_
                   << ", rank id: " << global_rank_id_ << ", local rank id: " << local_rank_id_
                   << ". Real rank size: 1.";
-
-  static auto use_simu = UseSimulationApi();
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string device_type = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto kbk = ms_context->IsKByKExecutorMode();
   // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize dummy ascend
   // collective lib.
-  if (!use_simu && device_type == kAscendDevice) {
+  if (!kbk && device_type == kAscendDevice) {
     MS_LOG(WARNING) << "Initialize dummy Ascend collective communication lib.";
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize dummy device communication library on Ascend.");
 
@@ -439,6 +440,12 @@ bool CollectiveManager::DestroyCommunicationGroup(const std::string &group_name)
   RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->DestroyCommunicationGroup(group_name),
                            "Failed to destroy device communication group " + group_name);
   return true;
+}
+
+void CollectiveManager::RemoveGroupInfoForARF(const std::string &group_name) {
+  (void)group_infos_.erase(std::remove_if(group_infos_.begin(), group_infos_.end(),
+                                          [group_name](const auto &p) { return p.first == group_name; }),
+                           group_infos_.end());
 }
 
 std::string CollectiveManager::GetCommName(const std::string &group_name) {
@@ -860,11 +867,13 @@ bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, con
     dummy_comm_lib_instance_->CreateCommunicationGroup(group_name, group_ranks, local_rank, local_rank_size),
     "Failed to create dummy communication group " + group_name);
 
-  static auto use_simu = UseSimulationApi();
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string device_type = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto kbk = ms_context->IsKByKExecutorMode();
   // If this is Ascend backend and uses host collective(OpenMPI or Dynamic Cluster/msrun), initialize real HCCL
   // communicator through dummy Ascend collective communication lib.
-  if (!use_simu && device_type == kAscendDevice) {
+  if (!kbk && device_type == kAscendDevice) {
     MS_LOG(WARNING) << "Create Ascend communication group with group name: " << group_name
                     << ", group ranks: " << group_ranks
                     << ". Real HCCL communicator will be initialized with group size 1.";
@@ -873,6 +882,7 @@ bool CollectiveManager::CreateSimulationGroup(const std::string &group_name, con
       "Failed to create dummy device communication group " + group_name);
 
     CommunicationGroupPtr group = device_comm_lib_instance_->GetGroup(group_name);
+    MS_EXCEPTION_IF_NULL(group);
     size_t root_info_size = 0;
     void *root_info = group->GenerateRootInfo(&root_info_size);
     MS_EXCEPTION_IF_NULL(device_ctx_);
@@ -1035,6 +1045,13 @@ void CollectiveManager::ClearUniqueID(const std::string &group_name) {
   MS_LOG(INFO) << "Delete unique id after build success.";
   host_comm_lib_instance_->ClearUniqueID(group_name);
   MS_LOG(INFO) << "Delete unique id end.";
+}
+
+bool CollectiveManager::CommSwitchNic(const std::vector<uint32_t> &global_ranks, const std::vector<bool> &use_backup) {
+  MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+  MS_LOG(INFO) << "Switch communication network interface card, the global ranks: " << global_ranks
+               << ", the use backup: " << use_backup;
+  return device_comm_lib_instance_->CommSwitchNic(global_ranks, use_backup);
 }
 
 bool CollectiveManager::IsAsyncInitGlobalComm() {

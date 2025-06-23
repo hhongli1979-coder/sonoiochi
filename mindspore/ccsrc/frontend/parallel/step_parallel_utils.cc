@@ -539,6 +539,7 @@ std::vector<std::pair<AnfNodePtr, int>> FuncGraphNodeUsers(const std::pair<AnfNo
     auto param_node_users = manager->node_users()[param];
     for (const auto &node_user : param_node_users) {
       auto cnode = node_user.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
       if (IsValueNode<FuncGraph>(cnode->input(0))) {
         auto sub_graph_users = FuncGraphNodeUsers(node_user);
         (void)std::copy(sub_graph_users.begin(), sub_graph_users.end(), std::back_inserter(func_users_vector));
@@ -713,6 +714,7 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
     // extract true branch, false branch is usually also a control flow graph
     auto fg = GetValueNode<FuncGraphPtr>(switch_cnode->input(2));
     MS_EXCEPTION_IF_NULL(fg);
+    MS_EXCEPTION_IF_NULL(fg->output());
     auto fg_out = fg->output()->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(fg_out);
     // control flow node, need enter graph to find redistribution pre node.
@@ -863,6 +865,7 @@ NewShapes GetNodeNewShape(const AnfNodePtr &node) {
   }
   if (node->isa<CNode>() && !IsControlFlowNode(node)) {
     auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->input(0)->isa<CNode>()) {
       if (cnode->size() < kSizeTwo) {
         MS_LOG_WITH_NODE(EXCEPTION, node) << "GetNodeShape: " << node->ToString() << " size is smaller than 2";
@@ -1712,6 +1715,7 @@ AnfNodePtr GetInputNodeWithFilter(const AnfNodePtr &node,
 std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesWithFilter(const AnfNodePtr &node,
                                                                  std::function<bool(const AnfNodePtr &)> filter,
                                                                  bool get_all_nodes_according_search) {
+  MS_EXCEPTION_IF_NULL(node);
   auto func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   auto manager = func_graph->manager();
@@ -1819,7 +1823,143 @@ void UpdateUpdateStateForMergeConcatSlice(const FuncGraphManagerPtr &manager,
   }
 }
 
-bool HandleFuncConcatSlice(const FuncGraphManagerPtr &manager, const std::pair<std::shared_ptr<AnfNode>, int> &pair,
+std::pair<AnfNodePtrList, AnfNodePtrList> GetParamsAndInputs(const std::pair<AnfNodePtr, int> &fg_users,
+                                                             const FuncGraphPtr &user_func_graph) {
+  //   call -> tuplegetitem -> call
+  auto user_graph_parameters = user_func_graph->parameters();
+  auto new_user_graph_parameters(user_graph_parameters);
+  new_user_graph_parameters.erase(new_user_graph_parameters.begin() + fg_users.second - 1);
+  auto fg_users_inputs_all(fg_users.first->cast<CNodePtr>()->inputs());
+  fg_users_inputs_all.erase(fg_users_inputs_all.begin() + fg_users.second);
+  return std::make_pair(new_user_graph_parameters, fg_users_inputs_all);
+}
+
+struct ConcatTransformContext {
+  std::vector<AnfNodePtr> new_concat_maketuple_inputs;
+  std::vector<AbstractBasePtr> new_maketuple_abstracts;
+  AnfNodePtrList new_user_graph_parameters;
+  std::vector<std::pair<bool, size_t>> input_index;
+  std::vector<std::pair<AnfNodePtr, int>> func_node_users;
+  std::vector<std::pair<AnfNodePtr, int>> update_list;
+  std::vector<AnfNodePtr> fg_users_inputs_all;
+  FuncGraphPtr user_func_graph;
+};
+
+std::optional<std::pair<AnfNodePtr, int>> HandleMerge(const CNodePtr &call_cnode, const FuncGraphManagerPtr &manager,
+                                                      const CNodePtr &concat_cnode,
+                                                      const ShapeVector &concat_output_shape_element,
+                                                      int64_t concat_axis, ConcatTransformContext *ctx) {
+  auto func_users = manager->node_users()[call_cnode];
+  size_t func_users_size = 0;
+  std::pair<AnfNodePtr, int> fg_users;
+
+  for (const auto &cur_fg_users : func_users) {
+    if (IsPrimitiveCNode(cur_fg_users.first, prim::kPrimUpdateState)) {
+      ctx->update_list.push_back(cur_fg_users);
+      continue;
+    }
+    ++func_users_size;
+    fg_users = cur_fg_users;
+  }
+
+  if (func_users_size > 1) {
+    return std::nullopt;
+  }
+
+  ctx->func_node_users = FuncGraphNodeUsers(fg_users);
+  if (ctx->func_node_users.empty()) {
+    return std::nullopt;
+  }
+
+  bool have_can_merge = false;
+  for (const auto &new_pair : ctx->func_node_users) {
+    auto can_merge = CanMergeConcatSlice(new_pair, concat_cnode, concat_output_shape_element, concat_axis);
+    ctx->input_index.push_back(can_merge);
+    if (can_merge.first) {
+      have_can_merge = true;
+    }
+  }
+
+  if (!have_can_merge) {
+    return std::nullopt;
+  }
+
+  return fg_users;
+}
+
+void HandleTupleReturn(const CNodePtr &call_cnode, const CNodePtr &concat_cnode, const std::pair<AnfNodePtr, int> &pair,
+                       const std::pair<AnfNodePtr, int> &fg_users, const FuncGraphManagerPtr &manager,
+                       ConcatTransformContext *ctx) {
+  // maketuple->Return
+  auto concat_input_node = concat_cnode->input(1)->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(concat_input_node);
+  (void)manager->SetEdge(pair.first, pair.second, concat_input_node);
+  MS_EXCEPTION_IF_NULL(fg_users.first->cast<CNodePtr>());
+  ctx->user_func_graph = GetValueNode<FuncGraphPtr>(fg_users.first->cast<CNodePtr>()->input(0));
+  MS_EXCEPTION_IF_NULL(ctx->user_func_graph);
+  std::tie(ctx->new_user_graph_parameters, ctx->fg_users_inputs_all) =
+    GetParamsAndInputs(fg_users, ctx->user_func_graph);
+
+  // New concat CNode in user_func_graph
+  ctx->new_concat_maketuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AbstractBasePtr> new_maketuple_abstracts;
+  bool updated_update_state = false;
+  for (size_t i = 0; i < concat_input_node->size() - 1; ++i) {
+    std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), call_cnode,
+                                                  ValuePtrToAnfNodePtr(MakeValue<int64_t>(i))};
+    auto tuple_get_item_node = call_cnode->func_graph()->NewCNode(tuple_get_item_inputs);
+    if (!updated_update_state) {
+      UpdateUpdateStateForMergeConcatSlice(manager, ctx->update_list, tuple_get_item_node);
+      updated_update_state = true;
+    }
+
+    // replace fg_users->inputs(fg_users.second) to a list fg_users->inputs(fg_users.second+i)
+    ctx->fg_users_inputs_all.insert(ctx->fg_users_inputs_all.begin() + fg_users.second + i, tuple_get_item_node);
+    auto new_parameter = ctx->user_func_graph->add_parameter();
+    auto cloned_abstract = concat_input_node->input(i + 1)->abstract()->Clone();
+    new_parameter->set_abstract(cloned_abstract);
+    new_maketuple_abstracts.push_back(cloned_abstract);
+    tuple_get_item_node->set_abstract(cloned_abstract);
+    ctx->new_user_graph_parameters.insert(ctx->new_user_graph_parameters.begin() + fg_users.second - 1 + i,
+                                          new_parameter);
+    ctx->new_concat_maketuple_inputs.push_back(new_parameter);
+  }
+  ctx->new_maketuple_abstracts = new_maketuple_abstracts;
+}
+
+void UpdateUserGraphAndReplaceCall(const std::pair<AnfNodePtr, int> &fg_users, const FuncGraphManagerPtr &manager,
+                                   const CNodePtr &concat_cnode, int64_t concat_axis, ConcatTransformContext *ctx) {
+  ctx->user_func_graph->set_parameters(ctx->new_user_graph_parameters);
+  auto user_func_graph_return_cnode = ctx->user_func_graph->get_return();
+  auto return_input_cnode = user_func_graph_return_cnode->input(kIndex1);
+  auto new_call_cnode = fg_users.first->func_graph()->NewCNode(ctx->fg_users_inputs_all);
+  new_call_cnode->set_abstract(return_input_cnode->abstract()->Clone());
+  (void)manager->Replace(fg_users.first, new_call_cnode);
+
+  for (size_t j = 0; j < ctx->func_node_users.size(); ++j) {
+    auto new_pair = ctx->func_node_users[j];
+    if (!ctx->input_index[j].first) {
+      auto new_maketuple_cnode = ctx->user_func_graph->NewCNode(ctx->new_concat_maketuple_inputs);
+      new_maketuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(ctx->new_maketuple_abstracts));
+
+      auto old_concat_prim = GetCNodePrimitive(concat_cnode);
+      std::vector<AnfNodePtr> new_concat_inputs{NewValueNode(old_concat_prim->Clone()), new_maketuple_cnode,
+                                                NewValueNode(MakeValue<int64_t>(concat_axis))};
+      auto new_concat = ctx->user_func_graph->NewCNode(new_concat_inputs);
+      new_concat->set_abstract(concat_cnode->abstract()->Clone());
+      auto new_concat_prim = GetCNodePrimitive(new_concat);
+      if (new_concat_prim->HasAttr("fine_grained_interleaved_index")) {
+        new_concat_prim->EraseAttr("fine_grained_interleaved_index");
+      }
+      (void)manager->SetEdge(new_pair.first, new_pair.second, new_concat);
+      continue;
+    }
+    auto old_parameter = ctx->user_func_graph->parameters()[fg_users.second - kIndex2 + ctx->input_index[j].second];
+    (void)manager->Replace(new_pair.first, old_parameter);
+  }
+}
+
+bool HandleFuncConcatSlice(const FuncGraphManagerPtr &manager, const std::pair<AnfNodePtr, int> &pair,
                            const CNodePtr &concat_cnode, const ShapeVector &concat_output_shape_element,
                            int64_t concat_axis) {
   auto fg = pair.first->func_graph();
@@ -1827,101 +1967,28 @@ bool HandleFuncConcatSlice(const FuncGraphManagerPtr &manager, const std::pair<s
   if (fg_map.size() > 1) {
     return false;
   }
-  for (auto &fg_use : fg_map) {
+
+  for (const auto &fg_use : fg_map) {
     if (!fg_use.first->first->isa<CNode>() || fg_use.first->second > 0) {
       continue;
     }
-    auto call_cnode = fg_use.first->first->cast<CNodePtr>();
-    auto func_users = manager->node_users()[call_cnode];
-    std::vector<std::pair<AnfNodePtr, int>> update_list;
-    size_t func_users_size = 0;
-    std::pair<AnfNodePtr, int> fg_users;
-    for (auto &cur_fg_users : func_users) {
-      if (IsPrimitiveCNode(cur_fg_users.first, prim::kPrimUpdateState)) {
-        update_list.push_back(cur_fg_users);
-        continue;
-      }
-      ++func_users_size;
-      fg_users = cur_fg_users;
-    }
 
-    if (func_users_size > 1) {
+    // handle call_cnode
+    CNodePtr call_cnode = fg_use.first->first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(call_cnode);
+    MS_EXCEPTION_IF_NULL(concat_cnode);
+    ConcatTransformContext ctx;
+    auto ret = HandleMerge(call_cnode, manager, concat_cnode, concat_output_shape_element, concat_axis, &ctx);
+    if (!ret.has_value()) {
       continue;
     }
-    auto func_node_users = FuncGraphNodeUsers(fg_users);
-    if (func_node_users.empty()) {
-      continue;
-    }
-    bool have_can_merge = false;
-    std::vector<std::pair<bool, size_t>> input_index;
-    for (const auto &new_pair : func_node_users) {
-      auto can_merge = CanMergeConcatSlice(new_pair, concat_cnode, concat_output_shape_element, concat_axis);
-      input_index.push_back(can_merge);
-      if (can_merge.first) {
-        have_can_merge = true;
-      }
-    }
-    if (!have_can_merge) {
-      continue;
-    }
-    // maketuple->Return
-    auto concat_input_node = concat_cnode->input(1)->cast<CNodePtr>();
-    (void)manager->SetEdge(pair.first, pair.second, concat_input_node);
-    // call -> tuplegetitem -> call
-    auto user_func_graph = GetValueNode<FuncGraphPtr>(fg_users.first->cast<CNodePtr>()->input(0));
-    auto user_graph_parameters = user_func_graph->parameters();
-    auto origin_parameter = user_graph_parameters[fg_users.second - 1];
-    auto new_user_graph_parameters(user_graph_parameters);
-    new_user_graph_parameters.erase(new_user_graph_parameters.begin() + fg_users.second - 1);
-    auto fg_users_inputs_all(fg_users.first->cast<CNodePtr>()->inputs());
-    fg_users_inputs_all.erase(fg_users_inputs_all.begin() + fg_users.second);
-    // New concat CNode in user_func_graph
-    std::vector<AnfNodePtr> new_concat_maketuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
-    std::vector<AbstractBasePtr> new_maketuple_abstracts;
-    bool updated_update_state = false;
-    for (size_t i = 0; i < concat_input_node->size() - 1; ++i) {
-      std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), call_cnode,
-                                                    ValuePtrToAnfNodePtr(MakeValue<int64_t>(i))};
-      auto tuple_get_item_node = call_cnode->func_graph()->NewCNode(tuple_get_item_inputs);
-      if (!updated_update_state) {
-        UpdateUpdateStateForMergeConcatSlice(manager, update_list, tuple_get_item_node);
-        updated_update_state = true;
-      }
-      // replace fg_users->inputs(fg_users.second) to a list fg_users->inputs(fg_users.second+i)
-      fg_users_inputs_all.insert(fg_users_inputs_all.begin() + fg_users.second + i, tuple_get_item_node);
-      auto new_parameter = user_func_graph->add_parameter();
-      new_parameter->set_abstract(concat_input_node->input(i + 1)->abstract()->Clone());
-      new_maketuple_abstracts.push_back(concat_input_node->input(i + 1)->abstract()->Clone());
-      new_user_graph_parameters.insert(new_user_graph_parameters.begin() + fg_users.second - 1 + i, new_parameter);
-      new_concat_maketuple_inputs.push_back(new_parameter);
-    }
-    user_func_graph->set_parameters(new_user_graph_parameters);
-    auto user_func_graph_return_cnode = user_func_graph->get_return();
-    auto return_input_cnode = user_func_graph_return_cnode->input(kIndex1);
-    auto new_call_cnode = fg_users.first->func_graph()->NewCNode(fg_users_inputs_all);
-    new_call_cnode->set_abstract(return_input_cnode->abstract()->Clone());
-    (void)manager->Replace(fg_users.first, new_call_cnode);
-    // Handle user_func_graph slice cnode
-    for (size_t j = 0; j < func_node_users.size(); ++j) {
-      auto new_pair = func_node_users[j];
-      if (!input_index[j].first) {
-        auto new_maketuple_cnode = user_func_graph->NewCNode(new_concat_maketuple_inputs);
-        new_maketuple_cnode->set_abstract(std::make_shared<abstract::AbstractTuple>(new_maketuple_abstracts));
-        auto old_concat_prim = GetCNodePrimitive(concat_cnode);
-        std::vector<AnfNodePtr> new_concat_inputs{NewValueNode(old_concat_prim->Clone()), new_maketuple_cnode,
-                                                  NewValueNode(MakeValue<int64_t>(concat_axis))};
-        auto new_concat = user_func_graph->NewCNode(new_concat_inputs);
-        new_concat->set_abstract(concat_cnode->abstract()->Clone());
-        auto new_concat_prim = GetCNodePrimitive(new_concat);
-        if (new_concat_prim->HasAttr("fine_grained_interleaved_index")) {
-          new_concat_prim->EraseAttr("fine_grained_interleaved_index");
-        }
-        (void)manager->SetEdge(new_pair.first, new_pair.second, new_concat);
-        continue;
-      }
-      (void)manager->Replace(new_pair.first,
-                             user_func_graph->parameters()[fg_users.second - kIndex2 + input_index[j].second]);
-    }
+    auto fg_users = ret.value();
+
+    // TupleGetItem
+    HandleTupleReturn(call_cnode, concat_cnode, pair, fg_users, manager, &ctx);
+
+    // update parameters
+    UpdateUserGraphAndReplaceCall(fg_users, manager, concat_cnode, concat_axis, &ctx);
   }
   return true;
 }
@@ -1952,6 +2019,7 @@ bool MergeConcatSlice(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphM
         continue;
       }
       auto concat_input_node = concat_cnode->input(1)->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(concat_input_node);
       auto concat_real_input_node = concat_input_node->input(can_merge.second);
       (void)manager->Replace(pair.first->cast<CNodePtr>(), concat_real_input_node);
       merged = true;
@@ -2742,6 +2810,7 @@ Status GetLayoutFromAttrValue(const ValuePtr &layout_item, std::vector<std::stri
   }
   *device_matrix_vector = GetValue<std::vector<int64_t>>(device_matrix_value);
   auto tensor_map_value_tuple = tensor_map_value->cast<ValueTuplePtr>();
+  MS_EXCEPTION_IF_NULL(tensor_map_value_tuple);
   *interleaved_parallel = GetValue<bool>(interleaved_parallel_value);
   std::vector<ValuePtr> tensor_map_value_tuple_vector = tensor_map_value_tuple->value();
   for (const auto &tensor_map_item : tensor_map_value_tuple_vector) {
@@ -3580,6 +3649,7 @@ LossNodeInfo FindLossCNode(const FuncGraphPtr &func_graph) {
   }
   auto current_prim = GetValueNode<PrimitivePtr>(pre_cnode->input(0));
   // notice: the GetNext op has not input
+  MS_EXCEPTION_IF_NULL(current_prim);
   if (INVALID_LOSS_OPS.find(current_prim->name()) != INVALID_LOSS_OPS.end()) {
     MS_LOG(INFO) << "The loss is: " << current_prim->name();
     loss_node_info.loss_node = pre_cnode;

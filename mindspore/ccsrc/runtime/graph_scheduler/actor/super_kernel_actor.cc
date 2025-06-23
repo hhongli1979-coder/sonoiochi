@@ -35,6 +35,7 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "include/backend/distributed/collective/collective_manager.h"
+#include "include/backend/debug/execute_order_tracker/execute_order_tracker.h"
 
 namespace mindspore {
 namespace runtime {
@@ -746,12 +747,9 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
     bool is_first_user = kernel_actor->is_first_used_params_[kernel_input_index];
     auto kernel_tensor = FetchParameter(parameter_index.second, kernel_actor->GetAID(), is_first_user, stream_id,
                                         enable_parallel_dispatch_);
-    const auto &device_tensor = kernel_tensor->device_address();
-    MS_EXCEPTION_IF_NULL(device_tensor);
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
-      << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
-      << " new ref count:" << device_tensor->new_ref_count()
+      << ", kernel tensor info: " << kernel_tensor->ToString()
       << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
       << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
     kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
@@ -767,8 +765,8 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
       }
     }
 
-    kernel_actor->CopyParameterDeviceTensor(kernel_actor->input_kernel_tensors_[parameter_index.first],
-                                            parameter_index.first, context, stream_id);
+    kernel_actor->CopyInputDeviceTensor(kernel_actor->input_kernel_tensors_[parameter_index.first],
+                                        parameter_index.first, context, enable_parallel_dispatch_);
   }
 }
 
@@ -817,7 +815,7 @@ bool SuperKernelActor::FetchMsgInputAndConstValueForKernel(KernelRunner *kernel_
                     << " graph:" << graph_->ToString();
       kernel_actor->SetInputDeviceTensor(input_kernel_tensors_[item.second], item.first);
       kernel_actor->memory_free_list_[item.first] = input_kernel_tensors_[item.second];
-      kernel_actor->CopyInputDeviceTensor(input_kernel_tensors_[item.second], item.first, context);
+      kernel_actor->CopyInputDeviceTensor(input_kernel_tensors_[item.second], item.first, context, false);
     }
   }
   // 2. Prepare const value.
@@ -893,7 +891,8 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
       // Push run task to pipeline.
       // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel
       // execution order.
-      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, kernel_actor.get());
+      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, kernel_actor.get(),
+            is_high_perf_mode_ && IsHighPerfModeAtExec());
 
       // The computed depend kernel should wait output shape update after kernel launch.
       if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
@@ -917,7 +916,12 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
         kernel_actor->InferAndUpdateDeviceTensorSize(context);
       }
 
-      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, kernel_actor.get());
+      // Check high performance condition in SuperKernelActor.
+      if (is_high_perf_mode_ && IsHighPerfModeAtExec()) {
+        Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2HP, context, kernel_actor.get());
+      } else {
+        Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, kernel_actor.get());
+      }
 
       // The computed depend kernel should wait output shape update after kernel launch.
       if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
@@ -1001,9 +1005,13 @@ void SuperKernelActor::DispatchParallelLaunchKernels(size_t index, OpContext<Ker
 
       if (!kernel_actor->is_launch_skipped_) {
         MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin launch kernel: " << kernel_actor->kernel_->fullname_with_scope();
-        auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernelHP(
-          kernel_actor->kernel_, kernel_actor->input_launch_tensors_, kernel_actor->workspace_launch_tensors_,
-          kernel_actor->output_launch_tensors_, kernel_actor->kernel_mod_, real_stream);
+        uint64_t start_time = 0;
+        PROFILER_START(start_time);
+        auto ret = kernel_actor->kernel_mod_->Launch(kernel_actor->input_launch_tensors_,
+                                                     kernel_actor->workspace_launch_tensors_,
+                                                     kernel_actor->output_launch_tensors_, real_stream);
+        PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
+                     kernel_actor->GetAID().Name(), false, kernel_actor->input_launch_tensors_);
         if (!ret) {
           MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
         }
@@ -1051,9 +1059,13 @@ void SuperKernelActor::DispatchSerialLaunchKernels(OpContext<KernelTensor> *cons
 
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin serial launch kernel: "
                                          << kernel_actor->kernel_->fullname_with_scope();
-    auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
-      kernel_actor->kernel_, kernel_actor->input_launch_tensors_, kernel_actor->workspace_launch_tensors_,
-      kernel_actor->output_launch_tensors_, kernel_actor->kernel_mod_, default_stream);
+    uint64_t start_time = 0;
+    PROFILER_START(start_time);
+    auto ret =
+      kernel_actor->kernel_mod_->Launch(kernel_actor->input_launch_tensors_, kernel_actor->workspace_launch_tensors_,
+                                        kernel_actor->output_launch_tensors_, default_stream);
+    PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
+                 kernel_actor->GetAID().Name(), false, kernel_actor->input_launch_tensors_);
     if (!ret) {
       MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name: " << kernel_actor->kernel_->fullname_with_scope();
     }
@@ -1597,8 +1609,7 @@ void SuperKernelActor::PartitionParallelDispatchKernels() {
     auto &llm_manager = LLMManager::GetInstance();
     const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
     bool need_force_resize = llm_manager.need_force_resize(kernel_name);
-    if (need_force_resize || (kernel_name == kMatMulAllReduceOpName) || (kernel_name == "QbmmAllReduceAdd") ||
-        (kernel_name == "MatmulAllReduceAddRmsNorm")) {
+    if (need_force_resize || common::AnfAlgo::IsCommFusionOp(kernel_name)) {
       serial_launch_kernels_.push_back(kernel_actor);
       continue;
     }
@@ -1638,9 +1649,7 @@ void SuperKernelActor::RecreateCommunicationGroup() {
 
         const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
         // MC2 kernels do not support multi communication group now.
-        bool is_naive_comm_op = common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_) &&
-                                (kernel_name != kMatMulAllReduceOpName) && (kernel_name != "QbmmAllReduceAdd") &&
-                                (kernel_name != "MatmulAllReduceAddRmsNorm");
+        bool is_naive_comm_op = common::AnfAlgo::IsNaiveCommOp(kernel_actor->kernel_, kernel_name);
         if (!is_naive_comm_op) {
           continue;
         }
@@ -1886,6 +1895,45 @@ SuperKernelActor::SuperKernelActor(const std::string &name, const KernelGraphPtr
   enable_parallel_dispatch_ = EnableParallelDispatchKernel() && (graph_phase_.find("increment") != std::string::npos);
   MS_LOG(INFO) << "The kernel graph: " << graph_->ToString() << " phase: " << graph_phase_
                << ", enable parallel dispatch kernel: " << enable_parallel_dispatch_;
+
+  is_high_perf_mode_ = IsHighPerfModeAtComp();
+  std::for_each(profiler::Profiler::GetInstanceMap().begin(), profiler::Profiler::GetInstanceMap().end(),
+                [this](const auto &prof_inst) { prof_instances_.emplace_back(prof_inst.second); });
+}
+
+bool SuperKernelActor::IsHighPerfModeAtComp() {
+  // These high performance checking flag should be confirmed in compilation phase.
+  // They should not be changed in runtime phase so that we could reach optimal performance by avoiding condition
+  // judgement.
+  std::vector<bool> conditions = {
+    common::IsDisableRuntimeConfig(common::kRuntimeHPMode),
+    debug_aid_ != nullptr,
+    recorder_aid_ != nullptr,
+    EnableExecuteOrderDump(),
+    device::tracker::MemTrackerManager::GetInstance().IsEnabled(),
+    UCEException::IsEnableUCE(),
+    mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking(),
+    common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC") == "1",
+    IsNeedProfilieMemoryLog(),
+    common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex1),
+    common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex2),
+    common::GetEnv("NPU_ASD_ENABLE") == std::to_string(kIndex3),
+  };
+  // When this function returns false, it means performance is not cirtical in this context.
+  // Otherwise runtime will launch kernels with high performance.
+  return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+}
+
+bool SuperKernelActor::IsHighPerfModeAtExec() {
+  // These flags will be switched during execution.
+  // For each step, SuperKernelActor should check this function's return value.
+  std::vector<bool> conditions = {
+    device::tracker::MemTrackerManager::GetInstance().enable_memory_debug_info(),
+    mindspore::runtime::ProfilerAnalyzer::GetInstance().profiler_enable(),
+    std::any_of(prof_instances_.begin(), prof_instances_.end(),
+                [](const auto &p) { return p->GetEnableFlag() || p->GetOpTimeFlag(); }),
+  };
+  return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
 }
 
 void SuperKernelActor::GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &output_data_nodes,
@@ -1941,7 +1989,7 @@ void SuperKernelActor::GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &
     MS_EXCEPTION_IF_NULL(actor_iter->second);
     actor_iter->second->increase_ref_count_size_[0] += group.second.size() - 1;
     kernel_actor_to_increase_new_ref_count[actor_iter->second][0] += group.second.size() - 1;
-    MS_LOG(DEBUG) << "Add new ref count:" << group.second.size() - 1
+    MS_LOG(DEBUG) << "Add new ref count:" << (group.second.size() - 1)
                   << " for inplace group first node:" << group.second[0]->fullname_with_scope();
   }
 

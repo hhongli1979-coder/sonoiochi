@@ -303,7 +303,7 @@ NodePtr MeanExtGrad(BpropBuilder *ib, const NodePtr &input, const NodePtr &out, 
   NodePtr div_shape_node;
   if (IsDynamic(ib->GetShape(input)) || IsDynamic(ib->GetShape(out))) {
     auto shape_out_sz = ib->DynSize(out, kFloat32);
-    auto true_branch = [&](Emitter *e) -> NodePtrList { return {ib->Tensor(1, ib->GetDtype(grad))}; };
+    auto true_branch = [&](Emitter *e) -> NodePtrList { return {ib->Tensor(1, kFloat32)}; };
     auto false_branch = [&](Emitter *e) -> NodePtrList { return {ib->DynSize(input, kFloat32) / shape_out_sz}; };
     auto is_zero_out_sz = ib->Equal(shape_out_sz, ib->Tensor(0, kFloat32));
     auto div_shape = ib->Conditional(is_zero_out_sz, true_branch, false_branch);
@@ -1183,9 +1183,6 @@ REG_BPROP_BUILDER("Conv1DPadding").SetUnusedInputs({i7}).SetBody(BODYFUNC(ib) {
   auto transposed_value = ib->EmitValue(MakeValue<bool>(false));
   std::vector<int64_t> output_padding_vec = {0};
   auto output_padding_value = ib->EmitValue(MakeValue(output_padding_vec));
-
-  auto stride_values = GetValue<std::vector<int64_t>>(stride_value->BuildValue());
-  auto dilation_values = GetValue<std::vector<int64_t>>(dilation_value->BuildValue());
 
   auto pad_values = pad_value->BuildValue();
   auto pad_int_value = GetValue<int64_t>(pad_values);
