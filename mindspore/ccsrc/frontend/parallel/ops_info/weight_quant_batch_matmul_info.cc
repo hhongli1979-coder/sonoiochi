@@ -124,6 +124,9 @@ Status WeightQuantBatchMatmulInfo::GetAttrs() {
       auto field_size_val = field_size_iter->second->cast<Int64ImmPtr>();
       MS_EXCEPTION_IF_NULL(field_size_val);
       field_size_ = field_size_val->value();
+      MS_LOG(ERROR) << name_ << ": This is a test case";
+      MS_LOG(ERROR) << name_ << ": This is a test case";
+      MS_LOG(ERROR) << name_ << ": This is a test case";
     } else {
       MS_LOG(ERROR) << name_ << ": The value of field_size is not int64_t.";
       return FAILED;

@@ -500,26 +500,25 @@ def test_tensor_augassign():
     os.environ["MS_DEV_TENSOR_INDEX_BOOST"] = '0'
 
 
-@arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_zerolike_fill_zero():
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_inplace_isolated_node():
     """
-    Feature: Support tensor inplace in ZeroLikeFillZero.
-    Description: Support tensor inplace.
+    Feature: Support tensor inplace isolated node.
+    Description: Support tensor inplace isolated node.
     Expectation: Run success.
     """
-    class ZerosLikeNet(nn.Cell):
-        def __init__(self):
-            super(ZerosLikeNet, self).__init__()
-            self.zeros_like = P.ZerosLike()
-            self.inplace_add = InplaceAddExt()
+    def get_input(x, value):
+        return (P.AssignAdd()(x, value), x)
 
-        def construct(self, x):
-            y = self.zeros_like(x)
-            self.inplace_add(y, y + 2)
-            return y + 1
+    class Net(nn.Cell):
+        def construct(self, x, value):
+            t = P.AssignAdd()(x, value)
+            _, z = get_input(t, value)
+            return z
 
-    context.set_context(jit_config={"jit_level": "O0"})
-    x = Tensor(1)
-    net = ZerosLikeNet()
-    output = net(x)
-    assert output == 3
+    context.set_context(mode=ms.PYNATIVE_MODE)
+    net = Net()
+    output_expect = net(Tensor([1]), Tensor([2]))
+    net.construct = ms.jit(net.construct)
+    output_jit = net(Tensor([1]), Tensor([2]))
+    assert output_expect == output_jit

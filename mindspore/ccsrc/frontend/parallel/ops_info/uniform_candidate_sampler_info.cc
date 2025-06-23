@@ -44,7 +44,9 @@ Status UniformCandidateSamplerInfo::GetUniformSamplerAttrInt64(const std::string
   }
   auto val_ptr = iter->second->cast<Int64ImmPtr>();
   MS_EXCEPTION_IF_NULL(val_ptr);
-  *value = val_ptr->value();
+  MS_LOG(ERROR) << name_ << ": This is a test case " << args;
+  MS_LOG(ERROR) << name_ << ": This is a test case " << args;
+  MS_LOG(ERROR) << name_ << ": This is a test case " << args;
   return SUCCESS;
 }
 
@@ -61,7 +63,9 @@ Status UniformCandidateSamplerInfo::GetUniformSamplerAttrBool(const std::string 
   }
   auto val_ptr = iter->second->cast<BoolImmPtr>();
   MS_EXCEPTION_IF_NULL(val_ptr);
-  *value = val_ptr->value();
+  MS_LOG(ERROR) << name_ << ": This is a test case " << args;
+  MS_LOG(ERROR) << name_ << ": This is a test case " << args;
+  MS_LOG(ERROR) << name_ << ": This is a test case " << args;
   return SUCCESS;
 }
 

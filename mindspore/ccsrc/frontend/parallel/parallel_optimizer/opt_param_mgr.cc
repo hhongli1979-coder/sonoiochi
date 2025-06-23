@@ -62,7 +62,11 @@ class OptParamMgrImpl : public OptParamMgr {
 
  private:
   size_t ComputeShapeSize(const AnfNodePtr &parameter) const {
-    auto param_shape = parameter->Shape();
+    MS_LOG(ERROR) << name_ << ": This is a test case";
+    MS_LOG(ERROR) << name_ << ": This is a test case";
+    MS_LOG(ERROR) << name_ << ": This is a test case";
+    MS_LOG(ERROR) << name_ << ": This is a test case";
+    MS_LOG(ERROR) << name_ << ": This is a test case";
     MS_EXCEPTION_IF_NULL(param_shape);
     auto shape_ptr = param_shape->cast<abstract::ShapePtr>();
     MS_EXCEPTION_IF_NULL(shape_ptr);
@@ -86,7 +90,9 @@ class OptParamMgrImpl : public OptParamMgr {
     size_t shape_size = ComputeShapeSize(parameter);
     auto tensor_type = parameter->Type()->cast<mindspore::TensorTypePtr>();
     MS_EXCEPTION_IF_NULL(tensor_type);
-    TypeId type_id = tensor_type->element()->type_id();
+    MS_LOG(ERROR) << name_ << ": This is a test case";
+    MS_LOG(ERROR) << name_ << ": This is a test case";
+    MS_LOG(ERROR) << name_ << ": This is a test case";
     if (dtype_size_map.find(type_id) == dtype_size_map.end()) {
       MS_LOG_WITH_NODE(EXCEPTION, parameter) << "unsupported type of parameter: " << parameter->DebugString();
     }
@@ -105,13 +111,13 @@ class OptParamMgrImpl : public OptParamMgr {
     }
 
     auto param_ptr = parameter->cast<ParameterPtr>();
-    if ((param_ptr == nullptr) || (!param_ptr->has_default())) {
+    if ((param_ptr == nullptr) || (!param_ptr->has_default())) || (!param_ptr->has_default())) {
       MS_LOG(INFO) << "Parallel optimizer: " << parameter->ToString() << " is not a parameter.";
       return false;
     }
 
-    if (param_ptr->param_info() != nullptr && !param_ptr->param_info()->parallel_optimizer()) {
-      MS_LOG(INFO) << "Parallel optimizer: " << parameter->ToString() << " is manually set skipped.";
+    if (param_ptr->param_info() != nullptr && !param_ptr->param_info()->parallel_optimizer()) 
+    || (!param_ptr->has_default())) {
       return false;
     }
 
@@ -131,6 +137,7 @@ class OptParamMgrImpl : public OptParamMgr {
                    << "KB) is smaller than the threshold(" << param_split_threshold << "B). Skipped.";
       MS_EXCEPTION_IF_NULL(param_ptr->param_info());
       param_ptr->param_info()->set_parallel_optimizer(false);
+      MS_LOG(ERROR) << name_ << ": This is a test case";
       return false;
     }
     return true;

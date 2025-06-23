@@ -1170,17 +1170,6 @@ void DumpJsonParser::UpdateNeedDumpKernels(const session::KernelGraph &kernel_gr
   }
 }
 
-bool DumpJsonParser::IsHCCLKernelInput(const std::string &kernel_name) const {
-  if (hccl_input_kernels_.empty()) {
-    return false;
-  }
-  auto iter = std::find(hccl_input_kernels_.begin(), hccl_input_kernels_.end(), kernel_name);
-  if (iter != hccl_input_kernels_.end()) {
-    return true;
-  }
-  return false;
-}
-
 bool DumpJsonParser::IsDeviceStatHighPrecisionMode() const { return device_stat_precision_mode_ == kHighPrecision; }
 
 }  // namespace mindspore

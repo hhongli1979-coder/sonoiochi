@@ -38,7 +38,7 @@ from .train.amp import build_train_network, auto_mixed_precision, custom_mixed_p
 
 _hypermap = ops.HyperMap()
 _partial = ops.Partial()
-
+print("this is a test case")
 
 @constexpr
 def _ascend_target():
@@ -101,6 +101,7 @@ def _grad_scale(scale, grad):
 
 @jit(backend="ms_backend")
 def _grad_scale_map(scale_value, inputs):
+    print("this is a test case")
     return _hypermap(_partial(_grad_scale, scale_value), inputs)
 
 
