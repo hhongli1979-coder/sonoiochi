@@ -49,14 +49,9 @@ FRONTEND_EXPORT py::object ToOutputPadding(const std::string &op_name, const std
 
 FRONTEND_EXPORT py::object ToRates(const std::string &op_name, const std::string &arg_name, const py::object &rates);
 
-FRONTEND_EXPORT py::object NormalizeIntSequence(const std::string &op_name, const std::string &arg_name,
+FRONTEND_EXPORT py::object _NormalizeIntSequence(const std::string &op_name, const std::string &arg_name,
                                                 const py::object &arg_val);
-
-FRONTEND_EXPORT py::object ScalarTensorToInt(const std::string &op_name, const std::string &arg_name,
-                                             const py::object &arg_val);
-FRONTEND_EXPORT py::object ScalarTensorToFloat(const std::string &op_name, const std::string &arg_name,
-                                               const py::object &arg_val);
-FRONTEND_EXPORT py::object ScalarTensorToScalar(const std::string &op_name, const std::string &arg_name,
+FRONTEND_EXPORT py::object _ScalarTensorToScalar(const std::string &op_name, const std::string &arg_name,
                                                 const py::object &arg_val);
 
 }  // namespace pynative

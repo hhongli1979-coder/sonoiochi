@@ -145,7 +145,7 @@ py::object ToRates(const std::string &op_name, const std::string &arg_name, cons
   return ToVector(op_name, arg_name, rates);
 }
 
-py::object NormalizeIntSequence(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+py::object _NormalizeIntSequence(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
   if (!py::isinstance<py::list>(arg) && !py::isinstance<py::tuple>(arg)) {
     if (py::isinstance<py::int_>(arg)) {
       return py::cast(std::vector<int>({arg.cast<int>()}));
@@ -175,7 +175,7 @@ py::object NormalizeIntSequence(const std::string &op_name, const std::string &a
   return int_tuple;
 }
 
-py::object ScalarTensorToScalar(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
+py::object _ScalarTensorToScalar(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
   if (py::isinstance<py::int_>(arg)) {
     return py::cast(arg.cast<int>());
   } else if (py::isinstance<py::float_>(arg)) {
@@ -209,26 +209,7 @@ py::object ScalarTensorToScalar(const std::string &op_name, const std::string &a
       return py::cast(GetValue<bool>(value));
     }
   }
-  MS_EXCEPTION(TypeError) << "For '" << op_name << "', '" << arg_name << "' is not an integral or float type: '"
-                          << py::str(arg).cast<std::string>() << "'.";
-}
-
-py::object ScalarTensorToInt(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
-  auto scalar = ScalarTensorToScalar(op_name, arg_name, arg);
-  if (!py::isinstance<py::int_>(scalar)) {
-    MS_EXCEPTION(TypeError) << "For '" << op_name << "', '" << arg_name << "' is not an integral type: '"
-                            << py::str(arg).cast<std::string>() << "'.";
-  }
-  return scalar;
-}
-
-py::object ScalarTensorToFloat(const std::string &op_name, const std::string &arg_name, const py::object &arg) {
-  auto scalar = ScalarTensorToScalar(op_name, arg_name, arg);
-  if (!py::isinstance<py::float_>(scalar)) {
-    MS_EXCEPTION(TypeError) << "For '" << op_name << "', '" << arg_name << "' is not an floating-point type: '"
-                            << py::str(arg).cast<std::string>() << "'.";
-  }
-  return scalar;
+  return arg;
 }
 }  // namespace pynative
 }  // namespace mindspore

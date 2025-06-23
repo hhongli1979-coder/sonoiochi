@@ -133,7 +133,7 @@ def generator_handler(op_name, arg_name, inputs):
 _tensor_to_scalar = TensorToScalar()
 
 
-def scalar_tensor_to_scalar(op_name, arg_name, x):
+def _scalar_tensor_to_scalar(op_name, arg_name, x):
     """convert tensor to scalar"""
     if isinstance(x, Tensor):
         if len(x.shape) != 0:
@@ -152,20 +152,7 @@ def scalar_tensor_to_scalar(op_name, arg_name, x):
     return x
 
 
-# xx_to_scalar, xx_to_int and etc. have different c++ implementation.
-# So a python interface for each is required.
-def scalar_tensor_to_int(op_name, arg_name, x):
-    """convert tensor to int"""
-    # type check is left to arg parser
-    return scalar_tensor_to_scalar(op_name, arg_name, x)
-
-
-def scalar_tensor_to_float(op_name, arg_name, x):
-    """convert tensor to float"""
-    return scalar_tensor_to_scalar(op_name, arg_name, x)
-
-
-def normalize_int_sequence(op_name, arg_name, data):
+def _normalize_int_sequence(op_name, arg_name, data):
     """Normalize mixed int sequence."""
     if data is None or isinstance(data, Tensor):
         return data

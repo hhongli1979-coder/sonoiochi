@@ -61,10 +61,8 @@ class OpTemplateParser:
                                      "to_kernel_size": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_strides": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "str_to_enum": "ops::OP_DTYPE::DT_INT",
-                                     "normalize_int_sequence": "ops::OP_DTYPE::DT_TUPLE_INT",
-                                     "scalar_tensor_to_int": "ops::OP_DTYPE::DT_INT",
-                                     "scalar_tensor_to_float": "ops::OP_DTYPE::DT_FLOAT",
-                                     "scalar_tensor_to_scalar": "ops::OP_DTYPE::DT_NUMBER",
+                                     "_normalize_int_sequence": "ops::OP_DTYPE::DT_TUPLE_INT",
+                                     "_scalar_tensor_to_scalar": "ops::OP_DTYPE::DT_NUMBER",
                                      "to_pair": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_dilations": "ops::OP_DTYPE::DT_TUPLE_INT",
                                      "to_output_padding": "ops::OP_DTYPE::DT_TUPLE_INT",
@@ -391,6 +389,9 @@ class OpTemplateParser:
             if arg_handler:
                 if arg_handler in K.ARG_HANDLER_MAP:
                     arg_dtype = K.ARG_HANDLER_MAP[arg_handler]
+                    if arg_handler[0] == '_': # default arg handlers
+                        for cast_type in arg.type_cast:
+                            arg_dtype += f'|{cast_type}'
                 else:
                     raise ValueError(
                         f"Generate failed. Check if {arg_handler} is registered in TensorFuncRegCppGenerator.")
