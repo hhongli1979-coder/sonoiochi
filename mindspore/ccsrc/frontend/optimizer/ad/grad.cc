@@ -39,6 +39,7 @@ constexpr auto kNeedGradFlag = "need_grad";
 constexpr auto kHasViewOutputFlag = "has_view_output";
 constexpr auto kCheckViewInplaceGradFlag = "view_inplace_grad_validate";
 constexpr auto kSetNeedGradFlag = "set_need_grad_flag";
+constexpr auto kOriginalViewOp = "view_op";
 
 FuncGraphPtr PartialEliminateOptPass(const pipeline::ResourcePtr &resource, const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(resource);
@@ -256,6 +257,14 @@ void CheckViewInplaceOutput(const FuncGraphPtr &func_graph) {
   CheckOutputInner(output);
 }
 
+bool IsViewNode(const AnfNodePtr &node) {
+  if (!node->isa<CNode>()) {
+    return false;
+  }
+  auto prim = GetValueNode<PrimitivePtr>(node->cast<CNodePtr>()->input(0));
+  return prim != nullptr && prim->graph_view_prim();
+}
+
 bool IsInplaceNode(const AnfNodePtr &node) {
   if (!node->isa<CNode>()) {
     return false;
@@ -397,6 +406,16 @@ std::pair<CNodePtr, bool> IsCreatedByViewOp(const AnfNodePtr &node) {
       return {cnode, true};
     }
   }
+  const auto &abs = node->abstract();
+  if (abs != nullptr && abs->isa<abstract::AbstractRefTensor>()) {
+    auto ref = abs->cast<abstract::AbstractRefPtr>();
+    if (ref->is_view_output()) {
+      auto view_op = abs->user_data<CNode>(kOriginalViewOp);
+      if (view_op != nullptr) {
+        return {view_op, true};
+      }
+    }
+  }
   return {nullptr, IsViewOutput(node)};
 }
 
@@ -489,17 +508,108 @@ void InsertVirtualViewGradAfterInplaceCNode(const CNodePtr &inplace_cnode, const
   MS_EXCEPTION_IF_NULL(inplace_next_updatestate);
   InsertVirtualViewGradInner(func_graph, view_output_cnode, inplace_next_updatestate, manager);
 }
+
+bool CheckControlFlow(const PrimitivePtr &prim, const CNodePtr &cnode) {
+  for (auto index : prim->rw_write_input_indexes()) {
+    const auto &input = cnode->input(prim->rw_write_input_indexes()[index] + 1);
+    const auto &input_abs = input->abstract();
+    if (!input_abs->isa<abstract::AbstractRefTensor>()) {
+      MS_LOG(EXCEPTION) << "The rw_write input of inplace op abstract is not ref:" << input_abs->ToString()
+                        << ", inplace operation is: " << cnode->DebugString();
+    }
+    auto input_ref = input_abs->cast<abstract::AbstractRefPtr>();
+    if (input_ref->is_view_output()) {
+      auto view_op = input_ref->user_data<CNode>(kOriginalViewOp);
+      if (view_op == nullptr || view_op->func_graph() != cnode->func_graph()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+void MarkViewOp(const AnfNodePtr &node, bool *cotrol_flow_scene) {
+  if (IsViewNode(node)) {
+    const auto &abs = node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto ref = abs->cast<abstract::AbstractRefPtr>();
+    if (ref == nullptr) {
+      MS_LOG(EXCEPTION) << "The view op abstract is not ref:" << ref->ToString()
+                        << ", view operation is: " << node->DebugString();
+    }
+    auto cnode = node->cast<CNodePtr>();
+    ref->set_user_data<CNode>(kOriginalViewOp, cnode);
+    return;
+  }
+  if (!IsInplaceNode(node)) {
+    return;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  // Check if is control flow scene with view inplace.
+  if (CheckControlFlow(prim, cnode)) {
+    *cotrol_flow_scene = true;
+    return;
+  }
+
+  const auto &inplace_node_abs = node->abstract();
+  // Currently, only consider the case where the inplace operator has only
+  // one output and one inplace input.
+  if (!inplace_node_abs->isa<abstract::AbstractRefTensor>() || prim->rw_write_input_indexes().size() != 1) {
+    MS_LOG(DEBUG) << "The inplace node is: " << node->DebugString();
+    return;
+  }
+  const auto &rw_write_input = cnode->input(prim->rw_write_input_indexes()[0] + 1);
+  const auto &rw_write_input_abs = rw_write_input->abstract();
+  auto input_ref = rw_write_input_abs->cast<abstract::AbstractRefPtr>();
+  MS_EXCEPTION_IF_NULL(input_ref);
+  if (input_ref->is_view_output()) {
+    auto view_op = input_ref->user_data<CNode>(kOriginalViewOp);
+    if (view_op != nullptr) {
+      inplace_node_abs->set_user_data<CNode>(kOriginalViewOp, view_op);
+      MS_LOG(DEBUG) << "Mark view operator to inplace abstract, view_op: " << view_op->DebugString()
+                    << " abstract: " << inplace_node_abs->ToString();
+    }
+  }
+}
+
+void MarkViewOpToAbstract(const FuncGraphPtr &func_graph, bool *cotrol_flow_scene) {
+  const auto &nodes = TopoSort(func_graph->get_return());
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    MarkViewOp(nodes[i], cotrol_flow_scene);
+    if (*cotrol_flow_scene) {
+      return;
+    }
+  }
+}
+
+void PreprocessForVirtualViewGradInsert(const FuncGraphPtr &func_graph, bool *cotrol_flow_scene) {
+  // mark view operator to abstract.
+  MarkViewOpToAbstract(func_graph, cotrol_flow_scene);
+  const auto &fg_used_total = func_graph->func_graphs_used_total();
+  for (const auto &fg : fg_used_total) {
+    MarkViewOpToAbstract(fg, cotrol_flow_scene);
+    if (*cotrol_flow_scene) {
+      return;
+    }
+  }
+}
 }  // namespace
 
 FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer, bool is_top,
                               BpropAutoMonadLevel level, bool is_view_inplace) {
   MS_EXCEPTION_IF_NULL(func_graph);
-
-  if (is_view_inplace && common::GetCompileConfig("ENABLE_VIEW_INPLACE_GRAD_NEW_METHOD") == "1") {
-    // Insert VirtualViewGrad op for view+inplace scene
-    MS_LOG(INFO) << "Insert VirtualViewGrad for func_graph: " << func_graph->ToString();
-    (void)VirtualViewGradInsert(func_graph, optimizer);
-    is_view_inplace = false;
+  if (is_view_inplace) {
+    bool cotrol_flow_scene = false;
+    PreprocessForVirtualViewGradInsert(func_graph, &cotrol_flow_scene);
+    if (!cotrol_flow_scene) {
+      // Insert VirtualViewGrad op for view+inplace scene
+      MS_LOG(INFO) << "Insert VirtualViewGrad for func_graph: " << func_graph->ToString();
+      VirtualViewGradInsert(func_graph, optimizer);
+      is_view_inplace = false;
+    } else {
+      MS_LOG(DEBUG) << "This is a control flow scene, will choose old view inplace scheme.";
+    }
   }
 
   // Do inplace input replacement
@@ -695,16 +805,13 @@ void VirtualViewGradInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &op
   auto manager = opt->manager();
   MS_EXCEPTION_IF_NULL(manager);
   for (const auto &node : TopoSort(root->get_return())) {
+    if (!IsInplaceNode(node)) {
+      continue;
+    }
     auto cnode = node->cast<CNodePtr>();
-    if (cnode == nullptr) {
-      continue;
-    }
-    auto prim = GetCNodePrimitive(cnode);
-    if (prim == nullptr || !prim->inplace_prim()) {
-      continue;
-    }
     CNodePtr view_node;
     bool is_view_output;
+    auto prim = GetCNodePrimitive(cnode);
     const auto &inplace_indexes = prim->rw_write_input_indexes();
     for (size_t index = 0; index < inplace_indexes.size(); ++index) {
       auto input_node = cnode->input(inplace_indexes[index] + 1);
