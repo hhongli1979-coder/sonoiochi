@@ -228,6 +228,7 @@ std::tuple<kernel::KernelModPtr, LiteKernelArgs> SingleOpInferSession::BuildCust
     }
     args.outputs.push_back(kernel_tensor);
   }
+  MS_EXCEPTION_IF_NULL(op);
   SetCustomAscendOpAttrs(op);
   auto ret = kernel_mod->Init(op->GetPrim(), args.inputs, args.outputs);
   MS_LOG(INFO) << "SingleOpInferSession::Kernels ret " << ret;

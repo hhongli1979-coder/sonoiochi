@@ -81,6 +81,7 @@ int RemoveFakeQuantParam(const FuncGraphPtr &fg) {
   auto manager = fg->manager();
   auto node_list = TopoSort(fg->get_return());
   for (auto &node : node_list) {
+    MS_EXCEPTION_IF_NULL(node);
     if (IsPrimitiveCNode(node, prim::kPrimFakeQuantParam)) {
       auto inputs = node->cast<CNodePtr>()->inputs();
       if (std::any_of(inputs.begin(), inputs.end(), [](const std::shared_ptr<AnfNode> &input) {

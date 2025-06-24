@@ -415,8 +415,10 @@ STATUS GetPrimitiveType(const AnfNodePtr &node, std::string *name) {
     MS_LOG(ERROR) << "name is nulltr.";
     return RET_ERROR;
   }
+  MS_EXCEPTION_IF_NULL(node);
   if (node->isa<CNode>()) {
     auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
     auto primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
     if (primitive == nullptr) {
       MS_LOG(ERROR) << "primitive is nullptr. " << cnode->fullname_with_scope();
@@ -1684,6 +1686,7 @@ int GetDataTypeFromAnfNode(const AnfNodePtr &anf_node, TypeId *type_id) {
   // used for multi output e.g. split.
   if (utils::isa<abstract::AbstractTuple>(abstract_base)) {
     auto abstract_tuple = abstract_base->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abstract_tuple);
     if (abstract_tuple->elements().empty()) {
       MS_LOG(ERROR) << "abstract_tuple elements is empty.";
       return RET_ERROR;

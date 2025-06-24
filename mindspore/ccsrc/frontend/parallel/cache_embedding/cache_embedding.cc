@@ -83,8 +83,10 @@ bool CheckHostCacheParamSize(const ParamSet &parameter_cache_enable_set) {
   int64_t host_size = 0;
   int64_t cache_size = 0;
   for (auto &host_param : parameter_cache_enable_set) {
+    MS_EXCEPTION_IF_NULL(host_param);
     auto tmp_host_size = host_param->abstract()->GetShapeTrack()->cast<abstract::ShapePtr>()->shape()[0];
     auto host_param_info = host_param->param_info();
+    MS_EXCEPTION_IF_NULL(host_param_info);
     auto cache_shape = host_param_info->cache_shape();
     if (cache_shape.empty()) {
       MS_LOG_WITH_NODE(EXCEPTION, host_param) << "The value of cache_shape is empty.";
@@ -129,6 +131,10 @@ ParamSet FindParamCacheEnable(const FuncGraphPtr &graph) {
   for (size_t i = 0; i < params_size; ++i) {
     if (parameters[i]->isa<Parameter>()) {
       auto param = parameters[i]->cast<ParameterPtr>();
+      if (param == nullptr) {
+        MS_LOG(ERROR) << "Find param cache enable get null param.";
+        continue;
+      }
       auto param_info = param->param_info();
       if (param_info && param_info->cache_enable()) {
         parameter_cache_enable_set.insert(param);
@@ -184,15 +190,20 @@ void MemCopyFromHostToCache(void *hashmap_addr, void *host_addr, void *cache_add
 }
 
 void BindAndInitCacheTensor(const ParamMap &param_pair_list, const ParameterPtr &hashmap) {
+  MS_EXCEPTION_IF_NULL(hashmap);
   auto hashmap_tensor_value = hashmap->default_param();
+  MS_EXCEPTION_IF_NULL(hashmap_tensor_value);
   auto hashmap_tensor = hashmap_tensor_value->cast<std::shared_ptr<tensor::Tensor>>();
+  MS_EXCEPTION_IF_NULL(hashmap_tensor);
   auto hashmap_size = hashmap_tensor->shape_c()[0];
   auto hashmap_data_type = hashmap_tensor->data_type();
   for (auto &ele : param_pair_list) {
     auto host_tensor_value = ele.second->default_param();
     auto host_tensor = host_tensor_value->cast<std::shared_ptr<tensor::Tensor>>();
+    MS_EXCEPTION_IF_NULL(host_tensor);
     auto cache_tensor_value = ele.first->default_param();
     auto cache_tensor = cache_tensor_value->cast<std::shared_ptr<tensor::Tensor>>();
+    MS_EXCEPTION_IF_NULL(cache_tensor);
 
     // bind host, cache, hashmap
     host_tensor->set_cache_enable(true);
@@ -298,9 +309,13 @@ AnfNodePtr InitStep(const FuncGraphPtr &func_graph, TypeId type_id) {
 AnfNodePtr CreateMapCacheIdx(const FuncGraphPtr &func_graph, const AnfNodePtr &indices,
                              const ParamMap &cache_host_params_map) {
   auto iter = cache_host_params_map.begin();
+  MS_EXCEPTION_IF_NULL(iter->first);
+  MS_EXCEPTION_IF_NULL(iter->second);
   int64_t cache_size = iter->first->abstract()->GetShapeTrack()->cast<abstract::ShapePtr>()->shape()[0];
   int64_t host_size = iter->second->abstract()->GetShapeTrack()->cast<abstract::ShapePtr>()->shape()[0];
+  MS_EXCEPTION_IF_NULL(indices);
   auto indices_type = indices->Type();
+  MS_EXCEPTION_IF_NULL(indices_type);
   auto indices_element_type = indices_type->cast<mindspore::TensorTypePtr>()->element();
   auto indices_type_id = indices_element_type->type_id();
   auto hashmap = InitHashMap(func_graph, host_size, cache_size, indices_type_id);
@@ -357,13 +372,16 @@ AnfNodePtr CreateTupleGetItem(const FuncGraphPtr &func_graph, const AnfNodePtr &
   idx->set_abstract(abstract_scalar);
   auto tuple_getitem = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), input, idx});
   auto input_abstract_tuple = dyn_cast<abstract::AbstractTuple>(input->abstract());
+  MS_EXCEPTION_IF_NULL(input_abstract_tuple);
   auto tuple_getitem_abstract = input_abstract_tuple->elements()[index];
   tuple_getitem->set_abstract(tuple_getitem_abstract);
   return tuple_getitem;
 }
 
 void CreateTupleGetItems(const FuncGraphPtr &func_graph, const AnfNodePtr &input, std::vector<AnfNodePtr> *outputs) {
+  MS_EXCEPTION_IF_NULL(input);
   auto input_abstract_tuple = dyn_cast<abstract::AbstractTuple>(input->abstract());
+  MS_EXCEPTION_IF_NULL(input_abstract_tuple);
   auto size = input_abstract_tuple->elements().size();
   MS_EXCEPTION_IF_NULL(outputs);
   for (size_t i = 0; i < size; ++i) {
@@ -459,9 +477,11 @@ CNodePtrList FindSparseGatherV2WithCache(const CNodePtrList &cnodes, const Param
         IsPrimitiveCNode(cnodes[i], prim::kPrimEmbeddingLookup)) {
       auto load_node = cnodes[i]->input(1);
       if (IsPrimitiveCNode(load_node, prim::kPrimCast)) {
+        MS_EXCEPTION_IF_NULL(load_node);
         load_node = load_node->cast<CNodePtr>()->input(1);
       }
       if (IsPrimitiveCNode(load_node, prim::kPrimLoad)) {
+        MS_EXCEPTION_IF_NULL(load_node);
         auto param_node = load_node->cast<CNodePtr>()->input(1)->cast<ParameterPtr>();
         if (param_set.find(param_node) != param_set.end()) {
           sparse_gather_v2_with_cache.push_back(cnodes[i]);
@@ -555,6 +575,7 @@ AnfMap CreateOtherPipeParams(const FuncGraphPtr &graph, const AnfSet &no_ref_par
   AnfMap no_ref_pipe_param_map;
   for (auto &param : no_ref_params) {
     auto ori_param = param->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(ori_param);
     auto ori_name = ori_param->name();
     auto new_param = CreateOutputNodeParam(graph, param, ori_name);
     no_ref_pipe_param_map[param] = new_param;
@@ -580,6 +601,7 @@ AnfNodePtr FindCNodeOutput(const FuncGraphPtr &graph, const AnfNodePtr &node, in
   for (auto &node_user : node_users) {
     if (IsPrimitiveCNode(node_user.first, prim::kPrimTupleGetItem)) {
       auto cnode = node_user.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
       auto node_index = cnode->input(2);
       if (node_index->isa<ValueNode>()) {
         auto value_node = node_index->cast<ValueNodePtr>();

@@ -39,6 +39,7 @@ std::map<std::string, ScalarOpType> node_type_map = {
 
 bool GetScalarValueFromNode(const ValueNodePtr &v_node, int64_t *v) {
   // For the ShapeReshapeFusion, the ValueNode should be int64 scalar.
+  MS_EXCEPTION_IF_NULL(v_node);
   auto value = v_node->value();
   if (value->isa<mindspore::Int64Imm>()) {
     *v = GetValue<int64_t>(value);

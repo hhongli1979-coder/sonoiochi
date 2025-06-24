@@ -173,6 +173,7 @@ int FullQuantQuantizer::DoParameterNodeQuant(const CNodePtr &cnode, const Parame
   }
   // support shared weight
   auto tensor_info = input_node->default_param()->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(tensor_info);
   if (tensor_info->quant_params().empty()) {
     return RET_NO_CHANGE;
   }

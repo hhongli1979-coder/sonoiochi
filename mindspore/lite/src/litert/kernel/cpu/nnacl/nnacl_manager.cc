@@ -28,6 +28,10 @@ bool NNACLSupportKernel(int op_type, TypeId data_type) {
 NNACLKernel *NNACLKernelRegistry(OpParameter *parameter, const std::vector<lite::Tensor *> &inputs,
                                  const std::vector<lite::Tensor *> &outputs, const lite::InnerContext *ctx,
                                  const kernel::KernelKey &key) {
+  if (parameter == nullptr) {
+    MS_LOG(ERROR) << "Nnacl kernel registry failed for param null.";
+    return nullptr;
+  }
   auto creator = KernelRegistry::GetInstance()->Creator({key.type, key.data_type});
   NNACLKernel *kernel = nullptr;
   if (creator != nullptr) {
