@@ -67,7 +67,6 @@
 #include "include/common/debug/common.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/runtime_conf/runtime_conf.h"
-#include "include/common/runtime_conf/thread_bind_core.h"
 
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "include/backend/distributed/collective/collect_hccl_init_info.h"
@@ -1291,25 +1290,6 @@ bool MSBackendBase::CheckEnableGraphPipeline(const std::shared_ptr<GraphCompiler
   return true;
 }
 
-void MSBackendBase::BindCoreForMainThread() {
-  static bool is_bind_core_ = false;
-  if (is_bind_core_) {
-    return;
-  }
-  auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
-  if (!bind_core_manager.is_enable_thread_bind_core_) {
-    return;
-  }
-
-  const auto &core_list = bind_core_manager.get_thread_bind_core_list(runtime::kBindCoreModule::kMAIN);
-  if (core_list.empty()) {
-    MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Main thread.";
-  } else {
-    bind_core_manager.bind_thread_core(core_list);
-  }
-  is_bind_core_ = true;
-}
-
 void MSBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_info) {
   for (auto device_context : graph_compiler_info.device_contexts_) {
     MS_EXCEPTION_IF_NULL(device_context);
@@ -1943,9 +1923,6 @@ void StrictCheckForDeviceAddress(const runtime::ActorSet *actor_set) {
 RunningStatus MSBackendBase::Run(BackendGraphId graph_id, const VectorRef &inputs, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      std::to_string(graph_id), true);
-  // Main thread bind to core.
-  BindCoreForMainThread();
-
   // Fetch the graph compiler info.
   const auto &graph_iter = actor_to_graph_compiler_info_.find(graph_id);
   if (graph_iter == actor_to_graph_compiler_info_.end()) {

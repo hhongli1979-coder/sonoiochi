@@ -127,9 +127,6 @@ class BACKEND_EXPORT MSBackendBase : public BackendBase {
   // Check whether this root_graph can enable single op and graph pipeline or not.
   bool CheckEnableGraphPipeline(const std::shared_ptr<GraphCompilerInfo> &graph_compiler_info);
 
-  // Bind a specific core to the main thread.
-  void BindCoreForMainThread();
-
   void TransformGraphToActorDAG(const GraphCompilerInfo &graph_compiler_info);
 
   void CompileSubGraph(const FuncGraphPtr &func_graph, const BackendJitConfig &backend_jit_config);
