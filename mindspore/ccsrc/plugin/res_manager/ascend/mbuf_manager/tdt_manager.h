@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2024 Huawei Technologies Co., Ltd
+ * Copyright 2022-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,18 +13,31 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_ASCEND_DEPRECATED_INTERFACE_H_
+#define MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_ASCEND_DEPRECATED_INTERFACE_H_
 
-#include "plugin/device/ascend/hal/hardware/ascend_deprecated_interface.h"
+#include <vector>
+#include <memory>
+#include <string>
+#include <map>
+#include "base/base.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-void AscendDeprecatedInterface::DumpProfileParallelStrategy(const FuncGraphPtr &) {}
+class TdtManager {
+ public:
+  static TdtManager &GetInstance();
+  ~TdtManager() = default;
 
-bool AscendDeprecatedInterface::OpenTsd(const std::shared_ptr<MsContext> &) { return true; }
-bool AscendDeprecatedInterface::CloseTsd(const std::shared_ptr<MsContext> &, bool) { return true; }
-bool AscendDeprecatedInterface::IsTsdOpened(const std::shared_ptr<MsContext> &) { return true; }
-bool AscendDeprecatedInterface::CheckIsAscend910Soc() { return true; }
+  bool OpenTsd(const std::shared_ptr<MsContext> &ms_context_ptr);
+  bool CloseTsd(const std::shared_ptr<MsContext> &ms_context_ptr, bool force);
+
+ private:
+  TdtManager() = default;
+};
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
+#endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_ASCEND_ASCEND_DEPRECATED_INTERFACE_H_

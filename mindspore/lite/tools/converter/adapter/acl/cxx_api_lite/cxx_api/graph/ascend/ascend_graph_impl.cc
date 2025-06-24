@@ -52,12 +52,6 @@ void InitHccl() {
 #ifndef ENABLE_SECURITY
     runtime_instance->PreInit();
 #endif
-    const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-    MS_EXCEPTION_IF_NULL(device_context);
-    MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-    (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);
-
     if (!runtime_instance->Init()) {
       MS_LOG(EXCEPTION) << "Runtime init failed.";
     }
@@ -374,14 +368,6 @@ AscendGraphImpl::MsEnvGuard::~MsEnvGuard() {
 
     if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
       PythonEnvGuard guard;
-      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-      MS_EXCEPTION_IF_NULL(device_context);
-      MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
-      if (!device_context->GetDeprecatedInterface()->CloseTsd(ms_context, false)) {
-        MS_LOG(ERROR) << "CloseTsd failed!";
-        return;
-      }
     } else {
       auto ret = CALL_ASCEND_API(aclrtResetDevice, static_cast<int32_t>(device_id_));
       if (ret != ACL_SUCCESS) {
