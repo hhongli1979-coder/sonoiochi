@@ -54,8 +54,29 @@ std::string GetCurrentDir() {
     auto value_value = GetValue<Type>(value);                \
     Container.emplace_back(value_value);                     \
     (void)auto_infer_inputs.emplace_back(&Container.back()); \
-    break;                                                   \
   } while (0)
+
+#define PROCESS_TUPLE_INPUT(Type)                          \
+  do {                                                     \
+    auto value = input->GetValue();                        \
+    MS_EXCEPTION_IF_NULL(value);                           \
+    auto value_value = GetValue<std::vector<Type>>(value); \
+    (void)auto_infer_inputs->emplace_back(&value_value);   \
+  } while (0)
+
+TypeId GetTupleTypeId(const TypePtr &type) {
+  MS_EXCEPTION_IF_NULL(type);
+  auto tuple_type = type->cast<TuplePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_type);
+  auto elements = tuple_type->elements();
+  if (elements.empty()) {
+    MS_LOG(EXCEPTION) << "There is no elements in " << tuple_type->ToString();
+  }
+  auto element = elements[0];
+  MS_EXCEPTION_IF_NULL(element);
+  auto element_type_id = element->type_id();
+  return element_type_id;
+}
 }  // namespace
 
 std::string AutoInferUtils::GenerateHeaderCode() {
@@ -71,17 +92,31 @@ using namespace ms;
 )";
 }
 
-std::string AutoInferUtils::GetCPPType(TypeId type_id) {
-  auto res = custom_infer_type_map.find(type_id);
-  if (res == custom_infer_type_map.end()) {
-    auto type = TypeIdToType(type_id);
-    MS_EXCEPTION_IF_NULL(type);
-    MS_LOG(EXCEPTION) << "Unsupported type: " << type->ToString();
+std::string AutoInferUtils::GetCPPType(const AbstractBasePtr &input_args) {
+  MS_EXCEPTION_IF_NULL(input_args);
+  auto type = input_args->GetType();
+  MS_EXCEPTION_IF_NULL(type);
+  auto type_id = type->type_id();
+  MS_LOG(DEBUG) << "Input type id: " << type_id << ", type:" << type->ToString();
+  MS_VLOG(VL_CUSTOM_OP) << "Input type id: " << type_id << ", type:" << type->ToString();
+  if (type_id == kObjectTypeTuple) {
+    auto element_type_id = GetTupleTypeId(type);
+    auto res = custom_infer_type_map.find(element_type_id);
+    if (res == custom_infer_type_map.end()) {
+      MS_LOG(EXCEPTION) << "Unsupported type: " << type->ToString();
+    }
+    return "std::vector<" + res->second + ">";
+  } else {
+    auto res = custom_infer_type_map.find(type_id);
+    if (res == custom_infer_type_map.end()) {
+      MS_LOG(EXCEPTION) << "Unsupported type: " << type->ToString();
+    }
+    return res->second;
   }
-  return res->second;
 }
 
-std::string AutoInferUtils::GenerateInferCode(const std::string &op_name, const std::vector<TypeId> &type_ids) {
+std::string AutoInferUtils::GenerateInferCode(const std::string &op_name,
+                                              const std::vector<AbstractBasePtr> &input_args) {
   MS_LOG(DEBUG) << "Start generate infer code for " << op_name;
   MS_VLOG(VL_CUSTOM_OP) << "Start generate infer code for " << op_name;
   std::string parent_path = "./kernel_meta/auto_infer/";
@@ -92,8 +127,8 @@ std::string AutoInferUtils::GenerateInferCode(const std::string &op_name, const 
     MS_LOG(EXCEPTION) << "Can not open file " << filename;
   }
   std::vector<std::string> cpp_types;
-  for (const auto &type_id : type_ids) {
-    cpp_types.push_back(GetCPPType(type_id));
+  for (const auto &input : input_args) {
+    cpp_types.push_back(GetCPPType(input));
   }
 
   std::string func_args = "";
@@ -188,8 +223,6 @@ std::vector<std::string> AutoInferUtils::GetLibraryOption() {
 
   std::copy(inner_library_so.begin(), inner_library_so.end(), std::back_inserter(library));
   return library;
-
-  //"-L/home/jiaorui/cann/20250206/ascend-toolkit/latest/lib64"
 }
 
 std::string AutoInferUtils::BuildInferCode(const std::string &source_file) {
@@ -286,6 +319,44 @@ void AutoInferUtils::ClearData(size_t input_size) {
   data_uint64_.resize(input_size);
 }
 
+void AutoInferUtils::PrepareTupleInput(const AbstractBasePtr &input, std::vector<void *> *auto_infer_inputs) {
+  auto type = input->GetType();
+  MS_EXCEPTION_IF_NULL(type);
+  auto type_id = GetTupleTypeId(type);
+  switch (type_id) {
+    case kNumberTypeInt64: {
+      PROCESS_TUPLE_INPUT(int64_t);
+      break;
+    }
+    case kNumberTypeInt32: {
+      PROCESS_TUPLE_INPUT(int32_t);
+      break;
+    }
+    case kNumberTypeFloat32: {
+      PROCESS_TUPLE_INPUT(float);
+      break;
+    }
+    case kNumberTypeFloat64: {
+      PROCESS_TUPLE_INPUT(double);
+      break;
+    }
+    case kNumberTypeBool: {
+      PROCESS_TUPLE_INPUT(bool);
+      break;
+    }
+    case kNumberTypeUInt32: {
+      PROCESS_TUPLE_INPUT(uint32_t);
+      break;
+    }
+    case kNumberTypeUInt64: {
+      PROCESS_TUPLE_INPUT(uint64_t);
+      break;
+    }
+    default:
+      MS_LOG(EXCEPTION) << "Unsupported type:" << type->ToString();
+  }
+}
+
 std::vector<void *> AutoInferUtils::PrepareInputForAutoInfer(const std::vector<AbstractBasePtr> &input_args) {
   std::vector<void *> auto_infer_inputs;
   ClearData(input_args.size());
@@ -303,45 +374,41 @@ std::vector<void *> AutoInferUtils::PrepareInputForAutoInfer(const std::vector<A
       }
       case kNumberTypeInt64: {
         PROCESS_INPUT(int64_t, data_int64_);
+        break;
       }
       case kNumberTypeInt32: {
         PROCESS_INPUT(int32_t, data_int32_);
+        break;
       }
       case kNumberTypeFloat32: {
         PROCESS_INPUT(float, data_float_);
+        break;
       }
       case kNumberTypeFloat64: {
         PROCESS_INPUT(double, data_double_);
+        break;
       }
       case kNumberTypeBool: {
         PROCESS_INPUT(bool, data_bool_);
+        break;
       }
       case kNumberTypeUInt32: {
         PROCESS_INPUT(uint32_t, data_uint32_);
+        break;
       }
       case kNumberTypeUInt64: {
         PROCESS_INPUT(uint64_t, data_uint64_);
+        break;
       }
-
+      case kObjectTypeTuple: {
+        PrepareTupleInput(input, &auto_infer_inputs);
+        break;
+      }
       default:
         MS_LOG(EXCEPTION) << "Unsupported type:" << type->ToString();
     }
   }
   return auto_infer_inputs;
-}
-
-std::vector<TypeId> AutoInferUtils::GetInputsTypeId(const std::vector<AbstractBasePtr> &input_args) const {
-  std::vector<TypeId> input_types;
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-    auto type = item->GetType();
-    MS_EXCEPTION_IF_NULL(type);
-    auto type_id = type->type_id();
-    (void)input_types.emplace_back(type_id);
-    MS_LOG(DEBUG) << "Input type id: " << type_id << ", type:" << type->ToString();
-    MS_VLOG(VL_CUSTOM_OP) << "Input type id: " << type_id << ", type:" << type->ToString();
-  }
-  return input_types;
 }
 
 std::vector<ms::Tensor> AutoInferUtils::AutoInfer(const PrimitivePtr &primitive,
@@ -350,8 +417,7 @@ std::vector<ms::Tensor> AutoInferUtils::AutoInfer(const PrimitivePtr &primitive,
   auto op_name = GetValue<std::string>(primitive->GetAttr("op_name"));
   MS_LOG(DEBUG) << "Start Infer shape and type for " << op_name;
   MS_VLOG(VL_CUSTOM_OP) << "Start Infer shape and type for " << op_name;
-  auto input_types = GetInputsTypeId(input_args);
-  auto infer_file_path = GenerateInferCode(op_name, input_types);
+  auto infer_file_path = GenerateInferCode(op_name, input_args);
   auto infer_library_path = BuildInferCode(infer_file_path);
   auto inputs = PrepareInputForAutoInfer(input_args);
   std::lock_guard<std::mutex> lock(ms::graph::RunnerSetter::GetInstance().mutex_);

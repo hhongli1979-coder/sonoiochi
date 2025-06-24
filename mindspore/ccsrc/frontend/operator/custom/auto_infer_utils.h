@@ -27,12 +27,11 @@
 #include "ms_extension/common/tensor.h"
 namespace mindspore {
 namespace ops {
+static const std::map<TypeId, std::string> custom_infer_type_map = {
+  {kObjectTypeTensorType, "ms::Tensor"}, {kNumberTypeBool, "bool"},     {kNumberTypeUInt32, "uint32_t"},
+  {kNumberTypeUInt64, "uint64_t"},       {kNumberTypeInt64, "int64_t"}, {kNumberTypeInt32, "int32_t"},
+  {kNumberTypeFloat32, "float"},         {kNumberTypeFloat64, "double"}};
 
-static const std::map<TypeId, std::string> custom_infer_type_map = {{kObjectTypeTensorType, "ms::Tensor"},
-                                                                    {kNumberTypeInt64, "int64_t"},
-                                                                    {kNumberTypeInt32, "int32_t"},
-                                                                    {kNumberTypeFloat32, "float"},
-                                                                    {kNumberTypeFloat64, "double"}};
 using MSTensorPtr = std::shared_ptr<ms::Tensor>;
 class AutoInferUtils {
  public:
@@ -41,14 +40,14 @@ class AutoInferUtils {
   std::vector<ms::Tensor> AutoInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 
  private:
-  std::vector<TypeId> GetInputsTypeId(const std::vector<AbstractBasePtr> &input_args) const;
   std::string GenerateHeaderCode();
-  std::string GetCPPType(TypeId type_id);
-  std::string GenerateInferCode(const std::string &op_name, const std::vector<TypeId> &type_ids);
+  std::string GetCPPType(const AbstractBasePtr &input_args);
+  std::string GenerateInferCode(const std::string &op_name, const std::vector<AbstractBasePtr> &input_args);
   std::string BuildInferCode(const std::string &source_file);
   std::vector<ms::Tensor> CallInferCode(const std::string &filename, const ::std::string op_name,
                                         std::vector<void *> inputs);
   std::vector<void *> PrepareInputForAutoInfer(const std::vector<AbstractBasePtr> &input_args);
+  void PrepareTupleInput(const AbstractBasePtr &input, std::vector<void *> *auto_infer_inputs);
   std::string GetTargetPath(const std::string &source_file);
   std::vector<std::string> GetIncludeOption();
   std::vector<std::string> GetLibraryOption();
