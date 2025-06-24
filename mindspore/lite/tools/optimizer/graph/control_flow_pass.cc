@@ -549,12 +549,12 @@ int ControlFlowPass::CreateIfPartialNodeExternalInputs(const CNodePtr &if_cnode,
   } else {
     for (auto &fg_input : origin_then_fg_inputs) {
       auto fg_input_name = fg_input->fullname_with_scope();
-      auto pos = partial_fg_name.size() + sizeof("_input_");
-      auto pos2 = fg_input_name.find('_', pos);
-      auto idx_str = fg_input_name.substr(pos - 1, pos2 - pos + 1);
-      auto partial_idx = 0;
+      auto last_underline = fg_input_name.find_last_of("_");
+      fg_input_name = fg_input_name.substr(0, last_underline);
+      last_underline = fg_input_name.find_last_of("_");
+      size_t partial_idx = 0;
       try {
-        partial_idx = std::stoi(idx_str);
+        partial_idx = static_cast<size_t>(std::stoi(fg_input_name.substr(last_underline + 1)));
       } catch (const std::exception &e) {
         MS_LOG(ERROR) << "Get index failed: " << e.what();
         return RET_FAILED;

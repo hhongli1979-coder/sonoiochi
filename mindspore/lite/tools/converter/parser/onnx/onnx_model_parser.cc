@@ -608,7 +608,9 @@ FuncGraphPtr OnnxModelParser::BuildBodyGraph(const onnx::NodeProto &loop_node, c
     MS_CHECK_TRUE_RET(body_graph_inputs[j] != nullptr, nullptr);
     auto body_input = body_graph_inputs[j]->cast<ParameterPtr>();
     MS_CHECK_TRUE_RET(body_input != nullptr, nullptr);
-    body_input->set_name(body_graph_name + "_input_" + std::to_string(j) + "_parameter");
+    auto param_name = body_input->name();
+    func_graph_tree_->control_flow_node_inputs_map[root_while_node].emplace_back(param_name);
+    body_input->set_name(body_graph_name + "_" + param_name + "_input_" + std::to_string(j) + "_parameter");
   }
   for (size_t j = 1; j < return_new_inputs.size(); j++) {
     if (utils::isa<CNodePtr>(return_new_inputs[j])) {
@@ -685,11 +687,14 @@ STATUS RecursiveSetExtraInput(FuncGraphTreePtr child, std::string onnx_name, boo
     parent->anf_nodes_map_->emplace(onnx_name, ext_subgraph_input);
     auto status = RecursiveSetExtraInput(parent, onnx_name, isMindIR);
     MS_CHECK_TRUE_RET(status == RET_OK, RET_ERROR);
+  } else if (parent->anf_nodes_map_->at(onnx_name)->abstract() == nullptr) {
+    auto status = RecursiveSetExtraInput(parent, onnx_name, isMindIR);
+    MS_CHECK_TRUE_RET(status == RET_OK, RET_ERROR);
   }
   auto input_node = parent->anf_nodes_map_->at(onnx_name);
   auto is_has_default_parameter = input_node->isa<Parameter>() && input_node->cast<ParameterPtr>()->has_default();
   std::string node_fullscope_with_name = "";
-  if (!isMindIR && is_has_default_parameter) {
+  if (is_has_default_parameter) {
     auto parameter = input_node->cast<ParameterPtr>();
     auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
     auto copy_tensor_info =
@@ -706,6 +711,24 @@ STATUS RecursiveSetExtraInput(FuncGraphTreePtr child, std::string onnx_name, boo
     node_fullscope_with_name = GetValue<std::string>(child->graph->get_attr("graph_name")) + "_" + onnx_name + "_" +
                                std::to_string(parent->control_flow_node_inputs_map[control_node].size() - 1) +
                                "_parameter";
+    // In loop, cond_graph need to pass output of body_graph to body_graph
+    // so cond_graph need to add body_graph new input, and body_graph needs add input to its output,
+    if (opt::CheckPrimitiveType(control_node, prim::kPrimWhile)) {
+      auto control_cnode = control_node->cast<CNodePtr>();
+      auto cond_graph = GetValueNode<std::shared_ptr<FuncGraph>>(control_cnode->input(1));
+      size_t name_index = cond_graph->get_inputs().size();
+      auto input_parameter = cond_graph->add_parameter();
+      MS_CHECK_TRUE_MSG(input_parameter != nullptr, RET_ERROR, "create input_parameter return nullptr");
+      input_parameter->set_name(cond_graph->get_attr("graph_name")->ToString() + "_input_" +
+                                std::to_string(name_index) + "_parameter");
+      auto input_abstract = CreateTensorAbstract({}, kNumberTypeInt32);
+      input_parameter->set_abstract(input_abstract);
+      auto return_node = child->graph->get_return();
+      auto return_tuple_cnode = return_node->input(1)->cast<CNodePtr>();
+      auto return_new_inputs = return_tuple_cnode->inputs();
+      return_new_inputs.emplace_back(child->anf_nodes_map_->at(onnx_name));
+      return_tuple_cnode->set_inputs(return_new_inputs);
+    }
   }
   child->anf_nodes_map_->at(onnx_name)->set_abstract(input_node->abstract());
   child->anf_nodes_map_->at(onnx_name)->cast<ParameterPtr>()->set_name(node_fullscope_with_name);
@@ -751,6 +774,20 @@ STATUS OnnxModelParser::HandleGraphsInputs() {
   return RET_OK;
 }
 
+size_t getInputsIndex(AnfNodePtr node) {
+  auto node_name = node->fullname_with_scope();
+  auto last_underline = node_name.find_last_of("_");
+  node_name = node_name.substr(0, last_underline);
+  last_underline = node_name.find_last_of("_");
+  try {
+    size_t index = static_cast<size_t>(std::stoi(node_name.substr(last_underline + 1)));
+    return index;
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Get node(" << node_name << ") index failed: " << e.what();
+    return RET_ERROR;
+  }
+}
+
 api::FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &flag) {
   auto model_file = flag.model_file;
   save_type_ = flag.save_type;
@@ -783,6 +820,13 @@ api::FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &f
     MS_CHECK_TRUE_RET(subgraph != nullptr, nullptr);
     subgraph->set_manager(root_func_manager);
     subgraph->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeOnnx)));
+    auto parameters = subgraph->parameters();
+    std::stable_partition(parameters.begin(), parameters.end(),
+                          [](AnfNodePtr node) { return !dyn_cast<Parameter>(node)->has_default(); });
+    auto input_size = subgraph->get_inputs().size();
+    std::sort(parameters.begin(), parameters.begin() + input_size,
+              [](const AnfNodePtr &a, const AnfNodePtr &b) { return getInputsIndex(a) < getInputsIndex(b); });
+    subgraph->set_parameters(parameters);
   }
   graph->set_attr("graph_name", MakeValue("main_graph"));
   graph->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeOnnx)));

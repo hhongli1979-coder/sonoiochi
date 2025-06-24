@@ -3577,7 +3577,7 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
         MS_EXCEPTION_IF_NULL(op);
         SetXDataIndex(op, parent_index);
         converter.op_cache_[param.get()] = op;
-      } else if (param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
+      } else if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
         continue;
       } else if (!HasAbstractMonad(param)) {
         MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
@@ -3608,7 +3608,7 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
           SetXDataIndex(op, parent_index);
         }
         converter.op_cache_[param.get()] = op;
-      } else if (param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
+      } else if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
         continue;
       } else if (!HasAbstractMonad(param)) {
         MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
@@ -3706,9 +3706,9 @@ OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
   }
 
   if (node->isa<Parameter>()) {
-    // if (IsBranchGraph() && node->cast<ParameterPtr>()->has_default())  return ConvertDefaultParameter(node);
-    if (!node->cast<ParameterPtr>()->has_default()) return ConvertParameter(node);
-    return ConvertDefaultParameter(node);
+    if (func_to_kernel_ && node->cast<ParameterPtr>()->has_default()) return ConvertDefaultParameter(node);
+    // if (func_to_kernel_ && !node->cast<ParameterPtr>()->has_default()) return ConvertParameter(node);
+    return ConvertParameter(node);
   }
   if (node->isa<ValueNode>()) {
     if (IsValueNode<Monad>(node)) {
