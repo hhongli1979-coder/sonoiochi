@@ -60,7 +60,7 @@ class RUNTIME_PIPELINE_EXPORT AsyncLFQueue {
       return;
     }
     if (!tasks_queue_.Push(std::forward<Args>(args)...)) {
-      MS_LOG(EXCEPTION) << "Failed to push task to queue.";
+      MS_LOG(EXCEPTION) << "Failed to push task to queue: " << name_;
     }
   }
 

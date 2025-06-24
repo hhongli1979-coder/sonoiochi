@@ -552,6 +552,16 @@ KernelWithIndex FetchRealFrontNode(const KernelWithIndex &node_with_index, const
   }
   return front_node_with_idx;
 }
+
+void ContinuePipelineByCondition() {
+  if (EnableRuntimeNewPipeline()) {
+    if (ActorDispatcher::enable_runtime_multi_pipeline()) {
+      RuntimePipeline::GetInstance().ContinueAll();
+    } else if (ActorDispatcher::enable_async_launch_kernel()) {
+      RuntimePipeline::GetInstance().launch_queue()->Continue();
+    }
+  }
+}
 }  // namespace
 
 GraphScheduler &GraphScheduler::GetInstance() noexcept {
@@ -1206,9 +1216,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   ActorDispatcher::set_is_multi_thread_execution(actor_set->is_multi_thread_execution_);
   ActorDispatcher::set_enable_multi_stream(actor_set->enable_multi_stream_);
   ActorDispatcher::set_has_kernel_need_user_data(actor_set->has_kernel_need_user_data_);
-  if (EnableRuntimeNewPipeline()) {
-    RuntimePipeline::GetInstance().ContinueAll();
-  }
+  ContinuePipelineByCondition();
   double start_time = GetTime();
   ActorDispatcher::SendSync(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
                             args, &op_context, GraphExecutionStrategy::kPipeline);

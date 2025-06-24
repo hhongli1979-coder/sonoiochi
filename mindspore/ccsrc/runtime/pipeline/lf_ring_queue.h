@@ -55,6 +55,9 @@ class LFRingQueue {
   // creation.
   void Pause() { running_.store(false, std::memory_order_release); }
 
+  // Check the queue is on pause state.
+  bool IsPaused() const { return false == running_.load(std::memory_order_acquire); }
+
   // Continue the queue which is in pause status.
   void Continue() {
     running_.store(true);
@@ -86,7 +89,8 @@ class LFRingQueue {
       if (!alive_.load(std::memory_order_acquire)) return false;
 
       if (!running_.load(std::memory_order_acquire)) {
-        MS_LOG(EXCEPTION) << "The queue is in pause status, can not push task.";
+        MS_LOG(ERROR) << "The queue is in pause status, can not push task.";
+        return false;
       }
 
       if (TryPush(current_tail, current_element, std::forward<Args>(args)...)) {

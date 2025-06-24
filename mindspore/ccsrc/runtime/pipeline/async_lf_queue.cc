@@ -105,6 +105,12 @@ void AsyncLFQueue::Pause() {
   if (!init_) {
     return;
   }
+
+  if (tasks_queue_.IsPaused()) {
+    // Has beed paused already.
+    return;
+  }
+
   Wait();
   tasks_queue_.Pause();
 }
