@@ -173,7 +173,7 @@ class DATASET_API Execute {
   std::shared_ptr<ExtraInfo> info_;
 
 #if defined(ENABLE_D)
-  // Ascend910B
+  // AlanA2G
   device::DeviceContext *device_context_ = nullptr;
   size_t stream_id_;
 #endif

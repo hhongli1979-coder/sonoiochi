@@ -79,7 +79,7 @@ def test_ops_swiglu_normal(context_mode, dim):
     np.testing.assert_allclose(out_grad_ms.asnumpy(), out_grad_expect, atol=1e-4, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('dim', [2])
@@ -107,7 +107,7 @@ def test_ops_swiglu_bfloat16(context_mode, dim):
     np.testing.assert_allclose(out_grad_ms.asnumpy(), out_grad_expect, atol=5e-3, rtol=5e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_ops_swiglu_dynamic_shape():
     """

@@ -21,7 +21,7 @@ from tests.st.mindrlhf.utils import check_log
 root_path = os.path.dirname(os.path.abspath(__file__))
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='allcards', essential_mark='essential')
 def test_qwen_grpo():
     """
     Feature: test Qwen GRPO training

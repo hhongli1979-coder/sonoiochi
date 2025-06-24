@@ -66,7 +66,7 @@ def remove_ckpt(file_name):
         os.remove(file_name)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_ascend910b'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -121,7 +121,7 @@ def test_save_load_checkpoint_with_bf16_graph(mode):
 
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_ascend910b'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -176,7 +176,7 @@ def test_save_load_checkpoint_with_bf16_pynative(mode):
 
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_ascend910b'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')

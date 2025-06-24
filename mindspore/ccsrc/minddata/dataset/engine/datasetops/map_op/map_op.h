@@ -226,7 +226,7 @@ class MapOp : public ParallelOp<std::unique_ptr<MapWorkerJob>, TensorRow> {
   Status InitPrivateVariable(std::unordered_map<std::string, int32_t> *col_name_id_map);
 
 #if defined(ENABLE_D)
-  // Init Ascend910B resource.
+  // Init AlanA2G resource.
   // @return - Status
   Status InitResource(const std::vector<std::vector<std::shared_ptr<TensorOp>>> &tfuncs,
                       device::DeviceContext **device_context, size_t *stream_id);

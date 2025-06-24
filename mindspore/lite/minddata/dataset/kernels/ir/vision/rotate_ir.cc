@@ -20,7 +20,7 @@
 #include "mindspore/lite/minddata/dataset/util/validators.h"
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-#include "mindspore/lite/minddata/dataset/kernels/image/dvpp/ascend910b/dvpp_rotate_op.h"
+#include "mindspore/lite/minddata/dataset/kernels/image/dvpp/AlanA2G/dvpp_rotate_op.h"
 #endif
 
 namespace mindspore {
@@ -178,7 +178,7 @@ MapTargetDevice RotateOperation::Type() {
   if (device_target_ == "CPU") {
     return MapTargetDevice::kCpu;
   } else if (device_target_ == "Ascend") {
-    return MapTargetDevice::kAscend910B;
+    return MapTargetDevice::kAlanA2G;
   } else {
     MS_LOG(ERROR) << "Rotate: Invalid device target. It's not CPU or Ascend.";
   }

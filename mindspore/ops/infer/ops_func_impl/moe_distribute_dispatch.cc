@@ -117,7 +117,7 @@ ShapeArray MoeDistributeDispatchFuncImpl::InferShape(const PrimitivePtr &primiti
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const auto &soc_version = ms_context->ascend_soc_version();
-  if (soc_version == kAscendVersion910b) {
+  if (soc_version == kAscendVersionA2G) {
     if (BS != any_dim && K != any_dim) {
       constexpr int64_t one_node_cards = 8;
       constexpr int64_t factor = 2;
@@ -127,7 +127,7 @@ ShapeArray MoeDistributeDispatchFuncImpl::InferShape(const PrimitivePtr &primiti
   } else if (soc_version == kAscendVersion910_93) {
     ep_recv_counts_dim = ep_world_size * tp_world_size * local_expert_num;
   } else {
-    MS_LOG(EXCEPTION) << "'MoeDistributeDispatch' only support [" << kAscendVersion910b << ", " << kAscendVersion910_93
+    MS_LOG(EXCEPTION) << "'MoeDistributeDispatch' only support [" << kAscendVersionA2G << ", " << kAscendVersion910_93
                       << "], but got " << soc_version;
   }
 

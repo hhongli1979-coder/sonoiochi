@@ -66,7 +66,7 @@ def generate_inputs():
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_arm_AlanA2G_training
 @pytest.mark.parametrize("mode", ["kbk", "pyboost"])
 def test_silent_check_v3_static_shape(mode):
     """
@@ -85,7 +85,7 @@ def test_silent_check_v3_static_shape(mode):
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_arm_AlanA2G_training
 def test_silent_check_v3_dyn_shape():
     """
     Feature: SilentCheckV3.

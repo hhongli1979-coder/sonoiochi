@@ -111,7 +111,7 @@ def prompt_flash_attention_func(query, key, value, num_heads, num_key_value_head
                                   num_key_value_heads, sparse_mode, inner_precise)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
 @pytest.mark.parametrize('input_layout', ["BSH", "BNSD"])
 def test_ops_prompt_flash_attention_dynamic(mode, input_layout):
@@ -151,7 +151,7 @@ def test_ops_prompt_flash_attention_dynamic(mode, input_layout):
              "prompt_flash_attention", disable_input_check=True, disable_yaml_check=True, disable_grad=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
 @pytest.mark.parametrize('input_layout', ["BSH"])
 def test_ops_prompt_flash_attention_dynamic_all_params(mode, input_layout):

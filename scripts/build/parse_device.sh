@@ -65,8 +65,8 @@ parse_device()
         ENABLE_CPU="on"
         export ENABLE_MPI="on"
         export ENABLE_INTERNAL_KERNELS="on"
-      # universal ascend package, building 910b package by giving specific -V 910b instruction
-      elif [[ "X$DEVICE_VERSION" == "X910" || "X$DEVICE_VERSION" == "X910b" || "X$DEVICE_VERSION" == "Xa5" ]]; then
+      # universal ascend package, building A2G package by giving specific -V A2G instruction
+      elif [[ "X$DEVICE_VERSION" == "X910" || "X$DEVICE_VERSION" == "XA2G" || "X$DEVICE_VERSION" == "Xa5" ]]; then
         export ENABLE_D="on"
         export ENABLE_ACL="on"
         ENABLE_CPU="on"

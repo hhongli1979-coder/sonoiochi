@@ -29,7 +29,7 @@ constexpr double csv_value = 0.044714998453855515;
 // gelu(x) = 0.5 *x * (1 + 2/(1 + e^{-2y}) - 1) = x/(1 + e^{-2y})
 // After expanding, we find that the number of basic operators has reduced from 14 to 8, and memory can be reused
 // (only input and output memory are needed to complete one GELU operation). Reflected in AKG, for 1024x1024 float16
-// performing GELU, the original expansion on 910B required 64 cores, while the new code only needs 32 cores.
+// performing GELU, the original expansion on A2G required 64 cores, while the new code only needs 32 cores.
 // Moreover, the basic instructions have been significantly reduced, leading to an 18% improvement in kernel
 // performance.
 NodePtr GeLUByTanh(const inner::GraphBuilder &gb, const NodePtr &input_x, const TypeId dtype) {

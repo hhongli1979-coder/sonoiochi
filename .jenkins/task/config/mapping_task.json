@@ -466,7 +466,7 @@
     ],
     "LLT": [
       "Smoke_Ascend",
-      "Smoke_Ascend910B"
+      "Smoke_AlanA2G"
     ],
     "ENVIRONMENT": "LINUX"
   },
@@ -1037,7 +1037,7 @@
       "Smoke_Lite_GRAPH_KERNEL_ARM_ASCEND",
       "Smoke_Lite_GRAPH_KERNEL_ARM_CPU",
       "Smoke_Lite_ARM64_GE_CLOUD_ASCEND",
-      "Smoke_Lite_ARM64_ASCEND910B_Large_Model_Inference"
+      "Smoke_Lite_ARM64_AlanA2G_Large_Model_Inference"
     ],
     "ENVIRONMENT": "LITE"
   },
@@ -1336,7 +1336,7 @@
       "Smoke_Lite_X86_AVX512_MINDIR",
       "Smoke_Lite_X86_QUANT",
       "Smoke_Lite_ARM64_GE_CLOUD_ASCEND",
-      "Smoke_Lite_ARM64_ASCEND910B_Large_Model_Inference",
+      "Smoke_Lite_ARM64_AlanA2G_Large_Model_Inference",
       "Smoke_Lite_ARM64_TF",
       "Smoke_Lite_ARM64_ONNX",
       "Smoke_Lite_ARM64_TFLITE",

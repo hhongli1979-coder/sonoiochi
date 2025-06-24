@@ -128,7 +128,7 @@ def test_ops_index_backward(context_mode):
     np.testing.assert_allclose(output_b.asnumpy(), expect_b, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
 def test_ops_index_bf16(context_mode):
@@ -148,7 +148,7 @@ def test_ops_index_bf16(context_mode):
     np.testing.assert_allclose(output.float().asnumpy(), expect, rtol=4e-3, atol=4e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b']
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G']
           , level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_index_dynamic_shape():
     """

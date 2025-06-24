@@ -3446,7 +3446,7 @@ size_t GetDeviceCapacity() {
   size_t size_from_context;
   auto max_device_memory = runtime::RuntimeConf::GetInstance()->mem_max_size();
   float total_device_memory = 32.0f;
-  if (context->ascend_soc_version() == kAscendVersion910b || context->ascend_soc_version() == kAscendVersion910_93) {
+  if (context->ascend_soc_version() == kAscendVersionA2G || context->ascend_soc_version() == kAscendVersion910_93) {
     total_device_memory = 64.0f;
   }
   if (max_device_memory <= total_device_memory) {

@@ -94,7 +94,7 @@ def test_ops_softshrink_normal(context_mode, dtype):
     np.testing.assert_allclose(output_b3.asnumpy(), expect_b3, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
@@ -119,7 +119,7 @@ def test_ops_softshrink_vmap(context_mode):
     np.testing.assert_allclose(output3.asnumpy(), expect3, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'platform_gpu', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @test_utils.run_test_with_On
 def test_softshrink_dynamic_shape():

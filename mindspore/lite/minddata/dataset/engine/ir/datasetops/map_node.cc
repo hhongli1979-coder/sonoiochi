@@ -100,7 +100,7 @@ Status MapNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_ops) {
   bool cpu_op_flag = false;
   std::string op_names = "";
   for (const auto &op : operations_) {
-    if (op->Type() == MapTargetDevice::kAscend910B) {
+    if (op->Type() == MapTargetDevice::kAlanA2G) {
       dvpp_op_flag = true;
     } else {
       cpu_op_flag = true;

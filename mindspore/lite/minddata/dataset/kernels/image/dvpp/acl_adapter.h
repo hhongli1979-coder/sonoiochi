@@ -82,89 +82,89 @@ class AclAdapter {
   int FreeHost(void *host_ptr) const;
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-  // Ascend910B
-  APP_ERROR DvppAdjustBrightness(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                 std::shared_ptr<DeviceTensorAscend910B> *output, float factor);
+  // AlanA2G
+  APP_ERROR DvppAdjustBrightness(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                 std::shared_ptr<DeviceTensorAlanA2G> *output, float factor);
 
-  APP_ERROR DvppAdjustContrast(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                               std::shared_ptr<DeviceTensorAscend910B> *output, float factor);
+  APP_ERROR DvppAdjustContrast(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                               std::shared_ptr<DeviceTensorAlanA2G> *output, float factor);
 
-  APP_ERROR DvppAdjustHue(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                          std::shared_ptr<DeviceTensorAscend910B> *output, float factor);
+  APP_ERROR DvppAdjustHue(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                          std::shared_ptr<DeviceTensorAlanA2G> *output, float factor);
 
-  APP_ERROR DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                 std::shared_ptr<DeviceTensorAscend910B> *output, float factor);
+  APP_ERROR DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                 std::shared_ptr<DeviceTensorAlanA2G> *output, float factor);
 
-  APP_ERROR DvppAdjustSharpness(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                std::shared_ptr<DeviceTensorAscend910B> *output, float factor);
+  APP_ERROR DvppAdjustSharpness(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                std::shared_ptr<DeviceTensorAlanA2G> *output, float factor);
 
-  APP_ERROR DvppAffine(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                       std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &matrix,
+  APP_ERROR DvppAffine(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                       std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<float> &matrix,
                        uint32_t interpolation_mode, uint32_t padding_mode, const std::vector<float> &fill);
 
-  APP_ERROR DvppAutoContrast(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                             std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &cutoff,
+  APP_ERROR DvppAutoContrast(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                             std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<float> &cutoff,
                              const std::vector<uint32_t> &ignore);
-  APP_ERROR DvppConvertColor(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                             std::shared_ptr<DeviceTensorAscend910B> *output, ConvertMode convertMode);
+  APP_ERROR DvppConvertColor(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                             std::shared_ptr<DeviceTensorAlanA2G> *output, ConvertMode convertMode);
 
-  APP_ERROR DvppCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                     std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left, uint32_t height,
+  APP_ERROR DvppCrop(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                     std::shared_ptr<DeviceTensorAlanA2G> *output, uint32_t top, uint32_t left, uint32_t height,
                      uint32_t width);
 
-  APP_ERROR DvppDecode(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                       std::shared_ptr<DeviceTensorAscend910B> *output);
+  APP_ERROR DvppDecode(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                       std::shared_ptr<DeviceTensorAlanA2G> *output);
 
-  APP_ERROR DvppEqualize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                         std::shared_ptr<DeviceTensorAscend910B> *output);
+  APP_ERROR DvppEqualize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                         std::shared_ptr<DeviceTensorAlanA2G> *output);
 
-  APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                      std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left, uint32_t height,
+  APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                      std::shared_ptr<DeviceTensorAlanA2G> *output, uint32_t top, uint32_t left, uint32_t height,
                       uint32_t width, const std::vector<float> &value);
 
-  APP_ERROR DvppGaussianBlur(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                             std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<int64_t> &kernel_size,
+  APP_ERROR DvppGaussianBlur(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                             std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<int64_t> &kernel_size,
                              const std::vector<float> &sigma, uint32_t padding_mode);
 
-  APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                               std::shared_ptr<DeviceTensorAscend910B> *output);
+  APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                               std::shared_ptr<DeviceTensorAlanA2G> *output);
 
-  APP_ERROR DvppInvert(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                       std::shared_ptr<DeviceTensorAscend910B> *output);
+  APP_ERROR DvppInvert(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                       std::shared_ptr<DeviceTensorAlanA2G> *output);
 
-  APP_ERROR DvppNormalize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                          std::shared_ptr<DeviceTensorAscend910B> *output, std::vector<float> mean,
+  APP_ERROR DvppNormalize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                          std::shared_ptr<DeviceTensorAlanA2G> *output, std::vector<float> mean,
                           std::vector<float> std, bool is_hwc);
 
-  APP_ERROR DvppPad(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                    std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<int64_t> &padding,
+  APP_ERROR DvppPad(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                    std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<int64_t> &padding,
                     uint32_t padding_mode, const std::vector<float> &fill);
 
-  APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                            std::shared_ptr<DeviceTensorAscend910B> *output,
+  APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                            std::shared_ptr<DeviceTensorAlanA2G> *output,
                             const std::vector<std::vector<int32_t>> &start_points,
                             const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation);
 
-  APP_ERROR DvppPosterize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                          std::shared_ptr<DeviceTensorAscend910B> *output, uint8_t bits);
+  APP_ERROR DvppPosterize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                          std::shared_ptr<DeviceTensorAlanA2G> *output, uint8_t bits);
 
-  APP_ERROR DvppResize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                       std::shared_ptr<DeviceTensorAscend910B> *output, int32_t output_height, int32_t output_width,
+  APP_ERROR DvppResize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                       std::shared_ptr<DeviceTensorAlanA2G> *output, int32_t output_height, int32_t output_width,
                        double fx, double fy, InterpolationMode mode);
 
-  APP_ERROR DvppResizedCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                            std::shared_ptr<DeviceTensorAscend910B> *output, int32_t top, int32_t left, int32_t height,
+  APP_ERROR DvppResizedCrop(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                            std::shared_ptr<DeviceTensorAlanA2G> *output, int32_t top, int32_t left, int32_t height,
                             int32_t width, int32_t output_height, int32_t output_width,
                             InterpolationMode interpolation);
 
-  APP_ERROR DvppRotate(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                       std::shared_ptr<DeviceTensorAscend910B> *output, float degrees, InterpolationMode mode,
+  APP_ERROR DvppRotate(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                       std::shared_ptr<DeviceTensorAlanA2G> *output, float degrees, InterpolationMode mode,
                        bool expand, const std::vector<float> &center, const std::vector<float> &fill);
-  APP_ERROR DvppSolarize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                         std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &threshold);
+  APP_ERROR DvppSolarize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                         std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<float> &threshold);
 
-  APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                             std::shared_ptr<DeviceTensorAscend910B> *output);
+  APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                             std::shared_ptr<DeviceTensorAlanA2G> *output);
 
   // acl
   APP_ERROR GetSocName(std::string *soc_name);
@@ -229,7 +229,7 @@ class AclAdapter {
   aclrtMemcpyFunObj aclrt_memcpy_fun_obj_;
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-  // Ascend910B
+  // AlanA2G
   DvppAdjustBrightnessFunObj dvpp_brightness_fun_obj_;
   DvppAdjustContrastFunObj dvpp_contrast_fun_obj_;
   DvppAdjustHueFunObj dvpp_hue_fun_obj_;

@@ -109,7 +109,7 @@ enum class DATASET_API MapTargetDevice {
   kCpu = 0,     ///< CPU Device.
   kGpu,         ///< Gpu Device.
   kAscend310,   ///<
-  kAscend910B,  ///<
+  kAlanA2G,  ///<
   kInvalid = 100
 };
 

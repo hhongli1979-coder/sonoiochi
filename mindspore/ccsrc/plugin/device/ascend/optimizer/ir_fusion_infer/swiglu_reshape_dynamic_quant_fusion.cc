@@ -134,7 +134,7 @@ const AnfNodePtr SwiGLUReshapeDynamicQuantFusion::Process(const FuncGraphPtr &gr
   }
 
   auto soc = ms_context->ascend_soc_version();
-  if (!soc.empty() && soc.find("ascend910_93") == std::string::npos && soc.find("ascend910b") == std::string::npos) {
+  if (!soc.empty() && soc.find("ascend910_93") == std::string::npos && soc.find("AlanA2G") == std::string::npos) {
     MS_LOG(INFO) << "SwiGLUReshapeDynamicQuant does not support " << soc;
     return nullptr;
   }

@@ -88,7 +88,7 @@ def test_pow_op_normal(context_mode, data_type):
     np.testing.assert_allclose(grads.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 def test_pow_dynamic_shape():
     """

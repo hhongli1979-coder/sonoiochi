@@ -112,7 +112,7 @@ def test_min(mode, data_dtype):
     min_max_case(min_, np_min, data_dtype=data_dtype)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_min_nan(mode):
     """
@@ -166,7 +166,7 @@ def test_min_tensor(mode, data_dtype):
     compare(output, expect)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [context.PYNATIVE_MODE])
 @pytest.mark.parametrize('data_dtype', ["bfloat16"])
 def test_min_control_flow(mode, data_dtype):

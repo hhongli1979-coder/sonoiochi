@@ -72,8 +72,8 @@
 
 namespace mindspore {
 namespace dataset {
-APP_ERROR DvppAdjustBrightness(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                               std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR DvppAdjustBrightness(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                               std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   MS_LOG(DEBUG) << "Begin execute adjust brightness.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -108,9 +108,9 @@ APP_ERROR DvppAdjustBrightness(const std::shared_ptr<DeviceTensorAscend910B> &in
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_ADJUST_BRIGHTNESS_FAIL;
@@ -163,8 +163,8 @@ APP_ERROR DvppAdjustBrightness(const std::shared_ptr<DeviceTensorAscend910B> &in
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppAdjustContrast(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                             std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR DvppAdjustContrast(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                             std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   MS_LOG(WARNING) << "Begin execute adjust contrast.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -198,9 +198,9 @@ APP_ERROR DvppAdjustContrast(const std::shared_ptr<DeviceTensorAscend910B> &inpu
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_ADJUST_CONTRAST_FAIL;
@@ -253,8 +253,8 @@ APP_ERROR DvppAdjustContrast(const std::shared_ptr<DeviceTensorAscend910B> &inpu
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppAdjustHue(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                        std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR DvppAdjustHue(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                        std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   MS_LOG(WARNING) << "Begin execute adjust hue.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -288,9 +288,9 @@ APP_ERROR DvppAdjustHue(const std::shared_ptr<DeviceTensorAscend910B> &input,
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_ADJUST_HUE_FAIL;
@@ -343,8 +343,8 @@ APP_ERROR DvppAdjustHue(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                               std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                               std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   MS_LOG(WARNING) << "Begin execute adjust saturation.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -378,9 +378,9 @@ APP_ERROR DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAscend910B> &in
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_ADJUST_SATURATION_FAIL;
@@ -433,8 +433,8 @@ APP_ERROR DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAscend910B> &in
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppAdjustSharpness(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                              std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR DvppAdjustSharpness(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                              std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   MS_LOG(WARNING) << "Begin execute adjust sharpness.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -469,9 +469,9 @@ APP_ERROR DvppAdjustSharpness(const std::shared_ptr<DeviceTensorAscend910B> &inp
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_ADJUST_SHARPNESS_FAIL;
@@ -524,8 +524,8 @@ APP_ERROR DvppAdjustSharpness(const std::shared_ptr<DeviceTensorAscend910B> &inp
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppAffine(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                     std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &matrix,
+APP_ERROR DvppAffine(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                     std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<float> &matrix,
                      uint32_t interpolation_mode, uint32_t padding_mode, const std::vector<float> &fill) {
   MS_LOG(DEBUG) << "Begin execute dvpp affine.";
   if (input == nullptr || output == nullptr) {
@@ -586,9 +586,9 @@ APP_ERROR DvppAffine(const std::shared_ptr<DeviceTensorAscend910B> &input,
     return APP_ERR_DVPP_AFFINE_FAIL;
   }
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_AFFINE_FAIL;
@@ -641,8 +641,8 @@ APP_ERROR DvppAffine(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppAutoContrast(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                           std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &cutoff,
+APP_ERROR DvppAutoContrast(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                           std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<float> &cutoff,
                            const std::vector<uint32_t> &ignore) {
   MS_LOG(DEBUG) << "Begin execute dvpp autocontrast.";
   if (input == nullptr || output == nullptr) {
@@ -704,9 +704,9 @@ APP_ERROR DvppAutoContrast(const std::shared_ptr<DeviceTensorAscend910B> &input,
     return APP_ERR_DVPP_AUTO_CONTRAST_FAIL;
   }
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_AUTO_CONTRAST_FAIL;
@@ -807,8 +807,8 @@ APP_ERROR GetDVPPConvertMode(ConvertMode convertMode, acldvppConvertMode *dvpp_m
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppConvertColor(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                           std::shared_ptr<DeviceTensorAscend910B> *output, ConvertMode convertMode) {
+APP_ERROR DvppConvertColor(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                           std::shared_ptr<DeviceTensorAlanA2G> *output, ConvertMode convertMode) {
   MS_LOG(DEBUG) << "Begin execute dvpp convertcolor.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -866,10 +866,10 @@ APP_ERROR DvppConvertColor(const std::shared_ptr<DeviceTensorAscend910B> &input,
   TensorShape shape = TensorShape(node);
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
   std::vector<int> channels = {1, 3, 4};
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true, channels) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_CONVERT_COLOR_FAIL;
@@ -939,8 +939,8 @@ APP_ERROR DvppConvertColor(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                   std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left, uint32_t height,
+APP_ERROR DvppCrop(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                   std::shared_ptr<DeviceTensorAlanA2G> *output, uint32_t top, uint32_t left, uint32_t height,
                    uint32_t width) {
   MS_LOG(DEBUG) << "Begin execute dvpp crop.";
   if (input == nullptr || output == nullptr) {
@@ -977,9 +977,9 @@ APP_ERROR DvppCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
                     static_cast<int64_t>(input->GetShape()[kChannelIndexHWC + 1])};
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_CROP_FAIL;
@@ -1034,8 +1034,8 @@ APP_ERROR DvppCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                    std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left, uint32_t height,
+APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                    std::shared_ptr<DeviceTensorAlanA2G> *output, uint32_t top, uint32_t left, uint32_t height,
                     uint32_t width, const std::vector<float> &value) {
   MS_LOG(DEBUG) << "Begin execute dvpp erase.";
   if (input == nullptr || output == nullptr) {
@@ -1096,9 +1096,9 @@ APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
     return APP_ERR_DVPP_ERASE_FAIL;
   }
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_ERASE_FAIL;
@@ -1165,17 +1165,17 @@ APP_ERROR DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppDecode(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                     std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR DvppDecode(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                     std::shared_ptr<DeviceTensorAlanA2G> *output) {
   MS_LOG(DEBUG) << "Begin execute dvpp decode.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
     return APP_ERR_DVPP_JPEG_DECODE_FAIL;
   }
 
-  // the output DeviceTensorAscend910B had been created in npu_map_job.cc,
+  // the output DeviceTensorAlanA2G had been created in npu_map_job.cc,
   // because we need get image height and width from the JPEG header
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = *output;
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = *output;
 
   // call DVPP step1
   uint64_t workspace_size = 0;
@@ -1226,8 +1226,8 @@ APP_ERROR DvppDecode(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppEqualize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                       std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR DvppEqualize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                       std::shared_ptr<DeviceTensorAlanA2G> *output) {
   MS_LOG(DEBUG) << "Begin execute dvpp equalize.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -1262,9 +1262,9 @@ APP_ERROR DvppEqualize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_EQUALIZE_FAIL;
@@ -1319,8 +1319,8 @@ APP_ERROR DvppEqualize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppGaussianBlur(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                           std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<int64_t> &kernel_size,
+APP_ERROR DvppGaussianBlur(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                           std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<int64_t> &kernel_size,
                            const std::vector<float> &sigma, uint32_t padding_mode) {
   MS_LOG(DEBUG) << "Begin execute dvpp GaussianBlur.";
   if (input == nullptr || output == nullptr) {
@@ -1381,9 +1381,9 @@ APP_ERROR DvppGaussianBlur(const std::shared_ptr<DeviceTensorAscend910B> &input,
     return APP_ERR_DVPP_GAUSSIAN_BLUR_FAIL;
   }
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_GAUSSIAN_BLUR_FAIL;
@@ -1436,8 +1436,8 @@ APP_ERROR DvppGaussianBlur(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                             std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                             std::shared_ptr<DeviceTensorAlanA2G> *output) {
   MS_LOG(DEBUG) << "Begin execute dvpp horizontal flip.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -1472,9 +1472,9 @@ APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &inpu
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_HORIZONTAL_FLIP_FAIL;
@@ -1529,8 +1529,8 @@ APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &inpu
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppInvert(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                     std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR DvppInvert(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                     std::shared_ptr<DeviceTensorAlanA2G> *output) {
   MS_LOG(DEBUG) << "Begin execute dvpp invert.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -1565,9 +1565,9 @@ APP_ERROR DvppInvert(const std::shared_ptr<DeviceTensorAscend910B> &input,
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_INVERT_FAIL;
@@ -1620,8 +1620,8 @@ APP_ERROR DvppInvert(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppNormalize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                        std::shared_ptr<DeviceTensorAscend910B> *output, std::vector<float> mean,
+APP_ERROR DvppNormalize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                        std::shared_ptr<DeviceTensorAlanA2G> *output, std::vector<float> mean,
                         std::vector<float> std, bool is_hwc) {
   MS_LOG(DEBUG) << "Begin execute dvpp normalize.";
   if (input == nullptr || output == nullptr) {
@@ -1675,9 +1675,9 @@ APP_ERROR DvppNormalize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   TensorShape shape = input->GetShape();
   DataType type(DataType::DE_FLOAT32);
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, is_hwc) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_NORMALIZE_FAIL;
@@ -1755,7 +1755,7 @@ APP_ERROR DvppNormalize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppPad(const std::shared_ptr<DeviceTensorAscend910B> &input, std::shared_ptr<DeviceTensorAscend910B> *output,
+APP_ERROR DvppPad(const std::shared_ptr<DeviceTensorAlanA2G> &input, std::shared_ptr<DeviceTensorAlanA2G> *output,
                   const std::vector<int64_t> &padding, uint32_t padding_mode, const std::vector<float> &fill) {
   MS_LOG(DEBUG) << "Begin execute dvpp Pad.";
   if (input == nullptr || output == nullptr) {
@@ -1823,9 +1823,9 @@ APP_ERROR DvppPad(const std::shared_ptr<DeviceTensorAscend910B> &input, std::sha
     return APP_ERR_DVPP_PAD_FAIL;
   }
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(output_shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(output_shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_PAD_FAIL;
@@ -1878,8 +1878,8 @@ APP_ERROR DvppPad(const std::shared_ptr<DeviceTensorAscend910B> &input, std::sha
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                          std::shared_ptr<DeviceTensorAscend910B> *output,
+APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                          std::shared_ptr<DeviceTensorAlanA2G> *output,
                           const std::vector<std::vector<int32_t>> &start_points,
                           const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation) {
   MS_LOG(DEBUG) << "Begin execute dvpp Perspective.";
@@ -1964,9 +1964,9 @@ APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAscend910B> &input,
     return APP_ERR_DVPP_PERSPECTIVE_FAIL;
   }
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_PERSPECTIVE_FAIL;
@@ -2028,8 +2028,8 @@ APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppPosterize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                        std::shared_ptr<DeviceTensorAscend910B> *output, uint8_t bits) {
+APP_ERROR DvppPosterize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                        std::shared_ptr<DeviceTensorAlanA2G> *output, uint8_t bits) {
   MS_LOG(DEBUG) << "Begin execute dvpp posterize flip.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -2063,9 +2063,9 @@ APP_ERROR DvppPosterize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_POSTERIZE_FAIL;
@@ -2118,8 +2118,8 @@ APP_ERROR DvppPosterize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppResize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                     std::shared_ptr<DeviceTensorAscend910B> *output, int32_t output_height, int32_t output_width,
+APP_ERROR DvppResize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                     std::shared_ptr<DeviceTensorAlanA2G> *output, int32_t output_height, int32_t output_width,
                      double fx, double fy, InterpolationMode mode) {
   MS_LOG(DEBUG) << "Begin execute dvpp resize.";
   if (input == nullptr || output == nullptr) {
@@ -2149,9 +2149,9 @@ APP_ERROR DvppResize(const std::shared_ptr<DeviceTensorAscend910B> &input,
                     static_cast<int>(input->GetShape()[kChannelIndexHWC + 1])};
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_RESIZE_FAIL;
@@ -2213,8 +2213,8 @@ APP_ERROR DvppResize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppResizedCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                          std::shared_ptr<DeviceTensorAscend910B> *output, int32_t top, int32_t left, int32_t height,
+APP_ERROR DvppResizedCrop(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                          std::shared_ptr<DeviceTensorAlanA2G> *output, int32_t top, int32_t left, int32_t height,
                           int32_t width, int32_t output_height, int32_t output_width, InterpolationMode mode) {
   MS_LOG(DEBUG) << "Begin execute dvpp crop and resize.";
   if (input == nullptr || output == nullptr) {
@@ -2266,9 +2266,9 @@ APP_ERROR DvppResizedCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
                     static_cast<int>(input->GetShape()[kChannelIndexHWC + 1])};
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_RESIZED_CROP_FAIL;
@@ -2343,8 +2343,8 @@ APP_ERROR DvppResizedCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppSolarize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                       std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &threshold) {
+APP_ERROR DvppSolarize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                       std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<float> &threshold) {
   MS_LOG(DEBUG) << "Begin execute solarize.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -2382,9 +2382,9 @@ APP_ERROR DvppSolarize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   // create float array
   aclFloatArray *dvpp_threshold = aclCreateFloatArray(threshold.data(), threshold.size());
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_SOLARIZE_FAIL;
@@ -2437,8 +2437,8 @@ APP_ERROR DvppSolarize(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                           std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                           std::shared_ptr<DeviceTensorAlanA2G> *output) {
   MS_LOG(DEBUG) << "Begin execute dvpp vertical flip.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
@@ -2472,9 +2472,9 @@ APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
   TensorShape shape = input->GetShape();
   DataType type = input->GetType();
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_VERTICAL_FLIP_FAIL;
@@ -2529,8 +2529,8 @@ APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
   return APP_ERR_OK;
 }
 
-APP_ERROR DvppRotate(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                     std::shared_ptr<DeviceTensorAscend910B> *output, float degrees, InterpolationMode mode,
+APP_ERROR DvppRotate(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                     std::shared_ptr<DeviceTensorAlanA2G> *output, float degrees, InterpolationMode mode,
                      bool expand, const std::vector<float> &center, const std::vector<float> &fill) {
   MS_LOG(DEBUG) << "Begin execute dvpp rotate.";
   if (input == nullptr || output == nullptr) {
@@ -2655,9 +2655,9 @@ APP_ERROR DvppRotate(const std::shared_ptr<DeviceTensorAscend910B> &input,
     return APP_ERR_DVPP_ROTATE_FAIL;
   }
 
-  // create output DeviceTensorAscend910B
-  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+  // create output DeviceTensorAlanA2G
+  std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+  if (DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
                                                  &device_tensor, true) != Status::OK()) {
     MS_LOG(ERROR) << "Create output device tensor failed.";
     return APP_ERR_DVPP_ROTATE_FAIL;

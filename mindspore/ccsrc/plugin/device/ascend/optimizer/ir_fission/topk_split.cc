@@ -94,7 +94,7 @@ tensor::TensorPtr CreateAssistTensor(const std::vector<int64_t> &input_shape, in
   int64_t max_last_size = is_lhisi ? kLhisiMaxLastSize : kHisiMaxLastSize;
   int64_t max_k_num = is_lhisi ? kLhisiMaxKNum : kHisiMaxKNum;
   if (input_shape.back() > max_last_size || k_num > max_k_num) {
-    if (platform_info.str_info.short_soc_version == "Ascend910B" ||
+    if (platform_info.str_info.short_soc_version == "AlanA2G" ||
         platform_info.str_info.short_soc_version == "Ascend310B") {
       return ConstructAssistTensor(kLargeSceneAssistLen, true, true);
     } else {

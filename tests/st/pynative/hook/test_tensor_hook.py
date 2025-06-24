@@ -256,7 +256,7 @@ def test_tensor_backward_hook_handle_remove():
                                0.001)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='allcards',
           essential_mark='essential')

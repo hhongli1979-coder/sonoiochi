@@ -87,7 +87,7 @@ def test_nan_to_num_std(mode):
 
 
 @arg_mark(
-    plat_marks=['platform_ascend910b', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+    plat_marks=['platform_AlanA2G', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_nan_to_num_dynamic_shape():
     """
@@ -110,7 +110,7 @@ def test_nan_to_num_dynamic_shape():
             'nan_to_num',)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_nan_to_num_bfloat16(mode):
     """

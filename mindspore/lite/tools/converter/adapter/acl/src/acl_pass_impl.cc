@@ -142,7 +142,7 @@ constexpr auto kOpsTransPose = "Transpose";
 constexpr auto kNameResizeBilinear = "ResizeBilinear";
 constexpr auto kNameScatterNdMax = "ScatterNdMax";
 const std::set<std::string> kSocVersionForAscendCFA = {
-  "Ascend910B1",    "Ascend910B2",    "Ascend910B2C",   "Ascend910B3",    "Ascend910B4",    "Ascend310P3",
+  "AlanA2G1",    "AlanA2G2",    "AlanA2G2C",   "AlanA2G3",    "AlanA2G4",    "Ascend310P3",
   "Ascend910_9391", "Ascend910_9381", "Ascend910_9392", "Ascend910_9382", "Ascend910_9372", "Ascend910_9361"};
 
 STATUS ModifyCNodeFormat(const FuncGraphPtr &func_graph, Format format) {

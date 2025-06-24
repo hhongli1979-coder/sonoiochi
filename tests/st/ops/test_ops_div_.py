@@ -86,7 +86,7 @@ def ops_div_binary_case4(input_binary_data=None, output_binary_data=None):
     output = inplace_div_rounding_mode_backward_func(Tensor(input_binary_data[0]), 9, 'floor')
     assert np.allclose(output[0].asnumpy(), output_binary_data, 1e-04, 1e-04)
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -104,7 +104,7 @@ def test_inplace_div_backward(mode):
     ops_div_binary_case4()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -153,7 +153,7 @@ def test_ops_inplace_div_dynamic_shape(rounding_mode):
             "inplace_divmods", disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'],
             inplace_update=True)
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -172,7 +172,7 @@ def test_inplace_div_char(mode):
     output = inplace_div_char_forward_func(input1, input2)
     assert np.allclose(output.asnumpy(), output_np, 1e-04, 1e-04)
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')

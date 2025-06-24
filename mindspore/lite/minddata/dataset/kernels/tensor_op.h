@@ -79,9 +79,9 @@ constexpr char kDvppDecodeResizeCropJpegOp[] = "DvppDecodeResizeCropJpegOp";
 constexpr char kDvppDecodeResizeJpegOp[] = "DvppDecodeResizeJpegOp";
 constexpr char kDvppDecodeJpegOp[] = "DvppDecodeJpegOp";
 constexpr char kDvppDecodePngOp[] = "DvppDecodePngOp";
-constexpr char kDvppNormalizeOp[] = "DvppNormalizeOp";  // used by Ascend310 and Ascend910B
+constexpr char kDvppNormalizeOp[] = "DvppNormalizeOp";  // used by Ascend310 and AlanA2G
 constexpr char kDvppResizeJpegOp[] = "DvppResizeJpegOp";
-// Ascend910B DVPP used for Python Interface API
+// AlanA2G DVPP used for Python Interface API
 constexpr char kDvppAdjustBrightnessOp[] = "DvppAdjustBrightnessOp";
 constexpr char kDvppAdjustContrastOp[] = "DvppAdjustContrastOp";
 constexpr char kDvppAdjustHueOp[] = "DvppAdjustHueOp";

@@ -122,7 +122,7 @@ def ops_var_binary_case7(input_binary_data=None, output_binary_data=None):
 def ops_var_binary_case8(input_binary_data=None, output_binary_data=None):
     ops_var_binary_compare(input_binary_data, output_binary_data, (0, 4), 3, False)
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_ops_var_binary_cases(mode):
@@ -145,7 +145,7 @@ def test_ops_var_binary_cases(mode):
     ops_var_binary_case7()
     ops_var_binary_case8()
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_ops_var_dynamic():
     """

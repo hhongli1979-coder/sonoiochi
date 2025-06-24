@@ -63,7 +63,7 @@ def test_ops_not_equal_normal(context_mode):
     not_equal_backward_func(ms.Tensor(x), ms.Tensor(other))
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_not_equal_bf16(context_mode):
     """

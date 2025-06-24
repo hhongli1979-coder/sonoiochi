@@ -104,7 +104,7 @@ def test_func_dropout_normal(mode, dtype):
     compare_grad(x1_np, p1, grad)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_func_dropout_bfloat16(context_mode):
     """
@@ -187,7 +187,7 @@ def test_nn_DropoutExt_normal(mode):
         compare_func(x_np, p, x)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_nn_DropoutExt_bf16(context_mode):
     """
@@ -219,7 +219,7 @@ class DropoutExtCell(Cell):
         return self.dropout_ext(x, p, self.seed, self.offset)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_AlanA2G', 'platform_ascend'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_DropoutExt_normal(context_mode):

@@ -71,7 +71,7 @@ def test_logical_xor_forward(mode):
 
 
 @pytest.mark.level1
-@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_arm_AlanA2G_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_logical_xor_bfloat16(mode):

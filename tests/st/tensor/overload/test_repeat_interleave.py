@@ -37,7 +37,7 @@ class Net2(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu',
-                      'platform_ascend', 'platform_ascend910b'],
+                      'platform_ascend', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -104,14 +104,14 @@ def test_repeat_interleave_pyboost_fault(mode):
     net4 = Net4()
     input_x = Tensor(np.array([1, 2, 3]), ms.int32)
     # aclnn oprrator only supports ascend 910b
-    if ms.get_context('device_target') != 'platform_ascend910b':
+    if ms.get_context('device_target') != 'platform_AlanA2G':
         with pytest.raises(RuntimeError):
             net4(input_x, 2, None, None)
             _pynative_executor.sync()
         return
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')

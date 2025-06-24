@@ -64,12 +64,12 @@ class ComposeOperation : public TensorOperation {
 
   static Status from_json(const nlohmann::json &op_params, std::shared_ptr<TensorOperation> *operation);
 
-  // Get the compose type: kInvalid / kAscend910B / kCpu.
+  // Get the compose type: kInvalid / kAlanA2G / kCpu.
   virtual MapTargetDevice Type() {
     bool have_dvpp = false;
     bool have_cpu = false;
     for (auto &item : transforms_) {
-      if (item->Type() == MapTargetDevice::kAscend910B) {
+      if (item->Type() == MapTargetDevice::kAlanA2G) {
         have_dvpp = true;
       } else if (item->Type() == MapTargetDevice::kCpu) {
         have_cpu = true;
@@ -83,7 +83,7 @@ class ComposeOperation : public TensorOperation {
       MS_LOG(ERROR) << "Currently, it is not supported to mix DVPP transforms with CPU transforms in Compose.";
       return MapTargetDevice::kInvalid;
     } else if (have_dvpp) {
-      return MapTargetDevice::kAscend910B;
+      return MapTargetDevice::kAlanA2G;
     } else {
       return MapTargetDevice::kCpu;
     }

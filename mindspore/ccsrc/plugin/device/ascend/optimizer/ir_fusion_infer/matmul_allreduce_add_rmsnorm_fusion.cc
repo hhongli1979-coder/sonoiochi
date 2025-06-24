@@ -73,9 +73,9 @@ bool MatMulAllReduceAddRmsNormFusion::IsSupport(const AnfNodePtr &node, const Fu
     return false;
   }
 
-  // only support ascend910b
+  // only support AlanA2G
   auto soc_version = ms_context->ascend_soc_version();
-  if (soc_version != kAscendVersion910b) {
+  if (soc_version != kAscendVersionA2G) {
     MS_LOG(INFO) << "MatMulAllReduceAddRmsNorm does not support soc version " << soc_version;
     return false;
   }

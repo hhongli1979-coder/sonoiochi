@@ -48,7 +48,7 @@ class NetKwFault2(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
-                      'platform_ascend910b'],
+                      'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -69,7 +69,7 @@ def test_divide_none(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
-                      'platform_ascend910b'],
+                      'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -90,7 +90,7 @@ def test_divide_floor(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
-                      'platform_ascend910b'],
+                      'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -111,7 +111,7 @@ def test_divide_trunc(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
-                      'platform_ascend910b'],
+                      'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')

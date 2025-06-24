@@ -54,8 +54,8 @@ Status TensorOp::Compute(const std::shared_ptr<DeviceTensor> &input, std::shared
 }
 
 #if defined(ENABLE_D)
-Status TensorOp::Compute(const std::vector<std::shared_ptr<DeviceTensorAscend910B>> &input,
-                         std::vector<std::shared_ptr<DeviceTensorAscend910B>> *output) {
+Status TensorOp::Compute(const std::vector<std::shared_ptr<DeviceTensorAlanA2G>> &input,
+                         std::vector<std::shared_ptr<DeviceTensorAlanA2G>> *output) {
   IO_CHECK_VECTOR(input, output);
   if (OneToOne()) {
     CHECK_FAIL_RETURN_UNEXPECTED(input.size() == 1, "The op is OneToOne, can only accept one tensor as input.");
@@ -66,12 +66,12 @@ Status TensorOp::Compute(const std::vector<std::shared_ptr<DeviceTensorAscend910
   RETURN_STATUS_UNEXPECTED("Is this TensorOp oneToOne? If no, please implement this Compute() in the derived class.");
 }
 
-Status TensorOp::Compute(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                         std::shared_ptr<DeviceTensorAscend910B> *output) {
+Status TensorOp::Compute(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                         std::shared_ptr<DeviceTensorAlanA2G> *output) {
   IO_CHECK(input, output);
   RETURN_STATUS_UNEXPECTED(
     "Wrong Compute() function is called. This is a function for operators which can be executed by"
-    " Ascend910B device. If so, please implement it in the derived class.");
+    " AlanA2G device. If so, please implement it in the derived class.");
 }
 #endif
 

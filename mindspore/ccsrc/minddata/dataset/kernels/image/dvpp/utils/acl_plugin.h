@@ -21,7 +21,7 @@
 
 #include "minddata/dataset/core/device_tensor.h"
 #if defined(ENABLE_D)
-#include "minddata/dataset/core/device_tensor_ascend910b.h"
+#include "minddata/dataset/core/device_tensor_AlanA2G.h"
 #endif
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/include/dataset/constants.h"
@@ -80,88 +80,88 @@ PLUGIN_METHOD(aclrtMemcpy, int, void *, size_t, const void *, size_t, int);
 ORIGIN_METHOD(aclrtFreeHost, int, void *);
 
 #if defined(ENABLE_D)
-// Ascend910B
-PLUGIN_METHOD(DvppAdjustBrightness, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, float);
+// AlanA2G
+PLUGIN_METHOD(DvppAdjustBrightness, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, float);
 
-PLUGIN_METHOD(DvppAdjustContrast, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, float);
+PLUGIN_METHOD(DvppAdjustContrast, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, float);
 
-PLUGIN_METHOD(DvppAdjustHue, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, float);
+PLUGIN_METHOD(DvppAdjustHue, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, float);
 
-PLUGIN_METHOD(DvppAdjustSaturation, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, float);
+PLUGIN_METHOD(DvppAdjustSaturation, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, float);
 
-PLUGIN_METHOD(DvppAdjustSharpness, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, float);
+PLUGIN_METHOD(DvppAdjustSharpness, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, float);
 
-PLUGIN_METHOD(DvppAffine, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, const std::vector<float> &, uint32_t,
+PLUGIN_METHOD(DvppAffine, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, const std::vector<float> &, uint32_t,
               uint32_t, const std::vector<float> &);
 
-PLUGIN_METHOD(DvppAutoContrast, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, const std::vector<float> &,
+PLUGIN_METHOD(DvppAutoContrast, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, const std::vector<float> &,
               const std::vector<uint32_t> &);
 
-PLUGIN_METHOD(DvppConvertColor, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, mindspore::dataset::ConvertMode);
+PLUGIN_METHOD(DvppConvertColor, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, mindspore::dataset::ConvertMode);
 
-PLUGIN_METHOD(DvppCrop, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, uint32_t, uint32_t, uint32_t, uint32_t);
+PLUGIN_METHOD(DvppCrop, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, uint32_t, uint32_t, uint32_t, uint32_t);
 
-PLUGIN_METHOD(DvppDecode, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *);
+PLUGIN_METHOD(DvppDecode, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *);
 
-PLUGIN_METHOD(DvppEqualize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *);
+PLUGIN_METHOD(DvppEqualize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *);
 
-PLUGIN_METHOD(DvppErase, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, uint32_t, uint32_t, uint32_t, uint32_t,
+PLUGIN_METHOD(DvppErase, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, uint32_t, uint32_t, uint32_t, uint32_t,
               const std::vector<float> &);
 
-PLUGIN_METHOD(DvppGaussianBlur, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, const std::vector<int64_t> &,
+PLUGIN_METHOD(DvppGaussianBlur, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, const std::vector<int64_t> &,
               const std::vector<float> &, uint32_t);
 
-PLUGIN_METHOD(DvppHorizontalFlip, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *);
+PLUGIN_METHOD(DvppHorizontalFlip, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *);
 
-PLUGIN_METHOD(DvppInvert, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *);
+PLUGIN_METHOD(DvppInvert, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *);
 
-PLUGIN_METHOD(DvppNormalize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, std::vector<float>, std::vector<float>,
+PLUGIN_METHOD(DvppNormalize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, std::vector<float>, std::vector<float>,
               bool);
 
-PLUGIN_METHOD(DvppPad, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, const std::vector<int64_t> &, uint32_t,
+PLUGIN_METHOD(DvppPad, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, const std::vector<int64_t> &, uint32_t,
               const std::vector<float> &);
 
-PLUGIN_METHOD(DvppPerspective, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, const std::vector<std::vector<int32_t>> &,
+PLUGIN_METHOD(DvppPerspective, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, const std::vector<std::vector<int32_t>> &,
               const std::vector<std::vector<int32_t>> &, mindspore::dataset::InterpolationMode);
 
-PLUGIN_METHOD(DvppPosterize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, uint8_t);
+PLUGIN_METHOD(DvppPosterize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, uint8_t);
 
-PLUGIN_METHOD(DvppResize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, int32_t, int32_t, double, double,
+PLUGIN_METHOD(DvppResize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, int32_t, int32_t, double, double,
               mindspore::dataset::InterpolationMode);
 
-PLUGIN_METHOD(DvppResizedCrop, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, int32_t, int32_t, int32_t, int32_t,
+PLUGIN_METHOD(DvppResizedCrop, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, int32_t, int32_t, int32_t, int32_t,
               int32_t, int32_t, mindspore::dataset::InterpolationMode);
 
-PLUGIN_METHOD(DvppRotate, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, float,
+PLUGIN_METHOD(DvppRotate, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, float,
               mindspore::dataset::InterpolationMode, bool, const std::vector<float> &, const std::vector<float> &);
 
-PLUGIN_METHOD(DvppSolarize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, const std::vector<float> &);
+PLUGIN_METHOD(DvppSolarize, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *, const std::vector<float> &);
 
-PLUGIN_METHOD(DvppVerticalFlip, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
-              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *);
+PLUGIN_METHOD(DvppVerticalFlip, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAlanA2G> *);
 // acl
 PLUGIN_METHOD(GetSocName, int, std::string *);
 

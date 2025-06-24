@@ -56,7 +56,7 @@ def test_conv3d_para_customed_dtype(mode):
     assert np.allclose(expect_output_shape, output.shape)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')

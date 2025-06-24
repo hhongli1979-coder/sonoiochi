@@ -101,7 +101,7 @@ def test_ops_f16(context_mode, shape1, shape2):
     allclose_nparray(output.asnumpy(), np.matmul(x, y), 1e-3, 1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("context_mode", [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 @pytest.mark.parametrize("shape1, shape2", [
     [[12288, 320], [320, 2560]],

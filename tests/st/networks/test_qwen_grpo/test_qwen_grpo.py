@@ -36,7 +36,7 @@ def parse_log_file(file):
     return data
 
 
-@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_arm_AlanA2G_training
 @pytest.mark.env_single
 class TestQwenGRPO:
     @pytest.mark.level1

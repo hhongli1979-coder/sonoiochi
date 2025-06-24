@@ -531,13 +531,13 @@ class Converter:
             else:
                 raise ValueError(f"chip_name must be single")
             check_isinstance("chip_name", chip_name, str)
-            if chip_name not in ["default", "910b"]:
-                raise ValueError(f"chip_name must be in [default, 910b], but got {chip_name}.")
+            if chip_name not in ["default", "A2G"]:
+                raise ValueError(f"chip_name must be in [default, A2G], but got {chip_name}.")
             self._converter.set_chip_name(chip_name)
             self.optimize_user_defined = "ascend_oriented"
         else:
             raise ValueError(
-                f"optimize must be 'none', 'general', 'gpu_oriented', 'ascend_oriented' or 'ascend_oriented:910b'.")
+                f"optimize must be 'none', 'general', 'gpu_oriented', 'ascend_oriented' or 'ascend_oriented:A2G'.")
 
     @property
     def output_data_type(self):

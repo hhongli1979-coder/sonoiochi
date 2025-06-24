@@ -57,7 +57,7 @@ def test_basic_gpu():
     run_basic()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_basic_ascend():
     """
     Feature: test graph kernel cse

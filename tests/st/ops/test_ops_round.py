@@ -73,7 +73,7 @@ def test_ops_round_normal_cpu_gpu(context_mode):
     expect = generate_expect_backward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_round_normal_ascend_pynative_kbk(context_mode):

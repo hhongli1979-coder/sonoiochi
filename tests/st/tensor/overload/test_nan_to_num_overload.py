@@ -30,7 +30,7 @@ class Net(nn.Cell):
         return self.x.nan_to_num(*args, **kwargs)
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_ascend910b'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')

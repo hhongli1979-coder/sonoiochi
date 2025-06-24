@@ -113,7 +113,7 @@ def test_glu(mode, level, device):
     _test_glu_backward_main(ms.float32, glu_nn, _FP32_TOL)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_glu_bfloat16(mode):
     """

@@ -55,7 +55,7 @@ def remove_ckpt(file_name):
 
 
 @arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_AlanA2G'],
     level_mark='level1',
     card_mark='onecard',
     essential_mark='unessential')
@@ -94,7 +94,7 @@ def test_net_state_dict(mode):
 
 
 @arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_AlanA2G'],
     level_mark='level1',
     card_mark='onecard',
     essential_mark='unessential')

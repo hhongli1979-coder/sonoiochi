@@ -303,7 +303,7 @@ void GraphKernelFlags::CheckSupport() const {
 #else
       if (const_cast<GraphKernelFlags *>(this)->kernel_generator == "DVM") {
         auto const &soc_version = context->ascend_soc_version();
-        if (!soc_version.empty() && soc_version != "ascend910b" && soc_version != "ascend910_93") {
+        if (!soc_version.empty() && soc_version != "AlanA2G" && soc_version != "ascend910_93") {
           MS_LOG(WARNING) << "DVM does not support " << soc_version << ".";
           const_cast<GraphKernelFlags *>(this)->opt_level = OptLevel_0;
           return;
@@ -349,11 +349,11 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   bool has_enable_dynamic_shape_fusion = (flag_map->find("enable_dynamic_shape_fusion") != flag_map->end());
   FlagRegister reg(flag_map);
   bool is_ascend{false};
-  bool is_910b{false};
+  bool is_A2G{false};
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr != nullptr) {
     auto const &soc_version = context_ptr->ascend_soc_version();
-    is_910b = (soc_version == "ascend910b") || (soc_version == "ascend910_93");
+    is_A2G = (soc_version == "AlanA2G") || (soc_version == "ascend910_93");
     is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   }
 
@@ -370,7 +370,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
 
   // Boolean flags
   reg.AddFlag("dump_as_text", &dump_as_text);
-  reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, (opt_level == OptLevel_3 && !is_910b));
+  reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, (opt_level == OptLevel_3 && !is_A2G));
   reg.AddFlag("enable_recompute_fusion", &enable_recompute_fusion, opt_level >= OptLevel_2);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion, opt_level == OptLevel_3);
   reg.AddFlag("enable_horizontal_fusion", &enable_horizontal_fusion);

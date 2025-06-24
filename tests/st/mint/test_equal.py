@@ -66,7 +66,7 @@ def test_ops_equal_normal(context_mode):
     equal_backward_func(ms.Tensor(x), ms.Tensor(other))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_ops_equal_forward_dynamic_shape():
     """

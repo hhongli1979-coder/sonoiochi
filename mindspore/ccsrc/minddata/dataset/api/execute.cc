@@ -94,8 +94,8 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
 #endif
     device_type_ = device_type;
 #if defined(ENABLE_D)
-  } else if (device_type == MapTargetDevice::kAscend910B) {
-    MS_LOG(INFO) << "InitResource for Ascend910B";
+  } else if (device_type == MapTargetDevice::kAlanA2G) {
+    MS_LOG(INFO) << "InitResource for AlanA2G";
     if (device_context_ == nullptr) {
       auto ms_context = MsContext::GetInstance();
       RETURN_UNEXPECTED_IF_NULL(ms_context);
@@ -111,9 +111,9 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
         std::string error = "Get Soc Version failed.";
         RETURN_STATUS_UNEXPECTED(error);
       }
-      if (soc_version.find("Ascend910B") == std::string::npos &&
+      if (soc_version.find("AlanA2G") == std::string::npos &&
           soc_version.find("Ascend910_93") == std::string::npos) {
-        std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B / Ascend910_93";
+        std::string err_msg = "The SoC: " + soc_version + " is not AlanA2G / Ascend910_93";
         MS_LOG(ERROR) << err_msg;
         // reset the device_context_, because the Soc is not support yet
         device_context_ = nullptr;
@@ -121,14 +121,14 @@ Status Execute::InitResource(MapTargetDevice device_type, uint32_t device_id) {
       }
 
       if (!device_context_->device_res_manager_->CreateStream(&stream_id_)) {
-        std::string err_msg = "Create new stream failed on Ascend910B platform.";
+        std::string err_msg = "Create new stream failed on AlanA2G platform.";
         MS_LOG(ERROR) << err_msg;
         RETURN_STATUS_UNEXPECTED(err_msg);
       }
       MS_LOG(INFO) << "Create new stream id: " << std::to_string(stream_id_);
       device_type_ = device_type;
     } else {
-      MS_LOG(INFO) << "Ascend910B context resource had been initialized.";
+      MS_LOG(INFO) << "AlanA2G context resource had been initialized.";
     }
 #endif
   }
@@ -143,10 +143,10 @@ Execute::Execute(const std::shared_ptr<TensorOperation> &op, MapTargetDevice dev
   device_context_ = nullptr;
 #endif
 
-  // Ascend910B
-  if (op->Type() == MapTargetDevice::kAscend910B) {
+  // AlanA2G
+  if (op->Type() == MapTargetDevice::kAlanA2G) {
     // Update the device_type
-    device_type = MapTargetDevice::kAscend910B;
+    device_type = MapTargetDevice::kAlanA2G;
     MS_LOG(INFO) << "Update device type: " << std::to_string(static_cast<int>(device_type));
   }
 
@@ -472,30 +472,30 @@ Status PyExecute::operator()(const std::vector<std::shared_ptr<Tensor>> &input_t
     CHECK_FAIL_RETURN_UNEXPECTED(!out->empty(), "Output Tensor is not valid.");
 #if defined(ENABLE_D)
   } else if (transforms_rt[0]->IsDvppOp() == true) {
-    (void)InitResource(MapTargetDevice::kAscend910B);
+    (void)InitResource(MapTargetDevice::kAlanA2G);
 
     // construct the device tensor list by host tensor
-    std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_tensor_list;
+    std::vector<std::shared_ptr<DeviceTensorAlanA2G>> device_tensor_list;
     for (auto &item : input_tensor_list) {
-      std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+      std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
       // here we use the first op's IsHWC() to create device tensor
       if (transforms_rt[0]->Name() == kDvppConvertColorOp) {
         std::vector<int> channels = {1, 3, 4};
-        RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(item, device_context_, stream_id_, &device_tensor,
+        RETURN_IF_NOT_OK(DeviceTensorAlanA2G::CreateDeviceTensor(item, device_context_, stream_id_, &device_tensor,
                                                                     transforms_rt[0]->IsHWC(), channels));
       } else {
-        RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(item, device_context_, stream_id_, &device_tensor,
+        RETURN_IF_NOT_OK(DeviceTensorAlanA2G::CreateDeviceTensor(item, device_context_, stream_id_, &device_tensor,
                                                                     transforms_rt[0]->IsHWC()));
       }
       device_tensor_list.push_back(std::move(device_tensor));
     }
 
     // hold all the inputs and release them when the executor finish
-    std::vector<std::vector<std::shared_ptr<DeviceTensorAscend910B>>> hold_input_list;
+    std::vector<std::vector<std::shared_ptr<DeviceTensorAlanA2G>>> hold_input_list;
 
     for (auto &t : transforms_rt) {
       MS_LOG(INFO) << "Execute " << t->Name() << " transform.";
-      std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_output_list;
+      std::vector<std::shared_ptr<DeviceTensorAlanA2G>> device_output_list;
 
       // if the op is Decode, we should get the height and width form JPEG header and create the output tensor first
       int img_width = 0;
@@ -514,9 +514,9 @@ Status PyExecute::operator()(const std::vector<std::shared_ptr<Tensor>> &input_t
           RETURN_IF_NOT_OK(GetJpegImageInfo(input_tensor_list[k], &img_width, &img_height));
           TensorShape shape{1, img_height, img_width, 3};
           DataType type(DataType::DE_UINT8);
-          std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+          std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
           RETURN_IF_NOT_OK(
-            DeviceTensorAscend910B::CreateDeviceTensor(shape, type, device_tensor_list[k]->GetDeviceContext(),
+            DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, device_tensor_list[k]->GetDeviceContext(),
                                                        device_tensor_list[k]->GetStreamID(), &device_tensor));
           device_output_list.push_back(std::move(device_tensor));
         }
@@ -559,7 +559,7 @@ Status PyExecute::operator()(const std::vector<std::shared_ptr<Tensor>> &input_t
     }
 #endif
   } else {
-    std::string err_msg = "Your input device is not supported. (Option: CPU or Ascend910B)";
+    std::string err_msg = "Your input device is not supported. (Option: CPU or AlanA2G)";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
@@ -808,7 +808,7 @@ Status Execute::ParseTransforms() {
     for (auto &transform_ : transforms_) {
       (void)ops_.emplace_back(transform_->Parse(device_type_));
     }
-  } else if (device_type_ == MapTargetDevice::kAscend910B) {
+  } else if (device_type_ == MapTargetDevice::kAlanA2G) {
     for (auto &transform_ : transforms_) {
       (void)ops_.emplace_back(transform_->Parse(device_type_));
     }
@@ -823,8 +823,8 @@ Status Execute::ParseTransforms() {
 
 Status Execute::ValidateDevice() {
   if (device_type_ != MapTargetDevice::kCpu && device_type_ != MapTargetDevice::kAscend310 &&
-      device_type_ != MapTargetDevice::kGpu && device_type_ != MapTargetDevice::kAscend910B) {
-    std::string err_msg = "Your input device is not supported. (Option: CPU, GPU, Ascend310 or Ascend910B).";
+      device_type_ != MapTargetDevice::kGpu && device_type_ != MapTargetDevice::kAlanA2G) {
+    std::string err_msg = "Your input device is not supported. (Option: CPU, GPU, Ascend310 or AlanA2G).";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }

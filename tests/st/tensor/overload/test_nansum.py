@@ -43,7 +43,7 @@ class Net2(nn.Cell):
         return output
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -66,7 +66,7 @@ def test_nansum_pyboost(mode):
 
 @arg_mark(plat_marks=[
     'cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu',
-    'platform_ascend910b'
+    'platform_AlanA2G'
 ],
           level_mark='level1',
           card_mark='onecard',

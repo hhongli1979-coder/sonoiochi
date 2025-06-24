@@ -8,8 +8,8 @@ function check_device() {
         let line_idx++
         if [ ${line_idx} -eq ${target_line} ]; then
             device=$(echo ${rows} | awk '{print $3}')
-            if [[ ${device} =~ "910B" ]]; then
-                device="910B"
+            if [[ ${device} =~ "A2G" ]]; then
+                device="A2G"
             fi
             if [[ ${device} =~ "910PremiumA" ]]; then
                 device="910A"

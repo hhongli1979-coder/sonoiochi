@@ -383,7 +383,7 @@ def test_upsample_nearest_gpu(mode):
     assert np.all(diff < error)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'platform_gpu', 'cpu_linux'],
           level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_upsample_nearest_1d_size_dynamic():
     """
@@ -407,7 +407,7 @@ def test_upsample_nearest_1d_size_dynamic():
     )
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'platform_gpu', 'cpu_linux'],
           level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_upsample_nearest_1d_scale_factor_dynamic():
     """
@@ -431,7 +431,7 @@ def test_upsample_nearest_1d_scale_factor_dynamic():
     )
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'platform_gpu', 'cpu_linux'],
           level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_upsample_nearest_2d_size_dynamic():
     """
@@ -455,7 +455,7 @@ def test_upsample_nearest_2d_size_dynamic():
     )
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'platform_gpu', 'cpu_linux'],
           level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_upsample_nearest_2d_scale_factor_dynamic():
     """

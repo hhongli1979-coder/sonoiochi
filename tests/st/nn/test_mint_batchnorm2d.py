@@ -46,7 +46,7 @@ def grad_batch_norm_2d_net(input_x, num_features, eps=1e-5, momentum=0.1, affine
     return ms.grad(net)(input_x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_batchnorm2d(mode):
@@ -126,7 +126,7 @@ def test_batchnorm2d(mode):
         out_grad.asnumpy(), expect_output_grad, rtol=1e-4, atol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_batchnorm2d_dyn():
     """

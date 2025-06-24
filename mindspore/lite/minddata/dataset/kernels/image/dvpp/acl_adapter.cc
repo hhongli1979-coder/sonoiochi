@@ -105,7 +105,7 @@ void AclAdapter::InitPlugin() {
   aclrt_free_host_fun_obj_ = DlsymFuncObj(aclrtFreeHost, plugin_handle_);
   aclrt_memcpy_fun_obj_ = DlsymFuncObj(aclrtMemcpy, plugin_handle_);
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-  // Ascend910B
+  // AlanA2G
   dvpp_affine_fun_obj_ = DlsymFuncObj(DvppAffine, plugin_handle_);
   dvpp_auto_contrast_fun_obj_ = DlsymFuncObj(DvppAutoContrast, plugin_handle_);
   dvpp_brightness_fun_obj_ = DlsymFuncObj(DvppAdjustBrightness, plugin_handle_);
@@ -186,7 +186,7 @@ void AclAdapter::FinalizePlugin() {
   aclrt_free_host_fun_obj_ = nullptr;
   aclrt_memcpy_fun_obj_ = nullptr;
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-  // Ascend910B
+  // AlanA2G
   dvpp_affine_fun_obj_ = nullptr;
   dvpp_auto_contrast_fun_obj_ = nullptr;
   dvpp_brightness_fun_obj_ = nullptr;
@@ -507,49 +507,49 @@ int AclAdapter::FreeHost(void *host_ptr) const {
 }
 
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-// Ascend910B
-APP_ERROR AclAdapter::DvppAdjustBrightness(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                           std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+// AlanA2G
+APP_ERROR AclAdapter::DvppAdjustBrightness(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                           std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   if (!HasAclPlugin() || dvpp_brightness_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_brightness_fun_obj_(input, output, factor);
 }
 
-APP_ERROR AclAdapter::DvppAdjustContrast(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                         std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR AclAdapter::DvppAdjustContrast(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                         std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   if (!HasAclPlugin() || dvpp_contrast_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_contrast_fun_obj_(input, output, factor);
 }
 
-APP_ERROR AclAdapter::DvppAdjustHue(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                    std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR AclAdapter::DvppAdjustHue(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                    std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   if (!HasAclPlugin() || dvpp_hue_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_hue_fun_obj_(input, output, factor);
 }
 
-APP_ERROR AclAdapter::DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                           std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR AclAdapter::DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                           std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   if (!HasAclPlugin() || dvpp_saturation_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_saturation_fun_obj_(input, output, factor);
 }
 
-APP_ERROR AclAdapter::DvppAdjustSharpness(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                          std::shared_ptr<DeviceTensorAscend910B> *output, float factor) {
+APP_ERROR AclAdapter::DvppAdjustSharpness(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                          std::shared_ptr<DeviceTensorAlanA2G> *output, float factor) {
   if (!HasAclPlugin() || dvpp_sharpness_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_sharpness_fun_obj_(input, output, factor);
 }
 
-APP_ERROR AclAdapter::DvppAffine(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                 std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<float> &matrix,
+APP_ERROR AclAdapter::DvppAffine(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                 std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<float> &matrix,
                                  uint32_t interpolation_mode, uint32_t padding_mode, const std::vector<float> &fill) {
   if (!HasAclPlugin() || dvpp_affine_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
@@ -557,8 +557,8 @@ APP_ERROR AclAdapter::DvppAffine(const std::shared_ptr<DeviceTensorAscend910B> &
   return dvpp_affine_fun_obj_(input, output, matrix, interpolation_mode, padding_mode, fill);
 }
 
-APP_ERROR AclAdapter::DvppAutoContrast(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                       std::shared_ptr<DeviceTensorAscend910B> *output,
+APP_ERROR AclAdapter::DvppAutoContrast(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                       std::shared_ptr<DeviceTensorAlanA2G> *output,
                                        const std::vector<float> &cutoff, const std::vector<uint32_t> &ignore) {
   if (!HasAclPlugin() || dvpp_auto_contrast_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
@@ -566,16 +566,16 @@ APP_ERROR AclAdapter::DvppAutoContrast(const std::shared_ptr<DeviceTensorAscend9
   return dvpp_auto_contrast_fun_obj_(input, output, cutoff, ignore);
 }
 
-APP_ERROR AclAdapter::DvppConvertColor(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                       std::shared_ptr<DeviceTensorAscend910B> *output, ConvertMode convertMode) {
+APP_ERROR AclAdapter::DvppConvertColor(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                       std::shared_ptr<DeviceTensorAlanA2G> *output, ConvertMode convertMode) {
   if (!HasAclPlugin() || dvpp_convert_color_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_convert_color_fun_obj_(input, output, convertMode);
 }
 
-APP_ERROR AclAdapter::DvppCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                               std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left,
+APP_ERROR AclAdapter::DvppCrop(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                               std::shared_ptr<DeviceTensorAlanA2G> *output, uint32_t top, uint32_t left,
                                uint32_t height, uint32_t width) {
   if (!HasAclPlugin() || dvpp_crop_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
@@ -583,24 +583,24 @@ APP_ERROR AclAdapter::DvppCrop(const std::shared_ptr<DeviceTensorAscend910B> &in
   return dvpp_crop_fun_obj_(input, output, top, left, height, width);
 }
 
-APP_ERROR AclAdapter::DvppDecode(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                 std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR AclAdapter::DvppDecode(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                 std::shared_ptr<DeviceTensorAlanA2G> *output) {
   if (!HasAclPlugin() || dvpp_decode_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_decode_fun_obj_(input, output);
 }
 
-APP_ERROR AclAdapter::DvppEqualize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                   std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR AclAdapter::DvppEqualize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                   std::shared_ptr<DeviceTensorAlanA2G> *output) {
   if (!HasAclPlugin() || dvpp_equalize_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_equalize_fun_obj_(input, output);
 }
 
-APP_ERROR AclAdapter::DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                std::shared_ptr<DeviceTensorAscend910B> *output, uint32_t top, uint32_t left,
+APP_ERROR AclAdapter::DvppErase(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                std::shared_ptr<DeviceTensorAlanA2G> *output, uint32_t top, uint32_t left,
                                 uint32_t height, uint32_t width, const std::vector<float> &value) {
   if (!HasAclPlugin() || dvpp_erase_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
@@ -608,8 +608,8 @@ APP_ERROR AclAdapter::DvppErase(const std::shared_ptr<DeviceTensorAscend910B> &i
   return dvpp_erase_fun_obj_(input, output, top, left, height, width, value);
 }
 
-APP_ERROR AclAdapter::DvppGaussianBlur(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                       std::shared_ptr<DeviceTensorAscend910B> *output,
+APP_ERROR AclAdapter::DvppGaussianBlur(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                       std::shared_ptr<DeviceTensorAlanA2G> *output,
                                        const std::vector<int64_t> &kernel_size, const std::vector<float> &sigma,
                                        uint32_t padding_mode) {
   if (!HasAclPlugin() || dvpp_gaussian_blur_fun_obj_ == nullptr) {
@@ -618,24 +618,24 @@ APP_ERROR AclAdapter::DvppGaussianBlur(const std::shared_ptr<DeviceTensorAscend9
   return dvpp_gaussian_blur_fun_obj_(input, output, kernel_size, sigma, padding_mode);
 }
 
-APP_ERROR AclAdapter::DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                         std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR AclAdapter::DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                         std::shared_ptr<DeviceTensorAlanA2G> *output) {
   if (!HasAclPlugin() || dvpp_horizontal_flip_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_horizontal_flip_fun_obj_(input, output);
 }
 
-APP_ERROR AclAdapter::DvppInvert(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                 std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR AclAdapter::DvppInvert(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                 std::shared_ptr<DeviceTensorAlanA2G> *output) {
   if (!HasAclPlugin() || dvpp_invert_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_invert_fun_obj_(input, output);
 }
 
-APP_ERROR AclAdapter::DvppNormalize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                    std::shared_ptr<DeviceTensorAscend910B> *output, std::vector<float> mean,
+APP_ERROR AclAdapter::DvppNormalize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                    std::shared_ptr<DeviceTensorAlanA2G> *output, std::vector<float> mean,
                                     std::vector<float> std, bool is_hwc) {
   if (!HasAclPlugin() || dvpp_normalize_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
@@ -643,8 +643,8 @@ APP_ERROR AclAdapter::DvppNormalize(const std::shared_ptr<DeviceTensorAscend910B
   return dvpp_normalize_fun_obj_(input, output, mean, std, is_hwc);
 }
 
-APP_ERROR AclAdapter::DvppPad(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                              std::shared_ptr<DeviceTensorAscend910B> *output, const std::vector<int64_t> &padding,
+APP_ERROR AclAdapter::DvppPad(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                              std::shared_ptr<DeviceTensorAlanA2G> *output, const std::vector<int64_t> &padding,
                               uint32_t padding_mode, const std::vector<float> &fill) {
   if (!HasAclPlugin() || dvpp_pad_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
@@ -652,8 +652,8 @@ APP_ERROR AclAdapter::DvppPad(const std::shared_ptr<DeviceTensorAscend910B> &inp
   return dvpp_pad_fun_obj_(input, output, padding, padding_mode, fill);
 }
 
-APP_ERROR AclAdapter::DvppPerspective(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                      std::shared_ptr<DeviceTensorAscend910B> *output,
+APP_ERROR AclAdapter::DvppPerspective(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                      std::shared_ptr<DeviceTensorAlanA2G> *output,
                                       const std::vector<std::vector<int32_t>> &start_points,
                                       const std::vector<std::vector<int32_t>> &end_points,
                                       InterpolationMode interpolation) {
@@ -663,16 +663,16 @@ APP_ERROR AclAdapter::DvppPerspective(const std::shared_ptr<DeviceTensorAscend91
   return dvpp_perspective_fun_obj_(input, output, start_points, end_points, interpolation);
 }
 
-APP_ERROR AclAdapter::DvppPosterize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                    std::shared_ptr<DeviceTensorAscend910B> *output, uint8_t bits) {
+APP_ERROR AclAdapter::DvppPosterize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                    std::shared_ptr<DeviceTensorAlanA2G> *output, uint8_t bits) {
   if (!HasAclPlugin() || dvpp_posterize_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_posterize_fun_obj_(input, output, bits);
 }
 
-APP_ERROR AclAdapter::DvppResize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                 std::shared_ptr<DeviceTensorAscend910B> *output, int32_t output_height,
+APP_ERROR AclAdapter::DvppResize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                 std::shared_ptr<DeviceTensorAlanA2G> *output, int32_t output_height,
                                  int32_t output_width, double fx, double fy, InterpolationMode mode) {
   if (!HasAclPlugin() || dvpp_resize_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
@@ -680,8 +680,8 @@ APP_ERROR AclAdapter::DvppResize(const std::shared_ptr<DeviceTensorAscend910B> &
   return dvpp_resize_fun_obj_(input, output, output_height, output_width, fx, fy, mode);
 }
 
-APP_ERROR AclAdapter::DvppResizedCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                      std::shared_ptr<DeviceTensorAscend910B> *output, int32_t top, int32_t left,
+APP_ERROR AclAdapter::DvppResizedCrop(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                      std::shared_ptr<DeviceTensorAlanA2G> *output, int32_t top, int32_t left,
                                       int32_t height, int32_t width, int32_t output_height, int32_t output_width,
                                       InterpolationMode interpolation) {
   if (!HasAclPlugin() || dvpp_resized_crop_fun_obj_ == nullptr) {
@@ -691,8 +691,8 @@ APP_ERROR AclAdapter::DvppResizedCrop(const std::shared_ptr<DeviceTensorAscend91
                                     interpolation);
 }
 
-APP_ERROR AclAdapter::DvppRotate(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                 std::shared_ptr<DeviceTensorAscend910B> *output, float degrees, InterpolationMode mode,
+APP_ERROR AclAdapter::DvppRotate(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                 std::shared_ptr<DeviceTensorAlanA2G> *output, float degrees, InterpolationMode mode,
                                  bool expand, const std::vector<float> &center, const std::vector<float> &fill) {
   if (!HasAclPlugin() || dvpp_rotate_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
@@ -700,16 +700,16 @@ APP_ERROR AclAdapter::DvppRotate(const std::shared_ptr<DeviceTensorAscend910B> &
   return dvpp_rotate_fun_obj_(input, output, degrees, mode, expand, center, fill);
 }
 
-APP_ERROR AclAdapter::DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                       std::shared_ptr<DeviceTensorAscend910B> *output) {
+APP_ERROR AclAdapter::DvppVerticalFlip(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                       std::shared_ptr<DeviceTensorAlanA2G> *output) {
   if (!HasAclPlugin() || dvpp_vertical_flip_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_vertical_flip_fun_obj_(input, output);
 }
 
-APP_ERROR AclAdapter::DvppSolarize(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                                   std::shared_ptr<DeviceTensorAscend910B> *output,
+APP_ERROR AclAdapter::DvppSolarize(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                                   std::shared_ptr<DeviceTensorAlanA2G> *output,
                                    const std::vector<float> &threshold) {
   if (!HasAclPlugin() || dvpp_solarize_fun_obj_ == nullptr) {
     return APP_ERR_ACL_FAILURE;

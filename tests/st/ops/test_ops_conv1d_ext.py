@@ -32,7 +32,7 @@ class Net1d(nn.Cell):
         return self.mint_conv1d(input_x, weight, bias, stride, padding, dilation, groups)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_ops_conv1d_default(mode):
@@ -78,7 +78,7 @@ def test_ops_conv1d_default(mode):
     assert np.allclose(grad_output[2].asnumpy(), expect_bias_grad, atol=1e-4, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_ops_conv1d_pad_mode_same(mode):
@@ -124,7 +124,7 @@ def test_ops_conv1d_pad_mode_same(mode):
     assert np.allclose(grad_output[2].asnumpy(), expect_bias_grad, atol=1e-4, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_ops_conv1d_bfloat16(mode):
@@ -170,7 +170,7 @@ def test_ops_conv1d_bfloat16(mode):
     assert np.allclose(grad_output[2].float().asnumpy(), expect_bias_grad, atol=4e-3, rtol=4e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
 def test_ops_conv1d_batchfy(mode):
@@ -216,7 +216,7 @@ def test_ops_conv1d_batchfy(mode):
     assert np.allclose(grad_output[2].asnumpy(), expect_bias_grad, atol=1e-4, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_conv1d_dynamic():
     """

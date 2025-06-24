@@ -86,7 +86,7 @@ def ops_sub_binary_case4(input_binary_data=None, output_binary_data=None):
     output = inplace_sub_alpha_backward_func(Tensor(input_binary_data[0]), 7, 2)
     assert np.allclose(output[0].asnumpy(), output_binary_data, 1e-04, 1e-04)
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -104,7 +104,7 @@ def test_inplace_sub_backward(mode):
     ops_sub_binary_case4()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -157,7 +157,7 @@ def test_ops_inplace_div_dynamic_shape():
             "inplace_sub_scalar", disable_input_check=True, disable_mode=['GRAPH_MODE', 'GRAPH_MODE_O0'],
             inplace_update=True)
 
-@arg_mark(plat_marks=['platform_ascend910b', 'cpu_linux', 'platform_gpu'],
+@arg_mark(plat_marks=['platform_AlanA2G', 'cpu_linux', 'platform_gpu'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -176,7 +176,7 @@ def test_inplace_sub_char(mode):
     output = inplace_sub_char_forward_func(input1, input2)
     assert np.allclose(output.asnumpy(), output_np, 1e-04, 1e-04)
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')

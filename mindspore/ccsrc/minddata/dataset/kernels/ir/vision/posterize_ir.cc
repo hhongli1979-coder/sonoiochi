@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/image/posterize_op.h"
 #if defined(ENABLE_D)
-#include "minddata/dataset/kernels/image/dvpp/ascend910b/dvpp_posterize_op.h"
+#include "minddata/dataset/kernels/image/dvpp/AlanA2G/dvpp_posterize_op.h"
 #endif
 #include "minddata/dataset/util/validators.h"
 
@@ -84,7 +84,7 @@ MapTargetDevice PosterizeOperation::Type() {
   if (device_target_ == "CPU") {
     return MapTargetDevice::kCpu;
   } else if (device_target_ == "Ascend") {
-    return MapTargetDevice::kAscend910B;
+    return MapTargetDevice::kAlanA2G;
   } else {
     MS_LOG(ERROR) << "Posterize: Invalid device target. It's not CPU or Ascend.";
   }

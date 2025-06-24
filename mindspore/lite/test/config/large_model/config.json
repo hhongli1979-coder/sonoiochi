@@ -1,5 +1,5 @@
 {
-    "llama2_910B_static_2p_full": {
+    "llama2_A2G_static_2p_full": {
         "ascend_context": {
             "rank_table_file": "./predict_config/hccl_2p.json",
             "plugin_custom_ops": "KVCache,MatMulAllReduce",
@@ -17,7 +17,7 @@
             "ge.exec.formatMode": "1"
         }
     },
-    "llama2_910B_static_2p_inc": {
+    "llama2_A2G_static_2p_inc": {
         "ascend_context": {
             "rank_table_file": "./predict_config/hccl_2p.json",
             "plugin_custom_ops": "KVCache,MatMulAllReduce",

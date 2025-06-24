@@ -154,7 +154,7 @@ def test_mint_cdist_cpu_normal(mode):
 @arg_mark(
     plat_marks=[
         "platform_ascend",
-        "platform_ascend910b",
+        "platform_AlanA2G",
         "cpu_linux",
         "cpu_windows",
         "cpu_macos",

@@ -29,7 +29,7 @@ def test_ms_format_mode():
                                      "GE option: ge.exec.formatMode, value: 1")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_ms_ascend_check_overflow_mode():
     """
     Feature: for MS_ASCEND_CHECK_OVERFLOW_MODE

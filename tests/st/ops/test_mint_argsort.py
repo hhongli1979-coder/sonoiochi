@@ -28,7 +28,7 @@ def argsort_forward(input_x, dim=-1, descending=False, stable=False):
     return mint.argsort(input_x, dim, descending, stable)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_argsort_normal(mode):
@@ -53,7 +53,7 @@ def test_argsort_normal(mode):
     assert np.allclose(out.asnumpy(), np.array(expect))
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_ascend'], level_mark='level2', card_mark='onecard',
+@arg_mark(plat_marks=['platform_AlanA2G', 'platform_ascend'], level_mark='level2', card_mark='onecard',
           essential_mark='essential')
 def test_argsort_dynamic_shape():
     """

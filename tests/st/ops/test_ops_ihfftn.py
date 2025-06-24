@@ -85,7 +85,7 @@ def test_ops_ihfftn_normal(mode):
     np.testing.assert_allclose(grad.asnumpy(), expect, rtol=1e-3, atol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'cpu_linux', 'cpu_windows',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_ihfftn_dynamic_shape(mode):
@@ -141,7 +141,7 @@ def test_ops_ihfftn_dynamic_shape(mode):
 
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'cpu_linux', 'cpu_windows',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'cpu_linux', 'cpu_windows',
                       'cpu_macos'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_ihfftn_dynamic_rank(mode):

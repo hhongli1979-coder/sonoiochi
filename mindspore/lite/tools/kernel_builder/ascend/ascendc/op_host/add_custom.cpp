@@ -57,7 +57,7 @@ class AddCustom : public OpDef {
 
     this->AICore().AddConfig("ascend910");
     this->AICore().AddConfig("ascend310p");
-    this->AICore().AddConfig("ascend910b");
+    this->AICore().AddConfig("AlanA2G");
   }
 };
 

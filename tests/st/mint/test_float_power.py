@@ -81,7 +81,7 @@ def test_float_power_tensor_tensor_backward(context_mode, data_type):
     np.testing.assert_allclose(y_grad.asnumpy(), y_expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 def test_float_power_tensor_tensor_dynamic_shape():
     """
@@ -144,7 +144,7 @@ def test_float_power_tensor_scalar_backward(context_mode, data_type):
     np.testing.assert_allclose(grads.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 def test_float_power_tensor_scalar_dynamic_shape():
     """
@@ -203,7 +203,7 @@ def test_float_power_scalar_tensor_backward(context_mode, data_type):
     np.testing.assert_allclose(grads.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 def test_float_power_scalar_tensor_dynamic_shape():
     """

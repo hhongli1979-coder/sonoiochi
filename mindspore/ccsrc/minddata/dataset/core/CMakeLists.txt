@@ -27,8 +27,8 @@ endif()
 if(ENABLE_D)
     set(DATASET_CORE_SRC_FILES
         ${DATASET_CORE_SRC_FILES}
-        # ascend910b
-        device_tensor_ascend910b.cc
+        # AlanA2G
+        device_tensor_AlanA2G.cc
         )
 endif()
 

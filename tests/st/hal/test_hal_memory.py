@@ -210,7 +210,7 @@ def test_runtime_reset_max_memory_allocated():
     assert allocated_before_reset == allocated_peak_after_reset
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_empty_cache_vmm():
     """
     Feature: runtime memory api.
@@ -229,7 +229,7 @@ def test_empty_cache_vmm():
     assert reserved_size == 0
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_empty_cache_without_vmm():
     """
     Feature: runtime memory api.
@@ -248,7 +248,7 @@ def test_empty_cache_without_vmm():
         assert reserved_size == 0
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_empty_cache_dryrun():
     """
     Feature: runtime memory api.
@@ -268,7 +268,7 @@ def test_empty_cache_dryrun():
     reserved_size = ms.runtime.memory_reserved()
     assert reserved_size == 0
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_memory_replay():
     """
     Feature: runtime memory api.

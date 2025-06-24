@@ -29,7 +29,7 @@ def exec_command(cmd):
     return out
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_npu_asd_enable0():
     """
     Feature: Test silent check with NPU_ASD_ENABLE=0
@@ -48,7 +48,7 @@ def test_npu_asd_enable0():
     os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_npu_asd_enable1():
     """
     Feature: Test silent check with NPU_ASD_ENABLE=1
@@ -64,7 +64,7 @@ def test_npu_asd_enable1():
     os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_npu_asd_enable2():
     """
     Feature: Test silent check with NPU_ASD_ENABLE=2
@@ -82,7 +82,7 @@ def test_npu_asd_enable2():
     os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_npu_asd_enable3():
     """
     Feature: Test silent check with NPU_ASD_ENABLE=3
@@ -100,7 +100,7 @@ def test_npu_asd_enable3():
     os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 def test_silent_check_receive():
     """
     Feature: Test silent check not insert check operator for receive operator.
@@ -121,7 +121,7 @@ def test_silent_check_receive():
     os.system(f'rm -rf ms_graphs worker_*.log ascend_log')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='allcards', essential_mark='unessential')
 @pytest.mark.parametrize("fp16_type", ("fp16_weight", "fp16_input", "fp16_getnext"))
 def test_silent_check_skip_float16_inputs(fp16_type):
     """

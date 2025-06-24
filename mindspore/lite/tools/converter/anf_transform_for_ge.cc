@@ -159,7 +159,7 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
       }
     }
   }
-  if (param->chip_name == "910b") {
+  if (param->chip_name == "A2G") {
     fusions.push_back(std::make_shared<opt::KVCacheQuantPass>());
   }
   // concat_op_pass must be executed after kvcache pass, because some pass will create concat node

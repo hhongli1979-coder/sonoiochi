@@ -77,7 +77,7 @@ def test_acosh_dynamic_shape():
     TEST_OP(acosh_forward_func, [[tensor_1], [tensor_2]], 'acosh_ext', disable_mode=['GRAPH_MODE'])
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_acosh_bfloat16(mode):
     """

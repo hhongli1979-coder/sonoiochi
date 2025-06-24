@@ -92,10 +92,10 @@ Execute::Execute(const std::shared_ptr<TensorOperation> &op, MapTargetDevice dev
   device_type_ = device_type;
   info_ = std::make_shared<ExtraInfo>();
 
-  // Ascend910B
-  if (op->Type() == MapTargetDevice::kAscend910B) {
+  // AlanA2G
+  if (op->Type() == MapTargetDevice::kAlanA2G) {
     // Update the device_type
-    device_type = MapTargetDevice::kAscend910B;
+    device_type = MapTargetDevice::kAlanA2G;
     MS_LOG(INFO) << "Update device type: " << std::to_string(static_cast<int>(device_type));
   }
 
@@ -420,7 +420,7 @@ Status PyExecute::operator()(const std::vector<std::shared_ptr<Tensor>> &input_t
     *out = std::move(de_tensor_list.getRow());
     CHECK_FAIL_RETURN_UNEXPECTED(!out->empty(), "Output Tensor is not valid.");
   } else {
-    std::string err_msg = "Your input device is not supported. (Option: CPU or Ascend910B)";
+    std::string err_msg = "Your input device is not supported. (Option: CPU or AlanA2G)";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }
@@ -669,7 +669,7 @@ Status Execute::ParseTransforms() {
     for (auto &transform_ : transforms_) {
       (void)ops_.emplace_back(transform_->Parse(device_type_));
     }
-  } else if (device_type_ == MapTargetDevice::kAscend910B) {
+  } else if (device_type_ == MapTargetDevice::kAlanA2G) {
     for (auto &transform_ : transforms_) {
       (void)ops_.emplace_back(transform_->Parse(device_type_));
     }
@@ -684,8 +684,8 @@ Status Execute::ParseTransforms() {
 
 Status Execute::ValidateDevice() {
   if (device_type_ != MapTargetDevice::kCpu && device_type_ != MapTargetDevice::kAscend310 &&
-      device_type_ != MapTargetDevice::kGpu && device_type_ != MapTargetDevice::kAscend910B) {
-    std::string err_msg = "Your input device is not supported. (Option: CPU, GPU, Ascend310 or Ascend910B).";
+      device_type_ != MapTargetDevice::kGpu && device_type_ != MapTargetDevice::kAlanA2G) {
+    std::string err_msg = "Your input device is not supported. (Option: CPU, GPU, Ascend310 or AlanA2G).";
     MS_LOG(ERROR) << err_msg;
     RETURN_STATUS_UNEXPECTED(err_msg);
   }

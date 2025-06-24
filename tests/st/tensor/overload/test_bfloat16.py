@@ -30,7 +30,7 @@ def tensor_double_grad_func(input_x):
     return ms.grad(tensor_double_forward_func)(input_x)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -48,7 +48,7 @@ def test_tensor_bfloat16(mode):
     assert output.dtype == ms.bfloat16
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')

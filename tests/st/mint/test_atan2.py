@@ -87,7 +87,7 @@ def test_atan2_dynamic_shape():
             'atan2_ext', disable_mode=['GRAPH_MODE'])
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])
 def test_atan2_bfloat16(mode):
     """

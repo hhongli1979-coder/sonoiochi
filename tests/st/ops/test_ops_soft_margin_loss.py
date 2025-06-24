@@ -55,7 +55,7 @@ def ops_soft_margin_loss_case2(input_binary_data=None, output_binary_data=None):
     assert np.allclose(grad_output.asnumpy(), output_binary_data[1], 1e-04, 1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_soft_margin_loss_binary_cases(context_mode):
@@ -69,7 +69,7 @@ def test_ops_soft_margin_loss_binary_cases(context_mode):
     ops_soft_margin_loss_case1()
     ops_soft_margin_loss_case2()
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("reduction", ["mean", "sum", "none"])
 def test_ops_soft_margin_loss_dynamic_shape(reduction):
@@ -87,7 +87,7 @@ def test_ops_soft_margin_loss_dynamic_shape(reduction):
     TEST_OP(soft_margin_loss_forward_dyn_func, [[input1, target1, reduction], [input2, target2, reduction]],
             "soft_margin_loss", disable_input_check=True, disable_mode=['GRAPH_MODE'])
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 def test_ops_soft_margin_loss_binary_cases_GE():
     """

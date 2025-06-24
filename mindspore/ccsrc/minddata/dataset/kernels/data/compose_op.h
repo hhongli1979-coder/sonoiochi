@@ -61,7 +61,7 @@ class ComposeOp : public TensorOp {
 
   std::string Name() const override { return kComposeOp; }
 
-  // Currently maybe 910b dvpp ops & cpu ops mixed used
+  // Currently maybe A2G dvpp ops & cpu ops mixed used
   bool IsMixedOps() {
     bool have_dvpp = false;
     bool have_cpu = false;
