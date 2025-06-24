@@ -19,9 +19,10 @@ import sys
 import mindspore as ms
 from mindspore import nn, ops, jit, Tensor, Parameter, value_and_grad
 from mindspore._c_expression import PyNativeExecutor_
+from mindspore._c_expression import CreationType
 from mindspore.communication import init
 from mindspore.common._pijit_context import PIJitCaptureContext
-from mindspore.common.api import _JitExecutor, _PyNativeExecutor
+from mindspore.common.api import _JitExecutor, _PyNativeExecutor, _pynative_executor
 import numpy as np
 
 
@@ -108,7 +109,9 @@ class MulCell(nn.Cell):
 
 
 def wrapped_mul(*args, **kwargs):
-    return MulCell()(*args, **kwargs)
+    out = MulCell()(*args, **kwargs)
+    _pynative_executor.set_creation_type(out, CreationType.DEFAULT)
+    return out
 
 
 class SimpleNet(nn.Cell):
