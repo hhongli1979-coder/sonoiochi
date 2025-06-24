@@ -136,6 +136,7 @@
 "mindspore/mindspore/lite/minddata/dataset/util/bit.h"                                             "runtime/references"
 "mindspore/mindspore/lite/minddata/dataset/util/btree.h"                                           "build/include"
 "mindspore/mindspore/lite/minddata/dataset/kernels/image/image_utils.cc"                           "runtime/int"
+"mindspore/mindspore/lite/minddata/dataset/kernels/image/image_utils.cc"                           "runtime/int"
 
 # Lite
 "mindspore/mindspore/lite/include/lite_utils.h"                                                    "build/include_what_you_use"
