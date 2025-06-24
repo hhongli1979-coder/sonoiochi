@@ -55,12 +55,5 @@ std::vector<size_t> AclnnKernelMod::GetLaunchIgnoredInputAddressIdx() const {
   }
   return {};
 }
-
-AclnnKernelMod::~AclnnKernelMod() {
-  (void)std::for_each(hash_cache_.begin(), hash_cache_.end(), [&](CacheTuple &item) {
-    auto cache = std::get<kIndex2>(item);
-    cache(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});
-  });
-}
 }  // namespace kernel
 }  // namespace mindspore

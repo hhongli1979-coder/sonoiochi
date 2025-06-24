@@ -49,30 +49,41 @@ using AclUtil = device::ascend::AclUtil;
 using ProcessCache = device::ascend::ProcessCache;
 using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
 
+static mindspore::HashMap<uint64_t, std::list<CacheTuple>::iterator> hash_map;
+static std::list<CacheTuple> hash_cache;
+static size_t capacity{10000};
+static bool is_set_capacity{false};
+static std::shared_mutex cache_mutex;
+
 #define DEFINE_GET_WORKSPACE_FOR_OPS(OP_TYPE, FUNC_NAME)                                                             \
   std::string op_type_##FUNC_NAME##_ = #OP_TYPE;                                                                     \
   uint64_t hash_id_##FUNC_NAME##_{0};                                                                                \
   template <typename... Args>                                                                                        \
   void GetWorkspaceForResize##FUNC_NAME(const Args &... args) {                                                      \
     hash_id_##FUNC_NAME##_ = device::ascend::AclnnHash(op_type_##FUNC_NAME##_, args...);                             \
-    auto iter = hash_map_.find(hash_id_##FUNC_NAME##_);                                                              \
+    std::shared_lock<std::shared_mutex> read_lock(cache_mutex);                                                      \
+    auto iter = hash_map.find(hash_id_##FUNC_NAME##_);                                                               \
     size_t cur_workspace = 0;                                                                                        \
-    if (iter != hash_map_.end()) {                                                                                   \
+    if (iter != hash_map.end()) {                                                                                    \
       MS_LOG(DEBUG) << "op " << op_type_##FUNC_NAME##_ << " hit cache with hash id: " << hash_id_##FUNC_NAME##_;     \
-      hash_cache_.splice(hash_cache_.begin(), hash_cache_, iter->second);                                            \
-      cur_workspace = std::get<3>(hash_cache_.front());                                                              \
+      read_lock.unlock();                                                                                            \
+      std::lock_guard<std::shared_mutex> write_lock(cache_mutex);                                                    \
+      hash_cache.splice(hash_cache.begin(), hash_cache, iter->second);                                               \
+      cur_workspace = std::get<3>(hash_cache.front());                                                               \
     } else {                                                                                                         \
       MS_LOG(DEBUG) << "op " << op_type_##FUNC_NAME##_ << " miss cache with hash id: " << hash_id_##FUNC_NAME##_;    \
       auto [workspace, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(op_type_##FUNC_NAME##_, args...);      \
       cur_workspace = workspace;                                                                                     \
       if (!fail_cache) {                                                                                             \
-        hash_cache_.emplace_front(hash_id_##FUNC_NAME##_, executor, cache, workspace);                               \
-        hash_map_[hash_id_##FUNC_NAME##_] = hash_cache_.begin();                                                     \
-        if (hash_cache_.size() > capacity_) {                                                                        \
-          hash_map_.erase(std::get<0>(hash_cache_.back()));                                                          \
-          auto release_func = std::get<2>(hash_cache_.back());                                                       \
+        read_lock.unlock();                                                                                          \
+        std::lock_guard<std::shared_mutex> write_lock(cache_mutex);                                                  \
+        hash_cache.emplace_front(hash_id_##FUNC_NAME##_, executor, cache, workspace);                                \
+        hash_map[hash_id_##FUNC_NAME##_] = hash_cache.begin();                                                       \
+        if (hash_cache.size() > capacity) {                                                                          \
+          hash_map.erase(std::get<0>(hash_cache.back()));                                                            \
+          auto release_func = std::get<2>(hash_cache.back());                                                        \
           release_func(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});                             \
-          hash_cache_.pop_back();                                                                                    \
+          hash_cache.pop_back();                                                                                     \
         }                                                                                                            \
       } else {                                                                                                       \
         hash_id_##FUNC_NAME##_ = 0;                                                                                  \
@@ -89,8 +100,9 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
                                                                                                                      \
   template <typename... Args>                                                                                        \
   std::pair<aclOpExecutor *, std::function<void()>> GetExecutor##FUNC_NAME(const Args &... args) {                   \
-    auto iter = hash_map_.find(hash_id_##FUNC_NAME##_);                                                              \
-    if (capacity_ == 0 || hash_id_##FUNC_NAME##_ == 0 || iter == hash_map_.end()) {                                  \
+    std::shared_lock<std::shared_mutex> read_lock(cache_mutex);                                                      \
+    auto iter = hash_map.find(hash_id_##FUNC_NAME##_);                                                               \
+    if (capacity == 0 || hash_id_##FUNC_NAME##_ == 0 || iter == hash_map.end()) {                                    \
       aclOpExecutor *executor;                                                                                       \
       std::function<void()> release_func;                                                                            \
       std::tie(std::ignore, executor, release_func, hash_id_##FUNC_NAME##_, std::ignore) =                           \
@@ -130,23 +142,28 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
   void GetWorkspaceForResize(const Args &... args) {                                                            \
     hash_id_ = device::ascend::AclnnHash(op_type_, args...);                                                    \
     size_t cur_workspace = 0;                                                                                   \
-    auto iter = hash_map_.find(hash_id_);                                                                       \
-    if (iter != hash_map_.end()) {                                                                              \
+    std::shared_lock<std::shared_mutex> read_lock(cache_mutex);                                                 \
+    auto iter = hash_map.find(hash_id_);                                                                        \
+    if (iter != hash_map.end()) {                                                                               \
       MS_LOG(DEBUG) << "op " << op_type_ << " hit cache with hash id: " << hash_id_;                            \
-      hash_cache_.splice(hash_cache_.begin(), hash_cache_, iter->second);                                       \
-      cur_workspace = std::get<3>(hash_cache_.front());                                                         \
+      read_lock.unlock();                                                                                       \
+      std::lock_guard<std::shared_mutex> write_lock(cache_mutex);                                               \
+      hash_cache.splice(hash_cache.begin(), hash_cache, iter->second);                                          \
+      cur_workspace = std::get<3>(hash_cache.front());                                                          \
     } else {                                                                                                    \
       MS_LOG(DEBUG) << "op " << op_type_ << " miss cache with hash id: " << hash_id_;                           \
       auto [workspace, executor, cache, fail_cache] = GEN_EXECUTOR_FOR_RESIZE(op_type_, args...);               \
       cur_workspace = workspace;                                                                                \
       if (!fail_cache) {                                                                                        \
-        hash_cache_.emplace_front(hash_id_, executor, cache, workspace);                                        \
-        hash_map_[hash_id_] = hash_cache_.begin();                                                              \
-        if (hash_cache_.size() > capacity_) {                                                                   \
-          hash_map_.erase(std::get<0>(hash_cache_.back()));                                                     \
-          auto release_func = std::get<2>(hash_cache_.back());                                                  \
+        read_lock.unlock();                                                                                     \
+        std::lock_guard<std::shared_mutex> write_lock(cache_mutex);                                             \
+        hash_cache.emplace_front(hash_id_, executor, cache, workspace);                                         \
+        hash_map[hash_id_] = hash_cache.begin();                                                                \
+        if (hash_cache.size() > capacity) {                                                                     \
+          hash_map.erase(std::get<0>(hash_cache.back()));                                                       \
+          auto release_func = std::get<2>(hash_cache.back());                                                   \
           release_func(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});                        \
-          hash_cache_.pop_back();                                                                               \
+          hash_cache.pop_back();                                                                                \
         }                                                                                                       \
       } else {                                                                                                  \
         hash_id_ = 0;                                                                                           \
@@ -162,8 +179,9 @@ using CacheTuple = std::tuple<uint64_t, aclOpExecutor *, ProcessCache, size_t>;
                                                                                                                 \
   template <typename... Args>                                                                                   \
   std::pair<aclOpExecutor *, std::function<void()>> GetExecutor(const Args &... args) {                         \
-    auto iter = hash_map_.find(hash_id_);                                                                       \
-    if (capacity_ == 0 || hash_id_ == 0 || iter == hash_map_.end()) {                                           \
+    std::shared_lock<std::shared_mutex> read_lock(cache_mutex);                                                 \
+    auto iter = hash_map.find(hash_id_);                                                                        \
+    if (capacity == 0 || hash_id_ == 0 || iter == hash_map.end()) {                                             \
       aclOpExecutor *executor;                                                                                  \
       std::function<void()> release_func;                                                                       \
       std::tie(std::ignore, executor, release_func, hash_id_, std::ignore) =                                    \
@@ -238,13 +256,28 @@ class EmptyKernelTensor {
 class OPS_ASCEND_API AclnnKernelMod : public KernelMod {
  public:
   explicit AclnnKernelMod(std::string &&op_type) : op_type_(std::move(op_type)) {
-    auto capaticy_from_user = ops::GetCacheCapaticy();
-    if (capaticy_from_user >= 0) {
-      capacity_ = LongToSize(capaticy_from_user);
-      MS_LOG(INFO) << "Set aclnn cache queue length of kbyk to " << capacity_;
+    if (!is_set_capacity) {
+      is_set_capacity = true;
+      auto capaticy_from_user = ops::GetCacheCapaticy();
+      if (capaticy_from_user >= 0) {
+        capacity = LongToSize(capaticy_from_user);
+        MS_LOG(INFO) << "Set aclnn cache queue length of kbyk to " << capacity;
+      }
     }
   }
-  ~AclnnKernelMod();
+  ~AclnnKernelMod() {
+    if (hash_cache.empty()) {
+      return;
+    }
+
+    std::lock_guard<std::shared_mutex> write_lock(cache_mutex);
+    (void)std::for_each(hash_cache.begin(), hash_cache.end(), [&](CacheTuple &item) {
+      auto cache = std::get<kIndex2>(item);
+      cache(device::ascend::ProcessCacheType::kReleaseParamsAndExecutor, {});
+    });
+    hash_cache.clear();
+    hash_map.clear();
+  }
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
@@ -301,9 +334,6 @@ class OPS_ASCEND_API AclnnKernelMod : public KernelMod {
   size_t ops_workspace_size_idx_{0};
   static bool is_dynamic_;
   std::mutex mtx_;
-  std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;
-  std::list<CacheTuple> hash_cache_;
-  size_t capacity_{1024};
 
   static constexpr size_t kWsSizeIndex = 0;
   static constexpr size_t kHashIdIndex = 3;
