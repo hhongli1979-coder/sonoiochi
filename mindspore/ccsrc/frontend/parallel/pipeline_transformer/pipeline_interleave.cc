@@ -1653,11 +1653,7 @@ void PipelinePostProcess::RemoveMonadNode(const FuncGraphPtr &fg, int64_t chunk)
           monad_node = NewValueNode(kIOMonad);
           monad_node->set_abstract(kIOMonad->ToAbstract());
         }
-<<<<<<< HEAD
-        manager_->SetEdge(user_node.first, user_node.second, monad_node);
-=======
         (void)manager_->SetEdge(user_node.first, user_node.second, monad_node);
->>>>>>> 598fb8d2be3 (zero bubble v)
       }
     }
   }
