@@ -1167,35 +1167,43 @@ void CollectiveManager::SetCommBuffSize(const std::string &group_name, const int
 
 void CollectiveManager::RunInitCommTasks() {
   while (!stop_init_comm_) {
+    MS_LOG(WARNING) << "+++shc+++ 11111111";
     std::unique_lock<std::mutex> lock(task_queue_mutex_);
     // Block until there's task or thread is stopped.
     task_queue_blocker_.wait(lock, [&]() { return !init_comm_task_queue_.empty() || stop_init_comm_; });
+    MS_LOG(WARNING) << "+++shc+++ 222222222";
 
     if (stop_init_comm_) {
-      MS_LOG(INFO) << "Initialize communciator thread is stopped.";
+      MS_LOG(WARNING) << "Initialize communciator thread is stopped.";
       break;
     }
 
+    MS_LOG(WARNING) << "+++shc+++ 3333333";
     // When execute to this code, the queue should not be empty.
     auto task_element = init_comm_task_queue_.front();
     init_comm_task_queue_.pop();
     // Release the lock to avoid blocking when submitting tasks in asynchronize process.
     lock.unlock();
 
+    MS_LOG(WARNING) << "+++shc+++ 44444444";
     std::string group_name = task_element.first;
     int32_t buffsize = task_element.second;
     try {
-      MS_LOG(INFO) << "Create device communicator in thread for group: " << group_name;
+      MS_LOG(WARNING) << "Create device communicator in thread for group: " << group_name;
       if (!CreateDeviceCommunicator(group_name, buffsize)) {
         MS_LOG(EXCEPTION) << "Failed to init communicator asynchronizely for group " << group_name
                           << ". Please check ERROR log.";
       }
+      MS_LOG(WARNING) << "+++shc+++ 5555555";
       std::unique_lock<std::mutex> result_lock(init_result_mutex_);
       group_name_to_result_[group_name] = std::make_pair(true, "");
       result_blocker_.notify_one();
+      MS_LOG(WARNING) << "+++shc+++ 6666666";
     } catch (std::exception &e) {
+      MS_LOG(WARNING) << "+++shc+++ EXCEPTION!!!!!!";
       std::unique_lock<std::mutex> result_lock(init_result_mutex_);
       std::string err_info = "Init communicator for group " + group_name + " exception info: " + e.what();
+      MS_LOG(WARNING) << "+++shc+++ err_info!!!!!!" << err_info;
       group_name_to_result_[group_name] = std::make_pair(false, err_info);
       result_blocker_.notify_one();
       MsException::Instance().SetException();
@@ -1203,7 +1211,9 @@ void CollectiveManager::RunInitCommTasks() {
       stop_init_comm_ = true;
       continue;
     }
+    MS_LOG(WARNING) << "+++shc+++ 66666";
   }
+  MS_LOG(WARNING) << "+++shc+++ 777777";
 }
 
 void CollectiveManager::SetDeviceIDEnvByRuntimeConf() {
