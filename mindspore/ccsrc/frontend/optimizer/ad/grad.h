@@ -44,6 +44,7 @@ MetaFuncGraphPtr Kmeta(const PrimitivePtr &prim, const pipeline::ResourceBasePtr
 FRONTEND_EXPORT void CleanRes();
 bool MergeForward(const FuncGraphPtr &root, const opt::OptimizerPtr &opt);
 void VirtualViewGradInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &opt);
+void VirtualViewInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &opt);
 }  // namespace ad
 }  // namespace mindspore
 
