@@ -97,84 +97,84 @@ void AddNodeMemTrackerInfo(const CNodePtr cnode, const std::string &actor_name, 
   }
 }
 
+void AddEventNodeToGraphTracker(const CNodePtr &cnode, const std::string &type, const std::string &stream_id) {
+  auto node_name = type == kStreamSendOpName ? "RecordEvent" : "WaitEvent";
+  if (!common::AnfAlgo::HasNodeAttr(kAttrEventId, cnode)) {
+    MS_LOG(EXCEPTION) << "StreamSend or StreamRecv ops does not have attribute kAttrEventId.";
+  }
+  std::string event_id = std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId));
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, node_name, node_name, "", true);
+  device::tracker::CALL_MEMORY_TRACKER(UpdateTask, node_name,
+                                       {{device::tracker::kStreamId, stream_id}, {device::tracker::kEvent, event_id}});
+}
+
 void AddNodeToGraphTracker(const CNodePtr cnode, const std::string &actor_name) {
   auto type = common::AnfAlgo::GetCNodeName(cnode);
   auto stream_id = std::to_string(AnfAlgo::GetStreamId(cnode));
   if (type == kStreamSendOpName || type == kStreamRecvOpName) {
-    auto node_name = type == kStreamSendOpName ? "RecordEvent" : "WaitEvent";
-    std::string event_id;
-    if (common::AnfAlgo::HasNodeAttr(kAttrEventId, cnode)) {
-      event_id = std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId));
-    } else {
-      MS_LOG(EXCEPTION) << "StreamSend or StreamRecv ops does not have attribute kAttrEventId.";
-    }
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, node_name, node_name, "", true);
-    device::tracker::CALL_MEMORY_TRACKER(
-      UpdateTask, node_name, {{device::tracker::kStreamId, stream_id}, {device::tracker::kEvent, event_id}});
-  } else {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, actor_name, cnode->fullname_with_scope(),
-                                                   cnode->func_graph()->ToString(), true);
-    device::tracker::CALL_MEMORY_TRACKER(UpdateTask, actor_name, {{device::tracker::kStreamId, stream_id}});
-
-    if (!(common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode))) {
-      return;
-    }
-
-    auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
-    std::vector<uint32_t> comm_ranks;
-    if (group_name == "hccl_world_group") {
-      uint32_t rank_size = 1;
-#if !defined(BUILD_LITE)
-      rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
-#endif
-      comm_ranks.resize(rank_size);
-      std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
-    } else {
-#if !defined(BUILD_LITE)
-      comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
-#else
-      comm_ranks = {0};
-#endif
-    }
-    std::string comm_ranks_str = std::accumulate(
-      comm_ranks.begin(), comm_ranks.end(), std::string(),
-      [](const std::string &a, uint32_t b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
-    std::unordered_map<std::string, std::string> attrs = {{device::tracker::kGroup, group_name},
-                                                          {device::tracker::kCommRank, comm_ranks_str}};
-
-    auto get_rank = [&cnode, &comm_ranks](const std::string &attr_name) -> uint32_t {
-      uint32_t rank_value = std::numeric_limits<uint32_t>::max();
-      if (common::AnfAlgo::HasNodeAttr(attr_name, cnode)) {
-        int64_t rank_attr = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, attr_name);
-        if (rank_attr >= 0 && static_cast<size_t>(rank_attr) < comm_ranks.size()) {
-          rank_value = comm_ranks[static_cast<size_t>(rank_attr)];
-        } else {
-          MS_LOG(EXCEPTION) << "Invalid rank_attr value: " << rank_attr << ", or out of range for comm_ranks with size "
-                            << comm_ranks.size() << ".";
-        }
-      }
-      return rank_value;
-    };
-    auto src_rank = get_rank(device::tracker::kSrcRank);
-    if (src_rank != std::numeric_limits<uint32_t>::max()) {
-      attrs[device::tracker::kSrcRank] = std::to_string(src_rank);
-    }
-    uint32_t dst_rank;
-    if (common::AnfAlgo::GetCNodeName(cnode) != device::tracker::kSend) {
-      dst_rank = get_rank(device::tracker::kDstRank);
-    } else {
-      dst_rank = get_rank(device::tracker::kSendDstRank);
-    }
-    if (dst_rank != std::numeric_limits<uint32_t>::max()) {
-      attrs[device::tracker::kDstRank] = std::to_string(dst_rank);
-    }
-    auto root_rank = get_rank(device::tracker::kRootRank);
-    if (root_rank != std::numeric_limits<uint32_t>::max()) {
-      attrs[device::tracker::kRootRank] = std::to_string(root_rank);
-    }
-    device::tracker::CALL_MEMORY_TRACKER(UpdateTask, actor_name, attrs);
+    AddEventNodeToGraphTracker(cnode, type, stream_id);
+    return;
   }
-  return;
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, actor_name, cnode->fullname_with_scope(),
+                                                 cnode->func_graph()->ToString(), true);
+  device::tracker::CALL_MEMORY_TRACKER(UpdateTask, actor_name, {{device::tracker::kStreamId, stream_id}});
+
+  if (!(common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode))) {
+    return;
+  }
+
+  auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+  std::vector<uint32_t> comm_ranks;
+  if (group_name == "hccl_world_group") {
+    uint32_t rank_size = 1;
+#if !defined(BUILD_LITE)
+    rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+#endif
+    comm_ranks.resize(rank_size);
+    std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
+  } else {
+#if !defined(BUILD_LITE)
+    comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
+#else
+    comm_ranks = {0};
+#endif
+  }
+  std::string comm_ranks_str = std::accumulate(
+    comm_ranks.begin(), comm_ranks.end(), std::string(),
+    [](const std::string &a, uint32_t b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
+  std::unordered_map<std::string, std::string> attrs = {{device::tracker::kGroup, group_name},
+                                                        {device::tracker::kCommRank, comm_ranks_str}};
+
+  auto get_rank = [&cnode, &comm_ranks](const std::string &attr_name) -> uint32_t {
+    uint32_t rank_value = std::numeric_limits<uint32_t>::max();
+    if (common::AnfAlgo::HasNodeAttr(attr_name, cnode)) {
+      int64_t rank_attr = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, attr_name);
+      if (rank_attr < 0 || static_cast<size_t>(rank_attr) > comm_ranks.size()) {
+        MS_LOG(EXCEPTION) << "Invalid rank_attr value: " << rank_attr << ", or out of range for comm_ranks with size "
+                          << comm_ranks.size() << ".";
+      }
+      rank_value = comm_ranks[static_cast<size_t>(rank_attr)];
+    }
+    return rank_value;
+  };
+  auto src_rank = get_rank(device::tracker::kSrcRank);
+  if (src_rank != std::numeric_limits<uint32_t>::max()) {
+    attrs[device::tracker::kSrcRank] = std::to_string(src_rank);
+  }
+  uint32_t dst_rank;
+  if (common::AnfAlgo::GetCNodeName(cnode) != device::tracker::kSend) {
+    dst_rank = get_rank(device::tracker::kDstRank);
+  } else {
+    dst_rank = get_rank(device::tracker::kSendDstRank);
+  }
+  if (dst_rank != std::numeric_limits<uint32_t>::max()) {
+    attrs[device::tracker::kDstRank] = std::to_string(dst_rank);
+  }
+  auto root_rank = get_rank(device::tracker::kRootRank);
+  if (root_rank != std::numeric_limits<uint32_t>::max()) {
+    attrs[device::tracker::kRootRank] = std::to_string(root_rank);
+  }
+  device::tracker::CALL_MEMORY_TRACKER(UpdateTask, actor_name, attrs);
 }
 
 void InsertEventForInput(uint32_t stream_id, const DeviceContext *device_context) {
@@ -183,7 +183,7 @@ void InsertEventForInput(uint32_t stream_id, const DeviceContext *device_context
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     auto &multi_stream_controller =
-      device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+      device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
     MS_EXCEPTION_IF_NULL(multi_stream_controller);
     multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
   }
@@ -270,7 +270,7 @@ void KernelActor::Init() {
 
   // Check whether the kernel has input node which is a computed depend kernel.
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  auto kernel_executor = device_contexts_[0]->GetKernelExecutor(false);
+  auto kernel_executor = device_contexts_[0]->GetKernelExecutor();
   MS_EXCEPTION_IF_NULL(kernel_executor);
   launch_ignored_inputs_ = kernel_executor->GetLaunchIgnoredInputAddressIdx(kernel_);
 
@@ -662,7 +662,7 @@ void KernelActor::ConvertInputContiguous(OpContext<KernelTensor> *const context)
       }
       new_device_address->set_tensor_storage_info(nullptr);
       // Launch CopyInplace to make tensor contiguous.
-      if (!device_contexts_[0]->GetKernelExecutor(false)->ExecuteKernelTask(
+      if (!device_contexts_[0]->GetKernelExecutor()->ExecuteKernelTask(
             runtime::KernelTaskType::kCONTIGUOUS_TASK, {input_device_tensor}, {new_device_address.get()}, stream_id)) {
         MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
       }
@@ -1591,7 +1591,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<KernelTensor> *const context, 
   }
   bool ret = true;
   if (!skip_launch) {
-    ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+    ret = device_contexts_[0]->GetKernelExecutor()->LaunchKernel(
       kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
   }
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch kernel: " << kernel_->fullname_with_scope();
@@ -1674,8 +1674,8 @@ bool KernelActor::LaunchKernel(OpContext<KernelTensor> *const context, bool is_s
     return ret;
   }
 
-  auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
+  auto &multi_stream_controller = device::HalResManager::GetInstance().GetMultiStreamController(
+    device_contexts_[0]->device_context_key().device_name_);
   bool ret = false;
   if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::lock_guard<std::mutex> lock(multi_stream_controller->GetStreamMutex(kernel_info_->stream_id()));
@@ -1697,7 +1697,7 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> *
   auto stream_id = kernel_info_->stream_id();
   // Update output_kernel_tensors_ with task id on stream.
   auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+    device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(stream_id);
   // Adapter for mc2 kernel, need more process later.
   if (is_mc2_kernel_) {
@@ -1829,8 +1829,8 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *c
                                            << ", addresses size : " << cross_stream_addresses_.size() << ".";
       // Record event on stream.
       auto device_context = device_contexts_[0];
-      auto &multi_stream_controller =
-        device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+      auto &multi_stream_controller = device::HalResManager::GetInstance().GetMultiStreamController(
+        device_context->device_context_key().device_name_);
       multi_stream_controller->RecordEvent(*task_id_on_stream_, stream_id, cross_stream_addresses_);
     }
   }

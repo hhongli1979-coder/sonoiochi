@@ -747,12 +747,9 @@ void SuperKernelActor::FetchParameterInput(const KernelRunnerPtr &kernel_actor, 
     bool is_first_user = kernel_actor->is_first_used_params_[kernel_input_index];
     auto kernel_tensor = FetchParameter(parameter_index.second, kernel_actor->GetAID(), is_first_user, stream_id,
                                         enable_parallel_dispatch_);
-    const auto &device_tensor = kernel_tensor->device_address();
-    MS_EXCEPTION_IF_NULL(device_tensor);
     MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
       << "Actor: " << kernel_actor->GetAID().Name() << ", input index: " << parameter_index.first
-      << ", device tensor: " << device_tensor << ", ptr: " << device_tensor->GetPtr()
-      << " new ref count:" << device_tensor->new_ref_count()
+      << ", kernel tensor info: " << kernel_tensor->ToString()
       << " super kernel actor context:" << device_contexts_[0]->device_context_key().ToString()
       << " kernel actor context:" << kernel_actor->device_contexts()[0]->device_context_key().ToString();
     kernel_actor->SetInputDeviceTensor(kernel_tensor, parameter_index.first);
@@ -1237,29 +1234,11 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<KernelTensor> *const contex
   }
 
   try {
-    const std::vector<tensor::TensorPtr> inputs;
-    std::vector<tensor::TensorPtr> outputs;
-    const std::map<string, string> compile_options;
     if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context),
                                                     "Invalid device context for super kernel actor:" + GetAID().Name());
     }
-    MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
-    if (!IsSkippedLaunch(nullptr, graph_)) {
-      ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kGraphLaunch, GetAID().Name());
-      MS_VLOG(VL_RUNTIME_FRAMEWORK) << "Start run graph:" << graph_->ToString();
-      auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
-      if (!ret) {
-        std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
-        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
-      }
-      MS_VLOG(VL_RUNTIME_FRAMEWORK) << "End run graph:" << graph_->ToString();
-    } else if (IsNeedProfilieMemoryLog()) {
-      auto memory_size = device_contexts_[0]->graph_executor_->GetGraphFeatureMemory(graph_);
-      MS_LOG(WARNING) << "Need Profile Memory, graph: " << graph_->ToString() << ", feature memory: " << memory_size;
-      MS_LOG(WARNING) << "Need Profile Memory, max used static memory: "
-                      << device_contexts_[0]->device_res_manager_->GetMaxUsedMemorySize();
-    }
+    MS_LOG(EXCEPTION) << "Launch graph error.";
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info = "Launch graph exception, graph id: " + std::to_string(graph_->graph_id());
@@ -1612,9 +1591,7 @@ void SuperKernelActor::PartitionParallelDispatchKernels() {
     auto &llm_manager = LLMManager::GetInstance();
     const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
     bool need_force_resize = llm_manager.need_force_resize(kernel_name);
-    if (need_force_resize || (kernel_name == kMatMulAllReduceOpName) || (kernel_name == "QbmmAllReduceAdd") ||
-        (kernel_name == "MatmulAllReduceAddRmsNorm") || (kernel_name == "MoeDistributeCombine") ||
-        (kernel_name == "MoeDistributeDispatch")) {
+    if (need_force_resize || common::AnfAlgo::IsCommFusionOp(kernel_name)) {
       serial_launch_kernels_.push_back(kernel_actor);
       continue;
     }
@@ -1654,10 +1631,7 @@ void SuperKernelActor::RecreateCommunicationGroup() {
 
         const auto &kernel_name = kernel_actor->kernel_mod_->kernel_name();
         // MC2 kernels do not support multi communication group now.
-        bool is_naive_comm_op = common::AnfAlgo::IsCommunicationOp(kernel_actor->kernel_) &&
-                                (kernel_name != kMatMulAllReduceOpName) && (kernel_name != "QbmmAllReduceAdd") &&
-                                (kernel_name != "MoeDistributeCombine") && (kernel_name != "MoeDistributeDispatch") &&
-                                (kernel_name != "MatmulAllReduceAddRmsNorm");
+        bool is_naive_comm_op = common::AnfAlgo::IsNaiveCommOp(kernel_actor->kernel_, kernel_name);
         if (!is_naive_comm_op) {
           continue;
         }

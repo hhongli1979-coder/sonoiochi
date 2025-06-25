@@ -477,7 +477,7 @@ NodePtr MeanExtGrad(BpropBuilder *ib, const NodePtr &input, NodePtr axis, const 
   NodePtr div_shape_node;
   if (IsDynamic(ib->GetShape(input)) || IsDynamic(ib->GetShape(out))) {
     auto shape_out_sz = ib->DynSize(out, kFloat32);
-    auto true_branch = [&](Emitter *e) -> NodePtrList { return {ib->Tensor(1, ib->GetDtype(grad))}; };
+    auto true_branch = [&](Emitter *e) -> NodePtrList { return {ib->Tensor(1, kFloat32)}; };
     auto false_branch = [&](Emitter *e) -> NodePtrList { return {ib->DynSize(input, kFloat32) / shape_out_sz}; };
     auto is_zero_out_sz = ib->Equal(shape_out_sz, ib->Tensor(0, kFloat32));
     auto div_shape = ib->Conditional(is_zero_out_sz, true_branch, false_branch);
@@ -709,8 +709,8 @@ inline NodePtr ReduceExtOpGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr
   auto mask_sum = ib->SumExt(mask, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone));
   auto grad_div_mask_sum = ib->Div(dout, ib->Cast(mask_sum, ib->GetDtype(dout)));
   grad_div_mask_sum = ib->Reshape(ib->Cast(grad_div_mask_sum, ib->GetDtype(x)), ShapeVector{});
-  (void)ib->Emit("InplaceMaskedFillTensor", {out_grad, mask, grad_div_mask_sum});
-  return {out_grad};
+  auto dx = ib->Emit("InplaceMaskedFillTensor", {out_grad, mask, grad_div_mask_sum});
+  return {dx};
 }
 
 class DiagonalShapeCalc : public ShapeCalcFunctor {
@@ -2322,8 +2322,8 @@ REG_BPROP_BUILDER("Expm1").FreeUselessValues_I({}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("Exp2").SetBody(BODYFUNC(ib) {
-  constexpr const float LOG_2 = 0.693147;
+REG_BPROP_BUILDER("Exp2").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  constexpr const double LOG_2 = 0.69314718055994530942;
   auto x = ib->GetInput(i0);
   auto out = ib->GetInput(i1);
   auto dout = ib->GetInput(i2);
