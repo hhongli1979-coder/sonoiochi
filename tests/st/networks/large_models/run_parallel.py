@@ -48,9 +48,9 @@ def parallel_qwen2_0_5b_predict_mp2():
     cur_dir = os.path.dirname(os.path.realpath(__file__))
     config_path = os.path.join(cur_dir, "qwen/configs/ci_predict_qwen2_0_5b_instruct.yaml")
 
-    vocab_file_path = "/home/workspace/mindspore_dataset/weight/Qwen2-0.5B-Instruct/vocab.json"
-    merges_file_path = "/home/workspace/mindspore_dataset/weight/Qwen2-0.5B-Instruct/merges.txt"
-    load_checkpoint = "/home/workspace/mindspore_dataset/weight/Qwen2-0.5B-Instruct/"
+    vocab_file_path = "/data3/models/Qwen2_5/vocab.json"
+    merges_file_path = "//data3/models/Qwen2_5/merges.txt"
+    load_checkpoint = "/data3/models/Qwen2_5//"
 
     seq_length = 128
     # init config with yaml
@@ -140,9 +140,9 @@ def parallel_qwen2_0_5b_predict_dp2_mp2():
     cur_dir = os.path.dirname(os.path.realpath(__file__))
     config_path = os.path.join(cur_dir, "qwen/configs/ci_predict_qwen2_0_5b_instruct.yaml")
 
-    vocab_file_path = "/home/workspace/mindspore_dataset/weight/Qwen2-0.5B-Instruct/vocab.json"
-    merges_file_path = "/home/workspace/mindspore_dataset/weight/Qwen2-0.5B-Instruct/merges.txt"
-    load_checkpoint = "/home/workspace/mindspore_dataset/weight/Qwen2-0.5B-Instruct/"
+    vocab_file_path = "/data3/models/Qwen2_5/vocab.json"
+    merges_file_path = "/data3/models/Qwen2_5/merges.txt"
+    load_checkpoint = "/data3/models/Qwen2_5/"
 
     seq_length = 128
     # init config with yaml
@@ -232,9 +232,9 @@ def parallel_deepseek_r1_bf16_predict_mp2():
     cur_dir = os.path.dirname(os.path.realpath(__file__))
     config_path = os.path.join(cur_dir, "deepseek/configs/ci_predict_deepseek3_671b.yaml")
 
-    vocab_file_path = "/home/workspace/mindspore_dataset/weight/DeepSeek-R1-bf16/tokenizer.json"
-    tokenizer_file_path = "/home/workspace/mindspore_dataset/weight/DeepSeek-R1-bf16/tokenizer.json"
-    load_checkpoint = "/home/workspace/mindspore_dataset/weight/DeepSeek-R1-bf16/"
+    vocab_file_path = "/data3/models/DeepSeek_R1_bf16/tokenizer.json"
+    tokenizer_file_path = "/data3/models/DeepSeek_R1_bf16/tokenizer.json"
+    load_checkpoint = "/data3/models/DeepSeek_R1_bf16/"
 
     seq_length = 128
     # init config with yaml

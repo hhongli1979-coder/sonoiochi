@@ -22,7 +22,7 @@ parallel_config:
 # mindspore context init config
 context:
   mode: 0 # 0--Graph Mode; 1--Pynative Mode
-  max_device_memory: "59GB"
+  max_device_memory: "29GB"
   device_id: 0
   affinity_cpu_list: None
 
