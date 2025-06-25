@@ -2225,7 +2225,9 @@ std::vector<ActionItem> MindIRPipeline() {
 
 std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_graph) {
   std::vector<PassItem> jit_passes;
-  if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
+  bool init_null = resource->func_graph() == nullptr;
+  bool is_jit_grad = pynative::GradState::Get().RequiresGrad();
+  if (!resource->EnableCompileCache() || init_null) {
     // Compile the frontend graph.
     if (build_top_graph) {
       (void)jit_passes.emplace_back(kBootstrap, BootstrapAction);
@@ -2269,6 +2271,12 @@ std::vector<PassItem> JitPipeline(const ResourcePtr &resource, bool build_top_gr
                             common::GetEnv("MS_DEV_PRECOMPILE_ONLY") == "1";
   if (is_precompile_only) {
     MS_LOG(INFO) << "PrecompileOnly, stop run graph";
+    return jit_passes;
+  }
+
+  if (resource->EnableCompileCache() && !init_null && is_jit_grad) {
+    // Store forward graph for jit grad when using compile cache.
+    (void)jit_passes.emplace_back(kGetJitBpropGraph, GetJitBpropGraph);
     return jit_passes;
   }
 

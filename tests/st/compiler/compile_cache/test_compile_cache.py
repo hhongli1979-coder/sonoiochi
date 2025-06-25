@@ -32,7 +32,8 @@ match_num = re.compile(r'\d+\.?\d*', re.S)
 def exec_insert_command(regex, context, file_name):
     ret = os.system('sed -i "/{0}/{1}" {2}'.format(regex, context, file_name))
     if ret != 0:
-        raise ValueError('exec `sed -i "/{0}/{1}" {2}` failed.'.format(regex, context, file_name))
+        raise ValueError(
+            'exec `sed -i "/{0}/{1}" {2}` failed.'.format(regex, context, file_name))
     return ret
 
 
@@ -53,7 +54,7 @@ def exec_cp_command(src, dst):
 def exec_model_and_check_result(cur_model_path, dataset_path, config_path, cache_path, check_context):
     exec_shell = f"export GLOG_v=2; export MS_COMPILER_CACHE_ENABLE=1; " \
                  + "export MS_COMPILER_CACHE_PATH={}; cd resnet/scripts; bash run_distribute_train.sh {} {} {}" \
-                     .format(cache_path, utils.rank_table_path, dataset_path, config_path)
+        .format(cache_path, utils.rank_table_path, dataset_path, config_path)
     os.system(exec_shell)
     cmd = "ps -ef | grep python | grep train.py | grep -v grep"
     ret = utils.process_check(100, cmd)
@@ -76,7 +77,7 @@ def exec_model_and_check_result(cur_model_path, dataset_path, config_path, cache
     return loss
 
 
-def run_twice_with_same_network(file_name, cache_path, log_file_name_first, log_file_name_second, is_debug=False):
+def run_twice_with_same_network(file_name, cache_path, log_file_name_first, log_file_name_second, is_debug=False, run_time=1):
     # Clear compile cache folder and log files
     if os.path.exists(cache_path):
         shutil.rmtree(cache_path)
@@ -109,21 +110,24 @@ def run_twice_with_same_network(file_name, cache_path, log_file_name_first, log_
 
     # Take out the result of the first run
     match_output_first = re.findall(match_output, data_first)
-    assert len(match_output_first) == 2
-    nums_first = re.findall(match_num, match_output_first[0])
-    array_first = np.array([float(x) for x in nums_first])
-    shape_first = re.findall(match_num, match_output_first[1])
-    array_shape_first = np.array([int(x) for x in shape_first])
+    assert len(match_output_first) == 2 * run_time
+    array_first = []
+    array_shape_first = []
+    for i in range(run_time):
+        nums_first = re.findall(match_num, match_output_first[2 * i])
+        array_first.append(np.array([float(x) for x in nums_first]))
+        shape_first = re.findall(match_num, match_output_first[2 * i +  1])
+        array_shape_first.append(np.array([int(x) for x in shape_first]))
 
     # Second run with compile cache
     if not is_debug:
         cmd_second = f"export GLOG_v=2; export MS_COMPILER_CACHE_ENABLE=1; " \
-                    + "export MS_COMPILER_CACHE_PATH={}; python {} > {} 2>&1".format(cache_path, file_name,
-                                                                                     log_file_name_second)
+            + "export MS_COMPILER_CACHE_PATH={}; python {} > {} 2>&1".format(cache_path, file_name,
+                                                                             log_file_name_second)
     else:
         cmd_second = f"export GLOG_v=0; export MS_COMPILER_CACHE_ENABLE=1; " \
-                    + "export MS_COMPILER_CACHE_PATH={}; python {} > {} 2>&1".format(cache_path, file_name,
-                                                                                     log_file_name_second)
+            + "export MS_COMPILER_CACHE_PATH={}; python {} > {} 2>&1".format(cache_path, file_name,
+                                                                             log_file_name_second)
     subprocess.check_output(cmd_second, shell=True)
     assert os.path.exists(log_file_name_second)
     with open(log_file_name_second, "r") as f_second:
@@ -139,14 +143,18 @@ def run_twice_with_same_network(file_name, cache_path, log_file_name_first, log_
 
     # Take out the result of the second run
     match_output_second = re.findall(match_output, data_second)
-    assert len(match_output_second) == 2
-    nums_second = re.findall(match_num, match_output_second[0])
-    array_second = np.array([float(x) for x in nums_second])
-    shape_second = re.findall(match_num, match_output_second[1])
-    array_shape_second = np.array([int(x) for x in shape_second])
+    assert len(match_output_second) == 2 * run_time
+    array_second = []
+    array_shape_second = []
+    for i in range(run_time):
+        nums_second = re.findall(match_num, match_output_second[2 * i])
+        array_second.append(np.array([float(x) for x in nums_second]))
+        shape_second = re.findall(match_num, match_output_second[2 * i + 1])
+        array_shape_second.append(np.array([int(x) for x in shape_second]))
 
-    assert np.allclose(array_first, array_second, 0.0001, 0.0001)
-    assert (array_shape_first == array_shape_second).all()
+    for i in range(run_time):
+        assert np.allclose(array_first[i], array_second[i], 0.0001, 0.0001)
+        assert (array_shape_first[i] == array_shape_second[i]).all()
 
     # Clean files
     os.remove(log_file_name_first)
@@ -220,6 +228,51 @@ def check_log(role, log_name, str_to_check):
     assert str_to_check in data
 
 
+def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
+    cwd = os.getcwd()
+    cache_realpath = os.path.realpath(cache_path)
+    # start sched first time.
+    os.environ['MS_ROLE'] = 'MS_SCHED'
+    cmd_first = f"cd " + cwd + "/sched && GLOG_v=2 MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
+                cache_realpath + " python ../" + script_path + " > " + log_name + " 2>&1"
+    print(f'[INFO] start sched process: {cmd_first}')
+    sched_process = subprocess.Popen(cmd_first, shell=True)
+    # start server first time.
+    os.environ['MS_ROLE'] = 'MS_PSERVER'
+    cmd_first = f"cd " + cwd + "/server && GLOG_v=2 MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
+                cache_realpath + " python ../" + script_path + " > " + log_name + " 2>&1"
+    print(f'[INFO] start server process: {cmd_first}')
+    server_process = subprocess.Popen(cmd_first, shell=True)
+    # start worker first time.
+    os.environ['MS_ROLE'] = 'MS_WORKER'
+    cmd_first = f"cd " + cwd + "/worker && GLOG_v=2 MS_COMPILER_CACHE_ENABLE=1 MS_COMPILER_CACHE_PATH=" + \
+                cache_realpath + " python ../" + script_path + " > " + log_name + " 2>&1"
+    print(f'[INFO] start worker process: {cmd_first}')
+    try:
+        subprocess.run(cmd_first, shell=True, check=True)
+    except Exception:
+        print("[ERROR] Worker process Exception!!!")
+
+        def print_log(dirname: str):
+            fpath = os.path.join(dirname, log_name)
+            if not os.path.exists(fpath):
+                print(f'[ERROR] log not exist: {fpath}')
+                return
+            with open(fpath, 'r', encoding='utf-8') as f:
+                print(f'{dirname} log:')
+                print(f.read())
+                print('', flush=True)
+
+        print_log('sched')
+        print_log('server')
+        print_log('worker')
+        raise
+    os.chdir(cwd)
+    check_log("server", log_name, str_to_check)
+    check_log("worker", log_name, str_to_check)
+    sched_process.wait()
+    server_process.wait()
+
 def clear_and_make_run_dir(dir_path):
     shutil.rmtree(dir_path, ignore_errors=True)
     assert not os.path.exists(dir_path)
@@ -229,8 +282,54 @@ def clear_and_make_run_dir(dir_path):
 
 def check_compile_cache_files(cache_path, role):
     assert os.path.exists(cache_path)
-    assert os.path.exists(cache_path + "/rank_0/graph_cache/" + role + "compile_cache_0.mindir")
-    assert os.path.exists(cache_path + "/rank_0/graph_cache/" + role + "compile_dependency.hash")
+    assert os.path.exists(
+        cache_path + "/rank_0/graph_cache/" + role + "compile_cache_0.mindir")
+    assert os.path.exists(
+        cache_path + "/rank_0/graph_cache/" + role + "compile_dependency.hash")
+
+
+def run_lenet_ps_twice(file_name, cache_path, log_file_name_first, log_file_name_second):
+    # Clear compile cache folder and log files
+    shutil.rmtree(cache_path, ignore_errors=True)
+    assert not os.path.exists(cache_path)
+    clear_and_make_run_dir("sched")
+    clear_and_make_run_dir("server")
+    clear_and_make_run_dir("worker")
+    # Set envs
+    os.environ['MS_SCHED_HOST'] = '127.0.0.1'
+    os.environ['MS_SCHED_PORT'] = '8182'
+    os.environ['MS_SCHED_NUM'] = '1'
+    os.environ['MS_SERVER_NUM'] = '1'
+    os.environ['MS_WORKER_NUM'] = '1'
+    # First run
+    print(f'start run first time', flush=True)
+    first_str_to_check = "Check the consistency of dependency files hash failed. Execute all the compilation actions."
+    start_ps_subprocess(file_name, cache_path,
+                        first_str_to_check, log_file_name_first)
+    print('end run first time', flush=True)
+    assert os.path.exists(cache_path)
+    check_compile_cache_files(cache_path, "MS_WORKER")
+    check_compile_cache_files(cache_path, "MS_PSERVER")
+    # Second run
+    os.environ['MS_SCHED_PORT'] = '8183'
+    second_str_to_check = "Use the compilation cache and execute the backend actions only. Be aware of correctness" \
+                          " risks."
+    print(f'start run second time', flush=True)
+    start_ps_subprocess(file_name, cache_path,
+                        second_str_to_check, log_file_name_second)
+    print(f'end run second time', flush=True)
+
+    # Clear
+    del os.environ['MS_SCHED_HOST']
+    del os.environ['MS_SCHED_PORT']
+    del os.environ['MS_ROLE']
+    del os.environ['MS_SCHED_NUM']
+    del os.environ['MS_SERVER_NUM']
+    del os.environ['MS_WORKER_NUM']
+    shutil.rmtree("sched", ignore_errors=True)
+    shutil.rmtree("server", ignore_errors=True)
+    shutil.rmtree("worker", ignore_errors=True)
+    shutil.rmtree(cache_path, ignore_errors=True)
 
 
 def run_network_once_with_force_use_compile_cache(file_name, cache_path, log_file_name_first):
@@ -269,7 +368,8 @@ def test_compile_cache_load_weights():
     Description: Test whether the compile cache can load the value of parameters successfully.
     Expectation: success.
     """
-    run_twice_with_same_network("run_network_with_weights.py", "./weight", "weight_first.txt", "weight_second.txt")
+    run_twice_with_same_network(
+        "run_network_with_weights.py", "./weight", "weight_first.txt", "weight_second.txt")
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
@@ -279,7 +379,8 @@ def test_compile_cache_lenet():
     Description: Test whether the regular compile cache function can run successfully.
     Expectation: success.
     """
-    run_twice_with_same_network("run_lenet.py", "./lenet", "lenet_first.txt", "lenet_second.txt", True)
+    run_twice_with_same_network(
+        "run_lenet.py", "./lenet", "lenet_first.txt", "lenet_second.txt", True)
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -338,6 +439,17 @@ def test_compile_cache_lenet_change_dir():
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_compile_cache_lenet_ps():
+    """
+    Feature: Compile cache.
+    Description: Test whether the regular compile cache function can run successfully with lenet in ps mode.
+    Expectation: success.
+    """
+    run_lenet_ps_twice("run_lenet_ps.py", "./lenet_ps",
+                       "lenet_ps_first.txt", "lenet_ps_second.txt")
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
 def test_compile_cache_ms_function():
     """
     Feature: Compile cache.
@@ -355,7 +467,8 @@ def test_compile_cache_run_two_cells_once():
     Description: Test whether all the cells don't read the cached graph when run multiple cells once.
     Expectation: success.
     """
-    run_two_cells_networks_once("run_lenet_two_cells.py", "./lenet_two_cells", "lenet_two_cells.txt")
+    run_two_cells_networks_once(
+        "run_lenet_two_cells.py", "./lenet_two_cells", "lenet_two_cells.txt")
 
 
 @arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
@@ -400,7 +513,6 @@ def test_compile_cache_with_inplace_tensor():
             self.assignadd(k, ops.ones_like(k))
             self.assignadd(v, ops.ones_like(v))
 
-
     kv_cache_shape = (None, 1)
     kv_cache_dtype = mstype.int32
     dyn_key_cache = Tensor(shape=kv_cache_shape, dtype=kv_cache_dtype)
@@ -423,3 +535,59 @@ def test_compile_cache_with_inplace_tensor():
     assert len(ms_compile_cache) == 1
     assert kv_cache[0][0][0] == 3
     assert kv_cache[1][0][0] == 3
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_compile_cache_grad_jit():
+    """
+    Feature: Compile cache.
+    Description: Test compile cache with grad jit.
+    Expectation: success.
+    """
+    run_twice_with_same_network("run_compile_cache_grad_jit.py", "./compile_cache_grad_jit", "compile_cache_grad_jit_first.txt",
+                                "compile_cache_grad_jit_second.txt")
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_compile_cache_grad_jit_with_custom_bprop():
+    """
+    Feature: Compile cache.
+    Description: Test compile cache with grad jit.
+    Expectation: success.
+    """
+    run_twice_with_same_network("run_compile_cache_custom_bprop.py", "./compile_cache_custom_bprop", "compile_cache_custom_bprop_first.txt",
+                                "compile_cache_custom_bprop.txt")
+
+
+@arg_mark(plat_marks=['platform_ascend'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+def test_compile_cache_lenet_with_jit():
+    """
+    Feature: Compile cache.
+    Description: Test whether the regular compile cache function with jit can run successfully.
+    Expectation: success.
+    """
+    run_twice_with_same_network(
+        "run_lenet_with_jit.py", "./lenet_with_jit", "lenet_with_jit_first.txt", "lenet_with_jit_second.txt", False, 2)
+
+
+@arg_mark(plat_marks=['platform_gpu'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@test_utils.run_test_with_On
+def test_compile_cache_net_with_control_flow_with_jit():
+    """
+    Feature: Compile cache.
+    Description: Test whether the compile cache can load ref type parameter correctly.
+    Expectation: success.
+    """
+    run_twice_with_same_network("run_network_with_control_flow_with_jit.py", "./control_flow", "control_net_first.txt",
+                                "control_net_second.txt", False, 2)
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_compile_cache_high_grad_jit():
+    """
+    Feature: Compile cache.
+    Description: Test compile cache with grad jit.
+    Expectation: success.
+    """
+    run_twice_with_same_network("run_high_grad_jit.py", "./compile_cache_high_grad_jit", "compile_cache_high_grad_jit_first.txt",
+                                "compile_cache_high_grad_jit_second.txt")
