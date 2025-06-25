@@ -800,6 +800,7 @@ bool AbstractDynamicMemPool::RecordEvent(int64_t task_id_on_stream, uint32_t use
                                          const DeviceEventPtr &event) {
   MS_VLOG(VL_RUNTIME_FRAMEWORK_MEMORY) << "Record event for task id on stream : " << task_id_on_stream
                                        << ", user stream id : " << user_stream_id << ".";
+  return true;
   LockGuard lock(lock_);
   for (auto &[memory_stream_id, addr] : memory_stream_addresses) {
     auto &&it = addr_mem_buf_allocators_.find(addr);

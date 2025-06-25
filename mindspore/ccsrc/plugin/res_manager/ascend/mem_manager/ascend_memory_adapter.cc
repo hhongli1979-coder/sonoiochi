@@ -285,35 +285,43 @@ struct HugeMemReserver {
 }  // namespace
 
 void *AscendMemAdapter::Malloc(size_t size) const {
-  void *ptr = nullptr;
-  auto ret = CALL_ASCEND_API(aclrtMalloc, reinterpret_cast<void **>(&ptr), size, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
-  if (ret != ACL_RT_SUCCESS) {
-    if (ret == ACL_ERROR_RT_MEMORY_ALLOCATION) {
-      auto context_ptr = MsContext::GetInstance();
-      MS_EXCEPTION_IF_NULL(context_ptr);
-      unsigned int device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-      size_t free_size = 0;
-      size_t total = 0;
-      (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &free_size, &total);
-      MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Malloc device memory failed, size[" << size << "], ret["
-                        << ret << "], "
-                        << "Device " << device_id << " Available MOC size:" << total << " free size:" << free_size
-                        << " may be other processes occupying this card, check as: ps -ef|grep python";
-    } else {
-      MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << size << "] fail, ret[" << ret << "]";
+  constexpr size_t kRoundLarge = 2097152;
+  size = kRoundLarge * ((size + kRoundLarge - 1) / kRoundLarge);
+  if (workspace_ptr_ == nullptr || *workspace_size_ < size) {
+    *workspace_size_ = size;
+    if (workspace_ptr_ != nullptr) {
+      CALL_ASCEND_API(aclrtSynchronizeDeviceWithTimeout, -1);
+      CALL_ASCEND_API(aclrtFree, workspace_ptr_);
     }
-  } else {
-    MS_LOG(INFO) << "Call rtMalloc to allocate device memory Success, size: " << size
-                 << " bytes, address start: " << reinterpret_cast<void *>(ptr);
+    auto ret =
+      CALL_ASCEND_API(aclrtMalloc, reinterpret_cast<void **>(&workspace_ptr_), size, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+    if (ret != ACL_RT_SUCCESS) {
+      if (ret == ACL_ERROR_RT_MEMORY_ALLOCATION) {
+        auto context_ptr = MsContext::GetInstance();
+        MS_EXCEPTION_IF_NULL(context_ptr);
+        unsigned int device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+        size_t free_size = 0;
+        size_t total = 0;
+        (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &free_size, &total);
+        MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Malloc device memory failed, size[" << size
+                          << "], ret[" << ret << "], "
+                          << "Device " << device_id << " Available MOC size:" << total << " free size:" << free_size
+                          << " may be other processes occupying this card, check as: ps -ef|grep python";
+      } else {
+        MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << size << "] fail, ret[" << ret << "]";
+      }
+    } else {
+      MS_LOG(WARNING) << "Call rtMalloc to allocate device memory Success, size: " << size
+                   << " bytes, address start: " << reinterpret_cast<void *>(workspace_ptr_);
+    }
   }
-  return ptr;
+
+  MS_LOG(WARNING) << "Malloc workspace, size : " << size << ", workspace_ptr_ : " << workspace_ptr_;
+  return workspace_ptr_;
 }
 
 void AscendMemAdapter::Free(void *ptr) {
-  auto ret = CALL_ASCEND_API(aclrtFree, ptr);
-    if (ret != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "aclrtFree mem [" << ptr << "] fail, ret[" << ret << "]";
-    }
+  // do nothing
 }
 
 uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {

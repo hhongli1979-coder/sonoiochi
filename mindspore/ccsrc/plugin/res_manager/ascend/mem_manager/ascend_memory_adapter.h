@@ -47,7 +47,11 @@ using AscendMemAdapterPtr = std::shared_ptr<AscendMemAdapter>;
 
 class ASCEND_RES_MANAGER_EXPORT AscendMemAdapter {
  public:
-  virtual ~AscendMemAdapter() = default;
+ AscendMemAdapter() {
+  workspace_size_ = new size_t();
+  *workspace_size_ = 0;
+ }
+  virtual ~AscendMemAdapter() { delete workspace_size_; }
   static AscendMemAdapterPtr GetInstance();
 
   virtual bool Initialize();
@@ -73,9 +77,10 @@ class ASCEND_RES_MANAGER_EXPORT AscendMemAdapter {
   static size_t GetRoundDownAlignSize(size_t input_size);
   void *Malloc(size_t size) const;
   void Free(void *ptr);
+  void *workspace_ptr_{nullptr};
+  size_t *workspace_size_{nullptr};
 
  protected:
-  AscendMemAdapter() = default;
   uint8_t *MallocFromRts(size_t size) const;
   bool FreeToRts(void *devPtr, const size_t size) const;
 

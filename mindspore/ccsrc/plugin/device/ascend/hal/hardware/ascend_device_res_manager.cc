@@ -85,12 +85,12 @@ bool AscendDeviceResManager::IsEnableVmm() const {
 }
 void AscendDeviceResManager::SetAclDeterministic() { return ascend_res_manager_->SetAclDeterministic(); }
 
-void *AscendDeviceResManager::AllocateWorkspace(size_t size) const override {
+void *AscendDeviceResManager::AllocateWorkspace(size_t size) const {
   return ascend_res_manager_->AllocateWorkspace(size);
 }
 
-void AscendDeviceResManager::FreeWorkspace(void * ptr) override {
-  return ascend_res_manager_->FreeWorkSpace(ptr);
+void AscendDeviceResManager::FreeWorkspace(void * ptr) {
+  return ascend_res_manager_->FreeWorkspace(ptr);
 }
 
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
