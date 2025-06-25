@@ -24,6 +24,7 @@ namespace pyboost {
 void InplaceStopGradientAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Inplace StopGradient Ascend start";
   if (OpRunStatus::Get().RequireGrad()) {
+    runtime::Pipeline::Get().WaitBpropStage();
     if (input_tensor->storage_info() != nullptr) {
       MS_LOG(EXCEPTION) << "Cannot stop_gradient view inplace";
     }
