@@ -117,7 +117,7 @@ REG_BPROP_BUILDER("_MirrorOperator").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(
   return {dx};
 });
 
-REG_BPROP_BUILDER("InnerCommAllReduce").SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER(kInnerCommAllReduceOpName).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(i0);
   auto op = ib->GetInput(i1);
   const auto &op_type = GetStringFromNode(op);
@@ -129,14 +129,7 @@ REG_BPROP_BUILDER("InnerCommAllReduce").SetBody(BODYFUNC(ib) {
   if (op_type == "prod") {
     dy = ib->Mul(dout, out);
   }
-
-  auto group_value = group->BuildValue();
-  auto dx = ib->Emit(kAllReduceOpName, {dy},
-                     {{"op", MakeValue("sum")},
-                      {"group", group_value},
-                      {"index", MakeValue<int64_t>(0)},
-                      {"fusion", MakeValue<int64_t>(0)},
-                      {"no_eliminate", MakeValue(true)}});
+  auto dx = ib->Emit(kInnerCommAllReduceOpName, {dy, op, group});
   dx->set_debug_info("grad" + dx->debug_info());
   if (op_type == "prod") {
     dx = ib->RealDiv(dx, x);
@@ -149,39 +142,30 @@ REG_BPROP_BUILDER("InnerCommAllReduce").SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(op), ib->OutZeros(group)};
 });
 
-REG_BPROP_BUILDER("InnerCommAllGather").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER(kInnerCommAllGatherOpName).SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto rank_size = ib->GetInput(i1);
   auto group = ib->GetInput(i2);
   auto dout = ib->GetInput(i4);
 
-  auto rank_size_value = rank_size->BuildValue();
-  auto group_value = group->BuildValue();
-  auto dx = ib->Emit(kReduceScatterOpName, {dout},
-                     {{"op", MakeValue("sum")},
-                      {"rank_size", rank_size_value},
-                      {"group", group_value},
-                      {"fusion", MakeValue<int64_t>(0)},
-                      {"no_eliminate", MakeValue(true)}});
+  auto dx = ib->Emit(kInnerCommReduceScatterOpName, {dout, rank_size, ib->Value("sum"), group});
+
   auto ins_name = ib->GetInstanceName();
   dx->set_debug_info("grad" + ins_name);
-
   return {dx, ib->OutZeros(rank_size), ib->OutZeros(group)};
 });
 
-REG_BPROP_BUILDER("InnerCommReduceScatter").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER(kInnerCommReduceScatterOpName).SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   auto rank_size = ib->GetInput(i1);
   auto op = ib->GetInput(i2);
   auto op_type = GetStringFromNode(op);
   auto group = ib->GetInput(i3);
 
-  if (op_type == "sum") {
+  if (op_type != "sum") {
     MS_LOG(EXCEPTION) << "The reducescatter bprop only support ReduceOp.SUM until now.";
   }
 
-  auto group_value = group->BuildValue();
-
   auto dout = ib->GetInput(i5);
-  auto dx = ib->Emit(kAllGatherOpName, {dout}, {{"group", group_value}});
+  auto dx = ib->Emit(kInnerCommAllGatherOpName, {dout, rank_size, group});
   auto ins_name = ib->GetInstanceName();
   dx->set_debug_info("grad" + ins_name);
   return {dx, ib->OutZeros(rank_size), ib->OutZeros(op), ib->OutZeros(group)};

@@ -1304,7 +1304,13 @@ bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
                                                               kMoeDistributeCombine,
                                                               kReduceOpName,
                                                               kAllGatherMatmulOpName,
-                                                              kMatmulReduceScatterOpName};
+                                                              kMatmulReduceScatterOpName,
+                                                              kInnerCommAllGatherOpName,
+                                                              kDistCommAllGatherIntoTensorOpName,
+                                                              kInnerCommReduceScatterOpName,
+                                                              kDistCommReduceScatterTensorOpName,
+                                                              kInnerCommAllReduceOpName,
+                                                              kDistCommAllReduceOpName};
   return (kCommunicationOpNames.find(prim_name) != kCommunicationOpNames.end());
 }
 
