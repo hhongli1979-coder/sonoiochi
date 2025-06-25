@@ -135,7 +135,7 @@ class ProfilerPathManager:
             if os.path.isfile(db_file):
                 db_file_name = os.path.basename(db_file)
                 if db_file_name == "communication_analyzer.db":
-                    new_file_name = os.path.join(self._prof_ctx.ascend_profiler_output_path, db_file_name)
+                    new_file_name = os.path.join(self._prof_ctx.ascend_profiler_output_path, "analysis.db")
                     shutil.copy(db_file, new_file_name)
                 else:
                     new_file_name = f"ascend_mindspore_profiler_{self._prof_ctx.rank_id}.db" if self._prof_ctx.rank_id \
