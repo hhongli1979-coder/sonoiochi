@@ -31,6 +31,7 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "backend/backend_manager/backend_manager.h"
+#include "include/common/pynative/grad_state.h"
 
 namespace mindspore {
 namespace pipeline {
@@ -54,6 +55,8 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
   bool already_print_profile = false;
   ProfileExecute(MsProfile::GetProfile(), [&resource, &passes, &already_print_profile]() {
     static const std::string last_compile_action = kValidate;
+    static const std::string jit_grad_last_compile_action = kGetJitBpropGraph;
+    bool is_jit_grad = pynative::GradState::Get().RequiresGrad();
     static const auto compile_profile_finish_action = common::GetCompileConfig("COMPILE_PROFILE_FINISH_ACTION");
     size_t counter = 0;
     for (auto &pass : passes) {
@@ -89,11 +92,15 @@ void Optimize(const ResourcePtr &resource, const std::vector<PassItem> &passes) 
       };
       ProfileExecute(profile_context, pass_func);
       ProcessStatus::GetInstance().RecordEnd();
+      if (pass.first == jit_grad_last_compile_action && is_jit_grad) {
+        CacheFuncGraph(resource);
+      } else if (pass.first == last_compile_action && !is_jit_grad) {
+        CacheFuncGraph(resource);
+      }
       if (pass.first == kTaskEmit) {
         SetLoopCount(resource);
       } else if (pass.first == last_compile_action) {
         CheckInterpretNodeLineInfos();
-        CacheFuncGraph(resource);
         ResetId(resource);
       } else if (pass.first == kAutoMonadReorder) {
         resource->set_optimize_graph(resource->func_graph());
