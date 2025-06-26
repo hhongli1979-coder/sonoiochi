@@ -1784,17 +1784,18 @@ REG_BPROP_BUILDER("BinaryCrossEntropy").SetUnusedInputs({i4}).SetBody(BODYFUNC(i
   NodePtr dy = nullptr;
   if (y->need_compute_grad_out()) {
     bool weight_type_none = ib->GetDtype(weight)->isa<TypeNone>();
-    dy = ib->Mul(ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(x)), x)), ib->Log(x)), dout);
+    dy = ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(x)), x)), ib->Log(x));
+    (void)ib->Emit("InplaceMul", {dy, dout});
     if (!weight_type_none) {
-      dy = ib->Mul(dy, weight);
+      (void)ib->Emit("InplaceMul", {dy, weight});
     }
     auto reduction_value = GetValue<int64_t>(reduction->BuildValue());
     if (reduction_value == 1) {
       if (IsDynamic(ib->GetShape(dx))) {
         auto res = ib->DynSize(y, ib->GetDtype(dy));
-        dy = ib->RealDiv(dy, res);
+        (void)ib->Emit("InplaceDiv", {dy, res});
       } else {
-        dy = ib->RealDiv(dy, ib->Tensor(ib->GetSize(y), ib->GetDtype(y)));
+        (void)ib->Emit("InplaceDiv", {dy, ib->Tensor(ib->GetSize(y), ib->GetDtype(y))});
       }
     }
   } else {
