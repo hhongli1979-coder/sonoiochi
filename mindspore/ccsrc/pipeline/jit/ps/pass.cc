@@ -1482,10 +1482,15 @@ bool ControlDataBroadcastOrderPass(const ResourcePtr &resource) {
     return true;
   }
   auto graph = resource->func_graph();
+  if(common::GetEnv("ENABLE_jump") != "1"){
   parallel::FreezeParallelOptimizerCommOrder(graph);
+  MS_LOG(WARNING) << "cc1";
   parallel::ReplaceGetnextWithBroadcast(graph);
+  MS_LOG(WARNING) << "cc2";
   parallel::ControlOptShardCommAndDataBroadcastOrder(graph);
+  MS_LOG(WARNING) << "cc3";
   parallel::ControlPipelineCommAndDataBroadcastOrder(graph);
+  }
   return true;
 }
 
