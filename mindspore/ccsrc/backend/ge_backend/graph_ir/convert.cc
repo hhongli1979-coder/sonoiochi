@@ -3549,93 +3549,112 @@ void DfGraphConvertor::RemoveNoOp(::ge::GNode noop) {
   MS_LOG(INFO) << "End Remove Noop, node: " << GetGNodeName(noop);
 }
 
+// 辅助函数：封装创建Operator的逻辑
+// 将这个函数添加为 DfGraphConvertor 类的私有成员方法
+OperatorPtr DfGraphConvertor::CreateOperatorForSubgraph(const AnfNodePtr &node, const AnfNodePtr &param,
+                                                        size_t parent_index) {
+  OperatorPtr op = nullptr;
+  if (ref_mode_) {
+    op = std::make_shared<Data>();
+  } else {
+    // 非 ref_mode_ 的逻辑
+    auto &dyn_input = branch_input_handle_cache_.at(node.get());
+    MS_EXCEPTION_IF_NULL(dyn_input);
+    auto &inputs = tuple_out_handle_cache_.at(dyn_input->at(1).get());
+    MS_EXCEPTION_IF_NULL(inputs);
+    auto &parent_handle = inputs->at(parent_index);
+    MS_EXCEPTION_IF_NULL(parent_handle.op);
+
+    if (parent_handle.op->GetOpType() == kTypeVariable) {
+      op = std::make_shared<Variable>(parent_handle.op->GetName());
+    } else {
+      op = std::make_shared<Data>();
+    }
+  }
+
+  MS_EXCEPTION_IF_NULL(op);
+  SetXDataIndex(op, parent_index);
+  return op;
+}
+
+// 优化的主函数
 void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr &branch_node,
                                        ParamIndexMap &branch_to_parent_node_map) {
   MS_LOG(INFO) << "ProcessSubgraph begin.";
+
+  // 1. 提取 graph_node (可读性优化)
   ValueNodePtr graph_node = nullptr;
-  if (branch_node->isa<CNode>()) {
-    graph_node = branch_node->cast<CNodePtr>()->input(1)->cast<ValueNodePtr>();
-  } else if (branch_node->isa<ValueNode>()) {
-    graph_node = branch_node->cast<ValueNodePtr>();
+  if (auto cnode = branch_node->cast<CNodePtr>()) {
+    graph_node = cnode->input(1)->cast<ValueNodePtr>();
   } else {
+    graph_node = branch_node->cast<ValueNodePtr>();
+  }
+
+  if (graph_node == nullptr) {
+    MS_LOG(WARNING) << "Branch node is not a valid CNode or ValueNode, skip processing.";
     return;
   }
 
   MS_EXCEPTION_IF_NULL(graph_node);
   auto anf_graph = graph_node->value()->cast<AnfGraphPtr>();
   MS_EXCEPTION_IF_NULL(anf_graph);
+
   DfGraphConvertor converter(anf_graph, phase_prefix_, func_to_kernel_);
   converter.graph_type_ = GraphType::kBranch;
   auto &params = anf_graph->parameters();
-  if (ref_mode_) {
-    for (size_t i = 0; i < params.size(); i++) {
-      auto &param = params[i];
-      if (branch_to_parent_node_map.find(i) != branch_to_parent_node_map.end()) {
-        size_t parent_index = branch_to_parent_node_map[i];
-        OperatorPtr op = nullptr;
-        op = std::make_shared<Data>();
-        MS_EXCEPTION_IF_NULL(op);
-        SetXDataIndex(op, parent_index);
-        converter.op_cache_[param.get()] = op;
-      } else if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
-        continue;
-      } else if (!HasAbstractMonad(param)) {
-        MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
-                          << "branch graph: " << anf_graph->ToString() << "'s " << i << "(st/nd/rd/st)"
-                          << " input can not find the corresponding parent node input index.";
-      }
+
+  // 2. 合并 ref_mode 和非 ref_mode 的循环逻辑
+  for (size_t i = 0; i < params.size(); ++i) {
+    auto &param = params[i];
+
+    // 通用检查1：跳过有默认值的参数
+    if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
+      continue;
     }
-  } else {
-    auto &dyn_input = branch_input_handle_cache_[node.get()];
-    MS_EXCEPTION_IF_NULL(dyn_input);
-    auto &inputs = tuple_out_handle_cache_[dyn_input->at(1).get()];
-    MS_EXCEPTION_IF_NULL(inputs);
-    for (size_t i = 0; i < params.size(); i++) {
-      auto &param = params[i];
-      if (branch_to_parent_node_map.find(i) != branch_to_parent_node_map.end()) {
-        size_t parent_index = branch_to_parent_node_map[i];
-        auto &parent_handle = inputs->at(parent_index);
-        OperatorPtr op = nullptr;
-        MS_EXCEPTION_IF_NULL(parent_handle.op);
-        if (parent_handle.op->GetOpType() == kTypeVariable) {
-          auto name = parent_handle.op->GetName();
-          op = std::make_shared<Variable>(name);
-          MS_EXCEPTION_IF_NULL(op);
-          SetXDataIndex(op, parent_index);
-        } else {
-          op = std::make_shared<Data>();
-          MS_EXCEPTION_IF_NULL(op);
-          SetXDataIndex(op, parent_index);
-        }
-        converter.op_cache_[param.get()] = op;
-      } else if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
-        continue;
-      } else if (!HasAbstractMonad(param)) {
-        MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
-                          << "branch graph: " << anf_graph->ToString() << "'s " << i << "(st/nd/rd/st)"
-                          << " input can not find the corresponding parent node input index."
-                          << "param name:" << param->fullname_with_scope();
-      }
+
+    // 通用检查2：跳过 Monad 类型
+    if (HasAbstractMonad(param)) {
+      continue;
+    }
+
+    auto it = branch_to_parent_node_map.find(i);
+    if (it != branch_to_parent_node_map.end()) {
+      // 核心逻辑：创建 Operator，差异已被封装
+      size_t parent_index = it->second;
+      OperatorPtr op = CreateOperatorForSubgraph(node, param, parent_index);
+      converter.op_cache_[param.get()] = op;
+    } else {
+      // 如果映射不存在，且不是上面已跳过的情况，则抛出异常
+      MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
+                        << "branch graph: " << anf_graph->ToString() << "'s " << i
+                        << "(st/nd/rd/th) input can not find the corresponding parent node input index."
+                        << " Param name: " << param->fullname_with_scope();
     }
   }
+
   MS_LOG(WARNING) << "ProcessSubgraph graph_name: " << GetValue<std::string>(anf_graph->get_attr("graph_name"));
+
+  // 3. 处理图名 (逻辑不变，保持清晰)
   std::string graph_name = anf_graph->ToString();
   auto iter = branches_repeat_times.find(graph_name);
   if (iter == branches_repeat_times.end()) {
     branches_repeat_times[graph_name] = 1;
   } else {
-    iter->second += 1;
+    iter->second++;
     graph_name = graph_name + "_" + std::to_string(iter->second);
   }
+
   (void)converter.ConvertAllNode().BuildGraph(graph_name);
+
 #ifdef ENABLE_DUMP_IR
-  std::string name = graph_node->ToString() + "_ge_graph.dot";
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->CanDump(kFully)) {
+    std::string name = graph_node->ToString() + "_ge_graph.dot";
     converter.DrawComputeGraph(name);
   }
 #endif
+
   branches_map_[branch_node.get()] = *(converter.df_graph_);
   MS_LOG(INFO) << "ProcessSubgraph end.";
 }
