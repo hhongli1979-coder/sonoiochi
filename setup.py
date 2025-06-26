@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 # encoding: utf-8
 # Copyright 2020 Huawei Technologies Co., Ltd
 #
