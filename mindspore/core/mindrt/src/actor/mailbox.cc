@@ -16,10 +16,29 @@
 #include "actor/mailbox.h"
 
 namespace mindspore {
+static int enqueue_cnt = 0;
+static int get_cnt1 = 0;
+static int get_cnt2 = 0;
+int print_gap = 10;
+uint64_t GetMailTime() {
+  auto now = std::chrono::system_clock::now();
+  int64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count();
+  return static_cast<uint64_t>(ns);
+}
+
 int BlockingMailBox::EnqueueMessage(std::unique_ptr<mindspore::MessageBase> msg) {
   {
-    std::unique_lock<std::mutex> ulk(lock);
+    // std::unique_lock<std::mutex> ulk(lock);
+    auto start = GetMailTime();
+    lock.lock();
+    auto end = GetMailTime();
     (void)enqueMailBox->emplace_back(std::move(msg));
+    lock.unlock();
+    if (end - start > 1000000) {
+      enqueue_cnt++;
+      if (enqueue_cnt % print_gap == 0)
+        MS_LOG(WARNING) << "EnqueueMessage: cnt " << enqueue_cnt << ", current time: " << end - start << " ns.";
+    }
   }
 
   cond.notify_all();
@@ -29,12 +48,29 @@ int BlockingMailBox::EnqueueMessage(std::unique_ptr<mindspore::MessageBase> msg)
 std::list<std::unique_ptr<MessageBase>> *BlockingMailBox::GetMsgs() {
   std::list<std::unique_ptr<MessageBase>> *ret;
   {
+    uint64_t end1 = 0;
+    uint64_t start2 = 0;
+    auto start1 = GetMailTime();
     std::unique_lock<std::mutex> ulk(lock);
     while (enqueMailBox->empty()) {
+      end1 = GetMailTime();
+
       cond.wait(ulk, [this] { return !this->enqueMailBox->empty(); });
+      start2 = GetMailTime();
     }
     enqueMailBox->swap(*dequeMailBox);
     ret = dequeMailBox;
+    auto end2 = GetMailTime();
+    if (end1 - start1 > 1000000) {
+      get_cnt1++;
+      if (get_cnt1 % print_gap == 0)
+        MS_LOG(WARNING) << "GetMsgs: cnt1 " << get_cnt1 << ", current time: " << end1 - start1 << " ns.";
+    }
+    if (end2 - start2 > 1000000) {
+      get_cnt2++;
+      if (get_cnt2 % print_gap == 0)
+        MS_LOG(WARNING) << "GetMsgs: cnt2 " << get_cnt2 << ", current time: " << end2 - start2 << " ns.";
+    }
   }
   return ret;
 }
