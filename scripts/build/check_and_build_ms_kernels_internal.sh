@@ -22,7 +22,8 @@ if [[ "$(uname)" != Linux || ("$(arch)" != x86_64 && "$(arch)" != aarch64) ]]; t
   echo "[WARNING] Internal kernels only supports linux system, x86_64 or aarch64 CPU arch."
   return
 fi
-file_path=${BASEPATH}/mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/$(arch)
+pkgs_path=mindspore/ccsrc/plugin/device/ascend/kernel/internal/prebuild/$(arch)
+file_path=${BASEPATH}/${pkgs_path}
 
 internal_file_name=${file_path}/ms_kernels_internal.tar.gz
 if [[ ! -f "${internal_file_name}" ]]; then
@@ -35,6 +36,17 @@ if [[ ${internal_file_lines} -eq 3 ]]; then
   echo "[WARNING] 'git lfs install' and retry downloading using 'git lfs pull'."
   return
 fi
+
+internal_path=${pkgs_path}/ms_kernels_internal.tar.gz
+expect_internal_sha256=`git show HEAD:${internal_path} | grep sha256 | awk -F: '{print $NF}'`
+cur_internal_sha256=`sha256sum ${internal_path} | awk '{print $1}'`
+if [[ "${expect_internal_sha256}" != "${cur_internal_sha256}" ]]; then
+  echo "[WARNING] The file ms_kernels_internal.tar.gz dose not match."
+  echo "expect sha256: ${expect_internal_sha256}"
+  echo "now sha256: ${cur_internal_sha256}"
+  return
+fi
+
 tar --warning=no-unknown-keyword -zxf ${internal_file_name} -C ${file_path}
 if [[ $? -ne 0 ]]; then
   echo "[WARNING] Unzip ms_kernels_internal.tar.gz FAILED!"
@@ -56,6 +68,17 @@ if [[ ${dependency_file_lines} -eq 3 ]]; then
   echo "[WARNING] 'git lfs install' and retry downloading using 'git lfs pull'."
   return
 fi
+
+dependency_path=${pkgs_path}/ms_kernels_dependency.tar.gz
+expect_dependency_sha256=`git show HEAD:${dependency_path} | grep sha256 | awk -F: '{print $NF}'`
+cur_dependency_sha256=`sha256sum ${dependency_path} | awk '{print $1}'`
+if [[ "${expect_dependency_sha256}" != "${cur_dependency_sha256}" ]]; then
+  echo "[WARNING] The file ms_kernels_dependency.tar.gz dose not match."
+  echo "expect sha256: ${expect_dependency_sha256}"
+  echo "now sha256: ${cur_dependency_sha256}"
+  return
+fi
+
 tar --warning=no-unknown-keyword -zxf ${dependency_file_name} -C ${file_path}
 if [[ $? -ne 0 ]]; then
   echo "[WARNING] Unzip ms_kernels_dependency.tar.gz FAILED!"
