@@ -503,7 +503,6 @@ std::vector<AnfNodePtr> GetEmbeddingApplyAdamOutput(const CNodePtr &node) {
   ret_nodes.insert(ret_nodes.end(), output_nodes.begin() + 1, output_nodes.end());
   return ret_nodes;
 }
-
 }  // namespace
 
 DfGraphPtr GenExampleGraph(const std::string &name) {
@@ -1593,7 +1592,7 @@ void DfGraphConvertor::ConvertWhileCond(const AnfNodePtr &node) {
   auto func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
 
-  DfGraphConvertor converter(func_graph, phase_prefix_);
+  DfGraphConvertor converter(func_graph, phase_prefix_, func_to_kernel_);
   converter.use_inputs_ = true;
 
   converter.inputs_ = func_graph->parameters();
@@ -3585,8 +3584,6 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
         MS_EXCEPTION_IF_NULL(op);
         SetXDataIndex(op, parent_index);
         converter.op_cache_[param.get()] = op;
-      } else if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
-        continue;
       } else if (!HasAbstractMonad(param)) {
         MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
                           << "branch graph: " << anf_graph->ToString() << "'s " << i << "(st/nd/rd/st)"
@@ -3616,8 +3613,6 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
           SetXDataIndex(op, parent_index);
         }
         converter.op_cache_[param.get()] = op;
-      } else if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
-        continue;
       } else if (!HasAbstractMonad(param)) {
         MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
                           << "branch graph: " << anf_graph->ToString() << "'s " << i << "(st/nd/rd/st)"
@@ -4392,6 +4387,7 @@ OperatorPtr DfGraphConvertor::ConvertParameter(const AnfNodePtr node) {
   }
   auto op = adpt->generate(node);
   op_cache_[node.get()] = op;
+  MS_LOG(INFO) << "NODE_NAME: " << node->fullname_with_scope() << " , ge op type: " << op->GetOpType();
 
   // build index for parameter using name
   std::string name = std::static_pointer_cast<Parameter>(node)->name();
@@ -4400,6 +4396,41 @@ OperatorPtr DfGraphConvertor::ConvertParameter(const AnfNodePtr node) {
   ss << "op" << node.get();
   op_draw_name_[node.get()] = ss.str();
   compute_sout_ << ss.str() << "[shape=octagon, label=\"" << name << "\"]" << endl;
+  return op_cache_[node.get()];
+}
+
+OperatorPtr DfGraphConvertor::ConvertDefaultParameter(const AnfNodePtr node) {
+  // convert valuenode in ANF to Const in DataFlow
+  std::ostringstream ss;
+  ss << "op" << node.get();
+  op_draw_name_[node.get()] = ss.str();
+
+  auto param = node->cast<ParameterPtr>();
+  std::string name = param->name();
+  auto adpt_const = device::ascend::FindAdapter(device::ascend::kNameConst, training_);
+  if (adpt_const == nullptr) {
+    error_ = NOT_FOUND;
+    return nullptr;
+  }
+  MS_LOG(INFO) << "InitParam with const for node: " << name;
+  auto const_op = adpt_const->generate(name + "_const");
+  auto value = param->default_param();
+  MS_EXCEPTION_IF_NULL(value);
+  auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+  if (adpt_const->setAttr(const_op, "value", tensor)) {
+    MS_LOG(WARNING) << "set attr value for const failed";
+  }
+  MS_EXCEPTION_IF_NULL(const_op);
+  if (const_op->GetOpType() != "Constant" && const_op->GetOpType() != "Const") {
+    MS_LOG(ERROR) << "Get Constant operator failed, ge node type: " << const_op->GetOpType()
+                  << ", ms node info: " << node->ToString() << ", is train: " << training_;
+    return nullptr;
+  }
+  ::ge::Tensor ge_tensor;
+  (void)const_op->GetAttr("value", ge_tensor);
+  auto ge_desc = ge_tensor.GetTensorDesc();
+  (void)const_op->UpdateOutputDesc(kTypeY, ge_desc);
+  op_cache_[node.get()] = const_op;
   return op_cache_[node.get()];
 }
 

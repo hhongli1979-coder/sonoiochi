@@ -233,6 +233,7 @@ class BACKEND_EXPORT DfGraphConvertor {
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
   OperatorPtr ConvertParameter(AnfNodePtr node);
+  OperatorPtr ConvertDefaultParameter(AnfNodePtr node);
   void SetNodeAbstract(const CNodePtr &node) const;
   Status TryConvertValueNodeToMultiConst(const ValueNodePtr node);
   OperatorPtr ConvertValueNode(ValueNodePtr node);
