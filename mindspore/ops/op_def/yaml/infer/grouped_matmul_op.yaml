@@ -54,3 +54,4 @@ grouped_matmul:
     Ascend: GroupedMatmulAscend
     CPU: GroupedMatmulCPU
     GPU: GroupedMatmulGPU
+    InternalOpAscend: AutoGen
