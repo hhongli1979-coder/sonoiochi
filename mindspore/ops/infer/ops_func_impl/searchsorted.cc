@@ -52,12 +52,21 @@ bool CheckDimsMatched(const ShapeVector &sequence, const ShapeVector &values) {
   return true;
 }
 
+int32_t SearchSortedFuncImpl::CheckValidation(const PrimitivePtr &primitive,
+                                              const std::vector<AbstractBasePtr> &input_args) const {
+  auto dtype_abs = input_args[kInputIndex3];
+  if (dtype_abs->GetValue()->ContainsValueAny()) {
+    MS_EXCEPTION(ValueError) << "The input 'out_int32' should be constant.";
+    return OP_CHECK_RETRY;
+  }
+  return OP_CHECK_SUCCESS;
+}
+
 abstract::BaseShapePtr SearchSortedFuncImpl::InferShape(const PrimitivePtr &primitive,
                                                         const std::vector<AbstractBasePtr> &input_args) const {
   auto prim_name = primitive->name();
   auto sequence_shape_ptr = input_args[kInputIndex0]->GetShape();
   auto sequence_shape = sequence_shape_ptr->GetShapeVector();
-
   auto values_shape_ptr = input_args[kInputIndex1]->GetShape();
   auto values_shape = values_shape_ptr->GetShapeVector();
   if (MS_UNLIKELY(IsDynamicRank(sequence_shape)) || MS_UNLIKELY(IsDynamicRank(values_shape))) {
@@ -111,7 +120,6 @@ TypePtr SearchSortedFuncImpl::InferType(const PrimitivePtr &primitive,
   auto type = TypeIdToType(static_cast<TypeId>(dtype_ptr.value()));
   MS_CHECK_VALUE(type == kInt32 || type == kInt64, primitive->name() + " error: dtype should be " + kInt32->ToString() +
                                                      " or " + kInt64->ToString() + " but got " + type->ToString());
-
   return std::make_shared<TensorType>(type);
 }
 
