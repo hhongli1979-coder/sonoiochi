@@ -35,6 +35,7 @@
 #include "utils/system/env.h"
 #include "utils/temp_file_manager.h"
 #include "utils/ms_context.h"
+#include "ir/pin_memory_allocator.h"
 
 namespace mindspore {
 namespace tensor {
@@ -998,6 +999,40 @@ abstract::AbstractBasePtr RowTensor::ToAbstract() {
   abs_sparse_tensor->set_dense_shape(std::make_shared<abstract::AbstractTuple>(abstract_shape));
 
   return abs_sparse_tensor;
+}
+
+
+PinMemoryTensorData::PinMemoryTensorData(const ShapeVector &shape, TypeId data_type)
+    : data_size_(SizeOf(shape)), ndim_(shape.size()), data_type_(data_type) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  device_name_ = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+}
+
+PinMemoryTensorData::~PinMemoryTensorData() {
+  auto allcator = PinMemoryAllocatorMng::GetInstance().GetAllocator(device_name_);
+  MS_EXCEPTION_IF_NULL(allcator);
+  allcator->free(pin_memory_data_);
+  pin_memory_data_ = nullptr;
+}
+
+bool PinMemoryTensorData::copy(void *data) {
+  auto allcator = PinMemoryAllocatorMng::GetInstance().GetAllocator(device_name_);
+  MS_EXCEPTION_IF_NULL(allcator);
+
+  size_t size = data_size_ * abstract::TypeIdSize(data_type_);
+  pin_memory_data_ = allcator->allocate(size);
+  if (pin_memory_data_ == nullptr) {
+    MS_LOG(EXCEPTION) << "Allocate pin memory failed.";
+  }
+
+  // copy
+  (void)memcpy(pin_memory_data_, data, size); // H2H
+  return true;
+}
+
+ssize_t PinMemoryTensorData::itemsize() const {
+  return static_cast<ssize_t>(abstract::TypeIdSize(data_type_));
 }
 
 std::string ShapeToString(const ShapeVector &shape) {
