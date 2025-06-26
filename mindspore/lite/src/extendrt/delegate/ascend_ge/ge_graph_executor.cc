@@ -1182,7 +1182,7 @@ backend::ge_backend::DfGraphPtr GeGraphExecutor::CreateGeGraphOnline(
   }
 
   MS_LOG(INFO) << "extra_variables_names size: " << extra_variables_names.size();
-  auto converter = std::make_shared<backend::ge_backend::DfGraphConvertor>(anf_graph, "", ref_mode_flag_,
+  auto converter = std::make_shared<backend::ge_backend::DfGraphConvertor>(anf_graph, "", false, ref_mode_flag_,
                                                                            extra_variables_names, dyn_ref_data_func);
   backend::ge_backend::BuildGraph(graph_name_, converter, params_vals);
   auto err_code = backend::ge_backend::ErrCode(converter);

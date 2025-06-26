@@ -1454,7 +1454,7 @@ void DfGraphConvertor::ConvertWhileBody(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph_node);
   FuncGraphPtr anf_graph = graph_node->value()->cast<FuncGraphPtr>();
   MS_EXCEPTION_IF_NULL(anf_graph);
-  DfGraphConvertor converter(anf_graph, phase_prefix_);
+  DfGraphConvertor converter(anf_graph, phase_prefix_, func_to_kernel_);
   converter.use_inputs_ = true;
 
   const auto &params = anf_graph->parameters();
@@ -1643,7 +1643,7 @@ void DfGraphConvertor::ConvertWhileAfter(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph_node->value());
   FuncGraphPtr anf_graph = graph_node->value()->cast<FuncGraphPtr>();
   MS_EXCEPTION_IF_NULL(anf_graph);
-  DfGraphConvertor converter(anf_graph, phase_prefix_);
+  DfGraphConvertor converter(anf_graph, phase_prefix_, func_to_kernel_);
   converter.use_inputs_ = true;
 
   const auto &params = anf_graph->parameters();
@@ -1782,7 +1782,7 @@ void DfGraphConvertor::BuildCallSubGraphs(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph_node->value());
   auto anf_graph = graph_node->value()->cast<AnfGraphPtr>();
   MS_EXCEPTION_IF_NULL(anf_graph);
-  DfGraphConvertor converter(anf_graph, phase_prefix_);
+  DfGraphConvertor converter(anf_graph, phase_prefix_, func_to_kernel_);
   converter.graph_type_ = GraphType::kNormal;
   converter.use_inputs_ = true;
   converter.inputs_ = anf_graph->parameters();
@@ -3572,7 +3572,7 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
   MS_EXCEPTION_IF_NULL(graph_node);
   auto anf_graph = graph_node->value()->cast<AnfGraphPtr>();
   MS_EXCEPTION_IF_NULL(anf_graph);
-  DfGraphConvertor converter(anf_graph, phase_prefix_);
+  DfGraphConvertor converter(anf_graph, phase_prefix_, func_to_kernel_);
   converter.graph_type_ = GraphType::kBranch;
   auto &params = anf_graph->parameters();
   if (ref_mode_) {
@@ -3585,6 +3585,8 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
         MS_EXCEPTION_IF_NULL(op);
         SetXDataIndex(op, parent_index);
         converter.op_cache_[param.get()] = op;
+      } else if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
+        continue;
       } else if (!HasAbstractMonad(param)) {
         MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
                           << "branch graph: " << anf_graph->ToString() << "'s " << i << "(st/nd/rd/st)"
@@ -3614,7 +3616,7 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
           SetXDataIndex(op, parent_index);
         }
         converter.op_cache_[param.get()] = op;
-      } else if (param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
+      } else if (func_to_kernel_ && param->isa<Parameter>() && param->cast<ParameterPtr>()->has_default()) {
         continue;
       } else if (!HasAbstractMonad(param)) {
         MS_LOG(EXCEPTION) << "Branch graph input index to parent node dyn input index error, "
