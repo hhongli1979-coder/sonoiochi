@@ -17,6 +17,7 @@
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INNER_COMM_ALL_GATHER_H_
 
 #include <vector>
+#include <set>
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
@@ -25,6 +26,7 @@ class InnerCommAllGatherFuncImpl : public OpFuncImpl {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex1, kInputIndex2}; };
 };
 }  // namespace ops
 }  // namespace mindspore
