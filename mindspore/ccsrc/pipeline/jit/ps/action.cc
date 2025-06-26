@@ -1676,12 +1676,13 @@ bool SetModeForControlFlow(const FuncGraphPtr &func_graph, const std::vector<Anf
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(backend_ptr);
   auto set_ctx = [&context_ptr, &backend_ptr](bool task_sink, bool is_multi_graph_sink, bool enable_loop_sink) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, task_sink);
     context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, is_multi_graph_sink);
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
-    backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
+    if (backend_ptr != nullptr) {
+      backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
+    }
   };
   // GRAPH | Closure\ENV\While scenario : KernelByKernel path in MindRT.
   auto graphs = func_graph->func_graphs_used_total();
@@ -1818,12 +1819,13 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, s
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(backend_ptr);
   auto set_ctx = [&context_ptr, &backend_ptr](bool task_sink, bool is_multi_graph_sink, bool enable_loop_sink) {
     context_ptr->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, task_sink);
     context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, is_multi_graph_sink);
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
-    backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
+    if (backend_ptr != nullptr) {
+      backend_ptr->set_is_multi_graph_sink(is_multi_graph_sink);
+    }
   };
   ProcessCanNotInline(func_graph, context_ptr);
   auto jit_level = context_ptr->GetJitLevel();

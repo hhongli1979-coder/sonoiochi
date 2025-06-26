@@ -42,7 +42,8 @@ from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
 from mindspore._c_expression.amp import get_curr_amp_strategy
 from mindspore._c_expression import GraphExecutor_, JitExecutor_, CSRTensor, RowTensor, COOTensor, \
     PyNativeExecutor_, verify_inputs_signature, init_exec_dataset, _set_dataset_mode_config, init_pipeline, \
-    _run_jit_pipeline, _ms_memory_recycle, _bind_device_ctx, StubNode, MSContext, TensorPy as Tensor
+    _run_jit_pipeline, _ms_memory_recycle, _bind_device_ctx, StubNode, MSContext, TensorPy as Tensor, \
+    dump_func_graph
 from mindspore.parallel._ps_context import _is_role_sched
 from mindspore.parallel._utils import _check_full_batch, _get_parameter_broadcast, _is_in_auto_parallel_mode, \
     _is_parallel_mode
@@ -346,7 +347,7 @@ def _get_parameter_layout():
     return layout
 
 
-def _handle_arg(obj, arg, compile_arg, is_predict):
+def _handle_arg(enable_tuple_broaden, arg, compile_arg, is_predict):
     """Handle arg for runtime .If need handle the arg, return True"""
     from mindspore._extends.parse import compile_config
     if isinstance(arg, PythonTensor):
@@ -364,7 +365,7 @@ def _handle_arg(obj, arg, compile_arg, is_predict):
     elif not is_predict and (context.get_context("grad_for_scalar") or str(compile_config.GRAD_FOR_SCALAR) == '1') and \
             isinstance(arg, (int, float)):
         return arg
-    elif hasattr(obj, "enable_tuple_broaden") and obj.enable_tuple_broaden and isinstance(arg, tuple) and \
+    elif enable_tuple_broaden and isinstance(arg, tuple) and \
             _check_all_tensor(arg):
         return arg
     return None
@@ -392,16 +393,16 @@ def _handle_arg_predict(obj, arg, compile_arg):
     return arg
 
 
-def _get_args_for_run(obj, args, kwargs, compile_args, is_predict=False):
+def _get_args_for_run(enable_tuple_broaden, args, kwargs, compile_args, is_predict=False):
     """Get the actual input args and kwargs for runtime."""
     new_args = []
     for arg, compile_arg in zip(args, compile_args):
-        new_arg = _handle_arg(obj, arg, compile_arg, is_predict)
+        new_arg = _handle_arg(enable_tuple_broaden, arg, compile_arg, is_predict)
         if new_arg is not None:
             new_args.append(new_arg)
 
     for _, value in kwargs.items():
-        new_value = _handle_arg(obj, value, None, is_predict)
+        new_value = _handle_arg(enable_tuple_broaden, value, None, is_predict)
         if new_value is not None:
             new_args.append(new_value)
 
@@ -639,6 +640,15 @@ class _JitExecutor:
         )
         res = _convert_python_data(output)
         return True, res
+
+    def compile_frontend(self, *args, **kwargs):
+        args_list = args
+        if self.obj is not None:
+            args_list = args_list[1:]
+        os.environ['MS_SIMULATION_LEVEL'] = '0'
+        phase = self.compile(self.fn.__name__, *args_list, **kwargs)
+        os.unsetenv('MS_SIMULATION_LEVEL')
+        return self._graph_executor.get_func_graph(phase), self._compile_args, phase, self.enable_tuple_broaden
 
     @_wrap_func
     def __call__(self, *args, **kwargs):
@@ -881,7 +891,7 @@ class _JitExecutor:
         """
         if self._compile_args is None and self.obj is not None:
             self._compile_args = self.obj._compile_args
-        return _get_args_for_run(self, args_list, kwargs, self._compile_args, is_predict)
+        return _get_args_for_run(self.enable_tuple_broaden, args_list, kwargs, self._compile_args, is_predict)
 
     def _get_func_graph_proto(self, obj, exec_id, ir_type="onnx_ir", use_prefix=False, incremental=False):
         """Get graph proto from pipeline."""
@@ -2166,6 +2176,53 @@ def flops_collection(phase='train'):
         >>> ms.ms_memory_recycle()
     """
     return _cell_graph_executor.flops_collection(phase)
+
+
+class _ScriptGraph:
+    def __init__(self, func_graph, compile_args, phase, enable_tuple_broaden):
+        self.func_graph = func_graph
+        self.compile_args = compile_args
+        self.phase = phase
+        self.enable_tuple_broaden = enable_tuple_broaden
+
+    def print(self):
+        graph_str = dump_func_graph(self.func_graph)
+        print(graph_str, flush=True)
+
+
+def _frontend_compile(function: Optional[Callable] = None):
+    """
+    Create a frontend MindSpore graph from a Python function.
+
+    Args:
+        function (Callable, optional): The Python function that will be compiled as a graph. Default: ``None``.
+    """
+
+    def wrap_func(func):
+        hash_obj = int(time.time() * 1e9)
+
+        @wraps(func)
+        def staging_specialize(*args, **kwargs):
+            args, kwargs = _handle_func_args(func, *args, **kwargs)
+            process_obj = None
+            if args and not isinstance(args[0], PythonTensor) and hasattr(args[0], func.__name__):
+                process_obj = args[0]
+            # Handle auto mixed precision strategy.
+            if not hasattr(func, "amp_strategy"):
+                if isinstance(func, types.MethodType):
+                    setattr(func.__func__, "amp_strategy", get_curr_amp_strategy())
+                else:
+                    setattr(func, "amp_strategy", get_curr_amp_strategy())
+
+            jit_executor = _JitExecutor(func, hash_obj, None, process_obj)
+            func_graph, compile_args, phase, enable_tuple_broaden = jit_executor.compile_frontend(*args, **kwargs)
+            return _ScriptGraph(func_graph, compile_args, phase, enable_tuple_broaden)
+
+        return staging_specialize
+
+    if function is not None:
+        return wrap_func(function)
+    return wrap_func
 
 
 _cell_graph_executor = _CellGraphExecutor()
