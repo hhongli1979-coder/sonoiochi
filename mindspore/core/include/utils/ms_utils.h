@@ -127,6 +127,7 @@ MS_CORE_API void ResetConfig(const std::string &config);
 MS_CORE_API std::string GetConfigValue(const std::string &config, const std::string &config_key);
 MS_CORE_API bool IsEnableRuntimeConfig(const std::string &runtime_config);
 MS_CORE_API bool IsDisableRuntimeConfig(const std::string &runtime_config);
+MS_CORE_API bool IsInferEnableMultiStream();
 MS_CORE_API std::string GetRuntimeConfigValue(const std::string &runtime_config);
 MS_CORE_API std::string GetAllocConfigValue(const std::string &alloc_config);
 MS_CORE_API bool IsEnableAllocConfig(const std::string &alloc_config);
