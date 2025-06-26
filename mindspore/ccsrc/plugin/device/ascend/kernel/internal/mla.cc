@@ -71,8 +71,8 @@ bool InternalMla::UpdateParam(const std::vector<KernelTensor *> &inputs, const s
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(Mla, internal::kInternalMLAOpName, InternalMla);
-REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Mla, INPUT_NUM_8, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4, INDEX_5, INDEX_6,
-                                     INDEX_7);
+REG_MS_TO_INTERNAL_IN_TENSOR_IDX_MAP(Mla, INPUT_NUM_10, INDEX_0, INDEX_1, INDEX_2, INDEX_3, INDEX_4, INDEX_5, INDEX_6,
+                                     INDEX_7, INDEX_8, INDEX_9);
 REG_MS_TO_INTERNAL_OUT_TENSOR_IDX_MAP(Mla, OUTPUT_NUM_2, INDEX_0, INDEX_1);
 }  // namespace kernel
 }  // namespace mindspore

@@ -21,6 +21,8 @@ from mindspore.ops.operations.nn_ops import PagedAttention
 import numpy as np
 import pytest
 
+os.environ["MS_INTERNAL_ENABLE_MLA_ROUTER"] = "asd"
+
 
 class MlaTestParam:
     """MlaTestParam"""
