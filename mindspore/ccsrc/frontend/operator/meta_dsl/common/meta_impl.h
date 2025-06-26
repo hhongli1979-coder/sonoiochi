@@ -30,6 +30,7 @@
 #include "ops/op_def.h"
 #include "frontend/operator/meta_dsl/common/utils.h"
 #include "frontend/operator/meta_dsl/common/meta_func_builder.h"
+#include "frontend/operator/composite/multitype_funcgraph.h"
 #include "mindspore/ops/op_def/structure_ops.h"
 
 namespace mindspore::prim {
@@ -592,6 +593,10 @@ class RegMetaImplFactory {
   void RegCheckFunc(const std::string &name, const CheckFunc &check_func);
   CheckFunc GetCheckFunc(const std::string &prim_name);
 
+  void RecordMultityMetaFuncGraph(const prim::MultitypeFuncGraphPtr &meta);
+
+  void Clear();
+
   class RegHelper {
    public:
     explicit RegHelper(const std::string &name, const CreateFunc &creator, const CheckFunc &check_func = nullptr) {
@@ -615,6 +620,7 @@ class RegMetaImplFactory {
   std::map<std::string, CreateFunc> registry_;
   std::map<std::string, CreateFunc> bprop_map_;
   std::map<std::string, CheckFunc> check_func_map_;
+  std::set<prim::MultitypeFuncGraphPtr> multitype_meta_func_graphs_;
 };
 }  // namespace mindspore::prim
 #endif  // MINDSPORE_CCSRC_FRONTEND_OPERATOR_META_DSL_COMMON_META_IMPL_H_

@@ -29,6 +29,7 @@
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/multitype_funcgraph.h"
+#include "frontend/operator/meta_dsl/common/meta_impl.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/cell.h"
 #include "ir/dtype.h"
@@ -490,6 +491,7 @@ ValuePtr ConvertMetaFuncGraph(const py::object &obj, bool use_signature = false)
   auto multi = meta->cast<prim::MultitypeFuncGraphPtr>();
   if (multi != nullptr) {
     multi->set_meta_obj(obj);
+    prim::RegMetaImplFactory::GetInstance().RecordMultityMetaFuncGraph(multi);
   }
   if (use_signature) {
     return std::make_shared<prim::DoSignaturePrimitive>(meta->name(), meta);

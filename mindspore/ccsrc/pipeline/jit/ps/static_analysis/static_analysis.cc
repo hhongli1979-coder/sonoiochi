@@ -1158,6 +1158,7 @@ void AnalysisEngine::ClearEvaluatorCache() {
 
 void AnalysisEngine::Clear() {
   AnalysisResultCacheMgr::GetInstance().Clear();
+  prim::RegMetaImplFactory::GetInstance().Clear();
   anfnode_config_map_.clear();
   eval_trace_.clear();
   evaluators_.clear();
