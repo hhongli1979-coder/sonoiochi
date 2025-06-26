@@ -19,7 +19,7 @@
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "kernel/ascend/pyboost/auto_generate/broadcast_to.h"
+#include "kernel/ascend/pyboost/auto_generate/broadcast_to_view.h"
 #include "kernel/ascend/pyboost/auto_generate/contiguous.h"
 
 namespace mindspore {
@@ -53,15 +53,15 @@ tensor::TensorPtr MaskedScatterAscendCustomize(const std::shared_ptr<OpRunner> &
 
   if (input_shape != expand_shape) {
     const auto &broadcast_to_op =
-      CREATE_PYBOOST_OP(BroadcastTo, op->device_context()->device_context_key_.device_name_);
-    x_tensor_bd = broadcast_to_op->Call(x_tensor, expand_shape_ptr);
+      CREATE_PYBOOST_OP(BroadcastToView, op->device_context()->device_context_key_.device_name_);
+    x_tensor_bd = broadcast_to_op->Call(x_tensor, expand_shape);
     auto contiguous = CREATE_PYBOOST_OP(Contiguous, op->device_context()->device_context_key_.device_name_);
     x_tensor_bd = contiguous->Call(x_tensor_bd);
   }
   if (target_shape != expand_shape) {
     const auto &broadcast_to_op =
-      CREATE_PYBOOST_OP(BroadcastTo, op->device_context()->device_context_key_.device_name_);
-    mask_tensor_bd = broadcast_to_op->Call(mask_tensor, expand_shape_ptr);
+      CREATE_PYBOOST_OP(BroadcastToView, op->device_context()->device_context_key_.device_name_);
+    mask_tensor_bd = broadcast_to_op->Call(mask_tensor, expand_shape);
   }
 
   OpRunner::InferOpOutput(op, x_tensor_bd, mask_tensor_bd, updates_tensor);
