@@ -130,7 +130,7 @@ def test_ops_l1_loss_dynamic_shape(reduction):
             disable_input_check=True, disable_mode=['GRAPH_MODE'])
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", ["pynative", "KBK"])
 def test_ops_l1_loss_promote_dtype(mode):
     """

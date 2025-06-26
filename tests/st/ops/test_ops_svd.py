@@ -203,7 +203,7 @@ def svd_vmap_testcase(shape, dtype, full_matrices, compute_uv):
         np.testing.assert_allclose(np.abs(out.asnumpy()), np.abs(expect), loss, loss)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['platform_AlanA2G', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -226,7 +226,7 @@ def test_ops_svd_vmap(mode, dtype):
     svd_vmap_testcase((5, 5, 3, 2), dtype, True, True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['platform_AlanA2G', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')

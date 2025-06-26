@@ -16,7 +16,7 @@
 
 #include "minddata/dataset/engine/datasetops/map_op/npu_map_job.h"
 
-#include "minddata/dataset/core/device_tensor_ascend910b.h"
+#include "minddata/dataset/core/device_tensor_AlanA2G.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 
 namespace mindspore {
@@ -39,7 +39,7 @@ Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out,
   size_t num_rows = in.size();
 
   // create the device tensor which copy the data from host to device
-  std::vector<std::vector<std::shared_ptr<DeviceTensorAscend910B>>> device_in(num_rows);
+  std::vector<std::vector<std::shared_ptr<DeviceTensorAlanA2G>>> device_in(num_rows);
   uint32_t i = 0;
   for (auto &tensor_row : in) {
     for (auto &tensor : tensor_row) {
@@ -55,14 +55,14 @@ Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out,
           tensor->type() == DataType::DE_UINT8,
           "[DvppDecode] Invalid data type. Currently only support uint8. Its type is: " + tensor->type().ToString());
       }
-      std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+      std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
       // here we use the first op's IsHWC() to create device tensor
       if (ops_[0]->Name() == kDvppConvertColorOp) {
         std::vector<int> channels = {1, 3, 4};
-        RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(tensor, device_context, stream_id, &device_tensor,
+        RETURN_IF_NOT_OK(DeviceTensorAlanA2G::CreateDeviceTensor(tensor, device_context, stream_id, &device_tensor,
                                                                     ops_[0]->IsHWC(), channels));
       } else {
-        RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(tensor, device_context, stream_id, &device_tensor,
+        RETURN_IF_NOT_OK(DeviceTensorAlanA2G::CreateDeviceTensor(tensor, device_context, stream_id, &device_tensor,
                                                                     ops_[0]->IsHWC()));
       }
       device_in[i].push_back(std::move(device_tensor));
@@ -70,15 +70,15 @@ Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out,
     i += 1;
   }
 
-  std::vector<std::vector<std::shared_ptr<DeviceTensorAscend910B>>> device_out;
-  std::vector<std::vector<std::vector<std::shared_ptr<DeviceTensorAscend910B>>>> hold_input_lists;
+  std::vector<std::vector<std::shared_ptr<DeviceTensorAlanA2G>>> device_out;
+  std::vector<std::vector<std::vector<std::shared_ptr<DeviceTensorAlanA2G>>>> hold_input_lists;
 
   for (int32_t row = 0; row < num_rows; row++) {
-    std::vector<std::shared_ptr<DeviceTensorAscend910B>> input_row = device_in[row];
-    std::vector<std::shared_ptr<DeviceTensorAscend910B>> result_row;
+    std::vector<std::shared_ptr<DeviceTensorAlanA2G>> input_row = device_in[row];
+    std::vector<std::shared_ptr<DeviceTensorAlanA2G>> result_row;
 
     // hold all the inputs and release them when the npu_map_job finish
-    std::vector<std::vector<std::shared_ptr<DeviceTensorAscend910B>>> hold_input_list;
+    std::vector<std::vector<std::shared_ptr<DeviceTensorAlanA2G>>> hold_input_list;
 
     for (size_t i = 0; i < ops_.size(); i++) {
       // if the op is Decode, we should get the height and width form JPEG header and create the output tensor first
@@ -89,8 +89,8 @@ Status NpuMapJob::Run(std::vector<TensorRow> in, std::vector<TensorRow> *out,
           RETURN_IF_NOT_OK(GetJpegImageInfo(in[0][k], &img_width, &img_height));
           TensorShape shape{1, img_height, img_width, 3};
           DataType type(DataType::DE_UINT8);
-          std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
-          RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input_row[k]->GetDeviceContext(),
+          std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
+          RETURN_IF_NOT_OK(DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, input_row[k]->GetDeviceContext(),
                                                                       input_row[k]->GetStreamID(), &device_tensor));
           result_row.push_back(std::move(device_tensor));
         }

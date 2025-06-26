@@ -38,7 +38,7 @@ def dstack_backward_func(tensor1, tensor2):
     input_grad = ms.grad(dstack_forward_func, (0, 1))(tensor1, tensor2)
     return input_grad
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_ops_dstack_normal(mode):
@@ -72,7 +72,7 @@ def test_ops_dstack_normal(mode):
         for output_grad, expect_grad in zip(output_grads, expect_grads):
             np.testing.assert_allclose(output_grad.asnumpy(), expect_grad, rtol=1e-4)
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_ops_dstack_dynamic():
     """

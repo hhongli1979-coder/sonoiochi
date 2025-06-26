@@ -43,9 +43,9 @@ foreach(a_comp ${ASCEND_SUB_COMP})
         list(APPEND ASCEND_SUB_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_obj>)
         add_dependencies(_mindspore_plugin_device_ascend_${sub}_obj proto_input)
     endif()
-    if(TARGET _mindspore_plugin_device_ascend_${sub}_910b_obj)
-        list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_910b_obj>)
-        add_dependencies(_mindspore_plugin_device_ascend_${sub}_910b_obj proto_input)
+    if(TARGET _mindspore_plugin_device_ascend_${sub}_A2G_obj)
+        list(APPEND ASCEND_A2G_OBJ_SRC $<TARGET_OBJECTS:_mindspore_plugin_device_ascend_${sub}_A2G_obj>)
+        add_dependencies(_mindspore_plugin_device_ascend_${sub}_A2G_obj proto_input)
     endif()
 endforeach()
 
@@ -63,8 +63,8 @@ foreach(a_comp ${ASCEND_COMMON_SUB})
     endif()
 endforeach()
 
-list(APPEND ASCEND_910B_OBJ_SRC ${ASCEND_COMMON_OBJECTS_SRC})
-add_library(mindspore_ascend SHARED ${ASCEND_910B_OBJ_SRC})
+list(APPEND ASCEND_A2G_OBJ_SRC ${ASCEND_COMMON_OBJECTS_SRC})
+add_library(mindspore_ascend SHARED ${ASCEND_A2G_OBJ_SRC})
 set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
 
 set(MS_KERNELS_INTERNAL_LIB_PATH

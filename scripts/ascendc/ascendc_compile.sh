@@ -34,10 +34,10 @@ sed -i 's/\blogger.warning\b/print/g' setup.py
 
 unset CMAKE_INSTALL_MODE
 
-vendor_name="custom_ascendc_910b"
+vendor_name="custom_ascendc_A2G"
 if [ ! -d "${ascendc_path}/${vendor_name}" ]; then
   python setup.py -o ${op_host_path} -k ${op_kernel_path} \
-    --soc_version="ascend910b;ascend910_93;ascend310p" \
+    --soc_version="AlanA2G;ascend910_93;ascend310p" \
     --vendor_name=${vendor_name}
   if [ $? -eq 0 ]; then
     echo "Compile inner ascendc custom op successfully!"

@@ -58,7 +58,7 @@ def ops_greater_equal_scalar_binary_case2(input_binary_data=None, output_binary_
     assert np.allclose(output.asnumpy(), output_binary_data[0], 1e-04, 1e-04)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -75,7 +75,7 @@ def test_ops_greater_equal_scalar_binary_cases(context_mode):
     ops_greater_equal_scalar_binary_case2()
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')

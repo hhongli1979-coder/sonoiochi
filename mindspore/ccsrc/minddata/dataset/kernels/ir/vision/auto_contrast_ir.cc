@@ -20,7 +20,7 @@
 
 #include "minddata/dataset/kernels/image/auto_contrast_op.h"
 #if defined(ENABLE_D)
-#include "minddata/dataset/kernels/image/dvpp/ascend910b/dvpp_auto_contrast_op.h"
+#include "minddata/dataset/kernels/image/dvpp/AlanA2G/dvpp_auto_contrast_op.h"
 #endif
 #include "minddata/dataset/kernels/ir/validators.h"
 #include "minddata/dataset/util/validators.h"
@@ -102,7 +102,7 @@ MapTargetDevice AutoContrastOperation::Type() {
   if (device_target_ == "CPU") {
     return MapTargetDevice::kCpu;
   } else if (device_target_ == "Ascend") {
-    return MapTargetDevice::kAscend910B;
+    return MapTargetDevice::kAlanA2G;
   } else {
     MS_LOG(ERROR) << "AutoContrast: Invalid device target. It's not CPU or Ascend.";
   }

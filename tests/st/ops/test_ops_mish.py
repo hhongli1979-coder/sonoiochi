@@ -82,7 +82,7 @@ def test_ops_mish_normal(context_mode):
     np.testing.assert_allclose(output_b.asnumpy(), expect_b, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_with_On
@@ -100,7 +100,7 @@ def test_ops_mish_vmap(context_mode):
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_mish_dynamic_shape():
     """

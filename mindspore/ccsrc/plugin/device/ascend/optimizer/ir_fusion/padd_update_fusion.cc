@@ -33,7 +33,7 @@ namespace {
 constexpr uint32_t kInputNum = 1;
 constexpr size_t kPadMaxDims = 6;
 const std::vector<std::string> kSupportPlatformPattern = {"Ascend310",  "Ascend610", "BS9SX1A",
-                                                          "Ascend310P", "Ascend910", "Ascend910B"};
+                                                          "Ascend310P", "Ascend910", "AlanA2G"};
 const std::vector<std::vector<int64_t>> kBlackShape = {{1, 3200, 256}, {1, 3204, 256}, {1, 3208, 256}, {1, 3216, 256},
                                                        {1, 3232, 256}, {1, 3264, 256}, {1, 3328, 256}, {1, 3456, 256}};
 

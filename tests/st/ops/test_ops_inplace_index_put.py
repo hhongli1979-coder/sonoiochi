@@ -130,7 +130,7 @@ def test_inplace_index_put_backward(context_mode):
     np.testing.assert_allclose(output_v_grad2.asnumpy(), expect_v_grad2, rtol=1e-5)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_inplace_index_put_bfloat16(context_mode):
     """
@@ -153,7 +153,7 @@ def test_inplace_index_put_bfloat16(context_mode):
     assert np.allclose(output.float().asnumpy(), expect, 0.004, 0.004)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_inplace_index_put_dynamic_shape():
     """

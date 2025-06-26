@@ -66,7 +66,7 @@ def test_greater_equal_op(mode):
     assert np.allclose(grads[0].asnumpy(), expect_out, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['platform_AlanA2G', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_greater_equal_op_vmap(mode):
@@ -84,7 +84,7 @@ def test_greater_equal_op_vmap(mode):
     np.testing.assert_array_equal(out.asnumpy(), expect_out)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['platform_AlanA2G', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_greater_equal_op_dynamic_shape(mode):
@@ -105,7 +105,7 @@ def test_greater_equal_op_dynamic_shape(mode):
     np.testing.assert_allclose(output.asnumpy(), expect_out.asnumpy(), rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+@arg_mark(plat_marks=['platform_AlanA2G', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_greater_equal_op_dynamic_rank(mode):

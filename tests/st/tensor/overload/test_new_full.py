@@ -12,7 +12,7 @@ class Net(nn.Cell):
         return x.new_full(size, fill_value, dtype=dtype)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')

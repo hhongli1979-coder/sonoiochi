@@ -56,7 +56,7 @@ def get_output(net, args, args_dyn=None, enable_graph_kernel=False):
 
 
 @arg_mark(
-    plat_marks=["platform_ascend910b"],
+    plat_marks=["platform_AlanA2G"],
     level_mark="level1",
     card_mark="onecard",
     essential_mark="unessential",
@@ -94,7 +94,7 @@ def test_dvm_grouped_matmul_splititem3_grouptype0(M0, K0, N0, E0, group_list_np)
 
 
 @arg_mark(
-    plat_marks=["platform_ascend910b"],
+    plat_marks=["platform_AlanA2G"],
     level_mark="level1",
     card_mark="onecard",
     essential_mark="unessential",
@@ -129,7 +129,7 @@ def test_dvm_grouped_matmul_splititem3_grouptype2(M0, K0, N0, E0, group_list_np)
 
 
 @arg_mark(
-    plat_marks=["platform_ascend910b"],
+    plat_marks=["platform_AlanA2G"],
     level_mark="level1",
     card_mark="onecard",
     essential_mark="unessential",

@@ -126,7 +126,7 @@ def test_nn_Dropout2d(shape, mode):
     compare_grad(x, p, output_grad)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('shape', [(100, 100, 100, 100)])
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_func_dropout2d_bfloat16(shape, mode):

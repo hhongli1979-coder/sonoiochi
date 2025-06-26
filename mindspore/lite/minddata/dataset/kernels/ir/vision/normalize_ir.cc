@@ -17,7 +17,7 @@
 
 #include "mindspore/lite/minddata/dataset/kernels/image/normalize_op.h"
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-#include "mindspore/lite/minddata/dataset/kernels/image/dvpp/ascend910b/dvpp_normalize_v2_op.h"
+#include "mindspore/lite/minddata/dataset/kernels/image/dvpp/AlanA2G/dvpp_normalize_v2_op.h"
 #endif
 #include "mindspore/lite/minddata/dataset/kernels/ir/validators.h"
 #include "mindspore/lite/minddata/dataset/util/validators.h"
@@ -86,7 +86,7 @@ MapTargetDevice NormalizeOperation::Type() {
   if (device_target_ == "CPU") {
     return MapTargetDevice::kCpu;
   } else if (device_target_ == "Ascend") {
-    return MapTargetDevice::kAscend910B;
+    return MapTargetDevice::kAlanA2G;
   } else {
     MS_LOG(ERROR) << "Normalize: Invalid device target. It's not CPU or Ascend.";
     return MapTargetDevice::kInvalid;

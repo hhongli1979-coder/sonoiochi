@@ -21,7 +21,7 @@ from tests.mark_utils import arg_mark
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_conv2d_transpose_dyn():
     """

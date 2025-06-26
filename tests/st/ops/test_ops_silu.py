@@ -259,7 +259,7 @@ def ops_silu_binary_case7(input_binary_data=None, output_binary_data=None):
     ops_silu_binary_case_compare(input_binary_data, output_binary_data)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1', card_mark='onecard',
           essential_mark='essential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.context.PYNATIVE_MODE])
 def test_ops_silu_binary_cases(mode):

@@ -92,7 +92,7 @@ def test_ops_index_fill_scalar(mode):
     # np.testing.assert_allclose(grads[-1].asnumpy(), expected_grads[1], 1e-4, 1e-4)
 
 @arg_mark(
-    plat_marks=["platform_ascend", "platform_ascend910b"],
+    plat_marks=["platform_ascend", "platform_AlanA2G"],
     level_mark="level1",
     card_mark="onecard",
     essential_mark="unessential",

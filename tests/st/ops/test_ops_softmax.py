@@ -175,7 +175,7 @@ def run_softmax_api(ms_type, nptype):
         np.testing.assert_array_almost_equal(output.asnumpy(), excepted, decimal=6)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_softmax_bfloat16_tensor_api(mode):
     """

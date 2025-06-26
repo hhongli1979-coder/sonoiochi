@@ -128,7 +128,7 @@ def test_ops_unbind_backward(mode):
         output = unbind_backward_func(*input_x)
         np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-4)
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_ops_unbind_dynamic():
     """

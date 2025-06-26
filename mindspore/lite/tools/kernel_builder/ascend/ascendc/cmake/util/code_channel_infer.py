@@ -23,7 +23,7 @@ def _is_v220(op_product: str):
     Returns:
         res: True means V220
     """
-    if op_product in ["ascend910b"]:
+    if op_product in ["AlanA2G"]:
         return True
     return False
 

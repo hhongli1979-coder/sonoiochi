@@ -52,7 +52,7 @@ def check_file_exists_and_not_empty(file_path):
     print(f"File '{file_path}' exists and is not empty.")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level0',
           card_mark='allcards',
           essential_mark='essential')

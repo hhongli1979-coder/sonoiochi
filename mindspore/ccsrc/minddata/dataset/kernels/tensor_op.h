@@ -25,7 +25,7 @@
 #include "minddata/dataset/core/device_resource.h"
 #include "minddata/dataset/core/device_tensor.h"
 #if defined(ENABLE_D)
-#include "minddata/dataset/core/device_tensor_ascend910b.h"
+#include "minddata/dataset/core/device_tensor_AlanA2G.h"
 #endif
 #include "minddata/dataset/core/tensor.h"
 #include "minddata/dataset/core/tensor_row.h"
@@ -82,9 +82,9 @@ constexpr char kDvppDecodeResizeCropJpegOp[] = "DvppDecodeResizeCropJpegOp";
 constexpr char kDvppDecodeResizeJpegOp[] = "DvppDecodeResizeJpegOp";
 constexpr char kDvppDecodeJpegOp[] = "DvppDecodeJpegOp";
 constexpr char kDvppDecodePngOp[] = "DvppDecodePngOp";
-constexpr char kDvppNormalizeOp[] = "DvppNormalizeOp";  // used by Ascend310 and Ascend910B
+constexpr char kDvppNormalizeOp[] = "DvppNormalizeOp";  // used by Ascend310 and AlanA2G
 constexpr char kDvppResizeJpegOp[] = "DvppResizeJpegOp";
-// Ascend910B DVPP used for Python Interface API
+// AlanA2G DVPP used for Python Interface API
 constexpr char kDvppAdjustBrightnessOp[] = "DvppAdjustBrightnessOp";
 constexpr char kDvppAdjustContrastOp[] = "DvppAdjustContrastOp";
 constexpr char kDvppAdjustHueOp[] = "DvppAdjustHueOp";
@@ -306,16 +306,16 @@ class TensorOp {
   virtual Status Compute(const std::shared_ptr<DeviceTensor> &input, std::shared_ptr<DeviceTensor> *output);
 
 #if defined(ENABLE_D)
-  virtual Status Compute(const std::vector<std::shared_ptr<DeviceTensorAscend910B>> &input,
-                         std::vector<std::shared_ptr<DeviceTensorAscend910B>> *output);
+  virtual Status Compute(const std::vector<std::shared_ptr<DeviceTensorAlanA2G>> &input,
+                         std::vector<std::shared_ptr<DeviceTensorAlanA2G>> *output);
 
-  // Perform an operation on one DeviceTensorAscend910B and produce one DeviceTensorAscend910B. This is for 1-to-1
+  // Perform an operation on one DeviceTensorAlanA2G and produce one DeviceTensorAlanA2G. This is for 1-to-1
   // column MapOp
-  // @param input shares the ownership of the DeviceTensorAscned910B (increase the ref count).
+  // @param input shares the ownership of the DeviceTensorAscnedA2G (increase the ref count).
   // @param output the address to a shared_ptr where the result will be placed.
   // @return Status
-  virtual Status Compute(const std::shared_ptr<DeviceTensorAscend910B> &input,
-                         std::shared_ptr<DeviceTensorAscend910B> *output);
+  virtual Status Compute(const std::shared_ptr<DeviceTensorAlanA2G> &input,
+                         std::shared_ptr<DeviceTensorAlanA2G> *output);
 #endif
 
   // Returns true oif the TensorOp takes one input and returns one output.

@@ -100,7 +100,7 @@ bool CanCluster(const CNodePtr &cnode, const std::string &node_name) {
   auto cb = Callback::Instance();
   MS_EXCEPTION_IF_NULL(cb);
   static const std::string target = cb->GetTargetFromContext(true);
-  if (target.find("Ascend910B") == std::string::npos) {
+  if (target.find("AlanA2G") == std::string::npos) {
     return true;
   }
   auto type_id = cb->GetOutputInferType(cnode, 0);

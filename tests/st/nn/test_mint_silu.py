@@ -47,7 +47,7 @@ def np_silu_grad(x):
     return (1 + np.exp(-x) + x * np.exp(-x)) * np.power(np_sigmoid(x), 2)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_silu_net(mode):
@@ -79,7 +79,7 @@ def test_silu_net(mode):
     np.testing.assert_allclose(out_grad.asnumpy(), expect_output_grad, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_mint_silu_dyn():
     """

@@ -8,7 +8,7 @@ if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
         -Wno-overloaded-virtual -Wno-unused-const-variable -Wno-pessimizing-move")
 endif()
 
-file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+file(GLOB_RECURSE MS_OPTIMIZER_A2G RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./mindir/*.cc"
         "./ge/*.cc"
         "./heterogeneous/*.cc"
@@ -62,7 +62,7 @@ file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./enhancer/eliminate_maketuple_getitem.cc"
         )
 
-set_property(SOURCE ${MS_OPTIMIZER_910B} PROPERTY COMPILE_DEFINITIONS
+set_property(SOURCE ${MS_OPTIMIZER_A2G} PROPERTY COMPILE_DEFINITIONS
         SUBMODULE_ID=mindspore::SubModuleId::SM_PRE_ACT)
 
-add_library(_mindspore_plugin_device_ascend_optimizer_910b_obj OBJECT ${MS_OPTIMIZER_910B})
+add_library(_mindspore_plugin_device_ascend_optimizer_A2G_obj OBJECT ${MS_OPTIMIZER_A2G})

@@ -50,7 +50,7 @@ do
     \cp -rf ./$i/mindspore/lib/libmindspore_ge_backend.so $BASE_PACKAGE_UNZIP_DIR/mindspore/lib/
   fi;
 
-  # dataset library "mindspore/_c_dataengine.*.so" with 910b dvpp which is biggest should be used
+  # dataset library "mindspore/_c_dataengine.*.so" with A2G dvpp which is biggest should be used
   file_size_src=`du ./$i/mindspore/_c_dataengine.*.so | awk '{print $1;}'`
   file_size_dst=`du $BASE_PACKAGE_UNZIP_DIR/mindspore/_c_dataengine.*.so | awk '{print $1;}'`
   echo "_c_dataengine.*.so, file_size_src: ${file_size_src}, file_size_dst: ${file_size_dst}"

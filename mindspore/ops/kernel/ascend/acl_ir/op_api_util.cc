@@ -36,7 +36,7 @@ namespace mindspore::device::ascend {
 namespace {
 typedef aclError (*AclrtCtxSetSysParamOpt)(aclSysParamOpt, int64_t);
 
-static const char k910BKey[] = "ascend910b";
+static const char kA2GKey[] = "AlanA2G";
 static const char k310BKey[] = "ascend310b";
 static const char k910_93Key[] = "ascend910_93";
 
@@ -176,7 +176,7 @@ uint8_t AclUtil::KeepOriginDType() {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     version = ms_context->ascend_soc_version();
-    if (version.find(k910BKey) != std::string::npos || version.find(k310BKey) != std::string::npos ||
+    if (version.find(kA2GKey) != std::string::npos || version.find(k310BKey) != std::string::npos ||
         version.find(k910_93Key) != std::string::npos) {
       need_keep_dtype = 1;
     }

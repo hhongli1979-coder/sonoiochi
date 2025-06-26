@@ -24,7 +24,7 @@ endif()
 if(ENABLE_D)
 set(DVPP_UTILS_SRC
     ${DVPP_UTILS_SRC}
-    # Ascend910B
+    # AlanA2G
     dvpp_image_utils.cc
     )
 endif()

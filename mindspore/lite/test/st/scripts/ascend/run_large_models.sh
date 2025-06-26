@@ -321,7 +321,7 @@ echo "uncompressing package file..."
 cd ${benchmark_test_path} || exit 1
 tar -zxf $release_file_path  || exit 1
 
-# install ascend custom op for tar in 910B, now only support KVCache
+# install ascend custom op for tar in A2G, now only support KVCache
 if [[ ${backend} =~ "ascend" ]]; then
     InstallAscendCustomOps
     echo "------------------ Aacend env ------------------"

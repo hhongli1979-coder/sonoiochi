@@ -176,7 +176,7 @@ def test_mint_nn_kldivloss_broadcast(mode):
     mint_nn_kldivloss_binary_case5()
     mint_nn_kldivloss_binary_case6()
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('reduction', ['mean', 'sum', 'none', 'batchmean'])
 def test_mint_nn_kldivloss_dynamic(reduction):

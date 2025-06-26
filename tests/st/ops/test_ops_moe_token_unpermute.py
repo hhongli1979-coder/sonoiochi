@@ -45,7 +45,7 @@ def set_mode(mode):
 
 
 @arg_mark(
-    plat_marks=["platform_ascend910b"],
+    plat_marks=["platform_AlanA2G"],
     level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
@@ -70,7 +70,7 @@ def test_moe_token_unpermute_empty(mode):
 
 
 @arg_mark(
-    plat_marks=["platform_ascend910b"],
+    plat_marks=["platform_AlanA2G"],
     level_mark="level1",
     card_mark="onecard",
     essential_mark="essential",
@@ -103,7 +103,7 @@ def test_moe_token_unpermute(mode):
 
 
 @arg_mark(
-    plat_marks=["platform_ascend910b"],
+    plat_marks=["platform_AlanA2G"],
     level_mark="level1",
     card_mark="onecard",
     essential_mark="unessential",

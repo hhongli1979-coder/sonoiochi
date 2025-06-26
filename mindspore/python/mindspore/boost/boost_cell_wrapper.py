@@ -510,7 +510,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         self.is_distributed = self.parallel_mode != ParallelMode.STAND_ALONE
         self.gpu_target = context.get_context("device_target") == "GPU"
         self.ascend_910a_target = MSContext.get_instance().get_ascend_soc_version() == 'ascend910'
-        self.ascend_910b_target = MSContext.get_instance().get_ascend_soc_version() in ['ascend910b', 'ascend910_93']
+        self.ascend_A2G_target = MSContext.get_instance().get_ascend_soc_version() in ['AlanA2G', 'ascend910_93']
         self.loss_scaling_manager = None
         self._ascend_check_overflow_mode = os.environ.get('MS_ASCEND_CHECK_OVERFLOW_MODE')
 
@@ -556,7 +556,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
             self.enable_allfinite = global_jit_config["jit_level"] == "O0" or global_jit_config["jit_level"] == "O1"
         if "RANK_TABLE_FILE" in os.environ:
             self.enable_allfinite = False
-        if self.ascend_910b_target:
+        if self.ascend_A2G_target:
             checker = AscendEnvChecker(None)
             if not checker.check_custom_version():
                 logger.debug("Disable AllFinite due to version check failure.")
@@ -782,7 +782,7 @@ class BoostTrainOneStepWithLossScaleCell(BoostTrainOneStepCell):
         """
         if self.gpu_target:
             overflow = self._get_gpu_overflow_status(compute_output)
-        elif self.ascend_910b_target:
+        elif self.ascend_A2G_target:
             if self._ascend_check_overflow_mode == "SATURATION_MODE":
                 overflow = self._get_ascend_overflow_status_on_saturation_mode(status, compute_output)
             else:

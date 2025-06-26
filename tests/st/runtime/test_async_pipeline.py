@@ -265,7 +265,7 @@ def execute_network_with_compare(input_data, static_net, dynamic_net):
 
 @pytest.mark.skip(reason="The CI pipeline is not suitable for monitoring performance case,"
                   "removing post-test smoke testing phase.")
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_dynamic_vs_static_shape_block_num_5():
     """
     Feature: Graph support async pipeline.
@@ -287,7 +287,7 @@ def test_async_pipe_dynamic_vs_static_shape_block_num_5():
 
 @pytest.mark.skip(reason="The CI pipeline is not suitable for monitoring performance case,"
                   "removing post-test smoke testing phase.")
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_large_input_dynamic_vs_static_shape_block_num_50():
     """
     Feature: Graph support async pipeline.
@@ -308,7 +308,7 @@ def test_async_pipe_large_input_dynamic_vs_static_shape_block_num_50():
     execute_network_with_compare(input_data, static_net, dynamic_net)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_single_input_multi_output_depend_op():
     """
     Feature: Graph support async pipeline.
@@ -333,7 +333,7 @@ def test_async_pipe_single_input_multi_output_depend_op():
     print("Total time cost: ", cost_time, flush=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_single_input_multi_output_not_depend_op():
     """
     Feature: Graph support async pipeline.
@@ -359,7 +359,7 @@ def test_async_pipe_single_input_multi_output_not_depend_op():
     print("Total time cost: ", cost_time, flush=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_single_input_multi_output_only_graph():
     """
     Feature: Graph support async pipeline.
@@ -384,7 +384,7 @@ def test_async_pipe_single_input_multi_output_only_graph():
     print("Total time cost: ", cost_time, flush=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_multi_input_multi_output_depend_op():
     """
     Feature: Graph support async pipeline.
@@ -409,7 +409,7 @@ def test_async_pipe_multi_input_multi_output_depend_op():
     print("Total time cost: ", cost_time, flush=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_multi_input_multi_output_without_depend_op():
     """
     Feature: Graph support async pipeline.
@@ -434,7 +434,7 @@ def test_async_pipe_multi_input_multi_output_without_depend_op():
     print("Total time cost: ", cost_time, flush=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_multi_input_multi_output_graph_only():
     """
     Feature: Graph support async pipeline.
@@ -459,7 +459,7 @@ def test_async_pipe_multi_input_multi_output_graph_only():
     print("Total time cost: ", cost_time, flush=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_single_input_multi_output_with_grad_depend_op():
     """
     Feature: Graph support async pipeline.
@@ -485,7 +485,7 @@ def test_async_pipe_single_input_multi_output_with_grad_depend_op():
     print("Total time cost: ", cost_time, flush=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_single_input_multi_output_with_grad():
     """
     Feature: Graph support async pipeline.
@@ -511,7 +511,7 @@ def test_async_pipe_single_input_multi_output_with_grad():
     print("Total time cost: ", cost_time, flush=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level2', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level2', card_mark='onecard', essential_mark='essential')
 def test_async_pipe_single_input_multi_output_only_graph_with_grad():
     """
     Feature: Graph support async pipeline.

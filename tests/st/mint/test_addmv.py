@@ -37,7 +37,7 @@ def addmv_forward_func(x, mat, vec, beta=1, alpha=1):
 def test_mint_addmv_normal(mode):
     """
     Feature: mint.addmv
-    Description: Verify the result of mint.addmv on platform_ascend910b
+    Description: Verify the result of mint.addmv on platform_AlanA2G
     Expectation: success
     """
     ms.context.set_context(mode=mode)
@@ -55,7 +55,7 @@ def test_mint_addmv_normal(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_mint_addmv_dynamic():
     """

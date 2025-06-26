@@ -20,7 +20,7 @@
 #include "mindspore/lite/minddata/dataset/kernels/image/adjust_hue_op.h"
 #endif
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-#include "mindspore/lite/minddata/dataset/kernels/image/dvpp/ascend910b/dvpp_adjust_hue_op.h"
+#include "mindspore/lite/minddata/dataset/kernels/image/dvpp/AlanA2G/dvpp_adjust_hue_op.h"
 #endif
 #include "mindspore/lite/minddata/dataset/kernels/ir/validators.h"
 #include "mindspore/lite/minddata/dataset/util/validators.h"
@@ -81,7 +81,7 @@ MapTargetDevice AdjustHueOperation::Type() {
   if (device_target_ == "CPU") {
     return MapTargetDevice::kCpu;
   } else if (device_target_ == "Ascend") {
-    return MapTargetDevice::kAscend910B;
+    return MapTargetDevice::kAlanA2G;
   } else {
     MS_LOG(ERROR) << "AdjustHue: Invalid device target. It's not CPU or Ascend.";
     return MapTargetDevice::kInvalid;

@@ -27,7 +27,7 @@ from resume_train_utils import extract_loss_values
 class TestResumeTraining:
     """A test class for testing pipeline."""
 
-    @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='allcards', essential_mark='essential')
+    @arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='allcards', essential_mark='essential')
     def test_train(self):
         """
         Feature: Trainer.train()

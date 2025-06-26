@@ -27,7 +27,7 @@
 
 #include "minddata/dataset/engine/datasetops/map_op/cpu_map_job.h"
 #if defined(ENABLE_D)
-#include "minddata/dataset/core/device_tensor_ascend910b.h"
+#include "minddata/dataset/core/device_tensor_AlanA2G.h"
 #include "minddata/dataset/engine/datasetops/map_op/npu_map_job.h"
 #include "minddata/dataset/kernels/image/image_utils.h"
 #endif
@@ -121,7 +121,7 @@ Status MapOp::GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job,
   CHECK_FAIL_RETURN_UNEXPECTED(tfuncs_[worker_id].size() > 0, "[Internal ERROR] Map's operations is null.");
 #if defined(ENABLE_D)
   if (tfuncs_[worker_id][0]->IsDvppOp()) {
-    prev_target = MapTargetDevice::kAscend910B;
+    prev_target = MapTargetDevice::kAlanA2G;
     map_job = std::make_shared<NpuMapJob>();
   } else {
 #endif
@@ -135,14 +135,14 @@ Status MapOp::GenerateWorkerJob(const std::unique_ptr<MapWorkerJob> *worker_job,
   for (size_t j = 1; j < tfuncs_[worker_id].size(); j++) {
     MapTargetDevice target_device = MapTargetDevice::kCpu;
     if (tfuncs_[worker_id][j]->IsDvppOp()) {
-      target_device = MapTargetDevice::kAscend910B;
+      target_device = MapTargetDevice::kAlanA2G;
     }
 
     if (target_device != prev_target) {
       (*worker_job)->jobs.push_back(std::move(map_job));
       // create a new map_job for different target device operation
 #if defined(ENABLE_D)
-      if (target_device == MapTargetDevice::kAscend910B) {
+      if (target_device == MapTargetDevice::kAlanA2G) {
         map_job = std::make_shared<NpuMapJob>();
       } else {
 #endif
@@ -226,7 +226,7 @@ Status MapOp::operator()() {
 }
 
 #if defined(ENABLE_D)
-// init Ascend910B resource
+// init AlanA2G resource
 Status MapOp::InitResource(const std::vector<std::vector<std::shared_ptr<TensorOp>>> &tfuncs,
                            device::DeviceContext **device_context, size_t *stream_id) {
   RETURN_UNEXPECTED_IF_NULL(device_context);
@@ -240,7 +240,7 @@ Status MapOp::InitResource(const std::vector<std::vector<std::shared_ptr<TensorO
   }
 
   if (dvpp_flag) {
-    MS_LOG(INFO) << "Init resource for Ascend910B.";
+    MS_LOG(INFO) << "Init resource for AlanA2G.";
     {
       std::unique_lock<std::mutex> lock(device_context_mutex_);
       auto ms_context = MsContext::GetInstance();
@@ -262,16 +262,16 @@ Status MapOp::InitResource(const std::vector<std::vector<std::shared_ptr<TensorO
       if (ret != APP_ERR_OK) {
         RETURN_STATUS_UNEXPECTED("Get Soc Version failed.");
       }
-      if (soc_version.find("Ascend910B") == std::string::npos &&
+      if (soc_version.find("AlanA2G") == std::string::npos &&
           soc_version.find("Ascend910_93") == std::string::npos) {
-        std::string err_msg = "The SoC: " + soc_version + " is not Ascend910B / Ascend910_93";
+        std::string err_msg = "The SoC: " + soc_version + " is not AlanA2G / Ascend910_93";
         RETURN_STATUS_UNEXPECTED(err_msg);
       }
     }
 
     try {
       if ((*device_context)->device_res_manager_->CreateStream(stream_id) != true) {
-        RETURN_STATUS_UNEXPECTED("Create new stream failed on Ascend910B platform.");
+        RETURN_STATUS_UNEXPECTED("Create new stream failed on AlanA2G platform.");
       }
       MS_LOG(INFO) << "Create new stream id: " << std::to_string(*stream_id);
     } catch (const std::exception &e) {
@@ -304,7 +304,7 @@ Status MapOp::ComputeIsDvpp(const std::shared_ptr<TensorOp> tfunc, TensorRow *i_
   RETURN_UNEXPECTED_IF_NULL(i_row);
   RETURN_UNEXPECTED_IF_NULL(o_row);
   RETURN_UNEXPECTED_IF_NULL(device_context);
-  std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_in((*i_row).size());
+  std::vector<std::shared_ptr<DeviceTensorAlanA2G>> device_in((*i_row).size());
   auto i = 0;
   for (auto &tensor : *i_row) {
     // if the first op is Decode, confirm that it is in jpeg format.
@@ -323,15 +323,15 @@ Status MapOp::ComputeIsDvpp(const std::shared_ptr<TensorOp> tfunc, TensorRow *i_
     // create device tensor for input
     if (tfunc->Name() == "DvppConvertColorOp") {
       std::vector<int> channels = {1, 3, 4};
-      RETURN_IF_NOT_OK(DeviceTensorAscend910B::CreateDeviceTensor(tensor, device_context, stream_id, &device_in[i],
+      RETURN_IF_NOT_OK(DeviceTensorAlanA2G::CreateDeviceTensor(tensor, device_context, stream_id, &device_in[i],
                                                                   tfunc->IsHWC(), channels));
     } else {
       RETURN_IF_NOT_OK(
-        DeviceTensorAscend910B::CreateDeviceTensor(tensor, device_context, stream_id, &device_in[i], tfunc->IsHWC()));
+        DeviceTensorAlanA2G::CreateDeviceTensor(tensor, device_context, stream_id, &device_in[i], tfunc->IsHWC()));
     }
     i++;
   }
-  std::vector<std::shared_ptr<DeviceTensorAscend910B>> device_out((*i_row).size());
+  std::vector<std::shared_ptr<DeviceTensorAlanA2G>> device_out((*i_row).size());
   if (tfunc->Name() == kDvppDecodeOp) {
     // if the op is Decode, we should get the height and width form JPEG header and create the output tensor first
     int img_width = 0;
@@ -340,9 +340,9 @@ Status MapOp::ComputeIsDvpp(const std::shared_ptr<TensorOp> tfunc, TensorRow *i_
       RETURN_IF_NOT_OK(GetJpegImageInfo((*i_row)[k], &img_width, &img_height));
       TensorShape shape{1, img_height, img_width, 3};
       DataType type(DataType::DE_UINT8);
-      std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+      std::shared_ptr<DeviceTensorAlanA2G> device_tensor = nullptr;
       RETURN_IF_NOT_OK(
-        DeviceTensorAscend910B::CreateDeviceTensor(shape, type, device_context, stream_id, &device_out[k]));
+        DeviceTensorAlanA2G::CreateDeviceTensor(shape, type, device_context, stream_id, &device_out[k]));
     }
   }
   Status rc = tfunc->Compute(device_in, &device_out);
@@ -393,7 +393,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
   }
 
 #if defined(ENABLE_D)
-  // init Ascend910B resource
+  // init AlanA2G resource
   device::DeviceContext *device_context = nullptr;
   size_t stream_id = 0;
   RETURN_IF_NOT_OK(InitResource(tfuncs_, &device_context, &stream_id));
@@ -506,7 +506,7 @@ Status MapOp::WorkerCompute(const TensorRow &in_row, TensorRow *out_row,
     Status rc;
     if (job_list[i]->Type() == MapTargetDevice::kCpu) {
       rc = job_list[i]->Run(job_input_table, &result_table);
-    } else if (job_list[i]->Type() == MapTargetDevice::kAscend910B) {
+    } else if (job_list[i]->Type() == MapTargetDevice::kAlanA2G) {
       rc = job_list[i]->Run(job_input_table, &result_table, device_context, stream_id);
     } else {
       RETURN_STATUS_UNEXPECTED("The map job type: " + std::to_string(static_cast<int>(job_list[i]->Type())) +
@@ -855,7 +855,7 @@ std::vector<int32_t> MapOp::GetMPWorkerPIDs() const {
 
 Status MapOp::GetNextRowPullMode(TensorRow *const row) {
 #if defined(ENABLE_D)
-  // init Ascend910B resource
+  // init AlanA2G resource
   device::DeviceContext *device_context = nullptr;
   size_t stream_id = 0;
   RETURN_IF_NOT_OK(InitResource(tfuncs_, &device_context, &stream_id));

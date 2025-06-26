@@ -35,12 +35,12 @@ from tests.mark_utils import arg_mark
 
 
 input_apple_jpg = "/home/workspace/mindspore_dataset/910B_dvpp/apple.jpg"
-result_data_dir = "/home/workspace/mindspore_dataset/910B_dvpp/testAscend910BDvpp"
+result_data_dir = "/home/workspace/mindspore_dataset/910B_dvpp/testAlanA2GDvpp"
 
 
 def test_eager_decode_dvpp():
     """
-    Feature: Decode op when Ascend910B
+    Feature: Decode op when AlanA2G
     Description: Test eager support for Decode with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -74,10 +74,10 @@ def test_eager_decode_dvpp():
     assert (img_resize == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_decode_dvpp_exception():
     """
-    Feature: Decode op when Ascend910B with exception
+    Feature: Decode op when AlanA2G with exception
     Description: Test eager support for Decode with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -122,7 +122,7 @@ def test_eager_decode_dvpp_exception():
 
 def test_eager_resize_dvpp():
     """
-    Feature: Resize op when Ascend910B
+    Feature: Resize op when AlanA2G
     Description: Test eager support for Resize with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -207,10 +207,10 @@ def test_eager_resize_dvpp():
     assert img_resize_float_hw3.dtype == np.float32
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_resize_dvpp_exception():
     """
-    Feature: Resize op when Ascend910B
+    Feature: Resize op when AlanA2G
     Description: Test eager support for Resize with Dvpp when invalid input
     Expectation: Success
     """
@@ -328,7 +328,7 @@ def test_eager_resize_dvpp_exception_with_910A():
 
 def test_eager_normalize_dvpp():
     """
-    Feature: Normalize op when Ascend910B
+    Feature: Normalize op when AlanA2G
     Description: Test eager support for Normalize with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -470,10 +470,10 @@ def test_eager_normalize_dvpp():
     assert (check_result == img_normalize).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_normalize_dvpp_exception():
     """
-    Feature: Normalize op when Ascend910B with exception
+    Feature: Normalize op when AlanA2G with exception
     Description: Test eager support for Normalize with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -560,7 +560,7 @@ def test_eager_normalize_dvpp_exception():
 
 def test_eager_multi_dvpp_op_dvpp_cpu_dvpp():
     """
-    Feature: Multi ops when Ascend910B with global executor
+    Feature: Multi ops when AlanA2G with global executor
     Description: Test eager support for multi op with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -591,7 +591,7 @@ def test_eager_multi_dvpp_op_dvpp_cpu_dvpp():
 
 def test_eager_multi_dvpp_op_dvpp_dvpp_cpu():
     """
-    Feature: Multi ops when Ascend910B with global executor
+    Feature: Multi ops when AlanA2G with global executor
     Description: Test eager support for multi op with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -622,7 +622,7 @@ def test_eager_multi_dvpp_op_dvpp_dvpp_cpu():
 
 def test_eager_multi_dvpp_op_cpu_dvpp_dvpp():
     """
-    Feature: Multi ops when Ascend910B with global executor
+    Feature: Multi ops when AlanA2G with global executor
     Description: Test eager support for multi op with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -653,7 +653,7 @@ def test_eager_multi_dvpp_op_cpu_dvpp_dvpp():
 
 def test_eager_horizontal_flip_dvpp():
     """
-    Feature: Horizontal Flip op when Ascend910B
+    Feature: Horizontal Flip op when AlanA2G
     Description: Test eager support for Horizontal Filp with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -677,10 +677,10 @@ def test_eager_horizontal_flip_dvpp():
     assert (img_horizontal_flip == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_horizontal_flip_dvpp_exception():
     """
-    Feature: Horizontal Flip op when Ascend910B
+    Feature: Horizontal Flip op when AlanA2G
     Description: Test eager support for horizontal flip with Dvpp when invalid input
     Expectation: Success
     """
@@ -755,7 +755,7 @@ def test_eager_horizontal_flip_dvpp_exception():
 
 def test_eager_vertical_flip_dvpp():
     """
-    Feature: Vertical Flip op when Ascend910B
+    Feature: Vertical Flip op when AlanA2G
     Description: Test eager support for Vertical Filp with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -779,10 +779,10 @@ def test_eager_vertical_flip_dvpp():
     assert (img_vertical_flip == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_vertical_flip_dvpp_exception():
     """
-    Feature: Vertical Flip op when Ascend910B
+    Feature: Vertical Flip op when AlanA2G
     Description: Test eager support for vertical flip with Dvpp when invalid input
     Expectation: Success
     """
@@ -857,7 +857,7 @@ def test_eager_vertical_flip_dvpp_exception():
 
 def test_eager_resize_crop_dvpp():
     """
-    Feature: Resize crop op when Ascend910B
+    Feature: Resize crop op when AlanA2G
     Description: Test eager support for Resize crop with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -881,10 +881,10 @@ def test_eager_resize_crop_dvpp():
     assert (img_resize_crop == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_resize_crop_dvpp_exception():
     """
-    Feature: Resize crop op when Ascend910B
+    Feature: Resize crop op when AlanA2G
     Description: Test eager support for resize crop with Dvpp when invalid input
     Expectation: Success
     """
@@ -953,7 +953,7 @@ def test_eager_resize_crop_dvpp_exception():
 
 def test_eager_perspective_dvpp():
     """
-    Feature: Perspective op when Ascend910B
+    Feature: Perspective op when AlanA2G
     Description: Test eager support for Perspective with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -980,10 +980,10 @@ def test_eager_perspective_dvpp():
     assert (img_perspective == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_perspective_dvpp_exception():
     """
-    Feature: Perspective op when Ascend910B
+    Feature: Perspective op when AlanA2G
     Description: Test eager support for perspective with Dvpp when invalid input
     Expectation: Success
     """
@@ -1069,7 +1069,7 @@ def test_eager_perspective_dvpp_exception():
 
 def test_eager_compose_dvpp_ops():
     """
-    Feature: Compose multi dvpp ops on Ascend910B
+    Feature: Compose multi dvpp ops on AlanA2G
     Description: Test composing multi DVPP ops in eager mode
     Expectation: Output image info from op is correct
     """
@@ -1099,7 +1099,7 @@ def test_eager_compose_dvpp_ops():
 
 def test_eager_crop_dvpp():
     """
-    Feature: Crop op on Ascend910B
+    Feature: Crop op on AlanA2G
     Description: Test eager support for Crop with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1139,10 +1139,10 @@ def test_eager_crop_dvpp():
     assert (img_transformed == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_crop_dvpp_exception():
     """
-    Feature: Crop op on Ascend910B
+    Feature: Crop op on AlanA2G
     Description: Test eager support for crop with Dvpp when invalid input
     Expectation: Success
     """
@@ -1177,7 +1177,7 @@ def test_eager_crop_dvpp_exception():
 
 def test_eager_pad_dvpp():
     """
-    Feature: Pad op on Ascend910B
+    Feature: Pad op on AlanA2G
     Description: Test eager support for Pad with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1217,10 +1217,10 @@ def test_eager_pad_dvpp():
     assert (img_transformed == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_pad_dvpp_exception():
     """
-    Feature: Pad op on Ascend910B
+    Feature: Pad op on AlanA2G
     Description: Test eager support for Pad with Dvpp when invalid input
     Expectation: Success
     """
@@ -1261,7 +1261,7 @@ def test_eager_pad_dvpp_exception():
 
 def test_eager_gaussian_blur_dvpp():
     """
-    Feature: Gaussian blur op on Ascend910B
+    Feature: Gaussian blur op on AlanA2G
     Description: Test eager support for gaussian blur with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1289,10 +1289,10 @@ def test_eager_gaussian_blur_dvpp():
     assert img_transformed.shape == (300, 400)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_gaussian_blur_dvpp_exception():
     """
-    Feature: Gaussian blur op on Ascend910B
+    Feature: Gaussian blur op on AlanA2G
     Description: Test eager support for Gaussian blur with Dvpp when invalid input
     Expectation: Success
     """
@@ -1337,7 +1337,7 @@ def test_eager_gaussian_blur_dvpp_exception():
 
 def test_eager_affine_dvpp():
     """
-    Feature: Affine op on Ascend910B
+    Feature: Affine op on AlanA2G
     Description: Test eager support for affine with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1363,10 +1363,10 @@ def test_eager_affine_dvpp():
     assert img_transformed.shape == (300, 400)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_affine_dvpp_exception():
     """
-    Feature: Affine op on Ascend910B
+    Feature: Affine op on AlanA2G
     Description: Test eager support for Affine with Dvpp when invalid input
     Expectation: Success
     """
@@ -1400,7 +1400,7 @@ def test_eager_affine_dvpp_exception():
 
 def test_eager_equalize_dvpp():
     """
-    Feature: Equalize op on Ascend910B
+    Feature: Equalize op on AlanA2G
     Description: Test eager support for equalize with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1434,10 +1434,10 @@ def test_eager_equalize_dvpp():
     assert (img_transformed == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_equalize_dvpp_exception():
     """
-    Feature: Equalize op on Ascend910B
+    Feature: Equalize op on AlanA2G
     Description: Test eager support for Equalize with Dvpp when invalid input
     Expectation: Success
     """
@@ -1487,7 +1487,7 @@ def test_eager_equalize_dvpp_exception():
 
 def test_eager_auto_contrast_dvpp():
     """
-    Feature: AutoContrast op on Ascend910B
+    Feature: AutoContrast op on AlanA2G
     Description: Test eager support for autoContrast with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1513,10 +1513,10 @@ def test_eager_auto_contrast_dvpp():
     np.testing.assert_allclose(img_transformed, check_img, 0.005, 0.005)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_auto_contrast_dvpp_exception():
     """
-    Feature: Equalize op on Ascend910B
+    Feature: Equalize op on AlanA2G
     Description: Test eager support for Equalize with Dvpp when invalid input
     Expectation: Success
     """
@@ -1570,7 +1570,7 @@ def test_eager_auto_contrast_dvpp_exception():
 
 def test_eager_adjust_sharpness_dvpp():
     """
-    Feature: AdjustSharpness op on Ascend910B
+    Feature: AdjustSharpness op on AlanA2G
     Description: Test eager support for AdjustSharpness with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1584,10 +1584,10 @@ def test_eager_adjust_sharpness_dvpp():
     assert img_transformed.shape == (2268, 4032, 3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_adjust_sharpness_dvpp_exception():
     """
-    Feature: AdjustSharpness op on Ascend910B
+    Feature: AdjustSharpness op on AlanA2G
     Description: Test eager support for AdjustSharpness with Dvpp when invalid input
     Expectation: Success
     """
@@ -1634,7 +1634,7 @@ def test_eager_adjust_sharpness_dvpp_exception():
 
 def test_eager_convert_color_dvpp():
     """
-    Feature: ConvertColor op on Ascend910B
+    Feature: ConvertColor op on AlanA2G
     Description: Test eager support for ConvertColor with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1660,10 +1660,10 @@ def test_eager_convert_color_dvpp():
     assert (img_transformed == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_convert_color_dvpp_exception():
     """
-    Feature: ConvertColor op on Ascend910B
+    Feature: ConvertColor op on AlanA2G
     Description: Test eager support for ConvertColor with Dvpp when invalid input
     Expectation: Success
     """
@@ -1710,7 +1710,7 @@ def test_eager_convert_color_dvpp_exception():
 
 def test_eager_erase_dvpp():
     """
-    Feature: Erase op on Ascend910B
+    Feature: Erase op on AlanA2G
     Description: Test eager support for Erase with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1744,10 +1744,10 @@ def test_eager_erase_dvpp():
     assert (img_transformed == check_img).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_erase_dvpp_exception():
     """
-    Feature: Erase op on Ascend910B
+    Feature: Erase op on AlanA2G
     Description: Test eager support for Erase with Dvpp when invalid input
     Expectation: Success
     """
@@ -1806,7 +1806,7 @@ def test_eager_erase_dvpp_exception():
 
 def test_eager_rotate_dvpp():
     """
-    Feature: Rotate op on Ascend910B
+    Feature: Rotate op on AlanA2G
     Description: Test eager support for Rotate with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1820,10 +1820,10 @@ def test_eager_rotate_dvpp():
     assert img_transformed.shape == (2268, 4032, 3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_rotate_dvpp_exception():
     """
-    Feature: Rotate op on Ascend910B
+    Feature: Rotate op on AlanA2G
     Description: Test eager support for Rotate with Dvpp when invalid input
     Expectation: Success
     """
@@ -1871,7 +1871,7 @@ def test_eager_rotate_dvpp_exception():
 
 def test_eager_posterize_dvpp():
     """
-    Feature: Posterize op on Ascend910B
+    Feature: Posterize op on AlanA2G
     Description: Test eager support for Posterize with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1894,10 +1894,10 @@ def test_eager_posterize_dvpp():
     assert (img_transformed == img_transformed2).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_posterize_dvpp_exception():
     """
-    Feature: Posterize op on Ascend910B
+    Feature: Posterize op on AlanA2G
     Description: Test eager support for Posterize with Dvpp when invalid input
     Expectation: Success
     """
@@ -1935,7 +1935,7 @@ def test_eager_posterize_dvpp_exception():
 
 def test_eager_solarize_dvpp():
     """
-    Feature: Solarize op on Ascend910B
+    Feature: Solarize op on AlanA2G
     Description: Test eager support for Solarize with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -1958,10 +1958,10 @@ def test_eager_solarize_dvpp():
     assert (img_transformed == img_transformed2).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_solarize_dvpp_exception():
     """
-    Feature: Solarize op on Ascend910B
+    Feature: Solarize op on AlanA2G
     Description: Test eager support for Solarize with Dvpp when invalid input
     Expectation: Success
     """
@@ -1999,7 +1999,7 @@ def test_eager_solarize_dvpp_exception():
 
 def test_eager_invert_dvpp():
     """
-    Feature: Invert op on Ascend910B
+    Feature: Invert op on AlanA2G
     Description: Test eager support for Invert with Dvpp
     Expectation: Output image info from op is correct
     """
@@ -2022,10 +2022,10 @@ def test_eager_invert_dvpp():
     assert (img_transformed == img_transformed2).all()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_eager_invert_dvpp_exception():
     """
-    Feature: Invert op on Ascend910B
+    Feature: Invert op on AlanA2G
     Description: Test eager support for Invert with Dvpp when invalid input
     Expectation: The result is equal to the expected
     """
@@ -2088,7 +2088,7 @@ def test_resize_performance():
     assert (time.time() - s) < 5.0  # Probably around 4.43 seconds
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_basic_transforms_dvpp():
     """
     Feature: Test DVPP basic transforms
@@ -2118,7 +2118,7 @@ def test_basic_transforms_dvpp():
     test_eager_invert_dvpp()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_basic_transforms_dvpp_mix_cpu():
     """
     Feature: Mix DVPP & CPU basic transforms

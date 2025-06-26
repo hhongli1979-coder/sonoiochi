@@ -24,7 +24,7 @@ from tests.st.networks.llm_parallel_feature.utils import prepare_mixtral_testcas
 from tests.mark_utils import arg_mark
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
 def test_mixtral_cell_dp2mp4ep2pp2mb4gas1bs1_16p():
     """
     Feature: test mixtral_8x7b cell dp2mp4ep2pp2mb4gas1bs1 16p
@@ -55,7 +55,7 @@ def test_mixtral_cell_dp2mp4ep2pp2mb4gas1bs1_16p():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
 def test_mixtral_cell_dp4mp2ep4pp2mb2gas1bs1_seqp_16p():
     """
     Feature: test mixtral_8x7b cell dp4mp2ep4pp2mb2gas1bs1_seqp 16p
@@ -85,7 +85,7 @@ def test_mixtral_cell_dp4mp2ep4pp2mb2gas1bs1_seqp_16p():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
 def test_mixtral_cell_dp1mp4ep1pp4mb8gas1bs1_16p():
     """
     Feature: test mixtral_8x7b cell dp1mp4ep1pp4mb8gas1bs1 16p
@@ -114,7 +114,7 @@ def test_mixtral_cell_dp1mp4ep1pp4mb8gas1bs1_16p():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
 def test_mixtral_dp2mp2ep2pp2mb4gas1bs1_8p():
     """
     Feature: test mixtral_8x7b dp2mp2ep2pp2mb4gas1bs1 8p
@@ -144,7 +144,7 @@ def test_mixtral_dp2mp2ep2pp2mb4gas1bs1_8p():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
 def test_mixtral_cell_dp4mp1ep2pp2mb2gas1bs1_8p():
     """
     Feature: test mixtral_8x7b cell dp4mp1ep2pp2mb2gas1bs1 8p
@@ -176,7 +176,7 @@ def test_mixtral_cell_dp4mp1ep2pp2mb2gas1bs1_8p():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
 def test_mixtral_dp8mp1ep8pp1mb1gas1bs1_8p():
     """
     Feature: test mixtral_8x7b dp8mp1ep8pp1mb1gas1bs1 8p
@@ -207,7 +207,7 @@ def test_mixtral_dp8mp1ep8pp1mb1gas1bs1_8p():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
 def test_mixtral_dp4m1ep2pp2mb2gas1bs1_8p():
     """
     Feature: test mixtral_8x7b dp4m1ep2pp2mb2gas1bs1 8p
@@ -236,7 +236,7 @@ def test_mixtral_dp4m1ep2pp2mb2gas1bs1_8p():
         check_log(log_path, check_pair)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level0', card_mark='dryrun_only', essential_mark='essential')
 def test_mixtral_dp8m1ep8pp1mb1gas1bs1_8p():
     """
     Feature: test mixtral_8x7b dp8m1ep8pp1mb1gas1bs1 8p

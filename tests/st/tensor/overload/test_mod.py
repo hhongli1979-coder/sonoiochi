@@ -37,7 +37,7 @@ def mod_backward_func(input_x, other):
 
 
 @arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_AlanA2G'],
     level_mark='level1',
     card_mark='onecard',
     essential_mark='essential')
@@ -82,7 +82,7 @@ def test_tensor_mod_normal(mode):
 
 
 @arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_AlanA2G'],
     level_mark='level1',
     card_mark='onecard',
     essential_mark='unessential')

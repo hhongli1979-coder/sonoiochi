@@ -92,7 +92,7 @@ def test_ops_rotated_iou_binary_cases(context_mode):
     ops_rotated_iou_binary_case5()
     ops_rotated_iou_binary_case6()
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 def test_ops_rotated_iou_binary_cases_GE():
     """
@@ -109,7 +109,7 @@ def test_ops_rotated_iou_binary_cases_GE():
     ops_rotated_iou_binary_case5()
     ops_rotated_iou_binary_case6()
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 def test_ops_round_iou_dynamic_shape():
     """

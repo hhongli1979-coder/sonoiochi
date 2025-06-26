@@ -102,7 +102,7 @@ def test_ops_mul_forward_case01(mode):
     np.testing.assert_allclose(output.asnumpy(), expect_out, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", ["ge", "kbk", "pyboost"])
 def test_ops_mul_forward_case02(mode):
     """

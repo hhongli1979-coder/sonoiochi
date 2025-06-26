@@ -59,7 +59,7 @@ def ops_adaptive_max_pool2d_case2(input_binary_data=None, output_binary_data=Non
     assert np.allclose(grad_output.asnumpy(), output_binary_data[2], 1e-04, 1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_ops_adaptive_max_pool2d_binary_cases(context_mode):
@@ -73,7 +73,7 @@ def test_ops_adaptive_max_pool2d_binary_cases(context_mode):
     ops_adaptive_max_pool2d_case1()
     ops_adaptive_max_pool2d_case2()
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 def test_ops_adaptive_max_pool2d_dynamic_shape():
     """
@@ -86,7 +86,7 @@ def test_ops_adaptive_max_pool2d_dynamic_shape():
     TEST_OP(adaptive_max_pool2d_forward_dyn_func, [[Tensor(input1)], [Tensor(input2)]], 'adaptive_max_pool2d',
             disable_input_check=True, disable_yaml_check=True, disable_mode=['GRAPH_MODE'])
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 def test_ops_adaptive_max_pool2d_binary_cases_GE():
     """

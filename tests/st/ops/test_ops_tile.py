@@ -304,7 +304,7 @@ def ops_tile_binary_case6(input_binary_data=None, output_binary_data=None):
     ops_tile_binary_case_compare(input_binary_data, output_binary_data, (1, 1, 57344))
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G', 'platform_gpu'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize("mode", [ms.context.GRAPH_MODE, ms.context.PYNATIVE_MODE])
 def test_tile_binary_cases(mode):

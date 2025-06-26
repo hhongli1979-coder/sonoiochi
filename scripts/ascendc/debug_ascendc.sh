@@ -18,7 +18,7 @@ script_path=$(realpath "$(dirname "${BASH_SOURCE[0]}")")
 ms_path=$(realpath "${script_path}/../../")
 echo "The ms project is located in: ${ms_path}"
 ascendc_910_path=${ms_path}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910
-ascendc_910b_path=${ms_path}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_910b
+ascendc_A2G_path=${ms_path}/mindspore/ops/kernel/ascend/ascendc/custom_ascendc_A2G
 ascendc_ascendc_ops_path=${ms_path}/mindspore/ops/kernel/ascend/ascendc/prebuild/$(arch)/custom_ascendc_ops/
 build_build_path=${ms_path}/build/package/build/lib/mindspore/lib/plugin/ascend
 build_ms_path=${ms_path}/build/package/mindspore/lib/plugin/ascend
@@ -36,7 +36,7 @@ copy_ascendc_custom() {
 
 delete_ascendc_custom() {
   echo "Delete custom ascendc cache."
-  rm -rf ${ascendc_910_path} ${ascendc_910b_path} ${ascendc_ascendc_ops_path} ${ms_python_path}/custom_ascendc_*
+  rm -rf ${ascendc_910_path} ${ascendc_A2G_path} ${ascendc_ascendc_ops_path} ${ms_python_path}/custom_ascendc_*
   rm -rf ${build_build_path}/custom_ascendc_* ${build_ms_path}/custom_ascendc_*
 }
 

@@ -90,7 +90,7 @@ def test_ops_kthvalue_normal(context_mode, dim, keepdim):
     np.testing.assert_array_equal(out_grad_ms[1].asnumpy(), out_grad_expect[1])
 
 
-@arg_mark(plat_marks=['platform_ascend910b'],
+@arg_mark(plat_marks=['platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize('dim', [0])

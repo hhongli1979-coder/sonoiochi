@@ -2,7 +2,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor -Wno-overloaded-virtual")
 endif()
 
-file(GLOB_RECURSE SRC_IN_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+file(GLOB_RECURSE SRC_IN_A2G RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "acl/*.cc"
         "host/*.cc"
         "hccl/*.cc"
@@ -18,18 +18,18 @@ file(GLOB_RECURSE SRC_IN_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
 
 if(NOT DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     # only support in internal kernel
-    list(REMOVE_ITEM SRC_IN_910B "hccl/hcom_matmul_all_reduce.cc")
+    list(REMOVE_ITEM SRC_IN_A2G "hccl/hcom_matmul_all_reduce.cc")
 endif()
 
 if(ENABLE_DVM)
     file(GLOB_RECURSE DVM_SRC RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "dvm/*.cc")
-    list(APPEND SRC_IN_910B "${DVM_SRC}")
+    list(APPEND SRC_IN_A2G "${DVM_SRC}")
 endif()
 
-set_property(SOURCE ${SRC_IN_910B}
+set_property(SOURCE ${SRC_IN_A2G}
         PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_KERNEL)
 
-add_library(_mindspore_plugin_device_ascend_kernel_910b_obj OBJECT ${SRC_IN_910B})
+add_library(_mindspore_plugin_device_ascend_kernel_A2G_obj OBJECT ${SRC_IN_A2G})
 
 add_subdirectory(aicore)
 

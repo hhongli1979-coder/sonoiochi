@@ -75,7 +75,7 @@ def test_relu_net(mode):
     np.testing.assert_allclose(out_grad.asnumpy(), expect_output_grad, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_mint_relu_dyn():
     """

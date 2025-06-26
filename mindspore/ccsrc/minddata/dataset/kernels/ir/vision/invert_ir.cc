@@ -17,7 +17,7 @@
 
 #include "minddata/dataset/kernels/image/invert_op.h"
 #if defined(ENABLE_D)
-#include "minddata/dataset/kernels/image/dvpp/ascend910b/dvpp_invert_op.h"
+#include "minddata/dataset/kernels/image/dvpp/AlanA2G/dvpp_invert_op.h"
 #endif
 #include "minddata/dataset/kernels/ir/validators.h"
 #include "minddata/dataset/util/validators.h"
@@ -73,7 +73,7 @@ MapTargetDevice InvertOperation::Type() {
   if (device_target_ == "CPU") {
     return MapTargetDevice::kCpu;
   } else if (device_target_ == "Ascend") {
-    return MapTargetDevice::kAscend910B;
+    return MapTargetDevice::kAlanA2G;
   } else {
     MS_LOG(ERROR) << "Invert: Invalid device target. It's not CPU or Ascend.";
   }

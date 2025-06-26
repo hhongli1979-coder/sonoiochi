@@ -256,8 +256,8 @@ if [[ $backend == "all" || $backend =~ "graph_kernel" ]]; then
 fi
 
 
-if [[ $backend == "all" || $backend == "mslite_large_model_inference_arm_ascend910B" ]]; then
-  echo "Run large model in ascend910B....."
+if [[ $backend == "all" || $backend == "mslite_large_model_inference_arm_AlanA2G" ]]; then
+  echo "Run large model in AlanA2G....."
   sh $cur_path/scripts/ascend/run_large_models.sh -r $release_path -m $models_path -e $backend -l $level -d $device_id
   ascend_status=$?
   if [[ ascend_status -ne 0 ]]; then
@@ -265,7 +265,7 @@ if [[ $backend == "all" || $backend == "mslite_large_model_inference_arm_ascend9
     exit 1
   fi
 
-  echo "Run Python ST in ascend910B....."
+  echo "Run Python ST in AlanA2G....."
   sh $cur_path/scripts/ascend/run_python_api_ascend.sh -r $release_path
   ascend_status=$?
   if [[ ascend_status -ne 0 ]]; then
@@ -273,7 +273,7 @@ if [[ $backend == "all" || $backend == "mslite_large_model_inference_arm_ascend9
     exit 1
   fi
 
-  #echo "Run AKG Cutsom Ops ST in ascend910B....."
+  #echo "Run AKG Cutsom Ops ST in AlanA2G....."
   #sh $cur_path/scripts/ascend/run_akg_custom_ops.sh -r $release_path
   #ascend_status=$?
   #if [[ ascend_status -ne 0 ]]; then

@@ -86,9 +86,9 @@ echo -e "\ncase_type:" >> ${CONFIG_PATH}/case_env_config.yaml
 if [ "${PLATFORM_TYPE}" = "ascend" ] || [ "${PLATFORM_TYPE}" = "all" ]; then
     ENV_TYPE="ASCEND_ARM_EULEROS"
     echo -e "  platform_arm_ascend_training: ASCEND_ARM_EULEROS" >> ${CONFIG_PATH}/case_env_config.yaml
-elif [ "${PLATFORM_TYPE}" = "ascend910b" ] || [ "${PLATFORM_TYPE}" = "all" ]; then
+elif [ "${PLATFORM_TYPE}" = "AlanA2G" ] || [ "${PLATFORM_TYPE}" = "all" ]; then
     ENV_TYPE="ASCEND_ARM_EULEROS_910B"
-    echo -e "  platform_arm_ascend910b_training: ASCEND_ARM_EULEROS_910B" >> ${CONFIG_PATH}/case_env_config.yaml
+    echo -e "  platform_arm_AlanA2G_training: ASCEND_ARM_EULEROS_910B" >> ${CONFIG_PATH}/case_env_config.yaml
 elif [ "${PLATFORM_TYPE}" = "gpu" ] || [ "${PLATFORM_TYPE}" = "all" ]; then
     if [ "${DRIVER_VERSION}" = "cuda-10.1" ]; then
         ENV_TYPE="GPU_X86_UBUNTU_CUDA10"

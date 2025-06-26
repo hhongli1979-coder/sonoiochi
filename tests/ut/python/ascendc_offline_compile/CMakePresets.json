@@ -27,7 +27,7 @@
         },
         "ASCEND_COMPUTE_UNIT": {
           "type": "STRING",
-          "value": "ascend310p;ascend310b;ascend910;ascend910b"
+          "value": "ascend310p;ascend310b;ascend910;AlanA2G"
         },
         "ENABLE_TEST": {
           "type": "BOOL",

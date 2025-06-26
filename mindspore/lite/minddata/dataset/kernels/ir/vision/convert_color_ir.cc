@@ -20,7 +20,7 @@
 #include "mindspore/lite/minddata/dataset/kernels/image/convert_color_op.h"
 #endif
 #if !defined(BUILD_LITE) && defined(ENABLE_D)
-#include "mindspore/lite/minddata/dataset/kernels/image/dvpp/ascend910b/dvpp_convert_color_op.h"
+#include "mindspore/lite/minddata/dataset/kernels/image/dvpp/AlanA2G/dvpp_convert_color_op.h"
 #endif
 #include "mindspore/lite/minddata/dataset/kernels/ir/validators.h"
 #include "mindspore/lite/minddata/dataset/util/validators.h"
@@ -88,7 +88,7 @@ MapTargetDevice ConvertColorOperation::Type() {
   if (device_target_ == "CPU") {
     return MapTargetDevice::kCpu;
   } else if (device_target_ == "Ascend") {
-    return MapTargetDevice::kAscend910B;
+    return MapTargetDevice::kAlanA2G;
   } else {
     MS_LOG(ERROR) << "ConvertColor: Invalid device target. It's not CPU or Ascend.";
   }

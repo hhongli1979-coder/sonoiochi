@@ -61,7 +61,7 @@ def test_multinomial_std(mode):
     assert output2.asnumpy().shape == (2, 6)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_multinomial_dynamic_shape():
     """
     Feature: dynamic shape forward, backward features.
@@ -82,7 +82,7 @@ def test_multinomial_dynamic_shape():
             'multinomial_ext', disable_mode=['GRAPH_MODE'], disable_yaml_check=True, disable_grad=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_multinomial_bfloat16(mode):
     """

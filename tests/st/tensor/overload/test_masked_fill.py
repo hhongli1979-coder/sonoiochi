@@ -29,7 +29,7 @@ _MS_TYPE = [ms.bool_, ms.int8, ms.int32, ms.int64, ms.float16, ms.float32]
 _NP_TYPE = [np.bool_, np.int8, np.int32, np.int64, np.float16, np.float32]
 
 
-@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend910b'],
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')

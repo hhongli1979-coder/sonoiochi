@@ -69,7 +69,7 @@ def test_atanh_std(mode):
     np.allclose(output_grad.asnumpy(), expect_grad, rtol=1e-5, equal_nan=True)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1', card_mark='onecard',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1', card_mark='onecard',
           essential_mark='unessential')
 def test_atanh_dynamic_shape():
     """
@@ -83,7 +83,7 @@ def test_atanh_dynamic_shape():
     TEST_OP(atanh_forward_func, [[tensor_1], [tensor_2]], 'atanh')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_atanh_bfloat16(mode):
     """

@@ -39,11 +39,11 @@ class NpuMapJob : public MapJob {
     RETURN_STATUS_UNEXPECTED("The run operation is not implemneted in NPU platform.");
   }
 
-  // A pure virtual run function to execute a npu map job for Ascend910B DVPP
+  // A pure virtual run function to execute a npu map job for AlanA2G DVPP
   Status Run(std::vector<TensorRow> in, std::vector<TensorRow> *out, mindspore::device::DeviceContext *device_context,
              const size_t &stream_id) override;
 
-  MapTargetDevice Type() override { return MapTargetDevice::kAscend910B; }
+  MapTargetDevice Type() override { return MapTargetDevice::kAlanA2G; }
 };
 
 }  // namespace dataset

@@ -3,13 +3,13 @@ if("${ENABLE_HIDDEN}" STREQUAL "OFF")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 endif()
 
-file(GLOB_RECURSE MS_DEVICE_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
-list(REMOVE_ITEM MS_DEVICE_910B "distribute/mpi_collective_group.cc"
+file(GLOB_RECURSE MS_DEVICE_A2G RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
+list(REMOVE_ITEM MS_DEVICE_A2G "distribute/mpi_collective_group.cc"
         "distribute/collective_group_wrapper.cc" "distribute/mpi_pycc.cc" "ascend_host_queue.cc")
 
-set_property(SOURCE ${MS_DEVICE_910B} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
+set_property(SOURCE ${MS_DEVICE_A2G} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
 
-add_library(_mindspore_plugin_device_ascend_hal_device_910b_obj OBJECT ${MS_DEVICE_910B})
+add_library(_mindspore_plugin_device_ascend_hal_device_A2G_obj OBJECT ${MS_DEVICE_A2G})
 
 if(ENABLE_MPI)
     set_property(SOURCE "distribute/mpi_pycc.cc"

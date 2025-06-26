@@ -67,7 +67,7 @@ def copy_shape(shape):
 class InfoGlobalConfig:
     # whether enable akg cce lib
     enable_cce_lib = False
-    # ascend arch type, for 910B and 910A
+    # ascend arch type, for A2G and 910A
     ascend_arch = ""
 
 
@@ -384,13 +384,13 @@ class MatMul(OpInfer):
 
     def infer_type(self):
         """infer data type"""
-        if "910B" in InfoGlobalConfig.ascend_arch and not InfoGlobalConfig.enable_cce_lib:
+        if "A2G" in InfoGlobalConfig.ascend_arch and not InfoGlobalConfig.enable_cce_lib:
             self.output_desc[0][DATA_TYPE] = "float32"
         else:
             super().infer_type()
 
     def supported_type(self):
-        if "910B" in InfoGlobalConfig.ascend_arch and not InfoGlobalConfig.enable_cce_lib:
+        if "A2G" in InfoGlobalConfig.ascend_arch and not InfoGlobalConfig.enable_cce_lib:
             support_types = "float16,float16,float32"
             return [support_types]
         return super().supported_type()
@@ -399,8 +399,8 @@ class BatchMatMul(MatMul):
     """BatchMatMul op. Only support cce lib"""
     def __init__(self, op_desc):
         super().__init__(op_desc)
-        if "910B" not in InfoGlobalConfig.ascend_arch or not InfoGlobalConfig.enable_cce_lib:
-            raise ValueError("BatchMatMul only support 910B cce lib")
+        if "A2G" not in InfoGlobalConfig.ascend_arch or not InfoGlobalConfig.enable_cce_lib:
+            raise ValueError("BatchMatMul only support A2G cce lib")
 
     def infer_shape(self):
         sh0, sh1 = self.input_desc[0][SHAPE], self.input_desc[1][SHAPE]

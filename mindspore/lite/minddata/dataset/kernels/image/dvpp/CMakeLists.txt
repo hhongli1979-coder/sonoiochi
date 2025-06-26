@@ -19,31 +19,31 @@ if(NOT BUILD_LITE AND ENABLE_D)
     include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
 set(DVPP_IMAGE_SOURCE
         ${DVPP_IMAGE_SOURCE}
-        # Ascend910B
-        ascend910b/dvpp_adjust_brightness_op.cc
-        ascend910b/dvpp_adjust_contrast_op.cc
-        ascend910b/dvpp_adjust_hue_op.cc
-        ascend910b/dvpp_adjust_saturation_op.cc
-        ascend910b/dvpp_adjust_sharpness_op.cc
-        ascend910b/dvpp_affine_op.cc
-        ascend910b/dvpp_auto_contrast_op.cc
-        ascend910b/dvpp_crop_op.cc
-        ascend910b/dvpp_convert_color_op.cc
-        ascend910b/dvpp_decode_op.cc
-        ascend910b/dvpp_equalize_op.cc
-        ascend910b/dvpp_erase_op.cc
-        ascend910b/dvpp_gaussian_blur_op.cc
-        ascend910b/dvpp_horizontal_flip_op.cc
-        ascend910b/dvpp_invert_op.cc
-        ascend910b/dvpp_normalize_v2_op.cc
-        ascend910b/dvpp_pad_op.cc
-        ascend910b/dvpp_perspective_op.cc
-        ascend910b/dvpp_posterize_op.cc
-        ascend910b/dvpp_resize_op.cc
-        ascend910b/dvpp_resized_crop_op.cc
-        ascend910b/dvpp_rotate_op.cc
-        ascend910b/dvpp_solarize_op.cc
-        ascend910b/dvpp_vertical_flip_op.cc
+        # AlanA2G
+        AlanA2G/dvpp_adjust_brightness_op.cc
+        AlanA2G/dvpp_adjust_contrast_op.cc
+        AlanA2G/dvpp_adjust_hue_op.cc
+        AlanA2G/dvpp_adjust_saturation_op.cc
+        AlanA2G/dvpp_adjust_sharpness_op.cc
+        AlanA2G/dvpp_affine_op.cc
+        AlanA2G/dvpp_auto_contrast_op.cc
+        AlanA2G/dvpp_crop_op.cc
+        AlanA2G/dvpp_convert_color_op.cc
+        AlanA2G/dvpp_decode_op.cc
+        AlanA2G/dvpp_equalize_op.cc
+        AlanA2G/dvpp_erase_op.cc
+        AlanA2G/dvpp_gaussian_blur_op.cc
+        AlanA2G/dvpp_horizontal_flip_op.cc
+        AlanA2G/dvpp_invert_op.cc
+        AlanA2G/dvpp_normalize_v2_op.cc
+        AlanA2G/dvpp_pad_op.cc
+        AlanA2G/dvpp_perspective_op.cc
+        AlanA2G/dvpp_posterize_op.cc
+        AlanA2G/dvpp_resize_op.cc
+        AlanA2G/dvpp_resized_crop_op.cc
+        AlanA2G/dvpp_rotate_op.cc
+        AlanA2G/dvpp_solarize_op.cc
+        AlanA2G/dvpp_vertical_flip_op.cc
         )
 endif()
 

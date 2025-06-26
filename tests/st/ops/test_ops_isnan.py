@@ -33,7 +33,7 @@ def generate_expect_forward_output(x):
 def isnan_forward_func(x):
     return mint.isnan(x)
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='essential')
 @pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 def test_isnan_ascend(context_mode):

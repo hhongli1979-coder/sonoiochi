@@ -870,8 +870,8 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
   CNodePtr cast_cnode = nullptr;
   auto is_gather = opt::CheckPrimitiveType(cnode, prim::kPrimGather);
   AnfNodePtr specify_input = is_gather ? cnode : input_node;
-  if (ascend_backend == "910b") {
-    MS_LOG(INFO) << "The ascend_backend is 910b, it will insert antiquant node";
+  if (ascend_backend == "A2G") {
+    MS_LOG(INFO) << "The ascend_backend is A2G, it will insert antiquant node";
     cast_cnode = NewAscendAntiQuantCNode(func_graph, specify_input, dst_dtype);
   } else {
     cast_cnode = NewCastNode(func_graph, specify_input, dst_dtype);
@@ -879,7 +879,7 @@ int InsertQuantNodeManager::InsertAscendAntiQuantNode(const FuncGraphPtr &func_g
 
   CHECK_NULL_RETURN(cast_cnode);
   // cast node do not need to set parallel strategy, antiquant node need set parallel strategy
-  if (primitive->HasAttr(IN_STRATEGY) && ascend_backend == "910b") {
+  if (primitive->HasAttr(IN_STRATEGY) && ascend_backend == "A2G") {
     std::vector<std::vector<int64_t>> cast_in_strategy;
     std::vector<int64_t> in_strategy_1 = cnode_in_strategy[input_index - kPrimOffset];
     cast_in_strategy.push_back(in_strategy_1);

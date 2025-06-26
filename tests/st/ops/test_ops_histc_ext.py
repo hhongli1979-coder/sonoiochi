@@ -54,7 +54,7 @@ def test_ops_histc_ext_normal(context_mode):
     assert np.array_equal(output.asnumpy(), expected_output)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_histc_ext_dynamic_shape():
     """

@@ -68,7 +68,7 @@ def test_assign_add_gpu():
     assign_add()
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_assign_add_ascend():
     """
     Feature: test graph kernel AssignAdd

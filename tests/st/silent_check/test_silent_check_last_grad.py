@@ -20,7 +20,7 @@ from tests.mark_utils import arg_mark
 import pytest
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_silent_check1():
     """
     Feature: Test silent check for last grad node
@@ -38,7 +38,7 @@ def test_silent_check1():
     os.system(f'rm -rf ms_graphs log_output {ascend_log_path}')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", ["kbk", "pyboost"])
 def test_silent_check2(mode):
     """
@@ -57,7 +57,7 @@ def test_silent_check2(mode):
     os.system(f'rm -rf ms_graphs log_output {ascend_log_path}')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_silent_check_prod_grad():
     """
     Feature: Test silent check for last grad node of prod op
@@ -73,7 +73,7 @@ def test_silent_check_prod_grad():
     os.system(f'rm -rf ms_graphs log_output {ascend_log_path}')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_silent_check_rsqrt_grad():
     """
     Feature: Test silent check for last grad node for network with multiple instances in one process

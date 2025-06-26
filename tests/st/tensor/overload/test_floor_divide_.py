@@ -44,7 +44,7 @@ def ifloordiv_forward_func(input_x, other):
 
 
 @arg_mark(
-    plat_marks=['platform_ascend', 'platform_ascend910b'],
+    plat_marks=['platform_ascend', 'platform_AlanA2G'],
     level_mark='level1',
     card_mark='onecard',
     essential_mark='essential',
@@ -75,7 +75,7 @@ def test_tensor_floor_divide__normal(mode):
 
 
 @arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_AlanA2G'],
     level_mark='level1',
     card_mark='onecard',
     essential_mark='unessential',
@@ -106,7 +106,7 @@ def test_tensor_ifloordiv_normal(mode):
 
 
 @arg_mark(
-    plat_marks=['platform_ascend', 'platform_ascend910b'],
+    plat_marks=['platform_ascend', 'platform_AlanA2G'],
     level_mark='level1',
     card_mark='onecard',
     essential_mark='unessential',
@@ -145,7 +145,7 @@ def test_tensor_floor_divide__dynamic():
 
 
 @arg_mark(
-    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_ascend910b'],
+    plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend', 'platform_AlanA2G'],
     level_mark='level1',
     card_mark='onecard',
     essential_mark='unessential',

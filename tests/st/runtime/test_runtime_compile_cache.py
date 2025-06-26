@@ -175,7 +175,7 @@ def test_compile_cache_load_weights():
     run_twice_with_same_network(pypath, "./weight", "weight_first.txt", "weight_second.txt")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_compile_cache_lenet():
     """
     Feature: compile cache.
@@ -187,7 +187,7 @@ def test_compile_cache_lenet():
     run_twice_with_same_network(pypath, "./lenet", "lenet_first.txt", "lenet_second.txt")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_compile_cache_ms_function():
     """
     Feature: compile cache.
@@ -200,7 +200,7 @@ def test_compile_cache_ms_function():
                                 "lenet_ms_function_second.txt")
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_resnet_infer_compile_cache():
     """
     Feature: support compile cache in inference scenarios.

@@ -33,7 +33,7 @@ def check_mindspore_opencv_data(mindspore_data, video_path, audio_path, error_ra
     assert np.allclose(mindspore_data[1], cv_audio_output, error_rate_limit, error_rate_limit)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_acc_read_video():
     """
     Feature: read_video
@@ -44,7 +44,7 @@ def test_acc_read_video():
     check_mindspore_opencv_data(mindspore_output, read_video_video_path, read_video_audio_path)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_acc_decode_video():
     """
     Feature: DecodeVideo op

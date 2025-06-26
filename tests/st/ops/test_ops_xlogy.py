@@ -139,7 +139,7 @@ def test_ops_xlogy(mode):
     np.testing.assert_allclose(douty3.asnumpy(), expect_douty3, rtol=1e-3)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize("mode", ["pynative", "KBK"])
 def test_ops_xlogy_forward_910b_nan(mode):

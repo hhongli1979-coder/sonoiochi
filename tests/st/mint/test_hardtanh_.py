@@ -80,7 +80,7 @@ def test_hardtanh_dynamic_shape():
             disable_mode=['GRAPH_MODE'], disable_grad=True)
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_hardtanh_bfloat16(mode):
     """

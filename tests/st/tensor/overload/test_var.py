@@ -51,7 +51,7 @@ class VarPyBoostNet(nn.Cell):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
-                      'platform_ascend910b'],
+                      'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -104,7 +104,7 @@ def test_deprecated_tensor_var(mode):
     expect_output = generate_deprecated_expect_forward_output(input_x, axis=axis, ddof=ddof, keepdims=keepdims)
     np.testing.assert_allclose(output.asnumpy(), expect_output, rtol=1e-4)
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -135,7 +135,7 @@ def test_tensor_var(mode):
         np.testing.assert_allclose(output.asnumpy(), expect_output, rtol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'],
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')

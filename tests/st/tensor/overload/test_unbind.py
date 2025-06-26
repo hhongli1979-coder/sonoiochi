@@ -68,7 +68,7 @@ def ops_unbind_float32_dim_neg_case():
     ops_unbind_compare(output_tuple, expect_tuple)
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
-                      'platform_ascend910b'],
+                      'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
@@ -89,7 +89,7 @@ def test_deprecated_tensor_unbind(mode): # It will be called in KBK mode.
     ops_unbind_float32_dim_neg_case()
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend',
-                      'platform_ascend910b'],
+                      'platform_AlanA2G'],
           level_mark='level1',
           card_mark='onecard',
           essential_mark='essential')
@@ -109,7 +109,7 @@ def test_pyboost_tensor_unbind(mode): # It will be called only in pynative mode.
     ops_unbind_float32_5d_case()
     ops_unbind_float32_dim_neg_case()
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_tensor_unbind_dynamic():
     """

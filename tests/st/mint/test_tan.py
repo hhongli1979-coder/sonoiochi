@@ -67,7 +67,7 @@ def test_tan_std(mode):
 
 
 @arg_mark(
-    plat_marks=['platform_ascend', 'platform_ascend910b', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
+    plat_marks=['platform_ascend', 'platform_AlanA2G', 'platform_gpu', 'cpu_linux', 'cpu_windows', 'cpu_macos'],
     level_mark='level1', card_mark='onecard', essential_mark='unessential')
 def test_tan_dynamic_shape():
     """
@@ -81,7 +81,7 @@ def test_tan_dynamic_shape():
     TEST_OP(tan_forward_func, [[tensor_1], [tensor_2]], 'tan')
 
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
+@arg_mark(plat_marks=['platform_AlanA2G'], level_mark='level1', card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_tan_bfloat16(mode):
     """

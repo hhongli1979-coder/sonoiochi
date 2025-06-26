@@ -42,7 +42,7 @@ def grad_layer_norm_net(input_x, normal_shape, eps=1e-05, elementwise_affine=Tru
     return ms.grad(net)(input_x)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 @pytest.mark.parametrize('mode', ['pynative', 'KBK'])
 def test_LayerNorm_para_customed_dtype(mode):
@@ -79,7 +79,7 @@ def test_LayerNorm_para_customed_dtype(mode):
     np.testing.assert_allclose(out_grad.asnumpy(), expect_output_grad, rtol=1e-4, atol=1e-4)
 
 
-@arg_mark(plat_marks=['platform_ascend', 'platform_ascend910b'], level_mark='level1',
+@arg_mark(plat_marks=['platform_ascend', 'platform_AlanA2G'], level_mark='level1',
           card_mark='onecard', essential_mark='unessential')
 def test_mint_layer_norm_dyn():
     """
