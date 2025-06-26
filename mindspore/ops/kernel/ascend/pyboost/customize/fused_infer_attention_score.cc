@@ -96,13 +96,13 @@ tensor::BaseTensorPtr FusedInferAttentionScoreAscendCustomize(
   // Convert Tensor to std::vector
   auto actual_seq_lengths_vector =
     FiasConvertTensorToVector(prim_name, "actual_seq_lengths", actual_seq_lengths_tensor);
-  auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
+  //auto actual_seq_lengths_vector_pair = std::make_pair(actual_seq_lengths_vector, true);
   auto actual_seq_lengths_kv_vector =
     FiasConvertTensorToVector(prim_name, "actual_seq_lengths_kv", actual_seq_lengths_kv_tensor);
-  auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, true);
+  //auto actual_seq_lengths_kv_vector_pair = std::make_pair(actual_seq_lengths_kv_vector, true);
   auto actual_shared_prefix_len_vector =
     FiasConvertTensorToVector(prim_name, "actual_shared_prefix_len", actual_shared_prefix_len_tensor);
-  auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, true);
+  //auto actual_shared_prefix_len_vector_pair = std::make_pair(actual_shared_prefix_len_vector, true);
 
   // Convert ValuePtr to c++ scalar
   auto num_heads_imm = GetValue<int64_t>(num_heads);
@@ -133,11 +133,11 @@ tensor::BaseTensorPtr FusedInferAttentionScoreAscendCustomize(
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
     [prim_name, op, query_tensor, key_tensor_list_vector, value_tensor_list_vector, pse_shift_tensor, attn_mask_tensor,
-     actual_seq_lengths_vector_pair, actual_seq_lengths_kv_vector_pair, dequant_scale1_tensor, quant_scale1_tensor,
+     actual_seq_lengths_vector, actual_seq_lengths_kv_vector, dequant_scale1_tensor, quant_scale1_tensor,
      dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor, antiquant_scale_tensor, antiquant_offset_tensor,
      block_table_tensor, query_padding_size_tensor, kv_padding_size_tensor, key_antiquant_scale_tensor,
      key_antiquant_offset_tensor, value_antiquant_scale_tensor, value_antiquant_offset_tensor, key_shared_prefix_tensor,
-     value_shared_prefix_tensor, actual_shared_prefix_len_vector_pair, num_heads_imm, scale_value_imm_d, pre_tokens_imm,
+     value_shared_prefix_tensor, actual_shared_prefix_len_vector, num_heads_imm, scale_value_imm_d, pre_tokens_imm,
      next_tokens_imm, input_layout_imm, num_key_value_heads_imm, sparse_mode_imm, inner_precise_imm, block_size_imm,
      antiquant_mode_imm, softmax_lse_flag_imm, key_antiquant_mode_imm, value_antiquant_mode_imm]() {
       MS_LOG(DEBUG) << "Run device task " << prim_name << " start";
@@ -156,12 +156,12 @@ tensor::BaseTensorPtr FusedInferAttentionScoreAscendCustomize(
 
       LAUNCH_ACLNN(aclnnFusedInferAttentionScoreV2, device_context, op->stream_id(), query_tensor,
                    key_tensor_list_vector, value_tensor_list_vector, pse_shift_tensor, attn_mask_tensor,
-                   actual_seq_lengths_vector_pair, actual_seq_lengths_kv_vector_pair, dequant_scale1_tensor,
+                   actual_seq_lengths_vector, actual_seq_lengths_kv_vector, dequant_scale1_tensor,
                    quant_scale1_tensor, dequant_scale2_tensor, quant_scale2_tensor, quant_offset2_tensor,
                    antiquant_scale_tensor, antiquant_offset_tensor, block_table_tensor, query_padding_size_tensor,
                    kv_padding_size_tensor, key_antiquant_scale_tensor, key_antiquant_offset_tensor,
                    value_antiquant_scale_tensor, value_antiquant_offset_tensor, key_shared_prefix_tensor,
-                   value_shared_prefix_tensor, actual_shared_prefix_len_vector_pair, num_heads_imm, scale_value_imm_d,
+                   value_shared_prefix_tensor, actual_shared_prefix_len_vector, num_heads_imm, scale_value_imm_d,
                    pre_tokens_imm, next_tokens_imm, input_layout_imm, num_key_value_heads_imm, sparse_mode_imm,
                    inner_precise_imm, block_size_imm, antiquant_mode_imm, softmax_lse_flag_imm, key_antiquant_mode_imm,
                    value_antiquant_mode_imm, outputs[0], outputs[1]);
