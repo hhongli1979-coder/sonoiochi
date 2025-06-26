@@ -85,7 +85,7 @@ bool AscendDeviceResManager::IsEnableVmm() const {
 }
 void AscendDeviceResManager::SetAclDeterministic() { return ascend_res_manager_->SetAclDeterministic(); }
 
-void *AscendDeviceResManager::AllocateWorkspace(size_t size) const {
+void *AscendDeviceResManager::AllocateWorkspace(size_t size) {
   return ascend_res_manager_->AllocateWorkspace(size);
 }
 

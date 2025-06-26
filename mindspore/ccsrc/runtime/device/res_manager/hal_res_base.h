@@ -61,7 +61,7 @@ class RES_EXPORT HalResBase {
   virtual bool BindDeviceToCurrentThread(bool force_bind) const { return true; }
   virtual void ResetStreamAndCtx() {}
 
-  virtual void *AllocateWorkspace(size_t size) const { return nullptr; }
+  virtual void *AllocateWorkspace(size_t size) { return nullptr; }
   virtual void FreeWorkspace(void * ptr) {}
 
   // Relevant function to allocate and free device memory of raw ptr.

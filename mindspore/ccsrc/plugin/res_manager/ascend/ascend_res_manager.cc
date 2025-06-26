@@ -344,7 +344,7 @@ void AscendResManager::Destroy() {
 
 bool AscendResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
-void *AscendResManager::AllocateWorkspace(size_t size) const {
+void *AscendResManager::AllocateWorkspace(size_t size) {
   return mem_manager_->AllocateWorkspace(size);
 }
 

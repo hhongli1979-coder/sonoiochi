@@ -52,7 +52,7 @@ class RES_EXPORT MemoryManager {
   virtual uint8_t *MallocMem(MemType type, size_t size, const DeviceAddressPtr &address) {
     return MallocMem(type, size, address, kInvalidGraphId);
   }
-  virtual void *AllocateWorkspace(size_t size) const { return nullptr; }
+  virtual void *AllocateWorkspace(size_t size) { return nullptr; }
   virtual void FreeWorkspace(void *ptr) {}
   // param address is the address type of each device
   // param from_persistent_mem shows whether the tensor is a parameter in Pynative mode

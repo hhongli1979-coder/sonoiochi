@@ -43,7 +43,7 @@ uint64_t AscendMemoryManager::GetMsMaxMemSize() const { return AscendMemAdapter:
 
 uint64_t AscendMemoryManager::GetMsUsedHbmSize() const { return AscendMemAdapter::GetInstance()->GetMsUsedHbmSize(); }
 
-void *AscendMemoryManager::AllocateWorkspace(size_t size) const {
+void *AscendMemoryManager::AllocateWorkspace(size_t size) {
   return AscendMemAdapter::GetInstance()->Malloc(size);
 }
 

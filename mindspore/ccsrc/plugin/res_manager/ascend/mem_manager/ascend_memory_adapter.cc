@@ -284,7 +284,7 @@ struct HugeMemReserver {
 };
 }  // namespace
 
-void *AscendMemAdapter::Malloc(size_t size) const {
+void *AscendMemAdapter::Malloc(size_t size) {
   constexpr size_t kRoundLarge = 2097152;
   size = kRoundLarge * ((size + kRoundLarge - 1) / kRoundLarge);
   if (workspace_ptr_ == nullptr || *workspace_size_ < size) {
