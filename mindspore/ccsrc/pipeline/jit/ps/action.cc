@@ -1160,6 +1160,9 @@ bool InsertPrefetchAction(const ResourcePtr &resource) {
   if (func_graph == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "InsertPrefetchAction failed, graph is null";
   }
+
+  MS_LOG(ERROR) << "func_graph offload_attr: " << func_graph->has_attr("__offload__");
+
   remote_memory::InsertPrefetchForLoad(mng, func_graph);
   return true;
 }

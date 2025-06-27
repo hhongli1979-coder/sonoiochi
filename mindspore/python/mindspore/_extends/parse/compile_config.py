@@ -130,7 +130,7 @@ Value Range:
     1: Enable remote memory.
     Default: Disable remote memory.
 """
-ENABLE_REMOTE = ''
+ENABLE_REMOTE = '1'
 
 """
 Name: DDE_ONLY_MARK

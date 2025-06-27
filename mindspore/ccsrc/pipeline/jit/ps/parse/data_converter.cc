@@ -987,6 +987,9 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
 
   PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
   func_graph->set_python_obj(python_obj);
+  if (py::hasattr(obj, "__offload__")) {
+    func_graph->set_attr("__offload__", MakeValue(true));
+  }
 
   if (forbid_reuse) {
     // The function may be set recomputed in parse.
