@@ -104,16 +104,33 @@ bool InputCheck(const TensorPtr &x, const std::function<bool(const TypeId &type)
   return !NeedSync() && x->is_contiguous() && type_check(x->data_type());
 }
 
+bool CheckShapeBroadcast(const ShapeVector &shape1, const ShapeVector &shape2) {
+  auto check_func = [](const auto &shape_s, const auto &shape_l) {
+    auto diff = shape_l.size() - shape_s.size();
+    for (size_t i = 0; i < shape_s.size(); ++i) {
+      auto sh1 = shape_s[i];
+      auto sh2 = shape_l[i + diff];
+      if (sh1 != sh2 && sh1 != 1 && sh2 != 1) {
+        return false;
+      }
+    }
+    return true;
+  };
+  return shape1.size() < shape2.size() ? check_func(shape1, shape2) : check_func(shape2, shape1);
+}
+
 bool BinaryInputCheck(const TensorPtr &input_tensor, const TensorPtr &other_tensor,
                       const std::function<bool(const TypeId &type)> &type_check = IsFloatType) {
   return !NeedSync() && input_tensor->is_contiguous() && other_tensor->is_contiguous() &&
-         type_check(input_tensor->data_type()) && other_tensor->data_type() == input_tensor->data_type();
+         type_check(input_tensor->data_type()) && other_tensor->data_type() == input_tensor->data_type() &&
+         CheckShapeBroadcast(input_tensor->shape(), other_tensor->shape());
 }
 
 inline bool BinaryExtCheck(const TensorPtr &input_tensor, const TensorPtr &other_tensor, bool inplace) {
   if (inplace) {
     // inplace op support different data type
-    return InputCheck(input_tensor) && InputCheck(other_tensor);
+    return InputCheck(input_tensor) && InputCheck(other_tensor) &&
+           CheckShapeBroadcast(input_tensor->shape(), other_tensor->shape());
   }
   // non inplace op should have same data type
   return BinaryInputCheck(input_tensor, other_tensor);
@@ -162,17 +179,38 @@ void CheckForwardFuse(const device::DeviceContext *context, size_t stream, const
   }
 }
 
-bool CheckMatMulShape(const ShapeVector &shape1, const ShapeVector &shape2, const MatMulShape &shape_limit) {
-  static constexpr int64_t MAX_GM_STRIDE = UINT16_MAX;
+bool CheckMatMulShape(const ShapeVector &shape1, const ShapeVector &shape2, bool trans_a, bool trans_b,
+                      const MatMulShape &shape_limit) {
+  // The value of max dimension size is due to two constraints:
+  // 1. current implementation does not support stride between two rows greater than UINT16_MAX
+  // 2. even if the row stride in the original input shape does not exceed UINT16_MAX, after address
+  // alignment, it can potentially exceed UINT16_MAX.
+  // The current value of kMaxDimSize guarantees that after address alignment, row stride is within
+  // a reasonable range.
+  static constexpr int64_t kMaxDimSize = UINT16_MAX - UINT8_MAX;
+  static constexpr int64_t kMinDimSize = 512;
   if (shape1.size() < shape_limit.input1_min_dim_ || shape1.size() > shape_limit.input1_max_dim_ ||
       shape2.size() < shape_limit.input2_min_dim_ || shape2.size() > shape_limit.input2_max_dim_) {
     return false;
   }
-  return shape1.back() <= MAX_GM_STRIDE && shape2.back() <= MAX_GM_STRIDE;
+  int64_t out_shape_m{0};
+  if (trans_a) {
+    out_shape_m = shape1.back();
+  } else {
+    if (shape2.size() == kSizeTwo) {
+      out_shape_m = std::accumulate(shape1.begin(), shape1.end() - kSizeOne, 1, std::multiplies<int64_t>());
+    } else {
+      out_shape_m = shape1[shape1.size() - kSizeTwo];
+    }
+  }
+  int64_t out_shape_n = trans_b ? shape2[shape2.size() - kSizeTwo] : shape2.back();
+  bool upper_bound_check = shape1.back() <= kMaxDimSize && shape2.back() <= kMaxDimSize;
+  bool lower_bound_check = out_shape_m >= kMinDimSize && out_shape_n >= kMinDimSize;
+  return upper_bound_check && lower_bound_check;
 }
 
 std::pair<bool, TypeId> CheckMatMul(const PrimitivePtr prim, const TensorPtr &x_tensor, const TensorPtr &y_tensor,
-                                    const MatMulShape &shape_limit) {
+                                    bool trans_a, bool trans_b, const MatMulShape &shape_limit) {
   auto output_type = x_tensor->data_type();
   if (NeedSync()) {
     return {false, output_type};
@@ -192,16 +230,18 @@ std::pair<bool, TypeId> CheckMatMul(const PrimitivePtr prim, const TensorPtr &x_
   if (!x_tensor->is_contiguous() || !y_tensor->is_contiguous()) {
     return {false, output_type};
   }
-  return {CheckMatMulShape(x_tensor->shape(), y_tensor->shape(), shape_limit), output_type};
+  return {CheckMatMulShape(x_tensor->shape(), y_tensor->shape(), trans_a, trans_b, shape_limit), output_type};
 }
 
 template <typename F, typename... Args>
 void DvmCall(const std::string &op_name, OpRunner *op, const F &func, const Args &... inputs) {
   size_t stream = op->stream_id();
   const DeviceContext *context = op->device_context();
+  PyBoostUtils::PrepareOpInputs(context, stream, inputs...);
+  // Prevent the indirect invocation of FlushLazyFusion() within the PrepareOpInputs() function
+  // from releasing the current LazyFusionAscend pointer.
   auto k = g_lazy_fusion_manager.Get(context, stream);
   CALL_START(op_name, k);
-  PyBoostUtils::PrepareOpInputs(context, stream, inputs...);
   auto tensor = func(k);
   tensor->set_need_pipeline_sync(true);
   auto &outputs = const_cast<std::vector<tensor::TensorPtr> &>(op->outputs());
@@ -233,12 +273,13 @@ void BinaryDvmCall(const std::string &op_name, OpRunner *op, dvm::BinaryOpType o
                    const TensorPtr &other_tensor, const TypeId dst_type) {
   size_t stream = op->stream_id();
   const DeviceContext *context = op->device_context();
-  auto k = g_lazy_fusion_manager.Get(context, stream);
-  CALL_START(op_name, k);
+  LazyFusionKernelAscend *k;
   auto type_id = input_tensor->data_type();
   dvm::NDObject *obj = nullptr;
   if (IsScalar(input_tensor)) {
     PyBoostUtils::PrepareOpInputs(context, stream, other_tensor);
+    k = g_lazy_fusion_manager.Get(context, stream);
+    CALL_START(op_name, k);
     if (type_id == kNumberTypeInt32) {
       auto scalar_value = TensorToScalar<int32_t>(input_tensor);
       MS_LOG(INFO) << op_name << " input_tensor is scalar, value: " << scalar_value << ", kernel id is " << k->id()
@@ -252,6 +293,8 @@ void BinaryDvmCall(const std::string &op_name, OpRunner *op, dvm::BinaryOpType o
     }
   } else if (IsScalar(other_tensor)) {
     PyBoostUtils::PrepareOpInputs(context, stream, input_tensor);
+    k = g_lazy_fusion_manager.Get(context, stream);
+    CALL_START(op_name, k);
     if (type_id == kNumberTypeInt32) {
       auto scalar_value = TensorToScalar<int32_t>(other_tensor);
       MS_LOG(INFO) << op_name << " other_tensor is scalar, value: " << scalar_value << ", kernel id is " << k->id()
@@ -265,6 +308,8 @@ void BinaryDvmCall(const std::string &op_name, OpRunner *op, dvm::BinaryOpType o
     }
   } else {
     PyBoostUtils::PrepareOpInputs(context, stream, input_tensor, other_tensor);
+    k = g_lazy_fusion_manager.Get(context, stream);
+    CALL_START(op_name, k);
     obj = k->Binary(op_type, k->Input(input_tensor), k->Input(other_tensor));
   }
   auto tensor = k->Output(obj, dst_type, k->GetShape(obj));
@@ -1116,8 +1161,6 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> AdamWAscendD
     return AdamWAscend::Call(var_tensor, m_tensor, v_tensor, max_v_tensor, gradient_tensor, step_tensor, lr, beta1,
                              beta2, decay, eps, amsgrad, maximize);
   }
-  auto k = g_lazy_fusion_manager.Get(device_context_, stream_id_);
-  CALL_START(op_name_, k);
   if (amsgrad_imm) {
     PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, var_tensor, m_tensor, v_tensor, max_v_tensor,
                                   gradient_tensor, step_tensor);
@@ -1125,6 +1168,8 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr, tensor::TensorPtr> AdamWAscendD
     PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, var_tensor, m_tensor, v_tensor, gradient_tensor,
                                   step_tensor);
   }
+  auto k = g_lazy_fusion_manager.Get(device_context_, stream_id_);
+  CALL_START(op_name_, k);
   auto var_obj = k->Input(var_tensor);
   auto m_obj = k->Input(m_tensor);
   auto v_obj = k->Input(v_tensor);
@@ -1184,9 +1229,9 @@ tensor::TensorPtr InplaceCopyAscendDvm::Call(const TensorPtr &variable_tensor, c
     CreateOutputSimpleInfo();
     return outputs_[0];
   }
+  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, variable_tensor, value_tensor);
   auto k = g_lazy_fusion_manager.Get(device_context_, stream_id_);
   CALL_START(op_name_, k);
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, variable_tensor, value_tensor);
   // copy value_tensor to variable_tensor
   auto value_obj = k->Input(value_tensor, false);
   if (value_tensor->data_type() != variable_tensor->data_type()) {
@@ -1295,7 +1340,7 @@ tensor::TensorPtr DenseAscendDvm::Call(const TensorPtr &input_tensor, const Tens
     }
   }
   static MatMulShape shape_limit(kDim2, kDim4, kDim2, kDim2);
-  if (!CheckMatMul(primitive_, input_tensor, weight_tensor, shape_limit).first) {
+  if (!CheckMatMul(primitive_, input_tensor, weight_tensor, false, true, shape_limit).first) {
     return DenseAscend::Call(input_tensor, weight_tensor, bias_tensor);
   }
   FlushLazyFusion();  // forward fusion not allowed
@@ -1314,8 +1359,10 @@ tensor::TensorPtr DenseAscendDvm::Call(const TensorPtr &input_tensor, const Tens
 
 tensor::TensorPtr MatMulAscendDvm::Call(const TensorPtr &input_tensor, const TensorPtr &mat2_tensor,
                                         const BoolImmPtr &transpose_a, const BoolImmPtr &transpose_b) {
+  auto trans_a = GetValue<bool>(transpose_a);
+  auto trans_b = GetValue<bool>(transpose_b);
   static MatMulShape shape_limit(kDim2, kDim2, kDim2, kDim2);
-  auto [enable, output_type] = CheckMatMul(primitive_, input_tensor, mat2_tensor, shape_limit);
+  auto [enable, output_type] = CheckMatMul(primitive_, input_tensor, mat2_tensor, trans_a, trans_b, shape_limit);
   if (!enable) {
     return MatMulAscend::Call(input_tensor, mat2_tensor, transpose_a, transpose_b);
   }
@@ -1325,8 +1372,6 @@ tensor::TensorPtr MatMulAscendDvm::Call(const TensorPtr &input_tensor, const Ten
     [&](LazyFusionKernelAscend *k) -> TensorPtr {
       auto input_obj = k->Input(input_tensor, false);
       auto weight_obj = k->Input(mat2_tensor, false);
-      auto trans_a = GetValue<bool>(transpose_a);
-      auto trans_b = GetValue<bool>(transpose_b);
       auto out_obj = k->MatMul(input_obj, weight_obj, trans_a, trans_b, nullptr);
       return k->Output(out_obj, output_type, k->GetShape(out_obj));
     },
@@ -1337,7 +1382,9 @@ tensor::TensorPtr MatMulAscendDvm::Call(const TensorPtr &input_tensor, const Ten
 tensor::TensorPtr BatchMatMulAscendDvm::Call(const TensorPtr &x_tensor, const TensorPtr &y_tensor,
                                              const BoolImmPtr &transpose_a, const BoolImmPtr &transpose_b) {
   static MatMulShape shape_limit(kDim2, kDim4, kDim2, kDim4);
-  auto [enable, output_type] = CheckMatMul(primitive_, x_tensor, y_tensor, shape_limit);
+  auto trans_a = GetValue<bool>(transpose_a);
+  auto trans_b = GetValue<bool>(transpose_b);
+  auto [enable, output_type] = CheckMatMul(primitive_, x_tensor, y_tensor, trans_a, trans_b, shape_limit);
   if (!enable) {
     return BatchMatMulAscend::Call(x_tensor, y_tensor, transpose_a, transpose_b);
   }
@@ -1347,8 +1394,6 @@ tensor::TensorPtr BatchMatMulAscendDvm::Call(const TensorPtr &x_tensor, const Te
     [&](LazyFusionKernelAscend *k) -> TensorPtr {
       auto input_obj = k->Input(x_tensor, false);
       auto weight_obj = k->Input(y_tensor, false);
-      auto trans_a = GetValue<bool>(transpose_a);
-      auto trans_b = GetValue<bool>(transpose_b);
       auto out_obj = k->MatMul(input_obj, weight_obj, trans_a, trans_b, nullptr);
       return k->Output(out_obj, output_type, k->GetShape(out_obj));
     },
@@ -1392,7 +1437,7 @@ tensor::TensorPtr MatMulExtAscendDvm::Call(const mindspore::tensor::TensorPtr &i
   static MatMulShape shape_limit(kDim2, kDim4, kDim2, kDim4);
   if (NeedSync() || other_tensor->data_type() != data_type ||
       (data_type != kNumberTypeFloat16 && data_type != kNumberTypeBFloat16) || !check_input_tensor ||
-      !check_other_tensor || !CheckMatMulShape(input_shape, other_shape, shape_limit)) {
+      !check_other_tensor || !CheckMatMulShape(input_shape, other_shape, transpose_a, transpose_b, shape_limit)) {
     return MatMulExtAscend::Call(input_tensor, other_tensor);
   }
   FlushLazyFusion();  // forward fusion not allowed
@@ -1415,9 +1460,9 @@ std::tuple<TensorPtr, TensorPtr> BatchNormStatsAscendDvm::Call(const TensorPtr &
     return BatchNormStatsAscend::Call(input_tensor, eps);
   }
   auto x = ToContiguous(input_tensor, device_context_->device_context_key_.device_name_, stream_id_);
+  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, x);
   auto k = g_lazy_fusion_manager.Get(device_context_, stream_id_);
   CALL_START(op_name_, k);
-  PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, x);
   ShapeVector axis;
   axis.reserve(x->shape().size());
   for (int64_t i = 0; i < static_cast<int64_t>(x->shape().size()); ++i) {
@@ -1474,11 +1519,10 @@ std::tuple<TensorPtr, TensorPtr> BatchNormGatherStatsWithCountsAscendDvm::Call(
   auto momentum_imm = GetValue<float>(momentum);
   auto momentum_imm_reverse = 1.0f - momentum_imm;
   auto eps_imm = GetValue<float>(eps);
-  auto k = g_lazy_fusion_manager.Get(device_context_, stream_id_);
-  CALL_START(op_name_, k);
   PyBoostUtils::PrepareOpInputs(device_context_, stream_id_, x, sum_all, square_sum_all, running_mean_tensor,
                                 running_var_tensor, counts_tensor);
-
+  auto k = g_lazy_fusion_manager.Get(device_context_, stream_id_);
+  CALL_START(op_name_, k);
   ShapeVector counts_axis;
   counts_axis.reserve(counts_tensor->shape().size());
   for (int64_t i = 0; i < static_cast<int64_t>(counts_tensor->shape().size()); ++i) {

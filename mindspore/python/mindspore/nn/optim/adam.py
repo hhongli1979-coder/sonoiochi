@@ -832,6 +832,7 @@ class Adam(Optimizer):
 
     @jit
     def construct(self, gradients):
+        gradients = C.bprop_input_prefetch(gradients)
         params = self._parameters
         moment1 = self.moment1
         moment2 = self.moment2
@@ -1014,7 +1015,7 @@ class AdamWeightDecay(Optimizer):
         >>>
         >>> loss = nn.SoftmaxCrossEntropyWithLogits()
         >>> model = ms.Model(net, loss_fn=loss, optimizer=optim)
-   """
+    """
     _support_parallel_optimizer = True
 
     def __init__(self, params, learning_rate=1e-3, beta1=0.9, beta2=0.999, eps=1e-6, weight_decay=0.0):

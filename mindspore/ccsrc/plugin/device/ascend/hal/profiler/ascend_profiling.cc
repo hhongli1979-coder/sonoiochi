@@ -24,7 +24,6 @@
 #include "debug/profiler/profiling_framework_data.h"
 #include "debug/profiler/profiling_python.h"
 #include "plugin/device/ascend/hal/profiler/mstx/mstx_dispatcher.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_pool.h"
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
@@ -140,14 +139,6 @@ void AscendProfiler::InitAclConfig() {
     if (sysIoRet != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Failed call aclprofSetConfig to ACL_PROF_SYS_IO_FREQ. error_code : "
                         << static_cast<int>(sysIoRet);
-    }
-  }
-
-  if (!config_.hostSys.empty()) {
-    aclError hostSysRet = aclprofSetConfig(ACL_PROF_HOST_SYS, config_.hostSys.c_str(), strlen(config_.hostSys.c_str()));
-    if (hostSysRet != ACL_SUCCESS) {
-      MS_LOG(ERROR) << "Failed call aclprofSetConfig to ACL_PROF_HOST_SYS. error_code : "
-                    << static_cast<int>(hostSysRet);
     }
   }
 
@@ -267,6 +258,14 @@ void AscendProfiler::StopFwkMemProfiling() {
 
 void AscendProfiler::Start() {
   MS_LOG(INFO) << "Start AscendProfiler begin";
+
+  if (!config_.hostSys.empty()) {
+    aclError hostSysRet = aclprofSetConfig(ACL_PROF_HOST_SYS, config_.hostSys.c_str(), strlen(config_.hostSys.c_str()));
+    if (hostSysRet != ACL_SUCCESS) {
+      MS_LOG(ERROR) << "Failed call aclprofSetConfig to ACL_PROF_HOST_SYS. error_code : "
+                    << static_cast<int>(hostSysRet);
+    }
+  }
 
   if (config_.npuTrace) {
     aclError aclRet = CALL_ASCEND_API(aclprofStart, aclConfig_);

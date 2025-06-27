@@ -67,7 +67,7 @@ from mindspore.ops.auto_generate import prelu
 # 20
 
 # 21
-from mindspore.ops.function.nn_func import conv3d_ext as conv3d
+from mindspore.ops.functional_overload import conv3d
 # 22
 
 # 23
@@ -267,7 +267,7 @@ from mindspore.ops.function.clip_func import clamp
 # 427
 from mindspore.ops.function.math_func import norm_ext
 # 428
-from mindspore.ops.functional_overload import broadcast_to
+from mindspore.ops.functional import broadcast_to
 # 536
 from mindspore.ops.function.nn_func import glu_ext as glu
 # 537
@@ -558,7 +558,10 @@ def binary_cross_entropy(input, target, weight=None, reduction='mean'):
         \end{cases}
 
     .. warning::
-        - The value of `input` must range from `0` to `l`.
+        The value of `input` must range from `0` to `l`.
+
+    .. note::
+        Currently, when the platform is Ascend, all gradient calculations are performed on NPU.
 
     Args:
         input (Tensor): The predictive value whose data type must be float16 or float32.

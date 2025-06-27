@@ -604,7 +604,13 @@ class BeforeOptARewriter : public BaseRewriter {
         << "The extract_keyword_arg should have 3 or 4 inputs, but got " << node->size();
     }
     constexpr size_t key_index = 2;
-    return node->input(key_index);
+    auto key_node = node->input(key_index);
+    // Handle cnode as [extract_keyword_arg, arg, (KeywordArg(key, value))]
+    if (IsValueNode<KeywordArg>(key_node)) {
+      auto keyword_arg = GetValueNode<KeywordArgPtr>(key_node);
+      return NewValueNode(keyword_arg->get_value());
+    }
+    return key_node;
   }
 
   using Converter = AnfNodePtr (ThisClass::*)(const CNodePtr &) const;
@@ -1204,6 +1210,7 @@ class AfterOptARewriter : public BaseRewriter {
       return nullptr;
     }
 
+    MS_EXCEPTION_IF_NULL(node);
     const auto &fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
 
@@ -2518,6 +2525,7 @@ class AfterOptARewriter : public BaseRewriter {
     const auto &keys_values = dict->value();
     MS_EXCEPTION_IF_NULL(value_node->abstract());
     auto abs_dict = dyn_cast<abstract::AbstractDictionary>(value_node->abstract());
+    MS_EXCEPTION_IF_NULL(abs_dict);
     const auto &abs_keys_values = abs_dict->elements();
     if (keys_values.size() != abs_keys_values.size()) {
       MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, value_node)

@@ -202,7 +202,7 @@ class ArithmeticCpuTypeFunc : public CpuKernelFunc {
       return;
     }
     string dtype_desc;
-    static std::unordered_map<std::string, TypeComputeFunc> arithmeticMathFuncMap;
+    std::unordered_map<std::string, TypeComputeFunc> arithmeticMathFuncMap;
     if constexpr (!((std::is_same_v<T, complex64>) || (std::is_same_v<T, complex128>))) {
       dtype_desc = "real data";
       arithmeticMathFuncMap = {{kAdd, &ArithmeticCpuTypeFunc<T>::Add},
@@ -349,7 +349,7 @@ void ArithmeticCpuTypeFunc<T>::Sub(const T *input1, const T *input2, T *out) {
   if (!is_init_broadcast_) {
     InitBroadCast();
   }
-  auto task = [&](size_t start, size_t end) {
+  auto task = [out, input1, input2, this](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(input1[input_index1_[i]] - input2[input_index2_[i]]);
     }

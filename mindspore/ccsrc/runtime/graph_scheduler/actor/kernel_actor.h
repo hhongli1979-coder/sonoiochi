@@ -193,6 +193,7 @@ class KernelActor : public DebugAwareActor {
   bool is_dynamic_value_;
   bool is_dynamic_type_;
   bool has_dynamic_;
+  std::vector<size_t> rw_write_index_;
   // Whether enable asynchronously infer shape and resize kernel mod by KernelInferActor and KernelResizeActor.
   bool enable_async_infer_;
   AID kernel_async_infer_aid_;
@@ -289,10 +290,8 @@ class KernelActor : public DebugAwareActor {
   void FetchOutputDeviceTensor(OpContext<KernelTensor> *const context);
   void FetchWorkspaceDeviceTensor();
   // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
-  void CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index, OpContext<KernelTensor> *const context);
-  // Use for graph parameter.
-  void CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                 OpContext<KernelTensor> *const context, size_t stream_id);
+  void CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index, OpContext<KernelTensor> *const context,
+                             bool parallel_dispatch_param);
   // The processing before kernel launch: update the info of kernel launch.
   void PreLaunchKernel(OpContext<KernelTensor> *const context);
   // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.

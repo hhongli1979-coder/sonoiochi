@@ -63,6 +63,7 @@ enum FormatLevel : int {
 };
 
 void GetMultitypeFuncGraphText(const prim::MultitypeFuncGraphPtr &mt_func_graph, std::ostringstream &oss) {
+  MS_EXCEPTION_IF_NULL(mt_func_graph);
   auto py_funcs = mt_func_graph->GetPyFunctions();
   if (py_funcs.empty()) {
     oss << "";
@@ -106,7 +107,8 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
          meta_func_graph->isa<prim::ForHalfUnrollLess>() || meta_func_graph->isa<prim::DeprecatedTensorMethod>() ||
          meta_func_graph->isa<prim::MetaImpl>() || meta_func_graph->isa<prim::AccumulateDout>() ||
          meta_func_graph->isa<prim::GenerateMask>() || meta_func_graph->isa<prim::GetRealBpropOut>() ||
-         meta_func_graph->isa<prim::GenerateBpropOutTuple>() || meta_func_graph->isa<prim::GetDependDoutTuple>();
+         meta_func_graph->isa<prim::GenerateBpropOutTuple>() || meta_func_graph->isa<prim::GetDependDoutTuple>() ||
+         meta_func_graph->isa<prim::BpropOutToRemote>() || meta_func_graph->isa<prim::BpropInputPrefetch>();
 }
 
 void GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph, std::ostringstream &oss) {
@@ -166,6 +168,7 @@ void GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph, std::ostrings
 }
 
 void GetPrimitiveText(const PrimitivePtr &prim, std::ostringstream &oss) {
+  MS_EXCEPTION_IF_NULL(prim);
   if (!prim->instance_name().empty()) {
     oss << " {";
     oss << "instance name: ";
@@ -214,6 +217,7 @@ void GetSequenceText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo
 void GetDictText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   MS_EXCEPTION_IF_NULL(value);
   ValueDictionaryPtr dict = value->cast<ValueDictionaryPtr>();
+  MS_EXCEPTION_IF_NULL(dict);
   gsub->buffer << "{";
   bool first_flag = true;
   for (const auto &elem : dict->value()) {
@@ -599,6 +603,7 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
       gsub->buffer << "%" << gsub->local_var_map[op];
     } else {
       auto input = op->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input);
       auto fg = input->func_graph();
       if (fg == nullptr) {
         MS_LOG(EXCEPTION) << "Get func graph nullptr, node " << node->DebugString();
@@ -1448,7 +1453,9 @@ void DumpParallelInfo(const FuncGraphPtr &graph, size_t *op_id, nlohmann::ordere
   for (auto &node : graph_orders) {
     MS_EXCEPTION_IF_NULL(node);
     if (IsValueNode<FuncGraph>(node->input(0))) {
-      FuncGraphPtr sub_graph = node->input(0)->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>();
+      auto value_node = node->input(0)->cast<ValueNodePtr>();
+      MS_EXCEPTION_IF_NULL(value_node);
+      FuncGraphPtr sub_graph = value_node->value()->cast<FuncGraphPtr>();
       DumpParallelInfo(sub_graph, op_id, args, global_rank_id, group_map);
     } else if (common::AnfAlgo::IsCommunicationOp(node)) {
       (*args)[std::to_string(*op_id)] = ToJson(node, global_rank_id, group_map);
@@ -1457,13 +1464,16 @@ void DumpParallelInfo(const FuncGraphPtr &graph, size_t *op_id, nlohmann::ordere
       auto abs = node->input(0)->abstract();
       if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
         const auto &abstract_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+        MS_EXCEPTION_IF_NULL(abstract_func_graph);
         MS_EXCEPTION_IF_NULL(abstract_func_graph->func_graph());
         DumpParallelInfo(abstract_func_graph->func_graph(), op_id, args, global_rank_id, group_map);
       } else if (abs->isa<abstract::PartialAbstractClosure>()) {
         const auto &abstract_partial_func = abs->cast<abstract::PartialAbstractClosurePtr>();
+        MS_EXCEPTION_IF_NULL(abstract_partial_func);
         const auto &abstract_fn = abstract_partial_func->fn();
         if (abstract_fn->isa<abstract::FuncGraphAbstractClosure>()) {
           const auto &abstract_func_graph = abstract_fn->cast<abstract::FuncGraphAbstractClosurePtr>();
+          MS_EXCEPTION_IF_NULL(abstract_func_graph);
           MS_EXCEPTION_IF_NULL(abstract_func_graph->func_graph());
           DumpParallelInfo(abstract_func_graph->func_graph(), op_id, args, global_rank_id, group_map);
         }

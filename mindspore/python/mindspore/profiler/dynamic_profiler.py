@@ -31,6 +31,7 @@ from mindspore.profiler.dynamic_profile.dynamic_profiler_config_context import D
 from mindspore.profiler.dynamic_profile.dynamic_monitor_proxy import MsDynamicMonitorProxySingleton
 from mindspore.profiler.dynamic_profile.dynamic_profiler_utils import DynamicProfilerUtils
 from mindspore.profiler.common.util import no_exception_func
+from mindspore.profiler.profiler_interface import ProfilerInterface
 
 
 def print_msg(msg):
@@ -240,7 +241,8 @@ class DynamicProfilerMonitorBase(Callback):
             ...      for i in range(STEP_NUM):
             ...          print(f"step {i}")
             ...          train(net)
-            ...          # Modify the configuration file after step 7. For example, change start_step to 8 and stop_step to 10
+            ...          # Modify the configuration file after step 7
+            ...          # For example, change start_step to 8 and stop_step to 10
             ...          if i == 5:
             ...             # Modify parameters in the JSON file
             ...             change_cfg_json(os.path.join(output_path, "profiler_config.json"))
@@ -290,9 +292,9 @@ class DynamicProfilerMonitorBase(Callback):
 
             # Setup profiler configuration
             active_steps = stop_step - start_step + 1
-            self._output_path = args.prof_path if args.prof_path else self._output_path
+            output_path = args.prof_path if args.prof_path != "./" else self._output_path
             prof_path = os.path.join(
-                self._output_path,
+                output_path,
                 f"rank{self._rank_id}_start{start_step}_stop{stop_step}"
             )
             print_msg(f"Rank {self._rank_id} create output path {prof_path}")
@@ -310,7 +312,8 @@ class DynamicProfilerMonitorBase(Callback):
                 ),
                 "on_trace_ready": tensorboard_trace_handler(
                     dir_name=prof_path,
-                    analyse_flag=args.analyse
+                    analyse_flag=args.analyse,
+                    async_mode=args.analyse_mode == "async",
                 ),
                 **args.args
             }
@@ -442,7 +445,7 @@ class DynamicProfilerMonitorBase(Callback):
     def _get_pid_st_ctime(self, pid):
         """Get pid st_ctime"""
         try:
-            fd = os.open("/proc/" + str(pid), os.O_RDONLY, stat.S_IRUSR | stat.S_IRGRP)
+            fd = os.open(os.path.join('/proc', str(pid)), os.O_RDONLY, stat.S_IRUSR | stat.S_IRGRP)
             stat_ino = os.fstat(fd)
             os.close(fd)
             create_time = stat_ino.st_ctime
@@ -514,10 +517,11 @@ def worker_dyno_func(loop_flag, poll_interval, shm, rank_id):
             if not res:
                 continue
             data = DynamicProfilerUtils.dyno_str_to_dict(res)
-            data['is_valid'] = True
         except Exception as e:  # pylint: disable=broad-except
             data = {'is_valid': False}
             logger.error("Dynolog process load config failed: %s", e)
+        else:
+            data['is_valid'] = True
 
         # convert dyno config json to bytes
         byte_data = DynamicProfilerConfigContext.json_to_bytes(data)
@@ -603,7 +607,7 @@ if sys.version_info >= (3, 8):
                   parameter is not used to control the domain.
                 - prof_path (str, optional) - Output data path of the dynamic profiler. It is the same as the interface
                   parameter `output_path`. When both are set, `prof_path` takes effect. Default value:
-                  ``"./dyn_profile_data"`` .
+                  ``"./"`` .
                 - sys_io (bool, optional) - Set whether to collect NIC and RoCE data. Default value: ``False`` ,
                   indicating that these data are not collected.
                 - sys_interconnection (bool, optional) - Set whether to collect system interconnection data,

@@ -94,7 +94,10 @@ def test_method_transpose_python(mode):
         axes = (0, 3, 4)
         net(x, axes)
         _pynative_executor.sync()
-    assert "the perm value must be in" in str(error_info.value)
+    if mode == 0:
+        assert "the perm value must be in" in str(error_info.value)
+    elif mode == 1:
+        assert "dim value error." in str(error_info.value)
     # axes's shape not equal to input's shape
     with pytest.raises(ValueError) as error_info:
         axes = (0, 1)
@@ -121,7 +124,7 @@ def test_method_transpose_python(mode):
 
 
 @arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos', 'platform_gpu', 'platform_ascend'],
-          level_mark='level0',
+          level_mark='level1',
           card_mark='onecard',
           essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE])

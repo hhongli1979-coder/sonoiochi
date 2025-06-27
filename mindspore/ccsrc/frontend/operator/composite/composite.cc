@@ -1120,6 +1120,15 @@ FuncGraphPtr GradOperation::GetGrad(const AnfNodePtr &j, const AnfNodePtr &weigh
   auto bprop = k_child->NewCNodeInOrder({tuple_get_item, k_app, NewValueNode(static_cast<int64_t>(1))});
 
   GradByParameter(k_child, f_app, bprop, weights, position_node, forward_graph, is_weights_none);
+  static const auto enable_remote = (common::GetCompileConfig("ENABLE_REMOTE") == "1");
+  if (enable_remote) {
+    // Save gradient result back to remote memory.
+    auto origin_output = k_child->output();
+    auto bprop_to_remote_node = NewValueNode(std::make_shared<prim::BpropOutToRemote>("bprop_out_to_remote"));
+    AnfNodePtrList to_remote_node_inputs{bprop_to_remote_node, origin_output};
+    auto to_remote_node = k_child->NewCNode(to_remote_node_inputs);
+    k_child->set_output(to_remote_node);
+  }
   return k_child;
 }
 
@@ -1144,6 +1153,7 @@ CNodePtr GradOperation::SetNodeByParameter(const CNodePtr &grad, const FuncGraph
       auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(elements[i]);
       if (weight_ref != nullptr) {
         auto weight_key = weight_ref->ref_key_value()->cast<RefKeyPtr>();
+        MS_EXCEPTION_IF_NULL(weight_key);
         auto param_name = weight_key->value();
         auto grad_value =
           fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), grad, NewValueNode(static_cast<int64_t>(i))});
@@ -1410,6 +1420,7 @@ namespace {
 bool IsAxesAllNone(const ValuePtr &axes) {
   MS_EXCEPTION_IF_NULL(axes);
   ValueSequencePtr axes_seq = dyn_cast<ValueSequence>(axes);
+  MS_EXCEPTION_IF_NULL(axes_seq);
   auto axes_seq_value = axes_seq->value();
   if (std::all_of(axes_seq_value.begin(), axes_seq_value.end(), [](const ValuePtr &axes_value_ptr) {
         if (axes_value_ptr->isa<ValueSequence>()) {
@@ -2458,7 +2469,9 @@ FuncGraphPtr AccumulateDout::BuildAddOutputFG(const std::string &name, const Abs
     return fg;
   }
   auto dout_seq_abs = dyn_cast<AbstractSequence>(dout_tuple_abs);
+  MS_EXCEPTION_IF_NULL(dout_seq_abs);
   auto factor_seq_abs = dyn_cast<AbstractSequence>(factor_tuple_abs);
+  MS_EXCEPTION_IF_NULL(factor_seq_abs);
   if (dout_seq_abs->elements().size() != factor_seq_abs->elements().size()) {
     fg->set_output(cal_res);
     return fg;
@@ -2715,7 +2728,6 @@ FuncGraphPtr GenerateBpropOutTuple::GenerateFuncGraph(const AbstractBasePtrList 
   }
   auto input_abs = args_abs_list[0];
   MS_EXCEPTION_IF_NULL(input_abs);
-  auto input_tuple_abs = input_abs->cast<abstract::AbstractTuplePtr>();
   auto fg = std::make_shared<FuncGraph>();
   auto input = fg->add_parameter();
   if (!input_abs->isa<abstract::AbstractTuple>()) {
@@ -2727,6 +2739,7 @@ FuncGraphPtr GenerateBpropOutTuple::GenerateFuncGraph(const AbstractBasePtrList 
     fg->set_output(bprop_with_mask);
     return fg;
   }
+  auto input_tuple_abs = input_abs->cast<abstract::AbstractTuplePtr>();
   AnfNodePtrList ret_inputs = {NewValueNode(prim::kPrimMakeTuple)};
   for (int64_t i = 0; i < SizeToLong(input_tuple_abs->size()); ++i) {
     auto bprop_output_i = fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), input, NewValueNode(i)});
@@ -2805,6 +2818,86 @@ FuncGraphPtr GetDependDoutTuple::GenerateFuncGraph(const AbstractBasePtrList &ar
   }
   fg->set_output(fg_dout_tuple);
   return fg;
+}
+
+FuncGraphPtr BpropOutToRemote::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  FuncGraphPtr fg = std::make_shared<FuncGraph>();
+  constexpr size_t required_size = 1;
+  if (args_abs_list.size() != required_size) {
+    MS_LOG(INTERNAL_EXCEPTION) << "For " << name_ << ", the input length should be " << required_size << " but got "
+                               << args_abs_list.size();
+  }
+  auto input_abstract = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abstract);
+  auto input_parameter = fg->add_parameter();
+  auto output = InsertToRemoteAndDetachRecursively(fg, input_parameter, input_abstract);
+  fg->set_output(output);
+  return fg;
+}
+
+AnfNodePtr BpropOutToRemote::InsertToRemoteAndDetachRecursively(const FuncGraphPtr &fg, const AnfNodePtr &node,
+                                                                const AbstractBasePtr &node_abstract) const {
+  MS_EXCEPTION_IF_NULL(node_abstract);
+  if (node_abstract->isa<abstract::AbstractSequence>()) {
+    auto getitem_prim =
+      node_abstract->isa<abstract::AbstractTuple>() ? prim::kPrimTupleGetItem : prim::kPrimListGetItem;
+    auto make_sequence_prim =
+      node_abstract->isa<abstract::AbstractTuple>() ? prim::kPrimMakeTuple : prim::kPrimMakeList;
+    auto node_seq_abstract = node_abstract->cast<abstract::AbstractSequencePtr>();
+    const auto &elements_abs = node_seq_abstract->elements();
+    size_t len = node_seq_abstract->size();
+    AnfNodePtrList make_sequence_inputs{NewValueNode(make_sequence_prim)};
+    for (size_t i = 0; i < len; ++i) {
+      auto cur_node = fg->NewCNode({NewValueNode(getitem_prim), node, NewValueNode(MakeValue<int64_t>(i))});
+      auto new_node = InsertToRemoteAndDetachRecursively(fg, cur_node, elements_abs[i]);
+      (void)make_sequence_inputs.emplace_back(new_node);
+    }
+    return fg->NewCNode(make_sequence_inputs);
+  }
+  auto to_remote_node = fg->NewCNode({NewValueNode(prim::kPrimToRemote), node});
+  auto detach_node = fg->NewCNode({NewValueNode(prim::kPrimDetach), node});
+  auto detach_depend_node = fg->NewCNode({NewValueNode(prim::kPrimDepend), detach_node, to_remote_node});
+  auto depend_node = fg->NewCNode({NewValueNode(prim::kPrimDepend), node, detach_depend_node});
+  return depend_node;
+}
+
+FuncGraphPtr BpropInputPrefetch::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  FuncGraphPtr fg = std::make_shared<FuncGraph>();
+  constexpr size_t required_size = 1;
+  if (args_abs_list.size() != required_size) {
+    MS_LOG(INTERNAL_EXCEPTION) << "For " << name_ << ", the input length should be " << required_size << " but got "
+                               << args_abs_list.size();
+  }
+  auto input_abstract = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abstract);
+  auto input_parameter = fg->add_parameter();
+  auto output = InsertPrefetchRecursively(fg, input_parameter, input_abstract);
+  fg->set_output(output);
+  return fg;
+}
+
+AnfNodePtr BpropInputPrefetch::InsertPrefetchRecursively(const FuncGraphPtr &fg, const AnfNodePtr &node,
+                                                         const AbstractBasePtr &node_abstract) const {
+  MS_EXCEPTION_IF_NULL(node_abstract);
+  if (node_abstract->isa<abstract::AbstractSequence>()) {
+    auto getitem_prim =
+      node_abstract->isa<abstract::AbstractTuple>() ? prim::kPrimTupleGetItem : prim::kPrimListGetItem;
+    auto make_sequence_prim =
+      node_abstract->isa<abstract::AbstractTuple>() ? prim::kPrimMakeTuple : prim::kPrimMakeList;
+    auto node_seq_abstract = node_abstract->cast<abstract::AbstractSequencePtr>();
+    const auto &elements_abs = node_seq_abstract->elements();
+    size_t len = node_seq_abstract->size();
+    AnfNodePtrList make_sequence_inputs{NewValueNode(make_sequence_prim)};
+    for (size_t i = 0; i < len; ++i) {
+      auto cur_node = fg->NewCNode({NewValueNode(getitem_prim), node, NewValueNode(MakeValue<int64_t>(i))});
+      auto new_node = InsertPrefetchRecursively(fg, cur_node, elements_abs[i]);
+      (void)make_sequence_inputs.emplace_back(new_node);
+    }
+    return fg->NewCNode(make_sequence_inputs);
+  }
+  auto prefetch_node = fg->NewCNode({NewValueNode(prim::kPrimPrefetch), node});
+  auto depend_node = fg->NewCNode({NewValueNode(prim::kPrimDepend), node, prefetch_node});
+  return depend_node;
 }
 }  // namespace prim
 }  // namespace mindspore

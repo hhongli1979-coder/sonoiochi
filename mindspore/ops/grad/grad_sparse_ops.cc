@@ -216,7 +216,7 @@ REG_BPROP_BUILDER("SparseTensorDenseMatmul").SetUnusedInputs({i4}).SetBody(BODYF
                              {{"adjoint_st", MakeValue(!adj_s)}, {"adjoint_dt", MakeValue(false)}});
   ShapeVector perm = {1, 0};
   if (adj_d) {
-    dense_grad = ib->TransposeView(dense_grad, perm);
+    dense_grad = ib->Transpose(dense_grad, perm);
   }
   bool is_half = false;
   auto dense_type = ib->GetDtype(dense);
@@ -241,7 +241,7 @@ REG_BPROP_BUILDER("SparseTensorDenseMatmul").SetUnusedInputs({i4}).SetBody(BODYF
   } else {
     parts_a = ib->Gather(dout, rows, zero);
   }
-  NodePtr tmp1 = adj_d ? ib->TransposeView(dense, perm) : dense;
+  NodePtr tmp1 = adj_d ? ib->Transpose(dense, perm) : dense;
   NodePtr tmp2 = adj_s ? rows : cols;
   auto parts_b = ib->Gather(tmp1, tmp2, zero);
   auto values_grad = ib->ReduceSum(parts_a * parts_b, {axis});
@@ -282,7 +282,7 @@ REG_BPROP_BUILDER("CSRReduceSum").SetUnusedInputs({i2, i5}).SetBody(BODYFUNC(ib)
   auto dout = ib->GetInput(i6);
   auto shape_vec = GetIntList(shape);
   auto output_shape_kept_dims = ReduceShape(shape_vec, GetIntList(axis));
-  auto tile_scaling = TupleDiv(shape_vec, output_shape_kept_dims);
+  auto tile_scaling = ReduceShapeTupleDiv(shape_vec, output_shape_kept_dims);
   auto values_grad_dense = ib->Tile(ib->Reshape(dout, output_shape_kept_dims), tile_scaling);
   auto values_grad = ib->Emit("CSRGather", {indptr, indices, values_grad_dense, shape});
   return {ib->OutZeros(indptr), ib->OutZeros(indices), values_grad, ib->OutZeros(ib->Value<int64_t>(0)),

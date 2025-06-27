@@ -190,18 +190,22 @@ std::pair<ShapeVector, ShapeVector> SplitShapeIndex(const ShapeVector &input_sha
   return std::make_pair(pack_shape, perm);
 }
 
-std::vector<int64_t> TupleDiv(const std::vector<int64_t> &x, const std::vector<int64_t> &y) {
+std::vector<int64_t> ReduceShapeTupleDiv(const std::vector<int64_t> &x, const std::vector<int64_t> &y) {
   std::vector<int64_t> out;
   if (x.size() != y.size()) {
-    MS_LOG(EXCEPTION) << "The size of inputs of TupleDiv must be the same, but the size of divisor tuple is"
+    MS_LOG(EXCEPTION) << "The size of inputs of ReduceShapeTupleDiv must be the same, but the size of divisor tuple is"
                       << " " << y.size() << ", the size of dividend tuple is " << x.size() << ".";
   }
   for (size_t i = 0; i < y.size(); i++) {
+    if (x[i] == 0 && y[i] == 0) {
+      out.push_back(1LL);
+      continue;
+    }
     if (y[i] == 0) {
       MS_LOG(EXCEPTION) << "The divisor value should not be 0!";
     }
     if ((x[i] % y[i]) != 0) {
-      MS_LOG(EXCEPTION) << "The inputs of TupleDiv should be divisible, but they are not divisible now, "
+      MS_LOG(EXCEPTION) << "The inputs of ReduceShapeTupleDiv should be divisible, but they are not divisible now, "
                         << "the dividend is " << x[i] << ", the divisor is " << y[i] << ".";
     }
     out.push_back(x[i] / y[i]);
@@ -466,7 +470,7 @@ class ReduceShapeShapeCalc : public ShapeCalcFunctor {
     auto x_shape = inputs.at(0);
     auto axis_value = inputs.at(1);
     auto r_shape = ReduceShape(x_shape, axis_value, skip_mode_);
-    auto scaling = TupleDiv(x_shape, r_shape);
+    auto scaling = ReduceShapeTupleDiv(x_shape, r_shape);
     return {r_shape, scaling};
   }
   std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override {
@@ -490,7 +494,7 @@ NodePtr SumGrad(Emitter *ib, const NodePtr &x, const NodePtr &axis, const NodePt
   if (tile_scaling->input_type() == InputType::kConstant || IsDynamic(x->shape())) {
     return ib->Tile(grad, tile_scaling);
   }
-  return ib->BroadcastToView(grad, x);
+  return ib->BroadcastTo(grad, x);
 }
 
 // using input.shape to get the unsqueezed outputs
@@ -623,9 +627,9 @@ NodePtr MinOrMaxGrad(Emitter *ib, const NodePtr &x, const NodePtr &axis, bool ke
 inline NodePtr ScatterZeroDim(Emitter *ib, const NodePtr &input, const NodePtr &dim, const NodePtr &index,
                               const NodePtr &src, const NodePtr &reduce) {
   // Scatter op: ZeroDim need to expand to OneDim
-  auto input_expand = ib->ExpandDimsView(input, -1);
-  auto index_expand = ib->ExpandDimsView(index, -1);
-  auto src_expand = ib->ExpandDimsView(src, -1);
+  auto input_expand = ib->ExpandDims(input, -1);
+  auto index_expand = ib->ExpandDims(index, -1);
+  auto src_expand = ib->ExpandDims(src, -1);
   auto out = ib->Emit("TensorScatterElements", {input_expand, index_expand, src_expand, dim, reduce});
   // recover OneDim To ZeroDim
   return ib->Squeeze(out, MakeValue(ShapeVector{0}));
@@ -646,12 +650,12 @@ NodePtr Scatter_(BpropBuilder *ib, const NodePtr &input, const NodePtr &dim, con
     auto scatter_zero_dim_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
       return {ScatterZeroDim(e, input, dim, index, src, reduce)};
     };
-    auto scatter_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
-      return {e->Emit("Scatter", {input, dim, index, src, reduce})};
+    auto scatter_impl = [&input, &dim, &index, &src](Emitter *e) -> NodePtrList {
+      return {e->Emit("InplaceScatterSrc", {input, dim, index, src})};
     };
     return ib->Conditional(is_zero_dim_cond, scatter_zero_dim_impl, scatter_impl);
   }
-  return ib->Emit("Scatter", {input, dim, index, src, reduce});
+  return ib->Emit("InplaceScatterSrc", {input, dim, index, src});
 }
 
 NodePtr ScatterOrTensorScatterElements(BpropBuilder *ib, const NodePtr &input, const NodePtr &dim, const NodePtr &index,
@@ -659,8 +663,8 @@ NodePtr ScatterOrTensorScatterElements(BpropBuilder *ib, const NodePtr &input, c
   auto dim_val = dim->BuildValue();
   if (!IsValueKnown(dim_val)) {
     NodePtr dx_zeros = ib->Zeros(input);
-    auto dx = ib->Emit("Scatter", {dx_zeros, dim, index, src, ib->EmitValue(MakeValue<int64_t>(0))});
-    return dx;
+    (void)ib->Emit("InplaceScatterSrc", {dx_zeros, dim, index, src});
+    return dx_zeros;
   }
   auto input_shape = ib->GetShape(input);
   if (input_shape.size() == 0) {
@@ -671,12 +675,12 @@ NodePtr ScatterOrTensorScatterElements(BpropBuilder *ib, const NodePtr &input, c
     auto scatter_zero_dim_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
       return {ScatterZeroDim(e, input, dim, index, src, reduce)};
     };
-    auto scatter_impl = [&input, &dim, &index, &src, &reduce](Emitter *e) -> NodePtrList {
-      return {e->Emit("Scatter", {input, dim, index, src, reduce})};
+    auto scatter_impl = [&input, &dim, &index, &src](Emitter *e) -> NodePtrList {
+      return {e->Emit("InplaceScatterSrc", {input, dim, index, src})};
     };
     return ib->Conditional(is_zero_dim_cond, scatter_zero_dim_impl, scatter_impl);
   }
-  return ib->Emit("Scatter", {input, dim, index, src, reduce});
+  return ib->Emit("InplaceScatterSrc", {input, dim, index, src});
 }
 
 NodePtr ArgminOrArgmaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &keep_dims,
@@ -690,17 +694,19 @@ NodePtr ArgminOrArgmaxGrad(BpropBuilder *ib, const NodePtr &x, const NodePtr &ax
   if (IsValueKnown(keep_dims_value) && !IsDynamicRank(input_shape)) {
     auto is_zero_dim = input_shape.size() == 0;
     auto keep_dims_bool = GetValue<bool>(keep_dims_value);
-    indices = (keep_dims_bool || is_zero_dim) ? indices : ib->ExpandDimsView(indices, axis);
-    dout_value = (keep_dims_bool || is_zero_dim) ? dout_value : ib->ExpandDimsView(dout_value, axis);
+    indices = (keep_dims_bool || is_zero_dim) ? indices : ib->Emit("ExpandDims", {indices, axis});
+    dout_value = (keep_dims_bool || is_zero_dim) ? dout_value : ib->Emit("ExpandDims", {dout_value, axis});
   } else {
     auto rank = ib->Emit("Rank", {x});
     auto rank_is_zero = ib->Emit("scalar_eq", {rank, ib->Value<int64_t>(0)});
     auto cond = ib->LogicalOr(ib->ScalarToTensor(keep_dims, kBool), ib->ScalarToTensor(rank_is_zero, kBool));
-    auto indices_expand = [&indices, &axis](Emitter *e) -> NodePtrList { return {e->ExpandDimsView(indices, axis)}; };
+    auto indices_expand = [&indices, &axis](Emitter *e) -> NodePtrList {
+      return {e->Emit("ExpandDims", {indices, axis})};
+    };
     auto indices_ori = [&indices](Emitter *e) -> NodePtrList { return {indices}; };
     indices = ib->Conditional(cond, indices_ori, indices_expand);
     auto dout_expand = [&dout_value, &axis](Emitter *e) -> NodePtrList {
-      return {e->ExpandDimsView(dout_value, axis)};
+      return {e->Emit("ExpandDims", {dout_value, axis})};
     };
     auto dout_ori = [&dout_value](Emitter *e) -> NodePtrList { return {dout_value}; };
     dout_value = ib->Conditional(cond, dout_ori, dout_expand);
@@ -725,17 +731,19 @@ inline NodePtr ReduceCommonOpGrad(BpropBuilder *ib, const NodePtr &x, const Node
   if (IsValueKnown(keep_dims_value) && !IsDynamicRank(input_shape)) {
     auto is_zero_dim = input_shape.size() == 0;
     auto keep_dims_bool = GetValue<bool>(keep_dims_value);
-    indices = (keep_dims_bool || is_zero_dim) ? indices : ib->ExpandDimsView(indices, axis);
-    dout_value = (keep_dims_bool || is_zero_dim) ? dout_value : ib->ExpandDimsView(dout_value, axis);
+    indices = (keep_dims_bool || is_zero_dim) ? indices : ib->Emit("ExpandDims", {indices, axis});
+    dout_value = (keep_dims_bool || is_zero_dim) ? dout_value : ib->Emit("ExpandDims", {dout_value, axis});
   } else {
     auto rank = ib->Emit("Rank", {x});
     auto rank_is_zero = ib->Emit("scalar_eq", {rank, ib->Value<int64_t>(0)});
     auto cond = ib->LogicalOr(ib->ScalarToTensor(keep_dims, kBool), ib->ScalarToTensor(rank_is_zero, kBool));
-    auto indices_expand = [&indices, &axis](Emitter *e) -> NodePtrList { return {e->ExpandDimsView(indices, axis)}; };
+    auto indices_expand = [&indices, &axis](Emitter *e) -> NodePtrList {
+      return {e->Emit("ExpandDims", {indices, axis})};
+    };
     auto indices_ori = [&indices](Emitter *e) -> NodePtrList { return {indices}; };
     indices = ib->Conditional(cond, indices_ori, indices_expand);
     auto dout_expand = [&dout_value, &axis](Emitter *e) -> NodePtrList {
-      return {e->ExpandDimsView(dout_value, axis)};
+      return {e->Emit("ExpandDims", {dout_value, axis})};
     };
     auto dout_ori = [&dout_value](Emitter *e) -> NodePtrList { return {dout_value}; };
     dout_value = ib->Conditional(cond, dout_ori, dout_expand);
@@ -855,7 +863,7 @@ NodePtr MatrixTranspose(BpropBuilder *ib, const NodePtr &x) {
     auto part_2 = stridedslice_helper(-1, 0, 1, 1);
     auto part_3 = stridedslice_helper(-2, -1, 1);
     perm = ib->Concat({part_1, part_2, part_3}, -1);
-    return ib->TransposeView(x, ib->TensorToTuple(perm));
+    return ib->Transpose(x, ib->TensorToTuple(perm));
   }
   auto dim = shape.size();
   if (dim < i2) {
@@ -866,7 +874,7 @@ NodePtr MatrixTranspose(BpropBuilder *ib, const NodePtr &x) {
     perm[i] = static_cast<int64_t>(i);
   }
   std::swap(perm[dim - i2], perm[dim - i1]);
-  return ib->TransposeView(x, perm);
+  return ib->Transpose(x, perm);
 }
 
 NodePtr MatrixTransposeExt(BpropBuilder *ib, const NodePtr &x) {
@@ -884,7 +892,7 @@ NodePtr MatrixTransposeExt(BpropBuilder *ib, const NodePtr &x) {
     auto part_2 = stridedslice_helper(-1, 0, 1, 1);
     auto part_3 = stridedslice_helper(-2, -1, 1);
     perm = ib->Concat({part_1, part_2, part_3}, -1);
-    return ib->TransposeView(x, ib->TensorToTuple(perm));
+    return ib->Transpose(x, ib->TensorToTuple(perm));
   }
   auto dim = shape.size();
   if (dim < i2) {
@@ -895,7 +903,7 @@ NodePtr MatrixTransposeExt(BpropBuilder *ib, const NodePtr &x) {
     perm[i] = static_cast<int64_t>(i);
   }
   std::swap(perm[dim - i2], perm[dim - i1]);
-  return ib->TransposeView(x, perm);
+  return ib->Transpose(x, perm);
 }
 
 NodePtr Adjoint(BpropBuilder *ib, const NodePtr &x) { return MatrixTranspose(ib, ib->Conj(x)); }
@@ -937,10 +945,10 @@ NodePtr VectorNormGrad(BpropBuilder *ib, const NodePtr &input_node, const NodePt
     return ib->Mul(dout, ib->Sign(input));
   }
   if (p_value == 2.0) {
-    auto scale_v = ib->Div(dout, out);
+    auto scale_v = ib->Div(input, out);
     auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
-    scale_v = ib->MaskedFill(scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v)));
-    return ib->Mul(input, scale_v);
+    scale_v = ib->Emit("InplaceMaskedFillTensor", {scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v))});
+    return ib->Mul(dout, scale_v);
   }
   if (std::isinf(p_value)) {
     auto input_abs = ib->Abs(input);
@@ -958,28 +966,39 @@ NodePtr VectorNormGrad(BpropBuilder *ib, const NodePtr &input_node, const NodePt
     auto input_scaled = ib->Mul(input_sgn, equal_max);
     auto max_cnt = ib->SumExt(ib->NotEqual(equal_max, tensor_zero), dim, ib->Value(true), ib->EmitValue(kNone));
     auto scale_v = ib->Div(dout, max_cnt);
-    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+    auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
+    scale_v = ib->Emit("InplaceMaskedFillTensor", {scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v))});
     auto grad_input = ib->Mul(input_scaled, scale_v);
     if (input_typeid == kNumberTypeBFloat16) {
       grad_input = ib->Cast(grad_input, kBFloat16);
     }
     return grad_input;
   }
+  if (p_value < 1.0) {
+    auto input_abs = ib->Abs(input);
+    auto input_sgn = ib->Sign(input);
+    auto input_pow = ib->PowTensorScalar(input_abs, ib->Value(p_value - 1));
+    auto equal_zero = ib->Equal(input, ib->Tensor(0, ib->GetDtype(input)));
+    auto input_fill =
+      ib->Emit("InplaceMaskedFillTensor", {input_pow, equal_zero, ib->Tensor(0.0, ib->GetDtype(input_pow))});
+    auto input_scaled = ib->Mul(input_sgn, input_fill);
+    auto out_pow = ib->PowTensorScalar(out, ib->Value(1 - p_value));
+    return ib->Mul(ib->Mul(input_scaled, dout), out_pow);
+  }
   if (p_value < 2.0) {
     auto input_abs = ib->Abs(input);
     auto input_sgn = ib->Sign(input);
     auto input_scaled = ib->Mul(ib->PowTensorScalar(input_abs, ib->Value(p_value - 1)), input_sgn);
     auto scale_v = ib->Div(dout, ib->PowTensorScalar(out, ib->Value(p_value - 1)));
-    auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-    scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+    auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
+    scale_v = ib->Emit("InplaceMaskedFillTensor", {scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v))});
     return ib->Mul(input_scaled, scale_v);
   }
   auto input_abs = ib->Abs(input);
   auto input_scaled = ib->Mul(ib->PowTensorScalar(input_abs, ib->Value(p_value - 2)), input);
   auto scale_v = ib->Div(dout, ib->PowTensorScalar(out, ib->Value(p_value - 1)));
-  auto equal_zero = ib->Equal(input_scaled, tensor_zero);
-  scale_v = ib->MaskedFill(scale_v, equal_zero, tensor_zero);
+  auto equal_zero = ib->Equal(out, ib->Tensor(0, ib->GetDtype(out)));
+  scale_v = ib->Emit("InplaceMaskedFillTensor", {scale_v, equal_zero, ib->Tensor(0.0, ib->GetDtype(scale_v))});
   return ib->Mul(input_scaled, scale_v);
 }
 }  // namespace mindspore::expander::bprop

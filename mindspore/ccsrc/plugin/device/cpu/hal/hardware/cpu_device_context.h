@@ -94,7 +94,7 @@ class CPUKernelExecutor : public KernelExecutor {
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
-                    KernelMod *kernel_mod, void * /*stream*/) const override;
+                    KernelMod *kernel_mod, void * /* stream */) const override;
   bool LaunchKernelHP(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                       const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
                       KernelMod *kernel_mod, void *stream) const override {
@@ -137,8 +137,6 @@ class CPUDeviceContext : public DeviceInterface<CPUKernelExecutor, CPUDeviceResM
   void Initialize() override;
 
   void Destroy() override;
-
-  RunMode GetRunMode(const FuncGraphPtr &func_graph) const override { return RunMode::kKernelMode; }
 
  private:
   DISABLE_COPY_AND_ASSIGN(CPUDeviceContext);

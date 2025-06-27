@@ -97,79 +97,84 @@ void AddNodeMemTrackerInfo(const CNodePtr cnode, const std::string &actor_name, 
   }
 }
 
+void AddEventNodeToGraphTracker(const CNodePtr &cnode, const std::string &type, const std::string &stream_id) {
+  auto node_name = type == kStreamSendOpName ? "RecordEvent" : "WaitEvent";
+  if (!common::AnfAlgo::HasNodeAttr(kAttrEventId, cnode)) {
+    MS_LOG(EXCEPTION) << "StreamSend or StreamRecv ops does not have attribute kAttrEventId.";
+  }
+  std::string event_id = std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId));
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, node_name, node_name, "", true);
+  device::tracker::CALL_MEMORY_TRACKER(UpdateTask, node_name,
+                                       {{device::tracker::kStreamId, stream_id}, {device::tracker::kEvent, event_id}});
+}
+
 void AddNodeToGraphTracker(const CNodePtr cnode, const std::string &actor_name) {
   auto type = common::AnfAlgo::GetCNodeName(cnode);
   auto stream_id = std::to_string(AnfAlgo::GetStreamId(cnode));
   if (type == kStreamSendOpName || type == kStreamRecvOpName) {
-    auto node_name = type == kStreamSendOpName ? "RecordEvent" : "WaitEvent";
-    std::string event_id;
-    if (common::AnfAlgo::HasNodeAttr(kAttrEventId, cnode)) {
-      event_id = std::to_string(common::AnfAlgo::GetNodeAttr<uint32_t>(cnode, kAttrEventId));
-    } else {
-      MS_LOG(EXCEPTION) << "StreamSend or StreamRecv ops does not have attribute kAttrEventId.";
-    }
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, node_name, node_name, "", true);
-    device::tracker::CALL_MEMORY_TRACKER(
-      UpdateTask, node_name, {{device::tracker::kStreamId, stream_id}, {device::tracker::kEvent, event_id}});
-  } else {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, actor_name, cnode->fullname_with_scope(),
-                                                   cnode->func_graph()->ToString(), true);
-    device::tracker::CALL_MEMORY_TRACKER(UpdateTask, actor_name, {{device::tracker::kStreamId, stream_id}});
-
-    if (!(common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode))) {
-      return;
-    }
-
-    auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
-    std::vector<uint32_t> comm_ranks;
-    if (group_name == "hccl_world_group") {
-      uint32_t rank_size = 1;
-#if !defined(BUILD_LITE)
-      rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
-#endif
-      comm_ranks.resize(rank_size);
-      std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
-    } else {
-#if !defined(BUILD_LITE)
-      comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
-#else
-      comm_ranks = {0};
-#endif
-    }
-    std::string comm_ranks_str = std::accumulate(
-      comm_ranks.begin(), comm_ranks.end(), std::string(),
-      [](const std::string &a, uint32_t b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
-    std::unordered_map<std::string, std::string> attrs = {{device::tracker::kGroup, group_name},
-                                                          {device::tracker::kCommRank, comm_ranks_str}};
-
-    auto get_rank = [&cnode, &comm_ranks](const std::string &attr_name) -> uint32_t {
-      uint32_t rank_value = std::numeric_limits<uint32_t>::max();
-      if (common::AnfAlgo::HasNodeAttr(attr_name, cnode)) {
-        int64_t rank_attr = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, attr_name);
-        if (rank_attr >= 0 && static_cast<size_t>(rank_attr) < comm_ranks.size()) {
-          rank_value = comm_ranks[static_cast<size_t>(rank_attr)];
-        } else {
-          MS_LOG(EXCEPTION) << "Invalid rank_attr value: " << rank_attr << ", or out of range for comm_ranks with size "
-                            << comm_ranks.size() << ".";
-        }
-      }
-      return rank_value;
-    };
-    auto src_rank = get_rank(device::tracker::kSrcRank);
-    if (src_rank != std::numeric_limits<uint32_t>::max()) {
-      attrs[device::tracker::kSrcRank] = std::to_string(src_rank);
-    }
-    auto dst_rank = get_rank(device::tracker::kDstRank);
-    if (dst_rank != std::numeric_limits<uint32_t>::max()) {
-      attrs[device::tracker::kDstRank] = std::to_string(dst_rank);
-    }
-    auto root_rank = get_rank(device::tracker::kRootRank);
-    if (root_rank != std::numeric_limits<uint32_t>::max()) {
-      attrs[device::tracker::kRootRank] = std::to_string(root_rank);
-    }
-    device::tracker::CALL_MEMORY_TRACKER(UpdateTask, actor_name, attrs);
+    AddEventNodeToGraphTracker(cnode, type, stream_id);
+    return;
   }
-  return;
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, actor_name, cnode->fullname_with_scope(),
+                                                 cnode->func_graph()->ToString(), true);
+  device::tracker::CALL_MEMORY_TRACKER(UpdateTask, actor_name, {{device::tracker::kStreamId, stream_id}});
+
+  if (!(common::AnfAlgo::IsCommunicationOp(cnode) && common::AnfAlgo::HasNodeAttr(kAttrGroup, cnode))) {
+    return;
+  }
+
+  auto group_name = common::AnfAlgo::GetNodeAttr<std::string>(cnode, kAttrGroup);
+  std::vector<uint32_t> comm_ranks;
+  if (group_name == "hccl_world_group") {
+    uint32_t rank_size = 1;
+#if !defined(BUILD_LITE)
+    rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
+#endif
+    comm_ranks.resize(rank_size);
+    std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
+  } else {
+#if !defined(BUILD_LITE)
+    comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
+#else
+    comm_ranks = {0};
+#endif
+  }
+  std::string comm_ranks_str = std::accumulate(
+    comm_ranks.begin(), comm_ranks.end(), std::string(),
+    [](const std::string &a, uint32_t b) { return a.empty() ? std::to_string(b) : a + " " + std::to_string(b); });
+  std::unordered_map<std::string, std::string> attrs = {{device::tracker::kGroup, group_name},
+                                                        {device::tracker::kCommRank, comm_ranks_str}};
+
+  auto get_rank = [&cnode, &comm_ranks](const std::string &attr_name) -> uint32_t {
+    uint32_t rank_value = std::numeric_limits<uint32_t>::max();
+    if (common::AnfAlgo::HasNodeAttr(attr_name, cnode)) {
+      int64_t rank_attr = common::AnfAlgo::GetNodeAttr<int64_t>(cnode, attr_name);
+      if (rank_attr < 0 || static_cast<size_t>(rank_attr) > comm_ranks.size()) {
+        MS_LOG(EXCEPTION) << "Invalid rank_attr value: " << rank_attr << ", or out of range for comm_ranks with size "
+                          << comm_ranks.size() << ".";
+      }
+      rank_value = comm_ranks[static_cast<size_t>(rank_attr)];
+    }
+    return rank_value;
+  };
+  auto src_rank = get_rank(device::tracker::kSrcRank);
+  if (src_rank != std::numeric_limits<uint32_t>::max()) {
+    attrs[device::tracker::kSrcRank] = std::to_string(src_rank);
+  }
+  uint32_t dst_rank;
+  if (common::AnfAlgo::GetCNodeName(cnode) != device::tracker::kSend) {
+    dst_rank = get_rank(device::tracker::kDstRank);
+  } else {
+    dst_rank = get_rank(device::tracker::kSendDstRank);
+  }
+  if (dst_rank != std::numeric_limits<uint32_t>::max()) {
+    attrs[device::tracker::kDstRank] = std::to_string(dst_rank);
+  }
+  auto root_rank = get_rank(device::tracker::kRootRank);
+  if (root_rank != std::numeric_limits<uint32_t>::max()) {
+    attrs[device::tracker::kRootRank] = std::to_string(root_rank);
+  }
+  device::tracker::CALL_MEMORY_TRACKER(UpdateTask, actor_name, attrs);
 }
 
 void InsertEventForInput(uint32_t stream_id, const DeviceContext *device_context) {
@@ -178,7 +183,7 @@ void InsertEventForInput(uint32_t stream_id, const DeviceContext *device_context
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     auto &multi_stream_controller =
-      device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+      device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
     MS_EXCEPTION_IF_NULL(multi_stream_controller);
     multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
   }
@@ -220,6 +225,10 @@ KernelActor::KernelActor(const std::string &name, const CNodePtr &kernel, const 
   is_output_kernel_.swap(is_output_kernel);
   std::iota(output_free_index_.begin(), output_free_index_.end(), 0);
   need_ref_for_storage_info_ = (!common::AnfAlgo::IsViewNode(kernel));
+  const auto &prim = GetCNodePrimitive(kernel_);
+  if (prim) {
+    rw_write_index_ = prim->rw_write_input_indexes();
+  }
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Input free index:" << input_free_index_
                                        << " output free index:" << output_free_index_
                                        << " need ref storage info:" << need_ref_for_storage_info_
@@ -261,7 +270,7 @@ void KernelActor::Init() {
 
   // Check whether the kernel has input node which is a computed depend kernel.
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  auto kernel_executor = device_contexts_[0]->GetKernelExecutor(false);
+  auto kernel_executor = device_contexts_[0]->GetKernelExecutor();
   MS_EXCEPTION_IF_NULL(kernel_executor);
   launch_ignored_inputs_ = kernel_executor->GetLaunchIgnoredInputAddressIdx(kernel_);
 
@@ -609,7 +618,7 @@ void KernelActor::ConvertInputContiguous(OpContext<KernelTensor> *const context)
       }
 
       // Check the inplace op not support the view input.
-      if (modifiable_ref_input_indexes_.count(i) > 0) {
+      if (std::find(rw_write_index_.begin(), rw_write_index_.end(), i) != rw_write_index_.end()) {
         std::string error_msg =
           kernel_->fullname_with_scope() +
           " is an inplace op and does not support view input. Please use other inplace op that support view "
@@ -653,7 +662,7 @@ void KernelActor::ConvertInputContiguous(OpContext<KernelTensor> *const context)
       }
       new_device_address->set_tensor_storage_info(nullptr);
       // Launch CopyInplace to make tensor contiguous.
-      if (!device_contexts_[0]->GetKernelExecutor(false)->ExecuteKernelTask(
+      if (!device_contexts_[0]->GetKernelExecutor()->ExecuteKernelTask(
             runtime::KernelTaskType::kCONTIGUOUS_TASK, {input_device_tensor}, {new_device_address.get()}, stream_id)) {
         MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
       }
@@ -1031,7 +1040,7 @@ void KernelActor::SetMemInfoForRdr() {
 }
 
 void KernelActor::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                        OpContext<KernelTensor> *const context) {
+                                        OpContext<KernelTensor> *const context, bool parallel_dispatch_param) {
   // The ignored input address that is not used in the kernel launch and no need copy.
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   auto device_tensor = kernel_tensor->device_address().get();
@@ -1056,7 +1065,12 @@ void KernelActor::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t in
       device_tensor->type_id() == real_input_info->type_id_) {
     return;
   }
-
+  if (parallel_dispatch_param) {
+    MS_LOG(EXCEPTION) << GetAID().Name()
+                      << " not support copy parameter input for parallel dispatch, input index: " << input_index;
+  }
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
   if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
     MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
     return;
@@ -1144,133 +1158,8 @@ void KernelActor::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t in
                   << " type:" << device_tensor->GetDeviceType() << " for copy actor:" << GetAID();
     KernelTensorCopyStore::GetInstance().Insert(new_kernel_tensor.get(), kernel_tensor.get());
   }
-}
-
-void KernelActor::CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                            OpContext<KernelTensor> *const context, size_t stream_id) {
-  // The ignored input address that is not used in the kernel launch and no need copy.
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  auto device_tensor = kernel_tensor->device_address();
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  if (!launch_ignored_inputs_.empty() && (std::find(launch_ignored_inputs_.begin(), launch_ignored_inputs_.end(),
-                                                    input_index) != launch_ignored_inputs_.end())) {
-    MS_LOG(DEBUG) << GetAID().Name() << " ignore the input address for input index: " << input_index;
-    return;
-  }
-  if (skip_launch_shape_related_op_) {
-    return;
-  }
-  if (input_index >= real_input_data_infos_.size()) {
-    std::stringstream ofs;
-    ofs << "Invalid input index:" << input_index << " size:" << real_input_data_infos_.size()
-        << " for actor:" << GetAID();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, ofs.str());
-  }
-  auto &real_input_info = real_input_data_infos_[input_index];
-  if ((device_tensor->GetDeviceType() == device_contexts_[0]->GetDeviceType()) &&
-      AnfAlgo::IsEquivalentFormat(kernel_tensor->format(), real_input_info->format_) &&
-      device_tensor->type_id() == real_input_info->type_id_) {
-    return;
-  }
-
-  uint64_t start_time = 0;
-  PROFILER_START(start_time);
-  if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
-    MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
-    return;
-  }
-  if (inputs_continuous_memory_) {
-    std::string error_info = GetAID().Name() + " inputs must be continuous memory and can't be copied for index " +
-                             std::to_string(input_index);
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
-  }
-  if (input_index >= copy_input_kernel_tensors_.size()) {
-    std::stringstream ofs;
-    ofs << "Invalid input index:" << input_index
-        << " copy input device tensor size:" << copy_input_kernel_tensors_.size() << " for actor:" << GetAID();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, ofs.str());
-  }
-  if (copy_input_kernel_tensors_[input_index] == nullptr) {
-    const auto &pre_kernel_tensor = kernel_tensor;
-    MS_EXCEPTION_IF_NULL(pre_kernel_tensor);
-    auto new_kernel_tensor = AnfAlgo::CreateKernelTensor(
-      pre_kernel_tensor->GetShape(), pre_kernel_tensor->GetType(), pre_kernel_tensor->GetValueTrack(), nullptr,
-      real_input_info->size_, kernel::GetFormatFromEnumToStr(real_input_info->format_), real_input_info->type_id_,
-      real_input_info->shape_, device_contexts_[0]->device_context_key().device_name_,
-      device_contexts_[0]->device_context_key().device_id_, device_tensor->user_data());
-    MS_EXCEPTION_IF_NULL(new_kernel_tensor);
-    auto pre_stream_id = pre_kernel_tensor->stream_id();
-    if (pre_stream_id == UINT32_MAX) {
-      auto stream_id = kernel_info_->stream_id();
-      MS_LOG(DEBUG) << "Rewrite kernel tensor : " << new_kernel_tensor
-                    << " stream id with kernel info stream id : " << stream_id << ".";
-      new_kernel_tensor->set_stream_id(stream_id);
-    } else {
-      MS_LOG(DEBUG) << "Rewrite kernel tensor : " << new_kernel_tensor
-                    << " stream id with pre kernel tensor stream id : " << pre_stream_id << ".";
-      new_kernel_tensor->set_stream_id(pre_stream_id);
-    }
-
-    copy_input_kernel_tensors_[input_index] = new_kernel_tensor;
-    MS_LOG(DEBUG) << "Create copy kernel tensor:" << copy_input_kernel_tensors_[input_index]->ToString()
-                  << " index:" << input_index << " for actor:" << GetAID();
-  }
-  auto &new_kernel_tensor = copy_input_kernel_tensors_[input_index];
-  MS_EXCEPTION_IF_NULL(new_kernel_tensor);
-  auto &new_device_tensor = new_kernel_tensor->device_address();
-  MS_EXCEPTION_IF_NULL(new_device_tensor);
-  new_device_tensor->set_need_sync_user_data(device_tensor->need_sync_user_data());
-  MS_LOG(DEBUG) << "Prev stream id : " << input_kernel_tensors_[input_index]->device_address()->stream_id()
-                << " new stream id : " << new_device_tensor->stream_id() << ".";
-  // Update the input kernel tensor.
-  input_launch_tensors_[input_index] = new_kernel_tensor.get();
-  pre_input_kernel_tensors_[input_index] = kernel_tensor;
-  input_kernel_tensors_[input_index] = new_kernel_tensor;
-  if (is_dynamic_shape_) {
-    // Need update shape and size for dynamic shape case.
-    input_kernel_tensors_for_infer_[input_index] = input_kernel_tensors_[input_index];
-    MS_EXCEPTION_IF_NULL(input_kernel_tensors_[input_index]);
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
-    MS_EXCEPTION_IF_NULL(kernel_tensor->GetShape());
-    input_kernel_tensors_[input_index]->SetShape(kernel_tensor->GetShape()->Clone());
-    input_kernel_tensors_[input_index]->set_size(device_tensor->GetSize());
-  }
-
-  if (new_device_tensor->GetSize() == 0 || device_tensor->GetSize() == 0) {
-    MS_LOG(DEBUG) << "Input size is 0, new_device_tensor size: " << new_device_tensor->GetSize()
-                  << ", device_tensor size: " << device_tensor->GetSize() << ".";
-    return;
-  }
-
-  if (new_device_tensor->GetPtr() == nullptr) {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
-                                                   new_device_tensor->GetSize(), new_device_tensor.get());
-    if (!device_contexts_[0]->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
-      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy_, *context, *(device_contexts_[0]), GetAID().Name(),
-                                                  new_device_tensor->GetSize());
-    }
-    MS_LOG(DEBUG) << "Increase new ref count for device address:" << new_device_tensor << " in actor:" << GetAID();
-  }
-
-  MS_LOG(INFO) << GetAID().Name() << " the input position:" << input_index
-               << " copy from kernel tensor:" << kernel_tensor->ToString()
-               << " to kernel tensor:" << new_kernel_tensor->ToString();
-  // Copy from the real parameter to formal parameter and insert the device tensor copy store.
-  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-  if (!AsyncCopy(new_device_tensor.get(), device_tensor.get(), stream_id)) {
-    MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
-                      << ", dst kernel tensor: " << new_kernel_tensor->ToString();
-  }
-  graph_parameter_store->InsertDeviceTensorIntoCallback(device_tensor);
-
-  if (modifiable_ref_input_indexes_.count(input_index) > 0) {
-    MS_LOG(DEBUG) << "Add device tensor copy store for device address:" << new_device_tensor
-                  << " type:" << new_device_tensor->GetDeviceType() << " and " << device_tensor
-                  << " type:" << device_tensor->GetDeviceType() << " for copy actor:" << GetAID();
-    KernelTensorCopyStore::GetInstance().Insert(new_kernel_tensor.get(), kernel_tensor.get());
-  }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kPreLaunch,
-               "CopyParameterDeviceTensor", false);
+               "CopyInputDeviceTensor", false);
 }
 
 void KernelActor::UpdateInputDeviceTensor(const OpData<KernelTensor> *input_data,
@@ -1306,7 +1195,7 @@ void KernelActor::FetchInputDeviceTensor(OpContext<KernelTensor> *const context)
   if (data_iter != input_op_datas_.end()) {
     for (auto &input_data : data_iter->second) {
       UpdateInputDeviceTensor(input_data, context);
-      CopyInputDeviceTensor(input_data->data_, IntToSize(input_data->index_), context);
+      CopyInputDeviceTensor(input_data->data_, IntToSize(input_data->index_), context, false);
     }
   }
 
@@ -1702,7 +1591,7 @@ bool KernelActor::LaunchKernelWithDebug(OpContext<KernelTensor> *const context, 
   }
   bool ret = true;
   if (!skip_launch) {
-    ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+    ret = device_contexts_[0]->GetKernelExecutor()->LaunchKernel(
       kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
   }
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch kernel: " << kernel_->fullname_with_scope();
@@ -1785,8 +1674,8 @@ bool KernelActor::LaunchKernel(OpContext<KernelTensor> *const context, bool is_s
     return ret;
   }
 
-  auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
+  auto &multi_stream_controller = device::HalResManager::GetInstance().GetMultiStreamController(
+    device_contexts_[0]->device_context_key().device_name_);
   bool ret = false;
   if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::lock_guard<std::mutex> lock(multi_stream_controller->GetStreamMutex(kernel_info_->stream_id()));
@@ -1808,7 +1697,7 @@ void KernelActor::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> *
   auto stream_id = kernel_info_->stream_id();
   // Update output_kernel_tensors_ with task id on stream.
   auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+    device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(stream_id);
   // Adapter for mc2 kernel, need more process later.
   if (is_mc2_kernel_) {
@@ -1940,8 +1829,8 @@ void KernelActor::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *c
                                            << ", addresses size : " << cross_stream_addresses_.size() << ".";
       // Record event on stream.
       auto device_context = device_contexts_[0];
-      auto &multi_stream_controller =
-        device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+      auto &multi_stream_controller = device::HalResManager::GetInstance().GetMultiStreamController(
+        device_context->device_context_key().device_name_);
       multi_stream_controller->RecordEvent(*task_id_on_stream_, stream_id, cross_stream_addresses_);
     }
   }

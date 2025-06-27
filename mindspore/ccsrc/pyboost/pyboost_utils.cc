@@ -33,6 +33,9 @@
 #include "mindspore/ops/op_def/array_ops.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
+#include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ccsrc/include/backend/optimizer/helper.h"
+#include "mindspore/ccsrc/include/backend/optimizer/op_adaptation_info_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -171,12 +174,12 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
                                    : cache_helper.GetKernelModKey(op_name, device_name, inputs);
   auto kernel_mod = cache_helper.GetKernelMod(key);
   if (kernel_mod == nullptr) {
-    kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(op_name);
+    kernel_mod = device_context->GetKernelExecutor()->CreateKernelMod(op_name);
     if (kernel_mod == nullptr) {
       if (common::EnvHelper::GetInstance()->GetEnv("MS_OP_PLUGIN_PATH") != nullptr) {
         // if env var MS_OP_PLUGIN_PATH is set, then use custom op plugin to load op
         const std::string custom_op_name = "CustomOpPlugin";
-        kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(custom_op_name);
+        kernel_mod = device_context->GetKernelExecutor()->CreateKernelMod(custom_op_name);
         MS_EXCEPTION_IF_NULL(kernel_mod);
       } else {
         MS_LOG(EXCEPTION) << "Create kernelmod for op " << op_name << " failed";
@@ -216,8 +219,8 @@ DeviceSyncPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceSyncPtr &devic
   new_device_address->set_device_shape(storage_info->shape);
   new_device_address->set_new_ref_count(SIZE_MAX);
 
-  if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
-        runtime::KernelTaskType::kCONTIGUOUS_TASK, {old_device_address}, {new_device_address}, stream_id)) {
+  if (!device_context->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
+                                                              {old_device_address}, {new_device_address}, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << runtime::KernelTaskType::kCONTIGUOUS_TASK;
   }
   runtime::Pipeline::Get().WaitForward();
@@ -439,6 +442,33 @@ void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, const DeviceConte
   MS_LOG(DEBUG) << real_name << " Launch end";
 }
 
+void PyBoostUtils::GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string &op_name,
+                                       const std::string &device_target, bool is_dynamic_shape,
+                                       mindspore::HashSet<size_t> *input_to_attr_index) {
+  if (op_name == prim::kPrimCustom->name()) {
+    // Custom op needs to set reg dynamically
+    mindspore::HashSet<size_t> attr_indexes;
+    PrimitiveReadLock read_lock(op_prim->shared_mutex());
+    opt::GetCustomOpAttrIndex(op_prim, input_to_attr_index);
+    return;
+  }
+
+  // Ascend const input to attr move to AscendVmOpAdapter
+  if (device_target == kAscendDevice) {
+    return;
+  }
+
+  auto reg_info =
+    opt::OpAdaptationInfoRegister::GetInstance().GetOpAdaptationInfo(op_name, device_target, is_dynamic_shape);
+  if (reg_info == nullptr) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(input_to_attr_index);
+  for (auto &iter : reg_info->input_attr_map()) {
+    (void)input_to_attr_index->insert(iter.first);
+  }
+}
+
 namespace {
 TypeId GetTypeIdFromAbstractTensor(const AbstractBasePtr &abs_base) {
   if (abs_base->isa<abstract::AbstractTensor>()) {
@@ -592,7 +622,7 @@ std::pair<bool, KernelAttr> PyBoostUtils::SelectKernel(const std::vector<Abstrac
                                                        const DeviceContext *device_context,
                                                        const std::string &op_name) {
   // only support CPU
-  const auto &kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(op_name);
+  const auto &kernel_mod = device_context->GetKernelExecutor()->CreateKernelMod(op_name);
   if (kernel_mod == nullptr) {
     if (common::EnvHelper::GetInstance()->GetEnv("MS_OP_PLUGIN_PATH") != nullptr) {
       // if env var MS_OP_PLUGIN_PATH is set, then use custom op plugin to load op

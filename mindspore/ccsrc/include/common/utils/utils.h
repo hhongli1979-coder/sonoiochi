@@ -61,7 +61,6 @@ constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
 constexpr auto kFlagPyNativeRunInGraph = "pynative_run_in_graph";
 constexpr auto kFlagNeedRenormalize = "need_renormalize";
 constexpr auto kFlagEnableZeroCopyInGraph = "enable_zero_copy_in_graph";
-constexpr auto kFlagIsPyNativeBpropKernelGraph = "is_pynative_bprop_kernel_graph";
 constexpr auto kFlagJitCallGraph = "jit_call_graph";
 constexpr auto kFlagSwitchInline = "switch_inline_graph";
 constexpr auto kFlagIsControlFlow = "is_control_flow";
@@ -194,6 +193,7 @@ constexpr auto kCommExecuteOrderFileName = "execute_order/comm_execute_order.csv
 // compile cache
 constexpr auto kUniqueCacheName = "UniqueCacheName";
 constexpr auto kDistributedSplit = "distribtued_split";
+constexpr auto kRemoteAdjust = "remote_adjust";
 constexpr auto kValidate = "validate";
 constexpr auto kGraphId = "graph_id";
 constexpr auto kBackendFrontAnf = "backend_front_anf";

@@ -58,6 +58,7 @@
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "pipeline/jit/ps/static_analysis/async_eval_result.h"
 #include "pipeline/jit/ps/static_analysis/program_specialize.h"
+#include "pipeline/jit/ps/remote_memory.h"
 #include "pipeline/jit/ps/resource.h"
 #include "pipeline/jit/ps/remove_value_node_dup.h"
 #include "pipeline/jit/ps/event_message_print.h"
@@ -71,7 +72,6 @@
 #include "utils/compile_config.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "debug/profiler/profiling.h"
 #include "frontend/optimizer/fallback_rewriter.h"
@@ -404,6 +404,7 @@ abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engi
 
 abstract::AnalysisResult AbstractAnalyze(const ValuePtr &func, const abstract::AbstractBasePtrList &args_abs,
                                          bool clear) {
+  MS_EXCEPTION_IF_NULL(func);
   auto infer_graph = func->isa<FuncGraph>() ? func->cast<FuncGraphPtr>() : ConstructGraphForEval(func, args_abs);
 
   auto top_graph = parse::Parser::GetTopFuncGraph();
@@ -761,8 +762,7 @@ bool ParseAction(const ResourcePtr &resource) {
 
   auto top_graph = converted_ret->cast<FuncGraphPtr>();
   if (top_graph == nullptr) {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, top_graph->return_node())
-      << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
   }
   if (py::hasattr(input, parse::PYTHON_PARSE_METHOD) || py::hasattr(input, "__jit_function__")) {
     (void)std::for_each(top_graph->parameters().begin(), top_graph->parameters().end(),
@@ -808,7 +808,9 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     }
     auto &cloned_nodes = cloner.cloned_nodes();
     for (auto &fv : fg->parameter_obj_nodes()) {
-      TraceGuard guard(MakeTraceInfo<TraceCombileLikeGraphs>(fg->output()->debug_info()));
+      auto output = fg->output();
+      MS_EXCEPTION_IF_NULL(output);
+      TraceGuard guard(MakeTraceInfo<TraceCombileLikeGraphs>(output->debug_info()));
       auto param = base_graph->add_parameter();
       MS_EXCEPTION_IF_NULL(resource->manager());
       auto &node_users = resource->manager()->node_users()[fv];
@@ -826,6 +828,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Fg0 parameter_obj_nodes size :" << fg->parameter_obj_nodes().size();
 
     for (auto &g : graphs) {
+      MS_EXCEPTION_IF_NULL(fg->output());
       TraceGuard guard(MakeTraceInfo<TraceCopy>(fg->output()->debug_info()));
       auto &fvs = g->parameter_obj_nodes();
       std::vector<AnfNodePtr> new_node_inputs;
@@ -1144,6 +1147,23 @@ bool AutoMonadAction(const ResourcePtr &resource) {
     MS_LOG(INTERNAL_EXCEPTION) << "Auto-Monad failed, graph is null";
   }
   (void)pipeline::AutoMonad(func_graph);
+  return true;
+}
+
+bool InsertPrefetchAction(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  auto mng = resource->manager();
+  if (mng == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "InsertPrefetchAction failed, manager is null";
+  }
+  auto func_graph = resource->func_graph();
+  if (func_graph == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "InsertPrefetchAction failed, graph is null";
+  }
+
+  MS_LOG(ERROR) << "func_graph offload_attr: " << func_graph->has_attr("__offload__");
+
+  remote_memory::InsertPrefetchForLoad(mng, func_graph);
   return true;
 }
 
@@ -1969,9 +1989,6 @@ bool TaskEmitAction(const ResourcePtr &resource) {
   bool is_control_flow = !func_graph->func_graphs_used_total().empty();
   if (mode == kGraphMode || (mode == kPynativeMode && (func_graph->has_flag(kFlagJitCallGraph) || is_control_flow))) {
     func_graph->SetMultiTarget();
-    if (func_graph->exist_multi_target() && DumpJsonParser::GetInstance().IsDumpEnabled()) {
-      MS_LOG(WARNING) << "Multi device target is detected, CPU data is dumped in rank_0 directory";
-    }
   }
 
   if (backend != kMsConvert && backend != kGeVm) {
@@ -2120,6 +2137,8 @@ bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(r
 
 bool SilentCheckAction(const ResourcePtr &resource) { return SilentCheckPass(resource); }
 
+bool RemoteAdjustAction(const ResourcePtr &resource) { return RemoteAdjustPass(resource); }
+
 bool ValidateAction(const ResourcePtr &resource) {
   auto res = ValidatePass(resource);
 #ifdef DEBUG
@@ -2237,6 +2256,11 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
 
+  static const auto enable_remote = (common::GetCompileConfig("ENABLE_REMOTE") == "1");
+  if (enable_remote) {
+    (void)actions.emplace_back(std::make_pair("insert_prefetch", InsertPrefetchAction));
+  }
+
   (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
 
   // Do data structure simplifications and inline.
@@ -2305,6 +2329,11 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
       (void)actions.emplace_back(std::make_pair(kSilentCheck, SilentCheckAction));
     }
 #endif
+
+    static const auto enable_remote = (common::GetCompileConfig("ENABLE_REMOTE") == "1");
+    if (enable_remote) {
+      (void)actions.emplace_back(std::make_pair(kRemoteAdjust, RemoteAdjustAction));
+    }
 
     // Mind Compiler finish.
     (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));

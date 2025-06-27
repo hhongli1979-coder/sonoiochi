@@ -521,6 +521,7 @@ void BindAxis(const AnfNodePtr &node, const FuncGraphPtr &func_graph, const Func
       continue;
     }
     auto user_node = pair.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(user_node);
     MS_LOG(DEBUG) << "user_node: " << user_node->DebugString();
     if (IsPrimitiveCNode(user_node, prim::kPrimPartial) || IsPrimitiveCNode(user_node, prim::kPrimVmapStackAssign) ||
         IsPrimitiveCNode(user_node, prim::kPrimVmapUnstackAssign)) {
@@ -550,7 +551,9 @@ void BindParamAxis(const AnfNodePtr &node, const FuncGraphPtr &vmap_fg, const Fu
     BindAxis(node, vmap_fg, top_func_graph, manager);
     return;
   }
-  std::string param_name = dyn_cast<Parameter>(node)->name();
+  auto param_node = dyn_cast<Parameter>(node);
+  MS_EXCEPTION_IF_NULL(param_node);
+  std::string param_name = param_node->name();
   std::regex match_prefix("^.*?\\d+\\.(.+)$");
   param_name = std::regex_replace(param_name, match_prefix, "vmap.$1");
   auto iter = stacked_params->find(param_name);
@@ -658,6 +661,7 @@ AnfNodePtr HandleVmapCellList(const FuncGraphPtr &top_func_graph, const CNodePtr
   AnfNodePtr vmap_fn_node = nullptr;
   auto cell_list_node = vmap_node->input(1);
   CNodePtr cnode = cell_list_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cell_list_node);
   auto inputs_size = cnode->size();
   if (inputs_size != (cell_size + 1)) {
     MS_EXCEPTION_WITH_NODE(ValueError, vmap_node)

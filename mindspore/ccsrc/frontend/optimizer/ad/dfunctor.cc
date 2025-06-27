@@ -98,6 +98,16 @@ void ComplexPreprocess(const AnfNodePtr &input, const CNodePtr &din) {
   din->AddAttr(kAttrCheckComplex, MakeValue(true));
 }
 
+bool PrimitiveNeedSkip(const AnfNodePtr &node) {
+  const auto prim = GetValueNode<PrimitivePtr>(node);
+  if (!prim) {
+    return false;
+  }
+
+  return IsPrimitiveEquals(prim, prim::kPrimReturn) || IsPrimitiveEquals(prim, prim::kPrimHookBackward) ||
+         IsPrimitiveEquals(prim, prim::kPrimCellBackwardHook);
+}
+
 void CopyPrimitivePtrForFpropReplace(const FuncGraphPtr &primal_graph, const FuncGraphManagerPtr &manager) {
   MS_EXCEPTION_IF_NULL(primal_graph);
   MS_LOG(INFO) << "Copy primitive value node for fprop replace in gradjit function for fg: "
@@ -109,11 +119,7 @@ void CopyPrimitivePtrForFpropReplace(const FuncGraphPtr &primal_graph, const Fun
     if (!IsValueNode<Primitive>(node)) {
       continue;
     }
-    const auto &prim = GetValuePtr<Primitive>(node);
-    if (IsPrimitive(node, prim::kPrimUpdateState) ||
-        (prim->Hash() == prim::kPrimReturn->hash() && prim->name() == prim::kPrimReturn->name()) ||
-        (prim->Hash() == prim::kPrimHookBackward->Hash() && prim->name() == prim::kPrimHookBackward->name()) ||
-        (prim->Hash() == prim::kPrimCellBackwardHook->Hash() && prim->name() == prim::kPrimCellBackwardHook->name())) {
+    if (IsPrimitive(node, prim::kPrimUpdateState) || PrimitiveNeedSkip(node)) {
       continue;
     }
     auto users = manager->node_users()[node];
@@ -137,6 +143,31 @@ bool NeedGradForUpdateState(const CNodePtr &cnode, const NodeUsersMap &node_user
   return std::any_of(cnode->inputs().begin(), cnode->inputs().end(), [node_user_map](const auto &node_input) {
     return InplaceUsedByUpdateStateOnly(node_input, node_user_map);
   });
+}
+
+void DuplicateSideEffectNodes(const FuncGraphManagerPtr &manager, const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(manager);
+  MS_EXCEPTION_IF_NULL(func_graph);
+
+  auto value_nodes_origin = func_graph->value_nodes();
+  for (const auto &value_pair : value_nodes_origin) {
+    auto node = value_pair.first;
+    auto prim = GetValueNode<PrimitivePtr>(node);
+    if (prim == nullptr || !prim->HasAttr("side_effect_backprop_mem")) {
+      continue;
+    }
+    auto users = manager->node_users()[node];
+    if (users.size() <= 1) {
+      continue;
+    }
+    for (const auto &user : users) {
+      auto new_value_node = NewValueNode(prim);
+      auto cnode = user.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto index = user.second;
+      (void)manager->SetEdge(cnode, index, new_value_node);
+    }
+  }
 }
 }  // namespace
 
@@ -260,6 +291,7 @@ void DFunctor::BackPropagateSwitchLayer(const CNodePtr &cnode_morph, const CNode
   }
   mindspore::HashMap<AnfNodePtr, FuncGraphPtr> node_to_fg;
   auto tuple_graphs = input->cast_ptr<CNode>();
+  MS_EXCEPTION_IF_NULL(tuple_graphs);
   for (size_t i = 1; i < tuple_graphs->size(); ++i) {
     auto graph = tuple_graphs->input(i);
     if (!IsValueNode<FuncGraph>(graph)) {
@@ -471,46 +503,8 @@ CNodePtr DFunctor::CalculateDoutTuple(const CNodePtr &cnode_morph, const CNodePt
   return din_tuple;
 }
 
-void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const AdjointPtr &node_adjoint) {
-  // Do BackPropagate When node_adjoint has not BackPropagated.
-  if (cnode_morph->stop_gradient() || node_adjoint->back_bproped()) {
-    return;
-  }
-  auto bprop = k_graph_->NewCNode(
-    {NewValueNode(prim::kPrimTupleGetItem), node_adjoint->k_app(), NewValueNode(static_cast<int64_t>(1))});
-  // Call with delimited continuation dout.
-  CNodePtr bprop_app;
-  if (HasSideEffectBackProp(cnode_morph)) {
-    if (is_view_inplace_) {
-      bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
-    } else {
-      bprop_app = tape_->NewCNodeInFront({bprop, node_adjoint->dout()});
-    }
-    tape_->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
-  } else {
-    if (common::GetCompileConfig("PUT_ALL_CNODE_INTO_ORDER_LIST") == "0") {
-      bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
-    } else {
-      bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
-    }
-  }
-
-  if (HasSideEffectBackPropMem(cnode_morph)) {
-    bprop_app->AddAttr(kAttrSideEffectBpropApp, MakeValue(true));
-    k_graph_->set_flag(kAttrSideEffectBpropAppPropagate, true);
-  }
-  if (node_adjoint->side_effect_bprop_app_propagate()) {
-    bprop_app->AddAttr(kAttrSideEffectBpropAppPropagate, MakeValue(true));
-    k_graph_->set_flag(kAttrSideEffectBpropAppPropagate, true);
-  }
-  node_adjoint->RegisterDoutUser(bprop_app, 1);
-  // Special case for switch_layer
-  if (IsPrimitiveCNode(cnode_morph, prim::kPrimSwitchLayer)) {
-    auto din =
-      tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(static_cast<int64_t>(0))});
-    BackPropagateSwitchLayer(cnode_morph, din);
-    return;
-  }
+void DFunctor::AccumulateInputGradients(const CNodePtr &cnode_morph, const AdjointPtr &node_adjoint,
+                                        const CNodePtr bprop_app) {
   for (size_t i = 0; i < cnode_morph->size(); i++) {
     auto din = tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(SizeToLong(i))});
     auto input = SkipHookNodeInBackProp(cnode_morph->input(i));
@@ -566,6 +560,50 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const AdjointPtr &node
   }
 }
 
+void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const AdjointPtr &node_adjoint) {
+  // Do BackPropagate When node_adjoint has not BackPropagated.
+  if (cnode_morph->stop_gradient() || node_adjoint->back_bproped()) {
+    return;
+  }
+  auto bprop = k_graph_->NewCNode(
+    {NewValueNode(prim::kPrimTupleGetItem), node_adjoint->k_app(), NewValueNode(static_cast<int64_t>(1))});
+  // Call with delimited continuation dout.
+  CNodePtr bprop_app;
+  if (HasSideEffectBackProp(cnode_morph)) {
+    if (is_view_inplace_) {
+      bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
+    } else {
+      bprop_app = tape_->NewCNodeInFront({bprop, node_adjoint->dout()});
+    }
+    tape_->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
+  } else {
+    if (common::GetCompileConfig("PUT_ALL_CNODE_INTO_ORDER_LIST") == "0") {
+      bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
+    } else {
+      bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
+    }
+  }
+
+  if (HasSideEffectBackPropMem(cnode_morph)) {
+    bprop_app->AddAttr(kAttrSideEffectBpropApp, MakeValue(true));
+    k_graph_->set_flag(kAttrSideEffectBpropAppPropagate, true);
+  }
+  if (node_adjoint->side_effect_bprop_app_propagate()) {
+    bprop_app->AddAttr(kAttrSideEffectBpropAppPropagate, MakeValue(true));
+    k_graph_->set_flag(kAttrSideEffectBpropAppPropagate, true);
+  }
+  node_adjoint->RegisterDoutUser(bprop_app, 1);
+  // Special case for switch_layer
+  if (IsPrimitiveCNode(cnode_morph, prim::kPrimSwitchLayer)) {
+    auto din =
+      tape_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), bprop_app, NewValueNode(static_cast<int64_t>(0))});
+    BackPropagateSwitchLayer(cnode_morph, din);
+    return;
+  }
+
+  AccumulateInputGradients(cnode_morph, node_adjoint, bprop_app);
+}
+
 // Map a morphism.
 AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   constexpr int recursive_level = 4;
@@ -581,6 +619,7 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
   }
   ScopeGuard scope_guard(morph->scope());
   auto cnode_morph = morph->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode_morph);
 
   std::vector<AnfNodePtr> inputs;
   std::vector<AdjointPtr> param_adjoints;
@@ -1037,25 +1076,7 @@ void DFunctor::MapValueObject() {
     CopyPrimitivePtrForFpropReplace(primal_graph_, manager);
   }
   if (is_view_inplace_) {
-    auto value_nodes_origin = primal_graph_->value_nodes();
-    for (const auto &value_pair : value_nodes_origin) {
-      auto node = value_pair.first;
-      auto prim = GetValueNode<PrimitivePtr>(node);
-      if (prim == nullptr || !prim->HasAttr("side_effect_backprop_mem")) {
-        continue;
-      }
-      auto users = manager->node_users()[node];
-      if (users.size() <= 1) {
-        continue;
-      }
-      for (const auto &user : users) {
-        auto new_value_node = NewValueNode(prim);
-        auto cnode = user.first->cast<CNodePtr>();
-        MS_EXCEPTION_IF_NULL(cnode);
-        auto index = user.second;
-        (void)manager->SetEdge(cnode, index, new_value_node);
-      }
-    }
+    DuplicateSideEffectNodes(manager, primal_graph_);
   }
   auto &value_nodes = primal_graph_->value_nodes();
   for (const auto &value_pair : value_nodes) {
@@ -1069,12 +1090,7 @@ void DFunctor::MapValueObject() {
 
     AdjointPtr adjoint = nullptr;
     if (IsValueNode<Primitive>(node)) {  // Primitive.
-      auto prim = GetValuePtr<Primitive>(node);
-      MS_EXCEPTION_IF_NULL(prim);
-      if ((prim->Hash() == prim::kPrimReturn->hash() && prim->name() == prim::kPrimReturn->name()) ||
-          (prim->Hash() == prim::kPrimHookBackward->Hash() && prim->name() == prim::kPrimHookBackward->name()) ||
-          (prim->Hash() == prim::kPrimCellBackwardHook->Hash() &&
-           prim->name() == prim::kPrimCellBackwardHook->name())) {
+      if (PrimitiveNeedSkip(node)) {
         continue;
       }
       MS_LOG(DEBUG) << "Map Primitive node " << node->DebugString() << ".";

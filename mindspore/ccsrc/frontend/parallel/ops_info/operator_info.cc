@@ -477,12 +477,14 @@ bool OperatorInfo::IsDynamicRank() {
 }
 
 bool OperatorInfo::IsSelfDefineShard() {
-  bool self_define_shard = false;
+  bool self_define_shard_value = false;
   auto attr_iter = attrs_.find(parallel::SELF_DEFINE_SHARD);
   if (attr_iter != attrs_.end()) {
-    self_define_shard = attr_iter->second->cast<BoolImmPtr>()->value();
+    auto self_define_shard = attr_iter->second->cast<BoolImmPtr>();
+    MS_EXCEPTION_IF_NULL(self_define_shard);
+    self_define_shard_value = self_define_shard->value();
   }
-  return self_define_shard;
+  return self_define_shard_value;
 }
 
 Status OperatorInfo::GetRepeatedNumInDevMatrixRight() {
@@ -946,7 +948,10 @@ int32_t AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_n
   MS_EXCEPTION_IF_NULL(param_node);
   ParameterPtr param;
   if (IsPrimitiveCNode(param_node, prim::kPrimReceive)) {
-    param = param_node->user_data<AnfNode>(PIPELINE_PARAM)->cast<ParameterPtr>();
+    const auto param_node_ptr = param_node->user_data<AnfNode>(PIPELINE_PARAM);
+    MS_EXCEPTION_IF_NULL(param_node_ptr);
+    param = param_node_ptr->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param);
   } else {
     param = param_node->cast<ParameterPtr>();
   }
@@ -980,6 +985,7 @@ int32_t AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_n
     if (IsPrimitiveCNode(comm_node->input(kIndex1), prim::kPrimCast)) {
       auto cast_cnode = comm_node->input(kIndex1)->cast<CNodePtr>();
       auto cast_prim = GetCNodePrimitive(cast_cnode);
+      MS_EXCEPTION_IF_NULL(cast_prim);
       cast_prim->set_attr(RECOMPUTE, MakeValue(true));
     }
   }
@@ -990,6 +996,7 @@ int32_t AddCommOpFusionType(const CNodePtr &comm_node, const AnfNodePtr &param_n
 void AddCommOpMeanFlag(const CNodePtr &comm_node) {
   MS_EXCEPTION_IF_NULL(comm_node);
   auto prim = GetValueNode<PrimitivePtr>(comm_node->input(0));
+  MS_EXCEPTION_IF_NULL(prim);
   auto attrs = prim->attrs();
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   bool mean_flag = ParallelContext::GetInstance()->gradients_mean();
@@ -1000,6 +1007,7 @@ void AddCommOpMeanFlag(const CNodePtr &comm_node) {
 void AddCNodePrimAttr(const CNodePtr &comm_node, const std::string &attr_name, const ValuePtr &attr_val) {
   MS_EXCEPTION_IF_NULL(comm_node);
   auto prim = GetValueNode<PrimitivePtr>(comm_node->input(0));
+  MS_EXCEPTION_IF_NULL(prim);
   auto attrs = prim->attrs();
   attrs[attr_name] = attr_val;
   (void)prim->SetAttrs(attrs);
@@ -1285,6 +1293,7 @@ void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tu
 
   auto make_tuple = cnode->input(make_tuple_index);
   auto make_tuple_cnode = make_tuple->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(make_tuple_cnode);
   size_t diff_len = outputs_shape_[0].size() - input_dim;  // right align for BroadcastTo
   for (size_t i = 0; i < input_dim; ++i) {
     if (shard_size[i] <= 1) {
@@ -1304,7 +1313,7 @@ void OperatorInfo::ChangeMakeTupleConstant(const CNodePtr &cnode, size_t make_tu
         MS_LOG_WITH_NODE(EXCEPTION, make_tuple_cnode)
           << name_ << ": the origin value is " << origin_value << ", can not be div by shard size " << shard_size[i]
           << ", the make tuple index of this op is " << make_tuple_index << ", the input index of make_tuple is "
-          << i + diff_len + 1;
+          << (i + diff_len + 1);
       }
       int64_t replace_value = GetValue<int64_t>(value_node) / shard_size[i];
       auto replace_value_ptr = MakeValue(replace_value);
@@ -1655,6 +1664,14 @@ Status OperatorInfo::InitWithTensorLayout(const std::vector<std::shared_ptr<Tens
   }
   ResumeShapes();
 
+  if (InitWithTensorLayoutPostProcess() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InitWithTensorLayoutPostProcess failed.";
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status OperatorInfo::InitWithTensorLayoutPostProcess() {
   // Need be override
   if (InferForwardCommunicationByLayout() != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": InferForwardCommunication failed.";
@@ -1741,22 +1758,10 @@ Status OperatorInfo::InitWithTensorLayoutForNewShape(const std::vector<TensorLay
   }
   ResumeShapes();
 
-  // Need be override
-  if (InferForwardCommunicationByLayout() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": InferForwardCommunication failed.";
+  if (InitWithTensorLayoutPostProcess() != SUCCESS) {
+    MS_LOG(ERROR) << name_ << ": InitWithTensorLayoutPostProcess failed.";
     return FAILED;
   }
-
-  if (InferMirrorOpsByLayout() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": InferMirrorOps failed.";
-    return FAILED;
-  }
-  if (InferVirtualDivOpsByLayout() != SUCCESS) {
-    MS_LOG(ERROR) << name_ << ": InferVirtualDivOps failed.";
-    return FAILED;
-  }
-
-  InferReplaceOps();
   return SUCCESS;
 }
 
@@ -3288,6 +3293,7 @@ std::vector<ValuePtr> GetValueSequence(const ValuePtr &sequence) {
     return val_tuple->value();
   }
   auto val = sequence->cast<ValueListPtr>();
+  MS_EXCEPTION_IF_NULL(val);
   return val->value();
 }
 

@@ -25,6 +25,7 @@
 #include "debug/data_dump/tensor_info_collect.h"
 #include "debug/data_dump/tensor_statistic.h"
 #include "debug/data_dump/overflow_counter.h"
+#include "debug/dump/utils.h"
 #include "debug/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/debug/common/csv_writer.h"
@@ -64,7 +65,7 @@ std::vector<size_t> GetIgnoredIndexesForInput(const CNodePtr &cnode, const Devic
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   if (kernel_mod != nullptr) {
     MS_EXCEPTION_IF_NULL(device_context);
-    auto kernel_executor = device_context->GetKernelExecutor(false);
+    auto kernel_executor = device_context->GetKernelExecutor();
     MS_EXCEPTION_IF_NULL(kernel_executor);
     ignored_indexes = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
   }
@@ -85,8 +86,8 @@ std::vector<size_t> GetIgnoredIndexesForOutput(const CNodePtr &cnode, const Devi
   static bool enable_useless_output = ignore_useless_output_env == "0";
   static bool log_once = true;
   if (log_once) {
-    MS_LOG(INFO) << "MINDSPORE_DUMP_IGNORE_USELESS_OUTPUT=" << ignore_useless_output_env << ". "
-                 << "Invalid outputs will " << (enable_useless_output ? "" : "not ") << "be dumped.";
+    MS_VLOG(VL_DUMP) << "MINDSPORE_DUMP_IGNORE_USELESS_OUTPUT=" << ignore_useless_output_env << ". "
+                     << "Invalid outputs will " << (enable_useless_output ? "" : "not ") << "be dumped.";
     log_once = false;
   }
   if (!enable_useless_output && kernel_mod != nullptr) {
@@ -122,8 +123,8 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
     auto tensor = tensors[index];
     MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->device_ptr() == nullptr) {
-      MS_LOG(INFO) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
-                   << " deviceaddress is nullptr.";
+      MS_VLOG(VL_DUMP) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
+                       << " deviceaddress is nullptr.";
       continue;
     }
     if (tensor->tensor_storage_info()) {
@@ -236,7 +237,7 @@ void LoadInputs(const CNodePtr &cnode, std::vector<KernelTensor *> kernel_tensor
   std::vector<size_t> ignored_address;
   if (kernel_mod != nullptr) {
     MS_EXCEPTION_IF_NULL(device_context);
-    auto kernel_executor = device_context->GetKernelExecutor(false);
+    auto kernel_executor = device_context->GetKernelExecutor();
     MS_EXCEPTION_IF_NULL(kernel_executor);
     ignored_address = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
   }
@@ -516,7 +517,7 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
       auto host_type = tensor_info.host_type;
       if (host_type > TypeId::kNumberTypeEnd || host_type < TypeId::kNumberTypeBegin ||
           host_type == kNumberTypeComplex64) {
-        MS_LOG(INFO) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
+        MS_VLOG(VL_DUMP) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
         continue;
       }
 
@@ -647,7 +648,7 @@ TensorInfoCommForDump GetTensorInfoCommFromCnode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto root_graph_id = kernel_graph->root_graph_id();
 
-  uint32_t rank_id = GetRankId();
+  uint32_t rank_id = datadump::GetRankID();
   std::string dump_path = GenerateDumpPath(root_graph_id, rank_id);
   std::string op_type = common::AnfAlgo::GetCNodeName(cnode);
   std::string op_name = GetKernelNodeName(cnode);
@@ -758,7 +759,7 @@ void LaunchDeviceStatCallback(std::vector<TensorInfoForDump> *tensor_info_vec_pt
   std::vector<TensorInfoForDump> &tensor_info_vec = *tensor_info_vec_ptr;
   auto enable_stream_control = DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode();
   auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+    device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
   if (enable_stream_control && stream_id != kDefaultStreamIndex) {
     multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
   }
@@ -836,25 +837,6 @@ std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
     error_info = "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
   return error_info;
-}
-
-void Dump(const KernelGraphPtr &graph, uint32_t rank_id) {
-  MS_LOG(DEBUG) << "Start!";
-  MS_EXCEPTION_IF_NULL(graph);
-  E2eDump::DumpData(graph.get(), rank_id);
-  MS_LOG(DEBUG) << "Finish!";
-}
-
-uint32_t GetRankID() {
-  uint32_t rank_id = 0;
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto env_rank_id = common::GetEnv("RANK_ID");
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) && !env_rank_id.empty()) {
-    // get actual rank id if it's distribution training case.
-    rank_id = GetRankId();
-  }
-  return rank_id;
 }
 
 std::string GetTensorFullName(const debugger::TensorProto &tensor) {

@@ -38,6 +38,11 @@ DeviceContextPtr GetDeviceCtx() {
   }
   return device_ctx;
 }
+
+constexpr auto RS_NORMAL = "RS_NORMAL";
+constexpr auto RS_UCE_HIGHLEVEL = "RS_UCE_HIGHLEVEL";
+constexpr auto RS_UCE_LOWLEVEL = "RS_UCE_LOWLEVEL";
+constexpr auto RS_UNKNOWN = "RS_UNKNOWN";
 }  // namespace
 
 bool GetMemUceInfo(int32_t device_id) {
@@ -114,7 +119,7 @@ std::string GetUceProcessStrategyForKbk(const DeviceMemInfo &persistent_mem_bloc
           if ((device_tensor_end_addr >= mem_uce_start_addr && device_tensor_start_addr <= mem_uce_start_addr) ||
               (mem_uce_end_addr >= device_tensor_start_addr && mem_uce_start_addr <= device_tensor_start_addr)) {
             MS_LOG(INFO) << "UCE process strategy is RS_UCE_HIGHLEVEL.";
-            return device::RS_UCE_HIGHLEVEL;
+            return RS_UCE_HIGHLEVEL;
           }
         }
       }
@@ -122,7 +127,7 @@ std::string GetUceProcessStrategyForKbk(const DeviceMemInfo &persistent_mem_bloc
 
     // Return RS_UCE_LOWLEVEL if overlap of memory pool addr and mem uce addr.
     if (GetUceLevelWithMemPoolForKbk(persistent_mem_blocks_info, common_mem_blocks_info, mem_uce_addr)) {
-      return device::RS_UCE_LOWLEVEL;
+      return RS_UCE_LOWLEVEL;
     }
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "There is an error: " << e.what();
@@ -130,7 +135,7 @@ std::string GetUceProcessStrategyForKbk(const DeviceMemInfo &persistent_mem_bloc
 
   MS_LOG(INFO) << "UCE process strategy is RS_NORMAL.";
 
-  return device::RS_NORMAL;
+  return RS_NORMAL;
 }
 
 std::string GetUceProcessStrategy() {
@@ -211,32 +216,37 @@ void RebuildSubCommunication() {
   MS_LOG(WARNING) << "All group init done";
   UCEException::GetInstance().set_force_stop_flag(false);
   UCEException::GetInstance().clear_uce_error();
+  UCEException::GetInstance().set_rootinfo_clean_flag(false);
   MS_LOG(WARNING) << "Rebuild communication end";
 }
 bool IsRebootNode() { return UCEException::GetInstance().is_reboot_node(); }
 
-void CleanUniqueId() {
+void CleanRootInfo() {
+  if (!UCEException::GetInstance().need_clean_rootinfo() || UCEException::GetInstance().check_rootinfo_clean_flag()) {
+    return;
+  }
   MS_LOG(WARNING) << "Start clean unique id";
   auto group_info = distributed::collective::CollectiveManager::instance()->get_group_info();
   for (const auto &item : group_info) {
     distributed::collective::CollectiveManager::instance()->ClearUniqueID(item.first);
   }
+  UCEException::GetInstance().set_rootinfo_clean_flag(true);
   MS_LOG(WARNING) << "End clean unique id";
 }
 
 void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Try to pre-launch send recv. device id: " << device_id;
-  const auto &launch_orders = runtime::PreLaunchComm::GetInstance().GetPreLaunchOrder(true);
   static auto disable_pre_build_comm = common::IsDisableRuntimeConfig(common::kRuntimePreBuildCommKernel);
+  if (disable_pre_build_comm) {
+    return;
+  }
+  const auto &launch_orders = runtime::PreLaunchComm::GetInstance().GetPreLaunchOrder(true);
   for (auto graph_id : launch_orders) {
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Fetch(graph_id);
     MS_EXCEPTION_IF_NULL(actor_set);
-    if (!disable_pre_build_comm) {
-      PROF_START(PreLaunchCommKernel);
-      MS_LOG(WARNING) << "Pre launch comm kernel, graph_id: " << graph_id;
-      runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
-      PROF_END(PreLaunchCommKernel);
-    }
+    PROF_START(PreLaunchCommKernel);
+    runtime::PreLaunchComm::GetInstance().PreLaunchCommKernel(actor_set);
+    PROF_END(PreLaunchCommKernel);
   }
   MS_LOG(WARNING) << "Pre-launch send recv success";
 }
@@ -258,7 +268,7 @@ void RegTFT(py::module *m) {
   (void)m->def(
     "_tft_finish_record_threads", []() { mindspore::debug::tft::TFTWaitSem::GetInstance().FinishRecordThreads(); },
     "TFT finish recording newly created threads");
-  (void)m->def("_clean_unique_id", &CleanUniqueId, "Clean unique id.");
+  (void)m->def("_clean_rootinfo", &CleanRootInfo, "Clean comm root info.");
   (void)m->def("_finalize_comm", &FinalizeCommunication, "Finalize comm.");
   (void)m->def("_rebuild_sub_group", &RebuildSubCommunication, "Rebuild comm.");
   (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");

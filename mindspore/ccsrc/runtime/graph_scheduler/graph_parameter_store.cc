@@ -91,11 +91,6 @@ void GraphParameterStore::InsertTensorDataIntoCallback(const TensorDataPtr &tens
   tensor_data_in_callback_.push_back(tensor_data);
 }
 
-void GraphParameterStore::InsertDeviceTensorIntoCallback(const DeviceTensorPtr &device_tensor) {
-  std::unique_lock<std::shared_mutex> lock(param_mutex_);
-  device_tensor_in_callback_.emplace(device_tensor);
-}
-
 void GraphParameterStore::InsertNonWeightRefMaxInputs(size_t outer_index, size_t inner_index) {
   std::unique_lock<std::shared_mutex> lock(param_mutex_);
   non_weight_ref_max_inputs_.emplace(outer_index, inner_index);
@@ -129,7 +124,7 @@ void GraphParameterStore::ResetAddrRefCount(size_t outer_index, size_t inner_ind
           device_tensor->IncreaseNewRefCount(name, user_cnt - 1);
         }
         device_tensor->ClearFlag(device::kDeviceAddressFlagNotUsed);
-        MS_LOG(DEBUG) << "Parameter store set new ref count:" << user_cnt - 1
+        MS_LOG(DEBUG) << "Parameter store set new ref count:" << (user_cnt - 1)
                       << " for kernel tensor:" << kernel_tensor_with_info.first->ToString();
       } else {
         MS_LOG(DEBUG) << "User count:0 for parameter store outer index:" << outer_index
@@ -159,6 +154,8 @@ void GraphParameterStore::SetAsyncMemcpyFun(size_t outer_index, size_t inner_ind
 void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const KernelTensorPtr &value, size_t cnt) {
   CheckIndexValid(outer_index, inner_index);
   std::unique_lock<std::shared_mutex> lock(param_mutex_);
+  MS_LOG(DEBUG) << "Push parameter store for outer index:" << outer_index << " inner index:" << inner_index
+                << " count:" << cnt << " kernel tensor:" << value;
   auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_index][inner_index];
   kernel_tensor_with_info.first = value;
   kernel_tensor_with_info.second.first = cnt;
@@ -232,9 +229,8 @@ bool GraphParameterStore::RecordGraphInputsAndIsDyn(const std::vector<size_t> &i
   return isDyn;
 }
 
-void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callback,
-                         const std::set<DeviceTensorPtr> &device_tensor_in_callback) {
-  device::CallbackFunc callback_func = [tensor_data_in_callback, device_tensor_in_callback]() {
+void AddCopyDataCallBack(const std::vector<TensorDataPtr> &tensor_data_in_callback) {
+  device::CallbackFunc callback_func = [tensor_data_in_callback]() {
     // Clear buffer automatically.
   };
 
@@ -256,9 +252,8 @@ void GraphParameterStore::ReleaseData() {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kReleaseResource, "GraphParameterStore");
   // Add copy data callback to avoid release data before async copy finished.
   std::unique_lock<std::shared_mutex> lock(param_mutex_);
-  AddCopyDataCallBack(tensor_data_in_callback_, device_tensor_in_callback_);
+  AddCopyDataCallBack(tensor_data_in_callback_);
   tensor_data_in_callback_.clear();
-  device_tensor_in_callback_.clear();
 
   for (auto index : non_weight_ref_max_inputs_) {
     std::pair<size_t, size_t> position{index.first, index.second};
@@ -346,7 +341,6 @@ void GraphParameterStore::Clear() {
   node_to_real_front_node_.clear();
   index_to_front_node_.clear();
   tensor_data_in_callback_.clear();
-  device_tensor_in_callback_.clear();
   for (auto &buffer : buffers_) {
     buffer.clear();
   }

@@ -30,6 +30,7 @@
 #include "backend/common/graph_kernel/graph_kernel_helper.h"
 #include "backend/common/graph_kernel/adapter/graph_kernel_comm_info_manager.h"
 #include "mindspore/ops/op_def/other_ops.h"  // collective communication operations
+#include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_b.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -49,6 +50,15 @@
 
 namespace mindspore::graphkernel {
 namespace {
+// The value of max dimension size is due to two constraints:
+// 1. current implementation does not support stride between two rows greater than UINT16_MAX
+// 2. even if the row stride in the original input shape does not exceed UINT16_MAX, after address
+// alignment, it can potentially exceed UINT16_MAX.
+// The current value of kMaxDimSize guarantees that after address alignment, row stride is within
+// a reasonable range.
+constexpr int64_t kMaxDimSize = UINT16_MAX - UINT8_MAX;
+constexpr int64_t kMinDimSize = 512;
+
 std::set<TypeId> dvm_float_types{kNumberTypeFloat16, kNumberTypeFloat32, kNumberTypeBFloat16};
 class DvmSupportChecker {
  public:
@@ -275,8 +285,6 @@ class DvmSupportChecker {
 
   static bool DvmMatMulSupported(const AnfNodePtr &node) {
     auto node_output_type = GetNodeOutputType(node);
-    constexpr int64_t MAX_GM_STRIDE = UINT16_MAX;
-    constexpr int64_t MIN_DIM = 512;
     if (common::AnfAlgo::IsDynamicShape(node)) {
       return false;
     }
@@ -288,11 +296,11 @@ class DvmSupportChecker {
     auto a_shape = GetShape(cnode->input(kIndex1));
     auto b_shape = GetShape(cnode->input(kIndex2));
     auto c_shape = GetShape(node);
-    if (a_shape.back() > MAX_GM_STRIDE || b_shape.back() > MAX_GM_STRIDE) {
+    if (a_shape.back() > kMaxDimSize || b_shape.back() > kMaxDimSize) {
       return false;
     }
-    if (IsPrimitiveCNode(node, prim::kPrimMatMul) && c_shape.back() <= MIN_DIM &&
-        c_shape[c_shape.size() - kSizeTwo] <= MIN_DIM) {
+    if (IsPrimitiveCNode(node, prim::kPrimMatMul) && c_shape.back() <= kMinDimSize &&
+        c_shape[c_shape.size() - kSizeTwo] <= kMinDimSize) {
       return false;
     }
     if (IsPrimitiveCNode(node, prim::kPrimBatchMatMul) && c_shape.size() > kSizeFour) {
@@ -302,7 +310,6 @@ class DvmSupportChecker {
   }
 
   static bool DvmGroupedMatmulSupported(const AnfNodePtr &node) {
-    constexpr int64_t MAX_GM_STRIDE = UINT16_MAX;
     constexpr int64_t kGroupTypeK = 2;
     constexpr int64_t kGroupTypeM = 0;
     constexpr int64_t KSplitNumType3 = 3;
@@ -332,7 +339,7 @@ class DvmSupportChecker {
     }
     auto a_shape = GetShape(cnode->input(kIndex1));
     auto b_shape = GetShape(cnode->input(kIndex2));
-    if (a_shape.back() > MAX_GM_STRIDE || b_shape.back() > MAX_GM_STRIDE) {
+    if (a_shape.back() > kMaxDimSize || b_shape.back() > kMaxDimSize) {
       return false;
     }
     return true;
@@ -502,6 +509,7 @@ const std::vector<OpWithLevel> clusterable_ops_with_level_dvm = {
   {kAscendDevice, OpLevel_0, prim::kPrimFloor},        {kAscendDevice, OpLevel_0, prim::kPrimCeil},
   {kAscendDevice, OpLevel_0, prim::kPrimTrunc},        {kAscendDevice, OpLevel_1, prim::kPrimMatMul},
   {kAscendDevice, OpLevel_1, prim::kPrimBatchMatMul},  {kAscendDevice, OpLevel_1, prim::kPrimGroupedMatmul},
+  {kAscendDevice, OpLevel_2, prim::kPrimTensorMove},
 };
 
 bool IsComplexDataType(const AnfNodePtr &node) {
