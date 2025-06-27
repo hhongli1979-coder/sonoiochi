@@ -47,7 +47,6 @@ FuncGraph::FuncGraph(GraphDebugInfoPtr &&debug_info)
       exist_multi_target_(false),
       kw_only_args_count_(0),
       fv_param_count_(0),
-      is_generated_(false),
       manager_(),
       debug_info_(std::move(debug_info)),
       stub_(false),
