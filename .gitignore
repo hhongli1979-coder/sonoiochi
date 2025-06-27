@@ -1,5 +1,4 @@
 # MindSpore
-build/
 mindspore/lib
 output
 *.ir
