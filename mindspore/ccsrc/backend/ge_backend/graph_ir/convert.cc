@@ -3577,7 +3577,6 @@ OperatorPtr DfGraphConvertor::CreateOperatorForSubgraph(const AnfNodePtr &node, 
   return op;
 }
 
-// 优化的主函数
 void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr &branch_node,
                                        ParamIndexMap &branch_to_parent_node_map) {
   MS_LOG(INFO) << "ProcessSubgraph begin.";
@@ -3631,8 +3630,6 @@ void DfGraphConvertor::ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr 
                         << " Param name: " << param->fullname_with_scope();
     }
   }
-
-  MS_LOG(WARNING) << "ProcessSubgraph graph_name: " << GetValue<std::string>(anf_graph->get_attr("graph_name"));
 
   // 3. 处理图名 (逻辑不变，保持清晰)
   std::string graph_name = anf_graph->ToString();
@@ -3726,7 +3723,6 @@ OperatorPtr DfGraphConvertor::Convert(const AnfNodePtr node) {
 
   if (node->isa<Parameter>()) {
     if (func_to_kernel_ && node->cast<ParameterPtr>()->has_default()) return ConvertDefaultParameter(node);
-    // if (func_to_kernel_ && !node->cast<ParameterPtr>()->has_default()) return ConvertParameter(node);
     return ConvertParameter(node);
   }
   if (node->isa<ValueNode>()) {
