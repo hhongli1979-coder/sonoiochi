@@ -1,0 +1,49 @@
+# Copyright 2023-2025 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""
+Auto generate ops figeles.
+"""
+import logging
+import argparse
+
+from resources.resource_manager import ResourceManager
+from op_def.ops_def_cc_generator import CustomOpsDefCcGenerator
+from common.op_proto import CustomOpProtoLoader
+from resources.resource_list import ResourceType
+
+
+def get_config():
+    """get config from user"""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-i", "--yaml_dir_path", type=str, required=True)
+    parser.add_argument("-o", "--output_path", type=str, required=True)
+    return parser.parse_args()
+
+
+def main():
+    args = get_config()
+    resource_mgr = ResourceManager()
+    resource_mgr.register_resource(CustomOpProtoLoader(args.yaml_dir_path))
+    op_protos = resource_mgr.get_resource(ResourceType.OP_PROTO)
+    generator = CustomOpsDefCcGenerator()
+    generator.generate(args.output_path, op_protos)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        logging.critical("Auto generate failed, err info: %s", e)
+        raise e
