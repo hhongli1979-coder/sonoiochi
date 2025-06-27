@@ -17,6 +17,7 @@
 #include "kernel/ascend/acl_ir/acl_convert.h"
 
 #include "ms_extension/api.h"
+#include "module.h"
 
 namespace mindspore {
 namespace ops {
@@ -165,4 +166,4 @@ MS_ACLNN_KERNEL_FACTORY_REG(Custom_add2, CustomAddAscend);
 }  // namespace kernel
 }  // namespace mindspore
 
-BIND_GRAPH_CUSTOM("add2")
+REG_GRAPH_MODE_OP(add2);
