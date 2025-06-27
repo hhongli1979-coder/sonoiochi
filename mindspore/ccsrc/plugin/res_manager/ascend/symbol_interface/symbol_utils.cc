@@ -24,11 +24,15 @@
 #include "acl_rt_symbol.h"
 #include "acl_symbol.h"
 #include "acl_tdt_symbol.h"
+#include "hal_symbol.h"
 
 namespace mindspore::device::ascend {
 
 static bool load_ascend_api = false;
+static bool load_hal_api = false;
 static bool load_simulation_api = false;
+
+constexpr auto kDriverPath = "/usr/local/Ascend/driver";
 
 void *GetLibHandler(const std::string &lib_path, bool if_global) {
   void *handler = nullptr;
@@ -77,6 +81,19 @@ void LoadAscendApiSymbols() {
   LoadAcltdtApiSymbol(ascend_path);
   load_ascend_api = true;
   MS_LOG(INFO) << "Load ascend api success!";
+}
+
+std::string GetDriverPath() { return kDriverPath; }
+
+void LoadHalSymbols() {
+  if (load_hal_api) {
+    MS_LOG(ERROR) << "Ascend api is already loaded.";
+    return;
+  }
+  std::string driver_path = GetDriverPath();
+  LoadHalApiSymbol(driver_path);
+  load_hal_api = true;
+  MS_LOG(ERROR) << "Load hal api success!";
 }
 
 void LoadSimulationApiSymbols() {

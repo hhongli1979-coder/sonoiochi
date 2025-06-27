@@ -56,6 +56,7 @@ void AscendDeviceResManager::Initialize() {
   ascend_res_manager_ = dynamic_cast<AscendResManager *>(HalResManager::GetInstance().GetOrCreateResManager(res_key));
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   ascend_res_manager_->Initialize();
+  system_allocator_ = std::make_shared<AscendSystemAllocator>();
   initialized_ = true;
 }
 

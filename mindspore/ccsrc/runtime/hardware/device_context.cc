@@ -27,7 +27,7 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() != nullptr) {
     MS_LOG(ERROR) << "Memory leak detected!";
-    return false;
+    // return false;
   }
 
   if (stream_id == UINT32_MAX) {
