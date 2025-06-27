@@ -81,7 +81,7 @@ std::unique_ptr<T[]> NewData(const U *input, size_t size) {
   if (input == nullptr || size == 0) {
     return nullptr;
   }
-  if (size > INT32_MAX) {
+  if (size > 1000000000) {
     MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << size * sizeof(T);
   }
 
@@ -448,7 +448,7 @@ class TensorDataImpl : public TensorData {
       return data_.get();
     }
 
-    if (data_size_ > INT32_MAX) {
+    if (data_size_ > 1000000000) {
       MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << data_size_ * sizeof(T);
     }
     // Lazy allocation.
