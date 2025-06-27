@@ -599,4 +599,15 @@ CheckFunc RegMetaImplFactory::GetCheckFunc(const std::string &prim_name) {
   const auto &it = check_func_map_.find(prim_name);
   return it != check_func_map_.end() ? it->second : nullptr;
 }
+
+void RegMetaImplFactory::RecordMultityMetaFuncGraph(const prim::MultitypeFuncGraphPtr &meta) {
+  multitype_meta_func_graphs_.insert(meta);
+}
+
+void RegMetaImplFactory::Clear() {
+  for (const auto &meta : multitype_meta_func_graphs_) {
+    MS_EXCEPTION_IF_NULL(meta);
+    meta->set_has_side_effect_node(false);
+  }
+}
 }  // namespace mindspore::prim
