@@ -29,15 +29,19 @@ def test_graphmode_add():
     """
     ms.set_device("Ascend")
     ms.set_context(mode=ms.GRAPH_MODE, save_graphs=True, save_graphs_path="./graphs")
+
     # the second dim of x should be >= 32
 
     class MyNet(ms.nn.Cell):
         def __init__(self):
             super(MyNet, self).__init__()
-            self.my_ops = CustomOpBuilder("graphmode_add", "jit_test_files/graphmode_add.cpp", backend="Ascend").load()
+            self.my_ops = CustomOpBuilder("graphmode_add",
+                                          ["jit_test_files/graphmode_add2.cpp", "jit_test_files/graphmode_add3.cpp",
+                                           "jit_test_files/module.cpp"], backend="Ascend").load()
 
         def construct(self, x, y):
-            return self.my_ops.add2(x, y, 1)
+            out = self.my_ops.add2(x, y, 1)
+            return self.my_ops.add2(out, y, 1)
 
     x = np.array([1, 2, 3], dtype=np.float16)
     y = np.array([4, 5, 6], dtype=np.float16)
