@@ -249,7 +249,7 @@ class Distribution(Cell):
                 broadcast_shape_tensor = cast_to_tensor(value)
             else:
                 value = cast_to_tensor(value)
-                broadcast_shape_tensor = (value + broadcast_shape_tensor)
+                broadcast_shape_tensor = value + broadcast_shape_tensor
         return broadcast_shape_tensor.shape
 
     def _set_prob(self):
