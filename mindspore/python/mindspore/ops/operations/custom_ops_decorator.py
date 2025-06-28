@@ -2,6 +2,8 @@ import sys
 import importlib
 from types import ModuleType
 from mindspore import ops
+import importlib.abc
+import importlib.util
 
 # 全局注册表：记录需要装饰的自定义算子模块
 CUSTOM_OP_MODULES = {"my_custom_ops", "another_custom_ops"}
@@ -64,31 +66,49 @@ class CustomOpModuleWrapper(ModuleType):
         """确保自动补全功能正常工作"""
         return dir(self._module)
 
-class CustomOpFinder:
+class CustomOpFinder(importlib.abc.MetaPathFinder):
     """导入钩子：拦截并包装自定义算子模块"""
     def __init__(self):
         self._processed = set()
+        self._active = False  # 防止重入的锁
 
     def find_spec(self, fullname, path, target=None):
         # 跳过不需要处理的模块
-        if fullname in self._processed or fullname not in CUSTOM_OP_MODULES:
+        if fullname not in CUSTOM_OP_MODULES or fullname in self._processed:
             return None
 
-        # 查找原始模块规范
-        spec = importlib.util.find_spec(fullname, path)
-        if spec is None:
+        if self._active:
             return None
 
-        # 标记为已处理，避免递归
-        self._processed.add(fullname)
-        return importlib.util.spec_from_loader(
-            fullname,
-            CustomOpLoader(spec.loader, fullname),
-            origin=spec.origin,
-            is_package=spec.submodule_search_locations is not None
-        )
+        self._active = True
+        try:
+            # 临时禁用当前查找器
+            original_meta_path = sys.meta_path[:]
+            if self in original_meta_path:
+                sys.meta_path = [f for f in original_meta_path if f is not self]
 
-class CustomOpLoader:
+            # 查找原始模块规范
+            spec = importlib.util.find_spec(fullname, path)
+            if spec is None:
+                return None
+
+            # 标记为已处理，避免递归
+            self._processed.add(fullname)
+
+            # 创建自定义加载器
+            return importlib.util.spec_from_loader(
+                fullname,
+                CustomOpLoader(spec.loader, fullname),
+                origin=spec.origin,
+                is_package=spec.submodule_search_locations is not None
+            )
+        finally:
+            # 恢复原始meta_path
+            sys.meta_path = original_meta_path
+            self._active = False
+
+
+class CustomOpLoader(importlib.abc.Loader):
     """自定义加载器：用包装器替换原始模块"""
     def __init__(self, loader, module_name):
         self.loader = loader
@@ -109,8 +129,6 @@ class CustomOpLoader:
         # 如果模块是包，设置 __path__
         if hasattr(module, '__path__'):
             wrapped.__path__ = module.__path__
-
-        return wrapped
 
 # 注册导入钩子（仅在未注册时注册）
 if not any(isinstance(finder, CustomOpFinder) for finder in sys.meta_path):
