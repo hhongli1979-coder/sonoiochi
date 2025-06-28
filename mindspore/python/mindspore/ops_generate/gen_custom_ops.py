@@ -15,9 +15,13 @@
 """
 Auto generate ops figeles.
 """
+import os
+import sys
 import logging
 import argparse
 
+cur_dir = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, cur_dir)
 from resources.resource_manager import ResourceManager
 from op_def.ops_def_cc_generator import CustomOpsDefCcGenerator
 from common.op_proto import CustomOpProtoLoader
@@ -32,13 +36,17 @@ def get_config():
     return parser.parse_args()
 
 
-def main():
-    args = get_config()
+def generate_custom_op_def(input_path, output_path):
     resource_mgr = ResourceManager()
-    resource_mgr.register_resource(CustomOpProtoLoader(args.yaml_dir_path))
+    resource_mgr.register_resource(CustomOpProtoLoader(input_path))
     op_protos = resource_mgr.get_resource(ResourceType.OP_PROTO)
     generator = CustomOpsDefCcGenerator()
-    generator.generate(args.output_path, op_protos)
+    generator.generate(output_path, op_protos)
+
+
+def main():
+    args = get_config()
+    generate_custom_op_def(args.yaml_dir_path, args.output_path)
 
 
 if __name__ == "__main__":

@@ -107,4 +107,32 @@ def test_graphmode_add_import():
     print(output)
 
 
-test_graphmode_add()
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_graphmode_add_op_def():
+    """
+    Feature: CustomOpBuilder.
+    Description: Custom add op.
+    Expectation: success.
+    """
+    ms.set_device("Ascend")
+    ms.set_context(mode=ms.GRAPH_MODE, save_graphs=True, save_graphs_path="./graphs")
+
+    class MyNet(ms.nn.Cell):
+        def __init__(self):
+            super(MyNet, self).__init__()
+            self.my_ops = CustomOpBuilder("graphmode_add",
+                                          ["jit_test_files/graphmode_add4.cpp",
+                                           "jit_test_files/module.cpp"], ["jit_test_files/custom_add4.yaml"],
+                                          backend="Ascend").load()
+
+        def construct(self, x, y):
+            return self.my_ops.Add4(x, y, 1)
+
+    x = np.array([1, 2, 3], dtype=np.float16)
+    y = np.array([4, 5, 6], dtype=np.float16)
+    output = MyNet()(ms.Tensor(x), ms.Tensor(y))
+    print(output)
+
+
+test_graphmode_add_op_def()
+# test_graphmode_add()

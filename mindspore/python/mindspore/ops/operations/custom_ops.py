@@ -26,6 +26,8 @@ import inspect
 import importlib
 import platform
 import subprocess
+import tempfile
+import shutil
 import numpy as np
 import mindspore as ms
 from mindspore._c_expression import Oplib, typing
@@ -41,6 +43,7 @@ from ._ms_kernel import determine_variable_usage
 from ._custom_grad import autodiff_bprop
 from ._pyfunc_registry import add_pyfunc
 from ._custom_ops_utils import ExtensionBuilder, create_custom_prim, CustomCodeGenerator, CustomInfoGenerator
+from mindspore.ops_generate.gen_custom_ops import generate_custom_op_def
 
 if platform.system() != "Windows":
     import fcntl
@@ -1285,9 +1288,10 @@ class CustomOpBuilder:
     """
     _loaded_ops = {}
 
-    def __init__(self, name, sources, backend=None, include_paths=None, cflags=None, ldflags=None, **kwargs):
+    def __init__(self, name, sources, yaml=None, backend=None, include_paths=None, cflags=None, ldflags=None, **kwargs):
         self.name = name
         self.source = sources
+        self.yaml = yaml
         self.backend = backend
         self.include_paths = include_paths
         self.cflags = cflags
@@ -1295,6 +1299,7 @@ class CustomOpBuilder:
         self.build_dir = kwargs.get("build_dir")
         self.enable_atb = kwargs.get("enable_atb", False)
         self.debug_mode = kwargs.get("debug_mode", False)
+        self.temp_dir = tempfile.mkdtemp(prefix="custom_")
         self._ms_path = os.path.dirname(os.path.abspath(ms.__file__))
         if self.enable_atb:
             if backend is not None and backend != "Ascend":
@@ -1312,6 +1317,31 @@ class CustomOpBuilder:
                 if not self.atb_home_path:
                     raise ValueError("Environment variable 'ATB_HOME_PATH' must be set when 'enable_atb' is True.")
 
+    def get_op_def(self):
+        if self.yaml is None:
+            return []
+        yaml_path = os.path.join(self.temp_dir, "yaml")
+        op_def_path = os.path.join(self.temp_dir, "op_def")
+        os.makedirs(yaml_path, exist_ok=True)
+        os.makedirs(op_def_path, exist_ok=True)
+
+        yaml_files = [self.yaml] if isinstance(self.yaml, str) else self.yaml
+        for file_path in yaml_files:
+
+            if not os.path.isfile(file_path):
+                raise FileNotFoundError(f"File not found: {file_path}")
+
+            filename = os.path.basename(file_path)
+            file_ext = os.path.splitext(filename)[1].lower()
+            if file_ext not in ('.yaml', '.yml'):
+                raise ValueError(f"Invalid file extension: {file_ext} for {filename}")
+
+            dest_path = os.path.join(yaml_path, filename)
+            shutil.copy2(file_path, dest_path)
+
+        generate_custom_op_def(yaml_path, op_def_path)
+        return [os.path.join(op_def_path, "gen_custom_ops_def.cc")]
+
     def get_sources(self):
         """
         Get the source files for the custom operator.
@@ -1319,7 +1349,8 @@ class CustomOpBuilder:
         Returns:
             str or list[str], The source file(s) for the operator.
         """
-        return self.source
+        self.source = [self.source] if isinstance(self.source, str) else self.source
+        return self.source + self.get_op_def()
 
     def get_include_paths(self):
         """
@@ -1443,7 +1474,7 @@ class CustomOpBuilder:
             def __getattr__(self, op_name):
                 try:
                     op_func = getattr(self.module, op_name)
-                    return create_custom_prim("Custom_" + op_name, op_func)
+                    return create_custom_prim("Custom" + op_name, op_func)
                 except AttributeError:
                     raise AttributeError(f"Module '{self.mod_name}' has no attribute '{op_name}'")
 
@@ -1451,6 +1482,7 @@ class CustomOpBuilder:
         mod = self._import_module(module_path)
         mod = ModuleWrapper(self.name, mod)
         CustomOpBuilder._loaded_ops[self.name] = mod
+        shutil.rmtree(self.temp_dir)
         return mod
 
     def _import_module(self, module_path):

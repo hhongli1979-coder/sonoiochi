@@ -156,7 +156,7 @@ class CustomOpsDefCcGenerator(OpsDefCcGenerator):
         Initializes templates for generating C++ operator definitions.
         """
         self.include_template = template.Template("""#include "${path}/${operator_name}.h\"\n""")
-        self.func_impl_declaration_template = template.Template("${class_name}FuncImpl g${class_name}FuncImplBase;")
+        self.func_impl_declaration_template = template.Template("extern OpFuncImpl &g${class_name}FuncImpl;")
         self.empty_func_impl_declaration_template = template.Template("static OpFuncImpl g${class_name}FuncImpl;")
         self.func_impl_define_template = template.Template("g${class_name}FuncImpl")
         self.OP_PROTO_TEMPLATE = template.OP_PROTO_TEMPLATE
