@@ -1446,6 +1446,7 @@ class CustomOpBuilder:
                     return create_custom_prim("Custom_" + op_name, op_func)
                 except AttributeError:
                     raise AttributeError(f"Module '{self.mod_name}' has no attribute '{op_name}'")
+
         module_path = self.build()
         mod = self._import_module(module_path)
         mod = ModuleWrapper(self.name, mod)
@@ -1470,3 +1471,19 @@ class CustomOpBuilder:
         if not os.path.exists(self.build_dir):
             os.makedirs(self.build_dir, exist_ok=True)
         return self.build_dir
+
+
+class ModuleWrapper:
+    def __init__(self, mod_name, module):
+        self.mod_name = mod_name
+        self.module = module
+
+    def __getattr__(self, op_name):
+        try:
+            op_func = getattr(self.module, op_name)
+            return create_custom_prim("Custom_" + op_name, op_func)
+        except AttributeError:
+            raise AttributeError(f"Module '{self.mod_name}' has no attribute '{op_name}'")
+
+
+setattr(ModuleWrapper, '__ms_class__', True)
