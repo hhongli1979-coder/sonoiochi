@@ -35,7 +35,6 @@ __all__ = ['ReduceLogSumExp',
            'CosineSimilarity',
            'MatMul',
            'Moments',
-           'MatInverse',
            'MatDet',
            ]
 
@@ -978,50 +977,6 @@ class Moments(Cell):
             variance = self.cast(variance, mstype.float16)
             return mean, variance
         return mean, variance
-
-
-class MatInverse(Cell):
-    """
-    Calculates the inverse of Positive-Definite Hermitian matrix using Cholesky decomposition.
-
-    Inputs:
-        - **x** (Tensor[Number]) - The input tensor. It must be a positive-definite matrix.
-          With float16 or float32 data type.
-
-    Outputs:
-        Tensor, has the same dtype as the `x`.
-
-    Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
-
-    Supported Platforms:
-        ``GPU``
-
-    Examples:
-        >>> import mindspore as ms
-        >>> import numpy as np
-        >>> x = ms.Tensor(np.array([[4, 12, -16], [12, 37, -43], [-16, -43, 98]]).astype(np.float32))
-        >>> op = ms.nn.MatInverse()
-        >>> output = op(x)
-        >>> print(output)
-        [[49.36112  -13.555558  2.1111116]
-         [-13.555558  3.7777784  -0.5555557]
-         [2.1111116  -0.5555557  0.11111113]]
-    """
-
-    def __init__(self):
-        """Initialize MatInverse."""
-        super(MatInverse, self).__init__()
-        self.dtype = ops.DType()
-        self.choleskytrsm = ops.operations.CholeskyTrsm()
-        self.matmul = MatMul(transpose_x1=True)
-
-    def construct(self, a):
-        input_dtype = self.dtype(a)
-        _check_input_dtype("input_a", input_dtype, [mstype.float16, mstype.float32], self.cls_name)
-        l_inverse = self.choleskytrsm(a)
-        a_inverse = self.matmul(l_inverse, l_inverse)
-        return a_inverse
 
 
 class MatDet(Cell):
