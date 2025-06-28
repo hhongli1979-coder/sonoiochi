@@ -117,6 +117,8 @@
 #include "frontend/optimizer/irpass/add_forward_monad_depend.h"
 #include "frontend/optimizer/irpass/check_invalid_view_inplace_dout.h"
 #include "frontend/optimizer/irpass/virtualviewgrad_op.h"
+#include "frontend/optimizer/irpass/virtualview_op.h"
+#include "frontend/optimizer/irpass/inplace_input_replace.h"
 #include "pipeline/jit/ps/pass_config.h"
 #include "pipeline/jit/ps/graph_circle_handler.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
@@ -1027,6 +1029,26 @@ OptPassGroupMap GetJitOptPassesB(const opt::irpass::OptimizeIRPassLib &irpass) {
   return opt_map;
 }
 
+OptPassGroupMap GetViewInplaceProcessMap(opt::irpass::ViewInplacePassType type) {
+  opt::irpass::OptimizeIRPassLib irpass;
+  if (type == opt::irpass::ViewInplacePassType::CommonInline) {
+    OptPassGroupMap inline_map({{"inline", opt::OptPassConfig({irpass.inline_})}});
+    return inline_map;
+  } else if (type == opt::irpass::ViewInplacePassType::VirtualOpsInsert) {
+    OptPassGroupMap view_inplace_map(
+      {{"virtual_view_insert", opt::OptPassConfig(opt::irpass::VirtualViewInsert)},
+       {"virtual_view_grad_insert", opt::OptPassConfig(opt::irpass::VirtualViewGradInsert)},
+       {"do_inplace_input_replace", opt::OptPassConfig(opt::irpass::DoInplaceInputReplace)},
+       {"remove_redundant_virtual_ops", opt::OptPassConfig(opt::irpass::RemoveRedundantVirtualOps)},
+       {"updatestate_depend_eliminate", opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater())}});
+    return view_inplace_map;
+  } else if (type == opt::irpass::ViewInplacePassType::OnlyDoInplace) {
+    OptPassGroupMap inplace_map({{"do_inplace_input_replace", opt::OptPassConfig(opt::irpass::DoInplaceInputReplace)}});
+    return inplace_map;
+  }
+  MS_LOG(EXCEPTION) << "Unsupported view inplace process type";
+}
+
 static mindspore::HashMap<std::string, std::shared_ptr<Optimizer>> g_pass_opts = {};
 
 void InitOpt(const ResourcePtr &resource) {
@@ -1768,6 +1790,7 @@ bool OptAfterJitGradPass(const ResourcePtr &resource) {
   });
   OptPassGroupMap map({
     {"ad_related_special_op_eliminate", ad_related_special_op_eliminate},
+    {"updatestate_depend_eliminate", opt::OptPassConfig(opt::irpass::UpdatestateDependEliminater())},
     {"mutable_op_eliminate", mutable_op_eliminate},
   });
   if (pynative::GradState::Get().RequiresGrad()) {
@@ -1881,6 +1904,15 @@ bool BackendPass(const ResourcePtr &resource) {
   (void)backend_pass->step(func_graph, false);
   (void)EnvironConversionPass(resource);
   return true;
+}
+
+void ViewInplaceBeforeGradProcessPass(const ResourceBasePtr &resource, const FuncGraphPtr &func_graph,
+                                      opt::irpass::ViewInplacePassType type) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+
+  OptPassGroupMap map = GetViewInplaceProcessMap(type);
+  auto graph_opt = opt::Optimizer::MakeOptimizer("view_inplace", resource, map, true, false, false);
+  (void)graph_opt->step(func_graph, false);
 }
 
 REGISTER_PASS_FUNC_IMPL(CconvPass)
