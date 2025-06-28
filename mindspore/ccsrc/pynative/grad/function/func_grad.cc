@@ -223,6 +223,10 @@ void CallBackwardNodePreHooks(const BackwardNodePtr &grad_node, ValuePtrList *gr
   if (!grad_node->py_tensor_pre_hooks().empty()) {
     RunPyTensorHook(grad_in, grad_node);
   }
+  for (const auto &[output_idx, hook] : grad_node->retain_grad_hooks()) {
+    const auto& grad = (*grad_in)[output_idx];
+    (*hook)(grad);
+  }
 }
 
 void ReleaseResource(const BackwardNodePtr &grad_node) {
@@ -592,6 +596,12 @@ void UpdateGradientsContexts(const ValuePtr &input, bool accumulate_grad,
       GradientContext(false, std::make_unique<GradientContext::CapturedGradient>(auto_grad_meta->output_index()));
   }
 }
+
+void UpdateRetainGradHook(BackwardNodePtr old_node, BackwardNodePtr new_node, size_t old_output_idx,
+                          size_t new_output_idx) {
+  auto retain_grad_hook = old_node->PopRetainGradHook(old_output_idx);
+  new_node->AddRetainGradHook(new_output_idx, std::move(retain_grad_hook));
+}
 }  // namespace
 
 void KPynativeOp(const GradParamPtr &grad_param) {
@@ -757,6 +767,10 @@ void RebaseVariable(const OpGradInfoPtr &op_grad_info, const BackwardNodePtr &fu
     }
     const auto &auto_grad_meta_data = base_tensor->auto_grad_meta_data();
     MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
+    if (auto_grad_meta_data->requires_grad() && auto_grad_meta_data->retains_grad()) {
+      auto base_node = auto_grad_meta_data->UnsafeGetGradNodeImpl();
+      UpdateRetainGradHook(base_node, copy_slice, kIndex0, kIndex0);
+    }
     auto_grad_meta_data->set_grad_node(copy_slice);
     (void)SafeGetGradNodeImpl(output_tensor);
     // We need set weak_ptr node pf output tensor to inplace func.
@@ -768,6 +782,11 @@ void RebaseVariable(const OpGradInfoPtr &op_grad_info, const BackwardNodePtr &fu
   }
   // inplace op input tensor is also output tensor.
   auto auto_grad_meta = impl::GetAutogradMetaImpl(output_tensor);
+  if (auto_grad_meta->retains_grad()) {
+    auto old_node = auto_grad_meta->UnsafeGetGradNodeImpl();
+    MS_EXCEPTION_IF_NULL(old_node);
+    UpdateRetainGradHook(old_node, func_node, auto_grad_meta->output_index(), output_index);
+  }
   auto_grad_meta->set_grad_node(func_node);
   auto_grad_meta->set_output_index(output_index);
   MS_LOG(DEBUG) << "End update next edge for " << func_node->ToString();
@@ -1008,10 +1027,7 @@ ValuePtrList LeafNode::CallBackward(const ValuePtrList &grads) {
     grad_meta->set_grad(grads[0]->cast<tensor::TensorPtr>());
     return {};
   }
-  kernel::pyboost::OpStatus status{false, false, 0,
-                                   MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET)};
-  kernel::pyboost::OpRunStatus::Get().set_run_info(std::move(status));
-  grad_meta->set_grad(kernel::pyboost::add(grad, grads[0]->cast<tensor::TensorPtr>()));
+  grad_meta->set_grad(AutoGradUtil::Add(grad, grads[0]->cast<tensor::TensorPtr>()));
   return {};
 }
 

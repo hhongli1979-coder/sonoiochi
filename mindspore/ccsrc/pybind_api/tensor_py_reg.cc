@@ -421,20 +421,15 @@ static int TensorPython_set_requires_grad(PyObject *self, PyObject *value, void 
   HANDLE_MS_EXCEPTION_RET_FAIL_END
 }
 
-static PyObject *TensorPython_get_retain_grad(PyObject *self, void *) {
+static PyObject *TensorPython_retains_grad(PyObject *self, void *) {
   HANDLE_MS_EXCEPTION
   PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  py::object sliceNumOfPersistentData = obj->value.GetRetainGrad();
-  return sliceNumOfPersistentData.release().ptr();
+  if (obj->value.has_side_effect()) {
+    runtime::Pipeline::Get().WaitFrontend();
+  }
+  bool retains_grad = obj->value.GetTensor()->retains_grad();
+  return PyBool_FromLong(retains_grad);
   HANDLE_MS_EXCEPTION_END
-}
-
-static int TensorPython_set_retain_grad(PyObject *self, PyObject *value, void *) {
-  HANDLE_MS_EXCEPTION
-  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
-  obj->value.SetRetainGrad(py::reinterpret_borrow<py::object>(value));
-  return 0;
-  HANDLE_MS_EXCEPTION_RET_FAIL_END
 }
 
 static PyGetSetDef PyTensorPython_getseters[] = {
@@ -529,7 +524,7 @@ static PyGetSetDef PyTensorPython_getseters[] = {
   {"_requires_grad", (getter)TensorPython_get_requires_grad, (setter)TensorPython_set_requires_grad,
    "Get the requires_grad.", nullptr},
   {"_is_leaf", (getter)TensorPython_get_is_leaf, nullptr, "Get is leaf.", nullptr},
-  {"_retain_grad", (getter)TensorPython_get_retain_grad, TensorPython_set_retain_grad, "Get the _retain_grad.", NULL},
+  {"_retains_grad", (getter)TensorPython_retains_grad, nullptr, "Get the retains_grad.", NULL},
   {NULL}  // Sentinel
 };
 
@@ -1359,6 +1354,18 @@ static PyObject *TensorPython_RequiresGrad(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION_END
 }
 
+static PyObject *TensorPython_RetainGrad(PyObject *self, PyObject *) {
+  HANDLE_MS_EXCEPTION
+  MS_EXCEPTION_IF_NULL(self);
+  PyType<TensorPy> *obj = reinterpret_cast<PyType<TensorPy> *>(self);
+  if (obj->value.has_side_effect()) {
+    runtime::Pipeline::Get().WaitFrontend();
+  }
+  obj->value.GetTensor()->retain_grad();
+  Py_RETURN_NONE;
+  HANDLE_MS_EXCEPTION_END
+}
+
 static PyObject *TensorPython_getstate(PyObject *self, PyObject *args) {
   HANDLE_MS_EXCEPTION
   PyObject *state;
@@ -1727,6 +1734,7 @@ static PyMethodDef Tensor_methods[] = {
   {"_need_contiguous", (PyCFunction)TensorPython_NeedContiguous, METH_VARARGS | METH_KEYWORDS, "need Contiguous."},
   {"_load", (PyCFunction)TensorPython_SetLoad, METH_VARARGS, "SetLoad."},
   {"requires_grad_", (PyCFunction)TensorPython_RequiresGrad, METH_VARARGS, "RequiresGrad."},
+  {"_retain_grad", (PyCFunction)TensorPython_RetainGrad, METH_NOARGS, "Set the tensor needs to retain the gradient."},
   {NULL, NULL, 0, NULL}};
 
 static void TensorPy_pydealloc(PyObject *obj) {

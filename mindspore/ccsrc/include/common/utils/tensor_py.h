@@ -359,14 +359,6 @@ class COMMON_EXPORT TensorPy {
   /// \param[in] grad_fn [py::object] The automatic gradient function.
   void SetGradFn(const py::object &grad_fn);
 
-  /// \brief Used for retain gradient.
-  /// \return The retain gradient.
-  const py::object GetRetainGrad() const;
-
-  /// \brief Set the retain gradient to tensor.
-  /// \param[in] retain_grad [py::object] The retain gradient.
-  void SetRetainGrad(const py::object &retain_grad);
-
   /// \brief Get the slice number of tensor persistent data.
   /// \return The slice number of tensor persistent data.
   const py::object GetSliceNumOfPersistentData() const;
@@ -411,7 +403,6 @@ class COMMON_EXPORT TensorPy {
   py::object index_of_parent_;
   py::object symbolic_shape_;
   py::object grad_fn_;
-  py::object retain_grad_;
   py::object slice_num_of_persistent_data_;
   py::object slice_shape_of_persistent_data_;
   py::object storage_{py::none()};

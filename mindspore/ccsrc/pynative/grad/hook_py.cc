@@ -17,9 +17,9 @@
 #include "pynative/grad/hook_py.h"
 #include <memory>
 #include <string>
+#include <utility>
 #include "include/common/utils/tensor_py.h"
 #include "include/common/pynative/adapter.h"
-#include "include/common/utils/tensor_py.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "runtime/pipeline/pipeline.h"
 #include "pynative/grad/grad_utils.h"
@@ -79,6 +79,18 @@ void PyTensorBackwardNodePreHook::operator()(ValuePtrList *grad) {
                         << py::str(ret.get_type().attr("__name__")).cast<std::string>() << ".";
     }
   }
+}
+
+RetainGradHook::RetainGradHook(RetainGradHookFn hook_fn)
+    : hook_fn_(std::move(hook_fn)) {}
+
+void RetainGradHook::operator()(const ValuePtr &grad) {
+  if (grad->isa<None>()) {
+    return;
+  }
+  const auto grad_tensor = grad->cast<TensorPtr>();
+  MS_EXCEPTION_IF_NULL(grad_tensor);
+  hook_fn_(grad_tensor);
 }
 
 uint64_t RegisterHook::RegisterTensorBackwardHook(const tensor::TensorPtr &tensor, const py::function &hook) {

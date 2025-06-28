@@ -43,6 +43,14 @@ struct PyTensorBackwardNodePreHook : public BackwardNodePreHook {
   size_t output_idx_;
 };
 
+using RetainGradHookFn = std::function<void(const TensorPtr &grad)>;
+struct RetainGradHook {
+  explicit RetainGradHook(RetainGradHookFn hook_fn);
+  ~RetainGradHook() = default;
+  void operator()(const ValuePtr &grad);
+  RetainGradHookFn hook_fn_;
+};
+
 struct RegisterHook {
   /// \brief Register a backward hook
   ///

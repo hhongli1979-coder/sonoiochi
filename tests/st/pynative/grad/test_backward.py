@@ -63,6 +63,21 @@ def is_leaf(self):
     return self._is_leaf
 
 
+@property
+def retains_grad(self):
+    """
+    Return whether the tensor retains gradient.
+    """
+    return self._retains_grad
+
+
+def retain_grad(self):
+    """
+    set the tensor retains gradient.
+    """
+    return self._retain_grad()
+
+
 def backward(self, gradient=None, retain_graph=None, create_graph=False, inputs=None):
     return run_backward((self,), gradient, retain_graph, create_graph, inputs)
 
@@ -71,6 +86,9 @@ Tensor.requires_grad = requires_grad
 Tensor.grad = grad
 Tensor.backward = backward
 Tensor.is_leaf = is_leaf
+Tensor.retains_grad = retains_grad
+Tensor.retain_grad = retain_grad
+
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -388,3 +406,66 @@ def test_backward_is_leaf():
     z = x * x
     assert z.is_leaf is False
 
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_backward_retain_grad():
+    """
+    Feature: Test backward api
+    Description: Test backward api retain_grad
+    Expectation: Success.
+    """
+    x = Tensor([2.0, 1.0], mindspore.float32)
+    x.requires_grad = True
+    assert not x.retains_grad
+    y = x * x
+    y.retain_grad()
+    y.sum().backward()
+    assert y.retains_grad
+    assert np.allclose(y.grad.asnumpy(), np.array([1.0, 1.0], dtype=np.float32), 0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_backward_retain_grad_inplace():
+    """
+    Feature: Test backward api
+    Description: Test backward api retain_grad inplace
+    Expectation: Success.
+    """
+    x = Tensor([2.0, 1.0], mindspore.float32)
+    x.requires_grad = True
+    y = x + 1.0
+    y.retain_grad()
+    assert y.retains_grad
+    y *= 2.0
+    assert y.retains_grad
+    z = y * y
+    z.sum().backward()
+    assert np.allclose(y.grad.asnumpy(), np.array([12.0, 8.0], dtype=np.float32), 0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_backward_retain_grad_view_inplace():
+    """
+    Feature: Test backward api
+    Description: Test backward api retain_grad view inplace
+    Expectation: Success.
+    """
+    x = Tensor([2.0, 1.0], mindspore.float32)
+    x.requires_grad = True
+    y = x * x
+    y.retain_grad()
+    assert y.retains_grad
+    y[0] *= 2.0
+    assert y.retains_grad
+    z = y * 2.0
+    z.sum().backward()
+    assert np.allclose(y.grad.asnumpy(), np.array([2.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
