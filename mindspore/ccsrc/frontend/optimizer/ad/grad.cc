@@ -23,6 +23,7 @@
 #include <vector>
 #include "frontend/optimizer/ad/dfunctor.h"
 #include "frontend/optimizer/irpass.h"
+#include "pipeline/jit/ps/pass.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/optimizer/irpass/check_invalid_view_inplace_dout.h"
 #include "frontend/optimizer/irpass/inplace_input_replace.h"
@@ -395,27 +396,24 @@ bool ChooseNewViewInplaceScheme(const FuncGraphPtr &func_graph, const opt::Optim
                        "input 0, 1, 2, but the value obtained is: "
                     << view_inplace_grad_config;
 }
-}  // namespace
 
-FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer, bool is_top,
-                              BpropAutoMonadLevel level, bool is_view_inplace) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  if (is_view_inplace && ChooseNewViewInplaceScheme(func_graph, optimizer)) {
-    MS_LOG(INFO) << "Choose new view inplace grad scheme for func_graph:" << func_graph->ToString();
-    // Insert VirtualView op for view+inplace scene
-    mindspore::opt::irpass::VirtualViewInsert(func_graph, optimizer);
-    // Insert VirtualViewGrad op for view+inplace scene
-    mindspore::opt::irpass::VirtualViewGradInsert(func_graph, optimizer);
-    // Do inplace input replacement
-    mindspore::opt::irpass::DoInplaceInputReplace(func_graph, optimizer);
-    // Eliminate Redundant Operators
-    mindspore::opt::irpass::RemoveRedundantVirtualViewGrad(func_graph, optimizer);
-    is_view_inplace = false;
-  } else {
-    mindspore::opt::irpass::DoInplaceInputReplace(func_graph, optimizer);
+bool ViewInplacePrepare(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer, bool is_view_inplace) {
+  if (!is_view_inplace) {
+    mindspore::pipeline::ViewInplaceBeforeGradProcessPass(func_graph, opt::irpass::ViewInplacePassType::OnlyDoInplace);
+    return false;
   }
+  // Do inline upfront to ensure the correct method is selected
+  mindspore::pipeline::ViewInplaceBeforeGradProcessPass(func_graph, opt::irpass::ViewInplacePassType::CommonInline);
 
-  if (is_view_inplace) {
+  if (ChooseNewViewInplaceScheme(func_graph, optimizer)) {
+    // New method, insert virtual ops
+    MS_LOG(INFO) << "Choose new view inplace grad scheme for func_graph:" << func_graph->ToString();
+    mindspore::pipeline::ViewInplaceBeforeGradProcessPass(func_graph,
+                                                          opt::irpass::ViewInplacePassType::VirtualOpsInsert);
+    return true;
+  } else {
+    mindspore::pipeline::ViewInplaceBeforeGradProcessPass(func_graph, opt::irpass::ViewInplacePassType::OnlyDoInplace);
+    // Old method, pass dout with mask information included
     MS_LOG(INFO) << "Choose old view inplace grad scheme for func_graph:" << func_graph->ToString();
     if (NeedCheckInvalidViewInplaceDout(opt::irpass::kCheckDoutLevelSceneTwo)) {
       CheckViewInplaceOutput(func_graph);
@@ -423,13 +421,24 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
     std::map<AnfNodePtr, AnfNodePtr> need_grad_map{};
     GetNeedGradMapForUpdateStateUseOnlyNodes(func_graph, &need_grad_map);
     SetFlagForInplaceNodesUpdateStateUseOnly(func_graph, need_grad_map);
+    return false;
   }
+}
+}  // namespace
+
+FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer, bool is_top,
+                              BpropAutoMonadLevel level, bool is_view_inplace) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   auto gradkv = func_graph->transforms().find("grad");
   if (gradkv != func_graph->transforms().end()) {
     return gradkv->second.func_graph();
   }
   const auto &resources = optimizer->resource();
   AddToManage(resources, func_graph);
+
+  bool use_view_inplace_new_method = ViewInplacePrepare(func_graph, optimizer, is_view_inplace);
+  is_view_inplace = is_view_inplace && !use_view_inplace_new_method;
+
   auto multi_graph_sink = [&func_graph](const FuncGraphPtr &f) {
     if (MsContext::GetInstance()->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
       if (func_graph->has_flag(FUNC_GRAPH_FLAG_IGNORE_VALUE)) {
@@ -472,6 +481,10 @@ FuncGraphPtr GradOneFuncGraph(const FuncGraphPtr &func_graph, const opt::Optimiz
 
   multi_graph_sink(res);
   (void)func_graph->transforms().emplace("grad", FuncGraphTransform(res));
+
+  if (use_view_inplace_new_method) {
+    (void)mindspore::opt::irpass::EliminateVirtualView(func_graph);
+  }
   return res;
 }
 

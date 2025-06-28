@@ -33,6 +33,7 @@
 #include "pipeline/jit/ps/resource.h"
 #include "frontend/optimizer/ad/adjoint.h"
 #include "frontend/operator/ops.h"
+#include "frontend/optimizer/irpass/view_inplace_utils.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "pipeline/jit/ps/action.h"
@@ -669,8 +670,18 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     param_adjoints[i]->RegisterKUser(k_app, i);
   }
   // Do forward computation
-  auto forward_app =
-    k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(0))});
+  AnfNodePtr forward_app = nullptr;
+  const auto &original_cnode = morph->user_data<CNode>(opt::irpass::kIsVirtualViewOp);
+  if (original_cnode != nullptr) {
+    auto node_adjoint_iter = anfnode_to_adjoin_.find(original_cnode);
+    if (node_adjoint_iter != anfnode_to_adjoin_.end()) {
+      forward_app = node_adjoint_iter->second->k();
+    }
+  }
+  if (forward_app == nullptr) {
+    forward_app =
+      k_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), k_app, NewValueNode(static_cast<int64_t>(0))});
+  }
   // K:: cnode -> forward_app
   auto node_adjoint = std::make_shared<Adjoint>(morph, forward_app, tape_, is_view_inplace_);
   node_adjoint->set_k_app(k_app);

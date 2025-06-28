@@ -16,6 +16,7 @@
 #include "frontend/optimizer/irpass/view_inplace_utils.h"
 
 #include "frontend/optimizer/irpass.h"
+#include "frontend/optimizer/optimizer.h"
 
 namespace mindspore {
 namespace opt {
@@ -56,7 +57,6 @@ std::pair<CNodePtr, bool> IsCreatedByViewOp(const AnfNodePtr &node) {
   if (abs != nullptr && abs->isa<abstract::AbstractRefTensor>()) {
     auto ref = abs->cast<abstract::AbstractRefPtr>();
     if (ref->is_view_output()) {
-      constexpr auto kOriginalViewOp = "view_op";
       auto view_op = abs->user_data<CNode>(kOriginalViewOp);
       if (view_op != nullptr) {
         return {view_op, true};
@@ -65,6 +65,20 @@ std::pair<CNodePtr, bool> IsCreatedByViewOp(const AnfNodePtr &node) {
   }
   return {nullptr, IsViewOutput(node)};
 }
+
+bool IsVirtualViewCNode(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  return cnode != nullptr && cnode->HasAttr(kIsVirtualViewOp);
+}
+
+AnfNodePtr CheckUMonad(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (!HasAbstractUMonad(node)) {
+    MS_LOG(EXCEPTION) << "Need to be umonad, but got: " << node->DebugString();
+  }
+  return node;
+}
+
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

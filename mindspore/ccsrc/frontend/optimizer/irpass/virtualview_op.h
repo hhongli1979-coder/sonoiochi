@@ -50,7 +50,6 @@ class VirtualViewInsertProcesser {
   void ProcessInplaceNode(const CNodePtr &cnode);
   void CheckAndInsertVirtualViewOp(const CNodePtr &cnode);
   void ChangeVirtualViewInputInner();
-  bool IsVirtualViewCNode(const AnfNodePtr &node);
   void DoVirtualViewInputReplace();
 
   FuncGraphPtr func_graph_;
@@ -63,7 +62,8 @@ class VirtualViewInsertProcesser {
   ViewChainMap view_chains_;
 };
 
-void VirtualViewInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &opt);
+bool VirtualViewInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &opt);
+void EliminateVirtualView(const FuncGraphPtr &root);
 
 }  // namespace irpass
 }  // namespace opt

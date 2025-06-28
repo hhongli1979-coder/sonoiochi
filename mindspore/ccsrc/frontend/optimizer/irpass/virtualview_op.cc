@@ -57,6 +57,7 @@ AnfNodePtr VirtualViewInsertProcesser::CreateVirtualViewNode(const CNodePtr &vie
   auto virtual_view_node = func_graph_->NewCNodeInOrder(new_inputs);
   virtual_view_node->set_abstract(view_output->abstract());
   virtual_view_node->AddAttr(kIsVirtualViewOp, MakeValue(true));
+  virtual_view_node->set_user_data<CNode>(kIsVirtualViewOp, view_output);
 
   auto new_umonad =
     func_graph_->NewCNodeInOrder({NewValueNode(prim::kPrimUpdateState), *last_umonad, virtual_view_node});
@@ -326,11 +327,6 @@ void VirtualViewInsertProcesser::ChangeVirtualViewInputInner() {
   }
 }
 
-bool VirtualViewInsertProcesser::IsVirtualViewCNode(const AnfNodePtr &node) {
-  auto cnode = node->cast<CNodePtr>();
-  return cnode != nullptr && cnode->HasAttr(kIsVirtualViewOp);
-}
-
 void VirtualViewInsertProcesser::DoVirtualViewInputReplace() {
   const auto &all_nodes = TopoSort(func_graph_->return_node(), SuccDeeperSimple);
   bool exist_virtual_view_nodes = std::any_of(all_nodes.begin(), all_nodes.end(),
@@ -342,7 +338,7 @@ void VirtualViewInsertProcesser::DoVirtualViewInputReplace() {
   ChangeVirtualViewInputInner();
 }
 
-void VirtualViewInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
+bool VirtualViewInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
   MS_EXCEPTION_IF_NULL(root);
   auto manager = opt->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -352,14 +348,29 @@ void VirtualViewInsert(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
   for (const auto &sub_graph : sub_graphs) {
     VirtualViewInsertProcesser(sub_graph, manager).Run();
   }
+  return false;
+}
 
-#ifdef ENABLE_DUMP_IR
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->CanDump(kIntroductory)) {
-    DumpIR("opt_insert_virtualview.ir", root);
+void EliminateVirtualView(const FuncGraphPtr &root) {
+  auto manager = root->manager();
+  if (manager == nullptr) {
+    manager = Manage(root, true);
+    root->set_manager(manager);
   }
-#endif
+  MS_EXCEPTION_IF_NULL(manager);
+  auto &all_nodes = manager->all_nodes();
+  auto todo = TopoSort(root->get_return(), SuccDeeperSimple);
+  for (auto &node : todo) {
+    if (node == nullptr || !all_nodes.contains(node) || !IsVirtualViewCNode(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    auto original_cnode = cnode->user_data<CNode>(kIsVirtualViewOp);
+    MS_EXCEPTION_IF_NULL(original_cnode);
+    auto depend_node =
+      root->NewCNode({NewValueNode(prim::kPrimDepend), original_cnode, CheckUMonad(cnode->inputs().back())});
+    manager->Replace(cnode, depend_node);
+  }
 }
 }  // namespace irpass
 }  // namespace opt
