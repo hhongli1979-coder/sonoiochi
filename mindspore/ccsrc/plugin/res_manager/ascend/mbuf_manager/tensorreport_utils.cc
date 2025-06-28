@@ -24,6 +24,7 @@
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
 #include "mindspore/ops/op_def/image_op_name.h"
 #include "include/common/utils/anfalgo.h"
+#include "include/backend/debug/tft_adapter/tft_wait_sem.h"
 #include "utils/ms_exception.h"
 
 constexpr char kOptimizerEndFlag[] = "optimizer_end";
@@ -44,6 +45,21 @@ static std::string GetCurDir() {
 #else
   return "";
 #endif
+}
+
+static std::string GetPath() {
+  static const std::string mindio_path = mindspore::debug::tft::TFTWaitSem::GetInstance().GetPath();
+  if (!mindio_path.empty()) {
+    return mindio_path;
+  }
+  std::string commPrefix;
+  auto curDir = GetCurDir();
+  const std::string &msPrefix = "mindspore/lib/plugin";
+  auto found = curDir.find(msPrefix);
+  if (found != std::string::npos) {
+    commPrefix = curDir.substr(0, found);
+  }
+  return commPrefix;
 }
 
 OptimizerEventInfo &OptimizerEventInfo::GetInstance() {
@@ -119,11 +135,8 @@ TensorReportUtils &TensorReportUtils::GetInstance() {
   static TensorReportUtils instance;
   static std::once_flag instInitFlag = {};
   std::call_once(instInitFlag, [&]() {
-    auto curDir = GetCurDir();
-    const std::string &msPrefix = "mindspore/lib/plugin";
-    auto found = curDir.find(msPrefix);
-    if (found != std::string::npos) {
-      auto commPrefix = curDir.substr(0, found);
+    std::string commPrefix = GetPath();
+    if (!commPrefix.empty()) {
       const std::string &tftMsPrefix = commPrefix + "mindio_ttp/mindspore_api/";
       const std::string &tftCommPrefix = commPrefix + "mindio_ttp/framework_ttp/";
       const std::vector<string> depLibs = {"libttp_framework.so"};
@@ -138,9 +151,9 @@ TensorReportUtils &TensorReportUtils::GetInstance() {
       }
       auto tftSoPath = tftMsPrefix + "libttp_c_api.so";
       void *handle = dlopen(tftSoPath.c_str(), RTLD_LAZY);
-      MS_LOG(DEBUG) << "Start dlopen TFT so path." << tftSoPath;
+      MS_LOG(INFO) << "Start dlopen TFT so path: " << tftSoPath;
       if (handle) {
-        MS_LOG(INFO) << "dlopen TFT so path successful." << tftSoPath;
+        MS_LOG(INFO) << "dlopen TFT so path successful.";
         auto startFunc = DlsymWithCast<TFT_StartUpdatingOsFunPtr>(handle, "MindioTtpSetOptimStatusUpdating");
         if (startFunc) {
           MS_LOG(INFO) << "Found TFT optimizer status updating function.";

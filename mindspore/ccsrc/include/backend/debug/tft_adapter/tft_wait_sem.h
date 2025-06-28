@@ -40,6 +40,8 @@ class BACKEND_COMMON_EXPORT TFTWaitSem {
   bool HasThreadsExited();
   static void Enable();
   static bool IsEnable();
+  void SetPath(const std::string &path) { install_path_ = path; }
+  std::string GetPath() const { return install_path_; }
 
  private:
   TFTWaitSem();
@@ -48,6 +50,7 @@ class BACKEND_COMMON_EXPORT TFTWaitSem {
   std::unordered_set<pid_t> tft_thread_ids_;
 #endif
   static bool isEnable_;
+  std::string install_path_;
   void RecordThreads(bool is_start);
 };
 }  // namespace tft

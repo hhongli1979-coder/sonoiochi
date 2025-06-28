@@ -25,7 +25,7 @@ from mindspore.ops import functional as F
 from mindspore.ops import operations as P
 from mindspore.parallel._recovery_context import _set_recovery_context
 from mindspore.common.api import jit_class
-from mindspore._c_expression import _tft_start_record_threads, _tft_finish_record_threads
+from mindspore._c_expression import _tft_start_record_threads, _tft_finish_record_threads, _set_mindio_path
 
 
 @jit_class
@@ -117,6 +117,23 @@ class TftHandle:
         tft_register_mindx_callback('report_result', report_result)
         logger.warning('Stub register mindx func success.')
 
+    def _get_mindio_ttp_install_path(self):
+        """
+        Search mindio-ttp package install path
+        """
+        cmd = "pip show mindio-ttp"
+        lines = os.popen(cmd).readlines()
+        target = None
+        for line in lines:
+            if line.startswith("Location"):
+                target = line.split(":")[1].strip()
+                target = target if target.endswith("/") else target + "/"
+                break
+        logger.info(f"Get mindio-ttp install path: {target}")
+        if target is None:
+            logger.warning(f"MindIO feature was switched on, but can't find mindio-ttp package install path.")
+        return target
+
     def init(self, **kwargs):
         """
         TFT handle init fun. Mainly used to initialize the mindio component.
@@ -124,6 +141,10 @@ class TftHandle:
         Args:
             **kwargs: Reserved parameters.
         """
+        ttp_path = self._get_mindio_ttp_install_path()
+        if ttp_path is not None:
+            _set_mindio_path(ttp_path)
+
         tft_env = os.getenv("MS_ENABLE_TFT", "")
         tft_opts = ["TTP:1", "UCE:1", "HCCE:1", "ARF:1", "TSP:1"]
         tft_enabled = any([opt in tft_env for opt in tft_opts])

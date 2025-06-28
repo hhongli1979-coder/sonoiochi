@@ -708,3 +708,21 @@ def test_mindio_ttp_adapter():
         assert mindio_cb.clean_unique_id is False
         with pytest.raises(ValueError):
             mindio_cb.on_train_begin(run_context)
+
+
+def test_tft_handler():
+    """
+    Feature: High Availability.
+    Description: Test _tft_handler.
+    Expectation: run success.
+    """
+    cmd = "pip show mindio-ttp"
+    out = os.popen(cmd).readlines()
+    target = None
+    for line in out:
+        if line.startswith("Location"):
+            target = line.split(":")[1].strip()
+            break
+    from mindspore.utils import _tft_handler
+    path_ = _tft_handler._get_mindio_ttp_install_path()  # pylint: disable=W0212
+    assert path_ == target
