@@ -32,6 +32,31 @@ inline void SplitStringToNum(const std::string &str, char delim, std::vector<int
   }
 }
 
+bool GetSeqLenFromInputAndCheckUpadate(KernelTensor *input, std::vector<int32_t> *seq_len) {
+  auto seq_length_values = input->GetValueWithCheck<std::vector<int32_t>>();
+  auto seq_length_values_num = seq_length_values.size();
+
+  bool is_need_update = false;
+  if (seq_len->size() != seq_length_values_num) {
+    is_need_update = true;
+  } else {
+    for (size_t i = 0; i < seq_length_values_num; i++) {
+      if ((*seq_len)[i] != seq_length_values[i]) {
+        is_need_update = true;
+        break;
+      }
+    }
+  }
+  if (is_need_update) {
+    seq_len->clear();
+    for (size_t i = 0; i < seq_length_values_num; i++) {
+      (*seq_len).emplace_back(seq_length_values[i]);
+    }
+  }
+
+  return is_need_update;
+}
+
 bool GetSeqLenFromGraphAndCheckUpadate(const std::string &kernel_name, const std::vector<std::string> &tensor_name_list,
                                        std::vector<int32_t> *seq_len) {
   auto &llm_manager = LLMManager::GetInstance();

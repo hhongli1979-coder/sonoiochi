@@ -42,8 +42,8 @@ internal::InternalOpPtr InternalMla::CreateKernel(const internal::InputsImmutabl
   param_.mask_type = static_cast<internal::MLAParam::MaskType>(ms_inputs[kIndex13]->GetValueWithCheck<int64_t>());
   param_.is_ring = static_cast<int32_t>(ms_inputs[kIndex14]->GetValueWithCheck<int64_t>());
 
-  (void)GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"q_seq_lens"}, &param_.q_seq_len);
-  (void)GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"batch_valid_length"}, &param_.kv_seq_len);
+  (void)GetSeqLenFromInputAndCheckUpadate(ms_inputs[kIndex8], &param_.q_seq_len);
+  (void)GetSeqLenFromInputAndCheckUpadate(ms_inputs[kIndex9], &param_.kv_seq_len);
 
   created_flag_ = true;
   return internal::CreateMLAOp(inputs_ii, outputs_ii, param_, internal::kInternalMLAOpName);
@@ -56,8 +56,8 @@ bool InternalMla::UpdateParam(const std::vector<KernelTensor *> &inputs, const s
     return true;
   }
 
-  bool q_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"q_seq_lens"}, &param_.q_seq_len);
-  bool kv_need_recreate = GetSeqLenFromGraphAndCheckUpadate(kernel_name_, {"batch_valid_length"}, &param_.kv_seq_len);
+  auto q_need_recreate = GetSeqLenFromInputAndCheckUpadate(inputs[kIndex8], &param_.q_seq_len);
+  auto kv_need_recreate = GetSeqLenFromInputAndCheckUpadate(inputs[kIndex9], &param_.kv_seq_len);
   if (q_need_recreate || kv_need_recreate) {
     auto ret = internal_op_->UpdateParam(&param_);
     if (ret != internal::kInternalOk) {
