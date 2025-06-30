@@ -91,7 +91,7 @@ struct Grad {
     int64_t data_num = ctx.Input(1)->NumElements();
     int64_t n = ctx.Input(1)->GetTensorShape()->GetDimSize(0);
     int64_t m = ctx.Input(1)->GetTensorShape()->GetDimSize(1);
-    auto shard_pdistgrad = [&](int64_t start, int64_t end) {
+    auto shard_pdistgrad = [grad, x, dist, y, p, data_num, m, &ctx](int64_t start, int64_t end) {
       int64_t index;
       for (int64_t col = start; col < end; col++) {
         index = 0;
@@ -117,7 +117,7 @@ struct Grad {
   static inline uint32_t PdistGradComputeKernel(T *grad, T *x, T *dist, T *y, float p, CpuKernelContext &ctx) {
     int64_t data_num = ctx.Input(1)->NumElements();
     T zero = T{0};
-    auto shard_fill = [&](int64_t start, int64_t end) { std::fill(y + start, y + end, zero); };
+    auto shard_fill = [y, zero](int64_t start, int64_t end) { std::fill(y + start, y + end, zero); };
     SWITCH_PARALLEL(shard_fill, data_num, 1);
     if (FloatEqual(p, 0.f)) {
       return KERNEL_STATUS_OK;

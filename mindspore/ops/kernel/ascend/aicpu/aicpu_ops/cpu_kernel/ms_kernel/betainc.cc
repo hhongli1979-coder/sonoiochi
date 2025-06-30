@@ -101,7 +101,7 @@ uint32_t RunParallel(CpuKernelContext &ctx, std::vector<T *> data_pointers, int 
   if (max_core_num > data_num) {
     max_core_num = data_num;
   }
-  auto shard_betainc = [&](int64_t start, int64_t end) {
+  auto shard_betainc = [data_pointers](int64_t start, int64_t end) {
     Eigen::TensorMap<Eigen::Tensor<T, 1>> input_0(data_pointers[0] + start, end - start);
     Eigen::TensorMap<Eigen::Tensor<T, 1>> input_1(data_pointers[1] + start, end - start);
     Eigen::TensorMap<Eigen::Tensor<T, 1>> input_2(data_pointers[2] + start, end - start);

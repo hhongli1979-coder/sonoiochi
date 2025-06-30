@@ -170,7 +170,7 @@ uint32_t XlogyCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
     if (data_num <= kParallelDataNumMid) {
       max_core_num = std::min(max_core_num, 4U);  // up to 4 cpu cores
     }
-    auto sharder_div = [&](int64_t start, int64_t end) {
+    auto sharder_div = [out, in0, in1, zero, &bcast](int64_t start, int64_t end) {
       for (int64_t i = start; i < end; ++i) {
         *(out + i) = *(in1 + i) >= zero
                        ? *(in0 + bcast.GetBroadcastXIndex(i)) * log(*(in1 + bcast.GetBroadcastYIndex(i)))

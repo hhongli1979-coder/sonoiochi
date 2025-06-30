@@ -195,7 +195,7 @@ uint32_t MulNoNanCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
       max_core_num = IntegerCast<uint32_t>(ctx, data_num);
     }
 
-    auto sharder_mul_no_nan = [&](int64_t start, int64_t end) {
+    auto sharder_mul_no_nan = [in0, in1, out, &bcast](int64_t start, int64_t end) {
       for (int64_t i = start; i < end; ++i) {
         if (*(in1 + bcast.GetBroadcastYIndex(i)) == (T)0) {
           *(out + i) = (T)0;

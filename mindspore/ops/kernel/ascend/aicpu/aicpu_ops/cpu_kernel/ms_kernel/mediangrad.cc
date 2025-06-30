@@ -160,7 +160,7 @@ uint32_t MedianGradCpuKernel::GlobalMedianGradCompute(CpuKernelContext &ctx) {
       max_core_num = IntegerCast<uint32_t>(ctx, output_data_num);
     }
 
-    auto sharder_mediangrad = [&](int64_t start, int64_t end) {
+    auto sharder_mediangrad = [x_grad, x, y, y_grad, count_repeat](int64_t start, int64_t end) {
       for (int64_t i = start; i < end; i++) {
         *(x_grad + i) = (*(x + i) == *y) ? (*y_grad / count_repeat) : 0;
       }

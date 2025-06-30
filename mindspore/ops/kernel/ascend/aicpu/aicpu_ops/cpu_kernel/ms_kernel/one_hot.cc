@@ -113,7 +113,7 @@ uint32_t OneHotCpuKernel::OneHotCompute(CpuKernelContext &ctx) {
   // 输出张量形状
   auto output_shape = output->GetTensorShape();
   // 对输出张量用off_value进行初始化匿名函数
-  auto init_output_func = [&](int64_t start, int64_t end) -> void {
+  auto init_output_func = [output_data, off_value](int64_t start, int64_t end) -> void {
     for (int i = start; i < end; ++i) {
       *(output_data + i) = *(off_value);
     }
@@ -132,7 +132,8 @@ uint32_t OneHotCpuKernel::OneHotCompute(CpuKernelContext &ctx) {
   // 将输出张量的维度看做{prefix_dim_size，depth, suffix_dim_size}
   // 通过offset = suffix_dim_size == 1?(d0 * depth_value + d1):(d0 * prefix_dim_size * depth_value + d1 *
   // suffix_dim_size  + d2)来计算出独热张量有效值的位置 然后对输出张量的该位置赋值为on_value
-  const auto get_output_func = [&](int64_t start, int64_t end) -> void {
+  const auto get_output_func = [indices_data, suffix_dim_size, depth_value, output_data, on_value](
+                                 int64_t start, int64_t end) -> void {
     for (int64_t i = start; i < end; ++i) {
       int64_t d0 = i / suffix_dim_size;
       int64_t d1 = i - (d0 * suffix_dim_size);

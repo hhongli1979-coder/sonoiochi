@@ -107,7 +107,7 @@ uint32_t DiagCpuKernel::DiagCompute(CpuKernelContext &ctx) {
     if (max_core_num > size) {
       max_core_num = IntegerCast<uint32_t>(ctx, size);
     }
-    auto shard_diag = [&](int64_t start, int64_t end) {
+    auto shard_diag = [output, input, size](int64_t start, int64_t end) {
       std::fill(output + size * start, output + size * end, T());
       for (int64_t index = start; index < end; index++) {
         *(output + (1 + size) * index) = *(input + index);

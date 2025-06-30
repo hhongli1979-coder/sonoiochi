@@ -219,7 +219,7 @@ uint32_t FloorDivCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
       max_core_num = data_num;
     }
     uint32_t status = KERNEL_STATUS_OK;
-    auto sharder_floor_div = [&](int64_t start, int64_t end) {
+    auto sharder_floor_div = [this, &ctx, type, in0, in1, out, status](int64_t start, int64_t end) {
       uint32_t status_sharder = SpecialCompute<T>(ctx, type, start, end, in0, in1, out);
       if (status_sharder != KERNEL_STATUS_OK) {
         status = status_sharder;
@@ -253,7 +253,7 @@ uint32_t FloorDivCpuKernel::BcastParallelCompute(CpuKernelContext &ctx, const Bc
     max_core_num = data_num;
   }
   uint32_t status = KERNEL_STATUS_OK;
-  auto sharder_floor_div = [&](int64_t start, int64_t end) {
+  auto sharder_floor_div = [in0, in1, out, &status, &bcast, &ctx](int64_t start, int64_t end) {
     for (int64_t i = start; i < end; ++i) {
       if (CheckZero(*(in1 + bcast.GetBroadcastYIndex(i)))) {
         CUST_KERNEL_LOG_ERROR(ctx, "Invalid argumengt: Division by zero.");

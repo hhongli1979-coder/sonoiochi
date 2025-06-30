@@ -124,7 +124,7 @@ uint32_t TrilCpuKernel::DoCompute(CpuKernelContext &ctx) {
   matrix_size_ = matrix_width_ * matrix_height_;
   int64_t matrixs_num = input_tensor->NumElements() / matrix_size_;
 
-  auto shard_tril = [&](size_t start, size_t end) {
+  auto shard_tril = [&ctx](size_t start, size_t end) {
     for (size_t k = start; k < end; k++) {
       ComputeTril<T>(ctx, k);
     }

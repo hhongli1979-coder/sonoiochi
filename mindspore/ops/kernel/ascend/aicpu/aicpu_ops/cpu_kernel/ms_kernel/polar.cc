@@ -53,7 +53,7 @@ uint32_t PolarCpuKernel::PolarCompute(CpuKernelContext &ctx) {
   auto output = reinterpret_cast<std::complex<T> *>(ctx.Output(0)->GetData());
   auto input_shape = ctx.Input(0)->GetTensorShape();
   int64_t elements = input_shape->NumElements();
-  auto sharder_polar = [&](int64_t start, int64_t end) {
+  auto sharder_polar = [abs, angle, &output](int64_t start, int64_t end) {
     for (int64_t i = start; i < end; i++) {
       output[i].real(abs[i] * cos(angle[i]));
       output[i].imag(abs[i] * sin(angle[i]));

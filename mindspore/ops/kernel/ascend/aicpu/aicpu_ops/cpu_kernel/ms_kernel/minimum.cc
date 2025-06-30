@@ -271,7 +271,7 @@ uint32_t MinimumCpuKernel::NoBcastCompute(CpuKernelContext &ctx) {
       max_core_num = IntegerCast<uint32_t>(ctx, data_num);
     }
 
-    auto sharder_minimum = [&](int64_t start, int64_t end) { SpecialCompute<T>(type, start, end, ctx); };
+    auto sharder_minimum = [this, &ctx, type](int64_t start, int64_t end) { SpecialCompute<T>(type, start, end, ctx); };
 
     CUST_KERNEL_HANDLE_ERROR(ctx, CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_minimum),
                              "Minimum Compute failed.");
@@ -418,7 +418,7 @@ uint32_t MinimumCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bcast) {
       max_core_num = IntegerCast<uint32_t>(ctx, data_num);
     }
 
-    auto sharder_minimum = [&](int64_t start, int64_t end) {
+    auto sharder_minimum = [=, &ctx, &bcast](int64_t start, int64_t end) {
       BcastComputeMultiKernel<T>(start, end, ctx, bcast, is_float16);
     };
     CUST_KERNEL_HANDLE_ERROR(ctx, CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_minimum),

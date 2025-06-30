@@ -22,16 +22,19 @@
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
-#define FFTWITHSIZE_CALCULATE_TYPE(type1, type2, dim, real, rinverse) \
-  return FFTWithSizeCompute<type1, type2, dim, real, rinverse>(ctx, onesided, inverse, normalized, checked_signal_size);
+#define FFTWITHSIZE_CALCULATE_TYPE(type1, type2, dim, real, rinverse)                                \
+  do {                                                                                               \
+    return FFTWithSizeCompute<type1, type2, dim, real, rinverse>(ctx, onesided, inverse, normalized, \
+                                                                 checked_signal_size);               \
+  } while (0)
 
 #define FFTWITHSIZE_SWITCH_DIM_CALCULATE(type1, type2, real, rinverse, signal_ndim) \
   if (signal_ndim == 1) {                                                           \
-    FFTWITHSIZE_CALCULATE_TYPE(type1, type2, 1, real, rinverse)                     \
+    FFTWITHSIZE_CALCULATE_TYPE(type1, type2, 1, real, rinverse);                    \
   } else if (signal_ndim == 2) {                                                    \
-    FFTWITHSIZE_CALCULATE_TYPE(type1, type2, 2, real, rinverse)                     \
+    FFTWITHSIZE_CALCULATE_TYPE(type1, type2, 2, real, rinverse);                    \
   } else {                                                                          \
-    FFTWITHSIZE_CALCULATE_TYPE(type1, type2, 3, real, rinverse)                     \
+    FFTWITHSIZE_CALCULATE_TYPE(type1, type2, 3, real, rinverse);                    \
   }
 
 namespace {
