@@ -362,23 +362,20 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   void DumpDynamicMemPoolDebugInfo() override;
 
   // The statistics information.
+  MemStatAPI MemoryStats() const override;
   size_t TotalMemStatistics() const override;
   size_t TotalUsedMemStatistics() const override;
   size_t TotalUsedByEventMemStatistics() const override;
   size_t TotalIdleMemStatistics() const override;
   size_t TotalEagerFreeMemStatistics() const override;
   size_t UsedMemPeakStatistics() const override;
-  size_t MaxMemAllocatedStatistics() const override;
-  size_t MaxMemReservedStatistics() const override;
+  size_t MaxUsedMemStatistics() const override;
+  size_t MaxAllocatedMemStatistics() const override;
   size_t ActualPeakStatistics() const override;
-  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override;
-  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override;
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override;
-  void ResetMaxMemReserved() override;
-  void ResetMaxMemAllocated() override;
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override;
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override;
+  void ResetMaxUsedMem() override;
+  void ResetMaxAllocatedMem() override;
 
   const bool IsEnableVmm() const override { return enable_vmm_; }
 

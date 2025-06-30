@@ -230,13 +230,13 @@ class DefaultAscendMemoryPoolImpl : public DefaultAscendMemoryPool {
   }
 
   ConstCounter max_mem_allocated_statistics_{0};
-  size_t MaxMemAllocatedStatistics() const override {
+  size_t MaxUsedMemStatistics() const override {
     max_mem_allocated_statistics_++;
     return 0;
   }
 
   ConstCounter max_mem_reserved_statistics_{0};
-  size_t MaxMemReservedStatistics() const override {
+  size_t MaxAllocatedMemStatistics() const override {
     max_mem_reserved_statistics_++;
     return 0;
   }
@@ -247,37 +247,23 @@ class DefaultAscendMemoryPoolImpl : public DefaultAscendMemoryPool {
     return 0;
   }
 
-  ConstCounter block_counts_statistics_{0};
-  std::unordered_map<std::string, std::size_t> BlockCountsStatistics() const override {
-    block_counts_statistics_++;
-    return {};
-  }
-
-  ConstCounter block_unit_size_statistics_{0};
-  std::unordered_map<std::string, std::size_t> BlockUnitSizeStatistics() const override {
-    block_unit_size_statistics_++;
-    return {};
-  }
-
   ConstCounter common_mem_blocks_info_statistics_{0};
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> CommonMemBlocksInfoStatistics()
-    const override {
+  DeviceAddrMapMemBlockStat CommonMemBlockStatMap() const override {
     common_mem_blocks_info_statistics_++;
     return {};
   }
 
   ConstCounter persistent_mem_blocks_info_statistics_{0};
-  std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>> PersistentMemBlocksInfoStatistics()
-    const override {
+  DeviceAddrMapMemBlockStat PersistentMemBlockStatMap() const override {
     persistent_mem_blocks_info_statistics_++;
     return {};
   }
 
   size_t reset_max_mem_reserved_{0};
-  void ResetMaxMemReserved() override { reset_max_mem_reserved_++; }
+  void ResetMaxAllocatedMem() override { reset_max_mem_reserved_++; }
 
   size_t reset_max_mem_allocated_{0};
-  void ResetMaxMemAllocated() override { reset_max_mem_allocated_++; }
+  void ResetMaxUsedMem() override { reset_max_mem_allocated_++; }
 
   ConstCounter is_enable_eager_free_{0};
   const bool IsEnableEagerFree() const override {
@@ -493,32 +479,26 @@ TEST_F(TestAscendMemoryPool, test_default_enhanced_ascend_memory_pool_proxy) {
   enhanced_pool->UsedMemPeakStatistics();
   EXPECT_EQ(pool->used_mem_peak_statistics_.Get(), 1);
 
-  enhanced_pool->MaxMemAllocatedStatistics();
+  enhanced_pool->MaxUsedMemStatistics();
   EXPECT_EQ(pool->max_mem_allocated_statistics_.Get(), 1);
 
-  enhanced_pool->MaxMemReservedStatistics();
+  enhanced_pool->MaxAllocatedMemStatistics();
   EXPECT_EQ(pool->max_mem_reserved_statistics_.Get(), 1);
 
   EXPECT_EQ(pool->actual_peak_statistics_.Get(), 1);
   enhanced_pool->ActualPeakStatistics();
   EXPECT_EQ(pool->actual_peak_statistics_.Get(), 2);
 
-  enhanced_pool->BlockCountsStatistics();
-  EXPECT_EQ(pool->block_counts_statistics_.Get(), 1);
-
-  enhanced_pool->BlockUnitSizeStatistics();
-  EXPECT_EQ(pool->block_unit_size_statistics_.Get(), 1);
-
-  enhanced_pool->CommonMemBlocksInfoStatistics();
+  enhanced_pool->CommonMemBlockStatMap();
   EXPECT_EQ(pool->common_mem_blocks_info_statistics_.Get(), 1);
 
-  enhanced_pool->PersistentMemBlocksInfoStatistics();
+  enhanced_pool->PersistentMemBlockStatMap();
   EXPECT_EQ(pool->persistent_mem_blocks_info_statistics_.Get(), 1);
 
-  enhanced_pool->ResetMaxMemReserved();
+  enhanced_pool->ResetMaxAllocatedMem();
   EXPECT_EQ(pool->reset_max_mem_reserved_, 1);
 
-  enhanced_pool->ResetMaxMemAllocated();
+  enhanced_pool->ResetMaxUsedMem();
   EXPECT_EQ(pool->reset_max_mem_allocated_, 1);
 
   enhanced_pool->IsEnableEagerFree();
