@@ -24,6 +24,7 @@
 #include <complex>
 #include <unordered_map>
 #include <utility>
+#include "ops_utils/op_utils.h"
 #include "mindspore/ops/op_def/nn_optimizer_ops.h"
 #include "mindspore/ops/op_def/math_ops.h"
 #include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
@@ -169,34 +170,49 @@ class ArithmeticExtCpuTypeFunc : public CpuKernelFunc {
 template <typename T1, typename T2>
 void ArithmeticExtCpuTypeFunc<T1, T2>::AddExt(const T1 *input1, const T1 *input2, const T2 *alpha, T1 *out) {
   if constexpr (std::is_same_v<T1, float>) {
+    MS_LOG(ERROR) << "+++shc+++ 000";
     if (input_shape1_ == input_shape2_) {
+      MS_LOG(ERROR) << "+++shc+++ 111";
       auto task = [input1, input2, alpha, out](size_t start, size_t end) {
         (void)ElementAddExt(input1 + start, input2 + start, static_cast<T1>(*alpha), out + start, end - start);
       };
+      MS_LOG(ERROR) << "+++shc+++ 222";
       ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+      MS_LOG(ERROR) << "+++shc+++ 333";
       return;
     }
     if (op_para_.in_elements_num0_ == 1 || op_para_.in_elements_num1_ == 1) {
+      MS_LOG(ERROR) << "+++shc+++ 444";
       auto task = [this, input1, input2, alpha, out](size_t start, size_t end) {
+        MS_LOG(ERROR) << "+++shc+++ 555";
         if (op_para_.in_elements_num0_ == 1) {
+          MS_LOG(ERROR) << "+++shc+++ 666";
           (void)ElementOptAddExt(input1, input2 + start, static_cast<T1>(*alpha), out + start, end - start, true);
         } else {
+          MS_LOG(ERROR) << "+++shc+++ 777";
           (void)ElementOptAddExt(input1 + start, input2, static_cast<T1>(*alpha), out + start, end - start, false);
         }
       };
+      MS_LOG(ERROR) << "+++shc+++ 888";
       ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+      MS_LOG(ERROR) << "+++shc+++ 999";
       return;
     }
   }
   if (!is_init_broadcast_) {
+    MS_LOG(ERROR) << "+++shc+++ 101010";
     InitBroadCast();
+    MS_LOG(ERROR) << "+++shc+++ 111111";
   }
+  MS_LOG(ERROR) << "+++shc+++ 121212";
   auto task = [&](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T1>(input1[input_index1_[i]] + input2[input_index2_[i]] * static_cast<T1>(*alpha));
     }
   };
+  MS_LOG(ERROR) << "+++shc+++ 131313";
   ParallelLaunchAutoSearch(task, output_size_, this, &parallel_search_info_);
+  MS_LOG(ERROR) << "+++shc+++ 141414";
 }
 
 template <typename T1, typename T2>
