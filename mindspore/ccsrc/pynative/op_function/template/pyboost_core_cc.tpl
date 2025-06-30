@@ -31,6 +31,7 @@
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_grad_guard.h"
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
+#include "pynative/op_function/customize/pyboost_view_impl.h"
 ${include_op_header}
 
 namespace mindspore::pynative {

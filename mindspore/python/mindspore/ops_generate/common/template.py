@@ -183,6 +183,9 @@ PYBOOST_REGISTRY_BODY_CC_TEMPLATE = Template.load_from_file(
 PYBOOST_CORE_BODY_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR, './mindspore/ccsrc/pynative/op_function/template/pyboost_core_body.tpl'))
 
+PYBOOST_CORE_BODY_VIEW_TEMPLATE = Template.load_from_file(
+    os.path.join(K.WORK_DIR, './mindspore/ccsrc/pynative/op_function/template/pyboost_core_body_view.tpl'))
+
 PYBOOST_CORE_BODY_COMM_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR, './mindspore/ccsrc/pynative/op_function/template/pyboost_core_body_comm.tpl'))
 
