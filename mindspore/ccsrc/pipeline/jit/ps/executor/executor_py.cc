@@ -25,6 +25,10 @@
 #include <iomanip>
 #include <unordered_map>
 #include <functional>
+#include <iostream>
+#include <vector>
+#include <mutex>
+#include <sstream>
 
 #include "pybind_api/pybind_patch.h"
 #include "pybind11/pybind11.h"
@@ -258,16 +262,28 @@ py::object ExecutorPy::GenerateArgumentsKey(const py::object &obj, const py::tup
   if (!py::isinstance<py::none>(obj)) {
     kCellArgsMap[obj.ptr()] = args_abs;
   }
-  MS_LOG(INFO) << "Generate a new compile key for new args, key: " << key_counter;
+  MS_LOG(WARNING) << "Generate a new compile key for new args, key: " << key_counter;
   if (IS_OUTPUT_ON(mindspore::kInfo)) {
     std::ostringstream buffer;
     buffer << "New cached args:"
            << "\n";
+    MS_LOG(WARNING) << "+++shc 111";
+    MS_LOG(WARNING) << "+++shc 222";
     for (size_t i = 0; i < args_abs.size(); ++i) {
+      MS_LOG(WARNING) << "+++shc 333";
+      if (args_abs[i] == nullptr) {  // 检查指针是否有效
+        buffer << "Arg[" << i << "]: nullptr\n";
+        continue;
+      }
+      MS_LOG(WARNING) << "+++shc 444";
       buffer << "Arg[" << i << "]: " << args_abs[i]->ToString() << "\n";
+      MS_LOG(WARNING) << "+++shc 555";
     }
-    MS_LOG(INFO) << buffer.str();
+    MS_LOG(WARNING) << "+++shc 666";
+    MS_LOG(WARNING) << buffer.str();
+    MS_LOG(WARNING) << "+++shc 777";
   }
+  MS_LOG(WARNING) << "+++shc 888";
   return py::int_(key_counter++);
 }
 

@@ -397,13 +397,19 @@ void DeviceContextManager::UnloadPlugin() {
 }
 
 void DeviceContextManager::ClearDeviceContexts() {
+  MS_LOG(WARNING) << "+++shc+++ 111";
   for (auto &iter : device_contexts_) {
-    MS_LOG(INFO) << "Release device " << iter.first;
+    MS_LOG(WARNING) << "Release device " << iter.first;
     MS_EXCEPTION_IF_NULL(iter.second);
+    MS_LOG(WARNING) << "+++shc+++ 222";
     iter.second->Destroy();
+    MS_LOG(WARNING) << "+++shc+++ 333";
   }
+  MS_LOG(WARNING) << "+++shc+++ 444";
   backend_to_device_context_.clear();
+  MS_LOG(WARNING) << "+++shc+++ 555";
   device_contexts_.clear();
+  MS_LOG(WARNING) << "+++shc+++ 666";
 }
 
 void DeviceContextManager::ChildAfterFork() {
