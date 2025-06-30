@@ -21,14 +21,10 @@
 namespace mindspore {
 namespace view {
 namespace py = pybind11;
-py::object Pyboost_Reshape_Impl(const PrimitivePtr &prim,
-                                const std::vector<ops::OP_DTYPE> &source_type,
-                                const ValuePtr &input,
-                                const std::vector<int64_t> &shape);
-py::object Pyboost_ExpandDims_Impl(const PrimitivePtr &prim,
-                                   const std::vector<ops::OP_DTYPE> &source_type,
-                                   const ValuePtr &input_x,
-                                   const int64_t &axis);
-}
-}
-#endif //MINDSPORE_MINDSPORE_CCSRC_PYNATIVE_OP_FUNCTION_CUSTOMIZE_PYBOOST_VIEW_IMPL_H_
+py::object Pyboost_Reshape_Impl(const PrimitivePtr &prim, const std::vector<ops::OP_DTYPE> &source_type,
+                                const ValuePtr &input, const std::vector<int64_t> &shape);
+py::object Pyboost_ExpandDims_Impl(const PrimitivePtr &prim, const std::vector<ops::OP_DTYPE> &source_type,
+                                   const ValuePtr &input_x, const int64_t &axis);
+}  // namespace view
+}  // namespace mindspore
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PYNATIVE_OP_FUNCTION_CUSTOMIZE_PYBOOST_VIEW_IMPL_H_
