@@ -598,3 +598,96 @@ TENSOR_PY_H_TEMPLATE = Template.load_from_file(
     os.path.join(K.WORK_DIR, './mindspore/ccsrc/pybind_api/ir/template/tensor_py_genH.tpl'))
 OP_DEF_INC_HEAD_TEMPLATE = Template(
     "#include \"mindspore/ops/op_def/auto_generate/gen_ops_primitive_${prefix_char}.h\"")
+
+LAYOUT_INFER_DEF_TEMPLATE = """
+struct LayoutCacheKey {
+    std::vector<std::string> layout_ids;
+
+    bool operator==(const LayoutCacheKey& other) const {
+        return layout_ids == other.layout_ids;
+    }
+};
+
+struct LayoutCacheKeyHash {
+    size_t operator()(const LayoutCacheKey& key) const {
+        size_t seed = 0;
+        for (const auto& id : key.layout_ids) {
+            seed ^= std::hash<std::string>()(id) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+        }
+        return seed;
+    }
+};
+
+template <typename Func, typename... Args>
+py::object WithLayoutInfer(const PrimitivePtr &prim, Func &&func, const py::list &py_args, Args &&... args) {
+    try {
+        static std::unordered_map<std::string, std::unordered_map<LayoutCacheKey, py::object, LayoutCacheKeyHash>> op_layout_cache;
+        auto& layout_cache = op_layout_cache[prim->name()];
+        static auto get_distributed_op = py::module_::import("mindspore.parallel.ops.parallel_layout")
+            .attr("get_distributed_op");
+        py::object distribute_op = get_distributed_op(prim->name());
+
+        LayoutCacheKey cache_key;
+        py::list input_layouts;
+        bool contain_parallel_args = false;
+        for (size_t i = 0; i < py_args.size(); ++i) {
+            if (!py::hasattr(py_args[i], "_layout")) {
+                continue;
+            }
+            contain_parallel_args = true;
+            py::object layout = py_args[i].attr("_layout");
+            py::object layout_id = layout.attr("compact_str");
+            std::string id_str = py::cast<std::string>(py::str(layout_id));
+            cache_key.layout_ids.push_back(id_str);
+            input_layouts.append(layout);
+        }
+        
+        if (!contain_parallel_args) {
+            return std::forward<Func>(func)(std::forward<Args>(args)...);
+        }
+        
+        py::object output_layout;
+        auto it = layout_cache.find(cache_key);
+
+        if (it != layout_cache.end()) {
+            output_layout = it->second;
+        } else {
+            output_layout = distribute_op.attr("infer_layout")(*input_layouts);
+            layout_cache[cache_key] = output_layout;
+        }
+
+        auto py_output = std::forward<Func>(func)(std::forward<Args>(args)...);
+        py_output.attr("layout") = output_layout;
+
+        return py_output;
+    } catch (const py::error_already_set &e) {
+        MS_LOG(ERROR) << "Python exception in layout inference: " << e.what();
+        throw;
+    } catch (const std::exception &e) {
+        MS_LOG(ERROR) << "Exception in layout inference: " << e.what();
+        throw;
+    }
+}
+"""
+
+PYBOOST_API_BODY_WITH_LAYOUT_CC_TEMPLATE = Template("""
+py::object PYNATIVE_EXPORT ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
+#ifndef ENABLE_TEST
+  static Converter converter(&ops::g${class_name});
+  converter.Parse(args);
+  ${parser_body}
+  auto source_type = converter.source_type();
+
+  return WithLayoutInfer(
+    prim,
+    [](const PrimitivePtr &p, const std::vector<ops::OP_DTYPE> &st${lambda_params}) {
+      return ${func_name}_OP(p, st${lambda_args});
+    },
+    args,
+    prim, source_type${forward_args}
+  );
+#else
+  return PyNativeAlgo::PyBoost::RunPyFunction(prim, args);
+#endif
+}
+""")
