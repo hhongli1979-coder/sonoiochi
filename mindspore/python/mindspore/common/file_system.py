@@ -15,9 +15,12 @@
 """File system registration management"""
 from mindspore import log as logger
 
+server_info = {"memfs.data_block_pool_capacity_in_gb": "100"}
+
 
 class FileSystem:
     """File operation interface manager"""
+
     def __init__(self):
         self.create = open
         self.create_args = ("ab",)
@@ -35,24 +38,62 @@ def _register_basic_file_system(fs: FileSystem):
     return True
 
 
-def _register_mindio_file_system(fs: FileSystem):
-    """register mindio file system"""
+def _init_mindio():
+    """Initialize MindIO and return the module if successful"""
     try:
-        import mindio
+        import mindio_acp as mindio
     except ImportError:
-        return False
+        return None
     try:
-        ret = mindio.initialize()
+        ret = mindio.initialize(server_info=server_info)
     except AttributeError as e:
         logger.warning(f"Failed to initialize MindIO: {e}")
-        return False
+        return None
     if ret != 0:
         logger.warning(f"Failed to initialize MindIO: ret = {ret}")
+        return None
+    return mindio
+
+
+def _register_mindio_file_system(fs: FileSystem):
+    """register mindio file system"""
+    mindio = _init_mindio()
+    if mindio is None:
         return False
+
     fs.create = mindio.create_file
     fs.create_args = ()
     fs.open = mindio.open_file
     fs.open_args = ()
     fs.backend = "mindio"
     logger.info("The weights are stored using MindIO as the backend.")
+    return True
+
+
+def set_mindio_server_info(data_block_pool_capacity_in_gb=100):
+    """
+    Configure MindIO server settings.
+
+    Args:
+        data_block_pool_capacity_in_gb (int): Memory pool capacity for data blocks in gigabytes.
+    """
+    global server_info
+    server_info["memfs.data_block_pool_capacity_in_gb"] = str(data_block_pool_capacity_in_gb)
+
+
+def mindio_preload(path):
+    """
+    Preload data into memory using MindIO for faster access.
+
+    Args:
+        path (str): Path to the data file to be preloaded.
+
+    Returns:
+        bool: True if preloading is successful, False otherwise.
+    """
+    mindio = _init_mindio()
+    if mindio is None:
+        return False
+
+    mindio.preload(path)
     return True
