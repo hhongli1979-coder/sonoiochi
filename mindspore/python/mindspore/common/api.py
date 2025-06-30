@@ -2369,8 +2369,10 @@ def flops_collection(phase='train'):
 
 class _ScriptGraph:
     """Store the graph compiled by the frontend compiler."""
-    def __init__(self, func_graph, compile_args, phase, enable_tuple_broaden):
+    def __init__(self, func_graph, func, origin_cell, compile_args, phase, enable_tuple_broaden):
         self.func_graph = func_graph
+        self.func = func
+        self.origin_cell = origin_cell
         self.compile_args = compile_args
         self.phase = phase
         self.enable_tuple_broaden = enable_tuple_broaden
@@ -2419,7 +2421,7 @@ def _frontend_compile_ast(dynamic, jit_config, jit_graph_name=''):
                 cell_cache_key_extend = staging_specialize.__jit_graph_name__
             jit_executor = _JitExecutor(func, hash_obj, None, process_obj, jit_config, dynamic, cell_cache_key_extend)
             func_graph, compile_args, phase, enable_tuple_broaden = jit_executor.compile_frontend(*args, **kwargs)
-            return _ScriptGraph(func_graph, compile_args, phase, enable_tuple_broaden)
+            return _ScriptGraph(func_graph, func, process_obj, compile_args, phase, enable_tuple_broaden)
 
         # `inspect.getfullargspec(func)` will get the specification of the decorated function by default. By set
         # `__signature__` for the decorated function, `inspect.getfullargspec(func)` will get the specification of
