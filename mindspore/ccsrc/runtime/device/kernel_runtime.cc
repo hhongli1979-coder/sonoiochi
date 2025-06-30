@@ -30,7 +30,7 @@
 #include "include/backend/kernel_graph.h"
 #include "include/common/utils/ms_device_shape_transfer.h"
 #include "runtime/device/kernel_runtime_manager.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
 #include "ir/value.h"
 #include "utils/ms_context.h"
@@ -356,13 +356,13 @@ void KernelRuntime::RunOpClearMemory(const session::KernelGraph &graph) const {
 #ifdef ENABLE_DEBUGGER
 bool KernelRuntime::DumpDataEnabled() {
   // Returns true if e2e dump is enabled.
-  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  auto &dump_json_parser = datadump::DumpJsonParser::GetInstance();
   return dump_json_parser.e2e_dump_enabled();
 }
 
 bool KernelRuntime::DumpDataEnabledIteration() {
   // Returns true if e2e dump is enabled and current iteration must be dumped.
-  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  auto &dump_json_parser = datadump::DumpJsonParser::GetInstance();
   if (!dump_json_parser.e2e_dump_enabled()) {
     return false;
   }

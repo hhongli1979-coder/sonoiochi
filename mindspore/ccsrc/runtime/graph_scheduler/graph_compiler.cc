@@ -42,12 +42,12 @@
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/cpu/hal/hardware/cpu_device_context.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
+#include "include/backend/debug/datadump/debugger.h"
 #endif
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/ps_context.h"
@@ -220,7 +220,7 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
   }
 #endif
   // Update needed dump kernels for mindRT.
-  DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
+  datadump::DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
   if (graph->is_dynamic_shape()) {
     auto profiler_manage_inst = profiler::ProfilerManager::GetInstance();
     MS_EXCEPTION_IF_NULL(profiler_manage_inst);
@@ -657,7 +657,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
     session_->RecurseSetSummaryNodesForAllGraphs(graph.get());
     // Update needed dump kernels for mindRT.
-    DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
+    datadump::DumpJsonParser::GetInstance().UpdateNeedDumpKernels(*graph.get());
 
     // dynamic shape pass of graphmode
     if (graph->is_dynamic_shape()) {
@@ -698,7 +698,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 #endif
 
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
+  auto debugger = datadump::Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
   // Dump graph for GPU mindRT if dump is enabled.
   debugger->DumpInGraphCompiler(graph);

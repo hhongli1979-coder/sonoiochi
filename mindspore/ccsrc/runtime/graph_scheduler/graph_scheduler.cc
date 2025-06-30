@@ -60,12 +60,12 @@
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
 #include "include/backend/distributed/cluster/topology/compute_graph_node.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
+#include "include/backend/debug/datadump/debugger.h"
 #endif
 #include "debug/checksum/checksum_mgr.h"
 #include "debug/profiler/profiling.h"
@@ -796,11 +796,11 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   // Create and schedule debug actor.
   // debugger_actor_need is true for CPU when e2e dump is enabled and for Ascend and GPU is true when debugger or dump
   // is enabled.
-  auto &json_parser = DumpJsonParser::GetInstance();
+  auto &json_parser = datadump::DumpJsonParser::GetInstance();
   json_parser.Parse();
-  bool debugger_actor_need = DumpJsonParser::GetInstance().e2e_dump_enabled();
+  bool debugger_actor_need = datadump::DumpJsonParser::GetInstance().e2e_dump_enabled();
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
+  auto debugger = datadump::Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
   if (debugger->DebuggerBackendEnabled()) {
     debugger_actor_need = true;

@@ -59,7 +59,7 @@
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "plugin/device/cpu/hal/hardware/ms_collective_comm_lib.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/anf_ir_dump.h"
 #endif
@@ -222,7 +222,7 @@ void CPUDeviceContext::Initialize() {
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     // Dump json config file if dump is enabled.
     uint32_t rank_id = 0;
-    auto &json_parser = DumpJsonParser::GetInstance();
+    auto &json_parser = datadump::DumpJsonParser::GetInstance();
     json_parser.Parse();
     json_parser.CopyDumpJsonToDir(rank_id);
     json_parser.CopyMSCfgJsonToDir(rank_id);

@@ -62,7 +62,7 @@
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 #include "pipeline/jit/ps/pass_config.h"
 
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #include "abstract/abstract_value.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/constants.h"
@@ -193,7 +193,7 @@ void ClearResPart2() {
   abstract::AnalysisSchedule::GetInstance().Stop();
   MS_LOG(INFO) << "End clear AnalysisSchedule...";
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
+  auto debugger = datadump::Debugger::GetInstance();
   MS_EXCEPTION_IF_NULL(debugger);
   debugger->Reset();
 #endif
@@ -250,7 +250,7 @@ void ClearSingleton() {
   device::KernelRuntimeManager::Instance().Clear();
   ExecuteOrderTracker::GetInstance().Clear();
   OpPrimPyRegister::GetInstance().Clear();
-  DumpJsonParser::Finalize();
+  datadump::DumpJsonParser::Finalize();
   CommManager::Clear();
   expander::ClearAllCache();
   runtime::KernelCache::GetInstance().ClearBuffers();

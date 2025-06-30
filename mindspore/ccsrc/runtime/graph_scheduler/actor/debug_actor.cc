@@ -22,20 +22,20 @@
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
-#include "debug/data_dump/cpu_e2e_dump.h"
-#include "include/backend/debug/data_dump/e2e_dump.h"
+#include "debug/datadump/cpu_e2e_dump.h"
+#include "include/backend/debug/datadump/e2e_dump.h"
 #include "utils/ms_context.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
-#include "debug/debugger/debugger_utils.h"
-#include "debug/data_dump/device_statistic/mem_manager.h"
+#include "include/backend/debug/datadump/debugger.h"
+#include "debug/datadump/debugger_utils.h"
+#include "debug/datadump/device_statistic/mem_manager.h"
 #endif
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
 #include "debug/checksum/checksum.h"
 #include "debug/profiler/profiling.h"
 #include "mindspore/ops/op_def/nn_op_name.h"
-#include "debug/data_dump/overflow_counter.h"
+#include "debug/datadump/overflow_counter.h"
 #include "mindspore/ops/op_def/framework_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_g.h"
 
@@ -93,29 +93,30 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Kerne
     AscendKbkDump(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, device_context);
 #endif
   } else if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
-    if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
+    if (datadump::DumpJsonParser::GetInstance().op_debug_mode() == datadump::DumpJsonParser::DUMP_LITE_EXCEPTION) {
       MS_LOG(WARNING) << "Abnormal dump is not supported on CPU backend.";
       return;
     }
-    if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
+    if (datadump::DumpJsonParser::GetInstance().GetIterDumpFlag()) {
       auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
       MS_EXCEPTION_IF_NULL(kernel_graph);
-      CPUE2eDump::DumpCNodeData(cnode, kernel_graph->graph_id());
-      CPUE2eDump::DumpRunIter(kernel_graph);
+      datadump::CPUE2eDump::DumpCNodeData(cnode, kernel_graph->graph_id());
+      datadump::CPUE2eDump::DumpRunIter(kernel_graph);
     }
   } else if (device_context->GetDeviceType() == device::DeviceType::kGPU) {
 #ifdef ENABLE_DEBUGGER
-    if (DumpJsonParser::GetInstance().op_debug_mode() == DumpJsonParser::DUMP_LITE_EXCEPTION) {
+    if (datadump::DumpJsonParser::GetInstance().op_debug_mode() == datadump::DumpJsonParser::DUMP_LITE_EXCEPTION) {
       MS_LOG(WARNING) << "Abnormal dump is not supported on GPU backend.";
       return;
     }
-    auto debugger = Debugger::GetInstance();
+    auto debugger = datadump::Debugger::GetInstance();
     if (debugger != nullptr) {
       auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
       debugger->InsertExecutedGraph(kernel_graph);
-      bool read_data = CheckReadData(cnode);
+      bool read_data = datadump::CheckReadData(cnode);
       if (read_data) {
-        ReadDataAndDump(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, exec_order_, device_context);
+        datadump::ReadDataAndDump(cnode, raw_input_kernel_tensors, raw_output_kernel_tensors, exec_order_,
+                                  device_context);
       }
     }
     exec_order_ += 1;
@@ -134,13 +135,13 @@ void DebugActor::DebugPostLaunch(const AnfNodePtr &node, const std::vector<Kerne
 void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTensor *> &input_kernel_tensors,
                                const std::vector<KernelTensor *> &output_kernel_tensors,
                                const DeviceContext *device_context) {
-  auto debugger = Debugger::GetInstance();
+  auto debugger = datadump::Debugger::GetInstance();
   if (debugger != nullptr) {
     auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
     MS_EXCEPTION_IF_NULL(kernel_graph);
     debugger->InsertExecutedGraph(kernel_graph);
     debugger->SetAscendKernelByKernelFlag(true);
-    auto &dump_json_parser = DumpJsonParser::GetInstance();
+    auto &dump_json_parser = datadump::DumpJsonParser::GetInstance();
     bool e2e_dump_enabled = dump_json_parser.e2e_dump_enabled();
     uint32_t op_debug_mode = dump_json_parser.op_debug_mode();
     bool abnormal_dump = false;
@@ -150,16 +151,16 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTe
       exec_order_ += 1;
       return;
     }
-    if (op_debug_mode == DumpJsonParser::DUMP_LITE_EXCEPTION) {
+    if (op_debug_mode == datadump::DumpJsonParser::DUMP_LITE_EXCEPTION) {
       abnormal_dump = true;
       sync_ok = device_ctx_->device_res_manager_->SyncAllStreams();
       if (!sync_ok) {
         MS_LOG(ERROR) << "Sync stream error! The node input will be dumped";
       }
-    } else if (op_debug_mode == DumpJsonParser::DUMP_BOTH_OVERFLOW && dump_json_parser.DumpEnabledForIter()) {
+    } else if (op_debug_mode == datadump::DumpJsonParser::DUMP_BOTH_OVERFLOW && dump_json_parser.DumpEnabledForIter()) {
       read_data = true;
     } else {
-      read_data = CheckReadData(cnode);
+      read_data = datadump::CheckReadData(cnode);
     }
     if ((read_data && e2e_dump_enabled) || !sync_ok) {
       string scope_name;
@@ -174,9 +175,10 @@ void DebugActor::AscendKbkDump(const CNodePtr &cnode, const std::vector<KernelTe
         cnode->set_fullname_with_scope(new_scope_name);
       }
       if (dump_json_parser.e2e_sync_dump_enabled()) {
-        ReadDataAndDump(cnode, input_kernel_tensors, output_kernel_tensors, exec_order_, device_context, abnormal_dump);
+        datadump::ReadDataAndDump(cnode, input_kernel_tensors, output_kernel_tensors, exec_order_, device_context,
+                                  abnormal_dump);
       } else {
-        DumpDataViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
+        datadump::DumpDataViaCallback(cnode, input_kernel_tensors, output_kernel_tensors, device_context);
       }
       if (common::AnfAlgo::HasNodeAttr(kTensorDumpFlag, cnode)) {
         cnode->set_fullname_with_scope(scope_name);
@@ -206,17 +208,17 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   device_ctx_ = device_contexts[0];
-  if (DumpJsonParser::GetInstance().e2e_dump_enabled() && !graphs.empty()) {
+  if (datadump::DumpJsonParser::GetInstance().e2e_dump_enabled() && !graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
     auto graph = graphs[0];
     bool is_dataset_graph = graph->IsDatasetGraph();
-    uint32_t cur_step = DumpJsonParser::GetInstance().cur_dump_iter();
-    if (cur_step == 1 && DumpJsonParser::GetInstance().GetDatasetSink()) {
+    uint32_t cur_step = datadump::DumpJsonParser::GetInstance().cur_dump_iter();
+    if (cur_step == 1 && datadump::DumpJsonParser::GetInstance().GetDatasetSink()) {
       uint32_t init_step = 0;
-      DumpJsonParser::GetInstance().UpdateDumpIter(init_step);
+      datadump::DumpJsonParser::GetInstance().UpdateDumpIter(init_step);
       MS_LOG(INFO) << "In dataset sink mode, reset step to init_step: " << init_step;
     }
-    DumpJsonParser::GetInstance().SetDatasetSink(is_dataset_graph);
+    datadump::DumpJsonParser::GetInstance().SetDatasetSink(is_dataset_graph);
   }
   MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
@@ -224,18 +226,18 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   if (!graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
     auto graph = graphs[0];
-    std::string error_info = CheckDatasetSinkMode(graph);
+    std::string error_info = datadump::CheckDatasetSinkMode(graph);
     if (!error_info.empty()) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
     }
   }
-  auto debugger = Debugger::GetInstance();
+  auto debugger = datadump::Debugger::GetInstance();
   if (debugger != nullptr && debugger->DebuggerBackendEnabled()) {
     debugger->PreExecuteGraphDebugger(graphs, origin_parameters_order);
   }
 #endif
-  if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
-    DumpJsonParser::GetInstance().ClearGraph();
+  if (datadump::DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+    datadump::DumpJsonParser::GetInstance().ClearGraph();
     if (graphs.size() != device_contexts.size()) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), "Graph num:" + std::to_string(graphs.size()) +
                                                          " is not equal to device context size:" +
@@ -245,7 +247,7 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
       MS_EXCEPTION_IF_NULL(graphs[i]);
       MS_EXCEPTION_IF_NULL(device_contexts[i]);
       if (device_contexts[i]->GetDeviceType() == device::DeviceType::kCPU) {
-        DumpJsonParser::GetInstance().SaveGraph(graphs[i].get());
+        datadump::DumpJsonParser::GetInstance().SaveGraph(graphs[i].get());
       }
     }
   }
@@ -260,7 +262,7 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
  */
 void DebugActor::DebugOnStepEnd(OpContext<KernelTensor> *const, const AID *, int total_running_count_, int sink_size_) {
   MS_LOG(INFO) << "Debug on step end. total_running_count is: " << total_running_count_
-               << "; total user_dump_step is: " << DumpJsonParser::GetInstance().cur_dump_iter();
+               << "; total user_dump_step is: " << datadump::DumpJsonParser::GetInstance().cur_dump_iter();
   auto context = MsContext::GetInstance();
   auto is_kbyk = context->IsKByKExecutorMode();
   MS_EXCEPTION_IF_NULL(context);
@@ -277,25 +279,25 @@ void DebugActor::DebugOnStepEnd(OpContext<KernelTensor> *const, const AID *, int
   device_ctx_->device_res_manager_->SyncAllStreams();
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
-  if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
-    CPUE2eDump::DumpParametersData();
-    CPUE2eDump::DumpConstantsData();
+  if (datadump::DumpJsonParser::GetInstance().GetIterDumpFlag()) {
+    datadump::CPUE2eDump::DumpParametersData();
+    datadump::CPUE2eDump::DumpConstantsData();
   }
 
 #ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
+  auto debugger = datadump::Debugger::GetInstance();
   if (debugger != nullptr) {
     // Reset exec_order for the next step
     exec_order_ = 0;
     debugger->Debugger::PostExecuteGraphDebugger();
   }
-  DumpJsonParser::GetInstance().UpdateDumpIter(step_count_);
+  datadump::DumpJsonParser::GetInstance().UpdateDumpIter(step_count_);
   MS_LOG(INFO) << "UpdateDumpIter: " << step_count_;
 #endif
 }
 
 void DebugActor::Finalize() {
-  DumpJsonParser::GetInstance().PrintUnusedKernel();
+  datadump::DumpJsonParser::GetInstance().PrintUnusedKernel();
 #ifdef ENABLE_DEBUGGER
   datadump::DumpMemManager::GetInstance().ClearCache();
 #endif

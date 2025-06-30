@@ -60,18 +60,18 @@
 #endif
 #include "backend/common/session/session_factory.h"
 #ifdef ENABLE_DEBUGGER
-#include "debug/tensor_load.h"
-#include "debug/debugger/proto_exporter.h"
+#include "debug/datadump/tensor_load.h"
+#include "debug/datadump/proto_exporter.h"
 #endif
-#include "include/backend/debug/debugger/proto_exporter.h"
+#include "include/backend/debug/datadump/proto_exporter.h"
 #ifdef ENABLE_DUMP_IR
 #include "debug/rdr/graph_exec_order_recorder.h"
 #include "include/common/debug/rdr/recorder_manager.h"
 #include "debug/rdr/graph_recorder.h"
 #include "runtime/hardware/device_context_manager.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "include/backend/debug/data_dump/e2e_dump.h"
+#include "debug/dump/dump_json_parser.h"
+#include "include/backend/debug/datadump/e2e_dump.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 
@@ -1434,7 +1434,7 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   bool save_graphs = context_ptr->CanDump(kIntroductory);
-  auto &json_parser = DumpJsonParser::GetInstance();
+  auto &json_parser = datadump::DumpJsonParser::GetInstance();
   json_parser.Parse();
   if (!save_graphs && !json_parser.e2e_dump_enabled() && !json_parser.async_dump_enabled() &&
       !mindspore::RecorderManager::Instance().RdrEnable()) {
@@ -1476,12 +1476,12 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       MS_LOG(INFO) << "Dump graph and exeorder for graph: " << graph->graph_id()
                    << ", root_graph_id: " << graph->root_graph_id() << ", rank_id: " << rank_id;
       std::string target_dir = root_dir + "/graphs";
-      std::string cst_file_dir = GenerateDumpPath(graph->root_graph_id(), rank_id, true);
+      std::string cst_file_dir = datadump::GenerateDumpPath(graph->root_graph_id(), rank_id, true);
       std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
-      DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, kDebugWholeStack);
+      datadump::DumpIRProtoWithSrcInfo(graph, final_graph, target_dir, datadump::kDebugWholeStack);
       if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
         // Dump constant data for old runtime ascend.
-        DumpConstantInfo(graph, cst_file_dir);
+        datadump::DumpConstantInfo(graph, cst_file_dir);
       }
       DumpIR("trace_code_graph", graph, true, kWholeStack, ir_file_path);
       DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(graph->graph_id()) + ".csv", root_dir,

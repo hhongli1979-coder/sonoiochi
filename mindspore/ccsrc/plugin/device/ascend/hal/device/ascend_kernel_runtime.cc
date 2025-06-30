@@ -33,8 +33,8 @@
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/event/ascend_event.h"
 #include "debug/profiler/profiling.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
-#include "include/backend/debug/data_dump/e2e_dump.h"
+#include "debug/dump/dump_json_parser.h"
+#include "include/backend/debug/datadump/e2e_dump.h"
 #include "utils/trace_base.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/parallel_context.h"
@@ -537,7 +537,7 @@ bool AscendKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size,
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream);
   if (!common::IsCompileSimulation()) {
-    if (ACL_SUCCESS !=
+    if (ACL_ERROR_NONE !=
         CALL_ASCEND_API(aclrtMemcpyAsync, dst, size, src, size, static_cast<aclrtMemcpyKind>(kind), stream)) {
       MS_LOG(ERROR) << "Call runtime rtMemcpyAsync error.";
       return false;

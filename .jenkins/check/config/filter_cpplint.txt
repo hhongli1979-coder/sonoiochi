@@ -64,7 +64,7 @@
 "mindspore/mindspore/ccsrc/runtime/pynative/op_function/func_object.h"
 "mindspore/mindspore/ops/kernel/cpu/dct_cpu_kernel.cc"
 "mindspore/mindspore/ops/kernel/cpu/utils/fft_helper.h"                             "build/include_subdir"
-"mindspore/mindspore/ccsrc/debug/data_dump/npy_header.h"
+"mindspore/mindspore/ccsrc/debug/dump/npy_header.h"
 "mindspore/mindspore/ccsrc/plugin/res_manager/ascend/collective/lowlatency_communication_group.h"       "build/include_subdir"
 "mindspore/mindspore/ccsrc/plugin/res_manager/ascend/collective/lowlatency_communication_group.h"       "build/namespaces"
 "mindspore/mindspore/ccsrc/memory/mem_pool/mem_tracker.cc"                                 "whitespace/indent"

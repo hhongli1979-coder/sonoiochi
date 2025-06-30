@@ -54,7 +54,7 @@
 #include "utils/ms_utils.h"
 #include "utils/info.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
+#include "include/backend/debug/datadump/debugger.h"
 #endif
 #include "debug/profiler/profiling.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
@@ -1709,7 +1709,7 @@ void MSBackendBase::CreateTensorArgs(const VectorRef &args, const GraphCompilerI
 
 #ifdef ENABLE_DEBUGGER
 void MSBackendBase::SetDebuggerInit() const {
-  auto debugger_ = Debugger::GetInstance();
+  auto debugger_ = datadump::Debugger::GetInstance();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(debugger_);

@@ -61,12 +61,12 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/data_dump/e2e_dump.h"
-#include "debug/debugger/proto_exporter.h"
-#include "include/backend/debug/data_dump/dump_utils.h"
-#include "debug/tensor_load.h"
+#include "include/backend/debug/datadump/e2e_dump.h"
+#include "debug/datadump/proto_exporter.h"
+#include "include/backend/debug/datadump/dump_utils.h"
+#include "debug/datadump/tensor_load.h"
 #endif
-#include "include/backend/debug/debugger/proto_exporter.h"
+#include "include/backend/debug/datadump/proto_exporter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_runtime.h"
 #include "plugin/device/gpu/hal/device/gpu_stream_assign.h"
@@ -87,7 +87,7 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
 
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 
 namespace mindspore {
@@ -113,7 +113,7 @@ void GPUSession::Init(uint32_t device_id) {
     MS_LOG(EXCEPTION) << "windows not support nccl.";
 #endif
   }
-  auto &json_parser = DumpJsonParser::GetInstance();
+  auto &json_parser = datadump::DumpJsonParser::GetInstance();
   // Dump json config file if dump is enabled for GPU old runtime.
   json_parser.CopyDumpJsonToDir(rank_id_);
   json_parser.CopyMSCfgJsonToDir(rank_id_);
@@ -511,7 +511,7 @@ void GPUSession::Dump(const std::shared_ptr<KernelGraph> &kernel_graph) const {
     E2eDump::DumpRunIter(kernel_graph, rank_id_);
     E2eDump::DumpData(kernel_graph.get(), rank_id_, debugger_.get());
   } else {
-    DumpJsonParser::GetInstance().UpdateDumpIter();
+    datadump::DumpJsonParser::GetInstance().UpdateDumpIter();
   }
 }
 

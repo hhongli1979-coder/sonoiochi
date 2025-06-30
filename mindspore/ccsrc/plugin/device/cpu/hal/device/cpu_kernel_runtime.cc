@@ -37,7 +37,7 @@
 #include "utils/shape_utils.h"
 #include "utils/profile.h"
 #include "utils/trace_base.h"
-#include "debug/data_dump/cpu_e2e_dump.h"
+#include "debug/datadump/cpu_e2e_dump.h"
 #include "include/common/debug/env_config_parser.h"
 #ifdef MEM_REUSE_DEBUG
 #include "backend/common/mem_reuse/mem_reuse_checker.h"
@@ -481,7 +481,7 @@ void CPUKernelRuntime::RunKernel(const CNodePtr &kernel, bool iter_dump_flag, ui
     MS_LOG(EXCEPTION) << e.what() << trace::DumpSourceLines(kernel);
   }
   if (iter_dump_flag) {
-    CPUE2eDump::DumpCNodeData(kernel, graph_id);
+    datadump::CPUE2eDump::DumpCNodeData(kernel, graph_id);
   }
   profiler_inst->OpDataProducerEnd();
   if (!ret) {
@@ -544,7 +544,7 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
 
   auto kernels = kernel_graph.execution_order();
 
-  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  auto &dump_json_parser = datadump::DumpJsonParser::GetInstance();
   bool iter_dump_flag = dump_json_parser.GetIterDumpFlag();
   uint32_t graph_id = kernel_graph.graph_id();
 #ifdef ENABLE_DUMP_IR
@@ -555,8 +555,8 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
     RunKernel(kernel, iter_dump_flag, graph_id);
   }
   if (iter_dump_flag) {
-    CPUE2eDump::DumpParameters(&kernel_graph, graph_id);
-    CPUE2eDump::DumpConstants(&kernel_graph, graph_id);
+    datadump::CPUE2eDump::DumpParameters(&kernel_graph, graph_id);
+    datadump::CPUE2eDump::DumpConstants(&kernel_graph, graph_id);
   }
   if (graph_id == 0) {
     dump_json_parser.UpdateDumpIter();

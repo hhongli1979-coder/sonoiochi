@@ -58,9 +58,9 @@
 #endif
 #include "include/common/utils/comm_manager.h"
 #ifdef ENABLE_DEBUGGER
-#include "include/backend/debug/debugger/debugger.h"
+#include "include/backend/debug/datadump/debugger.h"
 #endif
-#include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "debug/dump/dump_json_parser.h"
 #include "backend/common/pass/optimize_updatestate.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/expander/fallback/expander_fallback.h"
@@ -138,7 +138,7 @@ void GPUDeviceContext::Initialize() {
   }
 
   MS_LOG(INFO) << "Set rank id " << rank_id << " for dumping.";
-  auto &json_parser = DumpJsonParser::GetInstance();
+  auto &json_parser = datadump::DumpJsonParser::GetInstance();
   json_parser.Parse();
   json_parser.CopyDumpJsonToDir(rank_id);
   json_parser.CopyMSCfgJsonToDir(rank_id);
