@@ -22,11 +22,13 @@
 #include <limits>
 
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
+#include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -52,7 +54,8 @@ void CheckDryRun(const CNodePtr &kernel_) {
   static auto enabled_profile = common::GetCompileConfig("COMPILE_PROFILE") == "1";
   if (is_dry_run_mode && !enabled_profile) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_)
-      << "The dry run mode can not support dynamic shape graph which contains value depend or computing depend kernel:"
+      << "The dry run mode can not support dynamic shape graph which contains value depend or computing depend "
+         "kernel:"
       << kernel_->fullname_with_scope()
       << ", launch kernel is skipped for dry run mode, which leads to fail to GetValue for infer "
          "shape of these value depend or computing depend kernel. You can only simulate compile graph and not do "
@@ -264,7 +267,6 @@ KernelRunner::KernelRunner(const std::string &name, const CNodePtr &kernel, cons
 
   enable_uce_ = UCEException::IsEnableUCE();
   enable_arf_ = UCEException::GetInstance().enable_arf();
-  is_high_perf_mode_ = IsRunHighPerfMode();
 }
 
 void KernelRunner::Init() {
@@ -491,8 +493,8 @@ void KernelRunner::InitOutputInfo() {
 
 void KernelRunner::InitWorkspaceInfo() {
   MS_EXCEPTION_IF_NULL(kernel_info_);
-  // The size of workspace maybe changed in dynamic shape, so put workspace_address in the end of memory_alloc_list_ and
-  // memory_free_list_, for the operation of dynamic_shape condition in FetchWorkspaceDeviceTensor.
+  // The size of workspace maybe changed in dynamic shape, so put workspace_address in the end of memory_alloc_list_
+  // and memory_free_list_, for the operation of dynamic_shape condition in FetchWorkspaceDeviceTensor.
   const auto &workspace_kernel_tensor_list = kernel_info_->workspace_kernel_tensor_list();
   const auto &somas_workspace = kernel_info_->somas_workspace_result();
   bool workspace_need_somas = false;
@@ -790,14 +792,20 @@ void *KernelRunner::GetSomasDevicePtr(size_t offset) const {
 }
 
 void KernelRunner::TraceDynamicMemory() {
+  bool enable_capture_graph = GraphCaptureManager::GetInstance().GetEnableGraphCapture();
   for (size_t i = 0; i < output_kernel_tensors_.size(); i++) {
     const auto &kernel_tensor = output_kernel_tensors_[i];
-    if (!is_output_kernel_[i] && kernel_tensor->pointer_ref_count()->new_ref_count() != SIZE_MAX) {
-      MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(
-        std::make_shared<KernelMemoryTraceBlock>(kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(),
-                                                 kOutputMem, i, kernel_tensor.get()),
-        device_contexts_[0]);
+    // If enable kernel launch capture, the kernel output as graph output will be captured and can not changed, so need
+    // trace the graph output kernel tensor device address, which device memory will be allocated and released with the
+    // whole graph.
+    if ((is_output_kernel_[i] && !enable_capture_graph) ||
+        kernel_tensor->pointer_ref_count()->new_ref_count() == SIZE_MAX) {
+      continue;
     }
+    MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(
+      std::make_shared<KernelMemoryTraceBlock>(kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(), kOutputMem,
+                                               i, kernel_tensor.get()),
+      device_contexts_[0]);
   }
 
   for (size_t i = 0; i < workspace_kernel_tensors_.size(); i++) {
@@ -1133,7 +1141,7 @@ void KernelRunner::FetchOutputDeviceTensor(OpContext<KernelTensor> *const contex
   }
 }
 
-void KernelRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context) {
+void KernelRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context, bool high_perf) {
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelInfer, GetAID().Name());
   if (IsRunningFailed(context)) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Run failed and early stop infer shape for kernel: "
@@ -1148,10 +1156,17 @@ void KernelRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context)
     InferShape();
   }
 
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto resize_task = [context, this, high_perf]() {
+      KernelAsyncResizeActor::GetInstance()->ResizeKernelModV2(context, this, high_perf);
+    };
+    RuntimePipeline::GetInstance().resize_queue()->Push(std::move(resize_task));
+  } else {
+    Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this, high_perf);
+  }
 }
 
-void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context) {
+void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context, bool high_perf) {
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelResize, GetAID().Name());
   if (IsRunningFailed(context)) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Run failed and early stop resize for kernel: "
@@ -1177,39 +1192,24 @@ void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const con
     FetchOutputDeviceTensor(context);
   }
 
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
-}
-
-bool KernelRunner::IsRunHighPerfMode() {
-  // These high performance checking flag should be confirmed in compilation phase.
-  // They should not be changed in runtime phase so that we could reach optimal performance by avoiding condition
-  // judgement.
-  std::vector<bool> conditions = {
-    common::IsEnableRuntimeConfig(common::kRuntimeDisableHPMode),
-    debug_aid_ != nullptr,
-    recorder_aid_ != nullptr,
-    EnableExecuteOrderDump(),
-    device::tracker::MemTrackerManager::GetInstance().IsEnabled(),
-    device::tracker::MemTrackerManager::GetInstance().enable_memory_debug_info(),
-    UCEException::IsEnableUCE(),
-    mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking(),
-    common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC") == "1",
-    IsNeedProfilieMemoryLog(),
-  };
-  // When this function returns false, it means performance is not cirtical in this context.
-  // Otherwise runtime will launch kernels with high performance.
-  return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
-}
-
-void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context) {
-  if (is_high_perf_mode_) {
-    ExecuteLaunchKernelTaskHP(context);
+  if (high_perf) {
+    if (EnableRuntimeNewPipeline()) {
+      auto launch_task = [context, this]() { KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2HP(context, this); };
+      RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+    } else {
+      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2HP, context, this);
+    }
   } else {
-    ExecuteLaunchKernelTaskDebug(context);
+    if (EnableRuntimeNewPipeline()) {
+      auto launch_task = [context, this]() { KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2(context, this); };
+      RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+    } else {
+      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+    }
   }
 }
 
-void KernelRunner::ExecuteLaunchKernelTaskDebug(OpContext<KernelTensor> *const context) {
+void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context) {
   if (MS_UNLIKELY(IsRunningFailed(context))) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Run failed and early stop launch kernel: "
                                          << kernel_->fullname_with_scope();
@@ -1238,9 +1238,6 @@ void KernelRunner::ExecuteLaunchKernelTaskDebug(OpContext<KernelTensor> *const c
   if (MS_UNLIKELY(ActorDispatcher::has_kernel_need_user_data())) {
     PreLaunchKernel(context);
   }
-
-  // 2. Launch kernel if need.
-  device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
 
   if (MS_UNLIKELY(debug_aid_ != nullptr)) {
     ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPreLaunch, kernel_, input_kernel_tensors_,
@@ -1309,9 +1306,6 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
   if (MS_UNLIKELY(ActorDispatcher::has_kernel_need_user_data())) {
     PreLaunchKernel(context);
   }
-
-  // 2. Launch kernel if need.
-  device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
 
   if (!LaunchKernelHP(context, IsSkippedLaunch(kernel_, nullptr))) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
@@ -1585,8 +1579,7 @@ bool KernelRunner::LaunchKernelHP(OpContext<KernelTensor> *const context, bool i
   bool ret = true;
   if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
     if (!is_skip_launch) {
-      ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernelHP(
-        kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
+      ret = kernel_mod_->Launch(input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, stream_);
     }
   } else {
     auto &multi_stream_controller =
@@ -1594,16 +1587,19 @@ bool KernelRunner::LaunchKernelHP(OpContext<KernelTensor> *const context, bool i
     if (!ActorDispatcher::enable_async_launch_kernel()) {
       std::lock_guard<std::mutex> lock(multi_stream_controller->GetStreamMutex(kernel_info_->stream_id()));
       ProcessMultiStreamBeforeKernelLaunch(context);
-      ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernelHP(
-        kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
+      if (!is_skip_launch) {
+        ret = kernel_mod_->Launch(input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, stream_);
+      }
       ProcessMultiStreamAfterKernelLaunch(context);
     } else {
       ProcessMultiStreamBeforeKernelLaunch(context);
-      ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernelHP(
-        kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
+      if (!is_skip_launch) {
+        ret = kernel_mod_->Launch(input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, stream_);
+      }
       ProcessMultiStreamAfterKernelLaunch(context);
     }
   }
+
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch kernel: " << kernel_->fullname_with_scope();
   RecoverInputs();
   return ret;
