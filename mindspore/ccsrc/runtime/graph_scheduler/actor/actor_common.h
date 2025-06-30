@@ -490,6 +490,8 @@ bool EnableAsyncInfer();
 
 bool EnableTraceMemory();
 
+void ResetPipelineStatus();
+void ResetTraceMemoryStatus();
 void ResetPipelineAndTraceMemoryStatus();
 
 // Kernel by kernel sub graph execute mode need not send actor message by kernel actor, just launch all kernels in
@@ -506,6 +508,11 @@ bool EnableInputOptimize();
 bool EnableRuntimePipeline();
 
 bool EnableParallelDispatchKernel();
+
+inline bool EnableRuntimeNewPipeline() {
+  static bool disabale_new_pipeline = common::IsDisableRuntimeConfig("new_pipeline");
+  return !disabale_new_pipeline;
+}
 
 // If enable async launch kernel, wait all kernels launch task finish.
 // If enable infer->resize->launch pipeline, also wait all infer, resize and launch task finish.

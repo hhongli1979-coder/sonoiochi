@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/control_flow/condition_switch_runner.h"
 #include "runtime/graph_scheduler/actor/control_flow/condition_gather_runner.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 
 namespace mindspore {
 namespace runtime {
@@ -114,15 +115,28 @@ void ConditionSwitchRunner::UpdateRefDeviceAddress(OpContext<KernelTensor> *cons
   }
 }
 
-void ConditionSwitchRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context) {
+void ConditionSwitchRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context, bool high_perf) {
   MS_EXCEPTION_IF_NULL(kernel_);
   MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope();
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this);
+
+  if (EnableRuntimeNewPipeline()) {
+    auto resize_task = [context, this, high_perf]() {
+      KernelAsyncResizeActor::GetInstance()->ResizeKernelModV2(context, this, high_perf);
+    };
+    RuntimePipeline::GetInstance().resize_queue()->Push(std::move(resize_task));
+  } else {
+    Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this, high_perf);
+  }
   MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel_->fullname_with_scope();
 }
 
-void ConditionSwitchRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context) {
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+void ConditionSwitchRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context, bool) {
+  if (EnableRuntimeNewPipeline()) {
+    auto launch_task = [context, this]() { KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2(context, this); };
+    RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+  } else {
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+  }
 }
 
 void ConditionSwitchRunner::UpdateMemoryFreeList(OpContext<KernelTensor> *const context) {
@@ -203,6 +217,10 @@ void ConditionSwitchRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *con
     SendMemoryFreeReq(context);
   }
   MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+}
+
+void ConditionSwitchRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const context) {
+  ExecuteLaunchKernelTask(context);
 }
 
 void ConditionSwitchRunner::CollectMemoryFreeList(size_t index) {
