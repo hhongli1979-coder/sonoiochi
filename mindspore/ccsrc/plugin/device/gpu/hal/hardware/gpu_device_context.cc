@@ -19,6 +19,7 @@
 #include <dlfcn.h>
 #include <libgen.h>
 #endif
+#include <map>
 #include <tuple>
 #include <utility>
 #include <unordered_set>
@@ -206,20 +207,10 @@ size_t GPUDeviceResManager::GetUsedMemPeakStatistics() const { return gpu_res_ma
 size_t GPUDeviceResManager::GetReservedMemPeakStatistics() const {
   return gpu_res_manager_->GetReservedMemPeakStatistics();
 }
-std::unordered_map<std::string, std::size_t> GPUDeviceResManager::GetBlockCountsStatistics() const {
-  return gpu_res_manager_->GetBlockCountsStatistics();
+std::map<std::string, std::size_t> GPUDeviceResManager::GetMemBlockStatistics() const {
+  return gpu_res_manager_->GetMemBlockStatistics();
 }
-std::unordered_map<std::string, std::size_t> GPUDeviceResManager::GetBlockUnitSizeStatistics() const {
-  return gpu_res_manager_->GetBlockUnitSizeStatistics();
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUDeviceResManager::GetCommonMemBlocksInfoStatistics() const {
-  return gpu_res_manager_->GetCommonMemBlocksInfoStatistics();
-}
-std::unordered_map<device::DeviceMemPtr, std::unordered_map<std::string, size_t>>
-GPUDeviceResManager::GetPersistentMemBlocksInfoStatistics() const {
-  return gpu_res_manager_->GetPersistentMemBlocksInfoStatistics();
-}
+MemBlocksInfo GPUDeviceResManager::GetMemBlocksInfo() const { return gpu_res_manager_->GetMemBlocksInfo(); }
 void GPUDeviceResManager::ResetMaxMemoryReserved() { gpu_res_manager_->ResetMaxMemoryReserved(); }
 void GPUDeviceResManager::ResetMaxMemoryAllocated() { gpu_res_manager_->ResetMaxMemoryAllocated(); }
 
