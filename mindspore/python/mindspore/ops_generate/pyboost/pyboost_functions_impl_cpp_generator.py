@@ -73,6 +73,7 @@ class PyboostFunctionsImplGenerator(BaseGenerator):
         self.OP_DEF_INC_HEAD_TEMPLATE = template.OP_DEF_INC_HEAD_TEMPLATE
 
         self.PYBOOST_CORE_BODY_TEMPLATE = template.PYBOOST_CORE_BODY_TEMPLATE
+        self.PYBOOST_CORE_BODY_VIEW_TEMPLATE = template.PYBOOST_CORE_BODY_VIEW_TEMPLATE
         self.PYBOOST_CORE_BODY_COMM_TEMPLATE = template.PYBOOST_CORE_BODY_COMM_TEMPLATE
         self.PYBOOST_CORE_BODY_SYNC_TEMPLATE = template.PYBOOST_CORE_BODY_SYNC_TEMPLATE
 
@@ -312,5 +313,7 @@ class PyboostFunctionsImplGenerator(BaseGenerator):
         if len(op_proto.op_returns) == 1 and is_tensor_list(op_proto.op_returns[0]):
             # op output size is unknown
             return self.PYBOOST_CORE_BODY_SYNC_TEMPLATE
+        if op_proto.op_name in ["reshape", "expand_dims"]:
+            return self.PYBOOST_CORE_BODY_VIEW_TEMPLATE
         return self.PYBOOST_CORE_BODY_COMM_TEMPLATE \
             if op_proto.op_dispatch.is_comm_op else self.PYBOOST_CORE_BODY_TEMPLATE
