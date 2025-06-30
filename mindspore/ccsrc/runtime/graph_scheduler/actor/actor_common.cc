@@ -359,10 +359,6 @@ bool EnableRuntimePipeline() {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    return false;
-  }
-
   if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
     return false;
   }
@@ -970,6 +966,21 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
     device_tensor->IncreaseNewRefCount(from_aid.Name());
     MS_LOG(DEBUG) << from_aid.Name() << " input size is 0, outer index" << outer_index
                   << ", inner index: " << inner_index << ", address: " << device_tensor << ".";
+    return;
+  }
+
+  if (graph_parameter_store->GetOffloaded(outer_index, inner_index)) {
+    MS_EXCEPTION_IF_NULL(tensor->device_address());
+    if (tensor->device_address()->GetDeviceType() != kernel_tensor->device_address()->GetDeviceType()) {
+      MS_LOG(EXCEPTION) << "Device type of tensor's DeviceAddress[" << tensor->device_address()->GetDeviceType()
+                        << "] is different from device type of KernelTensor's DeviceAddress["
+                        << kernel_tensor->device_address()->GetDeviceType() << "].";
+    }
+    const auto tensor_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    MS_EXCEPTION_IF_NULL(tensor_device_address);
+    MS_LOG(DEBUG) << "Set DeviceAddress[" << tensor_device_address.get()
+                  << "] to KernelTensor for offload parameter: " << node->fullname_with_scope();
+    kernel_tensor->set_device_address(tensor_device_address);
     return;
   }
 
