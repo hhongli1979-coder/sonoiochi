@@ -31,7 +31,8 @@
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
-#include "common/device_type.h"
+#include "ir/device_type.h"
+#include "common/kernel_visible.h"
 
 namespace mindspore {
 namespace device {
@@ -45,6 +46,7 @@ namespace ascend {
 class AscendKernelRuntime;
 class AscendRuntimeCore;
 class AscendMemoryManager;
+class AscendResManager;
 class DataDumper;
 namespace tasksink {
 class TaskGenerator;
@@ -54,6 +56,7 @@ namespace gpu {
 class GPUKernelRuntime;
 class GPUMemoryManager;
 class GPUDeviceContext;
+class GPUResManager;
 }  // namespace gpu
 }  // namespace device
 class SingleOpInferSession;
@@ -361,38 +364,9 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   virtual DeviceAddressPtr CloneDeviceAddress() { MS_LOG(EXCEPTION) << "Not implemented."; }
 
-  virtual bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size) {
-    return true;
-  }
-  virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr,
-                                 size_t stream_id = SIZE_MAX) const {
-    return true;
-  }
-  virtual bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
-                                 const std::string &format, size_t stream_id = SIZE_MAX) const {
-    return true;
-  }
-
-  virtual bool AsyncHostToDevice(size_t size, const void *host_ptr, size_t stream_id = SIZE_MAX) const { return true; }
-  virtual bool AsyncDeviceToHost(size_t size, void *host_ptr, size_t stream_id = SIZE_MAX) const { return true; }
-
-  // Asynchronously copy host memory to device side.
-  virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
-  // Asynchronously copy device memory to host side.
-  virtual bool AsyncDeviceToHost(const ShapeVector &, size_t, TypeId, void *, size_t) const { return true; }
-  // Synchronously copy device memory to device side.
-  virtual bool SyncDeviceToDevice(const DeviceSync *) const { return true; }
-  virtual bool SyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
-    return true;
-  }
-  // Asynchronously copy device memory to device side.
-  virtual bool AsyncDeviceToDevice(const DeviceAddress *, size_t stream_id = SIZE_MAX) const { return true; }
-  virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
-  virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
-
   const void *GetPtr() const;
   void set_ptr(void *ptr);
-  size_t GetSize() const;
+  size_t GetSize() const override;
   void SetSize(size_t size);
 
   std::string format() const;
@@ -416,10 +390,10 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void set_need_recycle(bool need_recycle);
   void set_status(DeviceAddressStatus status);
   DeviceAddressStatus status() const;
-  virtual DeviceType GetDeviceType() const;
   void *GetMutablePtr() const override;
   // Get the shape vector for Tensor/Sequence/Scalar.
   const ShapeVector &GetShapeVector() const;
+  void SetShapeVector(const ShapeVector &shape_vector);
 
   const TensorStorageInfoPtr GetTensorStorageInfo() const override;
   void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info);
@@ -431,7 +405,7 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void set_device_id(uint32_t device_id);
 
   void set_stream_id(uint32_t stream_id);
-  const uint32_t stream_id() const;
+  const uint32_t stream_id() const override;
 
   bool managed_by_somas() const;
   void set_managed_by_somas(bool managed_by_somas);
@@ -470,11 +444,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void IncreaseDynamicRefCount(const std::string &op_object, int32_t increase_cnt);
   void IncreaseDynamicRefCount(const std::string &op_object);
   int32_t DecreaseDynamicRefCount(const std::string &op_object);
-
-  virtual mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
-                                                     TypeId host_type, bool trans_flag, bool async_copy = true) const {
-    return nullptr;
-  }
 
   // Return whether DeviceAddress has a valid ptr.
   virtual bool IsPtrValid() const;
@@ -542,7 +511,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void UpdateFlag(size_t flag);
   void ClearFlag(size_t flag);
   std::pair<AnfNodeWeakPtr, size_t> node_index() const;
-  void set_deleter(const std::function<void(uint8_t *)> &deleter);
+  void set_deleter(const std::function<void(uint8_t *)> &deleter) override;
+  void SetPointerRefCountDeleter(std::function<void(void *, bool)> &&deleter) override;
   std::function<void(uint8_t *)> deleter() const;
 
   // For output of pyexecute kernel, the input data is stored in user data and the handler is used to sync data from
@@ -564,6 +534,40 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   size_t size() const { return address_common_->size_; }
 
  protected:
+  virtual mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
+                                                     TypeId host_type, bool trans_flag, bool async_copy = true) const {
+    return nullptr;
+  }
+
+  virtual bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size) {
+    return true;
+  }
+  virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
+  virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
+  virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr,
+                                 size_t stream_id = SIZE_MAX) const {
+    return true;
+  }
+  virtual bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
+                                 const std::string &format, size_t stream_id = SIZE_MAX) const {
+    return true;
+  }
+
+  virtual bool AsyncHostToDevice(size_t size, const void *host_ptr, size_t stream_id = SIZE_MAX) const { return true; }
+  virtual bool AsyncDeviceToHost(size_t size, void *host_ptr, size_t stream_id = SIZE_MAX) const { return true; }
+
+  // Asynchronously copy host memory to device side.
+  virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
+  // Asynchronously copy device memory to host side.
+  virtual bool AsyncDeviceToHost(const ShapeVector &, size_t, TypeId, void *, size_t) const { return true; }
+  // Synchronously copy device memory to device side.
+  virtual bool SyncDeviceToDevice(const DeviceSync *) const { return true; }
+  virtual bool SyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
+    return true;
+  }
+  // Asynchronously copy device memory to device side.
+  virtual bool AsyncDeviceToDevice(const DeviceAddress *, size_t stream_id = SIZE_MAX) const { return true; }
+
   // address basic info
   AddressCommonPtr address_common_{nullptr};
 
@@ -626,9 +630,11 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   friend class mindspore::device::gpu::GPUKernelRuntime;
   friend class mindspore::device::gpu::GPUMemoryManager;
   friend class mindspore::device::gpu::GPUDeviceContext;
+  friend class mindspore::device::gpu::GPUResManager;
   friend class mindspore::device::ascend::AscendKernelRuntime;
   friend class mindspore::device::ascend::AscendRuntimeCore;
   friend class mindspore::device::ascend::AscendMemoryManager;
+  friend class mindspore::device::ascend::AscendResManager;
   friend class mindspore::device::ascend::DataDumper;
   friend class mindspore::SingleOpInferSession;
   friend class mindspore::RuntimeUtils;

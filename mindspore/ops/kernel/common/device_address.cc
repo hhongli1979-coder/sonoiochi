@@ -197,14 +197,14 @@ void DeviceAddress::set_status(DeviceAddressStatus status) { status_ = status; }
 
 DeviceAddressStatus DeviceAddress::status() const { return status_; }
 
-DeviceType DeviceAddress::GetDeviceType() const { return DeviceType::kUnknown; }
-
 void *DeviceAddress::GetMutablePtr() const {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   return GetDevicePtr();
 }
 
 const ShapeVector &DeviceAddress::GetShapeVector() const { return address_common_->shape_vector_; }
+
+void DeviceAddress::SetShapeVector(const ShapeVector &shape_vector) { address_common_->shape_vector_ = shape_vector; }
 
 const TensorStorageInfoPtr DeviceAddress::GetTensorStorageInfo() const {
   if (address_common_ == nullptr) {
@@ -409,6 +409,10 @@ void DeviceAddress::ClearFlag(size_t flag) { CLEAR_FLAG(flag_, flag); }
 std::pair<AnfNodeWeakPtr, size_t> DeviceAddress::node_index() const { return node_index_; }
 
 void DeviceAddress::set_deleter(const std::function<void(uint8_t *)> &deleter) { deleter_ = deleter; }
+
+void DeviceAddress::SetPointerRefCountDeleter(std::function<void(void *, bool)> &&deleter) {
+  pointer_ref_count()->set_deleter(deleter);
+}
 
 std::function<void(uint8_t *)> DeviceAddress::deleter() const { return deleter_; }
 

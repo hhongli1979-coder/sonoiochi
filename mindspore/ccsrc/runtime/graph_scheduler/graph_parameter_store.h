@@ -104,6 +104,8 @@ class BACKEND_EXPORT GraphParameterStore {
     auto &kernel_tensor_with_info = parameter_kernel_tensors_[outer_idx][inner_idx];
     if (kernel_tensor_with_info.second.first != SIZE_MAX) {
       kernel_tensor_with_info.second.first++;
+      MS_LOG(DEBUG) << "Increase use count:" << kernel_tensor_with_info.second.first
+                    << " for parameter store outer index:" << outer_idx << " inner index:" << inner_idx;
     }
     parameter_used_times_[outer_idx][inner_idx]++;
   }
@@ -192,7 +194,7 @@ class BACKEND_EXPORT GraphParameterStore {
   size_t GetNonWeightParameterNum();
 
   // Insert host tensor data and src device tensor into callback to avoid release before async copy finished.
-  void InsertTensorDataIntoCallback(const TensorDataPtr &tensor_data);
+  void InsertDeviceTensorIntoCallback(const DeviceSyncPtr &device_tensor);
 
   void SetPositionTensor(size_t outer_index, bool is_tensor);
   bool GetPositionTensor(size_t outer_index);
@@ -242,7 +244,7 @@ class BACKEND_EXPORT GraphParameterStore {
   std::vector<std::vector<TensorPtr>> buffers_;
   size_t buffer_size_{0};
   // Protect async copy finished before release.
-  std::vector<TensorDataPtr> tensor_data_in_callback_;
+  std::vector<DeviceSyncPtr> device_tensor_in_callback_;
   // Record the dynamic shape for each position.
   std::vector<std::vector<bool>> is_dynamic_;
   // Record the tensor shape for inference.
