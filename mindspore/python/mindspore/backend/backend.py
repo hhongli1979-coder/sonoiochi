@@ -16,19 +16,22 @@
 """Backend interfaces."""
 
 from mindspore._c_expression import JitExecutor_, dump_kernel_graph, dump_exec_order
-from mindspore.common.api import _get_args_for_run, _convert_python_data
+from mindspore.common.api import _get_args_for_run, _convert_python_data, _handle_func_args
 
 class _BackendGraph:
     """
     Represents the output by backend graph build.
     """
-    def __init__(self, backend_type, graph_id, func_graph, compile_args, phase, enable_tuple_broaden):
+    def __init__(self, backend_type, graph_id, func_graph, compile_args, phase, enable_tuple_broaden, func,
+                 origin_cell):
         self.backend_type = backend_type
         self.graph_id = graph_id
         self.func_graph = func_graph
         self.compile_args = compile_args
         self.phase = phase
         self.enable_tuple_broaden = enable_tuple_broaden
+        self.func = func
+        self.origin_cell = origin_cell
 
     def print(self):
         kernel_graph_str = dump_kernel_graph(self.backend_type, self.graph_id)
@@ -54,7 +57,9 @@ def _backend_build(script_graph):
     compile_args = script_graph.compile_args
     phase = script_graph.phase
     enable_tuple_broaden = script_graph.enable_tuple_broaden
-    return _BackendGraph(ret[0], ret[1], func_graph, compile_args, phase, enable_tuple_broaden)
+    func = script_graph.func
+    origin_cell = script_graph.origin_cell
+    return _BackendGraph(ret[0], ret[1], func_graph, compile_args, phase, enable_tuple_broaden, func, origin_cell)
 
 
 def _backend_run(backend_graph, *args, **kwargs):
@@ -67,7 +72,12 @@ def _backend_run(backend_graph, *args, **kwargs):
     Returns:
         The graph running output.
     """
+    if backend_graph.origin_cell:
+        args = (backend_graph.origin_cell, ) + args
+    args, kwargs = _handle_func_args(backend_graph.func, *args, **kwargs)
     args_list = args
+    if backend_graph.origin_cell:
+        args_list = args_list[1:]
     new_inputs = _get_args_for_run(backend_graph.enable_tuple_broaden, args_list, kwargs, backend_graph.compile_args)
     backend_type = backend_graph.backend_type
     graph_id = backend_graph.graph_id
