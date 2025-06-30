@@ -86,8 +86,9 @@ class OpPrimPyGenerator(BaseGenerator):
                 gen_py += f"\n\n{op_proto.op_name}_op={op_proto.op_class.name}()\n"
 
         pyboost_import_header = self.generate_pyboost_import_header(op_protos)
+        parallel_import = "from mindspore.parallel.ops.parallel_layout import parallel_layout\n"
         res_str = template.PY_LICENSE_STR + \
-            template.OPS_PY_PRIM_HEADER + pyboost_import_header + gen_py
+            template.OPS_PY_PRIM_HEADER + pyboost_import_header + parallel_import + gen_py
 
         save_path = os.path.join(work_path, K.PY_AUTO_GEN_PATH)
         file_name = f"{file_pre}_ops_prim.py"
@@ -280,6 +281,9 @@ class OpPrimPyGenerator(BaseGenerator):
         for name in inputs_args:
             call_args.append(f"{name}={inputs_default[name]}" if name in inputs_default else name)
         call_method_args_str = ", ".join(call_args)
+        if op_proto.op_name in ["add_ext", "add", "relu", "sub_ext", "sub", "matmul_ext", "mul", "div", "floor_div",
+                                "real_div"]:
+            call_code_str += f"    @parallel_layout(op_name='{op_proto.op_name}')\n"
         call_method_body_str = self._get_call_method_body_str(args_handlers, init_args, inputs_args, inputs_default,
                                                               op_proto)
         call_code_str += f"""    def __call__(self, {call_method_args_str}):"""
