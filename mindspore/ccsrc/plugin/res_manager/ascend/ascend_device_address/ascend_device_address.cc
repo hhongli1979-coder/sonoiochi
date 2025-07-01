@@ -850,15 +850,15 @@ void AscendDeviceAddress::ClearDeviceMemory() {
 
 void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_on_demand) const {
   MS_EXCEPTION_IF_NULL(dst);
-  if (hete_info_ != nullptr) {
-    if (hete_info_->host_ptr_ == nullptr) {
-      if (!hete_info_->file_name_.empty()) {
+  if (hete_info() != nullptr) {
+    if (hete_info()->host_ptr_ == nullptr) {
+      if (!hete_info()->file_name_.empty()) {
         MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet.";
       } else {
         MS_LOG(EXCEPTION) << "Illegal heterogeneous info: empty file name and host ptr.";
       }
     }
-    SyncMemory(dst, hete_info_->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST, nullptr, sync_on_demand);
+    SyncMemory(dst, hete_info()->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST, nullptr, sync_on_demand);
   } else {
     if (GetDevicePtr() == nullptr) {
       MS_LOG(EXCEPTION) << "Invalid device ptr for device address:" << this;
@@ -870,15 +870,15 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_o
 void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
                                            const tensor::TensorDataPtr &tensor_data) const {
   MS_EXCEPTION_IF_NULL(src);
-  if (hete_info_ != nullptr) {
-    if (hete_info_->host_ptr_ == nullptr) {
-      if (!hete_info_->file_name_.empty()) {
+  if (hete_info() != nullptr) {
+    if (hete_info()->host_ptr_ == nullptr) {
+      if (!hete_info()->file_name_.empty()) {
         MS_LOG(EXCEPTION) << "Copy from host to file is not supported yet.";
       } else {
         MS_LOG(EXCEPTION) << "Illegal heterogeneous info: empty file name and host ptr.";
       }
     }
-    SyncMemory(hete_info_->host_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
+    SyncMemory(hete_info()->host_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     if (type_id() == kObjectTypeString) {

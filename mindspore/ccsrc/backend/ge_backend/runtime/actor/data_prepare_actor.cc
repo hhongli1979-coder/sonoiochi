@@ -250,11 +250,9 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
 
   // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean.
   (void)address_modified_input_nodes_.insert(input_node.get());
-  tensor_address->set_flag(device_address->flag());
   device_address->set_pointer_ref_count(tensor_address->pointer_ref_count());
   MS_LOG(DEBUG) << "Update device address of " << input_node->DebugString() << " to " << tensor_address.get()
                 << " ptr:" << tensor_address->GetPtr();
-  tensor_address->SetNodeIndex(input_node, 0);
   tensor_address->set_original_ref_count(SIZE_MAX);
   tensor_address->ResetRefCount();
   auto ref_iter = ref_device_tensors_.find({input_node, 0});

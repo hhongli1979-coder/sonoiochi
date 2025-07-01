@@ -606,7 +606,10 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress(void *ptr, size_t size, c
   }
   auto device_address = std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id,
                                                               real_device_name, real_device_id, stream_id);
-  device_address->set_user_data(user_data);
+  if (user_data) {
+    device_address->new_graph_data_info();
+    device_address->set_user_data(user_data);
+  }
   return device_address;
 }
 
@@ -827,10 +830,10 @@ bool AscendResManager::CopyDeviceToHostForHeteInfo(const DeviceAddress *dst_devi
                                                    const DeviceAddress *src_device_address, size_t stream_id) const {
   MS_LOG(DEBUG) << "Copy device to host for hete info, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  if (src_device_address->hete_info_->host_ptr_ == nullptr) {
-    if (!src_device_address->hete_info_->file_name_.empty()) {
+  if (src_device_address->hete_info()->host_ptr_ == nullptr) {
+    if (!src_device_address->hete_info()->file_name_.empty()) {
       MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet., file name:"
-                        << src_device_address->hete_info_->file_name_
+                        << src_device_address->hete_info()->file_name_
                         << " src device address:" << src_device_address->ToString()
                         << " dst device address:" << dst_device_address->ToString();
     } else {
@@ -838,7 +841,7 @@ bool AscendResManager::CopyDeviceToHostForHeteInfo(const DeviceAddress *dst_devi
                         << src_device_address->ToString() << " dst device address:" << dst_device_address->ToString();
     }
   }
-  return BaseCopy(dst_device_address->GetDevicePtr(), src_device_address->hete_info_->host_ptr_,
+  return BaseCopy(dst_device_address->GetDevicePtr(), src_device_address->hete_info()->host_ptr_,
                   dst_device_address->GetSize(), ACL_MEMCPY_HOST_TO_HOST, stream_id);
 }
 
@@ -950,7 +953,7 @@ bool AscendResManager::AsyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, c
   }
   BindDeviceToCurrentThread(false);
   // Check hete info.
-  if (src_device_address->hete_info_ != nullptr) {
+  if (src_device_address->hete_info() != nullptr) {
     return CopyDeviceToHostForHeteInfo(dst_device_address, src_device_address, stream_id);
   }
 
@@ -975,10 +978,10 @@ bool AscendResManager::CopyHostToDeviceForHeteInfo(const DeviceAddress *dst_devi
                                                    const DeviceAddress *src_device_address, size_t stream_id) const {
   MS_LOG(DEBUG) << "Copy host to device for hete info, src device address:" << src_device_address->ToString()
                 << " dst device address:" << dst_device_address->ToString() << " stream id:" << stream_id;
-  if (dst_device_address->hete_info_->host_ptr_ == nullptr) {
-    if (!dst_device_address->hete_info_->file_name_.empty()) {
+  if (dst_device_address->hete_info()->host_ptr_ == nullptr) {
+    if (!dst_device_address->hete_info()->file_name_.empty()) {
       MS_LOG(EXCEPTION) << "Copy from file to host is not supported yet., file name:"
-                        << dst_device_address->hete_info_->file_name_
+                        << dst_device_address->hete_info()->file_name_
                         << " src device address:" << src_device_address->ToString()
                         << " dst device address:" << dst_device_address->ToString();
       return false;
@@ -988,7 +991,7 @@ bool AscendResManager::CopyHostToDeviceForHeteInfo(const DeviceAddress *dst_devi
       return false;
     }
   }
-  return BaseCopy(dst_device_address->hete_info_->host_ptr_, src_device_address->GetDevicePtr(),
+  return BaseCopy(dst_device_address->hete_info()->host_ptr_, src_device_address->GetDevicePtr(),
                   src_device_address->GetSize(), ACL_MEMCPY_HOST_TO_HOST, stream_id);
 }
 
@@ -1149,7 +1152,7 @@ bool AscendResManager::AsyncHostToDevice(const DeviceSyncPtr &dst_device_sync, c
   }
   BindDeviceToCurrentThread(false);
   // Check hete info.
-  if (dst_device_address->hete_info_ != nullptr) {
+  if (dst_device_address->hete_info() != nullptr) {
     return CopyHostToDeviceForHeteInfo(dst_device_address, src_device_address, stream_id);
   }
 

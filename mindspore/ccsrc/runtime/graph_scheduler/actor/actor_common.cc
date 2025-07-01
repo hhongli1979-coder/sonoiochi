@@ -1150,8 +1150,8 @@ void PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                 << ", old device address: " << ((device_tensor == nullptr) ? "nullptr" : device_tensor->ToString())
                 << ", outer index: " << outer_index << ", inner index: " << inner_index
                 << ", kernel tensor: " << kernel_tensor.get();
-  SetNodeIndexForTensorAddress(device_tensor, tensor_address, outer_index, inner_index);
   kernel_tensor->set_device_address(tensor_address);
+  SetNodeIndexForTensorAddress(device_tensor, tensor_address, outer_index, inner_index);
   UpdateDynamicShapeAndSize(tensor, kernel_tensor, outer_index, inner_index);
 }
 

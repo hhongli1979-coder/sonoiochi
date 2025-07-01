@@ -60,7 +60,7 @@ bool IsDataTakenOverByMemOffload(const DeviceContext *device_context, const Devi
       device_context->device_res_manager_->swap_manager() == nullptr) {
     return false;
   }
-  const auto &hete_info = device_tensor->heterogeneous_info();
+  const auto &hete_info = device_tensor->hete_info();
   if (hete_info != nullptr && hete_info->need_alloc_hete_res_ != NeedAllocateHeteRes::NoNeedHeteRes) {
     return true;
   }
@@ -439,8 +439,8 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
     return;
   }
 
-  tensor_address->set_flag(device_address->flag());
   AnfAlgo::SetOutputAddr(tensor_address, 0, input_node);
+  tensor_address->set_flag(device_address->flag());
   MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS) << "Update device address of " << input_node->DebugString() << " to "
                                                << tensor_address.get() << " ptr:" << tensor_address->GetPtr();
   tensor_address->SetNodeIndex(input_node, 0);

@@ -31,7 +31,7 @@ device::DeviceAddressPtr CreateTempDeviceAddress(const device::DeviceAddressPtr 
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
     device_address->GetMutablePtr(), device_address->size(), shape, device_address->address_common()->format_,
     device_address->type_id(), device_address->device_name(), device_address->device_id(), device_address->stream_id(),
-    device_address->user_data());
+    nullptr);
   new_device_address->set_from_mem_pool(false);
   return new_device_address;
 }

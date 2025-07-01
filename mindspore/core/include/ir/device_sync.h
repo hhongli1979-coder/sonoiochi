@@ -56,7 +56,7 @@ class DeviceSync {
 
   virtual ~DeviceSync() {}
 
-  virtual const UserDataPtr &user_data() const { MS_LOG(EXCEPTION) << "Not implement exception"; }
+  virtual UserDataPtr user_data() const { MS_LOG(EXCEPTION) << "Not implement exception"; }
   virtual void set_user_data(const UserDataPtr &user_data) { MS_LOG(EXCEPTION) << "Not implement exception"; }
 
   virtual device::DeviceType GetDeviceType() const { return device::DeviceType::kUnknown; }

@@ -210,6 +210,7 @@ DeviceAddressPtr CPUResManager::CreateDeviceAddress(void *ptr, size_t size, cons
                                                            real_device_id, stream_id);
 
   if (user_data != nullptr) {
+    device_address->new_graph_data_info();
     FillUserData(user_data, device_address.get());
   }
 

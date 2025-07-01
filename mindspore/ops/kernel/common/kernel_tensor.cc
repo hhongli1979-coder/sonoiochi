@@ -104,6 +104,7 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, TypeId dtype_id, const ShapeVector &host_shape) {
   MS_EXCEPTION_IF_NULL(device_address);
   device_address_ = device_address;
+  device_address_->new_graph_data_info();
   address_common_ = device_address_->address_common();
   device_address_->set_host_shape(host_shape);
   if (dtype_id == kTypeUnknown) {
@@ -131,6 +132,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
   address_common_->device_id_ = device_id;
   device_address_->set_address_common(address_common_);
   device_address_->set_host_shape(host_shape);
+  device_address_->new_graph_data_info();
 }
 
 KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstract::BaseShapePtr &shape,
@@ -141,6 +143,7 @@ KernelTensor::KernelTensor(const DeviceAddressPtr &device_address, const abstrac
     address_common_ = device_address_->address_common();
     device_address_->set_user_data(user_data);
     device_address_->set_host_shape(host_shape);
+    device_address_->new_graph_data_info();
   } else {
     address_common_ = std::make_shared<AddressCommon>();
   }
@@ -175,6 +178,7 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
   task_id_on_stream_ = other.task_id_on_stream_;
   if (other.device_address_ != nullptr) {
     device_address_ = other.device_address_->CloneDeviceAddress();
+    device_address_->new_graph_data_info();
     address_common_ = device_address_->address_common();
     device_address_->set_user_data(other.user_data());
     device_address_->set_host_shape(other.host_shape());
@@ -655,6 +659,7 @@ void KernelTensor::set_device_address(const DeviceAddressPtr &device_address) {
   device_address_ = device_address;
   if (device_address_ != nullptr) {
     address_common_ = device_address_->address_common();
+    device_address_->new_graph_data_info();
   }
 }
 

@@ -90,7 +90,7 @@ void MemoryManagerActor::AllocateMemoryHP(const std::vector<KernelTensorPtr> *al
     }
     try {
       bool success = false;
-      if (device_tensor->continuous_device_addresses() == nullptr) {
+      if (kernel_tensor->continuous_device_addresses() == nullptr) {
         success = device_context->device_res_manager_->AllocateMemory(device_tensor, kDefaultStreamIndex);
       } else {
         MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)

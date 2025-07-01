@@ -276,7 +276,6 @@ struct AddressCommon {
     device_name_ = other.device_name_;
     dtype_id_ = other.dtype_id_;
     shape_vector_ = other.shape_vector_;
-    managed_by_somas_ = other.managed_by_somas_;
   }
   AddressCommon &operator=(const AddressCommon &) = delete;
 
@@ -318,7 +317,6 @@ struct AddressCommon {
   // number in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of
   // this Tuple is {2}.
   ShapeVector shape_vector_{};
-  bool managed_by_somas_{false};
 };
 using AddressCommonPtr = std::shared_ptr<AddressCommon>;
 
@@ -360,6 +358,37 @@ constexpr size_t kDeviceAddressFlagNotUsed = 2;
 constexpr size_t kDeviceAddressFlagIgnoreDevicePtr = 4;
 // Indicates that it is the ptr of device address is nullptr.
 constexpr size_t kDeviceAddressFlagNullptr = 8;
+
+struct GraphDataInfo {
+  GraphDataInfo() = default;
+  ~GraphDataInfo() = default;
+
+  std::string ToString() const {
+    std::ostringstream ofs;
+    ofs << " hete info:" << (hete_info_ != nullptr) << " user data:" << (user_data_ != nullptr) << " status:" << status_
+        << " need sync user data:" << need_sync_user_data_ << " flag:" << flag_
+        << " managed by somas:" << managed_by_somas_;
+    return ofs.str();
+  }
+
+  // heterogeneous info
+  HeterogeneousInfoPtr hete_info_{nullptr};
+  UserDataPtr user_data_{nullptr};
+  // The flag identify where data is stored
+  mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
+  // Handler for sync data from user data.
+  bool need_sync_user_data_{false};
+  // The device address flag.
+  size_t flag_{0};
+  // {node, out_index}
+  std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
+  // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.
+  // We need to release the device memory when the reference count of the device address in bprop graph is 0.
+  std::vector<std::weak_ptr<ValueNode>> held_by_nodes_;
+
+  bool managed_by_somas_{false};
+};
+using GraphDataInfoPtr = std::shared_ptr<GraphDataInfo>;
 
 class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
  public:
@@ -477,7 +506,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   virtual void *GetValidPtr(size_t);
 
   inline void TouchSyncHandler() {
-    if (!need_sync_user_data_ || user_data() == nullptr) {
+    MS_EXCEPTION_IF_NULL(graph_data_info_);
+    if (!graph_data_info_->need_sync_user_data_ || user_data() == nullptr) {
       return;
     }
     std::lock_guard<std::mutex> lock(ptr_mutex_);
@@ -487,19 +517,19 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
       return;
     }
     (*sync_handler)(this);
-    need_sync_user_data_ = false;
+    graph_data_info_->need_sync_user_data_ = false;
   }
 
   virtual void Swap(DeviceAddress *other);
 
   // Get user data maintained by the DeviceAddress.
-  const UserDataPtr &user_data() const override;
+  UserDataPtr user_data() const override;
 
   // Set user data to the DeviceAddress.
   void set_user_data(const UserDataPtr &user_data);
 
-  HeterogeneousInfoPtr heterogeneous_info() const;
-  void set_heterogeneous_info(HeterogeneousInfoPtr hete_info);
+  HeterogeneousInfoPtr hete_info() const;
+  void set_hete_info(HeterogeneousInfoPtr hete_info);
 
   // Free the ptr in user data when the ref count is 0.
   virtual void ClearUserData() {}
@@ -535,6 +565,9 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   }
 
   std::shared_ptr<AddressAllocator> allocator() const { return address_common_->pointer_ref_count_->allocator(); }
+  GraphDataInfoPtr graph_data_info() const;
+  void set_graph_data_info(const GraphDataInfoPtr &graph_data_info);
+  void new_graph_data_info();
 
  protected:
   virtual mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
@@ -583,42 +616,27 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
     return true;
   }
 
-  // {node, out_index}
-  std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
-  // The DeviceAddress is held by ValueNodes. These ValueNodes are outputs of forward network.
-  // We need to release the device memory when the reference count of the device address in bprop graph is 0.
-  std::vector<std::weak_ptr<ValueNode>> held_by_nodes_;
-  // Thread lock for ptr_.
-  mutable std::mutex ptr_mutex_;
-
-  bool from_persistent_mem_{false};
-  bool need_recycle_{false};
-
   // The padding type corresponds to data format.
   std::string padding_type_;
 
-  // The device address flag.
-  size_t flag_{0};
 
   // Indicating whether the address is the input of view op.
   // If yes, the device address cannot be reused with the host address in CPU.
   bool is_view_{false};
 
-  // The flag identify where data is stored
-  mutable DeviceAddressStatus status_{DeviceAddressStatus::kInDevice};
-  // Handler for sync data from user data.
-  bool need_sync_user_data_{false};
   // The specified deleter to release memory
   std::function<void(uint8_t *)> deleter_;
-
+  // Thread lock for ptr_.
+  mutable std::mutex ptr_mutex_;
   // Move to kernel tensor later.
   // host_shape_/hete_info_/user_data_ will be removed from device address later.
   // The flatten shape(maybe after padding) vector.
   // Note: the 'host_shape_' will be repalced by 'shape_vector_' in the future.
   ShapeVector host_shape_{};
-  // heterogeneous info
-  HeterogeneousInfoPtr hete_info_{nullptr};
-  UserDataPtr user_data_{nullptr};
+
+  GraphDataInfoPtr graph_data_info_{nullptr};
+  bool from_persistent_mem_{false};
+  bool need_recycle_{false};
 
   friend class KernelRuntime;
   friend class MemoryManager;

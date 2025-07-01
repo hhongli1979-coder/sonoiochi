@@ -396,9 +396,9 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     task_id_on_stream_ = task_id_on_stream;
   }
 
-  bool managed_by_somas() const { return address_common_->managed_by_somas_; }
+  bool managed_by_somas() const { return device_address_->managed_by_somas(); }
 
-  void set_managed_by_somas(bool managed_by_somas) { address_common_->managed_by_somas_ = managed_by_somas; }
+  void set_managed_by_somas(bool managed_by_somas) { device_address_->set_managed_by_somas(managed_by_somas); }
 
   ContinuousDeviceAddressesPtr continuous_device_addresses() const;
   void set_continuous_device_addresses(const ContinuousDeviceAddressesPtr &continuous_device_addresses);
@@ -419,14 +419,14 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
     device_address_->set_user_data(user_data);
   }
 
-  HeterogeneousInfoPtr heterogeneous_info() const {
+  HeterogeneousInfoPtr hete_info() const {
     MS_EXCEPTION_IF_NULL(device_address_);
-    return device_address_->heterogeneous_info();
+    return device_address_->hete_info();
   }
 
-  void set_heterogeneous_info(HeterogeneousInfoPtr hete_info) {
+  void set_hete_info(HeterogeneousInfoPtr hete_info) {
     MS_EXCEPTION_IF_NULL(device_address_);
-    device_address_->set_heterogeneous_info(hete_info);
+    device_address_->set_hete_info(hete_info);
   }
 
   // Clone a new KernelTensor from this.

@@ -381,10 +381,6 @@ inline std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vect
       return tensor_shape;
     }
     int64_t groups = 1;
-    auto node_idx = device_address->GetNodeIndex();
-    if (node_idx.first != nullptr) {
-      groups = common::AnfAlgo::GetAttrGroups(node_idx.first, node_idx.second);
-    }
     return trans::TransShapeToDevice(tensor_shape, tensor_format, tensor->data_type(), groups);
   };
 

@@ -410,6 +410,7 @@ DeviceAddressPtr GPUResManager::CreateDeviceAddress(void *ptr, size_t size, cons
                                                            real_device_id, stream_id);
 
   if (user_data != nullptr) {
+    device_address->new_graph_data_info();
     SetUserData(device_address.get(), user_data);
   }
 
