@@ -55,7 +55,7 @@ class BACKEND_EXPORT GraphCaptureManager {
 
   // Capture operators according to the execution order. Operators that are not supported for capture will be dispatched
   // immediately.
-  bool LaunchAllKernelsWithCapture(OpContext<KernelTensor> *const context,
+  bool LaunchAllKernelsWithCapture(OpContext<KernelTensor> *const context, const DeviceContext *device_context,
                                    const std::vector<KernelRunnerPtr> &kernel_runners,
                                    SuperKernelActor *super_kernel_actor);
   // Replay all captured sub graphs in series according to the execution order, or execute operators that cannot be

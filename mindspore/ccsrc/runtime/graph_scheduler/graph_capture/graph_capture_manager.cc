@@ -168,6 +168,7 @@ void GraphCaptureManager::Reset(const DeviceContext *device_context) {
 }
 
 bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *const context,
+                                                      const DeviceContext *device_context,
                                                       const std::vector<KernelRunnerPtr> &kernel_runners,
                                                       SuperKernelActor *super_kernel_actor) {
   MS_LOG(INFO) << "Begin launch all kernels with capture graph.";
@@ -194,15 +195,36 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
       capture_graphs_[executor.second]->CaptureEnd(0);
       MS_LOG(DEBUG) << "Begin replay captrue graph, executor index: " << i << ", range[" << start << ", " << end
                     << "].";
+      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
+        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
+        RETURN_STATUS_UNEXPECTED(err_msg);
+      }
+      MS_LOG(WARNING) << "HLJ SYNC SUCCEED1";
       capture_graphs_[executor.second]->ExecuteCaptureGraph(0);
+      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
+        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
+        RETURN_STATUS_UNEXPECTED(err_msg);
+      }
+      MS_LOG(WARNING) << "HLJ SYNC SUCCEED2";
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
       MS_LOG(DEBUG) << "Begin launch kernel, executor order index: " << executor.second
                     << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
+      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
+        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
+        RETURN_STATUS_UNEXPECTED(err_msg);
+      }
+      MS_LOG(WARNING) << "HLJ SYNC SUCCEED3";
+
       if (!super_kernel_actor->LaunchKernel(context, kernel_runner, true)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
+      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
+        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
+        RETURN_STATUS_UNEXPECTED(err_msg);
+      }
+      MS_LOG(WARNING) << "HLJ SYNC SUCCEED4";
     }
   }
   MS_LOG(INFO) << "End launch all kernels with capture graph.";
@@ -330,6 +352,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
       }
     }
   }
+  MS_LOG(INFO) << "End fetch all kernels inputs before capture graph.";
 }
 
 void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
@@ -368,9 +391,11 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
       HandleFirstUserMemoryFree(kernel_tensor, kernel_actor, memory_free_lists);
     }
   }
+  MS_LOG(INFO) << "End update all fixed inputs before replay graph.";
 }
 
 bool GraphCaptureManager::CheckWeightAndKVCacheNotChange(size_t stream_id) {
+  MS_LOG(INFO) << "Begin check all weights when replay graph.";
   for (const auto &weight_kv_addr : weight_kv_addrs_) {
     auto old_kernel_tensor = std::get<kIndex0>(weight_kv_addr.second);
     auto outer_idx = std::get<kIndex1>(weight_kv_addr.second);
@@ -384,6 +409,7 @@ bool GraphCaptureManager::CheckWeightAndKVCacheNotChange(size_t stream_id) {
       return false;
     }
   }
+  MS_LOG(INFO) << "End check all weights when replay graph.";
   return true;
 }
 
