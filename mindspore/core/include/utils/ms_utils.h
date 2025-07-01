@@ -108,6 +108,10 @@ const char kRuntimeCpuAffinityMoudule[] = "cpu_affinity_module";
 const char kRuntimeActorThreadFixBind[] = "actor_thread_fix_bind";
 const char kRuntimeInputOptimize[] = "input_optimize";
 const char kRuntimeCommInitLcclOnly[] = "comm_init_lccl_only";
+const char kRuntimeSyncBegin[] = "sync_capture_begin";
+const char kRuntimeSyncmiddle[] = "sync_replay_graph";
+const char kRuntimeSyncmiddleEnd[] = "sync_replay_graph_end";
+const char kRuntimeSyncsingleop[] = "sync_launch_op";
 // Runtime debug config.
 const char kRuntimeMemoryTrack[] = "memory_track";
 const char kRuntimeMemoryStat[] = "memory_statistics";

@@ -1203,11 +1203,14 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     }
   }
 
+  auto is_increment = graph_phase_.find("increment") != std::string::npos;
   MS_LOG(DEBUG) << "Run graph: " << graph_->ToString()
                 << ", enable capture graph global: " << GraphCaptureManager::GetInstance().GetEnableGraphCapture()
                 << ", enable trace memory: " << enable_trace_memory_
-                << ", already allocate trace memory: " << already_allocate_trace_memory_;
-  if (enable_trace_memory_ && graph_->is_dynamic_shape() && (graph_phase_.find("increment") != std::string::npos)) {
+                << ", already allocate trace memory: " << already_allocate_trace_memory_
+                << "graph_->is_dynamic_shape(): " << graph_->is_dynamic_shape() << " increment: " << is_increment
+                << " graph_phase_: " << graph_phase_;
+  if (enable_trace_memory_ && graph_->is_dynamic_shape() && is_increment) {
     MS_LOG(DEBUG) << "Enable trace memory for increment inference graph: " << graph_->graph_id()
                   << ", phase: " << graph_phase_;
     UpdateMemoryTraceMangerStatus(context);
@@ -1219,6 +1222,9 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
   } else if (GraphCaptureManager::GetInstance().GetEnableGraphCapture() && enable_trace_memory_ &&
              already_allocate_trace_memory_) {
     MS_LOG(INFO) << "Clear captured graph when execute graph: " << graph_->ToString();
+    if (!device_contexts_[0]->device_res_manager_->SyncStream(0)) {
+      MS_LOG(EXCEPTION) << "HLJ SYNC failed before clear capture graph";
+    }
     GraphCaptureManager::GetInstance().Reset(device_contexts_[0]);
     FreeTraceMemory();
   }

@@ -19,6 +19,7 @@
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "utils/llm_manager.h"
+#include "debug/profiler/profiler.h"
 // #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -172,6 +173,14 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
                                                       const DeviceContext *device_context,
                                                       const std::vector<KernelRunnerPtr> &kernel_runners,
                                                       SuperKernelActor *super_kernel_actor) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "LaunchAllKernelsWithCapture");
+  // 入口同步流
+  if (common::IsEnableRuntimeConfig(common::kRuntimeSyncBegin)) {
+    MS_LOG(WARNING) << "HLJ SYNC begin";
+    if (!device_context->device_res_manager_->SyncStream(0)) {
+      MS_LOG(EXCEPTION) << "HLJ SYNC failed at the beginning of capture graph";
+    }
+  }
   MS_LOG(WARNING) << "Begin launch all kernels with capture graph.";
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
@@ -179,8 +188,10 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
     if (executor.first == CAPTURE_GRAPH) {
       size_t start = capture_kernel_range_positions_[executor.second].first;
       size_t end = capture_kernel_range_positions_[executor.second].second;
+      // if (start != 133) {
       capture_graphs_[executor.second]->CaptureBegin(0);
-      MS_LOG(DEBUG) << "Begin captrue graph, executor index: " << i << ", range[" << start << ", " << end << "].";
+      MS_LOG(WARNING) << "Begin captrue graph, executor index: " << i << ", range[" << start << ", " << end << "].";
+      // }
 
       for (size_t j = start; j <= end; j++) {
         const auto &kernel_runner = kernel_runners[j];
@@ -193,26 +204,45 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
           return false;
         }
       }
+      // if (start != 133) {
       capture_graphs_[executor.second]->CaptureEnd(0);
+      // }
       MS_LOG(DEBUG) << "Begin replay captrue graph, executor index: " << i << ", range[" << start << ", " << end
                     << "].";
-      if (!device_context->device_res_manager_->SyncStream(0)) {
-        MS_LOG(WARNING) << "HLJ SYNC failed1";
+      if (common::IsEnableRuntimeConfig(common::kRuntimeSyncmiddle)) {
+        MS_LOG(WARNING) << "HLJ SYNC before replay";
+        if (!device_context->device_res_manager_->SyncStream(0)) {
+          MS_LOG(EXCEPTION) << "HLJ SYNC failed before replay of capture graph";
+        }
       }
-      MS_LOG(WARNING) << "HLJ SYNC SUCCEED1";
+      // if (start != 133) {
       capture_graphs_[executor.second]->ExecuteCaptureGraph(0);
-      if (!device_context->device_res_manager_->SyncStream(0)) {
-        MS_LOG(WARNING) << "HLJ SYNC failed2";
+      // }
+      if (common::IsEnableRuntimeConfig(common::kRuntimeSyncmiddleEnd)) {
+        MS_LOG(WARNING) << "HLJ SYNC after replay";
+        if (!device_context->device_res_manager_->SyncStream(0)) {
+          MS_LOG(EXCEPTION) << "HLJ SYNC failed after replay of capture graph";
+        }
       }
-      MS_LOG(WARNING) << "HLJ SYNC SUCCEED2";
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
       MS_LOG(DEBUG) << "Begin launch kernel, executor order index: " << executor.second
                     << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
-
+      if (common::IsEnableRuntimeConfig(common::kRuntimeSyncsingleop)) {
+        MS_LOG(WARNING) << "HLJ SYNC before launch" << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
+        if (!device_context->device_res_manager_->SyncStream(0)) {
+          MS_LOG(EXCEPTION) << "HLJ SYNC failed before launch op";
+        }
+      }
       if (!super_kernel_actor->LaunchKernel(context, kernel_runner, true)) {
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
+      }
+      if (common::IsEnableRuntimeConfig(common::kRuntimeSyncsingleop)) {
+        MS_LOG(WARNING) << "HLJ SYNC after launch";
+        if (!device_context->device_res_manager_->SyncStream(0)) {
+          MS_LOG(EXCEPTION) << "HLJ SYNC failed after launch op";
+        }
       }
     }
   }
@@ -223,6 +253,7 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
 bool GraphCaptureManager::LaunchAllKernelsWithReplayGraph(OpContext<KernelTensor> *const context,
                                                           const std::vector<KernelRunnerPtr> &kernel_runners,
                                                           SuperKernelActor *super_kernel_actor) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "LaunchAllKernelsWithReplayGraph");
   MS_LOG(WARNING) << "Begin launch all kernels with replay graph.";
   size_t executor_num = executors_.size();
   for (size_t i = 0; i < executor_num; i++) {
@@ -262,6 +293,7 @@ bool GraphCaptureManager::IsWeightOrKVCache(GraphParameterStore *cur_graph_param
 void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
   OpContext<KernelTensor> *const context, size_t stream_id, const std::vector<KernelRunnerPtr> &kernel_runners,
   std::queue<std::vector<KernelTensorPtr>> *memory_free_lists) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "FetchAllInputsBeforeCaptureGraph");
   MS_LOG(WARNING) << "Begin fetch all kernels inputs before capture graph.";
   size_t kernel_num = kernel_runners.size();
   auto cur_graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -324,7 +356,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
                                                         kernel_actor->GetAID().Name(), fix_device_tensor->GetSize());
           }
         }
-        if (!AsyncCopy(fix_device_tensor.get(), device_tensor.get(), stream_id)) {
+        if (!Copy(fix_device_tensor.get(), device_tensor.get())) {
           MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
                             << ", dst kernel tensor: " << fix_kernel_tensor->ToString();
         }
@@ -346,6 +378,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
 
 void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
   size_t stream_id, std::queue<std::vector<KernelTensorPtr>> *memory_free_lists) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "UpdateFixAddressBeforeReplayGraph");
   MS_LOG(WARNING) << "Begin update all fixed inputs before replay graph.";
   for (const auto &fix_pair : fixed_addrs_for_update_) {
     auto parameter_index = std::get<kIndex0>(fix_pair);
@@ -384,6 +417,7 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
 }
 
 bool GraphCaptureManager::CheckWeightAndKVCacheNotChange(size_t stream_id) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "CheckWeightAndKVCacheNotChange");
   MS_LOG(INFO) << "Begin check all weights when replay graph.";
   for (const auto &weight_kv_addr : weight_kv_addrs_) {
     auto old_kernel_tensor = std::get<kIndex0>(weight_kv_addr.second);
