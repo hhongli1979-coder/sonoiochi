@@ -1219,7 +1219,8 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     } else if (need_capture_graph) {
       GraphCaptureManager::GetInstance().FetchAllInputsBeforeCaptureGraph(context, 0, kernel_actors_,
                                                                           &memory_free_lists_);
-      if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithCapture(context, kernel_actors_, this)) {
+      if (!GraphCaptureManager::GetInstance().LaunchAllKernelsWithCapture(context, device_contexts_[0], kernel_actors_,
+                                                                          this)) {
         MS_INTERNAL_EXCEPTION(RuntimeError)
           << "Launch kernels with capture graph failed for graph: " << graph_->ToString();
       }
