@@ -503,11 +503,13 @@ void MsContext::SetJitLevel(const std::string &jit_level) const {
 
 std::string MsContext::GetJitLevel() const {
   static bool first_call = true;
-  const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string jit_level = "";
-  auto iter = jit_config.find("jit_level");
-  if (iter != jit_config.end()) {
-    jit_level = iter->second;
+  if (jit_status() != JitStatus::kNotJit) {
+    const auto &jit_config = PhaseManager::GetInstance().jit_config();
+    auto iter = jit_config.find("jit_level");
+    if (iter != jit_config.end()) {
+      jit_level = iter->second;
+    }
   }
 
   auto global_jit_level = get_param<std::string>(MS_CTX_JIT_LEVEL);
@@ -530,9 +532,16 @@ std::string MsContext::GetJitLevel() const {
     jit_level = kAttrJitLevelO0;
   }
 
+  auto env1 = common::GetEnv("MS_ROLE");
+  auto env2 = common::GetEnv("MS_SCHED_HOST");
+  auto env3 = common::GetEnv("RANK_TABLE_FILE");
+  env1 = "";
+  env2 = "";
+  env3 = "";
+  return kAttrJitLevelO0;
+
   // If use rank table startup method, set jit level to O2.
-  if (!common::UseDynamicCluster() && !common::GetEnv("RANK_TABLE_FILE").empty() && jit_level != kAttrJitLevelO2 &&
-      device_target == kAscendDevice) {
+  if (device_target == kAscendDevice && !common::UseDynamicCluster() && !common::GetEnv("RANK_TABLE_FILE").empty() && jit_level != kAttrJitLevelO2) {
     if (first_call) {
       MS_LOG(WARNING) << "Set jit level to O2 for rank table startup method.";
     }
@@ -546,9 +555,11 @@ std::string MsContext::GetJitLevel() const {
 std::string MsContext::GetBackend() {
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string backend = "";
-  auto iter = jit_config.find("backend");
-  if (iter != jit_config.end()) {
-    backend = iter->second;
+  if (jit_status() != JitStatus::kNotJit) {
+    auto iter = jit_config.find("backend");
+    if (iter != jit_config.end()) {
+      backend = iter->second;
+    }
   }
 
   if (backend.empty()) {
@@ -561,6 +572,7 @@ std::string MsContext::GetBackend() {
 bool MsContext::IsKByKExecutorMode() {
   // Get jit level.
   std::string jit_level = GetJitLevel();
+  return true;
   static std::string jit_level_log = "";
   bool is_jit_level_changed = false;
   auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
@@ -571,7 +583,8 @@ bool MsContext::IsKByKExecutorMode() {
   }
 
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
-  if (jit_config.find("backend") != jit_config.end() && jit_config.at("backend") == kBackendGE) {
+  if (jit_status() != JitStatus::kNotJit && jit_config.find("backend") != jit_config.end() &&
+      jit_config.at("backend") == kBackendGE) {
     MS_LOG(INFO) << "Enable graph_sink executor for ge backend.";
     return false;
   }

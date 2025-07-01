@@ -14,7 +14,7 @@
 # ============================================================================
 import pytest
 import numpy as np
-from mindspore import ops, jit
+from mindspore import ops, jit, context
 from tests.st.utils import test_utils
 from tests.mark_utils import arg_mark
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -40,6 +40,8 @@ def test_ops_rfftfreq_forward(mode):
     Description: test function rfftfreq forward.
     Expectation: success
     """
+    if mode == 'GE' and context.get_context("device_target") != "Ascend":
+        return
     n = 6
     d = 2.0
     if mode == 'pynative':

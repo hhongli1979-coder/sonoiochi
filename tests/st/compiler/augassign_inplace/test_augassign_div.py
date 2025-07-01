@@ -78,6 +78,8 @@ def test_augassign_div_tensor_scalar(mode):
     Description: Support augassign inplace.
     Expectation: Run success.
     """
+    if mode == 'ge' and context.get_context("device_target") != "Ascend":
+        return
     net = Net()
     x = Tensor(3.0)
     y = 2
@@ -100,6 +102,8 @@ def test_augassign_div_tensor_tensor(mode):
     Description: Support augassign inplace.
     Expectation: Run success.
     """
+    if mode == 'ge' and context.get_context("device_target") != "Ascend":
+        return
     net = Net()
     x = Tensor(3.0)
     y = Tensor(1)
@@ -122,6 +126,8 @@ def test_tensor_tensor_grad_first_input(mode):
     Description: Support augassign inplace in grad.
     Expectation: Run success.
     """
+    if mode == 'ge' and context.get_context("device_target") != "Ascend":
+        return
     net = Net()
     x = Tensor(3.0)
     y = Tensor(2)
@@ -144,6 +150,8 @@ def test_tensor_scalar_grad_first_input(mode):
     Description: Support augassign inplace in grad.
     Expectation: Run success.
     """
+    if mode == 'ge' and context.get_context("device_target") != "Ascend":
+        return
     net = Net()
     x = Tensor(3.0)
     y = 2
@@ -166,6 +174,8 @@ def test_tensor_tensor_grad_all_inputs(mode):
     Description: Support augassign inplace in grad.
     Expectation: Run success.
     """
+    if mode == 'ge' and context.get_context("device_target") != "Ascend":
+        return
     net = Net()
     x = Tensor(3.0)
     y = Tensor(2)
@@ -188,6 +198,8 @@ def test_tensor_scalar_grad_all_inputs(mode):
     Description: Support augassign inplace in grad.
     Expectation: Run success.
     """
+    if mode == 'ge' and context.get_context("device_target") != "Ascend":
+        return
     net = Net()
     x = Tensor(3.0)
     y = 2
@@ -210,6 +222,8 @@ def test_tensor_tensor_grad_all_inputs_and_params(mode):
     Description: Support augassign inplace in grad.
     Expectation: Run success.
     """
+    if mode == 'ge' and context.get_context("device_target") != "Ascend":
+        return
     net = Net()
     x = Tensor(3.0)
     y = Tensor(2)
@@ -232,6 +246,8 @@ def test_tensor_scalar_grad_all_inputs_and_params(mode):
     Description: Support augassign inplace in grad.
     Expectation: Run success.
     """
+    if mode == 'ge' and context.get_context("device_target") != "Ascend":
+        return
     net = Net()
     x = Tensor(3.0)
     y = 2

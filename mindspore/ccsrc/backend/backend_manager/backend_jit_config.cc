@@ -19,11 +19,15 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include "utils/phase.h"
+#include "include/common/utils/utils.h"
 
 namespace mindspore {
 namespace backend {
 BackendJitConfig BackendJitConfig::ParseBackendJitConfig() {
   BackendJitConfig backend_jit_config;
+  if (!IsJit()) {
+    return backend_jit_config;
+  }
 
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   auto iter = jit_config.find("jit_level");
