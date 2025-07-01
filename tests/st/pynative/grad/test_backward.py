@@ -89,6 +89,10 @@ def retain_grad(self):
 
 
 def backward(self, gradient=None, retain_graph=None, create_graph=False, inputs=None):
+    if isinstance(inputs, list):
+        inputs = tuple(inputs)
+    if isinstance(gradient, list):
+        gradient = tuple(gradient)
     return run_backward((self,), gradient, retain_graph, create_graph, inputs, allow_unreachable=True,
                         accumulate_grad=True)
 
@@ -101,7 +105,6 @@ Tensor.retains_grad = retains_grad
 Tensor.retain_grad = retain_grad
 Tensor.grad_fn = grad_fn
 Tensor.output_nr = output_nr
-
 
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
@@ -224,13 +227,36 @@ def test_backward_constant_tensor():
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
+def test_backward_get_grad():
+    """
+    Feature: Test backward api
+    Description: Test backward api accumulate
+    Expectation: Success.
+    """
+    x = Tensor([3], mindspore.float32)
+    assert x.grad is None
+    x.requires_grad_()
+    assert x.grad is None
+    y = Tensor([5], mindspore.float32)
+    y.requires_grad_()
+    z = x * y
+    z.backward()
+    assert np.allclose(x.grad.asnumpy(), np.array([5.], dtype=np.float32), 0.00001, 0.00001)
+    assert np.allclose(y.grad.asnumpy(), np.array([3.], dtype=np.float32), 0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
 def test_backward_set_grad_none():
     """
     Feature: Test backward api
     Description: Test backward api set grad none
     Expectation: Success.
     """
-    x = Tensor([3], ms.float32)
+    x = Tensor([3], mindspore.float32)
+    x.grad = None
     x.requires_grad_()
     y = Tensor([5], ms.float32)
     y.requires_grad_()
@@ -753,3 +779,23 @@ def test_backward_grad_fn_register_post_hook_leaf():
     out.sum().backward()
     assert np.allclose(x.grad.asnumpy(), np.array([2.0, 6.0], dtype=np.float32), 0.00001, 0.00001)
     assert np.allclose(y.grad.asnumpy(), np.array([4.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
+
+
+def test_backward_with_inputs():
+    """
+    Feature: Test backward api
+    Description: Test backward api with inputs
+    Expectation: Success.
+    """
+    x = Tensor([2.0, 1.0], mindspore.float32)
+    x.requires_grad = True
+    y = x * x
+    y *= 2.0
+    z = y * 2.0
+    z.sum().backward(inputs=[y])
+    assert x.grad is None
+    assert np.allclose(y.grad.asnumpy(), np.array([2.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
+    with pytest.raises(RuntimeError) as err:
+        y.sum().backward()
+    assert "Try to backward the graph twice" in str(err.value)
+
