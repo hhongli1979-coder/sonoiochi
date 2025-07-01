@@ -138,14 +138,14 @@ static TensorPtrSet parse_to_save(const FunctionPtr &fptr) {
 
 class ForwardGradGuard {
  public:
-  explicit ForwardGradGuard(const GradExecutorPtr ptr) : ptr_(ptr), grad_flag_(GradState::Get().grad_flag()) {
-    GradState::Get().set_grad_flag(false);
+  explicit ForwardGradGuard(const GradExecutorPtr ptr) : ptr_(ptr), enable_grad_(GradState::Get().enable_grad()) {
+    GradState::Get().set_enable_grad(false);
   }
-  ~ForwardGradGuard() { GradState::Get().set_grad_flag(grad_flag_); }
+  ~ForwardGradGuard() { GradState::Get().set_enable_grad(enable_grad_); }
 
  private:
   GradExecutorPtr ptr_;
-  bool grad_flag_;
+  bool enable_grad_;
 };
 
 void UpdateTensorSetIfNeeded(const std::shared_ptr<FunctionContext> &context, tensor::TensorPtr old_value,
