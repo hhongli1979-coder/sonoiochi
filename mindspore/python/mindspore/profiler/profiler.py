@@ -21,7 +21,7 @@ from sys import getsizeof
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from mindspore import log as logger
-from mindspore.profiler.common.constant import ProfilerStepNameConstant
+from mindspore.profiler.common.constant import ProfilerStepNameConstant, DeviceTarget
 from mindspore.profiler.common.profiler_context import ProfilerContext
 from mindspore.profiler.platform.npu_profiler import NPUProfilerAnalysis
 from mindspore.profiler.profiler_action_controller import ProfilerActionController
@@ -92,8 +92,8 @@ def tensorboard_trace_handler(dir_name: str = None, worker_name: str = None,
         ...     net = Net()
         ...     # Note that the Profiler should be initialized before model.train
         ...     with mindspore.profiler.profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-        ...                                     schedule=mindspore.profiler.schedule(wait=1, warmup=1, active=2,
-        ...                                           repeat=1, skip_first=2),
+        ...                                     schedule=mindspore.profiler.schedule(wait=0, warmup=0, active=1,
+        ...                                           repeat=1, skip_first=0),
         ...                                     on_trace_ready=mindspore.profiler.tensorboard_trace_handler("./data"),
         ...                                     profile_memory=False,
         ...                                     experimental_config=experimental_config) as prof:
@@ -647,9 +647,26 @@ class Profiler:
             >>> profiler.op_analyse(op_name=["BiasAdd", "Conv2D"])
         """
         warnings.warn(
-            "This method is deprecated and will be removed in future versions.  "
-            "Please use the mindspore.profiler.profile instead. "
+            "mindspore.Profiler.op_analyse is deprecated and will be removed in future versions.  "
         )
+        if self._prof_context.device_target == DeviceTarget.NPU.value:
+            raise RuntimeError("The Interface 'Profiler.op_analyse()' is not supported on Ascend currently.")
+
+        if device_id and not isinstance(device_id, int):
+            raise TypeError(f"For 'Profiler.op_analyse()', the parameter device_id must be int, "
+                            f"but got type {type(device_id)}")
+
+        if not isinstance(op_name, str) and not isinstance(op_name, list):
+            raise TypeError(f"For 'Profiler.op_analyse()', the parameter op_name must be str or list, "
+                            f"but got type {type(op_name)}")
+        if not op_name:
+            raise TypeError(f"For 'Profiler.op_analyse()', the parameter op_name cannot be "", '' or [].")
+
+        from mindspore.profiler.common.profiler_op_analyse import OpAnalyser
+        dev_id = self._prof_context.device_id if device_id is None else device_id
+        parser = OpAnalyser(self._prof_context.framework_path, dev_id, op_name)
+        op_info = parser.parse()
+        return op_info
 
     def __enter__(self) -> 'Profiler':
         if not self._has_started:
@@ -671,6 +688,8 @@ class Profile:
     This class to enable the profiling of MindSpore neural networks.
     MindSpore users can import the mindspore.profiler.profile, initialize the profile object to start profiling,
     Use profile.start() to start the analysis, and use profile.stop() to stop collecting and analyzing the results.
+    For detailed usage, please refer to `Ascend Performance Tuning
+    <https://www.mindspore.cn/tutorials/en/master/debug/profiler.html>`_ .
     Users can visualize the results using the `MindStudio Insight
     <https://www.hiascend.com/developer/download/community/result?module=pt+sto+cann>`_ tool.
     Now, profile supports AICORE operator, AICPU operator, HostCPU operator, memory,
@@ -771,8 +790,8 @@ class Profile:
         ...     net = Net()
         ...     # Note that the Profiler should be initialized before model.train
         ...     with mindspore.profiler.profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-        ...                                     schedule=mindspore.profiler.schedule(wait=1, warmup=1, active=2,
-        ...                                           repeat=1, skip_first=2),
+        ...                                     schedule=mindspore.profiler.schedule(wait=0, warmup=0, active=1,
+        ...                                           repeat=1, skip_first=0),
         ...                                     on_trace_ready=mindspore.profiler.
         ...                                           tensorboard_trace_handler("./data"),
         ...                                     profile_memory=False,
@@ -899,8 +918,8 @@ class Profile:
             ...     net = Net()
             ...     # Note that the Profiler should be initialized before model.train
             ...     prof = mindspore.profiler.profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-            ...                                       schedule=mindspore.profiler.schedule(wait=1, warmup=1, active=2,
-            ...                                           repeat=1, skip_first=2),
+            ...                                       schedule=mindspore.profiler.schedule(wait=0, warmup=0, active=1,
+            ...                                           repeat=1, skip_first=0),
             ...                                       on_trace_ready=mindspore.profiler.
             ...                                           tensorboard_trace_handler("./data"),
             ...                                       profile_memory=False,
@@ -963,8 +982,8 @@ class Profile:
             ...     net = Net()
             ...     # Note that the Profiler should be initialized before model.train
             ...     prof = mindspore.profiler.profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-            ...                                       schedule=mindspore.profiler.schedule(wait=1, warmup=1, active=2,
-            ...                                           repeat=1, skip_first=2),
+            ...                                       schedule=mindspore.profiler.schedule(wait=0, warmup=0, active=1,
+            ...                                           repeat=1, skip_first=0),
             ...                                       on_trace_ready=mindspore.profiler.
             ...                                           tensorboard_trace_handler("./data"),
             ...                                       profile_memory=False,
@@ -1028,8 +1047,8 @@ class Profile:
         ...     net = Net()
         ...     # Note that the Profiler should be initialized before model.train
         ...     with mindspore.profiler.profile(activities=[ProfilerActivity.CPU, ProfilerActivity.NPU],
-        ...                                     schedule=mindspore.profiler.schedule(wait=1, warmup=1, active=2,
-        ...                                           repeat=1, skip_first=2),
+        ...                                     schedule=mindspore.profiler.schedule(wait=0, warmup=0, active=1,
+        ...                                           repeat=1, skip_first=0),
         ...                                     on_trace_ready=mindspore.profiler.tensorboard_trace_handler("./data"),
         ...                                     profile_memory=False,
         ...                                     experimental_config=experimental_config) as prof:

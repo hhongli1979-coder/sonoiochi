@@ -25,6 +25,7 @@
 #include "debug/data_dump/tensor_info_collect.h"
 #include "debug/data_dump/tensor_statistic.h"
 #include "debug/data_dump/overflow_counter.h"
+#include "debug/dump/utils.h"
 #include "debug/utils.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/debug/common/csv_writer.h"
@@ -55,7 +56,7 @@ namespace mindspore {
 using mindspore::TensorInfoCommForDump;
 using mindspore::TensorInfoForDump;
 
-inline mindspore::tensor::TensorPtr KernelTensor2Tensor(device::KernelTensorPtr);
+inline mindspore::tensor::TensorPtr KernelTensor2Tensor(device::KernelTensorPtr, const TypeId, const ShapeVector &);
 inline string TensorToString(mindspore::tensor::TensorPtr tensor);
 
 namespace {
@@ -64,7 +65,7 @@ std::vector<size_t> GetIgnoredIndexesForInput(const CNodePtr &cnode, const Devic
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   if (kernel_mod != nullptr) {
     MS_EXCEPTION_IF_NULL(device_context);
-    auto kernel_executor = device_context->GetKernelExecutor(false);
+    auto kernel_executor = device_context->GetKernelExecutor();
     MS_EXCEPTION_IF_NULL(kernel_executor);
     ignored_indexes = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
   }
@@ -85,8 +86,8 @@ std::vector<size_t> GetIgnoredIndexesForOutput(const CNodePtr &cnode, const Devi
   static bool enable_useless_output = ignore_useless_output_env == "0";
   static bool log_once = true;
   if (log_once) {
-    MS_LOG(INFO) << "MINDSPORE_DUMP_IGNORE_USELESS_OUTPUT=" << ignore_useless_output_env << ". "
-                 << "Invalid outputs will " << (enable_useless_output ? "" : "not ") << "be dumped.";
+    MS_VLOG(VL_DUMP) << "MINDSPORE_DUMP_IGNORE_USELESS_OUTPUT=" << ignore_useless_output_env << ". "
+                     << "Invalid outputs will " << (enable_useless_output ? "" : "not ") << "be dumped.";
     log_once = false;
   }
   if (!enable_useless_output && kernel_mod != nullptr) {
@@ -122,8 +123,8 @@ std::vector<size_t> GetValidDumpIndex(const CNodePtr &cnode, size_t index_size, 
     auto tensor = tensors[index];
     MS_EXCEPTION_IF_NULL(tensor);
     if (tensor->device_ptr() == nullptr) {
-      MS_LOG(INFO) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
-                   << " deviceaddress is nullptr.";
+      MS_VLOG(VL_DUMP) << cnode->fullname_with_scope() << (is_input ? " input" : " output") << ", index " << index
+                       << " deviceaddress is nullptr.";
       continue;
     }
     if (tensor->tensor_storage_info()) {
@@ -236,7 +237,7 @@ void LoadInputs(const CNodePtr &cnode, std::vector<KernelTensor *> kernel_tensor
   std::vector<size_t> ignored_address;
   if (kernel_mod != nullptr) {
     MS_EXCEPTION_IF_NULL(device_context);
-    auto kernel_executor = device_context->GetKernelExecutor(false);
+    auto kernel_executor = device_context->GetKernelExecutor();
     MS_EXCEPTION_IF_NULL(kernel_executor);
     ignored_address = kernel_executor->GetLaunchIgnoredInputAddressIdx(cnode);
   }
@@ -475,7 +476,8 @@ KernelTensorPtr HandleOverflow(const std::vector<TensorInfoForDump> &tensor_info
 }
 
 bool ProcessOverflow(const KernelTensorPtr &overflow_kernel_tensor, uint32_t set_overflow_num) {
-  mindspore::tensor::TensorPtr my_overflow = KernelTensor2Tensor(overflow_kernel_tensor);
+  mindspore::tensor::TensorPtr my_overflow =
+    KernelTensor2Tensor(overflow_kernel_tensor, kNumberTypeBool, ShapeVector());
   bool is_overflow = (TensorToString(my_overflow) == "True");
   if (is_overflow && (set_overflow_num == 0 || OverflowCounter::GetInstance().getCount() < set_overflow_num)) {
     OverflowCounter::GetInstance().addCount();
@@ -516,7 +518,7 @@ void LaunchDumpCallback(const std::vector<TensorInfoForDump> &tensor_info_list, 
       auto host_type = tensor_info.host_type;
       if (host_type > TypeId::kNumberTypeEnd || host_type < TypeId::kNumberTypeBegin ||
           host_type == kNumberTypeComplex64) {
-        MS_LOG(INFO) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
+        MS_VLOG(VL_DUMP) << "Cannot create tensor with type: " << TypeIdLabel(host_type);
         continue;
       }
 
@@ -647,7 +649,7 @@ TensorInfoCommForDump GetTensorInfoCommFromCnode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto root_graph_id = kernel_graph->root_graph_id();
 
-  uint32_t rank_id = GetRankId();
+  uint32_t rank_id = datadump::GetRankID();
   std::string dump_path = GenerateDumpPath(root_graph_id, rank_id);
   std::string op_type = common::AnfAlgo::GetCNodeName(cnode);
   std::string op_name = GetKernelNodeName(cnode);
@@ -660,14 +662,13 @@ TensorInfoCommForDump GetTensorInfoCommFromCnode(const CNodePtr &cnode) {
   return tensor_info_comm;
 }
 
-inline mindspore::tensor::TensorPtr KernelTensor2Tensor(device::KernelTensorPtr kernel_tensor) {
+inline mindspore::tensor::TensorPtr KernelTensor2Tensor(device::KernelTensorPtr kernel_tensor, const TypeId host_type,
+                                                        const ShapeVector &host_shape) {
   if (!kernel_tensor) {
     return nullptr;
   }
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   const void *src = kernel_tensor->device_ptr();
-  auto host_type = kernel_tensor->dtype_id();
-  auto host_shape = kernel_tensor->GetShapeVector();
   auto device_tensor = kernel_tensor->device_address();
   MS_EXCEPTION_IF_NULL(device_tensor);
 
@@ -742,10 +743,15 @@ inline void Write2File(const TensorInfoForDump &tensor_info, uint32_t stream_id,
   for (const auto &name : stat_name_list) {
     auto it = tensor_info.stat_results.find(name);
     if (it == tensor_info.stat_results.end()) {
-      MS_LOG(EXCEPTION) << "The statistics of the " << name << " category cannot be found!";
+      csv.WriteToCsv("null");
+      continue;
     }
-    auto result_kernel_tensor = it->second.back();
-    auto tensor = KernelTensor2Tensor(result_kernel_tensor);
+    const TensorInfoForDump::KernelTensorMeta &kernel_tensor_meta = it->second;
+    auto kernel_tensor = kernel_tensor_meta.tensor;
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    auto dtype_id = kernel_tensor_meta.dtype;
+    auto shape = kernel_tensor_meta.shape;
+    auto tensor = KernelTensor2Tensor(kernel_tensor, dtype_id, shape);
     csv.WriteToCsv(TensorToString(tensor));
   }
   csv.WriteToCsv("", true);
@@ -758,7 +764,7 @@ void LaunchDeviceStatCallback(std::vector<TensorInfoForDump> *tensor_info_vec_pt
   std::vector<TensorInfoForDump> &tensor_info_vec = *tensor_info_vec_ptr;
   auto enable_stream_control = DumpJsonParser::GetInstance().IsDeviceStatHighPrecisionMode();
   auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+    device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
   if (enable_stream_control && stream_id != kDefaultStreamIndex) {
     multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
   }
@@ -767,7 +773,15 @@ void LaunchDeviceStatCallback(std::vector<TensorInfoForDump> *tensor_info_vec_pt
     auto kernel_tensor = tensor_info.kernel_tensor;
     for (auto &name : stat_name_list) {
       auto result = datadump::CalStatisticAsync(name, device_context, kernel_tensor, stream_id);
-      tensor_info.stat_results.emplace(name, result);
+      if (result.empty() || !result.back()) {
+        continue;
+      }
+      auto stat_res = result.back();
+      result.pop_back();
+      MS_EXCEPTION_IF_NULL(stat_res);
+      tensor_info.stat_results.emplace(
+        name, TensorInfoForDump::KernelTensorMeta{stat_res, stat_res->dtype_id(), stat_res->GetShapeVector()});
+      tensor_info.workspace[name] = result;
     }
   }
 
@@ -784,7 +798,7 @@ void LaunchDeviceStatCallback(std::vector<TensorInfoForDump> *tensor_info_vec_pt
   device::ResKey res_key{device::GetDeviceTypeByName(device_name), device_id};
   auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
   MS_EXCEPTION_IF_NULL(res_manager);
-  auto callback_ret = res_manager->LaunchCallback(callback_func, stream_id);
+  auto callback_ret = res_manager->LaunchCallback(callback_func, stream_id, true);
   if (!callback_ret) {
     MS_LOG(ERROR) << "Async device statistic dump callback launch fail.";
   }
@@ -836,25 +850,6 @@ std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
     error_info = "e2e_dump is not supported on GPU with dataset_sink_mode=True. Please set dataset_sink_mode=False";
   }
   return error_info;
-}
-
-void Dump(const KernelGraphPtr &graph, uint32_t rank_id) {
-  MS_LOG(DEBUG) << "Start!";
-  MS_EXCEPTION_IF_NULL(graph);
-  E2eDump::DumpData(graph.get(), rank_id);
-  MS_LOG(DEBUG) << "Finish!";
-}
-
-uint32_t GetRankID() {
-  uint32_t rank_id = 0;
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto env_rank_id = common::GetEnv("RANK_ID");
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL) && !env_rank_id.empty()) {
-    // get actual rank id if it's distribution training case.
-    rank_id = GetRankId();
-  }
-  return rank_id;
 }
 
 std::string GetTensorFullName(const debugger::TensorProto &tensor) {

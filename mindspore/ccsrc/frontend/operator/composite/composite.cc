@@ -1144,6 +1144,7 @@ CNodePtr GradOperation::SetNodeByParameter(const CNodePtr &grad, const FuncGraph
       auto weight_ref = dyn_cast<abstract::AbstractRefTensor>(elements[i]);
       if (weight_ref != nullptr) {
         auto weight_key = weight_ref->ref_key_value()->cast<RefKeyPtr>();
+        MS_EXCEPTION_IF_NULL(weight_key);
         auto param_name = weight_key->value();
         auto grad_value =
           fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), grad, NewValueNode(static_cast<int64_t>(i))});
@@ -2459,7 +2460,9 @@ FuncGraphPtr AccumulateDout::BuildAddOutputFG(const std::string &name, const Abs
     return fg;
   }
   auto dout_seq_abs = dyn_cast<AbstractSequence>(dout_tuple_abs);
+  MS_EXCEPTION_IF_NULL(dout_seq_abs);
   auto factor_seq_abs = dyn_cast<AbstractSequence>(factor_tuple_abs);
+  MS_EXCEPTION_IF_NULL(factor_seq_abs);
   if (dout_seq_abs->elements().size() != factor_seq_abs->elements().size()) {
     fg->set_output(cal_res);
     return fg;
@@ -2716,7 +2719,6 @@ FuncGraphPtr GenerateBpropOutTuple::GenerateFuncGraph(const AbstractBasePtrList 
   }
   auto input_abs = args_abs_list[0];
   MS_EXCEPTION_IF_NULL(input_abs);
-  auto input_tuple_abs = input_abs->cast<abstract::AbstractTuplePtr>();
   auto fg = std::make_shared<FuncGraph>();
   auto input = fg->add_parameter();
   if (!input_abs->isa<abstract::AbstractTuple>()) {
@@ -2728,6 +2730,7 @@ FuncGraphPtr GenerateBpropOutTuple::GenerateFuncGraph(const AbstractBasePtrList 
     fg->set_output(bprop_with_mask);
     return fg;
   }
+  auto input_tuple_abs = input_abs->cast<abstract::AbstractTuplePtr>();
   AnfNodePtrList ret_inputs = {NewValueNode(prim::kPrimMakeTuple)};
   for (int64_t i = 0; i < SizeToLong(input_tuple_abs->size()); ++i) {
     auto bprop_output_i = fg->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), input, NewValueNode(i)});

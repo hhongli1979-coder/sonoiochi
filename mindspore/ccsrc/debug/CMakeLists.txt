@@ -38,10 +38,8 @@ list(APPEND _DEBUG_SRC_LIST
 
 list(APPEND _DEBUG_SRC_LIST
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/cpu_e2e_dump.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/overflow_dumper.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_json_parser.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/dump_utils.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/data_dump/data_dumper.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/utils.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/common/csv_writer.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/summary/summary.cc"
@@ -62,6 +60,8 @@ file(GLOB_RECURSE _TFT_SRC_LIST "${CMAKE_CURRENT_SOURCE_DIR}/tft_adapter/*.cc")
 list(APPEND _DEBUG_SRC_LIST ${_TFT_SRC_LIST})
 list(LENGTH _DEBUG_SRC_LIST debug_files_size)
 list(APPEND _DEBUG_SRC_LIST ${_DEVICE_STATISTIC_LIST})
+file(GLOB_RECURSE _CHECKSUM_LIST "${CMAKE_CURRENT_SOURCE_DIR}/checksum/*.cc")
+list(APPEND _DEBUG_SRC_LIST ${_CHECKSUM_LIST})
 if(${debug_files_size} GREATER 0)
   add_library(_mindspore_debug_obj OBJECT ${_DEBUG_SRC_LIST})
   add_dependencies(_mindspore_debug_obj proto_input)

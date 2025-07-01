@@ -63,6 +63,7 @@ enum FormatLevel : int {
 };
 
 void GetMultitypeFuncGraphText(const prim::MultitypeFuncGraphPtr &mt_func_graph, std::ostringstream &oss) {
+  MS_EXCEPTION_IF_NULL(mt_func_graph);
   auto py_funcs = mt_func_graph->GetPyFunctions();
   if (py_funcs.empty()) {
     oss << "";
@@ -166,6 +167,7 @@ void GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph, std::ostrings
 }
 
 void GetPrimitiveText(const PrimitivePtr &prim, std::ostringstream &oss) {
+  MS_EXCEPTION_IF_NULL(prim);
   if (!prim->instance_name().empty()) {
     oss << " {";
     oss << "instance name: ";
@@ -214,6 +216,7 @@ void GetSequenceText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo
 void GetDictText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   MS_EXCEPTION_IF_NULL(value);
   ValueDictionaryPtr dict = value->cast<ValueDictionaryPtr>();
+  MS_EXCEPTION_IF_NULL(dict);
   gsub->buffer << "{";
   bool first_flag = true;
   for (const auto &elem : dict->value()) {
@@ -599,6 +602,7 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
       gsub->buffer << "%" << gsub->local_var_map[op];
     } else {
       auto input = op->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(input);
       auto fg = input->func_graph();
       if (fg == nullptr) {
         MS_LOG(EXCEPTION) << "Get func graph nullptr, node " << node->DebugString();

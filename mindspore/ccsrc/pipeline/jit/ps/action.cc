@@ -71,7 +71,6 @@
 #include "utils/compile_config.h"
 #include "backend/graph_compiler/transform.h"
 #include "load_mindir/infer_mindir.h"
-#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "debug/profiler/profiling.h"
 #include "frontend/optimizer/fallback_rewriter.h"
@@ -404,6 +403,7 @@ abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engi
 
 abstract::AnalysisResult AbstractAnalyze(const ValuePtr &func, const abstract::AbstractBasePtrList &args_abs,
                                          bool clear) {
+  MS_EXCEPTION_IF_NULL(func);
   auto infer_graph = func->isa<FuncGraph>() ? func->cast<FuncGraphPtr>() : ConstructGraphForEval(func, args_abs);
 
   auto top_graph = parse::Parser::GetTopFuncGraph();
@@ -761,8 +761,7 @@ bool ParseAction(const ResourcePtr &resource) {
 
   auto top_graph = converted_ret->cast<FuncGraphPtr>();
   if (top_graph == nullptr) {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, top_graph->return_node())
-      << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
+    MS_LOG(INTERNAL_EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
   }
   if (py::hasattr(input, parse::PYTHON_PARSE_METHOD) || py::hasattr(input, "__jit_function__")) {
     (void)std::for_each(top_graph->parameters().begin(), top_graph->parameters().end(),
@@ -808,7 +807,9 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     }
     auto &cloned_nodes = cloner.cloned_nodes();
     for (auto &fv : fg->parameter_obj_nodes()) {
-      TraceGuard guard(MakeTraceInfo<TraceCombileLikeGraphs>(fg->output()->debug_info()));
+      auto output = fg->output();
+      MS_EXCEPTION_IF_NULL(output);
+      TraceGuard guard(MakeTraceInfo<TraceCombileLikeGraphs>(output->debug_info()));
       auto param = base_graph->add_parameter();
       MS_EXCEPTION_IF_NULL(resource->manager());
       auto &node_users = resource->manager()->node_users()[fv];
@@ -826,6 +827,7 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
     MS_LOG(DEBUG) << "Fg0 parameter_obj_nodes size :" << fg->parameter_obj_nodes().size();
 
     for (auto &g : graphs) {
+      MS_EXCEPTION_IF_NULL(fg->output());
       TraceGuard guard(MakeTraceInfo<TraceCopy>(fg->output()->debug_info()));
       auto &fvs = g->parameter_obj_nodes();
       std::vector<AnfNodePtr> new_node_inputs;
@@ -1969,9 +1971,6 @@ bool TaskEmitAction(const ResourcePtr &resource) {
   bool is_control_flow = !func_graph->func_graphs_used_total().empty();
   if (mode == kGraphMode || (mode == kPynativeMode && (func_graph->has_flag(kFlagJitCallGraph) || is_control_flow))) {
     func_graph->SetMultiTarget();
-    if (func_graph->exist_multi_target() && DumpJsonParser::GetInstance().IsDumpEnabled()) {
-      MS_LOG(WARNING) << "Multi device target is detected, CPU data is dumped in rank_0 directory";
-    }
   }
 
   if (backend != kMsConvert && backend != kGeVm) {

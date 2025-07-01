@@ -107,6 +107,7 @@
 "mindspore/mindspore/python/mindspore/_extends/parse/standard_method.py"                                                 "len-as-condition"
 "mindspore/mindspore/python/mindspore/_extends/parse/standard_method.py"                                                 "redefined-outer-name"
 "mindspore/mindspore/python/mindspore/common/tensor.py"                                                                  "redefined-builtin"
+"mindspore/mindspore/python/mindspore/common/symbol.py"                                                                  "missing-docstring"
 "mindspore/mindspore/python/mindspore/ops/function/array_func.py"                                                        "redefined-builtin"
 "mindspore/mindspore/python/mindspore/ops/function/math_func.py"                                                         "bad-continuation"
 "mindspore/mindspore/python/mindspore/ops/operations/array_ops.py"                                                       "redefined-builtin"
@@ -295,6 +296,8 @@
 "mindspore/tests/st/tensor/test_offload.py"                                                             "protected-access"
 "mindspore/tests/st/tensor/test_getitem.py"                                                             "multiple-statements"
 "mindspore/tests/st/tensor/test_setitem.py"                                                             "multiple-statements"
+"mindspore/tests/st/ops/test_ops_lin_space_ext.py"                                                      "not-callable"
+"mindspore/tests/st/ops/test_ops_cosh.py"                                                               "not-callable"
 
 #MindSpore Lite
 "mindspore/mindspore/ops/kernel/cpu/nnacl/experimental/HPC-generator/generator.py"                                         "redefined-builtin"

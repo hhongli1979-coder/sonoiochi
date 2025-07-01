@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2025 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -172,7 +172,7 @@ std::shared_ptr<T> ParserAttr(const std::string &str, const mindspore::HashMap<s
 template <typename T>
 std::shared_ptr<T> ParserScalarAttrValue(const std::string &attr_name, const mindspore::HashMap<string, ValuePtr> &kv) {
   std::string str = attr_name;
-  auto replace = [&](const string &orgStr, const string &newStr) {
+  auto replace = [&str](const string &orgStr, const string &newStr) {
     std::string::size_type pos;
     while ((pos = str.find(orgStr)) != std::string::npos) {
       (void)str.replace(pos, orgStr.length(), newStr);
@@ -1923,9 +1923,13 @@ bool MSANFModelParser::SetEmptyTensorProtoCNodeAbstract(const AnfNodePtr &node_p
       node_ptr->set_abstract(kBool->ToAbstract());
     } else {
       auto cnode_ptr = node_ptr->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode_ptr);
       AbstractBasePtrList elem;
       for (size_t index = 1; index < cnode_ptr->size(); ++index) {
-        auto abs = cnode_ptr->input(index)->abstract();
+        MS_EXCEPTION_IF_NULL(cnode_ptr);
+        auto input = cnode_ptr->input(index);
+        MS_EXCEPTION_IF_NULL(input);
+        auto abs = input->abstract();
         if (abs != nullptr) {
           if (abs->GetValueTrack() == nullptr) {
             abs->set_value(kValueAny);

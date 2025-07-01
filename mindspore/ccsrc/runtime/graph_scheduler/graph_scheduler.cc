@@ -67,6 +67,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
+#include "debug/checksum/checksum_mgr.h"
 #include "debug/profiler/profiling.h"
 #include "include/common/debug/common.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
@@ -416,7 +417,7 @@ bool CheckKbkSubGraphExecConditon(const std::vector<KernelGraphPtr> &graphs) {
   };
 
   // Note: Kbk sub graph mode doesn't support 'RpcSend, RpcRecv, PyExecute' currently.
-  auto IsKernelNotSupportKbkSubGraphMode = [&](const CNodePtr &kernel) {
+  auto IsKernelNotSupportKbkSubGraphMode = [&IsFallBackKernel](const CNodePtr &kernel) {
     MS_EXCEPTION_IF_NULL(kernel);
     return (IsRpcActor(kernel) || IsFallBackKernel(kernel));
   };
@@ -805,6 +806,11 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
     debugger_actor_need = true;
   }
 #endif
+  // if silent check is enabled, create debugger actor for CheckSum
+  auto &checkSumMgr = checksum::CheckSumMgr::GetInstance();
+  if (checkSumMgr.NeedEnableCheckSum()) {
+    debugger_actor_need = true;
+  }
   if (debugger_actor_need) {
     auto debug_actor = std::make_shared<DebugActor>();
     MS_EXCEPTION_IF_NULL(debug_actor);
@@ -1039,8 +1045,10 @@ void GraphScheduler::RefreshContextAndThreadPool(ActorSet *const actor_set, Acto
 }
 
 void CheckUceBeforeGraphRun(ActorSet *const actor_set) {
-  if (UCEException::IsEnableUCE() || UCEException::GetInstance().enable_arf()) {
-    if (UCEException::GetInstance().get_uce_flag()) {
+  if (UCEException::IsEnableUCE() || UCEException::IsEnableHCCE() || UCEException::GetInstance().enable_arf()) {
+    if (UCEException::GetInstance().get_hcce_flag()) {
+      MS_LOG(INFO) << "Restart from step after a hcce error occurs.";
+    } else if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(INFO) << "Restart from step after a uce error occurs.";
     } else if (UCEException::GetInstance().get_force_stop_flag()) {
       MS_LOG(EXCEPTION) << "ForceStopError occurs when execute.";
@@ -1116,7 +1124,7 @@ void ClearKernelActorDataForUce(ActorSet *const actor_set) {
 }
 
 void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
-  if (!(UCEException::IsEnableUCE() || UCEException::GetInstance().enable_arf())) {
+  if (!(UCEException::IsEnableUCE() || UCEException::IsEnableHCCE() || UCEException::GetInstance().enable_arf())) {
     return;
   }
 
@@ -1124,7 +1132,9 @@ void GraphScheduler::ProcessUceError(ActorSet *const actor_set) {
     if (UCEException::GetInstance().get_force_stop_flag()) {
       MS_LOG(WARNING) << "There is a ForceStop error, reset the actor state.";
     }
-    if (UCEException::GetInstance().get_uce_flag()) {
+    if (UCEException::GetInstance().get_hcce_flag()) {
+      MS_LOG(WARNING) << "There is a HCCE error, reset the actor state.";
+    } else if (UCEException::GetInstance().get_uce_flag()) {
       MS_LOG(WARNING) << "There is a UCE error, reset the actor state.";
     }
     MS_LOG(WARNING) << "Clear state start.";

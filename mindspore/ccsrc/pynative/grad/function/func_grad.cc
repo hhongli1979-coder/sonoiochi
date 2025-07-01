@@ -708,13 +708,6 @@ BackwardNodePtr BuildGraphBackwardNode(const GradParamPtr &grad_param) {
   grad_param->is_jit_graph = true;
   auto [cache_hit, bprop_graph] = mindspore::ad::GetBpropGraph(grad_param);
   MS_LOG(DEBUG) << "Bprop Graph cache hit: " << cache_hit;
-  bool is_jit_dynamic_shape = grad_param->is_jit_graph;
-  // Save replace info in first time
-  if (!cache_hit && is_jit_dynamic_shape && grad_param->has_added_v &&
-      common::GetCompileConfig("PYNATIVE_JIT_GRAD_MODE") == "1") {
-    const auto &jit = PyNativeExecutor::grad_executor()->jit();
-    jit->SaveForwardOutputTensorInfoInBpropGraph(bprop_graph, grad_param->graph_cache_key);
-  }
 
   CommonUtils::DumpGraphIR("call_graph.ir", bprop_graph);
   ValuePtrList flatten_outputs;
@@ -1389,7 +1382,8 @@ std::vector<BackwardNodePtr> AutoDiff::GetWeightsNode(const tensor::TensorPtrLis
   for (const auto &weight : weights) {
     MS_EXCEPTION_IF_NULL(weight);
     auto auto_grad_meta_data = weight->auto_grad_meta_data();
-    if (auto_grad_meta_data == nullptr || auto_grad_meta_data->UnsafeGetGradNodeImpl() == nullptr) {
+    if (!AutoGradUtil::IsParamRequiresGrad(weight) || auto_grad_meta_data == nullptr ||
+        auto_grad_meta_data->UnsafeGetGradNodeImpl() == nullptr) {
       MS_LOG(DEBUG) << "weight has not auto grad meta data or grad node!";
       // Fake leaf just for zeros
       (void)weights_node.emplace_back(

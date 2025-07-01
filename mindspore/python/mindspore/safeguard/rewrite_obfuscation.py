@@ -464,6 +464,60 @@ def obfuscate_ckpt(network, ckpt_files, target_modules=None, obf_config=None, sa
 
 def _obfuscate_single_ckpt(ckpt_name, obf_metadata, obf_config, saved_path):
     """Obfuscate single ckpt file"""
+    def _get_op_input_name(obf_op, name_key='input_x', layer=0):
+        op_name = obf_op.get('name')
+        input_name = obf_op.get(name_key)
+        if input_name is None:
+            log.error("can not find input: {} for op: {}.".format(name_key, op_name))
+            return None
+        strTemplate = Template(input_name)
+        input_name = strTemplate.safe_substitute({"layer": str(layer)})
+        return input_name
+
+    def _get_op_input(input_name, obf_param):
+        op_input = obf_metadata.get(input_name, None) if input_name.startswith('obf_metadata') else obf_param
+        return op_input
+
+    def _obfuscate_param(param, obf_metadata, obf_ops, layer=0):
+        param_dtype = F.dtype(param)
+        obf_param = param
+        for obf_op in obf_ops:
+            op_name = obf_op.get('name')
+            if not isinstance(op_name, str):
+                raise TypeError('{} should be str type, but got {}'.format(op_name, type(op_name)))
+            if op_name == 'mul':
+                input_x = obf_param
+                input_y_name = _get_op_input_name(obf_op, 'input_y', layer)
+                input_y = obf_metadata.get(input_y_name)
+                if input_x is None or input_y is None:
+                    log.error("input_x or input_y is None")
+                    return None
+                input_y = F.cast(input_y, param_dtype)
+                obf_param = ops.mul(input_x, input_y)
+            elif op_name == 'permuate':
+                input_x_name = _get_op_input_name(obf_op, 'input_x', layer)
+                p = obf_metadata.get(input_x_name, None)
+                if p is None or obf_param is None:
+                    log.error("input_x or param is None")
+                    return None
+                obf_param = obf_param[p]
+            elif op_name == 'matmul':
+                input_x_name = _get_op_input_name(obf_op, 'input_x', layer)
+                input_y_name = _get_op_input_name(obf_op, 'input_y', layer)
+                input_x = _get_op_input(input_x_name, obf_param)
+                input_y = _get_op_input(input_y_name, obf_param)
+                if input_x is None or input_y is None:
+                    log.error("the input_x or input_y of op: {} is None.".format(op_name))
+                    return None
+                input_x = ops.transpose(input_x, (1, 0)) if obf_op.get('transpose_a', False) else input_x
+                input_y = ops.transpose(input_y, (1, 0)) if obf_op.get('transpose_b', False) else input_y
+                obf_param = ops.matmul(F.cast(input_x, param_dtype), F.cast(input_y, param_dtype))
+            else:
+                log.error("unsupported op, op must be matmul or permuate or mul, but got {}."
+                          .format(op_name))
+                return None
+        return obf_param
+
     try:
         ckpt_param = load_checkpoint(ckpt_name)
     except (ValueError, TypeError, OSError):

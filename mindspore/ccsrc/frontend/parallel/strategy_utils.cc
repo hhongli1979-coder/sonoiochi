@@ -116,7 +116,7 @@ bool StrategyUtils::CheckExtractInformation(const CNodePtr &cnode) {
 
   ValueNodePtr prim_anf_node = cnode->input(0)->cast<ValueNodePtr>();
   PrimitivePtr prim = GetValueNode<PrimitivePtr>(prim_anf_node);
-  if ((prim->name() == MAKE_TUPLE) || (prim->name() == MAKE_LIST) || (prim->name() == RECEIVE)) {
+  if (!prim || (prim->name() == MAKE_TUPLE) || (prim->name() == MAKE_LIST) || (prim->name() == RECEIVE)) {
     return false;
   }
 
@@ -133,6 +133,7 @@ ValuePtr CreateValuePtrFromVector(const std::vector<T> &vec) {
 
 void StrategyUtils::SetDatasetLayout(const CNodePtr &node, const std::string &attrName) {
   auto prim = GetValueNode<PrimitivePtr>(node->input(0));
+  MS_EXCEPTION_IF_NULL(prim);
   auto dataset_strategy_tensormap = ParallelContext::GetInstance()->dataset_strategy_tensormap();
   auto dataset_strategy_devmat = ParallelContext::GetInstance()->dataset_strategy_devmat();
   auto dataset_strategy_alias_name = ParallelContext::GetInstance()->dataset_strategy_alias_name();

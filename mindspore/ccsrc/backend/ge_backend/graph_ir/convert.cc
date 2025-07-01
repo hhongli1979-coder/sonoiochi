@@ -678,16 +678,12 @@ void DfGraphConvertor::DrawParamInitSubGraph(const std::string &name, const AnfN
   init_sout_ << "<td port='1'>resource</td>";
   init_sout_ << "<td port='2'>value</td>";
   init_sout_ << "</tr>" << endl;
-  init_sout_ << "<tr><td colspan=\"2\">"
-             << "\"assign_" << name << "\"</td></tr>" << endl;
+  init_sout_ << "<tr><td colspan=\"2\">\"assign_" << name << "\"</td></tr>" << endl;
   init_sout_ << "</table>> shape=plaintext]" << endl;
   init_sout_ << "param" << it.get() << "[shape=octagon, label=\"" << name << "\"]" << endl;
-  init_sout_ << "const" << it.get() << "[label= \"" << name << "_const"
-             << "\" shape=ellipse]" << endl;
-  init_sout_ << "param" << it.get() << "->"
-             << "op_assign" << it.get() << ":1" << endl;
-  init_sout_ << "const" << it.get() << "->"
-             << "op_assign" << it.get() << ":2" << endl;
+  init_sout_ << "const" << it.get() << "[label= \"" << name << "_const\" shape=ellipse]" << endl;
+  init_sout_ << "param" << it.get() << "->op_assign" << it.get() << ":1" << endl;
+  init_sout_ << "const" << it.get() << "->op_assign" << it.get() << ":2" << endl;
 }
 
 void DfGraphConvertor::SetupParamInitSubGraph(const TensorOrderMap &tensors,
@@ -817,9 +813,8 @@ bool DfGraphConvertor::NodeInputKeepUpdate(const FuncGraphManagerPtr &manager, c
     return true;
   }
   const auto &node_users = manager->node_users();
-  std::vector<PrimitivePtr> vec{
-    prim::kPrimAssign,        prim::kPrimKVCacheMgr,     prim::kPrimScatterUpdate,       prim::kPrimScatterNdUpdate,
-    prim::kPrimPromptKVCache, prim::kPrimDecoderKVCache, prim::kPrimKVCacheScatterUpdate};
+  std::vector<PrimitivePtr> vec{prim::kPrimAssign, prim::kPrimKVCacheMgr, prim::kPrimScatterUpdate,
+                                prim::kPrimScatterNdUpdate, prim::kPrimKVCacheScatterUpdate};
   auto user_it = node_users.find(node);
   if (user_it != node_users.end()) {
     auto &users = user_it->second;
@@ -1107,16 +1102,13 @@ void DfGraphConvertor::BuildSaveCheckpointGraph() {
       checkpoint_sout_ << "op_save" << &save_op << "[label=<";
       checkpoint_sout_ << "<table border='1' cellborder='1'>" << endl;
       checkpoint_sout_ << "<tr><td port='1'>tensor</td></tr>" << endl;
-      checkpoint_sout_ << "<tr><td colspan=\"1\">"
-                       << "\"saveop"
-                       << "\"</td></tr>" << endl;
+      checkpoint_sout_ << "<tr><td colspan=\"1\">\"saveop\"</td></tr>" << endl;
       checkpoint_sout_ << "</table>> shape=plaintext]" << endl;
     }
 
     checkpoint_sout_ << "param" << it.second << "[shape=octagon, label=\"" << name << "\"]" << endl;
 
-    checkpoint_sout_ << "param" << it.second << "->"
-                     << "op_save" << &save_op << ":1" << endl;
+    checkpoint_sout_ << "param" << it.second << "->op_save" << &save_op << ":1" << endl;
     save_op_is_active = 1;
   }
   if (save_op_is_active != 0) {
@@ -2021,14 +2013,20 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
 
   while_const_input_index_.clear();
   std::set<size_t> while_input_node_index;
+  auto is_after_graph_param = [this](const AnfNodePtr &n) -> bool {
+    return this->IsAfterGraph() && n->isa<Parameter>();
+  };
+  auto found_in_cache = [this](size_t idx_cond) -> bool {
+    return this->bypass_node_prev_handle_cache_.find(idx_cond) != this->bypass_node_prev_handle_cache_.end();
+  };
   for (auto iter = while_used_input_index_.begin(); iter != while_used_input_index_.end(); ++iter) {
     auto n = inputs[*iter];
     MS_EXCEPTION_IF_NULL(n);
     OutHandler out_handler;
-    if (IsAfterGraph() && n->isa<Parameter>()) {
+    if (is_after_graph_param(n)) {
       auto idx = std::find(params.begin(), params.end(), n) - params.begin();
       auto idx_cond = prev_after_cond_map_[idx];
-      if (bypass_node_prev_handle_cache_.find(idx_cond) != bypass_node_prev_handle_cache_.end()) {
+      if (found_in_cache(idx_cond)) {
         out_handler = bypass_node_prev_handle_cache_[idx_cond];
       } else {
         auto idx_out = prev_cond_to_while_out_index_[idx_cond];
@@ -2050,24 +2048,25 @@ void DfGraphConvertor::GetCallNodeInputs(const CNodePtr &node) {
   bypass_node_handle_cache_.clear();
 
   for (size_t i = 0; i < inputs.size(); i++) {
-    if (while_input_node_index.find(i) == while_input_node_index.end()) {
-      auto n = inputs[i];
-      MS_EXCEPTION_IF_NULL(n);
-      if (HasAbstractMonad(n)) {
-        continue;
-      }
-      if (IsAfterGraph() && n->isa<Parameter>()) {
-        auto idx = std::find(params.begin(), params.end(), n) - params.begin();
-        auto idx_cond = prev_after_cond_map_[idx];
-        if (bypass_node_prev_handle_cache_.find(idx_cond) != bypass_node_prev_handle_cache_.end()) {
-          bypass_node_handle_cache_[i] = bypass_node_prev_handle_cache_[idx_cond];
-        } else {
-          auto idx_out = prev_cond_to_while_out_index_[idx_cond];
-          bypass_node_handle_cache_[i] = while_output_handle_cache_[prev_while_node_]->at(idx_out);
-        }
+    if (while_input_node_index.find(i) != while_input_node_index.end()) {
+      continue;
+    }
+    auto n = inputs[i];
+    MS_EXCEPTION_IF_NULL(n);
+    if (HasAbstractMonad(n)) {
+      continue;
+    }
+    if (is_after_graph_param(n)) {
+      auto idx = std::find(params.begin(), params.end(), n) - params.begin();
+      auto idx_cond = prev_after_cond_map_[idx];
+      if (found_in_cache(idx_cond)) {
+        bypass_node_handle_cache_[i] = bypass_node_prev_handle_cache_[idx_cond];
       } else {
-        bypass_node_handle_cache_[i] = GetHandler(n);
+        auto idx_out = prev_cond_to_while_out_index_[idx_cond];
+        bypass_node_handle_cache_[i] = while_output_handle_cache_[prev_while_node_]->at(idx_out);
       }
+    } else {
+      bypass_node_handle_cache_[i] = GetHandler(n);
     }
   }
 
@@ -3473,8 +3472,7 @@ void DfGraphConvertor::RemoveIdentity(::ge::GNode identity_node) {
       ret = df_graph_->AddDataEdge(*node_input.first, node_input.second, *node_output.first, node_output.second);
       if (ret != ::ge::GRAPH_SUCCESS) {
         MS_LOG(EXCEPTION) << "Add data edge failed, src identity_node: " << GetGNodeName(*node_input.first)
-                          << ", index: "
-                          << ", dst identity_node: " << GetGNodeName(*node_output.first)
+                          << ", index: , dst identity_node: " << GetGNodeName(*node_output.first)
                           << ", index: " << node_output.second << ", ret: " << ret;
         return;
       }

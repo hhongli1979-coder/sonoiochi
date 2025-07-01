@@ -475,14 +475,15 @@ size_t AnfAlgo::GetOutputNumByAbstract(const AbstractBasePtr &node_abstract) {
   MS_EXCEPTION_IF_NULL(node_abstract);
   size_t result = 0;
 
-  if (!node_abstract->isa<abstract::AbstractSequence>() ||
-      node_abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len() ||
-      node_abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len_element_abs() != nullptr) {
+  if (!node_abstract->isa<abstract::AbstractSequence>()) {
     return 1;
   }
 
   auto tuple_abstract = node_abstract->cast<abstract::AbstractSequencePtr>();
   MS_EXCEPTION_IF_NULL(tuple_abstract);
+  if (tuple_abstract->dynamic_len() || tuple_abstract->dynamic_len_element_abs() != nullptr) {
+    return 1;
+  }
   const auto &sub_abstracts = tuple_abstract->elements();
   for (const auto &sub_abstract : sub_abstracts) {
     MS_EXCEPTION_IF_NULL(sub_abstract);
@@ -1281,9 +1282,9 @@ bool AnfAlgo::IsCommunicationOp(const std::string &prim_name) {
   static const std::set<std::string> kCommunicationOpNames = {
     kAllReduceOpName,       kAllGatherOpName,       kBroadcastOpName, kReduceScatterOpName,     kSendOpName,
     kReceiveOpName,         kAlltoAllOpName,        kAllToAllOpName,  kAllToAllvOpName,         kMuxReceiveOpName,
-    kMuxSendOpName,         kReduceOpName,          kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
+    kMuxSendOpName,         kMoeDistributeDispatch, kBarrierOpName,   kCollectiveScatterOpName, kCollectiveGatherOpName,
     kMatMulAllReduceOpName, kBatchISendIRecvOpName, kAlltoAllVOpName, kAlltoAllVGEOpName,       kAllGatherVOpName,
-    kReduceScatterVOpName};
+    kReduceScatterVOpName,  kMoeDistributeCombine,  kReduceOpName};
   return (kCommunicationOpNames.find(prim_name) != kCommunicationOpNames.end());
 }
 
@@ -1312,6 +1313,17 @@ bool AnfAlgo::IsLcclCommunicationOp(const AnfNodePtr &node) {
 
   auto collective_comm_lib = GetValue<std::string>(attr_collective_comm_lib);
   return (collective_comm_lib == "LCCL") ? true : false;
+}
+
+bool AnfAlgo::IsCommFusionOp(const std::string &kernel_name) {
+  bool is_comm_fusion_op = (kernel_name == kMatMulAllReduceOpName) || (kernel_name == kMoeDistributeCombine) ||
+                           (kernel_name == kMoeDistributeDispatch) || (kernel_name == kQbmmAllReduceAdd) ||
+                           (kernel_name == kMatmulAllReduceAddRmsNorm);
+  return is_comm_fusion_op;
+}
+
+bool AnfAlgo::IsNaiveCommOp(const AnfNodePtr &node, const std::string &kernel_name) {
+  return IsCommunicationOp(node) && !IsCommFusionOp(kernel_name);
 }
 
 bool AnfAlgo::IsDtypeFormatSensitiveOp(const AnfNodePtr &node) {
@@ -2155,48 +2167,7 @@ AnfNodePtr AnfAlgo::GetTupleIndexes(const AnfNodePtr &node, std::vector<size_t> 
   MS_LOG(DEBUG) << "Get real node:" << node->DebugString();
   return node;
 }
-bool AnfAlgo::CheckStridedSliceForwardOrBackWardIsNopNode(const CNodePtr &cnode) {
-  if (IsDynamicShape(cnode)) {
-    return false;
-  }
-  ShapeVector inp_shape = GetPrevNodeOutputInferShape(cnode, 0);
-  ShapeVector out_shape = GetOutputInferShape(cnode, 0);
-  constexpr size_t NO_ATTR_INP_NUM_AT_LEAST = 10;
-  constexpr size_t ATTR_NUM = 5;
-  ShapeVector attrs_val;
-  auto inp_num = cnode->size();
-  // If the following masks are all inputs, the forward input number is 10 and the backward input number is 11.
-  if (inp_num >= NO_ATTR_INP_NUM_AT_LEAST) {
-    for (size_t mask_idx = inp_num - kIndex5; mask_idx < inp_num; ++mask_idx) {
-      if (cnode->input(mask_idx)->isa<ValueNode>()) {
-        auto value_node = cnode->input(mask_idx)->cast<ValueNodePtr>();
-        MS_EXCEPTION_IF_NULL(value_node);
-        attrs_val.emplace_back(GetValue<int64_t>(value_node->value()));
-      }
-    }
-  } else if (HasNodeAttr(kAttrBeginMask, cnode) && HasNodeAttr(kAttrEndMask, cnode) &&
-             HasNodeAttr(kAttrEllipsisMask, cnode) && HasNodeAttr(kAttrNewAxisMask, cnode) &&
-             HasNodeAttr(kAttrShrinkAxisMask, cnode)) {
-    auto begin_mask = GetNodeAttr<int64_t>(cnode, kAttrBeginMask);
-    auto end_mask = GetNodeAttr<int64_t>(cnode, kAttrEndMask);
-    auto ellipsis_mask = GetNodeAttr<int64_t>(cnode, kAttrEllipsisMask);
-    auto new_axis_mask = GetNodeAttr<int64_t>(cnode, kAttrNewAxisMask);
-    auto shrink_axis_mask = GetNodeAttr<int64_t>(cnode, kAttrShrinkAxisMask);
-    attrs_val = {begin_mask, end_mask, ellipsis_mask, new_axis_mask, shrink_axis_mask};
-  }
-  if (inp_shape.size() != out_shape.size()) {
-    return false;
-  }
-  for (size_t idx = 0; idx < inp_shape.size(); ++idx) {
-    if (inp_shape[idx] != out_shape[idx]) {
-      return false;
-    }
-  }
-  if (attrs_val.size() != ATTR_NUM) {
-    return false;
-  }
-  return std::all_of(attrs_val.begin(), attrs_val.end(), [](int element) { return element == 0; });
-}
+bool AnfAlgo::CheckStridedSliceForwardOrBackWardIsNopNode(const CNodePtr &cnode) { return false; }
 
 namespace {
 // Read view tag from op yamls.
@@ -2600,15 +2571,21 @@ abstract::BaseShapePtr AnfAlgo::GetDynamicSequenceShape(const AnfNodePtr &node, 
 
 abstract::AbstractBasePtr AnfAlgo::FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index) {
   MS_EXCEPTION_IF_NULL(abstract);
-  if (!abstract->isa<abstract::AbstractSequence>() || abstract->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
+  if (!abstract->isa<abstract::AbstractSequence>()) {
     if (index != 0) {
       MS_LOG(INTERNAL_EXCEPTION) << "Invalid abstract index:" << index << " for abstract:" << abstract->ToString();
     }
     return abstract;
   }
-
   auto tuple_abstract = abstract->cast<abstract::AbstractSequencePtr>();
   MS_EXCEPTION_IF_NULL(tuple_abstract);
+  if (tuple_abstract->dynamic_len()) {
+    if (index != 0) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Invalid abstract index:" << index
+                                 << " for dynamic len abstract:" << abstract->ToString();
+    }
+    return abstract;
+  }
   const auto &sub_abstracts = tuple_abstract->elements();
   size_t real_index = index;
   for (const auto &sub_abstract : sub_abstracts) {
@@ -2750,6 +2727,7 @@ void IterateFindTensor(ValuePtrList *value_list, const VectorRef &ref_list) {
 bool HasAbstractFunction(const AbstractBasePtr &abs) {
   if (abs->isa<abstract::AbstractSequence>() && !abs->isa<abstract::AbstractSparseTensor>()) {
     auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
     if (abs_seq->dynamic_len()) {
       return HasAbstractFunction(abs_seq->dynamic_len_element_abs());
     }
@@ -2784,49 +2762,59 @@ bool AcceptableReturnValue(const CNodePtr &cnode, const AnfNodePtr &input0) {
 
 bool SupportInlinePartial(const AnfNodePtr &input0) {
   // inline partial
-  if (IsPrimitiveCNode(input0, prim::kPrimTupleGetItem)) {
-    auto tuple_get_node = input0->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(tuple_get_node);
-    auto get_from_node = tuple_get_node->input(1);
-    auto idx = common::AnfAlgo::GetTupleGetItemOutIndex(tuple_get_node);
-    MS_EXCEPTION_IF_NULL(get_from_node);
-    // tuple get item from a call subgraph output
-    if (get_from_node->isa<CNode>() && IsValueNode<FuncGraph>(get_from_node->cast<CNodePtr>()->input(0))) {
-      auto call_graph = GetValueNode<FuncGraphPtr>(get_from_node->cast<CNodePtr>()->input(0));
-      MS_EXCEPTION_IF_NULL(call_graph);
-      auto graph_out = call_graph->output();
-      MS_EXCEPTION_IF_NULL(graph_out);
-      size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(graph_out);
-      // the partial must be the last output
-      if (graph_out->isa<CNode>() && tuple_input_num == idx + 1) {
-        int partial_cnt = 0;
-        for (size_t i = 0; i < tuple_input_num; i++) {
-          auto input = graph_out->cast<CNodePtr>()->input(i + 1);
-          if (IsPrimitiveCNode(input, prim::kPrimPartial)) {
-            partial_cnt++;
-          }
-        }
-        auto partial = graph_out->cast<CNodePtr>()->input(idx + 1);
-        MS_EXCEPTION_IF_NULL(partial);
-        // we only support one partial func at the last return value now
-        if (partial_cnt != 1 || !IsPrimitiveCNode(partial, prim::kPrimPartial)) {
-          if (partial_cnt != 0) {
-            MS_LOG(INFO) << "Partial func cnt: " << partial_cnt
-                         << ", last return value: " << partial->fullname_with_scope();
-          }
-          return false;
-        }
-        auto partial_inputs = partial->cast<CNodePtr>()->inputs();
-        // the input of partial can't be FuncGraph/Partial
-        bool has_illegal_input = std::any_of(
-          partial_inputs.begin() + kPartialMinInputSize, partial_inputs.end(), [](const AnfNodePtr &partial_input) {
-            return IsValueNode<FuncGraph>(partial_input) || IsPrimitiveCNode(partial_input, prim::kPrimPartial);
-          });
-        return !has_illegal_input;
-      }
+  if (!IsPrimitiveCNode(input0, prim::kPrimTupleGetItem)) {
+    return false;
+  }
+  auto tuple_get_node = input0->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(tuple_get_node);
+  auto get_from_node = tuple_get_node->input(1);
+  auto idx = common::AnfAlgo::GetTupleGetItemOutIndex(tuple_get_node);
+  MS_EXCEPTION_IF_NULL(get_from_node);
+  // tuple get item from a call subgraph output
+  if (!get_from_node->isa<CNode>()) {
+    return false;
+  }
+  const auto &get_from_cnode = get_from_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(get_from_cnode);
+  if (!IsValueNode<FuncGraph>(get_from_cnode->input(0))) {
+    return false;
+  }
+  auto call_graph = GetValueNode<FuncGraphPtr>(get_from_cnode->input(0));
+  MS_EXCEPTION_IF_NULL(call_graph);
+  auto graph_out = call_graph->output();
+  MS_EXCEPTION_IF_NULL(graph_out);
+  size_t tuple_input_num = common::AnfAlgo::GetInputTensorNum(graph_out);
+  // the partial must be the last output
+  if (!graph_out->isa<CNode>() || tuple_input_num != idx + 1) {
+    return false;
+  }
+  const auto &graph_out_cnode = graph_out->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(graph_out_cnode);
+  int partial_cnt = 0;
+  for (size_t i = 0; i < tuple_input_num; i++) {
+    auto input = graph_out_cnode->input(i + 1);
+    if (IsPrimitiveCNode(input, prim::kPrimPartial)) {
+      partial_cnt++;
     }
   }
-  return false;
+  auto partial = graph_out_cnode->input(idx + 1);
+  MS_EXCEPTION_IF_NULL(partial);
+  // we only support one partial func at the last return value now
+  if (partial_cnt != 1 || !IsPrimitiveCNode(partial, prim::kPrimPartial)) {
+    if (partial_cnt != 0) {
+      MS_LOG(INFO) << "Partial func cnt: " << partial_cnt << ", last return value: " << partial->fullname_with_scope();
+    }
+    return false;
+  }
+  const auto &partial_cnode = partial->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(partial_cnode);
+  auto partial_inputs = partial_cnode->inputs();
+  // the input of partial can't be FuncGraph/Partial
+  bool has_illegal_input = std::any_of(
+    partial_inputs.begin() + kPartialMinInputSize, partial_inputs.end(), [](const AnfNodePtr &partial_input) {
+      return IsValueNode<FuncGraph>(partial_input) || IsPrimitiveCNode(partial_input, prim::kPrimPartial);
+    });
+  return !has_illegal_input;
 }
 }  // namespace
 
@@ -2846,6 +2834,7 @@ ValuePtrList AnfAlgo::TransformVectorRefToMultiValue(const VectorRef &base_ref) 
 }
 
 bool AnfAlgo::HasIncorporateCallNode(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
   if (!IsValueNode<Primitive>(cnode->input(0))) {  // If cnode is a call node.
     auto input0 = cnode->input(0);
     if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
@@ -2885,10 +2874,13 @@ bool AnfAlgo::IsDynamicGraph(const FuncGraphPtr &func_graph) {
         break;
       }
       // Dynamic len sequence.
-      if (node->abstract()->isa<abstract::AbstractSequence>() &&
-          node->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len()) {
-        dynamic_node = node;
-        break;
+      if (node->abstract()->isa<abstract::AbstractSequence>()) {
+        const auto &seq_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
+        MS_EXCEPTION_IF_NULL(seq_abs);
+        if (seq_abs->dynamic_len()) {
+          dynamic_node = node;
+          break;
+        }
       }
       // PyExecute node exist
       if (IsPrimitiveCNode(node, prim::kPrimPyExecute)) {

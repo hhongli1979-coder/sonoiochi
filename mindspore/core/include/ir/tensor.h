@@ -107,6 +107,25 @@ constexpr auto kThreshold1D = 1000;
 constexpr auto kThreshold1DFloat = kThreshold * 2;
 constexpr auto kThreshold1DInt = kThreshold * 4;
 constexpr auto kThreshold1DBool = kThreshold * 2;
+
+template <typename T>
+inline constexpr bool IsNonTrivialCastType = false;
+
+template <>
+inline constexpr bool IsNonTrivialCastType<float16> = true;
+template <>
+inline constexpr bool IsNonTrivialCastType<float8_e4m3fn> = true;
+template <>
+inline constexpr bool IsNonTrivialCastType<float8_e5m2> = true;
+template <>
+inline constexpr bool IsNonTrivialCastType<hifloat8> = true;
+template <>
+inline constexpr bool IsNonTrivialCastType<bfloat16> = true;
+template <>
+inline constexpr bool IsNonTrivialCastType<ComplexStorage<float>> = true;
+template <>
+inline constexpr bool IsNonTrivialCastType<ComplexStorage<double>> = true;
+
 template <typename T, typename U>
 std::unique_ptr<T[]> NewData(const U *input, size_t size) {
   if (input == nullptr || size == 0) {
@@ -117,14 +136,7 @@ std::unique_ptr<T[]> NewData(const U *input, size_t size) {
   }
 
   auto data = std::make_unique<T[]>(size);
-  if constexpr (!std::is_same<T, U>::value &&
-                (std::is_same<T, float16>::value || std::is_same<U, float16>::value ||
-                 std::is_same<T, float8_e4m3fn>::value || std::is_same<U, float8_e4m3fn>::value ||
-                 std::is_same<T, float8_e5m2>::value || std::is_same<U, float8_e5m2>::value ||
-                 std::is_same<T, hifloat8>::value || std::is_same<U, hifloat8>::value ||
-                 std::is_same<T, bfloat16>::value || std::is_same<U, bfloat16>::value ||
-                 std::is_same<T, ComplexStorage<float>>::value || std::is_same<U, ComplexStorage<float>>::value ||
-                 std::is_same<T, ComplexStorage<double>>::value || std::is_same<U, ComplexStorage<double>>::value)) {
+  if constexpr (!std::is_same_v<T, U> && (IsNonTrivialCastType<T> || IsNonTrivialCastType<U>)) {
     // Because float16 and bfloat16 do not support implicit cast from/to other types,
     // We can not use std::copy() on array of float16 and bfloat16, use a loop here.
     for (size_t i = 0; i < size; ++i) {

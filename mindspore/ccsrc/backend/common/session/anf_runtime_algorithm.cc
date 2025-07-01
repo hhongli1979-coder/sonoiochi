@@ -2022,7 +2022,7 @@ bool AnfRuntimeAlgorithm::IsNodeSupportKernelSelectBackoff(const AnfNodePtr &nod
   if (graph == nullptr) {
     return false;
   }
-  if (graph->is_from_single_op() || graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
+  if (graph->is_from_single_op()) {
     MS_LOG(INFO) << "The pynative single op does not support the kernel backoff ability for graph:"
                  << graph->graph_id();
     return false;
@@ -2068,8 +2068,8 @@ bool AnfRuntimeAlgorithm::IsKernelSelectBackoffOp(const AnfNodePtr &node) {
 }
 
 bool AnfRuntimeAlgorithm::IsNeedContinuesMemoryOp(const AnfNodePtr &kernel) {
-  static std::set<std::string> names = {kMatMulAllReduceOpName, kAlltoAllVOpName, kAllGatherVOpName,
-                                        kReduceScatterVOpName};
+  static std::set<std::string> names = {kMatMulAllReduceOpName, kAlltoAllVOpName,      kAllGatherVOpName,
+                                        kReduceScatterVOpName,  kMoeDistributeCombine, kMoeDistributeDispatch};
   bool flag = (common::AnfAlgo::IsCommunicationOp(kernel)) && (names.count(common::AnfAlgo::GetCNodeName(kernel)) == 0);
   return flag;
 }
@@ -2167,6 +2167,7 @@ TypeId AnfRuntimeAlgorithm::GetOutputObjectType(const AnfNodePtr &node, size_t o
   auto abstract = node->abstract();
   if (abstract->isa<AbstractTuple>()) {
     auto tuple_abs = abstract->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_abs);
     auto items = tuple_abs->elements();
     MS_EXCEPTION_IF_CHECK_FAIL(output_idx < items.size(), "invalid output_idx");
     return AnfAlgo::GetAbstractObjectType(items[output_idx]);
@@ -2468,6 +2469,7 @@ tensor::TensorPtr AnfRuntimeAlgorithm::SequenceToTensor(const ValuePtr &value) {
   }
 
   const auto &sequence_value = value->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_value);
   const auto &values = sequence_value->value();
   if (values.empty()) {
     auto tensor = std::make_shared<tensor::Tensor>();
@@ -2849,8 +2851,25 @@ bool AnfRuntimeAlgorithm::IsLaunchIgnoredInputAddressIdx(const AnfNodePtr &node,
   return true;
 }
 
+void AnfRuntimeAlgorithm::PrintKernelTensor(const std::vector<KernelTensor *> &kernel_tensors, const std::string &info,
+                                            size_t element_num) {
+  for (size_t i = 0; i < kernel_tensors.size(); ++i) {
+    const auto &kernel_tensor = kernel_tensors[i];
+    if (kernel_tensor == nullptr) {
+      return;
+    }
+    std::ostringstream ofs;
+    ofs << info << " index " << i << " kernel tensor:" << kernel_tensor->ToString();
+    if (kernel_tensor->device_address() != nullptr && kernel_tensor->device_address()->GetPtr() != nullptr) {
+      ofs << " value:" << GetValueByDeviceAddress(kernel_tensor->device_address().get(), element_num);
+    }
+    MS_LOG(WARNING) << ofs.str();
+  }
+}
+
 std::string AnfRuntimeAlgorithm::GetValueByDeviceAddress(DeviceAddress *const device_address, size_t element_num) {
-  if (device_address == nullptr || device_address->GetPtr() == nullptr) {
+  MS_EXCEPTION_IF_NULL(device_address);
+  if (device_address->GetPtr() == nullptr) {
     return "";
   }
   size_t size = device_address->GetSize();
@@ -2902,6 +2921,16 @@ std::string AnfRuntimeAlgorithm::GetValueByDeviceAddress(DeviceAddress *const de
       value += ", ";
     }
     result = " type float16, value:" + value;
+  } else if (device_address->type_id() == TypeId::kNumberTypeBFloat16) {
+    constexpr size_t kFloat16TypeSize = 2;
+    for (size_t i = 0; is_vaild_index(i, size / kFloat16TypeSize); ++i) {
+      float fp32 = 0;
+      uint32_t val = static_cast<uint32_t>((reinterpret_cast<uint16_t *>(buf))[i]) << 16;
+      memcpy_s(&fp32, sizeof(float), &val, sizeof(float));
+      value += std::to_string(fp32);
+      value += ", ";
+    }
+    result = " type bfloat16, value:" + value;
   }
   if (device_address->GetDeviceType() != device::DeviceType::kCPU) {
     delete[] buf;

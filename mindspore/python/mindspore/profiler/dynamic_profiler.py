@@ -31,6 +31,7 @@ from mindspore.profiler.dynamic_profile.dynamic_profiler_config_context import D
 from mindspore.profiler.dynamic_profile.dynamic_monitor_proxy import MsDynamicMonitorProxySingleton
 from mindspore.profiler.dynamic_profile.dynamic_profiler_utils import DynamicProfilerUtils
 from mindspore.profiler.common.util import no_exception_func
+from mindspore.profiler.profiler_interface import ProfilerInterface
 
 
 def print_msg(msg):
@@ -213,19 +214,28 @@ class DynamicProfilerMonitorBase(Callback):
             ...      context.set_context(mode=mindspore.PYNATIVE_MODE)
             ...      mindspore.set_device("Ascend")
             ...      data_cfg = {
-            ...          "start_step": 2,
-            ...          "stop_step": 5,
-            ...          "aic_metrics": -1,
-            ...          "profiler_level": 0,
-            ...          "activities": 0,
-            ...          "export_type": 0,
-            ...          "profile_memory": False,
-            ...          "mstx": False,
-            ...          "analyse_mode": 0,
-            ...          "parallel_strategy": False,
-            ...          "with_stack": False,
-            ...          "data_simplification": True,
-            ...          }
+            ...           "start_step": 2,
+            ...           "stop_step": 5,
+            ...           "aic_metrics": "AiCoreNone",
+            ...           "profiler_level": "Level0",
+            ...           "analyse_mode": 0,
+            ...           "activities": ["CPU", "NPU"],
+            ...           "export_type": ["text"],
+            ...           "profile_memory": False,
+            ...           "mstx": False,
+            ...           "parallel_strategy": False,
+            ...           "with_stack": False,
+            ...           "data_simplification": True,
+            ...           "l2_cache": False,
+            ...           "analyse": True,
+            ...           "record_shape": False,
+            ...           "prof_path": "./data",
+            ...           "mstx_domain_include": [],
+            ...           "mstx_domain_exclude": [],
+            ...           "host_sys": [],
+            ...           "sys_io": False,
+            ...           "sys_interconnection": False
+            ...      }
             ...      output_path = "./cfg_path"
             ...      cfg_path = os.path.join(output_path, "profiler_config.json")
             ...      os.makedirs(output_path, exist_ok=True)
@@ -240,7 +250,8 @@ class DynamicProfilerMonitorBase(Callback):
             ...      for i in range(STEP_NUM):
             ...          print(f"step {i}")
             ...          train(net)
-            ...          # Modify the configuration file after step 7. For example, change start_step to 8 and stop_step to 10
+            ...          # Modify the configuration file after step 7
+            ...          # For example, change start_step to 8 and stop_step to 10
             ...          if i == 5:
             ...             # Modify parameters in the JSON file
             ...             change_cfg_json(os.path.join(output_path, "profiler_config.json"))
@@ -290,9 +301,9 @@ class DynamicProfilerMonitorBase(Callback):
 
             # Setup profiler configuration
             active_steps = stop_step - start_step + 1
-            self._output_path = args.prof_path if args.prof_path else self._output_path
+            output_path = args.prof_path if args.prof_path != "./" else self._output_path
             prof_path = os.path.join(
-                self._output_path,
+                output_path,
                 f"rank{self._rank_id}_start{start_step}_stop{stop_step}"
             )
             print_msg(f"Rank {self._rank_id} create output path {prof_path}")
@@ -310,7 +321,8 @@ class DynamicProfilerMonitorBase(Callback):
                 ),
                 "on_trace_ready": tensorboard_trace_handler(
                     dir_name=prof_path,
-                    analyse_flag=args.analyse
+                    analyse_flag=args.analyse,
+                    async_mode=args.analyse_mode == "async",
                 ),
                 **args.args
             }
@@ -442,7 +454,7 @@ class DynamicProfilerMonitorBase(Callback):
     def _get_pid_st_ctime(self, pid):
         """Get pid st_ctime"""
         try:
-            fd = os.open("/proc/" + str(pid), os.O_RDONLY, stat.S_IRUSR | stat.S_IRGRP)
+            fd = os.open(os.path.join('/proc', str(pid)), os.O_RDONLY, stat.S_IRUSR | stat.S_IRGRP)
             stat_ino = os.fstat(fd)
             os.close(fd)
             create_time = stat_ino.st_ctime
@@ -514,10 +526,11 @@ def worker_dyno_func(loop_flag, poll_interval, shm, rank_id):
             if not res:
                 continue
             data = DynamicProfilerUtils.dyno_str_to_dict(res)
-            data['is_valid'] = True
         except Exception as e:  # pylint: disable=broad-except
             data = {'is_valid': False}
             logger.error("Dynolog process load config failed: %s", e)
+        else:
+            data['is_valid'] = True
 
         # convert dyno config json to bytes
         byte_data = DynamicProfilerConfigContext.json_to_bytes(data)
@@ -577,10 +590,15 @@ if sys.version_info >= (3, 8):
                   indicates that mstx is disabled. The default value is false, indicating that mstx is not enabled.
                 - analyse (bool, optional) - Set whether to enable online analysis. True indicates that online analysis
                   is enabled, while false indicates that online analysis is disabled. The default value is false,
-                  indicating that online analysis is not enabled.
-                - analyse_mode (int, optional) - Sets the mode for online analysis, corresponding to the analyse_mode
-                  parameter of the mindspore.Profiler.analyse interface, where 0 represents "sync" and 1 represents
-                  "async". The default value is -1, indicating that online analysis is not used.
+                  indicating that online analysis is not enabled. This parameter has a higher priority than the
+                  `analyse_mode` parameter. When this parameter is set to false, the setting of the `analyse_mode`
+                  parameter does not take effect. When this parameter is set to true,
+                  setting the `analyse_mode` parameter to -1 does not take effect.
+                - analyse_mode (int, optional) - Sets the mode for online analysis,
+                  where 0 represents "sync" and 1 represents "async". The default value is -1,
+                  indicating that online analysis is not used. This parameter has a lower priority than the `analyse`
+                  parameter. When the `analyse` parameter is set to false, the setting of this parameter does not take
+                  effect. When the `analyse` parameter is set to true, setting it to -1 does not take effect.
                 - parallel_strategy (bool, optional) - Sets whether to collect parallel strategy performance data,
                   where true means to collect and false means not to collect. The default value is false, indicating
                   that parallel strategy performance data is not collected.
@@ -603,7 +621,7 @@ if sys.version_info >= (3, 8):
                   parameter is not used to control the domain.
                 - prof_path (str, optional) - Output data path of the dynamic profiler. It is the same as the interface
                   parameter `output_path`. When both are set, `prof_path` takes effect. Default value:
-                  ``"./dyn_profile_data"`` .
+                  ``"./"`` .
                 - sys_io (bool, optional) - Set whether to collect NIC and RoCE data. Default value: ``False`` ,
                   indicating that these data are not collected.
                 - sys_interconnection (bool, optional) - Set whether to collect system interconnection data,
@@ -616,7 +634,18 @@ if sys.version_info >= (3, 8):
                   ``"disk"`` represents the disk I/O utilization at the process level, and ``"network"`` represents the
                   network I/O utilization at the system level. ``"osrt"`` represents system-level syscall and
                   pthreadcall. Default value: ``[]``, indicating that system class data on the host side is
-                  not collected.
+                  not collected. When collecting DISK or OSRT data, it is necessary to install the iotop, perf,
+                  and ltrace third-party tools in advance. For detailed steps, please refer to
+                  `Installing Third-party Tools <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/T&ITools/
+                  Profiling/atlasprofiling_16_0136.html>`_ .
+                  After the third-party tool is successfully installed, user permissions need to be configured. For
+                  detailed steps, please refer to `Configure User Permissions <https://www.hiascend.com/document/
+                  detail/zh/mindstudio/80RC1/T&ITools/Profiling/atlasprofiling_16_0137.
+                  html>`_ .
+                  Note that in step 3 of configuring user permissions, the content in the msprof_data_collection.sh
+                  script needs to be replaced with `msprof_data_collection.sh
+                  <https://gitee.com/mindspore/mindspore/blob/master/docs/api/api_python/mindspore/script/
+                  msprof_data_collection.sh>`_.
 
             output_path (str, optional): (Ascend only) Output data path. Default: ``"./dyn_profile_data"`` .
             poll_interval (int, optional): (Ascend only) The polling period of the monitoring process, in seconds.

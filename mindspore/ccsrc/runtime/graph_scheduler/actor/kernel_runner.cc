@@ -158,7 +158,12 @@ void AddNodeToGraphTracker(const CNodePtr cnode, const std::string &actor_name) 
     if (src_rank != std::numeric_limits<uint32_t>::max()) {
       attrs[device::tracker::kSrcRank] = std::to_string(src_rank);
     }
-    auto dst_rank = get_rank(device::tracker::kDstRank);
+    uint32_t dst_rank;
+    if (common::AnfAlgo::GetCNodeName(cnode) != device::tracker::kSend) {
+      dst_rank = get_rank(device::tracker::kDstRank);
+    } else {
+      dst_rank = get_rank(device::tracker::kSendDstRank);
+    }
     if (dst_rank != std::numeric_limits<uint32_t>::max()) {
       attrs[device::tracker::kDstRank] = std::to_string(dst_rank);
     }
@@ -210,7 +215,7 @@ void InsertEventForInput(uint32_t stream_id, const DeviceContext *device_context
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     auto &multi_stream_controller =
-      device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+      device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
     MS_EXCEPTION_IF_NULL(multi_stream_controller);
     multi_stream_controller->DispatchRecordWaitEvent(stream_id, kDefaultStreamIndex);
   }
@@ -268,7 +273,6 @@ KernelRunner::KernelRunner(const std::string &name, const CNodePtr &kernel, cons
 
   enable_uce_ = UCEException::IsEnableUCE();
   enable_arf_ = UCEException::GetInstance().enable_arf();
-  is_high_perf_mode_ = IsRunHighPerfMode();
 }
 
 void KernelRunner::Init() {
@@ -300,7 +304,7 @@ void KernelRunner::Init() {
 
   // Check whether the kernel has input node which is a computed depend kernel.
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  auto kernel_executor = device_contexts_[0]->GetKernelExecutor(false);
+  auto kernel_executor = device_contexts_[0]->GetKernelExecutor();
   MS_EXCEPTION_IF_NULL(kernel_executor);
   launch_ignored_inputs_ = kernel_executor->GetLaunchIgnoredInputAddressIdx(kernel_);
 
@@ -642,9 +646,9 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
       new_device_address->set_tensor_storage_info(nullptr);
       // Launch CopyInplace to make tensor contiguous.
       if (i >= depend_shape_input_list_.size() || !depend_shape_input_list_[i]) {
-        if (!device_contexts_[0]->GetKernelExecutor(false)->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
-                                                                              {input_device_tensor},
-                                                                              {new_device_address.get()}, stream_id)) {
+        if (!device_contexts_[0]->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
+                                                                         {input_device_tensor},
+                                                                         {new_device_address.get()}, stream_id)) {
           MS_LOG(EXCEPTION) << "Graph mode executeKernelTask Contiguous failed.";
         }
         // Store the old tensor storage info , input device tensor and input kernel tensor.
@@ -746,8 +750,12 @@ void KernelRunner::SetSomasMemory(OpContext<KernelTensor> *const context) const 
       MS_EXCEPTION_IF_NULL(output_device_tensor);
       if (somas_graph_output_indexes_.count(i) && (output_device_tensor->GetPtr() != nullptr)) {
         if (device_ptr != output_device_tensor->GetPtr()) {
-          MS_LOG(ERROR) << GetAID().Name() << " does not free address for graph output index: " << i
-                        << " kernel tensor:" << output_kernel_tensors_[i]->ToString();
+          // The device memory may not be released here and free it directly. When sink size>1, due to some problem on
+          // ref count, when the step is not the last step of the sink size, it cannot be released according to the ref
+          // count in the output actor. When sink size=1, there is no such problem, and ptr will be directly swapped to
+          // the new device address. The problem of ref count  will be fixed in next releases.
+          MS_LOG(INFO) << GetAID().Name() << " does not free address for graph output index: " << i
+                       << " kernel tensor:" << output_kernel_tensors_[i]->ToString();
           device_contexts_[0]->device_res_manager_->FreeMemory(output_device_tensor);
         }
       }
@@ -931,7 +939,7 @@ void KernelRunner::SetMemInfoForRdr() {
 }
 
 void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                         OpContext<KernelTensor> *const context) {
+                                         OpContext<KernelTensor> *const context, bool parallel_dispatch_param) {
   // The ignored input address that is not used in the kernel launch and no need copy.
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   auto device_tensor = kernel_tensor->device_address().get();
@@ -956,7 +964,12 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
       device_tensor->type_id() == real_input_info->type_id_) {
     return;
   }
-
+  if (parallel_dispatch_param) {
+    MS_LOG(EXCEPTION) << GetAID().Name()
+                      << " not support copy parameter input for parallel dispatch, input index: " << input_index;
+  }
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
   if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
     MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
     return;
@@ -1041,133 +1054,8 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
       << kernel_tensor->ToString() << " for copy actor:" << GetAID();
     KernelTensorCopyStore::GetInstance().Insert(new_kernel_tensor.get(), kernel_tensor.get());
   }
-}
-
-void KernelRunner::CopyParameterDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                             OpContext<KernelTensor> *const context, size_t stream_id) {
-  // The ignored input address that is not used in the kernel launch and no need copy.
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  auto device_tensor = kernel_tensor->device_address();
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  if (!launch_ignored_inputs_.empty() && (std::find(launch_ignored_inputs_.begin(), launch_ignored_inputs_.end(),
-                                                    input_index) != launch_ignored_inputs_.end())) {
-    MS_LOG(DEBUG) << GetAID().Name() << " ignore the input address for input index: " << input_index;
-    return;
-  }
-  if (skip_launch_shape_related_op_) {
-    return;
-  }
-  if (input_index >= real_input_data_infos_.size()) {
-    std::stringstream ofs;
-    ofs << "Invalid input index:" << input_index << " size:" << real_input_data_infos_.size()
-        << " for actor:" << GetAID();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, ofs.str());
-  }
-  auto &real_input_info = real_input_data_infos_[input_index];
-  if ((device_tensor->GetDeviceType() == device_contexts_[0]->GetDeviceType()) &&
-      AnfAlgo::IsEquivalentFormat(kernel_tensor->format(), real_input_info->format_) &&
-      device_tensor->type_id() == real_input_info->type_id_) {
-    return;
-  }
-
-  uint64_t start_time = 0;
-  PROFILER_START(start_time);
-  if (!WaitRuntimePipelineFinish(context, GetAID().Name())) {
-    MS_LOG(INFO) << "Run failed and early stop for kernel: " << kernel_->fullname_with_scope();
-    return;
-  }
-  if (inputs_continuous_memory_) {
-    std::string error_info = GetAID().Name() + " inputs must be continuous memory and can't be copied for index " +
-                             std::to_string(input_index);
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, error_info);
-  }
-  if (input_index >= copy_input_kernel_tensors_.size()) {
-    std::stringstream ofs;
-    ofs << "Invalid input index:" << input_index
-        << " copy input device tensor size:" << copy_input_kernel_tensors_.size() << " for actor:" << GetAID();
-    SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, *context, ofs.str());
-  }
-  if (copy_input_kernel_tensors_[input_index] == nullptr) {
-    const auto &pre_kernel_tensor = kernel_tensor;
-    MS_EXCEPTION_IF_NULL(pre_kernel_tensor);
-    auto new_kernel_tensor = AnfAlgo::CreateKernelTensor(
-      pre_kernel_tensor->GetShape(), pre_kernel_tensor->GetType(), pre_kernel_tensor->GetValueTrack(), nullptr,
-      real_input_info->size_, kernel::GetFormatFromEnumToStr(real_input_info->format_), real_input_info->type_id_,
-      real_input_info->shape_, device_contexts_[0]->device_context_key().device_name_,
-      device_contexts_[0]->device_context_key().device_id_, device_tensor->user_data());
-    MS_EXCEPTION_IF_NULL(new_kernel_tensor);
-    auto pre_stream_id = pre_kernel_tensor->stream_id();
-    if (pre_stream_id == UINT32_MAX) {
-      auto stream_id = kernel_info_->stream_id();
-      MS_LOG(DEBUG) << "Rewrite kernel tensor : " << new_kernel_tensor
-                    << " stream id with kernel info stream id : " << stream_id << ".";
-      new_kernel_tensor->set_stream_id(stream_id);
-    } else {
-      MS_LOG(DEBUG) << "Rewrite kernel tensor : " << new_kernel_tensor
-                    << " stream id with pre kernel tensor stream id : " << pre_stream_id << ".";
-      new_kernel_tensor->set_stream_id(pre_stream_id);
-    }
-
-    copy_input_kernel_tensors_[input_index] = new_kernel_tensor;
-    MS_LOG(DEBUG) << "Create copy kernel tensor:" << copy_input_kernel_tensors_[input_index]->ToString()
-                  << " index:" << input_index << " for actor:" << GetAID();
-  }
-  auto &new_kernel_tensor = copy_input_kernel_tensors_[input_index];
-  MS_EXCEPTION_IF_NULL(new_kernel_tensor);
-  auto &new_device_tensor = new_kernel_tensor->device_address();
-  MS_EXCEPTION_IF_NULL(new_device_tensor);
-  new_device_tensor->set_need_sync_user_data(device_tensor->need_sync_user_data());
-  MS_LOG(DEBUG) << "Prev stream id : " << input_kernel_tensors_[input_index]->device_address()->stream_id()
-                << " new stream id : " << new_device_tensor->stream_id() << ".";
-  // Update the input kernel tensor.
-  input_launch_tensors_[input_index] = new_kernel_tensor.get();
-  pre_input_kernel_tensors_[input_index] = kernel_tensor;
-  input_kernel_tensors_[input_index] = new_kernel_tensor;
-  if (is_dynamic_shape_) {
-    // Need update shape and size for dynamic shape case.
-    input_kernel_tensors_for_infer_[input_index] = input_kernel_tensors_[input_index];
-    MS_EXCEPTION_IF_NULL(input_kernel_tensors_[input_index]);
-    MS_EXCEPTION_IF_NULL(kernel_tensor);
-    MS_EXCEPTION_IF_NULL(kernel_tensor->GetShape());
-    input_kernel_tensors_[input_index]->SetShape(kernel_tensor->GetShape()->Clone());
-    input_kernel_tensors_[input_index]->set_size(device_tensor->GetSize());
-  }
-
-  if (new_device_tensor->GetSize() == 0 || device_tensor->GetSize() == 0) {
-    MS_LOG(DEBUG) << "Input size is 0, new_device_tensor size: " << new_device_tensor->GetSize()
-                  << ", device_tensor size: " << device_tensor->GetSize() << ".";
-    return;
-  }
-
-  if (new_device_tensor->GetPtr() == nullptr) {
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(), memory::mem_pool::MemType::kOther,
-                                                   new_device_tensor->GetSize(), new_device_tensor.get());
-    if (!device_contexts_[0]->device_res_manager_->AllocateMemory(new_device_tensor.get(), kDefaultStreamIndex)) {
-      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy_, *context, *(device_contexts_[0]), GetAID().Name(),
-                                                  new_device_tensor->GetSize());
-    }
-    MS_LOG(DEBUG) << "Increase new ref count for device address:" << new_device_tensor << " in actor:" << GetAID();
-  }
-
-  MS_LOG(INFO) << GetAID().Name() << " the input position:" << input_index
-               << " copy from kernel tensor:" << kernel_tensor->ToString()
-               << " to kernel tensor:" << new_kernel_tensor->ToString();
-  // Copy from the real parameter to formal parameter and insert the device tensor copy store.
-  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-  if (!AsyncCopy(new_device_tensor.get(), device_tensor.get(), stream_id)) {
-    MS_LOG(EXCEPTION) << "Async copy failed, src kernel tensor: " << kernel_tensor->ToString()
-                      << ", dst kernel tensor: " << new_kernel_tensor->ToString();
-  }
-  graph_parameter_store->InsertDeviceTensorIntoCallback(device_tensor);
-
-  if (modifiable_ref_input_indexes_.count(input_index) > 0) {
-    MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
-      << "Add device tensor copy store for kernel tensor:" << new_kernel_tensor->ToString() << " and "
-      << kernel_tensor->ToString() << " for copy actor:" << GetAID();
-    KernelTensorCopyStore::GetInstance().Insert(new_kernel_tensor.get(), kernel_tensor.get());
-  }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kPreLaunch,
-               "CopyParameterDeviceTensor", false);
+               "CopyInputDeviceTensor", false);
 }
 
 void KernelRunner::UpdateGraphOutputRefCount(OpContext<KernelTensor> *const context) {
@@ -1262,7 +1150,7 @@ void KernelRunner::FetchOutputDeviceTensor(OpContext<KernelTensor> *const contex
   }
 }
 
-void KernelRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context) {
+void KernelRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context, bool high_perf) {
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelInfer, GetAID().Name());
   if (IsRunningFailed(context)) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Run failed and early stop infer shape for kernel: "
@@ -1277,10 +1165,10 @@ void KernelRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context)
     InferShape();
   }
 
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this);
+  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this, high_perf);
 }
 
-void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context) {
+void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context, bool high_perf) {
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kKernelResize, GetAID().Name());
   if (IsRunningFailed(context)) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Run failed and early stop resize for kernel: "
@@ -1306,39 +1194,14 @@ void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const con
     FetchOutputDeviceTensor(context);
   }
 
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
-}
-
-bool KernelRunner::IsRunHighPerfMode() {
-  // These high performance checking flag should be confirmed in compilation phase.
-  // They should not be changed in runtime phase so that we could reach optimal performance by avoiding condition
-  // judgement.
-  std::vector<bool> conditions = {
-    common::IsEnableRuntimeConfig(common::kRuntimeDisableHPMode),
-    debug_aid_ != nullptr,
-    recorder_aid_ != nullptr,
-    EnableExecuteOrderDump(),
-    device::tracker::MemTrackerManager::GetInstance().IsEnabled(),
-    device::tracker::MemTrackerManager::GetInstance().enable_memory_debug_info(),
-    UCEException::IsEnableUCE(),
-    mindspore::runtime::RuntimeConf::GetInstance()->launch_blocking(),
-    common::GetEnv("MS_ENABLE_CKPT_D2H_ASYNC") == "1",
-    IsNeedProfilieMemoryLog(),
-  };
-  // When this function returns false, it means performance is not cirtical in this context.
-  // Otherwise runtime will launch kernels with high performance.
-  return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
-}
-
-void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context) {
-  if (is_high_perf_mode_) {
-    ExecuteLaunchKernelTaskHP(context);
+  if (high_perf) {
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2HP, context, this);
   } else {
-    ExecuteLaunchKernelTaskDebug(context);
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
   }
 }
 
-void KernelRunner::ExecuteLaunchKernelTaskDebug(OpContext<KernelTensor> *const context) {
+void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context) {
   if (MS_UNLIKELY(IsRunningFailed(context))) {
     MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Run failed and early stop launch kernel: "
                                          << kernel_->fullname_with_scope();
@@ -1367,9 +1230,6 @@ void KernelRunner::ExecuteLaunchKernelTaskDebug(OpContext<KernelTensor> *const c
   if (MS_UNLIKELY(ActorDispatcher::has_kernel_need_user_data())) {
     PreLaunchKernel(context);
   }
-
-  // 2. Launch kernel if need.
-  device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
 
   if (MS_UNLIKELY(debug_aid_ != nullptr)) {
     ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugPreLaunch, kernel_, input_kernel_tensors_,
@@ -1438,9 +1298,6 @@ void KernelRunner::ExecuteLaunchKernelTaskHP(OpContext<KernelTensor> *const cont
   if (MS_UNLIKELY(ActorDispatcher::has_kernel_need_user_data())) {
     PreLaunchKernel(context);
   }
-
-  // 2. Launch kernel if need.
-  device_contexts_[0]->device_res_manager_->BindDeviceToCurrentThread(false);
 
   if (!LaunchKernelHP(context, IsSkippedLaunch(kernel_, nullptr))) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_) << "#umsg#Kernel error:#umsg#Launch kernel failed: " +
@@ -1586,7 +1443,7 @@ bool KernelRunner::LaunchKernelWithDebug(OpContext<KernelTensor> *const context,
   }
   bool ret = true;
   if (!skip_launch) {
-    ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
+    ret = device_contexts_[0]->GetKernelExecutor()->LaunchKernel(
       kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
   }
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch kernel: " << kernel_->fullname_with_scope();
@@ -1659,8 +1516,8 @@ bool KernelRunner::LaunchKernel(OpContext<KernelTensor> *const context, bool is_
     return ret;
   }
 
-  auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
+  auto &multi_stream_controller = device::HalResManager::GetInstance().GetMultiStreamController(
+    device_contexts_[0]->device_context_key().device_name_);
   bool ret = false;
   if (!ActorDispatcher::enable_async_launch_kernel()) {
     std::lock_guard<std::mutex> lock(multi_stream_controller->GetStreamMutex(kernel_info_->stream_id()));
@@ -1714,25 +1571,27 @@ bool KernelRunner::LaunchKernelHP(OpContext<KernelTensor> *const context, bool i
   bool ret = true;
   if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
     if (!is_skip_launch) {
-      ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernelHP(
-        kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
+      ret = kernel_mod_->Launch(input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, stream_);
     }
   } else {
-    auto &multi_stream_controller =
-      device::HalResManager::GetInstance().GetMultiStreamController(device_contexts_[0]->DeviceName());
+    auto &multi_stream_controller = device::HalResManager::GetInstance().GetMultiStreamController(
+      device_contexts_[0]->device_context_key().device_name_);
     if (!ActorDispatcher::enable_async_launch_kernel()) {
       std::lock_guard<std::mutex> lock(multi_stream_controller->GetStreamMutex(kernel_info_->stream_id()));
       ProcessMultiStreamBeforeKernelLaunch(context);
-      ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernelHP(
-        kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
+      if (!is_skip_launch) {
+        ret = kernel_mod_->Launch(input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, stream_);
+      }
       ProcessMultiStreamAfterKernelLaunch(context);
     } else {
       ProcessMultiStreamBeforeKernelLaunch(context);
-      ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernelHP(
-        kernel_, input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, kernel_mod_, stream_);
+      if (!is_skip_launch) {
+        ret = kernel_mod_->Launch(input_launch_tensors_, workspace_launch_tensors_, output_launch_tensors_, stream_);
+      }
       ProcessMultiStreamAfterKernelLaunch(context);
     }
   }
+
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End launch kernel: " << kernel_->fullname_with_scope();
   RecoverInputs();
   return ret;
@@ -1744,7 +1603,7 @@ void KernelRunner::ProcessMultiStreamBeforeKernelLaunch(OpContext<KernelTensor> 
   auto stream_id = kernel_info_->stream_id();
   // Update output_kernel_tensors_ with task id on stream.
   auto &multi_stream_controller =
-    device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+    device::HalResManager::GetInstance().GetMultiStreamController(device_context->device_context_key().device_name_);
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(stream_id);
   // Adapter for mc2 kernel, need more process later.
   if (is_mc2_kernel_) {
@@ -1875,8 +1734,8 @@ void KernelRunner::ProcessMultiStreamAfterKernelLaunch(OpContext<KernelTensor> *
                     << ", addresses size : " << cross_stream_addresses_.size() << ".";
       // Record event on stream.
       auto device_context = device_contexts_[0];
-      auto &multi_stream_controller =
-        device::HalResManager::GetInstance().GetMultiStreamController(device_context->DeviceName());
+      auto &multi_stream_controller = device::HalResManager::GetInstance().GetMultiStreamController(
+        device_context->device_context_key().device_name_);
       multi_stream_controller->RecordEvent(*task_id_on_stream_, stream_id, cross_stream_addresses_);
     }
   }
