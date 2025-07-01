@@ -19,6 +19,7 @@
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "utils/llm_manager.h"
+// #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
 namespace runtime {
@@ -195,24 +196,21 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
       capture_graphs_[executor.second]->CaptureEnd(0);
       MS_LOG(DEBUG) << "Begin replay captrue graph, executor index: " << i << ", range[" << start << ", " << end
                     << "].";
-      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
-        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
-        RETURN_STATUS_UNEXPECTED(err_msg);
+      if (!device_context->device_res_manager_->SyncStream(0)) {
+        MS_LOG(WARNING) << "HLJ SYNC failed1";
       }
       MS_LOG(WARNING) << "HLJ SYNC SUCCEED1";
       capture_graphs_[executor.second]->ExecuteCaptureGraph(0);
-      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
-        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
-        RETURN_STATUS_UNEXPECTED(err_msg);
+      if (!device_context->device_res_manager_->SyncStream(0)) {
+        MS_LOG(WARNING) << "HLJ SYNC failed2";
       }
       MS_LOG(WARNING) << "HLJ SYNC SUCCEED2";
     } else {
       auto &kernel_runner = kernel_runners[executor.second];
       MS_LOG(DEBUG) << "Begin launch kernel, executor order index: " << executor.second
                     << ", kernel: " << kernel_runner->kernel()->fullname_with_scope();
-      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
-        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
-        RETURN_STATUS_UNEXPECTED(err_msg);
+      if (!device_context->device_res_manager_->SyncStream(0)) {
+        MS_LOG(WARNING) << "HLJ SYNC failed3";
       }
       MS_LOG(WARNING) << "HLJ SYNC SUCCEED3";
 
@@ -220,9 +218,8 @@ bool GraphCaptureManager::LaunchAllKernelsWithCapture(OpContext<KernelTensor> *c
         MS_LOG(ERROR) << "Launch kernel failed: " << kernel_runner->kernel()->fullname_with_scope();
         return false;
       }
-      if (!device_context->device_res_manager_->SyncStream(stream_id)) {
-        std::string err_msg = "SyncStream stream id: " + std::to_string(stream_id) + " failed.";
-        RETURN_STATUS_UNEXPECTED(err_msg);
+      if (!device_context->device_res_manager_->SyncStream(0)) {
+        MS_LOG(WARNING) << "HLJ SYNC failed4";
       }
       MS_LOG(WARNING) << "HLJ SYNC SUCCEED4";
     }
