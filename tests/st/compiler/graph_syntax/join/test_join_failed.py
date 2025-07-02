@@ -231,3 +231,18 @@ def test_type_join_error_msg():
     error_info = str(exec_info.value)
     assert "Cannot join the return values of different branches" in error_info
     assert "if input_x > 1:" in error_info
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_type_join_mstype():
+    """
+    Feature: Control flow with different type in two branches.
+    Description: AbstractType(ms.int32) join with AbstractType(ms.int64).
+    Expectation: No exception.
+    """
+    @ms.jit(backend='ms_backend')
+    def func(x):
+        return ms.int32 if x else ms.int64
+
+    out = func(ms.mutable(False))
+    assert out == ms.int64
