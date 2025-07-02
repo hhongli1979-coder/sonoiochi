@@ -222,7 +222,7 @@ class Layout:
             rank (int): Global rank
 
         Returns:
-            list: 需要收集数据的设备rank列表
+            list: reduce rank list
         """
         device_matrix = self._device_shape
         alias_name = self._alias_name
@@ -230,6 +230,9 @@ class Layout:
 
         if axis not in alias_name:
             raise ValueError(f"Axis '{axis}' not found in alias_name {alias_name}")
+
+        if rank not in rank_list:
+            raise ValueError(f"Rank {rank} not found in rank_list")
 
         if rank not in rank_list:
             raise ValueError(f"Rank {rank} not found in rank_list")
@@ -250,12 +253,12 @@ class Layout:
         for v in range(device_matrix[dim_index]):
             new_coord = coord.copy()
             new_coord[dim_index] = v
+            new_idx = 0
+            for i in range(len(device_matrix)):
+                new_idx += new_coord[i] * strides[i]
 
-        new_idx = 0
-        for i in range(len(device_matrix)):
-            new_idx += new_coord[i] * strides[i]
+            result_ranks.append(rank_list[new_idx])
 
-        result_ranks.append(rank_list[new_idx])
         return result_ranks
 
     def get_reduce_group_by_axis(self, axis, rank):
