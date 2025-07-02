@@ -1262,6 +1262,146 @@ static void StepReplace(const std::vector<AnfNodePtr> &all_nodes) {
     }
   }
 }
+
+static void GetSplitParams(const ParameterPtr &param, const FuncGraphPtr &graph,
+                           std::vector<ParameterPtr> *split_params) {
+  MS_EXCEPTION_IF_NULL(param);
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(split_params);
+  const auto &abstract = param->abstract();
+  MS_EXCEPTION_IF_NULL(abstract);
+  const auto &sequence_abs = abstract->cast_ptr<abstract::AbstractSequence>();
+  MS_EXCEPTION_IF_NULL(sequence_abs);
+  const auto &ele_ptr = sequence_abs->elements();
+  size_t split_to_size = ele_ptr.size();
+  auto origin_param_name = param->name();
+  for (size_t i = 0; i < split_to_size; i++) {
+    auto p = std::make_shared<Parameter>(graph);
+    auto new_param_name = origin_param_name + "_" + std::to_string(i);
+    p->set_name(new_param_name);
+    p->set_abstract(ele_ptr.at(i));
+    split_params->push_back(p);
+  }
+}
+
+static void RelinkToNewParams(const AnfNodePtr &param, const FuncGraphPtr &graph,
+                              const std::vector<ParameterPtr> &split_params, const FuncGraphManagerPtr &manager) {
+  auto users_set = manager->node_users();
+  const auto &param_users = users_set[param];
+  for (const auto &[param_user, user_index] : param_users) {
+    if (IsPrimitiveCNode(param_user, prim::kPrimTupleGetItem)) {
+      const CNodePtr &tuple_get_item_c = param_user->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(tuple_get_item_c);
+      size_t index = GetTupleGetItemIndex(tuple_get_item_c);
+      const auto &new_param = split_params.at(index);
+      const auto &users = users_set[param_user];
+      for_each(users.begin(), users.end(),
+               [&manager, &new_param](const auto &user) { manager->SetEdge(user.first, user.second, new_param); });
+    } else {
+      std::vector<AnfNodePtr> make_tuple_inputs;
+      make_tuple_inputs.push_back(NewValueNode(prim::kPrimMakeTuple));
+      std::copy(split_params.begin(), split_params.end(), std::back_inserter(make_tuple_inputs));
+      auto make_tuple = graph->NewCNode(make_tuple_inputs);
+      MS_EXCEPTION_IF_NULL(make_tuple);
+      manager->SetEdge(param_user, user_index, make_tuple);
+    }
+  }
+}
+
+static void ResetGraphParams(const FuncGraphPtr &graph, const FuncGraphManagerPtr &manager,
+                             const std::map<size_t, std::vector<ParameterPtr>> &index_split_params) {
+  std::vector<AnfNodePtr> new_params;
+  const auto &old_params = graph->parameters();
+  for (size_t i = 0; i < old_params.size(); i++) {
+    if (index_split_params.find(i) == index_split_params.end()) {
+      new_params.push_back(old_params[i]);
+    } else {
+      const auto &split_params = index_split_params.at(i);
+      std::copy(split_params.begin(), split_params.end(), std::back_inserter(new_params));
+    }
+  }
+  manager->SetParameters(graph, new_params);
+}
+
+static void ResetCallNodeInputs(const std::vector<CNodePtr> &call_fgs, const FuncGraphManagerPtr &manager,
+                                const std::map<size_t, std::vector<ParameterPtr>> &index_split_params) {
+  for (const auto &call : call_fgs) {
+    const auto &old_inputs = call->inputs();
+    std::vector<AnfNodePtr> new_inputs{old_inputs.front()};
+    const auto &graph = call->func_graph();
+    for (size_t i = 1; i < old_inputs.size(); i++) {
+      size_t param_index = i - 1;
+      const auto &old_input = old_inputs[i];
+      if (index_split_params.find(param_index) != index_split_params.end()) {
+        size_t split_to_size = index_split_params.at(param_index).size();
+        for (size_t j = 0; j < split_to_size; j++) {
+          std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(prim::kPrimTupleGetItem), old_input,
+                                                        CreatInt64Imm(UlongToLong(j))};
+          auto tuple_get_item = graph->NewCNode(tuple_get_item_inputs);
+          MS_EXCEPTION_IF_NULL(tuple_get_item);
+          new_inputs.push_back(tuple_get_item);
+        }
+      } else {
+        new_inputs.push_back(old_input);
+      }
+    }
+    auto new_call = graph->NewCNode(new_inputs);
+    MS_EXCEPTION_IF_NULL(new_call);
+    new_call->set_attrs(call->attrs());
+    new_call->set_primal_attrs(call->primal_attrs());
+    manager->Replace(call, new_call);
+  }
+}
+
+static void SplitTupleParams(const FuncGraphManagerPtr &manager) {
+  const auto &graphs = manager->func_graphs();
+  for (const auto &graph : graphs) {
+    // find all nodes that call the graph
+    const auto &graph_used = graph->func_graph_cnodes_index();
+    std::vector<CNodePtr> call_fgs;
+    std::for_each(graph_used.begin(), graph_used.end(), [&call_fgs](const auto &g) {
+      if (g.first->second == 0) {
+        call_fgs.push_back(g.first->first->template cast<CNodePtr>());
+      }
+    });
+    const auto &old_params = graph->parameters();
+    size_t old_params_size = old_params.size();
+    // find params with tuple input
+    std::vector<std::pair<ParameterPtr, size_t>> param_index;
+    for (size_t i = 0; i < old_params_size; i++) {
+      const auto &old_param = old_params[i];
+      ParameterPtr param_ptr = nullptr;
+      if (!old_param->isa<Parameter>()) {
+        continue;
+      }
+      param_ptr = old_param->cast<ParameterPtr>();
+      MS_EXCEPTION_IF_NULL(param_ptr);
+      const auto &abstract = old_param->abstract();
+      if (!param_ptr->has_default() && abstract->isa<abstract::AbstractSequence>()) {
+        const auto &sequence_abs = abstract->cast_ptr<abstract::AbstractSequence>();
+        MS_EXCEPTION_IF_NULL(sequence_abs);
+        const auto &ele_ptr = sequence_abs->elements();
+        size_t split_to_size = ele_ptr.size();
+	if (split_to_size <= 1) {
+          continue;
+	}
+        param_index.push_back(std::make_pair(param_ptr, i));
+      }
+    }
+    if (param_index.empty()) {
+      continue;
+    }
+    std::map<size_t, std::vector<ParameterPtr>> index_new_params;
+    for (const auto &[param, index] : param_index) {
+      std::vector<ParameterPtr> split_params;
+      GetSplitParams(param, graph, &split_params);
+      index_new_params[index] = split_params;
+      RelinkToNewParams(param, graph, split_params, manager);
+    }
+    ResetGraphParams(graph, manager, index_new_params);
+    ResetCallNodeInputs(call_fgs, manager, index_new_params);
+  }
+}
 }  // namespace
 
 void ParallelProcessor::Redistribution(const std::pair<AnfNodePtr, int> &node_pair, const AnfNodePtr &pre_node,
@@ -1518,6 +1658,7 @@ void ParallelProcessor::InsertForwardOps(const OperatorInfoPtr &distribute_opera
 void ParallelProcessor::Process() {
   auto root = processor_context_->root;
   auto manager = processor_context_->manager;
+  SplitTupleParams(manager);
   auto &all_nodes = processor_context_->all_nodes;
   MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(manager);
