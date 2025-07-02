@@ -53,7 +53,12 @@ void CheckIfValidType(const TypePtr &type, debugger::TypeProto *const type_proto
 }
 
 void SetTensorTypeProto(const TypePtr &type, const BaseShapePtr &shape, debugger::TypeProto *type_proto) {
-  TypePtr elem_type = dyn_cast<TensorType>(type)->element();
+  TensorTypePtr tensor_type = dyn_cast<TensorType>(type);
+  if (tensor_type == nullptr) {
+    MS_LOG(WARNING) << "dyn_cast<TensorType> failed, type: " << (type ? type->type_name() : "nullptr");
+    return;
+  }
+  TypePtr elem_type = tensor_type->element();
   type_proto->mutable_tensor_type()->set_elem_type(GetDebuggerNumberDataType(elem_type));
   if (shape != nullptr && shape->isa<abstract::Shape>()) {
     abstract::ShapePtr shape_info = dyn_cast<abstract::Shape>(shape);
@@ -65,6 +70,10 @@ void SetTensorTypeProto(const TypePtr &type, const BaseShapePtr &shape, debugger
 
 void SetTupleTypeProto(const TypePtr &type, debugger::TypeProto *type_proto) {
   TuplePtr tuple_type = dyn_cast<Tuple>(type);
+  if (tuple_type == nullptr) {
+    MS_LOG(WARNING) << "dyn_cast<Tuple> failed, type: " << (type ? type->type_name() : "nullptr");
+    return;
+  }
   for (const auto &elem_type : tuple_type->elements()) {
     SetOutputType(elem_type, nullptr, type_proto->mutable_sequence_type()->add_elem_types());
   }
@@ -72,6 +81,10 @@ void SetTupleTypeProto(const TypePtr &type, debugger::TypeProto *type_proto) {
 
 void SetListTypeProto(const TypePtr &type, debugger::TypeProto *type_proto) {
   ListPtr list_type = dyn_cast<List>(type);
+  if (list_type == nullptr) {
+    MS_LOG(WARNING) << "dyn_cast<List> failed, type: " << (type ? type->type_name() : "nullptr");
+    return;
+  }
   for (const auto &elem_type : list_type->elements()) {
     SetOutputType(elem_type, nullptr, type_proto->mutable_sequence_type()->add_elem_types());
   }
@@ -87,8 +100,7 @@ static TypeInfoToProtoTypeMap type_info_to_proto_type = {
 
 void SetOutputType(const TypePtr &type, const BaseShapePtr &shape, debugger::TypeProto *type_proto) {
   if (type_proto == nullptr) {
-    return;
-  }
+   }
   if (type == nullptr) {
     type_proto->set_data_type(debugger::DT_UNDEFINED);
     return;
@@ -147,6 +159,12 @@ void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::Value
     value_proto->set_str_val("None");
   } else if (val->isa<SymbolicKeyInstance>()) {
     SymbolicKeyInstancePtr sym_inst = dyn_cast<SymbolicKeyInstance>(val);
+    if (sym_inst == nullptr) {
+      MS_LOG(WARNING) << "dyn_cast<SymbolicKeyInstance> failed, val type: " << val->type_name();
+      value_proto->set_dtype(debugger::DT_SYM_INST);
+      value_proto->set_str_val("nullptr");
+      return;
+    }
     ParameterPtr sym_node = dyn_cast<Parameter>(sym_inst->node());
     value_proto->set_dtype(debugger::DT_SYM_INST);
     value_proto->set_str_val(sym_node == nullptr ? std::string("nullptr") : sym_node->ToString());
@@ -154,6 +172,11 @@ void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::Value
     SetDictionaryToProto(dyn_cast<ValueDictionary>(val), value_proto);
   } else if (val->isa<tensor::Tensor>()) {
     tensor::TensorPtr tensor_ptr = dyn_cast<tensor::Tensor>(val);
+    if (tensor_ptr == nullptr) {
+      MS_LOG(WARNING) << "dyn_cast<tensor::Tensor> failed, val type: " << val->type_name();
+      value_proto->set_dtype(debugger::DT_TENSOR);
+      return;
+    }
     value_proto->set_dtype(debugger::DT_TENSOR);
     debugger::TensorProto *tensor_proto = value_proto->mutable_tensor_val();
     tensor_proto->set_data_type(GetDebuggerNumberDataType(tensor_ptr->Dtype()));
@@ -162,7 +185,7 @@ void DebuggerProtoExporter::SetValueToProto(const ValuePtr &val, debugger::Value
     }
     tensor_proto->set_tensor_content(tensor_ptr->data_c(), tensor_ptr->data().nbytes());
   } else if (val->isa<TensorType>()) {
-    value_proto->set_dtype(debugger::DT_TYPE);
+    value_proto->set_dtypeptr(debugger::DT_TYPE);
 
     debugger::TypeProto *type_proto = value_proto->mutable_type_val();
     type_proto->set_data_type(debugger::DT_TENSOR);
