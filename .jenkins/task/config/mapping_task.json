@@ -276,6 +276,7 @@
       "third_party",
       "cmake",
       "include/c_api",
+      "include/api",
       ".gitattributes",
       "scripts",
       "mindspore/ccsrc/CMakeLists.txt",
