@@ -738,6 +738,8 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
     }
     const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
     if (device_address == nullptr) {
+      MS_LOG(INFO) << "For Offload, this tensor's ptr is nullptr, it may have been offloaded or released by"
+                   << " the framework.";
       return;
     }
     if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
@@ -749,8 +751,9 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
                    << " the framework.";
       return;
     }
-    MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get()
-                 << ", the tensor's size is : " << device_address->GetSize();
+    MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address.get() << ", ptr: "
+                 << device_address->GetPtr() << ", the tensor's size is : " << device_address->GetSize()
+                 << ", from mem pool: " << device_address->from_mem_pool();
     device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c());
     device_address->ClearDeviceMemory();
   } else {

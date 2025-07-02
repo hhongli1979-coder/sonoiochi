@@ -951,15 +951,20 @@ bool AscendDeviceAddress::ConvertFormatAndSyncHostToDevice(const ShapeVector &sh
 
 void AscendDeviceAddress::ClearDeviceMemory() {
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+  MS_LOG(INFO) << this << " ptr: " << GetDevicePtr() << ", from mem pool: " << from_mem_pool();
   (void)Wait();
   if (GetDevicePtr() != nullptr && from_mem_pool()) {
     if (communication_ptr_ != nullptr) {
+      MS_LOG(INFO) << " free communication_ptr_: " << communication_ptr_;
       AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr_);
       communication_ptr_ = nullptr;
     } else {
+      MS_LOG(INFO) << " free: " << GetDevicePtr();
       AscendMemoryPool::GetInstance().FreeTensorMem(GetDevicePtr());
     }
     SetDevicePtr(nullptr);
+  } else {
+    MS_LOG(WARNING) << " not free !!!";
   }
 }
 
