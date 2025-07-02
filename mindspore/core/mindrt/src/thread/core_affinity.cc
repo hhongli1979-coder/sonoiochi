@@ -309,7 +309,7 @@ std::vector<int> CoreAffinity::GetCoreId(size_t thread_num, BindMode bind_mode) 
   std::vector<int> bind_id;
 #ifdef _WIN32
   return bind_id;
-#elif defined(BIND_CORE)
+#elif defined(__ANDROID__) || defined(__linux__)
   if (core_num_ != sorted_id_.size()) {
     THREAD_ERROR("init sorted core id failed");
     return bind_id;
@@ -343,37 +343,12 @@ int CoreAffinity::InitBindCoreId(size_t thread_num, BindMode bind_mode) {
 
 #ifdef _WIN32
 int CoreAffinity::SetAffinity() { return THREAD_OK; }
-#elif defined(BIND_CORE)
-int CoreAffinity::SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set) {
-#ifdef __ANDROID__
-#if __ANDROID_API__ >= 21
-  THREAD_INFO("thread: %d, mask: %lu", pthread_gettid_np(thread_id), cpu_set->__bits[0]);
-  int ret = sched_setaffinity(pthread_gettid_np(thread_id), sizeof(cpu_set_t), cpu_set);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("bind thread %d to cpu failed. ERROR %d", pthread_gettid_np(thread_id), ret);
-    return THREAD_ERROR;
-  }
-#endif
-#else
-#if defined(__APPLE__)
-  THREAD_ERROR("not bind thread to apple's cpu.");
-  return THREAD_ERROR;
-#else
-  int ret = pthread_setaffinity_np(thread_id, sizeof(cpu_set_t), cpu_set);
-  if (ret != THREAD_OK) {
-    THREAD_ERROR("set thread: %lu to cpu failed", thread_id);
-    return THREAD_ERROR;
-  }
-#endif  // __APPLE__
-#endif
-  return THREAD_OK;
-}
 #endif
 
 int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) {
 #ifdef _WIN32
   return THREAD_OK;
-#elif defined(BIND_CORE)
+#elif defined(__ANDROID__) || defined(__linux__)
   cpu_set_t mask;
   CPU_ZERO(&mask);
   for (int i : bind_id_) {
@@ -385,14 +360,14 @@ int CoreAffinity::FreeScheduleThreads(const std::vector<Worker *> &workers) {
       return THREAD_ERROR;
     }
   }
-#endif  // BIND_CORE
+#endif  // __ANDROID__ __linux__
   return THREAD_OK;
 }
 
 int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) {
 #ifdef _WIN32
   return THREAD_OK;
-#elif defined(BIND_CORE)
+#elif defined(__ANDROID__) || defined(__linux__)
   if (bind_id_.empty()) {
     THREAD_INFO("bind id is empty, it will not bind thread");
     return THREAD_OK;
@@ -411,14 +386,14 @@ int CoreAffinity::BindThreadsToCoreList(const std::vector<Worker *> &workers) {
     THREAD_INFO("set thread[%zu] affinity to core[%d] success", i, bind_id_[i % window]);
     workers[i]->set_frequency(core_freq_[bind_id_[i]]);
   }
-#endif  // BIND_CORE
+#endif  // __ANDROID__ __linux__
   return THREAD_OK;
 }
 
 int CoreAffinity::BindProcess(BindMode bind_mode) {
 #ifdef _WIN32
   return THREAD_OK;
-#elif defined(BIND_CORE)
+#elif defined(__ANDROID__) || defined(__linux__)
   if (bind_id_.empty()) {
     // initializes bind id before bind currently process
     THREAD_ERROR("bind id is empty");
@@ -436,7 +411,7 @@ int CoreAffinity::BindProcess(BindMode bind_mode) {
   return SetAffinity(pthread_self(), &mask);
 #else
   return THREAD_OK;
-#endif  // BIND_CORE
+#endif  // __ANDROID__ __linux__
 }
 
 int CoreAffinity::BindThreads(const std::vector<Worker *> &workers, BindMode bind_mode) {
