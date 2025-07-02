@@ -35,6 +35,7 @@
 namespace mindspore {
 namespace device {
 constexpr size_t kDecimalPrecision = 3;
+constexpr size_t kSmallSize = 1048576;
 
 struct BACKEND_EXPORT MemBlock;
 
@@ -221,6 +222,24 @@ struct BACKEND_EXPORT MemStat {
   size_t iter_alloc_peak_size_;
 };
 
+struct AllocatorKey {
+  bool from_persistent_mem;
+  uint32_t stream_id;
+  bool use_small_pool;
+
+  bool operator<(const AllocatorKey &other) const {
+    return std::tie(from_persistent_mem, stream_id, use_small_pool) <
+           std::tie(other.from_persistent_mem, other.stream_id, other.use_small_pool);
+  }
+
+  std::string ToString() const {
+    std::ostringstream oss;
+    oss << "stream id: " << stream_id << ", is persistent: " << from_persistent_mem
+        << ", use small pool: " << use_small_pool;
+    return oss.str();
+  }
+};
+
 class AbstractDynamicMemPool;
 
 class BACKEND_EXPORT MemBufAllocator {
@@ -228,15 +247,16 @@ class BACKEND_EXPORT MemBufAllocator {
   explicit MemBufAllocator(std::function<MemBlock *(size_t)> mem_block_expander,
                            std::function<bool(MemBlock *)> mem_block_cleaner,
                            std::function<size_t(size_t size, void *addr)> mem_mapper,
-                           std::function<size_t(void *addr, size_t size)> mem_eager_freer, bool enable_eager_free,
-                           bool is_persistent, uint32_t stream_id)
-      : mem_block_expander_(mem_block_expander),
-        mem_block_cleaner_(mem_block_cleaner),
-        mem_mapper_(mem_mapper),
-        mem_eager_freer_(mem_eager_freer),
+                           std::function<size_t(void *addr, size_t size)> mem_eager_freer, const bool enable_eager_free,
+                           const bool is_persistent, const uint32_t stream_id, const bool is_small)
+      : mem_block_expander_(std::move(mem_block_expander)),
+        mem_block_cleaner_(std::move(mem_block_cleaner)),
+        mem_mapper_(std::move(mem_mapper)),
+        mem_eager_freer_(std::move(mem_eager_freer)),
         enable_eager_free_(enable_eager_free),
         stream_id_(stream_id),
-        is_persistent_(is_persistent) {
+        is_persistent_(is_persistent),
+        is_small_(is_small) {
     search_key_ = new MemBuf(0, nullptr, 0, nullptr, MemBufStatus::kMemBufIdle);
   }
 
@@ -274,9 +294,10 @@ class BACKEND_EXPORT MemBufAllocator {
     return ss.str();
   }
 
-  uint32_t stream_id() { return stream_id_; }
-
-  bool is_persistent() { return is_persistent_; }
+  // Getters
+  uint32_t stream_id() const { return stream_id_; }
+  bool is_persistent() const { return is_persistent_; }
+  bool is_small() const { return is_small_; }
 #ifndef ENABLE_TEST
 
  protected:
@@ -300,6 +321,7 @@ class BACKEND_EXPORT MemBufAllocator {
 
   uint32_t stream_id_;
   bool is_persistent_;
+  bool is_small_;
 
   friend AbstractDynamicMemPool;
 };
@@ -401,10 +423,21 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
 
   Lock &lock() { return lock_; }
 
+  /// @brief Check if the size is small enough to use small pool.
+  ///
+  /// @param size Size to allocate.
+  /// @return True if the size is small enough to use small pool, false otherwise.
+  static bool UseSmallPool(const size_t size) { return size <= kSmallSize; }
+
+  /// @brief Check if small pool config is enabled, returns false by default.
+  ///
+  /// @return True if small pool is enabled, false otherwise.
+  static bool IsEnableSmallPool();
+
  protected:
   void WaitPipelineHelper();
 
-  MemBufAllocatorPtr GenerateAllocator(bool is_persistent, uint32_t stream_id);
+  MemBufAllocatorPtr GenerateAllocator(const AllocatorKey &allocator_key);
   inline MemBufAllocator *GetMemBufAllocator(size_t size, bool from_persistent_mem, uint32_t stream_id);
 #ifndef ENABLE_TEST
 
@@ -413,7 +446,7 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
 
  public:
 #endif
-  std::map<std::pair<bool, uint32_t>, MemBufAllocatorPtr> stream_id_allocators_;
+  std::map<AllocatorKey, MemBufAllocatorPtr> stream_id_allocators_;
   std::unordered_map<void *, std::pair<MemBuf *, MemBufAllocator *>> addr_mem_buf_allocators_;
   std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> stream_pair_mem_bufs_;
   MemStat mem_stat_;
