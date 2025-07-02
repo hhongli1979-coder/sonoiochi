@@ -117,7 +117,7 @@ class Worker {
 
 #ifdef _WIN32
   uint64_t core_id() { return core_id_; }
-#elif defined(BIND_CORE)
+#elif defined(__linux__)
   void set_mask(const cpu_set_t &mask) { mask_ = mask; }
   pthread_t handle() {
     THREAD_TEST_TRUE(thread_ == nullptr);
@@ -137,7 +137,7 @@ class Worker {
   std::unique_ptr<std::thread> thread_{nullptr};
 #ifdef _WIN32
   uint64_t core_id_;
-#elif defined(BIND_CORE)
+#elif defined(__linux__)
   cpu_set_t mask_;
 #endif
   std::atomic_int status_{kThreadBusy};

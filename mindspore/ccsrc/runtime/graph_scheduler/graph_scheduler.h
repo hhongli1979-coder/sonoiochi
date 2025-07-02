@@ -108,7 +108,7 @@ class BACKEND_EXPORT GraphScheduler {
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
 
-#if defined(__linux__) && defined(BIND_CORE)
+#if defined(__linux__)
   // Binds runtime pipeline threads to CPU cores for optimization performance.
   void BindCoreForRuntimeThread(ActorThreadPool *thread_pool) const;
   // Collects OS-level thread ids of all active runtime workers, including actor threads and new runtime pipeline queue

@@ -21,15 +21,7 @@
 #include <thread>
 
 #ifdef __ANDROID__
-#define BIND_CORE
 #include <sched.h>
-#endif
-#ifdef _WIN32
-#define BIND_CORE
-#endif
-// Lite not support bind core.
-#if !defined(BUILD_LITE) && defined(__linux__)
-#define BIND_CORE
 #endif
 
 namespace mindspore {
@@ -64,7 +56,7 @@ class CoreAffinity {
  private:
 #ifdef _WIN32
   int SetAffinity();
-#elif defined(BIND_CORE)
+#elif defined(__linux__)
   int SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set);
 #endif
 
