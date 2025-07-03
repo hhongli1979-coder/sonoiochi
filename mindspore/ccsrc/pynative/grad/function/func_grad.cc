@@ -1094,25 +1094,25 @@ tensor::TensorPtrList SearchUnusedParameters(const tensor::TensorPtrList &output
     }
   }
 
-  std::unordered_set<BackwardNodePtr> used_leaf_node_set;
+  std::unordered_set<BackwardNodePtr> visited_grad_node;
   // BFS
   while (!grad_node_queue.empty()) {
     const auto grad_node = grad_node_queue.front();
     grad_node_queue.pop();
     for (const auto &edge : grad_node->next_edges()) {
       if (edge.is_defined()) {
-        grad_node_queue.push(edge.grad_node);
+        const bool inserted = visited_grad_node.insert(grad_node).second;
+        if (inserted) {
+          grad_node_queue.push(edge.grad_node);
+        }
       }
-    }
-    if (isa<LeafNode>(grad_node)) {
-      (void)used_leaf_node_set.insert(grad_node);
     }
   }
 
   tensor::TensorPtrList unused_params;
   for (const auto &param : total_params) {
     if (const auto grad_node = impl::GetUnsafeGradNodeImpl(param)) {
-      if (used_leaf_node_set.find(grad_node) == used_leaf_node_set.end()) {
+      if (visited_grad_node.find(grad_node) == visited_grad_node.end()) {
         (void)unused_params.emplace_back(param);
       }
     }
