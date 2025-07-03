@@ -71,10 +71,10 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const kBindCoreModule &module
   std::vector<int> remaining_core_list;
 
   thread_bind_core_policy_[kBindCoreModule::kMAIN] = process_bind_core_policy_[kMainThread];
-  thread_bind_core_policy_[kBindCoreModule::kRUNTIME] = process_bind_core_policy_[kRunTimeThread];
   thread_bind_core_policy_[kBindCoreModule::kPYNATIVE] = process_bind_core_policy_[kPynativeThread];
+  thread_bind_core_policy_[kBindCoreModule::kMINDDATA] = process_bind_core_policy_[kDataThread];
 
-  remaining_core_list = process_bind_core_policy_[kDataThread];
+  remaining_core_list = process_bind_core_policy_[kRunTimeThread];
 
   // Allocate core resource for minddata, runtime batch launch.
   if (SizeToUint(remaining_core_list.size()) < group_launch_thread_num) {
@@ -83,7 +83,7 @@ bool ThreadBindCore::parse_thread_bind_core_policy(const kBindCoreModule &module
     thread_bind_core_policy_.clear();
     return false;
   }
-  thread_bind_core_policy_[kBindCoreModule::kMINDDATA] =
+  thread_bind_core_policy_[kBindCoreModule::kRUNTIME] =
     std::vector<int>(remaining_core_list.begin(), remaining_core_list.end() - group_launch_thread_num);
   thread_bind_core_policy_[kBindCoreModule::kBATCHLAUNCH] =
     std::vector<int>(remaining_core_list.end() - group_launch_thread_num, remaining_core_list.end());

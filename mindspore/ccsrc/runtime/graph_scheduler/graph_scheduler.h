@@ -108,6 +108,8 @@ class BACKEND_EXPORT GraphScheduler {
   // The Global actors contain memory manager actor, recorder actor and debug actor.
   void BuildAndScheduleGlobalActor();
 
+  void BindCoreForMainThread();
+
   void BindCoreForRuntimeThread(ActorThreadPool *thread_pool, size_t thread_num) const;
 
   // Transform the nodes of graph to actors.

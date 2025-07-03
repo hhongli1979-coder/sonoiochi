@@ -104,7 +104,7 @@ class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
  private:
   void ClearTaskWithException();
 
-  void BindCoreForThread();
+  void BindCoreForThreads();
 
   std::unique_ptr<RingQueue<AsyncTaskPtr, kQueueCapacity>> tasks_queue_;
 #if defined(__APPLE__)
@@ -112,9 +112,6 @@ class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
 #else
   bool disable_multi_thread_{false};
 #endif
-
-  std::map<std::string, int> thread_to_core_idx = {
-    {"frontend_queue", 0}, {"backend_queue", 1}, {"launch_queue", 2}, {"bprop_queue", 3}};
 };
 }  // namespace runtime
 using AsyncRQueuePtr = std::unique_ptr<runtime::AsyncRQueue>;

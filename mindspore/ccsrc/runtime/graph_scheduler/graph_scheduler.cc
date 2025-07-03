@@ -676,6 +676,25 @@ using DataArrowLinkFunc = void (GraphScheduler::*)(AbstractActor *const, Abstrac
                                                    const KernelWithIndex &, const KernelGraphPtr &);
 static std::map<KernelTransformType, DataArrowLinkFunc> kKernelTypeToLinkFunc;
 
+void GraphScheduler::BindCoreForMainThread() {
+  static bool is_main_bind_core_ = false;
+  if (is_main_bind_core_) {
+    return;
+  }
+  auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
+  if (!bind_core_manager.is_enable_thread_bind_core_) {
+    return;
+  }
+
+  const auto &core_list = bind_core_manager.get_thread_bind_core_list(runtime::kBindCoreModule::kMAIN);
+  if (core_list.empty()) {
+    MS_LOG(WARNING) << "Skip binding thread core as no available core assigned to Main thread.";
+  } else {
+    bind_core_manager.bind_thread_core(core_list);
+  }
+  is_main_bind_core_ = true;
+}
+
 void GraphScheduler::Initialize() {
   if (init_) {
     return;
@@ -683,6 +702,9 @@ void GraphScheduler::Initialize() {
   init_ = true;
 
   BindNumaNode();
+
+  BindCoreForMainThread();
+
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kGraphParameterStore,
                                       &GraphScheduler::LinkDataArrowForGraphParameterStore);
   (void)kKernelTypeToLinkFunc.emplace(KernelTransformType::kHostDataSourceActor,
@@ -1335,8 +1357,8 @@ bool GraphScheduler::CheckSingleThreadRunningCondition(ActorSet *const actor_set
 }
 
 void GraphScheduler::BindCoreForRuntimeThread(ActorThreadPool *thread_pool, size_t thread_num) const {
-  static bool is_bind_core_ = false;
-  if (is_bind_core_) {
+  static bool is_runtime_bind_core_ = false;
+  if (is_runtime_bind_core_) {
     return;
   }
   auto &bind_core_manager = runtime::ThreadBindCore::GetInstance();
@@ -1346,13 +1368,13 @@ void GraphScheduler::BindCoreForRuntimeThread(ActorThreadPool *thread_pool, size
 
   const auto &cpu_list = bind_core_manager.get_thread_bind_core_list(runtime::kBindCoreModule::kRUNTIME);
   if (cpu_list.empty()) {
-    MS_LOG(WARNING) << "Failed to bind thread core as no available core assigned to Runtime actor thread.";
+    MS_LOG(WARNING) << "Skip binding thread core as no available core assigned to Runtime actor thread.";
   } else {
     const auto &actor_thread_fix_bind =
       common::GetConfigValue(common::kRuntimeConf, common::kRuntimeActorThreadFixBind);
     thread_pool->APIThreadPoolSetAffinity(thread_num, cpu_list, actor_thread_fix_bind);
   }
-  is_bind_core_ = true;
+  is_runtime_bind_core_ = true;
 }
 
 void GraphScheduler::SetActorExecutionStrategy(ActorSet *const actor_set, GraphExecutionStrategy strategy,
