@@ -18,6 +18,7 @@
 #include <memory>
 #include <unordered_set>
 #include <algorithm>
+#include <sstream>
 #include "base/base.h"
 #include "backend/common/pass/common/gllo_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -34,7 +35,17 @@
 
 namespace mindspore::opt {
 namespace {
-const int64_t kFusionThreshold = 2048 * 7168;
+bool IsNeedFusion(int64_t data_size) {
+  auto fusion_threshold_str = common::GetEnv("COMPUTE_COMM_FUSION_THRESHOLD");
+  int64_t fusion_threshold = 0;
+  if (!fusion_threshold_str.empty()) {
+    std::istringstream iss(fusion_threshold_str);
+    iss >> fusion_threshold;
+  }
+  MS_LOG(WARNING) << "Compute communicate fusion size threshold: " << fusion_threshold << ", input size: " << data_size;
+  return data_size >= fusion_threshold;
+}
+
 bool IsForwardNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -258,7 +269,7 @@ CNodePtr MatmulReduceScatterFusion::CreateFusionCNode(const FuncGraphPtr &func_g
   MS_CHECK_TRUE_RET(matmul_cnode->func_graph() == reduce_scatter_cnode->func_graph(), {});
 
   auto shape = common::AnfAlgo::GetOutputInferShape(matmul_cnode, kIndex0);
-  if (std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()) < kFusionThreshold) {
+  if (!IsNeedFusion(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()))) {
     return nullptr;
   }
 
@@ -370,7 +381,7 @@ CNodePtr AllGatherMatmulFusion::CreateFusionCNode(const FuncGraphPtr &func_graph
   MS_CHECK_TRUE_RET(all_gather_cnode->func_graph() == matmul_cnode->func_graph(), {});
 
   auto shape = common::AnfAlgo::GetOutputInferShape(all_gather_cnode, kIndex0);
-  if (std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()) < kFusionThreshold) {
+  if (!IsNeedFusion(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()))) {
     return nullptr;
   }
 

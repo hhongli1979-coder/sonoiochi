@@ -43,7 +43,7 @@ class HcomAllGatherMatMulKernel : public HcclKernel {
  private:
   bool transpose_a_{false};
   bool transpose_b_{false};
-
+#ifdef ENABLE_INTERNAL_KERNELS
   Lcal::CoCDataTypeDesc lcoc_dtype_{Lcal::CoCDataTypeDesc::FP16FP16_FP32_FP16};
   Lcal::LcalType lcoc_type_{Lcal::LcalType::ALL_GATHER_MATMUL_V2};
   Lcal::QuantInfo quant_info_{};
@@ -54,6 +54,7 @@ class HcomAllGatherMatMulKernel : public HcclKernel {
   SetParamForLcocFunPtr set_param_for_lcoc_func_{nullptr};
   GetLcocWorkspaceSizeFunPtr get_lcoc_workspace_func_{nullptr};
   AllGatherMatmulFunPtr all_gather_matmul_func_{nullptr};
+#endif
 };
 
 MS_HCCL_REG_KERNEL(AllGatherMatmul, HcomAllGatherMatMulKernel);
