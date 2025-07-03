@@ -36,6 +36,8 @@
 
 namespace mindspore {
 namespace runtime {
+inline std::vector<int> partition1 = {4, 5, 6, 7, 8, 9, 10, 11};
+inline std::vector<int> partition2 = {12, 13, 14, 15};
 using AsyncTaskPtr = std::shared_ptr<AsyncTask>;
 constexpr auto kQueueCapacity = 1024;
 enum kThreadWaitLevel : int {
@@ -51,10 +53,11 @@ enum kThreadWaitLevel : int {
 // Create a new thread to execute the tasks in the queue sequentially.
 class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
  public:
-  explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level)
+  explicit AsyncRQueue(std::string name, kThreadWaitLevel wait_level, std::vector<int> cpu_ids)
       : name_(std::move(name)),
         wait_level_(wait_level),
-        tasks_queue_(std::make_unique<RingQueue<AsyncTaskPtr, kQueueCapacity>>()) {}
+        tasks_queue_(std::make_unique<RingQueue<AsyncTaskPtr, kQueueCapacity>>()),
+        cpu_ids_(std::move(cpu_ids)) {}
   virtual ~AsyncRQueue();
 
   // Add task to the end of the queue.
@@ -112,6 +115,8 @@ class RUNTIME_PIPELINE_EXPORT AsyncRQueue {
 #else
   bool disable_multi_thread_{false};
 #endif
+
+  std::vector<int> cpu_ids_;
 
   std::map<std::string, int> thread_to_core_idx = {
     {"frontend_queue", 0}, {"backend_queue", 1}, {"launch_queue", 2}, {"bprop_queue", 3}};

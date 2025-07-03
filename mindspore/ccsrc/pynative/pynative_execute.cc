@@ -42,6 +42,7 @@
 #include "runtime/pipeline/pipeline.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "include/common/pynative/adapter.h"
+#include "runtime/pipeline/cpu_affinity.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -191,6 +192,7 @@ void PyNativeExecutor::ClearRes() const {
 }
 
 void PyNativeExecutor::Init() {
+  set_cpu_affinity({0, 1, 2, 3});
   MS_LOG(DEBUG) << "Init PyNativeExecutor";
   forward_executor_ = std::make_shared<ForwardExecutor>();
   forward_executor_->Init();
