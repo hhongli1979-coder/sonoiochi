@@ -831,7 +831,7 @@ bool SuperKernelActor::FetchMsgInputAndConstValueForKernel(KernelRunner *kernel_
   return true;
 }
 
-bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) {
+bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context, bool hp_mode) {
   size_t kernel_num = kernel_actors_.size();
   for (size_t i = 0; i < kernel_num; i++) {
     const auto &kernel_actor = kernel_actors_[i];
@@ -891,8 +891,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
       // Push run task to pipeline.
       // Note: dynamic value or static shape also need push task into infer actor to make sure correct kernel
       // execution order.
-      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, kernel_actor.get(),
-            is_high_perf_mode_ && IsHighPerfModeAtExec());
+      Async(kernel_async_infer_aid_, &KernelAsyncInferActor::InferShapeV2, context, kernel_actor.get(), hp_mode);
 
       // The computed depend kernel should wait output shape update after kernel launch.
       if (kernel_actor->kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
@@ -917,7 +916,7 @@ bool SuperKernelActor::LaunchAllKernels(OpContext<KernelTensor> *const context) 
       }
 
       // Check high performance condition in SuperKernelActor.
-      if (is_high_perf_mode_ && IsHighPerfModeAtExec()) {
+      if (hp_mode) {
         Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2HP, context, kernel_actor.get());
       } else {
         Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, kernel_actor.get());
@@ -1164,7 +1163,7 @@ void SuperKernelActor::RunGraphKernelByKernel(OpContext<KernelTensor> *const con
     ParallelDispatchKernels(context);
   } else {
     // 3. Launch all kernels by execution order in kernel graph.
-    if (!LaunchAllKernels(context)) {
+    if (!LaunchAllKernels(context, is_high_perf_mode_ && IsHighPerfModeAtExec())) {
       MS_INTERNAL_EXCEPTION(RuntimeError)
         << "Launch kernels by execution order failed for graph: " << graph_->ToString();
     }
@@ -1903,7 +1902,9 @@ bool SuperKernelActor::IsHighPerfModeAtComp() {
   };
   // When this function returns false, it means performance is not cirtical in this context.
   // Otherwise runtime will launch kernels with high performance.
-  return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+  bool is_hp_at_comp = std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+  MS_LOG(INFO) << "Whether this is high performance mode at compilation phase: " << is_hp_at_comp;
+  return is_hp_at_comp;
 }
 
 bool SuperKernelActor::IsHighPerfModeAtExec() {
@@ -1915,7 +1916,9 @@ bool SuperKernelActor::IsHighPerfModeAtExec() {
     std::any_of(prof_instances_.begin(), prof_instances_.end(),
                 [](const auto &p) { return p->GetEnableFlag() || p->GetOpTimeFlag(); }),
   };
-  return std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+  bool is_hp_at_exec = std::all_of(conditions.begin(), conditions.end(), [](bool c) { return !c; });
+  MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Whether this is high performance mode at execution phase: " << is_hp_at_exec;
+  return is_hp_at_exec;
 }
 
 void SuperKernelActor::GetRefCountForGraphOutput(const std::vector<AnfNodePtr> &output_data_nodes,

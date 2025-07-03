@@ -190,7 +190,7 @@ class SuperKernelActor : public DebugAwareActor {
                            const KernelRunnerPtr &kernel_actor);
 
   // Launch all kernels by execution order in kernel graph: graph_.
-  bool LaunchAllKernels(OpContext<KernelTensor> *const context);
+  bool LaunchAllKernels(OpContext<KernelTensor> *const context, bool hp_mode);
 
   void TrackInputMemory();
 
