@@ -102,6 +102,7 @@ void ParallelThreadPoolManager::BindPoolToRunner(
   }
   std::string runner_id;
   auto it_id = config_info->find(kInnerModelParallelRunner);
+  MS_EXCEPTION_IF_NULL(it_id);
   if (it_id != config_info->end()) {
     auto item_runner = it_id->second.find(kInnerRunnerID);
     if (item_runner != it_id->second.end()) {
