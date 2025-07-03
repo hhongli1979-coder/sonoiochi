@@ -316,6 +316,7 @@
       "build.sh",
       "akg",
       "graphengine",
+<<<<<<< HEAD
 =======
       ".jenkins/task/config/cann_version.txt",
       "mindspore/core/CMakeLists.txt",
@@ -323,6 +324,9 @@
       "akg",
       "metadef",
 >>>>>>> d0a330f50c5 (upgrade Ascend 20250710)
+=======
+      "metadef",
+>>>>>>> 263ba95ef4d (remove graphengine)
       "mstt",
       "CMakeLists.txt",
       ".gitignore",
@@ -696,6 +700,7 @@
       "build.sh",
       "mindspore/core/CMakeLists.txt",
       "akg",
+      "graphengine",
       "metadef",
       "mstt",
       "CMakeLists.txt",
@@ -828,6 +833,7 @@
       "mindspore/lite/build_lite.sh",
       "akg",
       "graphengine",
+      "metadef",
       ".gitignore",
       "cmake",
       "third_party",
@@ -929,6 +935,7 @@
       "mindspore/lite/build_lite.sh",
       "akg",
       "graphengine",
+      "metadef",
       ".gitignore",
       "cmake",
       "third_party",
