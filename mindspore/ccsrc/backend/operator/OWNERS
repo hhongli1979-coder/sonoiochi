@@ -1,0 +1,10 @@
+approvers:
+- zhaizhiqiang #
+- ckey_dou
+- zhang_xue_tong
+- liulili-huawei
+
+reviewers:
+
+options:
+    no_parent_owners: true
