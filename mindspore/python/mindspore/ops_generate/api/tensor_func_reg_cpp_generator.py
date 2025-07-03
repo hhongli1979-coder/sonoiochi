@@ -247,26 +247,31 @@ class TensorFuncRegCppGenerator(BaseGenerator):
         Returns:
             list: Updated str list for generating C++ function call bodies.
         """
+        call_body_memo = {"reshape": template.TENSOR_FUNC_CALL_RESHAPE_BODY.replace()}
         for func_api_name, func_proto in single_op_func_data.items():
-            func_name = func_proto.func_name
-            cpp_func_name = pyboost_utils.format_func_api_name(func_api_name)
-            device_dispatcher_str = self._get_device_dispatchers_str(
-                func_proto)
-            signature_str = self._generate_single_signature_str(
-                func_proto.op_proto, func_proto.kw_only_args, func_proto.varargs
-            )
-            op_args = func_proto.op_proto.op_args
-            max_size = len(op_args)
-            self_index = self._get_input_tensor_index(func_proto)
-            ut_body = self.TENSOR_FUNC_UT_BODY.replace(
-                py_method=func_proto.py_method)
-            tensor_func_single_call_body = self.TENSOR_FUNC_CALL_BODY.replace(cpp_func_name=cpp_func_name,
-                                                                              func_name=func_name,
-                                                                              device_dispatcher=device_dispatcher_str,
-                                                                              signatures=signature_str,
-                                                                              max_args=max_size,
-                                                                              self_index=self_index,
-                                                                              ut_body=ut_body)
+            if func_api_name in call_body_memo:
+                tensor_func_single_call_body = call_body_memo[func_api_name]
+            else:
+                func_name = func_proto.func_name
+                cpp_func_name = pyboost_utils.format_func_api_name(func_api_name)
+                device_dispatcher_str = self._get_device_dispatchers_str(
+                    func_proto)
+                signature_str = self._generate_single_signature_str(
+                    func_proto.op_proto, func_proto.kw_only_args, func_proto.varargs
+                )
+                op_args = func_proto.op_proto.op_args
+                max_size = len(op_args)
+                self_index = self._get_input_tensor_index(func_proto)
+                ut_body = self.TENSOR_FUNC_UT_BODY.replace(
+                    py_method=func_proto.py_method)
+                tensor_func_single_call_body = \
+                    self.TENSOR_FUNC_CALL_BODY.replace(cpp_func_name=cpp_func_name,
+                                                       func_name=func_name,
+                                                       device_dispatcher=device_dispatcher_str,
+                                                       signatures=signature_str,
+                                                       max_args=max_size,
+                                                       self_index=self_index,
+                                                       ut_body=ut_body)
             func_call_body_list.append(tensor_func_single_call_body)
 
     def _create_overload_op_source_files(self, overload_op_func_data, func_call_body_list):

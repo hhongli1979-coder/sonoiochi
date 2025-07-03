@@ -24,13 +24,13 @@
 #include "kernel/ascend/pyboost/auto_generate/matmul.h"
 #include "kernel/ascend/pyboost/auto_generate/addmm.h"
 #include "kernel/ascend/pyboost/auto_generate/add.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/view.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-namespace dense {
+namespace {
 std::vector<int64_t> GetTransposePerm(const TensorPtr &weight_tensor) {
   const auto &shape = weight_tensor->shape();
   size_t size = shape.size();
@@ -46,7 +46,7 @@ std::vector<int64_t> GetTransposePerm(const TensorPtr &weight_tensor) {
   }
   return perm;
 }
-}  // namespace dense
+}  // namespace
 
 void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
                           const TensorPtr &weight_tensor, const std::optional<TensorPtr> &bias_tensor) {
@@ -80,7 +80,7 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &
   auto device_context = op->device_context();
   const auto &device_name = device_context->device_context_key_.device_name_;
 
-  auto perm = dense::GetTransposePerm(weight_tensor);
+  auto perm = GetTransposePerm(weight_tensor);
   auto transpose_op = CREATE_PYBOOST_OP(Transpose, device_name);
   auto weight_transposed = transpose_op->Call(weight_tensor, perm);
 
@@ -106,8 +106,8 @@ void DenseAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &
     std::vector<int64_t> flattened_vector(flattened_vector_size);
     flattened_vector[kIndex0] = static_cast<int64_t>(flattened_dim);
     flattened_vector[kIndex1] = static_cast<int64_t>(input_tensor_shape[input_tensor_rank - 1]);
-    auto reshape_op = CREATE_PYBOOST_OP(Reshape, device_name);
-    auto inp_reshape = reshape_op->Call(input_tensor, flattened_vector);
+
+    auto inp_reshape = reshape(input_tensor, flattened_vector);
     // addmm
     auto bias_tensor_ = bias_tensor.value();
     auto addmm_op = CREATE_PYBOOST_OP(Addmm, device_name);

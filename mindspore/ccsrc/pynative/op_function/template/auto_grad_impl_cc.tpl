@@ -42,6 +42,68 @@ inline bool NeedAutoGrad() {
 }
 }
 
+void DoGradExpandDimsInner(const mindspore::tensor::TensorPtr &input_x_tensor,
+                           const mindspore::Int64ImmPtr &axis_tensor, const ValuePtr &output_value) {
+  MS_LOG(DEBUG) << "In DoGradExpandDims";
+  static auto op_type = kernel::pyboost::GetOpTypeFromOpdef(ops::gExpandDims);
+  auto grad_info = std::make_shared<pynative::OpGradInfo>(op_type, prim::kPrimExpandDims,
+                                                          std::vector<ValuePtr>{input_x_tensor, axis_tensor},
+                                                          output_value);
+  pynative::PyNativeAlgo::PyBoost::DoGrad(grad_info, GetAsyncStatus());
+  MS_LOG(DEBUG) << "Out DoGradExpandDims";
+}
+
+void DoGradExpandDims(const mindspore::tensor::TensorPtr &input_x_tensor, const int64_t &axis,
+                      const mindspore::tensor::TensorPtr &output_tensor) {
+  static bool is_inplace_op = kernel::pyboost::GetOpTypeFromOpdef(ops::gExpandDims) == OperatorType::kInplaceOp;
+  static bool bprop_expander = true;
+  static bool non_differentiable = false;
+  if (!bprop_expander || non_differentiable) {
+    return;
+  }
+  bool require_grad = kernel::pyboost::OpRunStatus::Get().RequireGrad();
+
+  auto output_value = pynative::AutoGradUtil::MakeOutput(require_grad, output_tensor, input_x_tensor);
+
+  if (NeedAutoGrad()) {
+    const auto &axis_tensor_value = PackToValue(axis);
+    DoGradExpandDimsInner(input_x_tensor, axis_tensor_value, output_value);
+  } else if (is_inplace_op) {
+    pynative::PyNativeAlgo::PyBoost::BumpVersionAsync(output_tensor);
+  }
+}
+
+void DoGradReshapeInner(const mindspore::tensor::TensorPtr &input_tensor, const mindspore::ValueTuplePtr &shape_tensor,
+                        const ValuePtr &output_value) {
+  MS_LOG(DEBUG) << "In DoGradReshape";
+  static auto op_type = kernel::pyboost::GetOpTypeFromOpdef(ops::gReshape);
+  auto grad_info = std::make_shared<pynative::OpGradInfo>(op_type, prim::kPrimReshape,
+                                                          std::vector<ValuePtr>{input_tensor, shape_tensor},
+                                                          output_value);
+  pynative::PyNativeAlgo::PyBoost::DoGrad(grad_info, GetAsyncStatus());
+  MS_LOG(DEBUG) << "Out DoGradReshape";
+}
+
+void DoGradReshape(const mindspore::tensor::TensorPtr &input_tensor, const std::vector<int64_t> &shape,
+                   const mindspore::tensor::TensorPtr &output_tensor) {
+  static bool is_inplace_op = kernel::pyboost::GetOpTypeFromOpdef(ops::gReshape) == OperatorType::kInplaceOp;
+  static bool bprop_expander = true;
+  static bool non_differentiable = false;
+  if (!bprop_expander || non_differentiable) {
+    return;
+  }
+  bool require_grad = kernel::pyboost::OpRunStatus::Get().RequireGrad();
+
+  auto output_value = pynative::AutoGradUtil::MakeOutput(require_grad, output_tensor, input_tensor);
+
+  if (NeedAutoGrad()) {
+    const auto &shape_tensor_value = PackToValue(shape);
+    DoGradReshapeInner(input_tensor, shape_tensor_value, output_value);
+  } else if (is_inplace_op) {
+    pynative::PyNativeAlgo::PyBoost::BumpVersionAsync(output_tensor);
+  }
+}
+
 ${do_grad_op}
 
 void OpsAutoGradImplRegister() {

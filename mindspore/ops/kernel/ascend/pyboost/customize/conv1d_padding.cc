@@ -22,7 +22,7 @@
 #include "plugin/res_manager/ascend/stream_manager/ascend_stream_manager.h"
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
-#include "mindspore/ccsrc/pyboost/auto_generate/reshape.h"
+#include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 #include "mindspore/ccsrc/pyboost/auto_generate/convolution.h"
 
 namespace mindspore {
@@ -101,8 +101,8 @@ tensor::TensorPtr Conv1DPaddingAscendCustomize(const std::shared_ptr<OpRunner> &
     expand_input_shape.insert(expand_input_shape.begin(), 1);
     std::transform(input_shape.begin(), input_shape.end(), std::back_inserter(expand_input_shape),
                    [](int64_t e) { return e; });
-    auto reshape_op = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-    expand_input_x_imm = reshape_op->Call(input_tensor, expand_input_shape);
+
+    expand_input_x_imm = reshape(input_tensor, expand_input_shape);
     input_tensor_new = expand_input_x_imm;
   }
   std::vector<int64_t> pad_vector = {0};
@@ -176,9 +176,9 @@ tensor::TensorPtr Conv1DPaddingAscendCustomize(const std::shared_ptr<OpRunner> &
     for (int64_t i = 1; i < SizeToLong(output_imm_shape.size()); i++) {
       squeeze_output_shape.emplace_back(output_imm_shape[i]);
     }
-    auto reshape_op2 = CREATE_PYBOOST_OP(Reshape, op->device_context()->device_context_key_.device_name_);
-    auto squeeze_output_tensor = reshape_op2->Call(output_imm, squeeze_output_shape);
-    op->set_outputs(reshape_op2->outputs());
+
+    auto squeeze_output_tensor = reshape(output_imm, squeeze_output_shape);
+    op->set_outputs({squeeze_output_tensor});
     return squeeze_output_tensor;
   }
 }

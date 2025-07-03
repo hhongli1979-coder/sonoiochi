@@ -61,7 +61,8 @@ class AutoGradImplGenerator(BaseGenerator):
             if op_proto.op_dispatch is None:
                 continue
             auto_grad_reg_list.append(self.auto_grad_reg_template.replace(class_name=op_proto.op_class.name))
-            do_grad_op_list.append(self._get_single_do_grad_op(op_proto))
+            if op_proto.op_name not in ["reshape", "expand_dims"]:
+                do_grad_op_list.append(self._get_single_do_grad_op(op_proto))
             ops_inc_head_set.add(self.OP_DEF_INC_HEAD_TEMPLATE.replace(prefix_char=op_proto.op_class.name[0].lower()))
         pyboost_func_h_str = self.AUTO_GRAD_IMPL_CC_TEMPLATE.replace(do_grad_op=do_grad_op_list,
                                                                      auto_grad_reg=auto_grad_reg_list,

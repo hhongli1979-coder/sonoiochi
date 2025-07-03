@@ -22,6 +22,12 @@
 #include "mindspore/ccsrc/pyboost/functions/auto_generate/functions.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "op_def/auto_generate/gen_ops_def.h"
+#include "mindspore/ccsrc/pynative/base.h"
+#include "mindspore/ccsrc/pynative/grad/grad_utils.h"
+#include "mindspore/ccsrc/pynative/pynative_utils.h"
+#include "mindspore/ops/view/reshape_strides_calc.h"
+#include "mindspore/ops/view/expand_dims_strides_calc.h"
+
 ${ops_inc}
 ${pyboost_op_header_include}
 
@@ -48,6 +54,97 @@ const CloneFunc& GetCloneFunc() {
 }
 
 ${op_call_with_grad}
+
+namespace {
+inline mindspore::tensor::TensorPtr reshape_inner(const mindspore::tensor::TensorPtr &input_tensor,
+                                                  const std::vector<int64_t> &shape) {
+  auto storage_info = ops::ReshapeTorchCalc(input_tensor, shape);
+  const auto &device_target = GetDeviceTarget();
+  if (storage_info) {
+    MS_LOG(DEBUG) << "View Uncontiguous Reshape Call start";
+    tensor::TensorPtrList outputs;
+    // device info
+    const auto &device_context = runtime::OpRunner::GetDeviceContext(device_target);
+    auto cur_stream_id = PyBoostUtils::cur_stream_id();
+
+    PyBoostUtils::PrepareOpInputs(device_context, cur_stream_id, input_tensor); 
+    PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info, &outputs);
+    // Async
+    PyBoostUtils::DispatchRun(
+      std::make_shared<runtime::PyBoostDeviceTask>(
+        [input_tensor, device_context](){
+          MS_LOG(DEBUG) << "View device task Reshape start";
+          PyBoostUtils::MallocOpInputsForView(device_context, input_tensor);
+          MS_LOG(DEBUG) << "View device task Reshape end";
+        }
+      )
+    );
+
+    MS_LOG(DEBUG) << "View Uncontiguous Reshape Call end";
+    return outputs[0];
+  } else {
+    auto op0 = CREATE_PYBOOST_OP(Contiguous, device_target);
+    auto op1 = CREATE_PYBOOST_OP(View, device_target);
+    auto output = op1->Call(op0->Call(input_tensor), shape);
+    return output;
+  }
+}
+
+inline mindspore::tensor::TensorPtr expand_dims_inner(const mindspore::tensor::TensorPtr &input_tensor,
+                                                      const int64_t &axis) {
+  auto storage_info = ops::ExpandDimsBasicTypeCalc(input_tensor, axis);
+  if (storage_info) {
+    MS_LOG(DEBUG) << "View Uncontiguous Reshape Call start";
+    tensor::TensorPtrList outputs;
+    // device info
+    const auto &device_target = GetDeviceTarget();
+    const auto &device_context = runtime::OpRunner::GetDeviceContext(device_target);
+    auto cur_stream_id = PyBoostUtils::cur_stream_id();
+
+    PyBoostUtils::PrepareOpInputs(device_context, cur_stream_id, input_tensor); 
+    PyBoostUtils::CreateOutputTensor(device_context, input_tensor, storage_info, &outputs);
+    // Async
+    PyBoostUtils::DispatchRun(
+      std::make_shared<runtime::PyBoostDeviceTask>(
+        [input_tensor, device_context](){
+          MS_LOG(DEBUG) << "View device task ExpandDims start";
+          PyBoostUtils::MallocOpInputsForView(device_context, input_tensor);
+          MS_LOG(DEBUG) << "View device task ExpandDims end";
+        }
+      )
+    );
+
+    MS_LOG(DEBUG) << "View Uncontiguous Reshape Call end";
+    return outputs[0];
+  } else {
+    MS_LOG(EXCEPTION) << "For ExpandDims, view failed.";
+  }
+}
+}  // namespace
+
+mindspore::tensor::TensorPtr reshape(const mindspore::tensor::TensorPtr &input, const std::vector<int64_t> &shape) {
+  MS_LOG(DEBUG) << "In reshape functions";
+
+  auto output = reshape_inner(input, shape);
+
+  static auto reshape_grad_func = AutoGradFactory::Get().ops_auto_grad_registers().ReshapeGradFuncObj;
+  reshape_grad_func(input, shape, output);
+
+  MS_LOG(DEBUG) << "Out reshape functions";
+  return output;
+}
+
+mindspore::tensor::TensorPtr expand_dims(const mindspore::tensor::TensorPtr &input_x, const int64_t &axis) {
+  MS_LOG(DEBUG) << "In expand_dims functions";
+
+  auto output = expand_dims_inner(input_x, axis);
+
+  static auto expand_dims_grad_func = AutoGradFactory::Get().ops_auto_grad_registers().ExpandDimsGradFuncObj;
+  expand_dims_grad_func(input_x, axis, output);
+
+  MS_LOG(DEBUG) << "Out expand_dims functions";
+  return output;
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
