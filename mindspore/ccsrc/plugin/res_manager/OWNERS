@@ -5,14 +5,12 @@ approvers:
 - zyli2020
 - yuchaojie
 - liujunzhu
-- reku1997
 - hbhu_bin
 
 reviewers:
 - ZPaC
 - zyli2020
 - jjfeing
-- reku1997
 
 options:
     no_parent_owners: true
