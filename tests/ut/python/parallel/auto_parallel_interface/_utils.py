@@ -58,6 +58,14 @@ def set_parallel_mode(obj, parallel_config=None):
     return net
 
 
+def save_ir_graphs(file_name):
+    exec_path = os.path.dirname(os.path.realpath(__file__))
+    file_path = os.path.join(exec_path, file_name)
+    os.environ['MS_DEV_SAVE_GRAPHS'] = "2"
+    os.environ['MS_DEV_SAVE_GRAPHS_PATH'] = file_path
+    return file_path
+
+
 # Delete folders with specific keyword names under base_dir
 def remove_files(keyword, base_dir):
     folder_paths = glob.glob(os.path.join(base_dir, '*'))
