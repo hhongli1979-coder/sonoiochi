@@ -127,7 +127,7 @@ void LuGpuKernelMod::LaunchKernel_CuSolve(const std::vector<KernelTensor *> &inp
                                 reinterpret_cast<cudaStream_t>(cuda_stream_));
   CHECK_CUDA_STATUS(status, kernel_name_);
   // malloc device working space of getrf
-  d_work_ = reinterpret_cast<T *>(device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(unit_size_ * lwork_));
+  d_work_ = reinterpret_cast<T *>(device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(unit_size_ * lwork_));
   for (size_t batch = 0; batch < batch_size_; ++batch) {
     S *piv_output_addr = batch_piv_output_addr + batch * k_;
     int *dev_piv = dev_batch_piv + batch * k_;
@@ -183,7 +183,7 @@ void LuGpuKernelMod::LaunchKernel_CuSolve(const std::vector<KernelTensor *> &inp
   status = MatrixTranspose(dev_work, SizeToInt(input_elements_), m_, m_, batch_output_addr, device_id_,
                            reinterpret_cast<cudaStream_t>(cuda_stream_));
   CHECK_CUDA_STATUS(status, "MatrixTranspose called by " + kernel_name_);
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work_);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work_);
 }
 
 template <typename T, typename S>

@@ -16,7 +16,7 @@
 #ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_ALLOCATOR_H_
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_HAL_DEVICE_GPU_ALLOCATOR_H_
 
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 
 namespace mindspore {
 namespace device {
@@ -57,7 +57,7 @@ class GPUAllocator {
   // The name of the allocate function cannot be changed and is used to call std::allocator_traits::allocate.
   value_type *allocate(std::size_t n) {
     if (use_memory_pool_) {
-      auto ptr = GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(value_type) * n);
+      auto ptr = GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(value_type) * n);
       MS_EXCEPTION_IF_NULL(ptr);
       return reinterpret_cast<value_type *>(ptr);
     }
@@ -77,7 +77,7 @@ class GPUAllocator {
   // The name of the deallocate function cannot be changed and is used to call std::allocator_traits::deallocate.
   void deallocate(value_type *ptr, std::size_t) {
     if (use_memory_pool_) {
-      GPUMemoryAllocator::GetInstance().FreeTensorMem(ptr);
+      GPUMemoryPool::GetInstance().FreeTensorMem(ptr);
       return;
     }
 

@@ -187,7 +187,7 @@ bool SparseMatrixTransposeGpuKernelMod::LaunchKernel(const std::vector<KernelTen
                                                sizeof(S) * (num_batches + 1));
   size_t buffer_size = GetBufferSize<S>(num_batches, row_size, col_size, host_batch_pointers, csr_row_pointers_addr,
                                         csr_col_indices_addr, csc_col_pointers_addr, csc_row_indices_addr);
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   void *buffer = allocator.AllocTensorMem(buffer_size);
   MS_EXCEPTION_IF_NULL(buffer);
   if (!batched) {

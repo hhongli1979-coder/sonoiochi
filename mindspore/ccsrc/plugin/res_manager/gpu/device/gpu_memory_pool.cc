@@ -19,7 +19,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "plugin/device/cpu/hal/profiler/cpu_profiling.h"
 #endif
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 #include "plugin/res_manager/gpu/device/cuda_driver.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
@@ -34,7 +34,7 @@ const size_t kGBToByte = 1024 << 20;
 constexpr float kReservedMemoryRatio = 0.0625;  // 1/16
 static const size_t MEM_ALIGN_SIZE = 512;
 
-bool GPUMemoryAllocator::Init() {
+bool GPUMemoryPool::Init() {
   size_t total_size = CudaDriver::total_mem_size();
   size_t free_size = CudaDriver::free_mem_size();
   auto context_ptr = MsContext::GetInstance();
@@ -85,7 +85,7 @@ bool GPUMemoryAllocator::Init() {
   return true;
 }
 
-void GPUMemoryAllocator::CheckMaxDeviceMemory() const {
+void GPUMemoryPool::CheckMaxDeviceMemory() const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   auto max_device_memory = runtime::RuntimeConf::GetInstance()->mem_max_size();
@@ -98,14 +98,14 @@ void GPUMemoryAllocator::CheckMaxDeviceMemory() const {
   }
 }
 
-bool GPUMemoryAllocator::AllocBufferQueueMem(size_t size, DeviceMemPtr *addr) {
+bool GPUMemoryPool::AllocBufferQueueMem(size_t size, DeviceMemPtr *addr) {
   auto alloc_size = AllocDeviceMem(size, addr);
   buffer_q_addr_ = *addr;
   // Buffer queue needs to ensure that the alloc_size and size is equal.
   return alloc_size == size;
 }
 
-size_t GPUMemoryAllocator::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
+size_t GPUMemoryPool::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   if (size == 0) {
     MS_LOG(EXCEPTION) << "#umsg#GPU memory error:#umsg#The memory alloc size is 0.";
   }
@@ -127,11 +127,11 @@ size_t GPUMemoryAllocator::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   return alloc_size;
 }
 
-bool GPUMemoryAllocator::FreeDeviceMem(const DeviceMemPtr &addr) { return CudaDriver::FreeDeviceMem(addr); }
+bool GPUMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) { return CudaDriver::FreeDeviceMem(addr); }
 
-size_t GPUMemoryAllocator::free_mem_size() { return std::min(CudaDriver::free_mem_size(), available_device_memory_); }
+size_t GPUMemoryPool::free_mem_size() { return std::min(CudaDriver::free_mem_size(), available_device_memory_); }
 
-size_t GPUMemoryAllocator::AlignMemorySize(size_t size) const {
+size_t GPUMemoryPool::AlignMemorySize(size_t size) const {
   if (size == 0) {
     return MEM_ALIGN_SIZE;
   }

@@ -133,7 +133,7 @@ void OrgqrGpuKernelMod::RunOrgqr(const size_t m, const size_t n, const size_t k,
   int lwork = 0;
   cusolver::orgqr_buffersize<T>(handle_, m, n, k, d_a, m, tau, &lwork);
 
-  void *d_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+  void *d_work = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork);
   if (d_work == nullptr) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the memory of d_work alloc failed.";
   }
@@ -141,7 +141,7 @@ void OrgqrGpuKernelMod::RunOrgqr(const size_t m, const size_t n, const size_t k,
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(output_y, d_a, sizeof(T) * m_ * n_, cudaMemcpyDeviceToDevice,
                                                      reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                      "cuda memcpy output A failed!");
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work);
 }
 
 void OrgqrGpuKernelMod::CheckResult(int *dev_info) {

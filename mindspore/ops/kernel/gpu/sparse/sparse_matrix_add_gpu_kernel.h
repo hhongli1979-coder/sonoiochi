@@ -136,7 +136,7 @@ class SparseMatrixAddGpuKernel : public NativeGpuKernelMod {
 
     // The kernel should manage the buffer by itself as it depends on inputs value instead of shape.
     size_t buffer_size = GetBufferSize(x1_rows, x1_cols, x1_values, x2_rows, x2_cols, x2_values, stream);
-    auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+    auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
     void *buffer = allocator.AllocTensorMem(buffer_size);
     MS_EXCEPTION_IF_NULL(buffer);
 

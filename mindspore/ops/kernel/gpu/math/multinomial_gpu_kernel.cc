@@ -59,7 +59,7 @@ int MultinomialGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     distributions_ = input_shape_0[0];
     categories_ = input_shape_0[1];
   }
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   rand_state_ = static_cast<curandState *>(allocator.AllocTensorMem(sizeof(curandState) * distributions_));
   return ret;
 }

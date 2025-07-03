@@ -17,7 +17,7 @@
 #include "kernel/gpu/environ/environ_gpu_set.h"
 #include "kernel/environ_manager.h"
 #include "common/common_utils.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 
 namespace mindspore {
 namespace kernel {
@@ -73,7 +73,7 @@ bool EnvironSetGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, c
                                      "Sync stream failed.");
 
   // Alloc the value address, and free in the step end.
-  auto value_ptr = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(value_size_);
+  auto value_ptr = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(value_size_);
   MS_EXCEPTION_IF_NULL(value_ptr);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(value_ptr, input_value, value_size_, cudaMemcpyDeviceToDevice,
                                                      reinterpret_cast<cudaStream_t>(stream_ptr)),

@@ -18,7 +18,7 @@
 
 #include <vector>
 #include <memory>
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
@@ -36,12 +36,12 @@ size_t AlignMemorySize(size_t size) {
 }  // namespace
 
 namespace mindspore::device::gpu {
-void GPULaunchkernel::FreeDeviceMem(void *addr) { GPUMemoryAllocator::GetInstance().FreeTensorMem(addr); }
+void GPULaunchkernel::FreeDeviceMem(void *addr) { GPUMemoryPool::GetInstance().FreeTensorMem(addr); }
 
 size_t GPULaunchkernel::AlignSizeForLaunchKernel(size_t size) { return AlignMemorySize(size); }
 
 uint8_t *GPULaunchkernel::AllocDeviceMem(size_t size) {
-  auto device_memory = GPUMemoryAllocator::GetInstance().AllocTensorMem(size);
+  auto device_memory = GPUMemoryPool::GetInstance().AllocTensorMem(size);
   MS_EXCEPTION_IF_NULL(device_memory);
   return static_cast<uint8_t *>(device_memory);
 }

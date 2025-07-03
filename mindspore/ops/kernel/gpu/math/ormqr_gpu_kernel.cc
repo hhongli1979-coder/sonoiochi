@@ -85,7 +85,7 @@ void OrmqrGpuKernelMod::RunOrmqr(T *d_x, T *tau, T *d_other, int *info) {
   int64_t ldc = m_ > 1 ? m_ : 1;
   int lwork = 0;
   cusolver::ormqr_buffersize<T>(handle_, side_, trans_, m_, n_, tau_n_, d_x, lda, tau, d_other, ldc, &lwork);
-  void *d_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+  void *d_work = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork);
   if (d_work == nullptr) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the memory of d_work alloc failed.";
   }
@@ -97,7 +97,7 @@ void OrmqrGpuKernelMod::RunOrmqr(T *d_x, T *tau, T *d_other, int *info) {
     d_other += m_ * n_;
     info += 1;
   }
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work);
 }
 
 template <typename T>

@@ -115,7 +115,7 @@ class MuxSendGpuKernel : public MuxBaseGpuKernel {
       }
       size_t input_size = std::accumulate(input_shape.begin(), input_shape.end(), data_size, std::multiplies<size_t>());
       // Framework memory allocation ensures memory alignment.
-      total_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(input_size);
+      total_size_ += device::gpu::GPUMemoryPool::GetInstance().AlignMemorySize(input_size);
     }
     output_size_list_.push_back(0);
     return KRET_OK;

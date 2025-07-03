@@ -73,7 +73,7 @@ class NcclCollectiveGpuKernel : public NcclGpuKernelMod, public MatchKernelHelpe
       // Framework memory allocation ensures memory alignment, but AllGather/ReduceScatter calculation cann‘t have
       // aligned gaps in single input scenarios.
       if (input_num > 1) {
-        size = device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+        size = device::gpu::GPUMemoryPool::GetInstance().AlignMemorySize(size);
       }
       input_size_ += size;
     }
@@ -91,7 +91,7 @@ class NcclCollectiveGpuKernel : public NcclGpuKernelMod, public MatchKernelHelpe
       // Framework memory allocation ensures memory alignment, but AllGather/ReduceScatter calculation cann‘t have
       // aligned gaps in single output scenarios.
       if (output_num > 1) {
-        size = device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+        size = device::gpu::GPUMemoryPool::GetInstance().AlignMemorySize(size);
       }
       output_size_ += size;
     }

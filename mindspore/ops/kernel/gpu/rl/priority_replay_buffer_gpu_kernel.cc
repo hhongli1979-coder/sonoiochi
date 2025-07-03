@@ -26,7 +26,7 @@ namespace kernel {
 using PriorityReplayBufferFactory = ReplayBufferFactory<PriorityReplayBuffer<SumMinTree>>;
 
 PriorityReplayBufferCreateGpuKernel::~PriorityReplayBufferCreateGpuKernel() {
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   if (handle_device_) {
     allocator.FreeTensorMem(handle_device_);
   }
@@ -58,7 +58,7 @@ bool PriorityReplayBufferCreateGpuKernel::Init(const std::vector<KernelTensor *>
   std::tie(handle_, prioriory_replay_buffer_) = factory.Create(seed, alpha, capacity, schema_in_size);
   MS_EXCEPTION_IF_NULL(prioriory_replay_buffer_);
 
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   handle_device_ = static_cast<int64_t *>(allocator.AllocTensorMem(sizeof(handle_)));
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpy(handle_device_, &handle_, sizeof(handle_), cudaMemcpyHostToDevice),
                                     "cudaMemcpy failed.");
@@ -83,7 +83,7 @@ bool PriorityReplayBufferCreateGpuKernel::Launch(const std::vector<KernelTensor 
 }
 
 PriorityReplayBufferPushGpuKernel::~PriorityReplayBufferPushGpuKernel() {
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   if (handle_device_) {
     allocator.FreeTensorMem(handle_device_);
   }
@@ -98,7 +98,7 @@ bool PriorityReplayBufferPushGpuKernel::Init(const std::vector<KernelTensor *> &
   num_item_ = prioriory_replay_buffer_->schema().size();
   default_priority_ = inputs.size() == num_item_;
 
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   handle_device_ = static_cast<int64_t *>(allocator.AllocTensorMem(sizeof(handle_)));
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpy(handle_device_, &handle_, sizeof(handle_), cudaMemcpyHostToDevice),
                                     "cudaMemcpy failed.");
@@ -163,7 +163,7 @@ std::vector<KernelAttr> PriorityReplayBufferSampleGpuKernel::GetOpSupport() {
 }
 
 PriorityReplayBufferUpdateGpuKernel::~PriorityReplayBufferUpdateGpuKernel() {
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   if (handle_device_) {
     allocator.FreeTensorMem(handle_device_);
   }
@@ -179,7 +179,7 @@ bool PriorityReplayBufferUpdateGpuKernel::Init(const std::vector<KernelTensor *>
   prioriory_replay_buffer_ = PriorityReplayBufferFactory::GetInstance().GetByHandle(handle_);
   MS_EXCEPTION_IF_NULL(prioriory_replay_buffer_);
 
-  auto &allocator = device::gpu::GPUMemoryAllocator::GetInstance();
+  auto &allocator = device::gpu::GPUMemoryPool::GetInstance();
   handle_device_ = static_cast<int64_t *>(allocator.AllocTensorMem(sizeof(handle_)));
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemcpy(handle_device_, &handle_, sizeof(handle_), cudaMemcpyHostToDevice),
                                     "cudaMemcpy failed.");

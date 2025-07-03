@@ -25,7 +25,7 @@
 #include <set>
 #include <memory>
 #include "plugin/res_manager/gpu/device/cuda_driver.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 
 namespace mindspore {
 namespace device {

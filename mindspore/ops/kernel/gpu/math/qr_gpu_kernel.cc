@@ -120,7 +120,7 @@ void QrGpuKernelMod::RunQr(T *d_input, T *d_A, T *d_tau, int *dev_info, T *d_out
   cusolver::orgqr_buffersize<T>(cusolverH_, m_, p_, p_, d_A, lda, d_tau, &orgqr_work_size);
   int lwork = geqrf_work_size > orgqr_work_size ? geqrf_work_size : orgqr_work_size;
 
-  void *d_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+  void *d_work = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork);
   if (d_work == nullptr) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the memory of d_work alloc failed.";
   }
@@ -134,7 +134,7 @@ void QrGpuKernelMod::RunQr(T *d_input, T *d_A, T *d_tau, int *dev_info, T *d_out
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(
     cudaMemcpyAsync(d_output_q, d_A, sizeof(T) * m_ * p_, cudaMemcpyDeviceToDevice, stream),
     "copy device Q result to host failed");
-  device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+  device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work);
 }
 
 template <typename T>

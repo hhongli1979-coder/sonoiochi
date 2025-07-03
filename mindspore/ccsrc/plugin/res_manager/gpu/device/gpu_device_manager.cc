@@ -54,7 +54,7 @@ void GPUDeviceManager::InitDevice() {
   CHECK_CUSPARSE_RET_WITH_EXCEPT(cusparseSetStream(cusparse_handle_, reinterpret_cast<cudaStream_t>(default_stream())),
                                  "Failed to set stream for cusparse handle");
 
-  CHECK_OP_RET_WITH_EXCEPT(GPUMemoryAllocator::GetInstance().Init(), "Failed to Init gpu memory allocator")
+  CHECK_OP_RET_WITH_EXCEPT(GPUMemoryPool::GetInstance().Init(), "Failed to Init gpu memory allocator")
   dev_alive_ = true;
 }
 

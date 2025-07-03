@@ -146,7 +146,7 @@ class EighcGpuKernelMod : public NativeGpuKernelMod {
       cusolverDnZheevd_bufferSize(cusolver_handle_, jobz_, uplo_, m_,
                                   reinterpret_cast<cuDoubleComplex *>(output_v_addr), lda_, w_w_addr, &lwork);
     }
-    d_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+    d_work = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork);
     if (!d_work) {
       MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', GPU memory alloca failed.";
     }
@@ -168,7 +168,7 @@ class EighcGpuKernelMod : public NativeGpuKernelMod {
         CalTranspose<T, false>(m_ * m_, w_v_addr, info, output_v_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
       CHECK_CUDA_STATUS(s2, "Transpose called by " + kernel_name_);
     }
-    device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+    device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work);
     int info_gpu = 0;
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&info_gpu, devInfo, sizeof(int), cudaMemcpyDeviceToHost,
                                                        reinterpret_cast<cudaStream_t>(stream_ptr)),
