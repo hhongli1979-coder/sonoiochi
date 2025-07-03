@@ -190,9 +190,9 @@ class MS_CORE_API ThreadPool {
   void SetMinSpinCount(int spin_count);
   void ActiveWorkers();
   void SetWorkerIdMap();
-  void ThreadPoolSetAffinity(size_t thread_num);
+  void ThreadPoolSetAffinity(const std::vector<pthread_t> &threads);
   // function to bind core for actor thread in set_cpu_affinity.
-  void APIThreadPoolSetAffinity(const size_t thread_num, const std::vector<int> &cpu_list,
+  void APIThreadPoolSetAffinity(const std::vector<pthread_t> &threads, const std::vector<int> &cpu_list,
                                 const std::string actor_thread_fix_bind);
   // init task queues
   int TaskQueuesInit(size_t thread_num);

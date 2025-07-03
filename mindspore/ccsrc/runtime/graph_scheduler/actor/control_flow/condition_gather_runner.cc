@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/control_flow/condition_gather_runner.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 
 namespace mindspore {
 namespace runtime {
@@ -37,12 +38,44 @@ ConditionGatherRunner::~ConditionGatherRunner() {
 void ConditionGatherRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(kernel_);
   MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope();
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto resize_task = [context, this]() {
+      try {
+        this->ExecuteResizeKernelModTask(context);
+      } catch (const std::exception &e) {
+        if (context->error_info_.empty()) {
+          MsException::Instance().SetException();
+          MS_LOG(INFO) << "Failed to resize kernelmod for kernel: " << this->kernel()->fullname_with_scope()
+                       << " and catch exception: " << e.what();
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+        }
+      }
+    };
+    RuntimePipeline::GetInstance().resize_queue()->Push(std::move(resize_task));
+  } else {
+    Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this);
+  }
   MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel_->fullname_with_scope();
 }
 
 void ConditionGatherRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context) {
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto launch_task = [context, this]() {
+      try {
+        this->ExecuteLaunchKernelTask(context);
+      } catch (const std::exception &e) {
+        if (context->error_info_.empty()) {
+          MsException::Instance().SetException();
+          MS_LOG(INFO) << "Failed to launch kernel: " << this->kernel()->fullname_with_scope()
+                       << " and catch exception: " << e.what();
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
+        }
+      }
+    };
+    RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+  } else {
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+  }
 }
 
 void ConditionGatherRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context) {
