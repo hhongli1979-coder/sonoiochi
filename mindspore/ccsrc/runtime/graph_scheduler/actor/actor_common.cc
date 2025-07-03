@@ -36,6 +36,7 @@
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/device/device_address_utils.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #endif
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 
@@ -432,12 +433,21 @@ bool WaitRuntimePipelineFinish(const OpContext<KernelTensor> *context, const std
   PROFILER_START(start_time);
 
   if (ActorDispatcher::enable_runtime_multi_pipeline()) {
-    KernelAsyncInferActor::GetInstance()->Wait();
-    KernelAsyncResizeActor::GetInstance()->Wait();
+    if (EnableRuntimeNewPipeline()) {
+      RuntimePipeline::GetInstance().infer_queue()->Wait();
+      RuntimePipeline::GetInstance().resize_queue()->Wait();
+    } else {
+      KernelAsyncInferActor::GetInstance()->Wait();
+      KernelAsyncResizeActor::GetInstance()->Wait();
+    }
   }
 
   if (ActorDispatcher::enable_async_launch_kernel() && wait_kernel_launch_finish) {
-    KernelAsyncLaunchActor::GetInstance()->Wait();
+    if (EnableRuntimeNewPipeline()) {
+      RuntimePipeline::GetInstance().launch_queue()->Wait();
+    } else {
+      KernelAsyncLaunchActor::GetInstance()->Wait();
+    }
   }
   PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kWaitTaskFinish, name, false);
 
@@ -1213,7 +1223,7 @@ KernelTensorPtr PrepareParameter(const std::pair<KernelWithIndex, size_t> &param
 
       // Set tensor address to kernel tensor.
       MS_LOG(DEBUG) << "Set tensor address to kernel tensor, tensor address: " << tensor_address->PrintInfo()
-                    << ", old device address: " << ((device_tensor == nullptr) ? nullptr : device_tensor->PrintInfo())
+                    << ", old device address: " << ((device_tensor == nullptr) ? "nullptr" : device_tensor->PrintInfo())
                     << ", outer index: " << outer_index << ", inner index: " << inner_index
                     << ", kernel tensor: " << kernel_tensor.get();
       SetNodeIndexForTensorAddress(device_tensor, tensor_address, outer_index, inner_index);

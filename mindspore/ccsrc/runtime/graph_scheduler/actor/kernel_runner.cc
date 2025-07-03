@@ -28,6 +28,7 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
 #include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -1221,7 +1222,12 @@ void KernelRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context)
     InferShape();
   }
 
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto resize_task = [context, this]() { KernelAsyncResizeActor::GetInstance()->ResizeKernelModV2(context, this); };
+    RuntimePipeline::GetInstance().resize_queue()->Push(std::move(resize_task));
+  } else {
+    Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this);
+  }
 }
 
 void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context) {
@@ -1250,7 +1256,12 @@ void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const con
     FetchOutputDeviceTensor(context);
   }
 
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto launch_task = [context, this]() { KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2(context, this); };
+    RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+  } else {
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+  }
 }
 
 void KernelRunner::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context) {

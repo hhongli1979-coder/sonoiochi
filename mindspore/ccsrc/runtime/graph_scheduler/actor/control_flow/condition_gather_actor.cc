@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/control_flow/condition_gather_actor.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
+#include "runtime/pipeline/runtime_pipeline.h"
 
 namespace mindspore {
 namespace runtime {
@@ -58,12 +59,22 @@ void ConditionGatherActor::RunBranchName(const std::string &branch_name, OpConte
 void ConditionGatherActor::ExecuteInferShapeTask(OpContext<KernelTensor> *const context) {
   MS_EXCEPTION_IF_NULL(kernel_);
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope();
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto resize_task = [context, this]() { KernelAsyncResizeActor::GetInstance()->ResizeKernelMod(context, this); };
+    RuntimePipeline::GetInstance().resize_queue()->Push(std::move(resize_task));
+  } else {
+    Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelMod, context, this);
+  }
   MS_VLOG(VL_RUNTIME_FRAMEWORK_KERNEL) << "End InferShape for kernel: " << kernel_->fullname_with_scope();
 }
 
 void ConditionGatherActor::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context) {
-  Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
+  if (EnableRuntimeNewPipeline()) {
+    auto launch_task = [context, this]() { KernelAsyncLaunchActor::GetInstance()->LaunchKernel(context, this); };
+    RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+  } else {
+    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernel, context, this);
+  }
 }
 
 void ConditionGatherActor::ExecuteLaunchKernelTask(OpContext<KernelTensor> *const context) {
