@@ -356,6 +356,8 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
       }
     } else {
       graph_info += value->ToString();
+      graph_info += "_";
+      graph_info += value->type_name();
     }
 
     graph_info += "_";
