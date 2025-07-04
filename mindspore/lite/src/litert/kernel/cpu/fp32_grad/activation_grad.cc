@@ -59,6 +59,7 @@ int ActivationGradCPUKernel::DoActivation(int task_id) {
 
   int stride = UP_DIV(length, thread_count_);
   int count = MSMIN(stride, length - stride * task_id);
+  MS_CHECK_FALSE(INT_MUL_OVERFLOW(stride, task_id), RET_ERROR);
   size_t start = stride * task_id;
 
   auto error_code = RET_OK;
