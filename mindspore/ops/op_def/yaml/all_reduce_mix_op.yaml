@@ -1,0 +1,16 @@
+#operator all_reduce_mix
+all_reduce_mix:
+  args:
+    x:
+      dtype: tensor
+    group:
+      dtype: str
+    reduction:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: AllReduceMixAscend
