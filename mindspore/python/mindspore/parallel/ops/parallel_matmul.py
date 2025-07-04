@@ -16,7 +16,6 @@
 Distributed implementation for MatMul operator.
 """
 
-import numpy as np
 from mindspore.communication.management import get_rank
 from mindspore.parallel import Layout
 from mindspore._c_expression import pyboost_matmul_ext, pyboost_inner_comm_all_reduce
@@ -102,7 +101,6 @@ class MatMulDistributedOp(DistributedOp):
         """
         x_dict = x_layout.to_dict()
         w_dict = w_layout.to_dict()
-
         if x_dict["device_matrix"] != w_dict["device_matrix"]:
             raise ValueError("MatMul inputs must have same device_matrix")
 
@@ -123,8 +121,8 @@ class MatMulDistributedOp(DistributedOp):
                     if map_id_id < 0:
                         output_map_map += ("None",)
                     else:
-                        output_map_map += (x_aliases[len(x_aliases) - 1 - map_id_id], )
-                output_map += (output_map_map, )
+                        output_map_map += (x_aliases[len(x_aliases) - 1 - map_id_id],)
+                output_map += (output_map_map,)
                 continue
             if map_id < 0:
                 output_map += ("None",)
@@ -139,13 +137,13 @@ class MatMulDistributedOp(DistributedOp):
                 if map_id_id < 0:
                     output_map_map += ("None",)
                 else:
-                    output_map_map += (x_aliases[len(x_aliases) - 1 - map_id_id], )
-            output_map += (output_map_map, )
+                    output_map_map += (x_aliases[len(x_aliases) - 1 - map_id_id],)
+            output_map += (output_map_map,)
         elif w_map[output_dim] < 0:
             output_map += ("None",)
         else:
             dev_dim = len(x_aliases) - 1 - w_map[output_dim]
-            output_map += (x_aliases[dev_dim], )
+            output_map += (x_aliases[dev_dim],)
 
         output_layout = Layout(
             device_matrix=x_dict["device_matrix"],
@@ -154,5 +152,3 @@ class MatMulDistributedOp(DistributedOp):
         )
         out_layout = output_layout(*output_map)
         return (out_layout,)
-
-

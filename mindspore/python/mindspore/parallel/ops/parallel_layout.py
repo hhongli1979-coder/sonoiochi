@@ -79,7 +79,7 @@ def parallel_layout(op_name):
             # Step 3: Collect input layouts from DTensors
             input_layouts = []
             for arg in args:
-                if arg.layout is not None:
+                if hasattr(arg, 'layout') and arg.layout is not None:
                     input_layouts.append(arg.layout)
                 else:
                     input_layouts.append(None)
@@ -96,7 +96,7 @@ def parallel_layout(op_name):
             if output_layouts:
                 if isinstance(result, (tuple, list)):
                     for tensor, layout in zip(result, output_layouts):
-                            tensor.layout = layout
+                        tensor.layout = layout
                 else:
                     result.layout = output_layouts[0]
 

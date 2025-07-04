@@ -62,8 +62,7 @@ class DistributedOp:
         Returns:
             Result of the distributed operator.
         """
-        raise NotImplementedError(
-            f"Distributed operator {self.op_name} must implement parallel_op_func")
+        return args
 
     def infer_layout(self, *layouts, **kwargs):
         """
@@ -82,5 +81,3 @@ class DistributedOp:
         if layouts:
             return (layouts[0],)
         return None
-
-

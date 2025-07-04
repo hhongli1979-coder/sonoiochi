@@ -24,9 +24,6 @@ class ElementWiseDistributedOp(DistributedOp):
 
     Inherits from DistributedOp and provides element-wise specific implementations.
     """
-    def __init__(self, op_name):
-        super().__init__(op_name)
-
     def infer_layout(self, *layouts, **kwargs):
         """
         Infer output layouts for element-wise operations.
@@ -48,11 +45,13 @@ class ElementWiseDistributedOp(DistributedOp):
             return None
 
         # Verify all layouts are the same
-        first_layout = layouts[0]
-        for i, layout in enumerate(layouts[1:]):
-            if layout != first_layout:
+        first_layout = None
+        for i, layout in enumerate(layouts):
+            if first_layout is None and layout is not None:
+                first_layout = layout
+            if layout is not None and first_layout is not None and layout != first_layout:
                 raise ValueError(
-                    f"Element-wise operation {self.op_name} requires all inputs to have the same layout. "
-                    f"Input 0: {first_layout}, Input {i+1}: {layout}")
+                    f"Element-wise operation {self.op_name} requires all tensor inputs to have the same layout. "
+                    f"Input a: {first_layout}, Input b: {layout}")
 
         return (first_layout,)
