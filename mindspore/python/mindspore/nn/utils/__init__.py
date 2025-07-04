@@ -18,5 +18,6 @@ nn.utils.
 from __future__ import absolute_import
 
 from .init import no_init_parameters
+from .rnn import pad_sequence
 
-__all__ = ["no_init_parameters"]
+__all__ = ["no_init_parameters", "pad_sequence"]
