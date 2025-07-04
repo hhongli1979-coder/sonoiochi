@@ -2082,7 +2082,10 @@ bool AnfRuntimeAlgorithm::IsNeedContinuesMemoryOp(const AnfNodePtr &kernel) {
                                         kInnerCommReduceScatterOpName,
                                         kDistCommReduceScatterTensorOpName,
                                         kInnerCommAllReduceOpName,
-                                        kDistCommAllReduceOpName};
+                                        kDistCommAllReduceOpName,
+                                        kInnerCommIRecvOpName,
+                                        kDistCommIRecvOpName,
+                                        kDistCommISendOpName};
   bool flag = (common::AnfAlgo::IsCommunicationOp(kernel)) && (names.count(common::AnfAlgo::GetCNodeName(kernel)) == 0);
   return flag;
 }

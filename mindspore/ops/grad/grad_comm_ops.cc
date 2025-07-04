@@ -171,26 +171,22 @@ REG_BPROP_BUILDER(kInnerCommReduceScatterOpName).SetUnusedInputs({i0, i4}).SetBo
   return {dx, ib->OutZeros(rank_size), ib->OutZeros(op), ib->OutZeros(group)};
 });
 
-REG_BPROP_BUILDER("InnerCommIrecv").FreeUselessValues_IO({i2, i4}, {}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER(kInnerCommIRecvOpName).FreeUselessValues_IO({i2, i4}, {}).SetBody(BODYFUNC(ib) {
   auto tag = ib->GetInput(i0);
   auto rank = ib->GetInput(i1);
   auto shape = ib->GetInput(i2);
   auto group = ib->GetInput(i3);
   auto dtype_node = ib->GetInput(i4);
   auto dout = ib->GetInput(i6);
-
   auto out_tensor = ib->Tensor(0.0, kFloat16);
 
-  auto send_out =
-    ib->Emit(kSendOpName, {dout},
-             {{"sr_tag", tag->BuildValue()}, {"dest_rank", rank->BuildValue()}, {"group", group->BuildValue()}});
+  auto send_out = ib->Emit(kDistCommISendOpName, {dout, rank, group, tag});
   auto dx = ib->Depend(ib->Cast(out_tensor, dtype_node), send_out);
-
   return {
     dx, ib->OutZeros(tag), ib->OutZeros(rank), ib->OutZeros(shape), ib->OutZeros(group), ib->OutZeros(dtype_node)};
 });
 
-REG_BPROP_BUILDER("InnerCommIsend").FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER(kDistCommISendOpName).FreeUselessValues_IO({i0}, {}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(i0);
   auto rank = ib->GetInput(i1);
   auto group = ib->GetInput(i2);
@@ -198,15 +194,8 @@ REG_BPROP_BUILDER("InnerCommIsend").FreeUselessValues_IO({i0}, {}).SetBody(BODYF
 
   auto shape = ib->GetShape(input);
   auto dtype = ib->GetDtype(input);
-  auto virtual_input = ib->Tensor(0.0, dtype);
 
-  auto dx = ib->Emit(kReceiveOpName, {virtual_input},
-                     {{"sr_tag", tag->BuildValue()},
-                      {"src_rank", rank->BuildValue()},
-                      {"shape", MakeValue(shape)},
-                      {"dtype", dtype},
-                      {"group", group->BuildValue()}});
-
+  auto dx = ib->Emit(kInnerCommIRecvOpName, {tag, rank, ib->Value(shape), group, ib->Value(dtype)});
   return {dx, ib->OutZeros(rank), ib->OutZeros(group), ib->OutZeros(tag)};
 });
 REG_BPROP_BUILDERS_END

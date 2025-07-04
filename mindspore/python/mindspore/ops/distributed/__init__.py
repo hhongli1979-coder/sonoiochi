@@ -28,10 +28,14 @@ from mindspore.ops.distributed.distributed import (
     all_gather_into_tensor,
     reduce_scatter_tensor,
     all_reduce,
+    isend,
+    irecv
 )
 
 __all__ = [
     "all_gather_into_tensor",
     "reduce_scatter_tensor",
     "all_reduce",
+    "isend",
+    "irecv",
 ]
