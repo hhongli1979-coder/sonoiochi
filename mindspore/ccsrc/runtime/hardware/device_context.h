@@ -159,6 +159,8 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
 
   // Relevant function to allocate and free device memory of raw ptr.
   virtual void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const = 0;
+  virtual void *AllocateWorkspace(size_t size) { return nullptr; }
+  virtual void FreeWorkspace(void * ptr) {}
   virtual void FreeMemory(void *ptr) const = 0;
   virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                const std::vector<size_t> &keep_addr_sizes) const = 0;

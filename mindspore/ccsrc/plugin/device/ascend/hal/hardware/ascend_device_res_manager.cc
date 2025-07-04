@@ -85,6 +85,14 @@ bool AscendDeviceResManager::IsEnableVmm() const {
 }
 void AscendDeviceResManager::SetAclDeterministic() { return ascend_res_manager_->SetAclDeterministic(); }
 
+void *AscendDeviceResManager::AllocateWorkspace(size_t size) {
+  return ascend_res_manager_->AllocateWorkspace(size);
+}
+
+void AscendDeviceResManager::FreeWorkspace(void * ptr) {
+  return ascend_res_manager_->FreeWorkspace(ptr);
+}
+
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(ascend_res_manager_);
   return ascend_res_manager_->AllocateMemory(address, stream_id);

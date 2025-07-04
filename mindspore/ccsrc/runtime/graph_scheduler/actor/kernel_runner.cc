@@ -528,9 +528,9 @@ void KernelRunner::InitWorkspaceInfo() {
       workspace_address->set_new_ref_count(SIZE_MAX);
       workspace_need_somas = true;
     } else {
-      (void)memory_alloc_list_.emplace_back(workspace_kernel_tensor);
-      (void)memory_free_list_.emplace_back(workspace_kernel_tensor);
-      (void)new_memory_free_list_.emplace_back(workspace_kernel_tensor);
+      // (void)memory_alloc_list_.emplace_back(workspace_kernel_tensor);
+      // (void)memory_free_list_.emplace_back(workspace_kernel_tensor);
+      // (void)new_memory_free_list_.emplace_back(workspace_kernel_tensor);
     }
   }
 
@@ -693,9 +693,9 @@ void KernelRunner::FetchWorkspaceDeviceTensor() {
 
     MS_EXCEPTION_IF_CHECK_FAIL((memory_alloc_list_.size() >= size), "The memory alloc list size is wrong.");
     MS_EXCEPTION_IF_CHECK_FAIL((memory_free_list_.size() >= size), "The memory free list size is wrong.");
-    (void)memory_alloc_list_.erase(memory_alloc_list_.end() - size, memory_alloc_list_.end());
-    (void)memory_free_list_.erase(memory_free_list_.end() - size, memory_free_list_.end());
-    (void)new_memory_free_list_.erase(new_memory_free_list_.end() - size, new_memory_free_list_.end());
+    // (void)memory_alloc_list_.erase(memory_alloc_list_.end() - size, memory_alloc_list_.end());
+    // (void)memory_free_list_.erase(memory_free_list_.end() - size, memory_free_list_.end());
+    // (void)new_memory_free_list_.erase(new_memory_free_list_.end() - size, new_memory_free_list_.end());
   } else if (workspace_kernel_tensors_.size() < workspace_sizes.size()) {
     if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
       MS_LOG(ERROR) << "Invalid device context for kernel actor:" + GetAID().Name();
@@ -715,9 +715,9 @@ void KernelRunner::FetchWorkspaceDeviceTensor() {
       if (recorder_aid_ != nullptr) {
         (void)mem_info_.workspaces_.emplace_back(std::make_shared<Address>());
       }
-      (void)memory_alloc_list_.emplace_back(kernel_tensor);
-      (void)memory_free_list_.emplace_back(kernel_tensor);
-      (void)new_memory_free_list_.emplace_back(kernel_tensor);
+      // (void)memory_alloc_list_.emplace_back(kernel_tensor);
+      // (void)memory_free_list_.emplace_back(kernel_tensor);
+      // (void)new_memory_free_list_.emplace_back(kernel_tensor);
     }
   }
   // Set workspace address new size
@@ -857,6 +857,11 @@ void KernelRunner::SendMemoryAllocReq(OpContext<KernelTensor> *const context) {
     }
   }
   MemoryManagerActor::GetInstance()->AllocateMemory(&memory_alloc_list_, device_contexts_[0], context, GetAID());
+  for (auto workspace_kernel_tensor : workspace_kernel_tensors_) {
+    auto size = workspace_kernel_tensor->size();
+    auto ptr = device_contexts_[0]->device_res_manager_->AllocateWorkspace(size);
+    workspace_kernel_tensor->set_device_ptr(ptr);
+  }
 
   if (ActorDispatcher::enable_trace_dynamic_memory()) {
     if (IsRunningFailed(context)) {
@@ -888,6 +893,11 @@ void KernelRunner::SendMemoryAllocReqHP(OpContext<KernelTensor> *const context) 
     }
   }
   MemoryManagerActor::GetInstance()->AllocateMemoryHP(&memory_alloc_list_, device_contexts_[0], context, GetAID());
+  for (auto workspace_kernel_tensor : workspace_kernel_tensors_) {
+    auto size = workspace_kernel_tensor->size();
+    auto ptr = device_contexts_[0]->device_res_manager_->AllocateWorkspace(size);
+    workspace_kernel_tensor->set_device_ptr(ptr);
+  }
 
   if (ActorDispatcher::enable_trace_dynamic_memory()) {
     if (IsRunningFailed(context)) {
@@ -922,6 +932,9 @@ void KernelRunner::SendMemoryFreeReq(OpContext<KernelTensor> *const context) {
     if ((contiguous_device_tensor != nullptr) && (contiguous_device_tensor->GetPtr() != nullptr)) {
       device_contexts_[0]->device_res_manager_->FreeMemory(contiguous_device_tensor.get());
     }
+  }
+  for (auto workspace_kernel_tensor : workspace_kernel_tensors_) {
+    workspace_kernel_tensor->set_device_ptr(nullptr);
   }
 }
 

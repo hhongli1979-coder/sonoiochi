@@ -41,6 +41,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendMemoryManager : public MemoryManager {
   void FreeMemFromMemPool(void *device_ptr) override;
   size_t GetMaxUsedMemorySize() const override;
   uint64_t GetMsMaxMemSize() const;
+  void *AllocateWorkspace(size_t size) override;
+  void FreeWorkspace(void *ptr) override;
   bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
                                       std::vector<size_t> size_list, uint32_t stream_id = kDefaultStreamIndex) override;
   std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list,

@@ -37,6 +37,36 @@ std::pair<int64_t, int64_t> UpdateGeneratorState(const tensor::TensorPtr &seed, 
   *offset_ptr += step;
   return {seed_value, offset_value};
 }
+
+static void *kMemBlockPtr = nullptr;
+static size_t kMemBlockPtrSize = 0;
+constexpr size_t kRoundLarge = 2097152;
+
+MemBlock::MemBlock(const DeviceContext *device_context, size_t size, uint32_t stream_id) {
+  MS_LOG(WARNING) << "Mem block alloc size : " << size << ", stream id : " << stream_id;
+  if (kMemBlockPtr == nullptr) {
+    size = kRoundLarge * ((size + kRoundLarge - 1) / kRoundLarge);
+    kMemBlockPtrSize = size;
+    kMemBlockPtr = device_context->device_res_manager_->AllocateWorkspace(size);
+    if (kMemBlockPtr == nullptr) {
+      MS_LOG(EXCEPTION) << "Alloc failed, size:" << size << ", stream_id:" << stream_id;
+    }
+  }
+  
+  if (kMemBlockPtrSize < size) {
+    size = kRoundLarge * ((size + kRoundLarge - 1) / kRoundLarge);
+    device_context->device_res_manager_->FreeWorkspace(kMemBlockPtr);
+    kMemBlockPtrSize = size;
+    kMemBlockPtr = device_context->device_res_manager_->AllocateWorkspace(size);
+    if (kMemBlockPtr == nullptr) {
+      MS_LOG(EXCEPTION) << "Alloc failed, size:" << size << ", stream_id:" << stream_id;
+    }
+  }
+
+  ptr_ = kMemBlockPtr;
+}
+
+MemBlock::~MemBlock() {}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

@@ -345,6 +345,14 @@ void AscendResManager::Destroy() {
 
 bool AscendResManager::IsEnableVmm() const { return AscendVmmAdapter::GetInstance().IsEnabled(); }
 
+void *AscendResManager::AllocateWorkspace(size_t size) {
+  return mem_manager_->AllocateWorkspace(size);
+}
+
+void AscendResManager::FreeWorkspace(void * ptr) {
+  return mem_manager_->FreeWorkspace(ptr);
+}
+
 bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
