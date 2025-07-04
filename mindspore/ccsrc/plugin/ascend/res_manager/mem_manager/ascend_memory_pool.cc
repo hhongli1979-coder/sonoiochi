@@ -205,6 +205,7 @@ void FillTidAndPid(const std::unique_ptr<AscendMemoryTimeEvent> &ascend_mmemory_
 }  // namespace
 
 std::vector<uint8_t> AscendMemoryTimeEvent::encode() {
+  // mr test
   std::vector<uint8_t> result;
   EncodeIntoUInt8<int32_t>(device_id, &result);
   EncodeIntoUInt8<uint64_t>(tid_, &result);

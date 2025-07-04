@@ -28,6 +28,7 @@ class TestDS3SFT:
         Description: run mindspore ds3_sft to generate pynative loss
         Expectation: test success
         """
+        print("test")
         init_env()
         scripts_name = "run_ms_determin.sh"
 

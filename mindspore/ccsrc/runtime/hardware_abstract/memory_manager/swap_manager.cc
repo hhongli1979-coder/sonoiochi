@@ -66,6 +66,7 @@ void SwapManager::FreeDeviceMemory(void *ptr) {
 }
 
 void *SwapManager::AllocHostMemory(size_t size) {
+  // mr test
   MS_EXCEPTION_IF_NULL(pin_mem_pool_);
   return pin_mem_pool_->AllocPinMem(size);
 }

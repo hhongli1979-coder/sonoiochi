@@ -38,6 +38,7 @@ struct AtomicWrapper {
     return *this;
   }
 
+  // mr test
   std::atomic<T> value_;
 };
 

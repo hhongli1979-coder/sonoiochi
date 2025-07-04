@@ -27,6 +27,7 @@ def extract_losses_from_log(file_path):
     :param file_path: Path to the log file
     :return: List containing all extracted loss values
     """
+    print("test")
     # Regular expression pattern to match numerical values after "loss:"
     pattern = re.compile(r' loss:\s*([0-9]+(?:\.[0-9]+)?)')
     losses = []
@@ -85,6 +86,7 @@ def test_deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_8p():
     Expectation: st pass
     """
     case_name = "deepseekv3_cell_dp2mp2ep2pp2mb4gas1bs1_8p"
+    print("test")
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     file_path = f"{sh_path}/pretrain_deepseek3.yaml"
     device_num = 8
