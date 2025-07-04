@@ -187,6 +187,7 @@ struct MemoryBlock {
     MS_EXCEPTION_IF_CHECK_FAIL(actual_peak_mem_ != kInvalidValue,
                                "Invalid actual_peak_mem_: " + elements[kActualPeakMemIdx]);
     type_ = Parse<std::string>(elements[kIndex9]);
+    node_name_ = Parse<std::string>(elements[12]);
   }
 
   size_t start_time_stamp_;
@@ -195,6 +196,7 @@ struct MemoryBlock {
   size_t size_;
   size_t actual_peak_mem_;
   std::string type_;
+  std::string node_name_;
 
   bool IsPersistent() { return type_ == "ConstantValue" || type_ == "Weight" || type_ == "GeConst"; }
 };
@@ -226,6 +228,7 @@ struct MemoryReplayProcesser {
     std::string line;
     size_t cur_time_stamp = 0L;
     size_t process_line_no = 0;
+    size_t last_peak_ = 0L;
     while (std::getline(tracker_file, line)) {
       process_line_no++;
       // Skip title.
@@ -233,6 +236,10 @@ struct MemoryReplayProcesser {
         continue;
       }
       MemoryBlock block(line);
+      if (last_peak_ != 0 && block.actual_peak_mem_ < last_peak_) {
+        mem_pool->EmptyCache();
+      }
+      last_peak_ = block.actual_peak_mem_;
       MS_EXCEPTION_IF_CHECK_FAIL(block.start_time_stamp_ >= cur_time_stamp,
                                  "Invalid memory block, line no : " + std::to_string(process_line_no));
       cur_time_stamp = block.start_time_stamp_;
@@ -243,7 +250,11 @@ struct MemoryReplayProcesser {
         mem_pool->FreeTensorMem(iter->second);
         iter = to_free_mems_.erase(iter);
       }
-      void *addr = mem_pool->AllocTensorMem(block.size_, block.IsPersistent(), false, block.stream_id_);
+      uint32_t stream_id = 0;
+      if (block.node_name_.find("DistComm") != std::string::npos) {
+        stream_id = 1;
+      }
+      void *addr = mem_pool->AllocTensorMem(block.size_, block.IsPersistent(), false, stream_id);
       // Record and compare peak value.
       size_t cur_peak = mem_pool->ActualPeakStatistics();
       if (block.actual_peak_mem_ != cur_peak) {

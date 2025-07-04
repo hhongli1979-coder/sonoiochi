@@ -418,6 +418,8 @@ class BACKEND_EXPORT AbstractDynamicMemPool : virtual public DynamicMemPool {
   std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<MemBuf *>, pair_hash> stream_pair_mem_bufs_;
   MemStat mem_stat_;
 
+  MemBufAllocatorPtr tiny_allocator_;
+
   bool enable_vmm_{false};
   size_t common_unit_size_{kDynamicMemAllocUnitSize};
   size_t persist_unit_size_{kDynamicMemAllocUnitSize};

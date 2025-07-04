@@ -30,10 +30,10 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
     return false;
   }
 
-  if (stream_id == UINT32_MAX) {
-    stream_id = address->stream_id();
-  }
-  auto device_ptr = AllocateMemory(address->GetSize(), stream_id);
+  // if (stream_id == UINT32_MAX) {
+  //   stream_id = address->stream_id();
+  // }
+  auto device_ptr = AllocateMemory(address->GetSize(), address->stream_id());
   if (!device_ptr) {
     MS_LOG(WARNING) << "Allocate memory failed for size: " << address->GetSize();
     return false;
