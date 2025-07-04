@@ -789,7 +789,7 @@ int TensorRTSubGraph::PreExecute(const std::vector<tensor::Tensor> &inputs, cons
     auto device_address = t.device_address();
     return device_address != nullptr && device_address->GetMutablePtr() != nullptr &&
            device_address->GetDeviceType() != device::DeviceType::kCPU;
-  }
+  };
 
   for (size_t i = 0; i < trt_in_tensor_name_.size(); i++) {
     auto trt_tensor_name = trt_in_tensor_name_[i];
