@@ -188,6 +188,8 @@ int Conv2DBaseCoder::MallocQuantParam() {
 }
 
 int Conv2DBaseCoder::SetInputTensorQuantParam() {
+  MS_CHECK_TRUE_MSG(conv_quant_arg_->input_quant_args_ != nullptr, RET_ERROR,
+                    "conv_quant_arg_->input_quant_args_ should not be nullptr!");
   size_t in_arg_num = conv_quant_arg_->input_arg_num_;
   if (in_arg_num == kPerTensor) {
     LiteQuantParam input_quant_arg = input_tensor_->quant_params().at(0);
