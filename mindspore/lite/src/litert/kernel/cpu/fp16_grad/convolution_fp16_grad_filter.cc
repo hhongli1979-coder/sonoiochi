@@ -96,9 +96,7 @@ int ConvolutionGradFilterCPUKernelFp16::DoExecute(int task_id) {
   CHECK_NULL_RETURN(dw_addr);
 
   int nweights = out_dw->ElementsNum();
-  int in_ch = conv_param->input_channel_;
-  int in_h = conv_param->input_h_;
-  int in_w = conv_param->input_w_;
+  int in_ch, in_h, in_w = conv_param->input_channel_, conv_param->input_h_, conv_param->input_w_;
   int k_h = conv_param->kernel_h_;
   int k_w = conv_param->kernel_w_;
   int batch = conv_param->output_batch_;
@@ -169,6 +167,8 @@ int ConvolutionGradFilterCPUKernelFp16::DoExecute(int task_id) {
     NNACL_CHECK_ZERO_RETURN_ERR(out_w * conv_param->stride_h_);
     NNACL_CHECK_ZERO_RETURN_ERR(out_w * conv_param->stride_w_);
     float16_t *mat_c = dw_addr;
+    MS_CHECK_FALSE(INT_MUL_OVERFLOW(in_ch, in_h), RET_ERROR);
+    MS_CHECK_FALSE(INT_MUL_OVERFLOW(in_ch * in_h, in_w), RET_ERROR);
     const size_t in_plane_size = in_ch * in_h * in_w;
     for (int i = start; i < end; ++i) {
       for (int ci = 0; ci < m; ci += chunk_) {
