@@ -60,6 +60,7 @@ from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_p
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.common.jit_config import JitConfig
+from mindspore.parallel.tensor_redistribution import _tensor_redistribution
 
 _global_buffer_registration_hooks: Dict[int, Callable] = OrderedDict()
 _EXTRA_STATE_KEY_SUFFIX = "_extra_state"
@@ -242,6 +243,8 @@ class Cell(Cell_):
         super().__setattr__("has_bprop", False)
         if hasattr(self, "bprop"):
             super().__setattr__("has_bprop", True)
+        super().__setattr__("in_layout", None)
+        super().__setattr__("out_layout", None)
 
     def __getstate__(self):
         base = Cell_.__getstate__(self)
@@ -1276,12 +1279,8 @@ class Cell(Cell_):
             ...     x = self.block2_shard(x)
             ...     return x
         """
-        if ms.communication.management.get_group_size() == 1:
-            return self
-        shard_fn = Shard()
-        fn = shard_fn(self, in_strategy, out_strategy, parameter_plan, device, level)
-        self._shard_fn = fn
-        return fn
+        self.in_layout = in_strategy
+        self.out_layout = out_strategy
 
     def _init_check(self):
         for param in self.get_parameters(expand=False):
@@ -1336,14 +1335,53 @@ class Cell(Cell_):
             self._init_check()
             self._self_check()
 
+        # redistribution for inputs
+        # 1. layout -> (dev_matrix, tensor_map, tensor_slice_shape)
+        # 2. get transform operator list
+        # 3. convert op list to actual op and execute it
+        if self.in_layout is not None:
+            if len(self.in_layout) != len(args):
+                raise ValueError(f"The size of in_layout must be equal to inputs num, but got {len(self.in_layout)} "
+                                 f"and {len(args)}")
+            # TODO: 支持kwargs
+            new_args = []
+            for i, _ in enumerate(args):
+                from_layout = args[i].layout
+                to_layout = self.in_layout[i]
+                new_args.append(_tensor_redistribution.redistribution(args[i], from_layout, to_layout))
+            args = new_args
+
         if not (self.requires_grad or self._dynamic_shape_inputs or self.mixed_precision_type):
             if not (self._forward_pre_hook or self._forward_hook or self._backward_pre_hook or self._backward_hook or
                     self._shard_fn or self._recompute_cell or (self.has_bprop and _pynative_executor.requires_grad())):
-                return self.construct(*args, **kwargs)
+                outputs = self.construct(*args, **kwargs)
+            else:
+                outputs = self._run_construct(*args, **kwargs)
+        else:
+            outputs = self._complex_call(*args, **kwargs)
 
-            return self._run_construct(*args, **kwargs)
+        # redistribution for outputs
+        if self.out_layout is None:
+            return outputs
 
-        return self._complex_call(*args, **kwargs)
+        if isinstance(outputs, (tuple, list)):
+            if len(outputs) != len(self.out_layout):
+                raise ValueError(f"The size of outputs and out_layout must be equal, but got {len(outputs)} and "
+                                 f"{len(self.out_layout)}")
+            new_outputs = []
+            for i, _ in enumerate(outputs):
+                from_layout = outputs[i].layout
+                to_layout = self.out_layout[i]
+                new_outputs.append(_tensor_redistribution.redistribution(outputs[i], from_layout, to_layout))
+            return tuple(new_outputs)
+        else:
+            if len(self.out_layout) != 1:
+                raise ValueError(f"The size of outputs and out_layout must be equal, but got 1 and "
+                                 f"{len(self.out_layout)}")
+            return _tensor_redistribution.redistribution(outputs, outputs.layout, self.out_layout[0])
+
+    def _check_layout(self):
+        pass
 
     def _complex_call(self, *args, **kwargs):
         """
