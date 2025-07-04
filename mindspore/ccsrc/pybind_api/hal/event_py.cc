@@ -34,6 +34,7 @@ EventPy::~EventPy() {
     pynative::DispatchOp(
       std::make_shared<pynative::PassthroughFrontendTask>([creator_stream = creator_stream_, event = event_]() {
         auto destruct_fn = [creator_stream, event]() {
+          runtime::Pipeline::Get().WaitForward();
           const auto &device_ctx = creator_stream->device_ctx();
           if (device_ctx != nullptr && device_ctx->initialized()) {
             runtime::OpExecutor::DispatchLaunchTask(
