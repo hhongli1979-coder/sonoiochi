@@ -30,6 +30,7 @@ class TestDS3PRETRAIN:
         """
         init_env()
         scripts_name = "run_ms_determin.sh"
+        print('test')
 
         test_path = os.path.split(os.path.realpath(__file__))[0]
         cmd = f"bash {test_path}/{scripts_name} "
