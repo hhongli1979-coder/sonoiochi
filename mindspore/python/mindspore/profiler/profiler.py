@@ -263,7 +263,13 @@ class Profiler:
     """
     MAX_META_SIZE = 100 * 1024 * 1024  # 100MB
 
-    def __init__(self, **kwargs) -> None:
+    def __init__(self, _from_profile=False, **kwargs) -> None:
+        if not _from_profile:
+            warnings.warn(
+                "The Profiler class is deprecated and will be removed in a future release. "
+                "Please use mindspore.profiler.profile instead. "
+            )
+
         self._metadata: Dict[str, str] = {}
         self._prof_context: ProfilerContext = ProfilerContext()
         self._prof_context.set_params(**kwargs)
@@ -833,6 +839,7 @@ class Profile:
         self._on_trace_ready = on_trace_ready
         self._experimental_config = experimental_config or _ExperimentalConfig()
         self._profiler = Profiler(
+            _from_profile=True,
             profiler_level=self._experimental_config.profiler_level,
             activities=self._activities,
             aic_metrics=self._experimental_config.aic_metrics,
