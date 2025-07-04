@@ -1107,13 +1107,32 @@ void GraphBackwardNode::FilterGraphOutput(bool is_filtered) {
 }
 
 void GraphBackwardNode::FilterGraphInputOutput(bool is_filtered) {
+  const auto &need_grad = GetNeedGradIndexes(args_);
+  size_t need_grad_hash = std::hash<std::vector<bool>>()(need_grad);
   if (is_filtered) {
     MS_LOG(INFO) << "Grad graph is filtered.";
-    UpdateNextEdge();
-    return;
+    auto cache_filtered_grad_graph = ad::GetFilteredGradGraph(cache_key_, need_grad_hash);
+    auto cache_filtered_forward_graph = ad::GetFilteredGradGraph(cache_key_, need_grad_hash, true);
+    if (cache_filtered_grad_graph != nullptr && cache_filtered_forward_graph != nullptr) {
+      MS_LOG(INFO) << "Found cached filtered grad graph for hash key " << need_grad_hash;
+      func_graph_ = cache_filtered_grad_graph;
+      ad::SetGradAndForwardGraph(cache_filtered_forward_graph, cache_filtered_grad_graph, cache_key_);
+      MS_EXCEPTION_IF_NULL(func_graph_->output());
+      auto graph_output = func_graph_->output()->cast<CNodePtr>();
+      if (graph_output == nullptr) {
+        MS_LOG(INFO) << "Do not filter grad output for constant output " << func_graph_->output()->DebugString();
+        return;
+      }
+      UpdateNextEdge();
+      return;
+    }
+    MS_LOG(INFO) << "Cache find graph failed, filter grad graph again.";
+    const auto &original_grad_graph = BasicClone(ad::GetOriginGradGraph(cache_key_));
+    const auto &original_forward_graph = BasicClone(ad::GetOriginForwardGraph(cache_key_));
+    func_graph_ = BasicClone(original_grad_graph);
+    ad::SetGradAndForwardGraph(original_forward_graph, original_grad_graph, cache_key_);
   }
   MS_LOG(INFO) << "Start to filter grad jit graph.";
-  const auto &need_grad = GetNeedGradIndexes(args_);
   bool filtered = FilterGradOutput(need_grad);
   if (!filtered) {
     MS_LOG(INFO) << "No need to filter grad jit graph.";
@@ -1133,6 +1152,12 @@ void GraphBackwardNode::FilterGraphInputOutput(bool is_filtered) {
   FilterGradInput(need_filter, add_args_size, skip_filter_size);
   RefreshAddedArgs(need_filter, add_args_size);
   FilterForwardOutput(need_filter, add_args_size);
+  constexpr auto need_grad_hash_key = "need_grad_hash";
+  auto forward_graph = ad::GetGradAndForwardGraph(cache_key_).first;
+  func_graph_->set_attr(need_grad_hash_key, MakeValue<size_t>(need_grad_hash));
+  forward_graph->set_attr(need_grad_hash_key, MakeValue<size_t>(need_grad_hash));
+  (void)ad::StoreFilteredGradGraph(cache_key_, need_grad_hash, func_graph_);
+  (void)ad::StoreFilteredGradGraph(cache_key_, need_grad_hash, forward_graph, true);
   MS_LOG(INFO) << "Finish filter grad input.";
 }
 
@@ -1144,7 +1169,8 @@ void GraphBackwardNode::FilterGraph() {
   bool is_filtered = ad::HasOriginGradGraph(cache_key_);
   if (!is_filtered) {
     MS_LOG(INFO) << "Store origin bprop graph for jit.";
-    ad::StoreOriginGradGraph(cache_key_, BasicClone(func_graph_));
+    auto forward_graph = ad::GetGradAndForwardGraph(cache_key_).first;
+    ad::StoreOriginGradGraph(cache_key_, BasicClone(func_graph_), BasicClone(forward_graph));
   }
   if (filter_level == "1") {
     MS_LOG(INFO) << "Filter grad graph output.";

@@ -49,22 +49,33 @@ mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_forward_resource;
 mindspore::HashMap<std::string, FuncGraphPtr> original_bprop_graph;
 std::set<std::string> check_invalid_dout_bprop_graph;
 mindspore::HashMap<std::string, FuncGraphPtr> origin_grad_graph_;
+mindspore::HashMap<std::string, FuncGraphPtr> origin_forward_graph_;
 mindspore::HashMap<std::string, mindspore::HashMap<size_t, FuncGraphPtr>> filtered_grad_graph;
+mindspore::HashMap<std::string, mindspore::HashMap<size_t, FuncGraphPtr>> filtered_forward_graph;
 
 std::pair<FuncGraphPtr, FuncGraphPtr> GetGradAndForwardGraph(const std::string &key) {
-  auto iter = pass_grad_graph_param_.find(key);
-  if (iter == pass_grad_graph_param_.end()) {
+  auto iter = pass_grad_graph_.find(key);
+  if (iter == pass_grad_graph_.end()) {
     return std::make_pair(nullptr, nullptr);
   }
   return iter->second;
 }
 
-void StoreOriginGradGraph(const std::string &key, const FuncGraphPtr &fg) {
+void SetGradAndForwardGraph(const FuncGraphPtr &forward_fg, const FuncGraphPtr &after_opt_fg, const std::string &key) {
+  pass_grad_graph_[key] = {forward_fg, after_opt_fg};
+}
+
+void StoreOriginGradGraph(const std::string &key, const FuncGraphPtr &fg, const FuncGraphPtr &forward_fg) {
   auto iter = origin_grad_graph_.find(key);
   if (iter != origin_grad_graph_.end()) {
     MS_LOG(EXCEPTION) << "Key " << key << " has already set origin graph.";
   }
+  auto iter_forward = origin_forward_graph_.find(key);
+  if (iter_forward != origin_forward_graph_.end()) {
+    MS_LOG(EXCEPTION) << "Key " << key << " has already set origin graph.";
+  }
   origin_grad_graph_[key] = fg;
+  origin_forward_graph_[key] = forward_fg;
 }
 
 FuncGraphPtr GetOriginGradGraph(const std::string &key) {
@@ -76,18 +87,30 @@ FuncGraphPtr GetOriginGradGraph(const std::string &key) {
   return iter->second;
 }
 
-bool HasOriginGradGraph(const std::string &key) {
-  auto iter = origin_grad_graph_.find(key);
-  return iter != origin_grad_graph_.end();
+FuncGraphPtr GetOriginForwardGraph(const std::string &key) {
+  auto iter = origin_forward_graph_.find(key);
+  if (iter == origin_forward_graph_.end()) {
+    MS_LOG(ERROR) << "Key " << key << " can not find origin graph.";
+    return nullptr;
+  }
+  return iter->second;
 }
 
-size_t StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const FuncGraphPtr &fg) {
-  auto cache_key_iter = filtered_grad_graph.find(cache_key);
-  if (cache_key_iter == filtered_grad_graph.end()) {
+bool HasOriginGradGraph(const std::string &key) {
+  auto iter = origin_grad_graph_.find(key);
+  auto iter_forward = origin_forward_graph_.find(key);
+  return iter != origin_grad_graph_.end() and iter_forward != origin_forward_graph_.end();
+}
+
+size_t StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, const FuncGraphPtr &fg,
+                              bool is_forward_graph) {
+  auto filtered_graph = is_forward_graph ? filtered_forward_graph : filtered_grad_graph;
+  auto cache_key_iter = filtered_graph.find(cache_key);
+  if (cache_key_iter == filtered_graph.end()) {
     mindspore::HashMap<size_t, FuncGraphPtr> new_filtered_map = {
       {hash_key, fg},
     };
-    filtered_grad_graph[cache_key] = new_filtered_map;
+    filtered_graph[cache_key] = new_filtered_map;
     return 1;
   }
   auto &cur_filtered_map = cache_key_iter->second;
@@ -99,9 +122,10 @@ size_t StoreFilteredGradGraph(const std::string &cache_key, size_t hash_key, con
   return cur_filtered_map.size();
 }
 
-FuncGraphPtr GetFilteredGradGraph(const std::string &cache_key, size_t hash_key) {
-  auto cache_key_iter = filtered_grad_graph.find(cache_key);
-  if (cache_key_iter == filtered_grad_graph.end()) {
+FuncGraphPtr GetFilteredGradGraph(const std::string &cache_key, size_t hash_key, bool is_forward_graph) {
+  const auto &filtered_graph = is_forward_graph ? filtered_forward_graph : filtered_grad_graph;
+  auto cache_key_iter = filtered_graph.find(cache_key);
+  if (cache_key_iter == filtered_graph.end()) {
     MS_LOG(INFO) << "Can not find cache key " << cache_key << " in filtered_grad_graph";
     return nullptr;
   }
@@ -488,7 +512,9 @@ void ClearGradCache() {
   original_bprop_graph.clear();
   check_invalid_dout_bprop_graph.clear();
   origin_grad_graph_.clear();
+  origin_forward_graph_.clear();
   filtered_grad_graph.clear();
+  filtered_forward_graph.clear();
 }
 
 void CheckBpropGraphHasInvalidDout(const std::string &cache_key, const std::vector<bool> &need_grads) {
