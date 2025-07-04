@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include "common/device_address.h"
+#include "runtime/device/res_manager/hal_res_base.h"
 #include "runtime/device/res_manager/loadable_device_address.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_pool.h"
 #include "ir/dtype.h"
@@ -31,32 +32,45 @@ namespace mindspore {
 namespace device {
 class LaunchKernel;
 namespace ascend {
+class AscendAddressAllocator : public AddressAllocator {
+ public:
+  AscendAddressAllocator(HalResBase *res_manager, void *communication_ptr = nullptr)
+      : AddressAllocator(res_manager), communication_ptr_(communication_ptr) {}
+
+  void *Allocate(size_t size, uint32_t stream_id) override;
+
+  bool Free(void *ptr) override;
+
+ private:
+  void *communication_ptr_;
+};
+
 class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddress {
  public:
-  AscendDeviceAddress() : LoadableDeviceAddress() { SetDevicePtrDeleter(); }
-  explicit AscendDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
+  AscendDeviceAddress() : LoadableDeviceAddress() { SetAddressAllocator(); }
+  explicit AscendDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) { SetAddressAllocator(); }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id)
       : LoadableDeviceAddress(ptr, size, device_name, device_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                                const std::string &device_name, uint32_t device_id)
       : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   AscendDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
                       const std::string &device_name, uint32_t device_id, uint32_t stream_id)
       : LoadableDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                                const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
       : LoadableDeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id)
       : LoadableDeviceAddress(ptr, size, format, type_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   ~AscendDeviceAddress() override;
 
@@ -107,7 +121,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddre
     communication_ptr_ = communication_ptr;
     // The communication_ptr_ should free to memory pool instead of GetDevicePtr(), so must update device pointer
     // deleter.
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size);
 
@@ -159,7 +173,7 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public LoadableDeviceAddre
 
   // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
   // automatically when DeviceAddress destructed.
-  void SetDevicePtrDeleter();
+  void SetAddressAllocator();
 
   mutable int64_t groups_ = 1;
 

@@ -30,15 +30,33 @@
 namespace mindspore {
 namespace device {
 namespace gpu {
-void GPUDeviceAddress::SetDevicePtrDeleter() {
+void *GPUDeviceAddressAllocator::Allocate(size_t size, uint32_t stream_id) {
+  if (stream_id == UINT32_MAX) {
+    stream_id = kDefaultStreamIndex;
+  }
+  return res_manager_->AllocateMemory(size, stream_id);
+}
+
+bool GPUDeviceAddressAllocator::Free(void *ptr) {
+  if (ptr != nullptr) {
+    return GPUMemoryAllocator::GetInstance().FreeTensorMem(ptr);
+  }
+  return false;
+}
+
+void GPUDeviceAddress::SetAddressAllocator() {
   if (address_common_ == nullptr || address_common_->pointer_ref_count_ == nullptr) {
     return;
   }
-  address_common_->pointer_ref_count_->set_deleter([](void *ptr, bool from_mem_pool) {
-    if (ptr != nullptr && from_mem_pool) {
-      GPUMemoryAllocator::GetInstance().FreeTensorMem(ptr);
-    }
-  });
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  const auto &device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  ResKey res_key{GetDeviceTypeByName(device_name), device_id};
+  auto res_manager = HalResManager::GetInstance().GetOrCreateResManager(res_key);
+  MS_EXCEPTION_IF_NULL(res_manager);
+  auto allocator = std::make_shared<GPUDeviceAddressAllocator>(res_manager);
+  address_common_->pointer_ref_count_->set_allocator(allocator);
 }
 
 bool GPUDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {

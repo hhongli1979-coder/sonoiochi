@@ -183,7 +183,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit : virtual public DynamicMemPool {
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
                                                      uint32_t stream_id = kDefaultStreamIndex) override;
   // The main program entry of memory free.
-  void FreeTensorMem(const DeviceMemPtr &device_addr) override;
+  bool FreeTensorMem(const DeviceMemPtr &device_addr) override;
   // The main program entry of part memorys free and part memorys keep.
   void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
                           const std::vector<size_t> &keep_addr_sizes) override;
@@ -301,7 +301,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit : virtual public DynamicMemPool {
   static bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block);
 
   // Free memory inner with no lock, the caller need lock.
-  void FreeTensorMemInner(const DeviceMemPtr &device_addr);
+  bool FreeTensorMemInner(const DeviceMemPtr &device_addr);
   // Pre combine mem buf, return false when mem buf can not combine.
   bool PreCombineMemBuf(const DynamicMemBufPtr &mem_buf, const MemStatusManagerPtr &mem_mng);
   // Combine the memory buf when memory free, to avoid the memory fragmentation.

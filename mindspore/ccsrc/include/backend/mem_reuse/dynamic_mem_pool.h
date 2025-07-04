@@ -114,7 +114,7 @@ class BACKEND_EXPORT DynamicMemPool {
   virtual std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
                                                              uint32_t stream_id = kDefaultStreamIndex) = 0;
   // The main program entry of memory free.
-  virtual void FreeTensorMem(const DeviceMemPtr &device_addr) = 0;
+  virtual bool FreeTensorMem(const DeviceMemPtr &device_addr) = 0;
 
   virtual bool DoFreeTensorMem(const DeviceMemPtr &device_addr) { return false; }
 

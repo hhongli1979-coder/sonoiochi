@@ -606,9 +606,9 @@ std::vector<DeviceMemPtr> AbstractDynamicMemPool::AllocContinuousTensorMem(const
 }
 
 // The main program entry of memory free.
-void AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
+bool AbstractDynamicMemPool::FreeTensorMem(const DeviceMemPtr &device_addr) {
   LockGuard lock(lock_);
-  (void)DoFreeTensorMem(device_addr);
+  return DoFreeTensorMem(device_addr);
 }
 
 // The main program entry of memory free.

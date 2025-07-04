@@ -29,27 +29,36 @@ using ShapeVecotr = std::vector<int>;
 namespace mindspore {
 namespace device {
 namespace gpu {
+class GPUDeviceAddressAllocator : public AddressAllocator {
+ public:
+  explicit GPUDeviceAddressAllocator(HalResBase *res_manager) : AddressAllocator(res_manager) {}
+
+  void *Allocate(size_t size, uint32_t stream_id) override;
+
+  bool Free(void *ptr) override;
+};
+
 class GPUDeviceAddress : public LoadableDeviceAddress {
  public:
-  GPUDeviceAddress() : LoadableDeviceAddress() { SetDevicePtrDeleter(); }
-  GPUDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
+  GPUDeviceAddress() : LoadableDeviceAddress() { SetAddressAllocator(); }
+  GPUDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) { SetAddressAllocator(); }
   GPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
       : LoadableDeviceAddress(ptr, size, format, type_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const KernelWithIndex &node_index)
       : LoadableDeviceAddress(ptr, size, format, type_id, node_index) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                    uint32_t device_id)
       : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   GPUDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId type_id,
                    const std::string &device_name, uint32_t device_id, uint32_t stream_id)
       : LoadableDeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
-    SetDevicePtrDeleter();
+    SetAddressAllocator();
   }
   ~GPUDeviceAddress() override;
 
@@ -114,7 +123,7 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
 
   // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
   // automatically when DeviceAddress destructed.
-  void SetDevicePtrDeleter();
+  void SetAddressAllocator();
 };
 }  // namespace gpu
 }  // namespace device
