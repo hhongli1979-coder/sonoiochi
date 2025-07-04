@@ -299,9 +299,7 @@ bool MultiStreamController::SyncStream(size_t stream_id) {
 
 bool MultiStreamController::SyncAllStreams() {
   LockGuard lock(lock_);
-  bool ret = device_res_base_->SyncAllStreams();
-  device_res_base_->SyncAllEvents();
-  return ret;
+  return device_res_base_->SyncAllStreams();
 }
 
 bool MultiStreamController::SyncNotDefaultStreams() {
