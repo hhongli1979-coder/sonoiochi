@@ -81,7 +81,7 @@ class PyFuncOp : public TensorOp {
     return Status::OK();
   }
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   /// \brief Create message queue and shared memory queue
   // called in MapOp::SetPythonMp()
   void CreateMsgQueueAndShmQueue(const int32_t &thread_idx, const key_t &key);
@@ -94,7 +94,7 @@ class PyFuncOp : public TensorOp {
 #endif
 
  private:
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   /// \brief Execute the operations with python multiprocessing workers
   Status ComputeWithWorker(const TensorRow &input, TensorRow *output);
 #endif
@@ -105,7 +105,7 @@ class PyFuncOp : public TensorOp {
   py::function py_func_ptr_;
   DataType::Type output_type_;
 
-#if !defined(_WIN32) && !defined(_WIN64)
+#if !defined(__APPLE__) && !defined(_WIN32) && !defined(_WIN64)
   int32_t worker_pid_;                       // process id of the worker
   int32_t thread_idx_;                       // the thread idx which corresponds to python process worker
   std::shared_ptr<MessageQueue> msg_queue_;  // MapOp with PyFunc in process mode will use msg_queue to transfer data
