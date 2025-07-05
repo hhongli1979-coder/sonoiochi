@@ -549,9 +549,8 @@ std::string MsContext::GetBackend() {
   std::string backend = "";
   if (jit_status_ != JitStatus::kNotJit) {
     const auto &jit_config = PhaseManager::GetInstance().jit_config();
-    auto iter = jit_config.find("backend");
-    if (iter != jit_config.end()) {
-      backend = iter->second;
+    if (jit_config.find("backend") != jit_config.end()) {
+      backend = jit_config.at("backend");
     }
   }
 
