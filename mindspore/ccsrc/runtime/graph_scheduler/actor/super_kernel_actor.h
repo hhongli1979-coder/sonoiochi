@@ -32,12 +32,14 @@
 #include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/pipeline/async_rqueue.h"
+#include "debug/profiler/profiling.h"
 #include "ir/anf.h"
 
 namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceAddress;
 using mindspore::device::DeviceContext;
+using profiler::Profiler;
 
 struct OutputMemoryInfo {
   size_t size;
@@ -93,6 +95,9 @@ class SuperKernelActor : public DebugAwareActor {
   const std::vector<KernelRunnerPtr> &kernel_actors() const { return kernel_actors_; }
   const std::vector<size_t> &input_param_static_use_cnt() const { return input_params_use_cnt_; }
   const std::vector<bool> &is_input_used() const { return is_input_used_; }
+
+  bool LaunchKernel(OpContext<KernelTensor> *const context, const KernelRunnerPtr &kernel_actor, bool sync_run = false);
+
   bool enable_kbk_sub_graph_execute() const { return enable_kbk_sub_graph_execute_; }
 
   bool enable_inline_control_flow() const { return enable_inline_control_flow_; }
@@ -126,6 +131,10 @@ class SuperKernelActor : public DebugAwareActor {
                                  const mindspore::HashMap<AnfNodePtr, KernelRunner *> &kernel_to_actor,
                                  const std::map<uint32_t, std::vector<CNodePtr>> &inplace_groups,
                                  const std::string &actor_name);
+
+  // Collect conditions at compilation and execution phase to judge whether running with high performance mode.
+  bool IsHighPerfModeAtComp();
+  bool IsHighPerfModeAtExec();
 
  protected:
   void Init() override;
@@ -185,6 +194,9 @@ class SuperKernelActor : public DebugAwareActor {
 
   // Launch all kernels by execution order in kernel graph: graph_.
   bool LaunchAllKernels(OpContext<KernelTensor> *const context);
+
+  // Sync or Async launch a kernel by debug mode or high performance mode.
+  void DispatchKernelByCondition(OpContext<KernelTensor> *const context, KernelRunner *kernel_actor, bool sync_run);
 
   void TrackInputMemory();
 
@@ -269,6 +281,9 @@ class SuperKernelActor : public DebugAwareActor {
   std::vector<KernelRunnerPtr> serial_launch_kernels_;
   HashMap<KernelRunner *, std::vector<DeviceEventPtr>> serial_launch_kernels_to_events_;
 
+  bool enable_capture_graph_{false};
+  static bool already_allocate_trace_memory_;
+
   static size_t parallel_dispatch_num_;
   static size_t parallel_slice_num_;
 
@@ -280,6 +295,9 @@ class SuperKernelActor : public DebugAwareActor {
 
   // Whether the actor include a control flow actor.
   bool enable_inline_control_flow_{false};
+
+  std::vector<std::shared_ptr<Profiler>> prof_instances_;
+  bool is_high_perf_mode_{true};
 };
 
 using SuperKernelActorPtr = std::shared_ptr<SuperKernelActor>;
