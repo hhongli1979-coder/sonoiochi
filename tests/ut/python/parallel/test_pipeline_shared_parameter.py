@@ -453,15 +453,15 @@ def test_dump_parallel_info():
     optim = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optim)
     model.train(2, dataset, dataset_sink_mode=False)
-    file = "./rank_0/dump_parallel_info_0.json"
+    file = "./test_dump_parallel_info_rank_0/dump_parallel_info_0.json"
     para = "\"comm_group_rank_ids\": \"(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\""
     output = subprocess.check_output(
         ["grep '%s' %s | wc -l" % (para, file)],
         shell=True)
     out = str(output, 'utf-8').strip()
     assert out == "3"
-    if os.path.exists("./rank_0"):
-        shutil.rmtree("./rank_0")
+    if os.path.exists("./test_dump_parallel_info_rank_0"):
+        shutil.rmtree("./test_dump_parallel_info_rank_0")
     os.environ["DUMP_PARALLEL_INFO"] = ""
     os.environ["MA_LOG_DIR"] = ""
 
