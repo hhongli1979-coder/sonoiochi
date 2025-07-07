@@ -110,6 +110,27 @@ def test_pyboost_atb_rope():
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_pyboost_asdsip_fft():
+    """
+    Feature: CustomOpBuilder.
+    Description: Custom asdsip op.
+    Expectation: success.
+    """
+    ms.set_device("Ascend")
+    my_ops = CustomOpBuilder("asdsip_fftc2c", "jit_test_files/asdsip_fftc2c.cpp", enable_asdsip=True).load()
+    input_np = np.random.rand(2, 16)
+    real_np = input_np.astype(np.float32)
+    imag_np = input_np.astype(np.float32)
+    complex_np = real_np + 1j * imag_np
+
+    input_tensor = ms.Tensor(complex_np, dtype=ms.dtype.complex64)
+    output_tensor = my_ops.fft(input_tensor, 16, 2)
+    output_np = np.fft.fft(complex_np)
+    assert np.allclose(output_tensor.asnumpy(), output_np, 1e-3, 1e-3)
+
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_pyboost_aclnn():
     """
     Feature: CustomOpBuilder.
