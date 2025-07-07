@@ -157,7 +157,12 @@ class EXTENSION_EXPORT PyboostRunner : public std::enable_shared_from_this<Pyboo
    * @brief Constructs a PyboostRunner with the specified operation name.
    * @param op_name The name of the operation.
    */
-  explicit PyboostRunner(const std::string &op_name) : _op_name_(op_name) {}
+  explicit PyboostRunner(const std::string &op_name) : _op_name_(op_name) {
+    auto msctx = mindspore::MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(msctx);
+    auto target = msctx->get_param<std::string>(mindspore::MsCtxParam::MS_CTX_DEVICE_TARGET);
+    _device_context_ = mindspore::runtime::OpRunner::GetDeviceContext(target);
+  }
 
   /**
    * @brief Virtual destructor for PyboostRunner.
