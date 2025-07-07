@@ -19,4 +19,4 @@ acos:
             >>> import mindspore
             >>> output = mindspore.ops.acos(mindspore.tensor([0.74, 0.04, 0.30, 0.56]))
             >>> print(output)
-            [0.737726  1.5307857 1.2661036 0.9764105]
+            [0.7377037  1.5307857 1.2661037 0.9764114]
