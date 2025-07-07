@@ -2113,6 +2113,9 @@ bool ParallelVirtualDatasetAction(const ResourcePtr &resource) { return Parallel
 bool AutoParallelSymbolWithReNormalizeAction(const ResourcePtr &resource) {
   return AutoParallelSymbolPassWithReNormalize(resource);
 }
+
+bool DetachBackwardAction(const ResourcePtr &resource) { return DetachBackward(resource); }
+
 bool PipelineSchedulerAction(const ResourcePtr &resource) { return PipelineParallelScheduler(resource); }
 
 bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(resource); }
@@ -2281,6 +2284,8 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
     // Optimize
     (void)actions.emplace_back(std::make_pair(kOptimize, VmOptimizeAction));
 
+    (void)actions.emplace_back(std::make_pair(kDetachBackwardAction, DetachBackwardAction));
+
     (void)actions.emplace_back(std::make_pair(kPipelineParallelScheduler, PipelineSchedulerAction));
 
     (void)actions.emplace_back(std::make_pair(kAutoMonadReorder, OrderEnforceAction));
@@ -2347,12 +2352,6 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource, bool trace_flag,
 }
 
 std::vector<ActionItem> MindIRPipeline() {
-  auto context_ptr = MsContext::GetInstance();
-  if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_LOG(EXCEPTION)
-      << "The graph generated form MindIR is not support to execute in the PynativeMode, please convert "
-         "to the GraphMode.";
-  }
   std::vector<ActionItem> actions;
   // Set funcGraph loaded from MindIR to resource.
   (void)actions.emplace_back(std::make_pair(kLoadMindir, SetMindIRGraphAction));
