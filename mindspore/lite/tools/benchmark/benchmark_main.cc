@@ -14,10 +14,11 @@
  * limitations under the License.
  */
 
-#include "tools/benchmark/run_benchmark.h"
 #include <string>
 #include <memory>
+
 #include "tools/benchmark/benchmark_unified_api.h"
+
 #ifndef ENABLE_CLOUD_FUSION_INFERENCE
 #include "tools/benchmark/benchmark_c_api.h"
 #endif
@@ -87,3 +88,8 @@ int RunBenchmark(int argc, const char **argv) {
 }
 }  // namespace lite
 }  // namespace mindspore
+
+/**
+ * main entry for benchmark cmdline tool
+ */
+int main(int argc, const char **argv) { return mindspore::lite::RunBenchmark(argc, argv); }

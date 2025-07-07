@@ -1,6 +1,3 @@
-cmake_minimum_required(VERSION 3.12)
-project(Lite_benchmark)
-
 if(NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
     if(TARGET_OHOS)
         set(BENCHMARK_LINK_LIB libmindspore-lite.so)
@@ -93,8 +90,7 @@ if(MSVC)
 endif()
 
 add_executable(benchmark
-        ${CMAKE_CURRENT_SOURCE_DIR}/main.cc
-        ${CMAKE_CURRENT_SOURCE_DIR}/run_benchmark.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/benchmark_main.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/benchmark_base.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/benchmark_unified_api.cc
         ${C_SRC}
