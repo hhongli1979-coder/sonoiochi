@@ -15,8 +15,9 @@
  */
 
 #include "ms_kernel/random/utils.h"
-#include "include/securec.h"
+
 #include <random>
+
 #include "include/securec.h"
 #include "utils/philox_random.h"
 #include "inc/kernel_log.h"

@@ -14,9 +14,6 @@ set(TEST_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/net_train_c_api.cc
     )
 
-# add securec link library
-include(${TOP_DIR}/cmake/external_libs/securec.cmake)
-
 add_executable(benchmark_train
         ${TEST_SRC}
         ${COMMON_SRC})

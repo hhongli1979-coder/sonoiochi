@@ -1,7 +1,7 @@
 diff -uprN securec_original/CMakeLists.txt securec_modified/CMakeLists.txt
 --- securec_original/CMakeLists.txt	1970-01-01 08:00:00.000000000 +0800
 +++ securec_modified/CMakeLists.txt	2022-12-17 19:32:50.338347300 +0800
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,44 @@
 +cmake_minimum_required(VERSION 3.14.0)
 +project(securec)
 +include(CMakePackageConfigHelpers)
@@ -10,6 +10,7 @@ diff -uprN securec_original/CMakeLists.txt securec_modified/CMakeLists.txt
 +set(CMAKE_VERBOSE_MAKEFILE on)
 +if(NOT MSVC)
 +    if(CMAKE_SYSTEM_NAME MATCHES "Windows")
++        add_compile_definitions(SECUREC_ONLY_DELARE_MEMSET)
 +        SET(CMAKE_C_FLAGS "$ENV{CFLAGS} -fno-inline-functions -fno-omit-frame-pointer \
 +            -fstack-protector-all -fPIC -D_FORTIFY_SOURCE=2 -O2")
 +    elseif(NOT "${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU") # mac and lite packages using clang
@@ -45,7 +46,6 @@ diff -uprN securec_original/CMakeLists.txt securec_modified/CMakeLists.txt
 +        DESTINATION ${csec_INSTALL_INCLUDE_DIR}
 +        COMPONENT securec
 +)
-+
 diff -uprN securec_original/Makefile securec_modified/Makefile
 --- securec_original/Makefile	2021-05-08 09:50:50.000000000 +0800
 +++ securec_modified/Makefile	1970-01-01 08:00:00.000000000 +0800
