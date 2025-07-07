@@ -209,6 +209,9 @@ def set_kernel_launch_capture(enable_capture_graph):
         enable_capture_graph (bool): Whether to enable graph capture.
             It can be turned on or off at any position in the script.
 
+    Supported Platforms:
+            ``Ascend910B`` ``Ascend910C``
+
     Examples:
         >>> import mindspore as ms
         >>> ms.runtime.set_kernel_launch_capture(enable_capture_graph=True)
