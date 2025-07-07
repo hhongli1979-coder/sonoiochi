@@ -40,7 +40,7 @@ FRONTEND_EXPORT void Capture(const std::vector<py::object> &args_vec, const Prim
 FRONTEND_EXPORT void CaptureResolveOperation(const py::tuple &args, const std::string &named_primitive,
                                              py::object *res);
 py::object CaptureRun(const py::args &args, const py::object &res, const py::object &prim_py);
-bool IsTracing();
+FRONTEND_EXPORT bool IsTracing();
 FRONTEND_EXPORT py::object DefaultOutput();
 FRONTEND_EXPORT bool Compiled();
 
