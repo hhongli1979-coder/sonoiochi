@@ -24,9 +24,6 @@ if(MSLITE_ENABLE_CONVERTER)
             ${OPS_DIR}/kernel/common/kernel_factory.cc
             ${OPS_DIR}/kernel/common/format_utils.cc
             ${CCSRC_DIR}/utils/convert_utils.cc
-
-            ${SRC_DIR}/extendrt/lite_device_address.cc
-            ${CCSRC_DIR}/runtime/device/res_manager/utils/convert_tensor_utils.cc
             )
 
     if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
@@ -45,6 +42,7 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${OPS_DIR}/kernel/common/kernel_build_info.cc
                 ${OPS_DIR}/kernel/common/oplib/oplib.cc
                 ${CCSRC_DIR}/kernel/kernel_info.cc
+                ${CCSRC_DIR}/runtime/device/res_manager/utils/convert_tensor_utils.cc
                 ${CCSRC_DIR}/utils/ms_device_shape_transfer.cc
                 ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
                 ${CCSRC_DIR}/runtime/hardware/device_context_manager.cc
