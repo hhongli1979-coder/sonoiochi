@@ -1,22 +1,22 @@
 acos_ext:
-  description: |
-    Compute arccosine of each element in input tensors.
+    description: |
+        Compute arccosine of each element in input tensors.
 
-    .. math::
+        .. math::
 
-        out_i = \cos^{-1}(input_i)
+            out_i = \cos^{-1}(input_i)
 
-    Args:
-        input (Tensor): The input tensor.
+        Args:
+            input (Tensor): The input tensor.
 
-    Returns:
-        Tensor
+        Returns:
+            Tensor
 
-    Supported Platforms:
-        ``Ascend``
+        Supported Platforms:
+            ``Ascend``
 
-    Examples:
-        >>> import mindspore
-        >>> output = mindspore.mint.acos(mindspore.tensor([0.74, 0.04, 0.30, 0.56]))
-        >>> print(output)
-        [0.7377037  1.5307857 1.2661037 0.9764114]
+        Examples:
+            >>> import mindspore
+            >>> output = mindspore.mint.acos(mindspore.tensor([0.74, 0.04, 0.30, 0.56]))
+            >>> print(output)
+            [0.7377037  1.5307857 1.2661037 0.9764114]
