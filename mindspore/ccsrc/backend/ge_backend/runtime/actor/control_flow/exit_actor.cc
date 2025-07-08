@@ -186,7 +186,7 @@ void ExitActor::IncreaseDynamicRefCounts(OpContext<KernelTensor> *const context)
     if ((input_kernel_tensors_[i] != nullptr) && (input_kernel_tensors_[i]->device_address() != nullptr) &&
         (device_type != input_kernel_tensors_[i]->GetDeviceType())) {
       MS_LOG(EXCEPTION) << "GE backend only support Ascend, but get "
-                        << device::GetDeviceNameByType(input_kernel_tensors_[i]->device_type());
+                        << device::GetDeviceNameByType(input_kernel_tensors_[i]->GetDeviceType());
     }
     if ((input_kernel_tensors_[i] != nullptr) && (input_kernel_tensors_[i]->device_address() != nullptr) &&
         (input_kernel_tensors_[i]->device_address()->dynamic_ref_count() == 0)) {

@@ -269,7 +269,7 @@ void PrepareValueNode(const AnfNodePtr &node, KernelTensor *kernel_tensor) {
     return;
   }
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device::GetDeviceNameByType(device_tensor->device_type()), device_tensor->device_id()});
+    {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_tensor->GetPtr() == nullptr) {
     if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {

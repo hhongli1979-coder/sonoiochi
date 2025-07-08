@@ -188,7 +188,7 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   }
 
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->device_type()),
+    MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->GetDeviceType()),
     device_address->GetPtr(), device_address->type_id(), device_address->GetShapeVector(),
     device_address->GetTensorStorageInfo());
 }
@@ -596,13 +596,13 @@ void TrackerACLMemory(const std::vector<kernel::KernelTensor *> &input_tensors,
   }
   for (auto &kernel_tensor : input_tensors) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsInput, "PyNative", device::GetDeviceNameByType(kernel_tensor->device_type()),
+      MarkTensorAsInput, "PyNative", device::GetDeviceNameByType(kernel_tensor->GetDeviceType()),
       kernel_tensor->device_ptr(), kernel_tensor->dtype_id(), kernel_tensor->GetDeviceShapeVector(),
       kernel_tensor->tensor_storage_info());
   }
   for (auto &kernel_tensor : output_tensors) {
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(kernel_tensor->device_type()),
+      MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(kernel_tensor->GetDeviceType()),
       kernel_tensor->device_ptr(), kernel_tensor->dtype_id(), kernel_tensor->GetDeviceShapeVector(),
       kernel_tensor->tensor_storage_info());
   }

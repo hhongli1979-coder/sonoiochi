@@ -73,7 +73,7 @@ void TrackInputOutputMemory(const std::vector<KernelTensor *> &input_launch_tens
       continue;
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsInput, actor_name, device::GetDeviceNameByType(device_addr->device_type()), device_addr->GetPtr(),
+      MarkTensorAsInput, actor_name, device::GetDeviceNameByType(device_addr->GetDeviceType()), device_addr->GetPtr(),
       device_addr->type_id(), device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
   }
   for (size_t i = 0, end = output_launch_tensors.size(); i < end; i++) {
@@ -82,7 +82,7 @@ void TrackInputOutputMemory(const std::vector<KernelTensor *> &input_launch_tens
       continue;
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsOutput, actor_name, device::GetDeviceNameByType(device_addr->device_type()), device_addr->GetPtr(),
+      MarkTensorAsOutput, actor_name, device::GetDeviceNameByType(device_addr->GetDeviceType()), device_addr->GetPtr(),
       device_addr->type_id(), device_addr->GetShapeVector(), device_addr->GetTensorStorageInfo());
   }
 }

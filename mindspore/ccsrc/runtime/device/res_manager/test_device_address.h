@@ -57,14 +57,6 @@ class TestDeviceAddress : public DeviceAddress {
                     uint32_t device_id)
       : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
   ~TestDeviceAddress() {}
-  virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                                bool sync_on_demand) const {
-    return true;
-  }
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                                const std::string &format) const {
-    return true;
-  }
   virtual void ClearDeviceMemory() {}
   DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
 
@@ -124,7 +116,7 @@ class TestDeviceResManager : public device::DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress() const {
     auto device_address = std::make_shared<TestDeviceAddress>();
-    device_address->set_device_type(device::GetDeviceTypeByName(device_context_->device_context_key().device_name_));
+    device_address->SetDeviceType(device::GetDeviceTypeByName(device_context_->device_context_key().device_name_));
     device_address->set_device_id(device_context_->device_context_key().device_id_);
     return device_address;
   }
@@ -241,7 +233,7 @@ class TestGraphExecutor {
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, 0, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       auto context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device::GetDeviceNameByType(device_tensor->device_type()), device_tensor->device_id()});
+        {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(context);
       context->device_res_manager_->AllocateMemory(device_tensor.get(), device_tensor->stream_id());
       MS_LOG(INFO) << "Alloc memory in run graph";

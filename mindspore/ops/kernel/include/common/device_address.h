@@ -449,8 +449,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   const TensorStorageInfoPtr GetTensorStorageInfo() const override;
   void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info);
 
-  const device::DeviceType &device_type() const;
-  void set_device_type(const device::DeviceType &device_type);
+  device::DeviceType GetDeviceType() const override;
+  void SetDeviceType(const device::DeviceType &device_type);
 
   uint32_t device_id() const;
   void set_device_id(uint32_t device_id);
@@ -570,40 +570,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void new_graph_data_info();
 
  protected:
-  virtual mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
-                                                     TypeId host_type, bool trans_flag, bool async_copy = true) const {
-    return nullptr;
-  }
-
-  virtual bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size) {
-    return true;
-  }
-  virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
-  virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
-  virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr,
-                                 size_t stream_id = SIZE_MAX) const {
-    return true;
-  }
-  virtual bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
-                                 const std::string &format, size_t stream_id = SIZE_MAX) const {
-    return true;
-  }
-
-  virtual bool AsyncHostToDevice(size_t size, const void *host_ptr, size_t stream_id = SIZE_MAX) const { return true; }
-  virtual bool AsyncDeviceToHost(size_t size, void *host_ptr, size_t stream_id = SIZE_MAX) const { return true; }
-
-  // Asynchronously copy host memory to device side.
-  virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
-  // Asynchronously copy device memory to host side.
-  virtual bool AsyncDeviceToHost(const ShapeVector &, size_t, TypeId, void *, size_t) const { return true; }
-  // Synchronously copy device memory to device side.
-  virtual bool SyncDeviceToDevice(const DeviceSync *) const { return true; }
-  virtual bool SyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
-    return true;
-  }
-  // Asynchronously copy device memory to device side.
-  virtual bool AsyncDeviceToDevice(const DeviceAddress *, size_t stream_id = SIZE_MAX) const { return true; }
-
   // address basic info
   AddressCommonPtr address_common_{nullptr};
 
@@ -611,10 +577,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void SetDevicePtr(void *ptr) const { address_common_->pointer_ref_count_->set_ptr(ptr); }
 
   void SetTypeId(TypeId type) const { address_common_->dtype_id_ = type; }
-  virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &,
-                                   size_t stream_id = SIZE_MAX) const {
-    return true;
-  }
 
   // The padding type corresponds to data format.
   std::string padding_type_;

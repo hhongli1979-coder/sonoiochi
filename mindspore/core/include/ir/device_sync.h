@@ -55,7 +55,6 @@ class DeviceSync {
   virtual void SetPointerRefCountDeleter(std::function<void(void *, bool)> &&deleter) = 0;
 
   virtual ~DeviceSync() {}
-
   virtual UserDataPtr user_data() const { MS_LOG(EXCEPTION) << "Not implement exception"; }
   virtual void set_user_data(const UserDataPtr &user_data) { MS_LOG(EXCEPTION) << "Not implement exception"; }
 
@@ -77,25 +76,6 @@ class DeviceSync {
                                 uint32_t device_id, mindspore::Format format, const ShapeVector &shape,
                                 size_t stream_id, const UserDataPtr &user_data = nullptr) const {
     return true;
-  }
-  // Used to sync data between different device addresses, only need the data size and data ptr. The CPU device doesn't
-  // need use the interfaces, so need the default implementation.
-  virtual bool SyncDeviceToHost(size_t, void *) const { return true; }
-  virtual bool SyncHostToDevice(size_t, const void *) const { return true; }
-
-  // Used to sync data between host tensor and device address, additional need the data shape and data type.
-  virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                                bool sync_on_demand = false) const = 0;
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                                const std::string &format) const = 0;
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr) const {
-    return SyncHostToDevice(shape, size, type, host_ptr, "DefaultFormat");
-  }
-
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
-                                const tensor::TensorDataPtr &tensor_data) const {
-    MS_EXCEPTION_IF_NULL(tensor_data);
-    return SyncHostToDevice(shape, size, type, tensor_data->data(), format);
   }
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;

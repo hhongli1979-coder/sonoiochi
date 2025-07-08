@@ -62,7 +62,6 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public DeviceAddress {
   DeviceAddressPtr CloneDeviceAddress() override;
 
   void ClearDeviceMemory() override;
-  DeviceType GetDeviceType() const override { return DeviceType::kAscend; }
 
   bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size, const std::string &device_name,
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
@@ -72,70 +71,8 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public DeviceAddress {
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
                         const UserDataPtr &user_data = nullptr) const override;
 
- protected:
-  mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
-                                             TypeId host_type, bool trans_flag, bool async_copy = true) const override;
-  bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size);
-  bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const override;
-  bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const override;
-  bool SyncDeviceToHost(size_t size, void *const host_ptr) const override;
-  bool SyncHostToDevice(size_t size, const void *host_ptr) const override;
-  bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                        bool sync_on_demand = false) const override;
-  bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                        const std::string &format) const override;
-  bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const std::string &format,
-                        const tensor::TensorDataPtr &tensor_data) const override;
-
-  bool AsyncHostToDevice(size_t size, const void *host_ptr, size_t stream_id) const override;
-
-  bool AsyncDeviceToHost(size_t size, void *host_ptr, size_t stream_id) const override;
-
-  bool AsyncDeviceToDevice(const DeviceAddress *src_device_addr, size_t stream_id) const override;
-  bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
-                          const std::string &format) const override;
-  bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr, size_t stream_id) const override;
-  bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
-                         const std::string &host_format, size_t stream_id) const override;
-  bool SyncDeviceToDevice(const DeviceSync *src_device_addr) const override;
-  // Asynchronously copy host memory to device side.
-  bool AsyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                         size_t stream_id) const;
-
-  // Asynchronously copy device memory to host side.
-  bool AsyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr, size_t stream_id) const;
-
-  void DeviceToDevice(void *dst, void *src, size_t size, size_t stream_id) const;
-  bool AsyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
-                           const std::string &format, size_t stream_id = SIZE_MAX) const override;
-
  private:
   friend class AscendResManager;
-  bool SyncDeviceToHostAndConvertFormat(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                                        bool sync_on_demand = false) const;
-  bool ConvertFormatAndSyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                                        const tensor::TensorDataPtr &tensor_data) const;
-  bool SyncDeviceToDeviceWithDiffFormatType(const DeviceSync *src_device_addr) const;
-
-  bool SyncHostToDeviceImpl(const ShapeVector &shape, size_t size, mindspore::TypeId type, const void *host_ptr,
-                            const std::string &format, const tensor::TensorDataPtr &tensor_data = nullptr) const;
-  void SyncStream() const;
-  bool SyncStream(size_t stream_id) const;
-  bool Float64ToFloatAndSyncHostToDevice(void *dst, size_t dst_size, const void *src, size_t src_size,
-                                         const tensor::TensorDataPtr &tensor_data) const;
-  bool SyncDeviceToHostAndFloatToFloat64(void *dst, size_t dst_size, const void *src, size_t src_size,
-                                         bool sync_on_demand = false) const;
-  void SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind,
-                  const tensor::TensorDataPtr &tensor_data = nullptr, bool sync_on_demand = false) const;
-  void SyncHostMemoryToDeviceWithCopySrc(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind,
-                                         size_t stream_id = SIZE_MAX) const;
-  void SyncHostMemoryToDeviceForTensorFromNumpy(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind) const;
-  void SyncHostMemoryToDeviceWithTensorData(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind,
-                                            const tensor::TensorDataPtr &tensor_data) const;
-  ShapeVector GetDeviceShape(ShapeVector *host_shape) const;
-  void BindDevice() const;
-  void CopyHostToDevice(const void *src, uint64_t size, const tensor::TensorDataPtr &tensor_data) const;
-  void CopyDeviceToHost(void *dst, uint64_t size, bool sync_on_demand = false) const;
 
   // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
   // automatically when DeviceAddress destructed.

@@ -371,10 +371,10 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   void set_size(size_t size) { address_common_->size_ = size; }
 
   // Get device target name, such "GPU","Ascend".
-  const device::DeviceType &device_type() const { return address_common_->device_type_; }
+  const device::DeviceType &GetDeviceType() const { return address_common_->device_type_; }
 
   // Set device target name, such "GPU","Ascend".
-  void set_device_type(const device::DeviceType &device_type) { address_common_->device_type_ = device_type; }
+  void SetDeviceType(const device::DeviceType &device_type) { address_common_->device_type_ = device_type; }
 
   // Get device id.
   uint32_t device_id() const { return address_common_->device_id_; }
@@ -460,11 +460,6 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
         std::accumulate(ori_shape.begin(), ori_shape.end(), type_size, std::multiplies<size_t>());
     }
     address_common_->tensor_storage_info_ = storage_info;
-  }
-
-  const device::DeviceType GetDeviceType() const {
-    MS_EXCEPTION_IF_NULL(device_address_);
-    return device_address_->GetDeviceType();
   }
 
   size_t GetSize() const {

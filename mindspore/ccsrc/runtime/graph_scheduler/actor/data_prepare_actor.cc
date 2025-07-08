@@ -102,7 +102,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const KernelTensorPtr &kernel_
                                                   device_tensor->GetSize());
     }
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-      MarkTensorAsOutput, "SyncTensorData", device::GetDeviceNameByType(device_tensor->device_type()),
+      MarkTensorAsOutput, "SyncTensorData", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
       device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
       device_tensor->GetTensorStorageInfo());
     if (IsNeedProfilieMemoryLog()) {
@@ -1013,7 +1013,7 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
                                                 device_tensor->GetSize());
   }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PrepareDataForControlValueNode", device::GetDeviceNameByType(device_tensor->device_type()),
+    MarkTensorAsOutput, "PrepareDataForControlValueNode", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
     device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
     device_tensor->GetTensorStorageInfo());
   if (IsNeedProfilieMemoryLog()) {
@@ -1091,7 +1091,7 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
                                                 device_tensor->GetSize());
   }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
-    MarkTensorAsOutput, "PrepareDataForStringValue", device::GetDeviceNameByType(device_tensor->device_type()),
+    MarkTensorAsOutput, "PrepareDataForStringValue", device::GetDeviceNameByType(device_tensor->GetDeviceType()),
     device_tensor->GetPtr(), device_tensor->type_id(), device_tensor->GetShapeVector(),
     device_tensor->GetTensorStorageInfo());
   if (IsNeedProfilieMemoryLog()) {
@@ -1163,7 +1163,7 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
   }
   device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
     MarkTensorAsOutput, "PrepareDataForSequenceAndScalarValue",
-    device::GetDeviceNameByType(device_tensor->device_type()), device_tensor->GetPtr(), device_tensor->type_id(),
+    device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->GetPtr(), device_tensor->type_id(),
     device_tensor->GetShapeVector(), device_tensor->GetTensorStorageInfo());
   if (IsNeedProfilieMemoryLog()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
@@ -1240,7 +1240,7 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
     }
     if (need_alloc_memory) {
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "CopyDataFromDeviceTensorStore",
-                                                     device::GetDeviceNameByType(another_device_tensor->device_type()),
+                                                     device::GetDeviceNameByType(another_device_tensor->GetDeviceType()),
                                                      another_device_tensor->GetPtr(), another_device_tensor->type_id(),
                                                      another_device_tensor->GetShapeVector(),
                                                      another_device_tensor->GetTensorStorageInfo());
@@ -1448,7 +1448,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     if (host_tensor_address == nullptr) {
       tensor->set_device_address(kernel_tensor->device_address());
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device::GetDeviceNameByType(kernel_tensor->device_address()->device_type()),
+        {device::GetDeviceNameByType(kernel_tensor->device_address()->GetDeviceType()),
          kernel_tensor->device_address()->device_id()});
       SyncTensorData(tensor, kernel_tensor, node, device_context, context, GraphExecutionStrategy::kPipeline,
                      UCEException::GetInstance().is_reboot_node());

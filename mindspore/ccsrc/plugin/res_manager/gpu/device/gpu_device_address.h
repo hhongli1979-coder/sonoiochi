@@ -53,7 +53,6 @@ class GPUDeviceAddress : public DeviceAddress {
   ~GPUDeviceAddress() override = default;
 
   void ClearDeviceMemory() override;
-  DeviceType GetDeviceType() const override { return DeviceType::kGPU; }
 
   void ClearUserData() override;
 
@@ -67,45 +66,8 @@ class GPUDeviceAddress : public DeviceAddress {
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
                         const UserDataPtr &user_data = nullptr) const override;
 
- protected:
-  mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
-                                             TypeId host_type, bool trans_flag, bool async_copy = true) const override;
-  bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const override;
-  bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const override;
-  bool SyncDeviceToHost(size_t size, void *host_ptr) const override;
-  bool SyncHostToDevice(size_t size, const void *host_ptr) const override;
-  bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                        bool sync_on_demand = false) const override;
-  bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                        const std::string &format) const override;
-  bool SyncDeviceToDevice(const DeviceSync *src_device_addr) const override;
-  bool AsyncDeviceToDevice(const DeviceAddress *src_device_addr, size_t stream_id) const override;
-  bool SyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
-                          const std::string &format) const override;
-  // Asynchronously copy host memory to device side.
-  bool AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
-                         size_t stream_id) const override;
-  bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data, const std::string &format,
-                         size_t stream_id) const override;
-
-  // Asynchronously copy device memory to host side.
-  bool AsyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr, size_t stream_id) const override;
-
-  bool AsyncHostToDevice(size_t size, const void *host_ptr, size_t stream_id) const override;
-
-  bool AsyncDeviceToHost(size_t size, void *host_ptr, size_t stream_id) const override;
-
-  bool AsyncDeviceToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *src_ptr,
-                           const std::string &format, size_t stream_id = SIZE_MAX) const override;
-
  private:
   friend class GPUResManager;
-  HalResBase *GetHalRes() const {
-    device::ResKey res_key{device_type(), device_id()};
-    auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
-    MS_EXCEPTION_IF_NULL(res_manager);
-    return res_manager;
-  }
 
   // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
   // automatically when DeviceAddress destructed.

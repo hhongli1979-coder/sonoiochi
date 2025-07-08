@@ -386,7 +386,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
 
   if (device::GetDeviceTypeByName(device_name) != node_device_tensor->GetDeviceType()) {
     MS_LOG(EXCEPTION) << "GE backend only support Ascend, but got "
-                      << device::GetDeviceNameByType(node_device_tensor->device_type());
+                      << device::GetDeviceNameByType(node_device_tensor->GetDeviceType());
   }
 
   if (copy_input_kernel_tensors_[i] == nullptr) {
@@ -402,7 +402,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
     auto new_kernel_tensor = node_kernel_tensor->CloneKernelTensor();
     MS_EXCEPTION_IF_NULL(new_kernel_tensor);
     new_kernel_tensor->set_device_address(new_device_address);
-    new_kernel_tensor->set_device_type(node_device_tensor->device_type());
+    new_kernel_tensor->SetDeviceType(node_device_tensor->GetDeviceType());
     new_kernel_tensor->set_device_id(node_device_tensor->device_id());
     new_kernel_tensor->set_device_ptr(nullptr);
 

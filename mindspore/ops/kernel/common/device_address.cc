@@ -212,8 +212,8 @@ void DeviceAddress::set_tensor_storage_info(const TensorStorageInfoPtr &tensor_s
   address_common_->tensor_storage_info_ = tensor_storage_info;
 }
 
-const device::DeviceType &DeviceAddress::device_type() const { return address_common_->device_type_; }
-void DeviceAddress::set_device_type(const device::DeviceType &device_type) {
+device::DeviceType DeviceAddress::GetDeviceType() const { return address_common_->device_type_; }
+void DeviceAddress::SetDeviceType(const device::DeviceType &device_type) {
   address_common_->device_type_ = device_type;
 }
 

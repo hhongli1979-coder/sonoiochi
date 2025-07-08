@@ -1397,7 +1397,7 @@ device::DeviceAddressPtr DeviceAddressUtils::ConvertContiguousDeviceAddress(
 
   const DeviceContext *device_context =
     input_device_context == nullptr
-      ? runtime::OpRunner::GetDeviceContext(device::GetDeviceNameByType(old_device_address->device_type()))
+      ? runtime::OpRunner::GetDeviceContext(device::GetDeviceNameByType(old_device_address->GetDeviceType()))
       : input_device_context;
   MS_EXCEPTION_IF_NULL(device_context);
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
