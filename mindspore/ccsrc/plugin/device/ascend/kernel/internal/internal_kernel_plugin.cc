@@ -95,7 +95,7 @@ IndexTable MlaNzIndicesGetter(const AnfNodePtr &node) {
 }
 
 IndexTable QbmmNzIndicesGetter(const AnfNodePtr &node) { return {{{1}, {}}, {{1}, {}}}; }
-IndexTable MlaPreprocessNzIndicesGetter(const AnfNodePtr &node) { return {{{5, 18}, {}}, {{5, 18}, {}}}; }
+IndexTable MlaPreprocessNzIndicesGetter(const AnfNodePtr &node) { return {{{5, 16, 18, 25}, {}}, {{5, 16, 18, 25}, {}}}; }
 
 static std::unordered_map<std::string, GetNzIndicesFunc> kNzIndicesGetterMap = {
   {prim::kPrimGroupedMatmulV4->name(), GroupedMatmulV4NzIndicesGetter},
