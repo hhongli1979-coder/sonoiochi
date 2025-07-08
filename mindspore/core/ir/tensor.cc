@@ -407,6 +407,9 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     }
     if (!is_parameter_) {
       id_ = tensor.id_;
+      if (lazy_callback_ != nullptr) {
+        lazy_callback_();
+      }
       auto_grad_meta_data_ = tensor.auto_grad_meta_data_;
     }
 
