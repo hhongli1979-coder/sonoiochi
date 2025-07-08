@@ -70,13 +70,6 @@ class DeviceSync {
                                 size_t stream_id, const UserDataPtr &user_data = nullptr) const {
     return true;
   }
-
-  // Copy host memory to device side synchronously.
-  virtual bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size, const std::string &device_name,
-                                uint32_t device_id, mindspore::Format format, const ShapeVector &shape,
-                                size_t stream_id, const UserDataPtr &user_data = nullptr) const {
-    return true;
-  }
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;
 using SyncCopyFunc = std::function<bool(const DeviceSyncPtr &, const DeviceSyncPtr &, size_t)>;

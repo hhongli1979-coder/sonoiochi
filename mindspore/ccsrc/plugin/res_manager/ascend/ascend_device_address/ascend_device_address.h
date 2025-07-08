@@ -57,26 +57,15 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public DeviceAddress {
       : DeviceAddress(ptr, size, format, type_id) {
     SetDevicePtrDeleter();
   }
-  ~AscendDeviceAddress() override = default;
-
-  DeviceAddressPtr CloneDeviceAddress() override;
-
-  void ClearDeviceMemory() override;
+  ~AscendDeviceAddress() = default;
 
   bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size, const std::string &device_name,
-                        uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
-                        const UserDataPtr &user_data = nullptr) const override;
-
-  bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size, const std::string &device_name,
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
                         const UserDataPtr &user_data = nullptr) const override;
 
  private:
   friend class AscendResManager;
 
-  // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
-  // automatically when DeviceAddress destructed.
-  void SetDevicePtrDeleter();
 };
 using AscendDeviceAddressPtr = std::shared_ptr<AscendDeviceAddress>;
 }  // namespace ascend

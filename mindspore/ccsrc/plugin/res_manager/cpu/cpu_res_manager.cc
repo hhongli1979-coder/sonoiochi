@@ -332,6 +332,12 @@ MS_REGISTER_HAL_COPY_FUNC(
     return res_manager->Copy(dst, src, size, device::CopyType::kD2H, stream_id);
   }));
 MS_REGISTER_HAL_RES_MANAGER(kCPUDevice, DeviceType::kCPU, CPUResManager);
+
+REGISTER_DEVICE_PTR_DELETER_MAKER(device::DeviceType::kCPU, ([](void *ptr, bool from_mem_pool) {
+                                    if (ptr != nullptr && from_mem_pool) {
+                                      CPUMemoryPool::GetInstance().FreeTensorMem(ptr);
+                                    }
+                                  }));
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore

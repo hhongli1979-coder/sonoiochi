@@ -20,6 +20,12 @@
 
 namespace mindspore {
 namespace device {
+DevicePtrDeleterMakerFunc g_deleter_func[static_cast<int>(device::DeviceType::kDeviceEnd)];
+MS_CORE_API void SetDevicePtrDeleterMaker(device::DeviceType device_type, DevicePtrDeleterMakerFunc &&func) {
+  MS_LOG(DEBUG) << "Resigter device ptr deleter function for device type:" << device::GetDeviceNameByType(device_type);
+  g_deleter_func[static_cast<int>(device_type)] = func;
+}
+
 using ContinuousDeviceAddressesPtr = std::shared_ptr<std::vector<std::weak_ptr<DeviceAddress>>>;
 
 GraphDataInfoPtr DeviceAddress::graph_data_info() const { return graph_data_info_; }
@@ -31,10 +37,18 @@ void DeviceAddress::new_graph_data_info() {
   graph_data_info_ = std::make_shared<GraphDataInfo>();
 }
 
-DeviceAddress::DeviceAddress() { address_common_ = std::make_shared<AddressCommon>(); }
-DeviceAddress::DeviceAddress(const AddressCommonPtr &address_common) : address_common_(address_common) {}
+DeviceAddress::DeviceAddress() {
+  address_common_ = std::make_shared<AddressCommon>();
+  SetDevicePtrDeleter();
+}
+DeviceAddress::DeviceAddress(const AddressCommonPtr &address_common) : address_common_(address_common) {
+  SetDevicePtrDeleter();
+}
 
-DeviceAddress::DeviceAddress(void *ptr, size_t size) { address_common_ = std::make_shared<AddressCommon>(ptr, size); }
+DeviceAddress::DeviceAddress(void *ptr, size_t size) {
+  address_common_ = std::make_shared<AddressCommon>(ptr, size);
+  SetDevicePtrDeleter();
+}
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id) {
   address_common_ = std::make_shared<AddressCommon>();
@@ -42,6 +56,7 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeI
   address_common_->size_ = size;
   address_common_->dtype_id_ = type_id;
   address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
@@ -53,6 +68,7 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &format, 
   address_common_->size_ = size;
   address_common_->dtype_id_ = type_id;
   address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id) {
@@ -61,6 +77,7 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &device_n
   address_common_->size_ = size;
   address_common_->device_type_ = device::GetDeviceTypeByName(device_name);
   address_common_->device_id_ = device_id;
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id,
@@ -72,12 +89,14 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeI
   address_common_->dtype_id_ = type_id;
   address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
   address_common_->device_id_ = device_id;
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                              TypeId type_id, const std::string &device_name, uint32_t device_id, uint32_t stream_id) {
   address_common_ = std::make_shared<AddressCommon>(ptr, size, shape_vector, format, type_id,
                                                     device::GetDeviceTypeByName(device_name), device_id, stream_id);
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
@@ -91,6 +110,17 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &format, 
   address_common_->dtype_id_ = type_id;
   address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
   address_common_->device_id_ = device_id;
+  SetDevicePtrDeleter();
+}
+
+DeviceAddress::DeviceAddress(const DeviceAddress &device_address) {
+  address_common_ = std::make_shared<AddressCommon>(*(device_address.address_common_));
+  graph_data_info_ = device_address.graph_data_info();
+  padding_type_ = device_address.padding_type();
+  is_view_ = device_address.is_view();
+  deleter_ = device_address.deleter();
+  host_shape_ = device_address.host_shape();
+  SetDevicePtrDeleter();
 }
 
 DeviceAddress::~DeviceAddress() {
@@ -117,15 +147,6 @@ std::string DeviceAddress::ToString() const {
     ofs << " " << graph_data_info_->ToString();
   }
   return ofs.str();
-}
-
-void DeviceAddress::CloneDeviceAddress(const DeviceAddressPtr &device_address) {
-  device_address->set_address_common(std::make_shared<AddressCommon>(*address_common_));
-  device_address->set_graph_data_info(graph_data_info_);
-  device_address->set_padding_type(padding_type_);
-  device_address->set_is_view(is_view_);
-  device_address->set_deleter(deleter_);
-  device_address->set_host_shape(host_shape_);
 }
 
 const void *DeviceAddress::GetPtr() const { return GetDevicePtr(); }
@@ -500,5 +521,61 @@ bool DeviceAddress::is_view() const { return is_view_; }
 
 AddressCommonPtr DeviceAddress::address_common() const { return address_common_; }
 void DeviceAddress::set_address_common(const AddressCommonPtr &address_common) { address_common_ = address_common; }
+
+DeviceAddressPtr DeviceAddress::CloneDeviceAddress() { return std::make_shared<DeviceAddress>(*this); }
+
+void DeviceAddress::set_data(tensor::TensorDataPtr &&data) {
+  if (GetDeviceType() == device::DeviceType::kCPU) {
+    data_ = std::move(data);
+  } else {
+    MS_LOG(DEBUG) << "Skip device address set_data";
+  }
+}
+
+const tensor::TensorDataPtr &DeviceAddress::data() const {
+  if (GetDeviceType() == device::DeviceType::kCPU) {
+    return data_;
+  } else {
+    MS_LOG(EXCEPTION) << "Not implement exception";
+  }
+}
+
+bool DeviceAddress::has_data() const {
+  if (GetDeviceType() == device::DeviceType::kCPU) {
+    return data_ != nullptr;
+  } else {
+    return false;
+  }
+}
+
+namespace {
+DevicePtrDeleterMakerFunc GetDevicePtrDeleterMaker(device::DeviceType device_type) {
+  auto maker = g_deleter_func[static_cast<int>(device_type)];
+  if (maker == nullptr) {
+    MS_LOG(EXCEPTION) << "Get device ptr deleter function failed, device type: "
+                      << device::GetDeviceNameByType(device_type);
+  }
+  return maker;
+}
+}  // namespace
+
+void DeviceAddress::SetDevicePtrDeleter() {
+  if (address_common_ == nullptr || address_common_->pointer_ref_count_ == nullptr) {
+    return;
+  }
+
+  address_common_->pointer_ref_count_->set_deleter(GetDevicePtrDeleterMaker(this->GetDeviceType()));
+}
+
+void DeviceAddress::ClearDeviceMemory() {
+  if (address_common_ == nullptr || address_common_->pointer_ref_count_ == nullptr) {
+    return;
+  }
+  auto deleter = address_common_->pointer_ref_count_->deleter();
+  if (GetDevicePtr() != nullptr && from_mem_pool() && deleter) {
+    deleter(GetDevicePtr(), from_mem_pool());
+    SetDevicePtr(nullptr);
+  }
+}
 }  // namespace device
 }  // namespace mindspore

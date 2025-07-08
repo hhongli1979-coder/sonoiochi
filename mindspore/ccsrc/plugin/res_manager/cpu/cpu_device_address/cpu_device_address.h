@@ -55,31 +55,11 @@ class CPU_RES_MANAGER_EXPORT CPUDeviceAddress : public DeviceAddress {
     SetDevicePtrDeleter();
   }
 
-  ~CPUDeviceAddress() override = default;
-  DeviceAddressPtr CloneDeviceAddress() override;
+  ~CPUDeviceAddress() = default;
   bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size, const std::string &device_name,
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
                         const UserDataPtr &user_data = nullptr) const override;
 
-  bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size, const std::string &device_name,
-                        uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
-                        const UserDataPtr &user_data = nullptr) const override;
-  void ClearDeviceMemory() override;
-  void ClearUserData() override;
-
-  // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
-  // automatically when DeviceAddress destructed.
-  void SetDevicePtrDeleter();
-
-  void set_data(tensor::TensorDataPtr &&data) override { data_ = std::move(data); }
-
-  const tensor::TensorDataPtr &data() const override { return data_; }
-
-  bool has_data() const override { return data_ != nullptr; }
-
- private:
-  // the data for numpy object.
-  tensor::TensorDataPtr data_;
 };
 }  // namespace cpu
 }  // namespace device

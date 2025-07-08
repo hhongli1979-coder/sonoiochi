@@ -32,6 +32,7 @@
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/device_type.h"
+#include "ir/tensor_data.h"
 #include "common/kernel_visible.h"
 
 namespace mindspore {
@@ -408,14 +409,12 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
                          const std::string &device_name, uint32_t device_id, uint32_t stream_id);
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                          const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id);
+  explicit DeviceAddress(const DeviceAddress &device_address);
+  ~DeviceAddress();
 
-  virtual ~DeviceAddress();
+  std::string ToString() const;
 
-  virtual std::string ToString() const;
-
-  virtual void CloneDeviceAddress(const DeviceAddressPtr &device_address);
-
-  virtual DeviceAddressPtr CloneDeviceAddress() { MS_LOG(EXCEPTION) << "Not implemented."; }
+  DeviceAddressPtr CloneDeviceAddress();
 
   const void *GetPtr() const;
   void set_ptr(void *ptr);
@@ -465,7 +464,7 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes() const;
   void ClearHeldByNodes();
 
-  virtual void SetNodeIndex(const AnfNodePtr &node, size_t out_index);
+  void SetNodeIndex(const AnfNodePtr &node, size_t out_index);
   KernelWithIndex GetNodeIndex() const;
 
   void IncreaseNewRefCount(const std::string &op_name, size_t i = 1);
@@ -497,13 +496,13 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   int32_t DecreaseDynamicRefCount(const std::string &op_object);
 
   // Return whether DeviceAddress has a valid ptr.
-  virtual bool IsPtrValid() const;
+  bool IsPtrValid() const;
   bool IsNotNeedAlloc() const;
   bool IsNotNeedAllocWOLock() const;
 
   using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
   // Return the valid device ptr.
-  virtual void *GetValidPtr(size_t);
+  void *GetValidPtr(size_t);
 
   inline void TouchSyncHandler() {
     MS_EXCEPTION_IF_NULL(graph_data_info_);
@@ -520,7 +519,7 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
     graph_data_info_->need_sync_user_data_ = false;
   }
 
-  virtual void Swap(DeviceAddress *other);
+  void Swap(DeviceAddress *other);
 
   // Get user data maintained by the DeviceAddress.
   UserDataPtr user_data() const override;
@@ -532,7 +531,7 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void set_hete_info(HeterogeneousInfoPtr hete_info);
 
   // Free the ptr in user data when the ref count is 0.
-  virtual void ClearUserData() {}
+  void ClearUserData() {}
 
   // The interface of flag.
   size_t flag() const;
@@ -569,7 +568,16 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void set_graph_data_info(const GraphDataInfoPtr &graph_data_info);
   void new_graph_data_info();
 
+  void set_data(tensor::TensorDataPtr &&data) override;
+  const tensor::TensorDataPtr &data() const override;
+  bool has_data() const override;
+
+  void ClearDeviceMemory() override;
+
  protected:
+  // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
+  // automatically when DeviceAddress destructed.
+  void SetDevicePtrDeleter();
   // address basic info
   AddressCommonPtr address_common_{nullptr};
 
@@ -598,6 +606,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   GraphDataInfoPtr graph_data_info_{nullptr};
   bool from_persistent_mem_{false};
   bool need_recycle_{false};
+  // the data for numpy object.
+  tensor::TensorDataPtr data_;
 
   friend class KernelRuntime;
   friend class MemoryManager;
@@ -621,6 +631,21 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
 using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;
 using DeviceAddressPtrList = std::vector<DeviceAddressPtr>;
+
+using DevicePtrDeleterMakerFunc = std::function<void(void *, bool)>;
+MS_CORE_API void SetDevicePtrDeleterMaker(device::DeviceType device_type, DevicePtrDeleterMakerFunc &&func);
+
+template <device::DeviceType t>
+struct MS_CORE_API DevicePtrDeleterMakerRegister {
+  explicit DevicePtrDeleterMakerRegister(DevicePtrDeleterMakerFunc &&maker) {
+    SetDevicePtrDeleterMaker(t, std::move(maker));
+  }
+};
+
+#define REGISTER_DEVICE_PTR_DELETER_MAKER(t, f)                        \
+  namespace {                                                          \
+  static DevicePtrDeleterMakerRegister<t> g_deleter_maker_register(f); \
+  }
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_DEVICE_TENSOR_H

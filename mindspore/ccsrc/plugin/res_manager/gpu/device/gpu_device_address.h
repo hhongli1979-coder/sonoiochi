@@ -50,28 +50,15 @@ class GPUDeviceAddress : public DeviceAddress {
       : DeviceAddress(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id) {
     SetDevicePtrDeleter();
   }
-  ~GPUDeviceAddress() override = default;
+  ~GPUDeviceAddress() = default;
 
-  void ClearDeviceMemory() override;
-
-  void ClearUserData() override;
-
-  DeviceAddressPtr CloneDeviceAddress() override;
 
   bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size, const std::string &device_name,
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
                         const UserDataPtr &user_data = nullptr) const override;
 
-  bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size, const std::string &device_name,
-                        uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
-                        const UserDataPtr &user_data = nullptr) const override;
-
  private:
   friend class GPUResManager;
-
-  // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
-  // automatically when DeviceAddress destructed.
-  void SetDevicePtrDeleter();
 };
 }  // namespace gpu
 }  // namespace device
