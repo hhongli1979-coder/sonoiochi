@@ -116,7 +116,7 @@ Format GetFormat(const tensor::TensorPtr &tensor) {
     const auto temp_device_address = tensor->device_address();
     auto const device_address = std::dynamic_pointer_cast<const DeviceAddress>(temp_device_address);
     MS_EXCEPTION_IF_NULL(device_address);
-    if (device_address->device_name() != "CPU") {
+    if (device_address->device_type() != device::DeviceType::kCPU) {
       auto const src_device_address = std::dynamic_pointer_cast<const AscendDeviceAddress>(temp_device_address);
       MS_EXCEPTION_IF_NULL(src_device_address);
       format = FromStrToEnum(src_device_address->format());
@@ -585,7 +585,8 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_address = std::make_shared<AscendDeviceAddress>();
-  device_address->set_device_name(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET));
+  device_address->set_device_type(
+    device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET)));
   device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   return device_address;
 }
@@ -1497,9 +1498,9 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
       res_manager->SyncAllStreams();
       SyncCopy(device_address, tensor->device_address(), device_address->stream_id());
       tensor->set_device_address(device_address);
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(),
-                                                     device_ptr, tensor->data_type(), tensor->shape(),
-                                                     tensor->storage_info());
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
+        MarkTensorAsOutput, "PyNative", device::GetDeviceNameByType(device_address->device_type()), device_ptr,
+        tensor->data_type(), tensor->shape(), tensor->storage_info());
       ptr += before_padding_sizes[i];
     }
     std::vector<size_t> after_padding_sizes(before_padding_sizes.size());
@@ -1548,7 +1549,8 @@ std::pair<std::vector<size_t>, std::vector<size_t>> AscendResManager::AllocDevic
     tensor->set_device_address(device_address);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "PyNative", before_padding_sizes[i], ptr,
                                                    memory::mem_pool::MemType::kContinuousMemory);
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative", device_address->device_name(), ptr,
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(MarkTensorAsOutput, "PyNative",
+                                                   device::GetDeviceNameByType(device_address->device_type()), ptr,
                                                    tensor->data_type(), tensor->shape(), tensor->storage_info());
   }
   return std::make_pair(before_padding_sizes, after_padding_sizes);

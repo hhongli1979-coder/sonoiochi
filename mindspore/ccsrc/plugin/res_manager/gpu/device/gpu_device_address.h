@@ -101,7 +101,7 @@ class GPUDeviceAddress : public DeviceAddress {
  private:
   friend class GPUResManager;
   HalResBase *GetHalRes() const {
-    device::ResKey res_key{device::GetDeviceTypeByName(device_name()), device_id()};
+    device::ResKey res_key{device_type(), device_id()};
     auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
     MS_EXCEPTION_IF_NULL(res_manager);
     return res_manager;

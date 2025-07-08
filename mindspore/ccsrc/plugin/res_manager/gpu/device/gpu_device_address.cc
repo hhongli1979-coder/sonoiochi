@@ -85,7 +85,7 @@ bool GPUDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const
   }
 
   // Bind device by device name and device id on the current thread.
-  if (!device_name().empty()) {
+  if (device_type() != device::DeviceType::kUnknown) {
     auto ms_context = MsContext::GetInstance();
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     auto gpu_res_manager = HalResManager::GetInstance().GetOrCreateResManager({DeviceType::kGPU, device_id});

@@ -168,7 +168,8 @@ void GraphParameterStore::Push(size_t outer_index, size_t inner_index, const Ker
   kernel_tensor_with_info.first = value;
   kernel_tensor_with_info.second.first = cnt;
   if (value->device_address()) {
-    parameter_device_names_[outer_index][inner_index] = value->device_address()->device_name();
+    parameter_device_names_[outer_index][inner_index] =
+      device::GetDeviceNameByType(value->device_address()->device_type());
   }
 }
 

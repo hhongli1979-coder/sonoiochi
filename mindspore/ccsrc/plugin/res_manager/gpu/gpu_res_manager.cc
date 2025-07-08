@@ -389,7 +389,7 @@ void SetUserData(DeviceAddress *device_address, const UserDataPtr &user_data) {
 
 DeviceAddressPtr GPUResManager::CreateDeviceAddress() const {
   auto device_address = std::make_shared<GPUDeviceAddress>();
-  device_address->set_device_name(GetDeviceNameByType(res_key_.device_name_));
+  device_address->set_device_type(res_key_.device_name_);
   device_address->set_device_id(res_key_.device_id_);
   return device_address;
 }

@@ -704,7 +704,7 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
                  << ", the tensor's size is : " << device_address->GetSize();
 
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_address->device_name(), device_address->device_id()});
+      {device::GetDeviceNameByType(device_address->device_type()), device_address->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->device_res_manager_->SyncAllStreams();
     auto cpu_tensor = tensor->cpu();
@@ -802,8 +802,9 @@ std::shared_ptr<StorageBase> TensorPybind::GetStorage(const TensorPtr &tensor) {
   } else {
     return nullptr;
   }
-  if (device_address->device_name() != "Ascend") {
-    MS_LOG(EXCEPTION) << "The current Storage does not yet support " << device_address->device_name();
+  if (device_address->device_type() != device::DeviceType::kAscend) {
+    MS_LOG(EXCEPTION) << "The current Storage does not yet support "
+                      << device::GetDeviceNameByType(device_address->device_type());
   }
   auto storage_base = std::make_shared<StorageBase>(device_address);
   return storage_base;

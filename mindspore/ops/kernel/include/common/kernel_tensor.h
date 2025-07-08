@@ -371,10 +371,10 @@ class OPS_KERNEL_COMMON_API KernelTensor : public AbstractBase {
   void set_size(size_t size) { address_common_->size_ = size; }
 
   // Get device target name, such "GPU","Ascend".
-  const std::string &device_name() const { return address_common_->device_name_; }
+  const device::DeviceType &device_type() const { return address_common_->device_type_; }
 
   // Set device target name, such "GPU","Ascend".
-  void set_device_name(const std::string &device_name) { address_common_->device_name_ = device_name; }
+  void set_device_type(const device::DeviceType &device_type) { address_common_->device_type_ = device_type; }
 
   // Get device id.
   uint32_t device_id() const { return address_common_->device_id_; }

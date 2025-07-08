@@ -59,7 +59,7 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &device_n
   address_common_ = std::make_shared<AddressCommon>();
   address_common_->pointer_ref_count_->set_ptr(ptr);
   address_common_->size_ = size;
-  address_common_->device_name_ = device_name;
+  address_common_->device_type_ = device::GetDeviceTypeByName(device_name);
   address_common_->device_id_ = device_id;
 }
 
@@ -68,7 +68,7 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeI
   address_common_ = std::make_shared<AddressCommon>();
   address_common_->pointer_ref_count_->set_ptr(ptr);
   address_common_->size_ = size;
-  address_common_->device_name_ = device_name;
+  address_common_->device_type_ = device::GetDeviceTypeByName(device_name);
   address_common_->dtype_id_ = type_id;
   address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
   address_common_->device_id_ = device_id;
@@ -76,8 +76,8 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const string &format, TypeI
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const Format &format,
                              TypeId type_id, const std::string &device_name, uint32_t device_id, uint32_t stream_id) {
-  address_common_ =
-    std::make_shared<AddressCommon>(ptr, size, shape_vector, format, type_id, device_name, device_id, stream_id);
+  address_common_ = std::make_shared<AddressCommon>(ptr, size, shape_vector, format, type_id,
+                                                    device::GetDeviceTypeByName(device_name), device_id, stream_id);
 }
 
 DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
@@ -87,7 +87,7 @@ DeviceAddress::DeviceAddress(void *ptr, size_t size, const std::string &format, 
   address_common_ = std::make_shared<AddressCommon>();
   address_common_->pointer_ref_count_->set_ptr(ptr);
   address_common_->size_ = size;
-  address_common_->device_name_ = device_name;
+  address_common_->device_type_ = device::GetDeviceTypeByName(device_name);
   address_common_->dtype_id_ = type_id;
   address_common_->format_ = kernel::GetFormatFromStrToEnum(format);
   address_common_->device_id_ = device_id;
@@ -212,8 +212,10 @@ void DeviceAddress::set_tensor_storage_info(const TensorStorageInfoPtr &tensor_s
   address_common_->tensor_storage_info_ = tensor_storage_info;
 }
 
-const std::string &DeviceAddress::device_name() const { return address_common_->device_name_; }
-void DeviceAddress::set_device_name(const std::string &device_name) { address_common_->device_name_ = device_name; }
+const device::DeviceType &DeviceAddress::device_type() const { return address_common_->device_type_; }
+void DeviceAddress::set_device_type(const device::DeviceType &device_type) {
+  address_common_->device_type_ = device_type;
+}
 
 uint32_t DeviceAddress::device_id() const { return address_common_->device_id_; }
 void DeviceAddress::set_device_id(uint32_t device_id) { address_common_->device_id_ = device_id; }

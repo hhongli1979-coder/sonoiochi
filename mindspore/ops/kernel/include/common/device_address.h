@@ -252,13 +252,13 @@ struct AddressCommon {
   AddressCommon(void *device_ptr, size_t size)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)), size_(size) {}
   AddressCommon(void *device_ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId dtype_id,
-                const std::string &device_name, uint32_t device_id, uint32_t stream_id = 0)
+                const device::DeviceType &device_type, uint32_t device_id, uint32_t stream_id = 0)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)),
         stream_id_(stream_id),
         size_(size),
         format_(format),
         dtype_id_(dtype_id),
-        device_name_(device_name),
+        device_type_(device_type),
         device_id_(device_id),
         shape_vector_(shape_vector) {}
   AddressCommon(const AddressCommon &other) {
@@ -273,7 +273,7 @@ struct AddressCommon {
     format_ = other.format_;
     dtype_id_ = other.dtype_id_;
     device_id_ = other.device_id_;
-    device_name_ = other.device_name_;
+    device_type_ = other.device_type_;
     dtype_id_ = other.dtype_id_;
     shape_vector_ = other.shape_vector_;
   }
@@ -286,7 +286,7 @@ struct AddressCommon {
       ofs << tensor_storage_info_->ToString();
     }
     ofs << " size:" << size_ << " format:" << format_ << " dtype:" << dtype_id_ << " device id:" << device_id_
-        << " device name:" << device_name_ << " shape vector:{";
+        << " device name:" << device::GetDeviceNameByType(device_type_) << " shape vector:{";
     std::for_each(shape_vector_.begin(), shape_vector_.end(), [&ofs](ShapeValueDType axis) { ofs << axis << " "; });
     ofs << "} point ref count:";
     if (pointer_ref_count_ == nullptr) {
@@ -305,7 +305,7 @@ struct AddressCommon {
   // The data enum type id of the KernelTensor.
   TypeId dtype_id_{kTypeUnknown};
   // The device target name, such as "GPU","Ascend".
-  std::string device_name_;
+  device::DeviceType device_type_{device::DeviceType::kUnknown};
   // Represents the device card id associated with the KernelTensor.
   uint32_t device_id_{0};
   // The origin flatten shape vector for Tensor/Scalar/Tuple/List.
@@ -449,8 +449,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   const TensorStorageInfoPtr GetTensorStorageInfo() const override;
   void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info);
 
-  const std::string &device_name() const;
-  void set_device_name(const std::string &device_name);
+  const device::DeviceType &device_type() const;
+  void set_device_type(const device::DeviceType &device_type);
 
   uint32_t device_id() const;
   void set_device_id(uint32_t device_id);
@@ -618,7 +618,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   // The padding type corresponds to data format.
   std::string padding_type_;
-
 
   // Indicating whether the address is the input of view op.
   // If yes, the device address cannot be reused with the host address in CPU.
