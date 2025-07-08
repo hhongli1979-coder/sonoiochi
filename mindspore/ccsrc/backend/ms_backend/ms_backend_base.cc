@@ -119,6 +119,22 @@ std::map<std::string, std::vector<CNodePtr>> CollectCommOps(const FuncGraphPtr &
   return comm_ops_group;
 }
 
+std::tuple<int32_t, bool, std::string> ChangeHcclBufferSize(const int32_t &default_size,
+                                                            const int &DEFAULT_HCCL_BUFFER_SIZE) {
+  bool change = false;
+  std::string init_env_name = "HCCL_BUFFSIZE";
+  int32_t updated_size = default_size;
+  if (default_size == DEFAULT_HCCL_BUFFER_SIZE) {
+    int32_t new_size = common::HcclGlobalBufferSize(default_size);
+    if (new_size > 0 && new_size != default_size) {
+      updated_size = new_size;
+      init_env_name = "MS_DEV_HCCL_CONF";
+      change = true;
+    }
+  }
+  return std::make_tuple(updated_size, change, init_env_name);
+}
+
 void InitCommGroup(const FuncGraphPtr &root_graph) {
   auto comm_ops_group = CollectCommOps(root_graph);
   int32_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
@@ -129,15 +145,19 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
   if (init_order.size() == 0) {
     return;
   }
+
+  const int DEFAULT_HCCL_BUFFER_SIZE = 200;
+  auto [updated_size, change, init_env_name] = ChangeHcclBufferSize(default_size, DEFAULT_HCCL_BUFFER_SIZE);
   for (auto group_name : init_order) {
-    size_t init_hccl_buffsize = static_cast<size_t>(default_size);
+    size_t init_hccl_buffsize = static_cast<size_t>(updated_size);
     if (comm_ops_group[group_name].size() == 0) {
-      const int DEFAULT_HCCL_BUFFER_SIZE = 200;
-      init_hccl_buffsize = DEFAULT_HCCL_BUFFER_SIZE;
+      if (!change) {
+        init_hccl_buffsize = DEFAULT_HCCL_BUFFER_SIZE;
+      }
       MS_LOG(INFO) << "There are no communication ops in the group: " << group_name
                    << ", HCCL_BUFFSIZE: " << init_hccl_buffsize << " MB.";
     } else {
-      std::string env_name = "HCCL_BUFFSIZE";
+      std::string env_name = init_env_name;
       bool is_dynamic = false;
       bool is_p2p = true;
       size_t max_comm_size = 0;
