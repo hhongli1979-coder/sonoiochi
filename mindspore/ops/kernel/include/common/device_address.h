@@ -32,6 +32,7 @@
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/device_type.h"
+#include "ir/tensor_data.h"
 #include "common/kernel_visible.h"
 
 namespace mindspore {
@@ -249,13 +250,13 @@ struct AddressCommon {
   AddressCommon(void *device_ptr, size_t size)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)), size_(size) {}
   AddressCommon(void *device_ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId dtype_id,
-                const std::string &device_name, uint32_t device_id, uint32_t stream_id = 0)
+                const device::DeviceType &device_type, uint32_t device_id, uint32_t stream_id = 0)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)),
         stream_id_(stream_id),
         size_(size),
         format_(format),
         dtype_id_(dtype_id),
-        device_name_(device_name),
+        device_type_(device_type),
         device_id_(device_id),
         shape_vector_(shape_vector) {}
   AddressCommon(const AddressCommon &other) {
@@ -270,7 +271,7 @@ struct AddressCommon {
     format_ = other.format_;
     dtype_id_ = other.dtype_id_;
     device_id_ = other.device_id_;
-    device_name_ = other.device_name_;
+    device_type_ = other.device_type_;
     dtype_id_ = other.dtype_id_;
     shape_vector_ = other.shape_vector_;
     managed_by_somas_ = other.managed_by_somas_;
@@ -284,7 +285,7 @@ struct AddressCommon {
       ofs << tensor_storage_info_->ToString();
     }
     ofs << " size:" << size_ << " format:" << format_ << " dtype:" << dtype_id_ << " device id:" << device_id_
-        << " device name:" << device_name_ << " shape vector:{";
+        << " device name:" << device::GetDeviceNameByType(device_type_) << " shape vector:{";
     std::for_each(shape_vector_.begin(), shape_vector_.end(), [&ofs](ShapeValueDType axis) { ofs << axis << " "; });
     ofs << "} point ref count:";
     if (pointer_ref_count_ == nullptr) {
@@ -303,7 +304,7 @@ struct AddressCommon {
   // The data enum type id of the KernelTensor.
   TypeId dtype_id_{kTypeUnknown};
   // The device target name, such as "GPU","Ascend".
-  std::string device_name_;
+  device::DeviceType device_type_{device::DeviceType::kUnknown};
   // Represents the device card id associated with the KernelTensor.
   uint32_t device_id_{0};
   // The origin flatten shape vector for Tensor/Scalar/Tuple/List.
@@ -367,13 +368,11 @@ constexpr size_t kDeviceAddressFlagNullptr = 8;
 class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
  public:
   using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;
-  DeviceAddress();
+  DeviceAddress() = delete;
   explicit DeviceAddress(const AddressCommonPtr &address_common);
 
-  explicit DeviceAddress(void *ptr, size_t size);
-  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id);
-  explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                         const KernelWithIndex &node_index);
+  explicit DeviceAddress(void *ptr, size_t size, const std::string &device_name);
+  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name);
 
   explicit DeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id);
   explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name,
@@ -382,14 +381,12 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
                          const std::string &device_name, uint32_t device_id, uint32_t stream_id);
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                          const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id);
+  explicit DeviceAddress(const DeviceAddress &device_address);
+  ~DeviceAddress();
 
-  virtual ~DeviceAddress();
+  std::string ToString() const;
 
-  virtual std::string ToString() const;
-
-  virtual void CloneDeviceAddress(const DeviceAddressPtr &device_address);
-
-  virtual DeviceAddressPtr CloneDeviceAddress() { MS_LOG(EXCEPTION) << "Not implemented."; }
+  DeviceAddressPtr CloneDeviceAddress();
 
   const void *GetPtr() const;
   void set_ptr(void *ptr);
@@ -423,8 +420,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   TensorStorageInfoPtr GetTensorStorageInfo() const override;
   void set_tensor_storage_info(const TensorStorageInfoPtr &tensor_storage_info);
 
-  const std::string &device_name() const;
-  void set_device_name(const std::string &device_name);
+  device::DeviceType GetDeviceType() const override;
+  void SetDeviceType(const device::DeviceType &device_type);
 
   uint32_t device_id() const;
   void set_device_id(uint32_t device_id);
@@ -439,7 +436,7 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes() const;
   void ClearHeldByNodes();
 
-  virtual void SetNodeIndex(const AnfNodePtr &node, size_t out_index);
+  void SetNodeIndex(const AnfNodePtr &node, size_t out_index);
   KernelWithIndex GetNodeIndex() const;
 
   void IncreaseNewRefCount(const std::string &op_name, size_t i = 1);
@@ -471,13 +468,13 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   int32_t DecreaseDynamicRefCount(const std::string &op_object);
 
   // Return whether DeviceAddress has a valid ptr.
-  virtual bool IsPtrValid() const;
+  bool IsPtrValid() const;
   bool IsNotNeedAlloc() const;
   bool IsNotNeedAllocWOLock() const;
 
   using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
   // Return the valid device ptr.
-  virtual void *GetValidPtr(size_t);
+  void *GetValidPtr(size_t);
 
   inline void TouchSyncHandler() {
     if (!need_sync_user_data_ || user_data() == nullptr) {
@@ -493,7 +490,7 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
     need_sync_user_data_ = false;
   }
 
-  virtual void Swap(DeviceAddress *other);
+  void Swap(DeviceAddress *other);
 
   // Get user data maintained by the DeviceAddress.
   const UserDataPtr &user_data() const override;
@@ -505,7 +502,7 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void set_heterogeneous_info(HeterogeneousInfoPtr hete_info);
 
   // Free the ptr in user data when the ref count is 0.
-  virtual void ClearUserData() {}
+  void ClearUserData() {}
 
   // The interface of flag.
   size_t flag() const;
@@ -539,41 +536,16 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
   std::shared_ptr<AddressAllocator> allocator() const { return address_common_->pointer_ref_count_->allocator(); }
 
+  void set_data(tensor::TensorDataPtr &&data) override;
+  const tensor::TensorDataPtr &data() const override;
+  bool has_data() const override;
+
+  void ClearDeviceMemory() override;
+
  protected:
-  virtual mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
-                                                     TypeId host_type, bool trans_flag, bool async_copy = true) const {
-    return nullptr;
-  }
-
-  virtual bool CopyDeviceToHostWithoutSyncStream(void *dst, size_t dst_size, const void *src, size_t src_size) {
-    return true;
-  }
-  virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
-  virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
-  virtual bool AsyncHostToDevice(size_t size, TypeId /* type */, const void *host_ptr,
-                                 size_t stream_id = SIZE_MAX) const {
-    return true;
-  }
-  virtual bool AsyncHostToDevice(size_t size, TypeId type, const tensor::TensorDataPtr &tensor_data,
-                                 const std::string &format, size_t stream_id = SIZE_MAX) const {
-    return true;
-  }
-
-  virtual bool AsyncHostToDevice(size_t size, const void *host_ptr, size_t stream_id = SIZE_MAX) const { return true; }
-  virtual bool AsyncDeviceToHost(size_t size, void *host_ptr, size_t stream_id = SIZE_MAX) const { return true; }
-
-  // Asynchronously copy host memory to device side.
-  virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
-  // Asynchronously copy device memory to host side.
-  virtual bool AsyncDeviceToHost(const ShapeVector &, size_t, TypeId, void *, size_t) const { return true; }
-  // Synchronously copy device memory to device side.
-  virtual bool SyncDeviceToDevice(const DeviceSync *) const { return true; }
-  virtual bool SyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
-    return true;
-  }
-  // Asynchronously copy device memory to device side.
-  virtual bool AsyncDeviceToDevice(const DeviceAddress *, size_t stream_id = SIZE_MAX) const { return true; }
-
+  // Set a device pointer destructor to kernel tensor, used to release resource reclaiming of the device pointer
+  // automatically when DeviceAddress destructed.
+  void SetDevicePtrDeleter();
   // address basic info
   AddressCommonPtr address_common_{nullptr};
 
@@ -581,10 +553,6 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   void SetDevicePtr(void *ptr) const { address_common_->pointer_ref_count_->set_ptr(ptr); }
 
   void SetTypeId(TypeId type) const { address_common_->dtype_id_ = type; }
-  virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &,
-                                   size_t stream_id = SIZE_MAX) const {
-    return true;
-  }
 
   // {node, out_index}
   std::pair<AnfNodeWeakPtr, size_t> node_index_{AnfNodePtr(nullptr), 0};
@@ -623,6 +591,9 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   HeterogeneousInfoPtr hete_info_{nullptr};
   UserDataPtr user_data_{nullptr};
 
+  // the data for numpy object.
+  tensor::TensorDataPtr data_;
+
   friend class KernelRuntime;
   friend class MemoryManager;
   friend class mindspore::device::ascend::tasksink::TaskGenerator;
@@ -642,6 +613,21 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
 
 using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;
 using DeviceAddressPtrList = std::vector<DeviceAddressPtr>;
+
+using DevicePtrDeleterMakerFunc = std::function<void(void *, bool)>;
+MS_CORE_API void SetDevicePtrDeleterMaker(device::DeviceType device_type, DevicePtrDeleterMakerFunc &&func);
+
+template <device::DeviceType t>
+struct MS_CORE_API DevicePtrDeleterMakerRegister {
+  explicit DevicePtrDeleterMakerRegister(DevicePtrDeleterMakerFunc &&maker) {
+    SetDevicePtrDeleterMaker(t, std::move(maker));
+  }
+};
+
+#define REGISTER_DEVICE_PTR_DELETER_MAKER(t, f)                        \
+  namespace {                                                          \
+  static DevicePtrDeleterMakerRegister<t> g_deleter_maker_register(f); \
+  }
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_DEVICE_TENSOR_H
