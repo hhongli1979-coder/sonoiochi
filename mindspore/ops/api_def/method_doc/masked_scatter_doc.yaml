@@ -1,7 +1,9 @@
 masked_scatter:
   description: |
-        Returns a Tensor. Updates the value in the "self Tensor" with the `tensor` value according o the mask.
-        The shape of `mask` and the "self Tensor" must be the same or `mask` is broadcastable.
+        masked_scatter(mask, source) -> Tensor
+
+        Returns a Tensor. Updates the value in the "self Tensor" with the `tensor` value according to the mask.
+        The shape of `mask` and the shape of the "self Tensor" must be the same or `mask` is broadcastable.
 
         .. warning::
             This is an experimental API that is subject to change or deletion.

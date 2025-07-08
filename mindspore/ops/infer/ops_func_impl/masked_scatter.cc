@@ -30,13 +30,14 @@ ShapeArray MaskedScatterFuncImpl::InferShape(const PrimitivePtr &primitive, cons
 
 std::vector<TypeId> MaskedScatterFuncImpl::InferType(const PrimitivePtr &primitive,
                                                      const InferInfoPtrList &input_infos) const {
-  const InferInfoPtr &mask = input_infos[kInputIndex1];
+  const auto &mask = input_infos[kInputIndex1];
   if (mask->GetType() != TypeId::kNumberTypeBool && mask->GetType() != TypeId::kNumberTypeInt8) {
     MS_EXCEPTION(TypeError) << "For " << primitive->name()
-                            << ", mask should be in dtype support list [DT_UINT8,DT_BOOL,].";
+                            << ", mask should be in dtype support list [DT_UINT8,DT_BOOL,], but got " << mask->GetType()
+                            << ".";
   }
   const InferInfoPtr &x = input_infos[kInputIndex0];
-  TypeId type = x->GetType();
+  auto type = x->GetType();
   return {type};
 }
 }  // namespace ops
