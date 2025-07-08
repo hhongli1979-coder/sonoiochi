@@ -58,3 +58,6 @@
 [submodule "tests/st/networks/MindSpeed-Core-MS"]
 	path = tests/st/networks/MindSpeed-Core-MS
 	url = https://gitee.com/ascend/MindSpeed-Core-MS.git
+[submodule "tests/st/mindrlhf/vllm-mindspore"]
+	path = tests/st/mindrlhf/vllm-mindspore
+	url = https://gitee.com/mindspore/vllm-mindspore.git
