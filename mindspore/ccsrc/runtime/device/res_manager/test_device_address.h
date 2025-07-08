@@ -57,20 +57,12 @@ using session::KernelGraph;
 
 class TestDeviceAddress : public DeviceAddress {
  public:
-  TestDeviceAddress() : DeviceAddress() {}
-  TestDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
+  TestDeviceAddress(void *ptr, size_t size, const std::string &device_name = "CPU")
+      : DeviceAddress(ptr, size, device_name) {}
   TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                     uint32_t device_id)
       : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
   ~TestDeviceAddress() {}
-  bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                        bool sync_on_demand) const override {
-    return true;
-  }
-  bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                        const std::string &format) const override {
-    return true;
-  }
 
   void ClearDeviceMemory() override {}
   bool IsPtrValid() const override {
@@ -140,7 +132,7 @@ class TestDeviceResManager : public device::DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress() const {
     auto device_address = std::make_shared<TestDeviceAddress>();
-    device_address->set_device_name(device_context_->device_context_key().device_name_);
+    device_address->SetDeviceType(device::GetDeviceTypeByName(device_context_->device_context_key().device_name_));
     device_address->set_device_id(device_context_->device_context_key().device_id_);
     return device_address;
   }
@@ -259,7 +251,7 @@ class TestGraphExecutor {
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(kernel, 0, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       auto context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device::GetDeviceNameByType(device_tensor->GetDeviceType()), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(context);
       context->device_res_manager_->AllocateMemory(device_tensor.get(), device_tensor->stream_id());
       MS_LOG(INFO) << "Alloc memory in run graph";

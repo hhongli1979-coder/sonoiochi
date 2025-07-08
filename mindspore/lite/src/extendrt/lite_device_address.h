@@ -32,20 +32,11 @@ using device::DeviceType;
 
 class TestDeviceAddress : public DeviceAddress {
  public:
-  TestDeviceAddress() : DeviceAddress() {}
-  TestDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
+  TestDeviceAddress() = delete;
   TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                     uint32_t device_id)
       : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
   ~TestDeviceAddress() {}
-  virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr,
-                                bool sync_on_demand) const {
-    return true;
-  }
-  virtual bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,
-                                const std::string &format) const {
-    return true;
-  }
   virtual void ClearDeviceMemory() {}
   DeviceType GetDeviceType() const override { return DeviceType::kCPU; }
 
