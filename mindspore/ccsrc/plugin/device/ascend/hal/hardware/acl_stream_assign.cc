@@ -200,7 +200,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph, 
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(stream_id), kernels[i - 1]);
     }
   }
-  InsertEventForNonTaskSink(kernel_graph, device_res_manager);
+  InsertEventForNonTaskSink(kernel_graph);
 }
 
 void AclStreamAssign::CreateEvent(const NotNull<KernelGraphPtr> &kernel_graph) {
@@ -717,8 +717,7 @@ void AclStreamAssign::UpdateGPTOEventsToExecutionOrder(
   kernel_graph->set_execution_order(new_exec_order);
 }
 
-void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph,
-                                                DeviceResManager *device_res_manager) {
+void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) {
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_send;
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_recv;
   mindspore::HashMap<AnfNodePtr, std::set<size_t>> producer_streams;
@@ -726,25 +725,11 @@ void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &k
 
   std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> mock_exec_order;
 
-  // Enable GPTO per stage
-  std::stringstream enable_gpto_stage_var;
-  enable_gpto_stage_var << "MS_ENABLE_GPTO_STAGE_";
-  auto parallel_context = parallel::ParallelContext::GetInstance();
-  auto stages = parallel_context->pipeline_stage_split_num();
-  auto stage_device_num = parallel_context->device_num() / stages;
-  auto stage_id = parallel_context->global_rank() / stage_device_num;
-  enable_gpto_stage_var << stage_id;
-  std::string enable_gpto_per_stage = common::GetEnv(enable_gpto_stage_var.str());
-  bool enable_gpto_opt_per_stage =
-    enable_gpto_per_stage != "" && (enable_gpto_per_stage == "2" || enable_gpto_per_stage == "3");
-
   // Enable GPTO globally
   std::string enable_gpto = common::GetEnv("MS_ENABLE_GPTO");
-  bool enable_gpto_opt = enable_gpto == "2" || enable_gpto == "3";
-
-  if (enable_gpto_opt || enable_gpto_opt_per_stage) {
+  if (enable_gpto == "2" || enable_gpto == "3") {
     MS_LOG(INFO) << "Current Exec Order Algo in MS Context is GPTO";
-    mindspore::gpto::GPTO(device_res_manager, kernel_graph, &mock_exec_order);
+    mindspore::gpto::GPTO(kernel_graph, &mock_exec_order);
   }
 
   if (mock_exec_order.empty()) {

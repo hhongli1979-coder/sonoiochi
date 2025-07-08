@@ -31,7 +31,6 @@
 
 #include "ir/anf.h"
 #include "mindspore/ccsrc/backend/common/somas/somas_solver_pre.h"
-#include "mindspore/ccsrc/plugin/device/ascend/hal/hardware/ascend_device_res_manager.h"
 #include "minddata/dataset/util/status.h"
 
 namespace mindspore {
@@ -670,7 +669,7 @@ std::map<size_t, size_t> GetContiguousRefIndexMap(const std::vector<std::vector<
 void UpdateRefNodeGpto(const KernelGraphPtr &, std::unordered_map<CNodePtr, GptoTaskPtr> *);
 
 // Scheduling main functions
-SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *, const KernelGraphPtr &,
+SchedulingInput ExtractSchedulingInput(const KernelGraphPtr &,
                                        std::unordered_map<CNodePtr, GptoTaskPtr> *, bool *);
 SchedulingOutput MemAwareScheduler(const SchedulingInput &, std::unordered_set<size_t> *, size_t *);
 void MemAwareSchedulerPre(const std::vector<GptoTaskPtr> &);
@@ -856,7 +855,7 @@ inline std::unordered_map<std::string_view, VerifyFunctionSAM> VERIFY_SAM = {
 };
 
 // Integration function
-void GPTO(mindspore::device::DeviceResManager *, const KernelGraphPtr &,
+void GPTO(const KernelGraphPtr &,
           std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> *);
 }  // namespace gpto
 }  // namespace mindspore

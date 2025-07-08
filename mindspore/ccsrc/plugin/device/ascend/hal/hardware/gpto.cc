@@ -2323,24 +2323,6 @@ GetTensorsWeight() {
       offline_work_tensors_map[op_name] = work_tensors;
     }
   }
-
-  if (IsGptoDebug()) {
-    std::stringstream tensors_debug_str;
-    // Print the tensors from file
-    tensors_debug_str << "=== Output Tensors ===" << std::endl;
-    for (const auto &[op, vals] : offline_out_tensors_map) {
-      tensors_debug_str << op << ": ";
-      for (size_t v : vals) tensors_debug_str << v << " ";
-      tensors_debug_str << std::endl;
-    }
-    tensors_debug_str << "\n=== Workspace Tensors ===" << std::endl;
-    for (const auto &[op, vals] : offline_work_tensors_map) {
-      tensors_debug_str << op << ": ";
-      for (size_t v : vals) tensors_debug_str << v << " ";
-      tensors_debug_str << std::endl;
-    }
-    MS_LOG(INFO) << tensors_debug_str.str();
-  }
   return std::make_tuple(offline_out_tensors_map, offline_work_tensors_map);
 }
 
@@ -2364,12 +2346,12 @@ void ExtractOutputWorkspaceTensors(const std::vector<GptoTaskPtr> &tasks) {
       if (offline_out_tensors_map.find(task->name()) != offline_out_tensors_map.end()) {
         out_sizes = offline_out_tensors_map[task->name()];
       } else {
-        MS_LOG(WARNING) << "Did not find output tensor for node: " << task->name();
+        MS_LOG(DEBUG) << "Did not find output tensor for node: " << task->name();
       }
       if (offline_work_tensors_map.find(task->name()) != offline_work_tensors_map.end()) {
         work_sizes = offline_work_tensors_map[task->name()];
       } else {
-        MS_LOG(WARNING) << "Did not find workspace tensor for node: " << task->name();
+        MS_LOG(DEBUG) << "Did not find workspace tensor for node: " << task->name();
       }
     } else {
       out_sizes = kernel_mod->GetOutputSizeList();
@@ -2887,8 +2869,7 @@ std::unordered_map<std::string, Time> GetProfCost() {
   return profiling_map;
 }
 
-SchedulingInput ExtractSchedulingInput(mindspore::device::DeviceResManager *device_res_manager,
-                                       const KernelGraphPtr &kernel_graph,
+SchedulingInput ExtractSchedulingInput(const KernelGraphPtr &kernel_graph,
                                        std::unordered_map<CNodePtr, GptoTaskPtr> *cnode_to_task_map_ptr,
                                        std::unordered_set<size_t> *stream_ids) {
   MS_EXCEPTION_IF_NULL(cnode_to_task_map_ptr);
@@ -3578,7 +3559,7 @@ void CalculateMemoryLimit(const KernelGraphPtr &kernel_graph, const std::pair<Ti
 
 bool IsGptoDebug() { return common::GetEnv("MS_ENABLE_GPTO_VERIFICATION") == "1"; }
 
-void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelGraphPtr &kernel_graph,
+void GPTO(const KernelGraphPtr &kernel_graph,
           std::vector<std::pair<CNodePtr, std::tuple<char, size_t, size_t, size_t>>> *mock_exec_order) {
   if (kernel_graph->is_from_single_op()) {
     MS_LOG(INFO) << "GPTO is not used when pynative forward now.";
@@ -3597,7 +3578,7 @@ void GPTO(mindspore::device::DeviceResManager *device_res_manager, const KernelG
   MS_LOG(INFO) << "Start ExtractSchedulingInput";
   PARAMETER_SIZE = 0;
   SchedulingInput scheduling_input =
-    ExtractSchedulingInput(device_res_manager, kernel_graph, &cnode_to_task, &stream_ids);
+    ExtractSchedulingInput(kernel_graph, &cnode_to_task, &stream_ids);
   MS_LOG(INFO) << "Parameter size: " << PARAMETER_SIZE;
   MS_LOG(INFO) << "End ExtractSchedulingInput";
 
