@@ -122,6 +122,9 @@ std::map<std::string, std::vector<CNodePtr>> CollectCommOps(const FuncGraphPtr &
 void InitCommGroup(const FuncGraphPtr &root_graph) {
   auto comm_ops_group = CollectCommOps(root_graph);
   int32_t default_size = GetHcclBuffsizeFromEnv("HCCL_BUFFSIZE");
+  if (default_size <= 0) {
+    default_size = common::SetHcclWorldGroup(default_size);
+  }
   int32_t p2p_size = GetHcclBuffsizeFromEnv("MS_DEV_P2P_HCCL_BUFFSIZE");
   int32_t all2all_size = GetHcclBuffsizeFromEnv("MS_DEV_ALL2ALL_HCCL_BUFFSIZE");
   auto instance = distributed::collective::CollectHcclInitInfo::GetInstance();
@@ -133,7 +136,9 @@ void InitCommGroup(const FuncGraphPtr &root_graph) {
     size_t init_hccl_buffsize = static_cast<size_t>(default_size);
     if (comm_ops_group[group_name].size() == 0) {
       const int DEFAULT_HCCL_BUFFER_SIZE = 200;
-      init_hccl_buffsize = DEFAULT_HCCL_BUFFER_SIZE;
+      if (init_hccl_buffsize == 0) {
+        init_hccl_buffsize = DEFAULT_HCCL_BUFFER_SIZE;
+      }
       MS_LOG(INFO) << "There are no communication ops in the group: " << group_name
                    << ", HCCL_BUFFSIZE: " << init_hccl_buffsize << " MB.";
     } else {

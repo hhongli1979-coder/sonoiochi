@@ -68,6 +68,7 @@ namespace mindspore {
 namespace common {
 inline const char *SafeCStr(const std::string &str) { return str.c_str(); }
 MS_CORE_API const char *SafeCStr(const std::string &&str);
+using GroupsVecBuffleSet = std::set<std::pair<std::vector<uint32_t>, std::string>>;
 
 // Memory dev config.
 const char kAllocConf[] = "MS_ALLOC_CONF";
@@ -81,6 +82,13 @@ const char kAllocSimpleTracker[] = "simple_tracker";
 const char kAllocMemoryTrackerPath[] = "memory_tracker_path";
 const char kAllocDefragMemoryStepFreq[] = "defrag_memory_step_freq";
 const char kAllocMemoryPool[] = "older_pool";
+
+// hccl buffle size config.
+const char kHcclConf[] = "MS_HCCL_CONF";
+const char kHcclEnableConfig[] = "enable_hccl_config";
+const char kHcclListConfig[] = "hccl_list_config";
+const char kHcclStrideConfig[] = "hccl_stride_config";
+const char kHcclCustomizedDefault[] = "hccl_customized_default";
 
 // Runtime dev config.
 const char kRuntimeConf[] = "MS_DEV_RUNTIME_CONF";
@@ -133,6 +141,13 @@ MS_CORE_API std::string GetRuntimeConfigValue(const std::string &runtime_config)
 MS_CORE_API std::string GetAllocConfigValue(const std::string &alloc_config);
 MS_CORE_API bool IsEnableAllocConfig(const std::string &alloc_config);
 MS_CORE_API bool IsDisableAllocConfig(const std::string &alloc_config);
+MS_CORE_API std::map<std::vector<unsigned int>, uint32_t> GetHcclBuffleConfig();
+MS_CORE_API std::string GetHcclConfigValue(const std::string &hccl_config);
+MS_CORE_API bool IsEnableHcclConfig(const std::string &hccl_config);
+MS_CORE_API bool IsDisableHcclConfig(const std::string &hccl_config);
+MS_CORE_API uint32_t SetHcclBuffleSize(const std::string &group_name, const std::vector<unsigned int> &rank_id_list,
+                                       const uint32_t buffer_size);
+MS_CORE_API uint32_t SetHcclWorldGroup(const int32_t buffsize);
 MS_CORE_API bool IsEnableAclnnViewOp(const std::string &op);
 
 // Get env thread safe with cache.
@@ -305,6 +320,28 @@ inline void SplitString(const std::string &str, char delim, std::set<std::string
     }
   }
 }
+
+class MS_CORE_API VectorUtils {
+ public:
+  template <typename T>
+  static std::string PrintVector(const std::vector<T> &vec) {
+    constexpr int MAX_PRINT_NUM = 100;
+    std::stringstream ss;
+    ss << "[";
+    int size = std::min(static_cast<int>(vec.size()), MAX_PRINT_NUM);
+    for (int i = 0; i < size; ++i) {
+      ss << std::to_string(vec[i]);
+      if (i != size - 1) {
+        ss << ", ";
+      }
+    }
+    if (vec.size() > MAX_PRINT_NUM) {
+      ss << ", ... to be continue";
+    }
+    ss << "]";
+    return ss.str();
+  }
+};
 }  // namespace common
 }  // namespace mindspore
 
