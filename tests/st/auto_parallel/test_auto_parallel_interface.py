@@ -14,6 +14,7 @@
 # ============================================================================
 
 import os
+import subprocess
 from tests.mark_utils import arg_mark
 
 
@@ -60,3 +61,35 @@ def test_msrun_transformer_opt():
         "pytest -s transformer_opt_auto_parallel.py"
     )
     assert return_code == 0
+
+
+@arg_mark(plat_marks=["platform_ascend910b"], level_mark="level1", card_mark="allcards", essential_mark="essential")
+def test_hccl_config():
+    '''
+    Feature: test hccl buffer size in auto_parallel interface.
+    Description: control buffer size by MS_HCCL_CONH using msrun.
+    Expectation: run success.
+    '''
+    os.environ['MS_HCCL_CONF'] = (
+        "enable_hccl_config:True,"
+        "hccl_customized_default:100MB,"
+        "hccl_list_config:0-1-2-3=200MB|4-5-6-7=100MB,"
+        "hccl_stride_config:0-3:2=100MB|4-7:1=200MB"
+    )
+
+    command = (
+        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 "
+        "--master_port=10801 --join=True --log_dir=./test_hccl_config/msrun_log "
+        "pytest -s hccl_config.py"
+    )
+
+    output_lines = []
+    with subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+        for line in proc.stdout:
+            print(line, end='')
+            output_lines.append(line)
+
+    full_output = ''.join(output_lines)
+    assert "hcclBufferSize is customized value: 100 MB" in full_output, "Expected buffer size not found in log."
+
+    del os.environ['MS_HCCL_CONF']
