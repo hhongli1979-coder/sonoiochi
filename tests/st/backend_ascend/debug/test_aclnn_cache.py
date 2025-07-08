@@ -91,7 +91,7 @@ def test_aclnn_cache_length_kbyk():
     os.system("rm -rf log_cache_kbyk.txt")
     del os.environ["VLOG_v"]
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_global_aclnn_cache_kbyk():
     """
     Feature: global aclnn cache
@@ -106,7 +106,7 @@ def test_global_aclnn_cache_kbyk():
     os.system("rm -rf log_cache_kbyk.txt")
     del os.environ["VLOG_v"]
 
-@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_global_aclnn_cache_pyboost():
     """
     Feature: global aclnn cache
