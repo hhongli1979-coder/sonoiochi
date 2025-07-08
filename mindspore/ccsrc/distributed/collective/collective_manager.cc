@@ -335,9 +335,24 @@ bool CollectiveManager::GetLocalGroupRankAndSize(const std::vector<uint32_t> &gr
   return true;
 }
 
+GroupOptions ChangeHcclBufferSizeConfig(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
+                                        GroupOptions config) {
+  uint32_t buffer_size = 0;
+  auto it = config.hccl_config.find("hccl_buffer_size");
+  if (it != config.hccl_config.end() && std::holds_alternative<uint32_t>(it->second)) {
+    buffer_size = std::get<uint32_t>(it->second);
+  }
+  buffer_size = common::SetHcclBuffleSize(group_name, group_ranks, buffer_size);
+  if (buffer_size > 0) {
+    config.hccl_config["hccl_buffer_size"] = buffer_size;
+  }
+  return config;
+}
+
 bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
-                                                 const std::vector<uint32_t> &group_ranks, const GroupOptions &config) {
+                                                 const std::vector<uint32_t> &group_ranks, GroupOptions config) {
   PROF_START(distributed_create_group);
+  config = ChangeHcclBufferSizeConfig(group_name, group_ranks, config);
   MS_LOG(WARNING) << "Start to create communication group: " << group_name << " " << group_ranks
                   << ", async: " << config.async << ", submit_now: " << config.submit_now;
   if (std::find(group_ranks.begin(), group_ranks.end(), global_rank_id_) == group_ranks.end()) {
@@ -966,7 +981,11 @@ bool CollectiveManager::CreateDeviceCommunicator(const std::string &group_name, 
   // When this is ascend platform, set buffersize for HCCL communicator.
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (device_type == kAscendDevice) {
-    SetCommBuffSize(group_name, buffsize);
+    const int32_t update_buffsize = common::HcclGlobalBufferSize(buffsize);
+    SetCommBuffSize(group_name, update_buffsize);
+    if (update_buffsize != buffsize) {
+      MS_LOG(WARNING) << "Customized hccl_word_group hcclBufferSize: " << update_buffsize << " MB.";
+    }
   }
 
   MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
