@@ -353,7 +353,8 @@ void AsyncClearEngine(const std::shared_ptr<autograd::AutoDiff> &engine) {
   const auto &forward_executor = pynative_executor->forward_executor();
   if (forward_executor->enable_async()) {
     auto task = [engine]() { engine->Clear(); };
-    runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(std::move(task)));
+    //runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(std::move(task)));
+    task();
   } else {
     engine->Clear();
   }
@@ -1217,7 +1218,8 @@ void GradExecutor::SaveDynamicInputsCells(const py::object &obj, const py::args 
 }
 
 void GradExecutor::DispatchGradQueueTask(std::function<void(void)> &&task) const {
-  runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(task));
+  // runtime::Pipeline::Get().bprop_stage()->Push(std::make_shared<BpropTask>(task));
+  task();
 }
 
 std::string GradExecutor::SizeofContainer() const {
