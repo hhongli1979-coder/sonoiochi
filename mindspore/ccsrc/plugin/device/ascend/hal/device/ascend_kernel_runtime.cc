@@ -214,13 +214,6 @@ void AscendKernelRuntime::PreInit() {
 bool AscendKernelRuntime::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto execution_mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  auto profiler_manager = profiler::ProfilerManager::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_manager);
-  auto profiling_flag = profiler_manager->GetProfilingEnableFlag();
-  if (execution_mode == kPynativeMode && profiling_flag) {
-    pynative_mode_profiling_flag_ = true;
-  }
   if (initialized_) {
     SetContextForce();
     return true;
@@ -293,19 +286,6 @@ bool AscendKernelRuntime::Init() {
 
   initialized_ = true;
   return true;
-}
-
-bool AscendKernelRuntime::KernelMemNotReuse(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  bool need_dump = false;
-  auto &dump_json_parser = DumpJsonParser::GetInstance();
-  if (dump_json_parser.e2e_dump_enabled() && dump_json_parser.dump_mode() == 1) {
-    auto op_name = node->fullname_with_scope();
-    if (dump_json_parser.NeedDump(op_name)) {
-      need_dump = true;
-    }
-  }
-  return need_dump;
 }
 
 DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,

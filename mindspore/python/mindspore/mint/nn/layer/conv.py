@@ -418,10 +418,10 @@ class Conv2d(_Conv):
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None``, using ``mstype.float32``.
 
     Variables:
-        - **weight** (Tensor) - The weight of the convolution layer, with shape :math:
-          `(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]})`.
-        - **bias** (Tensor) - The bias of the convolution layer, with shape :math:
-          `(C_{out})`. If bias is False, this will be None.
+        - **weight** (Tensor) - The weight of the convolution layer, with shape
+          :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]})`.
+        - **bias** (Tensor) - The bias of the convolution layer, with shape
+          :math:`(C_{out})`. If bias is False, this will be None.
 
     Inputs:
         - **Input** (Tensor) - Tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or :math:`(C_{in}, H_{in}, W_{in})`.
@@ -578,9 +578,9 @@ class Conv3d(_Conv):
     Args:
         in_channels (int): The channel number of the input tensor of the Conv3d layer.
         out_channels (int): The channel number of the output tensor of the Conv3d layer.
-        kernel_size (Union[int, tuple[int], list[int]]): Specifies the depth, height and width of the 3D convolution kernel.
-            The data type is an integer or a tuple/list of three integers. An integer represents the depth, height
-            and width of the convolution kernel. A tuple/list of three integers represents the depth, height
+        kernel_size (Union[int, tuple[int], list[int]]): Specifies the depth, height and width of the 3D convolution
+            kernel. The data type is an integer or a tuple/list of three integers. An integer represents the depth,
+            height and width of the convolution kernel. A tuple/list of three integers represents the depth, height
             and width of the convolution kernel respectively.
         stride (Union[int, tuple[int], list[int]], optional): The movement stride of the 3D convolution kernel.
             The data type is an integer or a tuple/list of three integers. An integer represents the movement step size
@@ -618,10 +618,11 @@ class Conv3d(_Conv):
         dtype (:class:`mindspore.dtype`, optional): Dtype of Parameters. Default: ``None``, using ``mstype.float32``.
 
     Variables:
-        - **weight** (Tensor) - The weight of the convolution layer, with shape :math:
-          `(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]}, \text{kernel_size[1]}, \text{kernel_size[2]})`.
-        - **bias** (Tensor) - The bias of the convolution layer, with shape :math:
-          `(C_{out})`. If bias is False, this will be None.
+        - **weight** (Tensor) - The weight of the convolution layer, with shape
+          :math:`(C_{out}, C_{in} / \text{groups}, \text{kernel_size[0]},
+          \text{kernel_size[1]}, \text{kernel_size[2]})`.
+        - **bias** (Tensor) - The bias of the convolution layer, with shape
+          :math:`(C_{out})`. If bias is False, this will be None.
 
     Inputs:
         - **input** (Tensor) - Tensor of shape :math:`(N, C_{in}, D_{in}, H_{in}, W_{in})` \
