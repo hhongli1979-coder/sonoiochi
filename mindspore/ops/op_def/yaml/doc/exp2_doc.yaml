@@ -1,28 +1,23 @@
 exp2:
     description: |
-        Calculates the base-2 exponent of the Tensor `input` element by element.
+        Compute base 2 exponential of the input tensor element-wise.
 
         .. math::
 
             out_i = 2^{input_i}
 
         Args:
-            input (Tensor): The input Tensor.
+            input (Tensor): The input tensor.
 
         Returns:
-            Tensor, which has the same shape as the `input`.
-
-        Raises:
-            TypeError: If `input` is not a Tensor.
+            Tensor
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
 
         Examples:
             >>> import mindspore
-            >>> import numpy as np
-            >>> from mindspore import Tensor, ops
-            >>> x = Tensor(np.array([0.0, 1.0, 2.0, 4.0]), mindspore.float32)
-            >>> output = ops.exp2(x)
+            >>> input = mindspore.tensor([0.0, 1.0, 3.0], mindspore.float32)
+            >>> output = mindspore.ops.exp2(input)
             >>> print(output)
-            [ 1. 2. 4. 16.]
+            [1. 2. 8.]
