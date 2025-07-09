@@ -30,7 +30,7 @@ cross_entropy_loss:
 
         Inputs:
             - **input** (Tensor) - Tensor of shape of :math:`(N, C)` where `C = number of classes`, data type must be bfloat16, float16 or float32.
-            - **target** (Tensor) - For class indices, tensor of shape :math:`(N)`, data type must be int64.
+            - **target** (Tensor) - For class indices, tensor of shape :math:`(N)`, data type must be int64. The value must be in range [0, C).
             - **weight** (Tensor, optional) - A rescaling weight applied to the loss of each batch element.
               If not None, the shape is :math:`(C,)`, data type must be float32. Default: ``None`` .
             - **reduction** (str, optional) - Apply specific reduction method to the output: ``'none'`` , ``'mean'`` ,
