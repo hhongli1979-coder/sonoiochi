@@ -19,20 +19,21 @@ fmod:
         other (Union[Tensor, Number]): the divisor.
 
     Returns:
-        Tensor, the shape is the same as the one after broadcasting,
-        and the data type is the one with higher precision or higher digits among the two inputs.
-
-    Raises:
-        TypeError: If `input` is not a Tensor.
+        Tensor
 
     Supported Platforms:
         ``Ascend``
 
     Examples:
         >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, mint
-        >>> input = Tensor(np.array([-4., -3.5, 0, 3.5, 4]), mindspore.float32)
-        >>> output = mint.fmod(input, 2.5)
+        >>> # case 1: When other is scalar:
+        >>> input = mindspore.tensor([-3., -2, -1, 3, 4, 5])
+        >>> output = mindspore.mint.fmod(input, 2)
         >>> print(output)
-        [-1.5 -1.   0.   1.   1.5]
+        [-1.  0. -1.  1.  0.  1.]
+        >>>
+        >>> # case 2: When other is a tensor:
+        >>> other = mindspore.tensor([-1., 1, 2, 2.5, 1.5, 1.7])
+        >>> output = mindspore.mint.fmod(input, other)
+        >>> print(output)
+        [ 0.         0.        -1.         0.5        1.         1.5999999]

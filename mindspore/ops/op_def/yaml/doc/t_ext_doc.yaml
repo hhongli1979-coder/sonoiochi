@@ -1,6 +1,6 @@
 t_ext:
     description: |
-        Transpose the input tensor.
+        Transpose a 2-D tensor. 0-D and 1-D tensor are returned as it is.
 
         .. warning::
             This is an experimental API that is subject to change or deletion.
@@ -9,23 +9,24 @@ t_ext:
             input (Tensor): The input tensor.
     
         Returns:
-            Tensor, transpose 2D tensor, return 1D tensor as it is.
-    
-        Raises:
-            ValueError: If the dimension of `input` is greater than 2.
-            ValueError: If `input` is empty.
-            TypeError: If `input` is not a tensor.
+            Tensor
     
         Supported Platforms:
             ``Ascend``
     
         Examples:
             >>> import mindspore
-            >>> import numpy as np
-            >>> from mindspore import Tensor, ops
-            >>> input = Tensor(np.array([[1, 2, 3], [4, 5, 6]]), mindspore.float32)
-            >>> output = ops.t_ext(input)
-            >>> print(output)
-            [[ 1. 4.]
-             [ 2. 5.]
-             [ 3. 6.]]
+            >>> # case 1: Input is a 0-D tensor
+            >>> mindspore.ops.t_ext(mindspore.tensor(6))
+            Tensor(shape=[], dtype=Int64, value= 6)
+            >>>
+            >>> # case 2: Input is a 1-D tensor
+            >>> mindspore.ops.t_ext(mindspore.tensor([1, 2]))
+            Tensor(shape=[2], dtype=Int64, value= [1, 2])
+            >>>
+            >>> # case 3: Input is a 2-D tensor
+            >>> mindspore.ops.t_ext(mindspore.tensor([[1, 2, 3], [2, 3, 4]]))
+            Tensor(shape=[3, 2], dtype=Int64, value=
+            [[1, 2],
+             [2, 3],
+             [3, 4]])
