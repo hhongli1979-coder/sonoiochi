@@ -35,17 +35,18 @@ class VirtualViewInsertProcesser {
  private:
   using ViewDependenceMap = std::unordered_map<AnfNodePtr, AnfNodePtr>;
   using ViewModificationMap = std::unordered_map<AnfNodePtr, std::unordered_map<AnfNodePtr, bool>>;
-  using ViewChainMap = std::unordered_map<AnfNodePtr, CNodePtrList>;
+  using ViewChainMap = std::unordered_map<AnfNodePtr, AnfNodePtrList>;
 
   static constexpr auto kIsVirtualViewOp = "is_virtual_view_op";
   static constexpr auto kOriginalViewOp = "view_op";
 
-  AnfNodePtr CreateVirtualViewNode(const CNodePtr &view_output, AnfNodePtr *last_umonad);
+  void InitViewInfoFromParams();
+  AnfNodePtr ReplaceWithParameter(const AnfNodePtr &node, const AnfNodePtrList &params);
+  std::pair<AnfNodePtr, AnfNodePtrList> GetViewInfo(const AnfNodePtr &param, const AnfNodePtrList &params);
+  AnfNodePtr CreateVirtualViewNode(const AnfNodePtr &view_output, AnfNodePtr *last_umonad);
   void ResetViewModificationStatus(const AnfNodePtr &view_output);
-  void VirtualViewInsertAction(const CNodePtr &cnode, const CNodePtr &view_cnode);
+  void VirtualViewInsertAction(const CNodePtr &cnode, const AnfNodePtr &view_node);
   void UpdateViewModificationStatus(const AnfNodePtr &input_node);
-  void UpdateViewChains(const CNodePtr &view_cnode);
-  AnfNodePtr FindViewRootNode(const CNodePtr &view_cnode);
   void ProcessViewNode(const CNodePtr &cnode);
   void ProcessInplaceNode(const CNodePtr &cnode);
   void CheckAndInsertVirtualViewOp(const CNodePtr &cnode);
