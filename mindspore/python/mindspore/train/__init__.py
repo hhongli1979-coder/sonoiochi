@@ -32,7 +32,6 @@ from mindspore.train.callback import Callback, LossMonitor, TimeMonitor, ModelCh
     CheckpointConfig, RunContext, LearningRateScheduler, SummaryLandscape, FlopsUtilizationCollector, \
     History, LambdaCallback, ReduceLROnPlateau, EarlyStopping, OnRequestExit, BackupAndRestore, TrainFaultTolerance
 from mindspore.train.summary import SummaryRecord
-from mindspore.train.train_thor import ConvertNetUtils, ConvertModelUtils
 from mindspore.train.metrics import *
 from mindspore.train.data_sink import data_sink
 
@@ -44,5 +43,4 @@ __all__ = ["Model", "DatasetHelper", "connect_network_with_dataset", "build_trai
            "restore_group_info_list"]
 __all__.extend(callback.__all__)
 __all__.extend(summary.__all__)
-__all__.extend(train_thor.__all__)
 __all__.extend(metrics.__all__)
