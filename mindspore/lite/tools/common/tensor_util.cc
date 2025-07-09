@@ -21,7 +21,6 @@
 #include "abstract/utils.h"
 #include "nnacl/op_base.h"
 #include "ir/tensor_api.h"
-#include "ir/device_address_maker.h"
 
 namespace mindspore::lite {
 namespace {
