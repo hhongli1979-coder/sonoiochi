@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "infer/sample_distorted_bounding_box_v2.h"
 
 #include <set>
 
@@ -33,7 +34,6 @@
 #include "mindspore/ops/op_def/image_ops.h"
 #include "mindspore/ops/op_def/op_name.h"
 #include "ops/primitive_c.h"
-#include "infer/sample_distorted_bounding_box_v2.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
