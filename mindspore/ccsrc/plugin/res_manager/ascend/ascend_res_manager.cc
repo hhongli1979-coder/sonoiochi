@@ -375,7 +375,6 @@ bool AscendResManager::AllocateMemory(DeviceAddress *const &address, uint32_t st
     stream_id = address->stream_id();
   }
 
-
   device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(),
                                                   address->need_recycle(), stream_id);
   if (!device_ptr) {
@@ -916,8 +915,8 @@ bool AscendResManager::AsyncDeviceToHost(const DeviceSyncPtr &dst_device_sync, c
   MS_EXCEPTION_IF_NULL(dst_device_address);
   MS_EXCEPTION_IF_NULL(src_device_address);
   if (src_device_address->GetTensorStorageInfo() != nullptr || dst_device_address->GetTensorStorageInfo() != nullptr) {
-    MS_LOG(EXCEPTION) << "Invalid sync device to host for tensor storage info in device address:"
-                      << src_device_address->ToString() << " and:" << dst_device_address->ToString();
+    MS_LOG(WARNING) << "Invalid sync device to host for tensor storage info in device address:"
+                    << src_device_address->ToString() << " and:" << dst_device_address->ToString();
   }
   BindDeviceToCurrentThread(false);
   // Check hete info.
