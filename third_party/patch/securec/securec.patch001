@@ -10,7 +10,7 @@ diff -uprN securec_original/CMakeLists.txt securec_modified/CMakeLists.txt
 +set(CMAKE_VERBOSE_MAKEFILE on)
 +if(NOT MSVC)
 +    if(CMAKE_SYSTEM_NAME MATCHES "Windows")
-+        add_compile_definitions(SECUREC_ONLY_DELARE_MEMSET)
++        add_compile_definitions(SECUREC_ONLY_DECLARE_MEMSET)
 +        SET(CMAKE_C_FLAGS "$ENV{CFLAGS} -fno-inline-functions -fno-omit-frame-pointer \
 +            -fstack-protector-all -fPIC -D_FORTIFY_SOURCE=2 -O2")
 +    elseif(NOT "${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU") # mac and lite packages using clang

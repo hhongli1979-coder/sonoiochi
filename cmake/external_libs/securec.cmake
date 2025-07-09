@@ -62,6 +62,10 @@ if(BUILD_LITE)
     endif()
 endif()
 
+if(CMAKE_SYSTEM_NAME MATCHES "Windows")
+    add_compile_definitions(SECUREC_ONLY_DECLARE_MEMSET)
+endif()
+
 mindspore_add_pkg(securec
         VER 1.1.16
         LIBS securec
