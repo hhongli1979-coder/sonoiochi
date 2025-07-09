@@ -31,9 +31,6 @@
 #include "utils/log_adapter.h"
 #include "include/common/visible.h"
 
-#ifdef PARALLEL_INFERENCE
-#define BIND_CORE
-#endif
 #ifdef __ANDROID__
 #define BIND_CORE
 #include <sched.h>
