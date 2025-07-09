@@ -15,6 +15,7 @@
  */
 
 #include "backend/common/pass/other/convert_pad_v3_paddings.h"
+#include <iterator>
 #include <vector>
 #include <memory>
 #include <utility>
@@ -274,7 +275,10 @@ const AnfNodePtr ConvertBasePaddings::OptimizePaddingsValue(const FuncGraphPtr &
     std::transform(tmp_r.begin(), tmp_r.end(), std::back_inserter(opt_paddings_data), [](const T &val) { return val; });
   }
   // Create ValueNode
-  auto extend_paddings = CreateValueNodeWithKernelInfo(graph, MakeValue(opt_paddings_data));
+  ValuePtrList values;
+  std::transform(opt_paddings_data.begin(), opt_paddings_data.end(), std::back_inserter(values),
+                 [](T v) { return std::make_shared<Int64Imm>(static_cast<int64_t>(v)); });
+  auto extend_paddings = CreateValueNodeWithKernelInfo(graph, std::make_shared<ValueTuple>(values));
   return extend_paddings;
 }
 

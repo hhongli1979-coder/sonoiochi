@@ -32,10 +32,11 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_z.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore::prim {
 void CheckDropout2dExtInputs(const PrimitivePtr &primitive, const AbstractBasePtrList &input_args) {
-  auto p_opt = GetScalarValue<float>(input_args[kIndex1]->GetValue());
+  auto p_opt = GetScalarValue<pyfloat>(input_args[kIndex1]->GetValue());
   if (p_opt.has_value()) {
     auto p_value = static_cast<double>(p_opt.value());
     if (p_value < 0 || p_value > 1) {
@@ -82,7 +83,7 @@ BeginFunction(Dropout2dExt, input, p, training, inplace, seed, offset) {
     auto is_dynamic = Call(std::make_shared<Primitive>("IsShapeUnKnown"), input_shape);
     auto noise_shape = If(is_dynamic, dynamic_noise_shape, static_noise_shape);
     auto empty = Call(Prim(NewEmpty), input, noise_shape, Value(kNone), Value(kNone));
-    auto noise_p = Call(Prim(ScalarSub), Value<float>(1.0), p);
+    auto noise_p = Call(Prim(ScalarSub), Value<pyfloat>(1.0), p);
     auto bernoulli_out = Call(Prim(InplaceBernoulliScalar), empty, noise_p, seed, offset);
     auto noise = Call(Prim(InplaceDivs), bernoulli_out, noise_p);
 

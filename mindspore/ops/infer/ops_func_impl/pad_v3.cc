@@ -122,38 +122,36 @@ void ReflectModeCheck(const std::string &prim_name, const int64_t paddings_size,
   (void)CheckAndConvertUtils::CheckInteger("input dims for reflect mode", x_rank, kLessEqual, kReflectMaxDims,
                                            prim_name);
   if (paddings_size == kPaddingsSizeTwo) {
-    if (paddings_val[0] >= x_shape[kInputIndex2] || paddings_val[1] >= x_shape[kInputIndex2]) {
+    if (paddings_val[0] >= x_shape[kIndex2] || paddings_val[1] >= x_shape[kIndex2]) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name
                                << "' reflect mode, Padding size must be less than the corresponding input dimension"
                                << ", but got: padding (" << paddings_val[0] << ',' << paddings_val[1]
-                               << ") at dimension 2 of input:[" << x_shape[kInputIndex2] << "]";
+                               << ") at dimension 2 of input:[" << x_shape[kIndex2] << "]";
     }
   }
   if (paddings_size == kPaddingsSizeFour) {
-    if (paddings_val[0] >= x_shape[kInputIndex3] || paddings_val[1] >= x_shape[kInputIndex3]) {
+    if (paddings_val[0] >= x_shape[kIndex3] || paddings_val[1] >= x_shape[kIndex3]) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name
                                << "' reflect mode, Padding size must be less than the corresponding input dimension"
                                << ", but got: padding (" << paddings_val[0] << ',' << paddings_val[1]
-                               << ") at dimension 3 of input:[" << x_shape[kInputIndex3] << "]";
+                               << ") at dimension 3 of input:[" << x_shape[kIndex3] << "]";
     }
-    if (paddings_val[kInputIndex2] >= x_shape[kInputIndex2] || paddings_val[kInputIndex3] >= x_shape[kInputIndex2]) {
+    if (paddings_val[kIndex2] >= x_shape[kIndex2] || paddings_val[kIndex3] >= x_shape[kIndex2]) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name
                                << "' reflect mode, Padding size must be less than the corresponding input dimension"
-                               << ", but got: padding (" << paddings_val[kInputIndex2] << ','
-                               << paddings_val[kInputIndex3] << ") at dimension 2 of input:[" << x_shape[kInputIndex2]
-                               << "]";
+                               << ", but got: padding (" << paddings_val[kIndex2] << ',' << paddings_val[kIndex3]
+                               << ") at dimension 2 of input:[" << x_shape[kIndex2] << "]";
     }
   }
 }
 
-abstract::ShapePtr PaddingNoTensor(const PrimitivePtr &primitive, const std::vector<int64_t> &paddings_shape,
-                                   const std::vector<int64_t> &x_shape, Mode mode) {
-  (void)CheckAndConvertUtils::CheckInteger("paddings_dim", SizeToLong(paddings_shape.size()), kEqual, kDim1, "PadV3");
-  (void)CheckAndConvertUtils::CheckInteger("paddings_length", paddings_shape[kIndex0], kLessEqual,
-                                           SizeToLong(x_shape.size() * nTwo), "PadV3");
+abstract::ShapePtr PaddingWithOnlyPaddingLength(const PrimitivePtr &primitive, const std::vector<int64_t> &x_shape,
+                                                size_t padding_length) {
+  (void)CheckAndConvertUtils::CheckInteger("paddings_length", SizeToLong(padding_length), kLessEqual,
+                                           SizeToLong(x_shape.size() * nTwo), primitive->name());
   size_t pad_dim = 0;
-  if (paddings_shape.size() >= 1) {
-    pad_dim = paddings_shape[0] / nTwo;
+  if (padding_length >= 1) {
+    pad_dim = padding_length / nTwo;
   }
   auto out_shape = x_shape;
   auto dim_size = x_shape.size();
@@ -161,6 +159,12 @@ abstract::ShapePtr PaddingNoTensor(const PrimitivePtr &primitive, const std::vec
     out_shape[i] = abstract::Shape::kShapeDimAny;
   }
   return std::make_shared<abstract::Shape>(out_shape);
+}
+
+abstract::ShapePtr PaddingNoTensor(const PrimitivePtr &primitive, const std::vector<int64_t> &paddings_shape,
+                                   const std::vector<int64_t> &x_shape) {
+  (void)CheckAndConvertUtils::CheckInteger("paddings_dim", SizeToLong(paddings_shape.size()), kEqual, kDim1, "PadV3");
+  return PaddingWithOnlyPaddingLength(primitive, x_shape, paddings_shape[kIndex0]);
 }
 
 std::pair<bool, bool> CheckAscendInputDimAnfFetchPaddingInfo(const PrimitivePtr &primitive, const size_t &x_dim,
@@ -229,7 +233,7 @@ std::vector<std::pair<int64_t, int64_t>> PadV3DealWithPaddings(const PrimitivePt
   if (is_paddings_changed) {
     // (0, 1, 2, 3, 4, 5, 6, 7) -> (6, 7, 4, 5, 2, 3, 0, 1)
     std::reverse(paddings_val.begin(), paddings_val.end());
-    for (size_t i = 1; i < paddings_val.size(); i += kInputIndex2) {
+    for (size_t i = 1; i < paddings_val.size(); i += kIndex2) {
       std::swap(paddings_val[i - 1], paddings_val[i]);
     }
   } else {
@@ -265,7 +269,7 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
 
-  auto x_shape_ptr = input_args[kInputIndex0]->GetShape();
+  auto x_shape_ptr = input_args[kIndex0]->GetShape();
   MS_EXCEPTION_IF_NULL(x_shape_ptr);
   if (x_shape_ptr->IsDimUnknown()) {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
@@ -287,21 +291,29 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
   auto paddings_contiguous = paddings_contiguous_opt.value();
 
   std::vector<int64_t> ori_paddings_val;
-  auto padding_type = input_args[kInputIndex1]->GetType();
+  auto padding_type = input_args[kIndex1]->GetType();
   if (padding_type->isa<TensorType>()) {
-    auto paddings_shape = input_args[kInputIndex1]->GetShape()->GetShapeVector();
+    auto paddings_shape = input_args[kIndex1]->GetShape()->GetShapeVector();
     if (IsDynamic(paddings_shape)) {
       return std::make_shared<abstract::Shape>(std::vector<int64_t>(dim_size, abstract::Shape::kShapeDimAny));
     }
-    auto paddings_value = input_args[kInputIndex1]->GetValue();
+    auto paddings_value = input_args[kIndex1]->GetValue();
     MS_EXCEPTION_IF_NULL(paddings_value);
     if (paddings_value->ContainsValueAny()) {
-      return PaddingNoTensor(primitive, paddings_shape, x_shape, mode);
+      return PaddingNoTensor(primitive, paddings_shape, x_shape);
     }
     ori_paddings_val =
       CheckAndConvertUtils::CheckTensorIntValue("paddings value", paddings_value, prim_name, padding_type);
   } else if (padding_type->isa<Tuple>() || padding_type->isa<List>()) {
-    ori_paddings_val = CheckAndConvertUtils::CheckIntOrTupleInt("paddings value", input_args[1], prim_name);
+    auto ori_paddings_val_opt = GetArrayValue<int64_t>(input_args[kIndex1]->GetValue());
+    if (!ori_paddings_val_opt.has_value()) {
+      return std::make_shared<abstract::Shape>(std::vector<int64_t>(dim_size, abstract::Shape::kShapeDimAny));
+    }
+    auto ori_paddings_array = ori_paddings_val_opt.value();
+    if (ori_paddings_array.HasUnknownValue()) {
+      return PaddingWithOnlyPaddingLength(primitive, x_shape, ori_paddings_array.size());
+    }
+    ori_paddings_val = ori_paddings_array.ToVector();
   } else {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>(dim_size, abstract::Shape::kShapeDimAny));
   }

@@ -148,8 +148,8 @@ REG_EXPANDER_FUNC("ApplyMomentum").SetRealOutputIndices({1}).SetBody(BODYFUNC(ib
 });
 
 REG_EXPANDER_FUNC("Adam").SetBody(BODYFUNC(ib) {
-  // Check Inputs and Attrs
-  if (!CheckAttrs(ib, {"use_nesterov"}) || !CheckAllFormatsSame(ib)) {
+  // Check Inputs
+  if (!CheckAllFormatsSame(ib)) {
     return {};
   }
   const auto &var = ib->input(0);
@@ -202,7 +202,7 @@ REG_EXPANDER_FUNC("Adam").SetBody(BODYFUNC(ib) {
   auto v_new_sqrt = ib->Sqrt(v_new);
   auto v_new_sqrt_e = ib->Add(epsilon, v_new_sqrt);
   NodePtr div_res;
-  if (GetValue<bool>(ib->attr("use_nesterov"))) {
+  if (GetValue<bool>(ib->input(11)->GetValue())) {
     auto m_new_mul = ib->Mul(m_new, beta1);
     auto m_new_mul_add = ib->Add(m_new_mul, m_g);
     auto lr_mul = ib->Mul(lr_t, m_new_mul_add);
@@ -270,7 +270,7 @@ REG_EXPANDER_FUNC("RmsNorm").SetBody(BODYFUNC(ib) {
     return {};
   }
   auto gamma = ib->input(kIndex1);
-  auto eps = ib->input(kIndex2);
+  auto eps = ib->ScalarToTensor(ib->input(kIndex2), kFloat32);
 
   auto compute_type = kNumberTypeFloat32;
   auto x_type = x->GetDtype()->type_id();
@@ -332,11 +332,15 @@ REG_EXPANDER_FUNC("RmsNormGrad").SetBody(BODYFUNC(ib) {
 REG_EXPANDER_FUNC("LeakyReLUExt").SetBody(BODYFUNC(ib) {
   auto input = ib->input(kIndex0);
   auto alpha = ib->input(kIndex1);
-  if (alpha->GetDtype() != TypeIdToType(kNumberTypeFloat32)) {
-    MS_LOG(INFO) << "In LeakyReLU, negative_slope's dtype must be float32, but got " << alpha->GetDtype()->ToString();
+  MS_EXCEPTION_IF_NULL(alpha->GetDtype());
+  const auto &alpha_type_id = alpha->GetDtype()->type_id();
+  if (alpha_type_id != kNumberTypeFloat32 && alpha_type_id != kNumberTypeFloat64) {
+    MS_LOG(INFO) << "In LeakyReLU, negative_slope's dtype must be float32 or float64, but got "
+                 << alpha->GetDtype()->ToString();
     return {};
   }
   auto f32 = TypeIdToType(kNumberTypeFloat32);
+  alpha = ib->ScalarToTensor(alpha, f32);
   auto need_cast = input->GetDtype() != f32;
   auto cast_1 = need_cast ? ib->Cast(input, f32) : input;
   auto mul = ib->Mul(cast_1, alpha);
@@ -587,7 +591,7 @@ REG_EXPANDER_FUNC("BatchNormGatherStatsWithCounts").SetRealOutputIndices({0, 1})
   auto global_square_sum = ib->ReduceSum(square_sum_all, ib->Value(reduce_axis), ib->Value(false));
   auto global_mean = ib->Div(global_sum, global_counts);
   auto global_var = ib->Sub(ib->Div(global_square_sum, global_counts), ib->Mul(global_mean, global_mean));
-  auto global_invstd = ib->Reciprocal(ib->Sqrt(ib->Add(global_var, eps)));
+  auto global_invstd = ib->Reciprocal(ib->Sqrt(ib->Add(global_var, ib->ScalarToTensor(eps, kFloat32))));
   NodePtrList results{global_mean, global_invstd};
   // update running_mean
   if (running_mean->GetDtype()->type_id() != kMetaTypeNone) {

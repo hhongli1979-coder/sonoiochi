@@ -25,6 +25,7 @@
 #include "kernel/ascend/acl_ir/acl_convert.h"
 #include "kernel/ascend/acl_ir/op_api_convert.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/core/include/mindapi/base/types.h"
 
 namespace mindspore {
 namespace kernel {
@@ -34,8 +35,8 @@ void CrossEntropyLossAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> 
   const auto &reduction_imm = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex3]);
   reduction_ = ops::ConvertReductionStrForAclnn(reduction_imm);
   ignore_index_ = device::ascend::ConvertKernelTensor<int64_t>(inputs[kIndex4]);
-  label_smoothing_ = static_cast<double>(device::ascend::ConvertKernelTensor<float>(inputs[kIndex5]));
-  lse_square_scale_for_zloss_ = static_cast<double>(device::ascend::ConvertKernelTensor<float>(inputs[kIndex6]));
+  label_smoothing_ = static_cast<double>(device::ascend::ConvertKernelTensor<pyfloat>(inputs[kIndex5]));
+  lse_square_scale_for_zloss_ = static_cast<double>(device::ascend::ConvertKernelTensor<pyfloat>(inputs[kIndex6]));
   return_zloss_ = device::ascend::ConvertKernelTensor<bool>(inputs[kIndex7]);
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], reduction_, ignore_index_, label_smoothing_,
                         lse_square_scale_for_zloss_, return_zloss_, outputs[kIndex0], outputs[kIndex1],
