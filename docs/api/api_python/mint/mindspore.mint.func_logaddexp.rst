@@ -4,7 +4,7 @@ mindspore.mint.logaddexp
 .. py:function:: mindspore.mint.logaddexp(input, other)
 
     计算输入的指数和的对数。
-    该函数可以很好地解决统计学中的一个问题，即计算得到的事件概率可能非常小，以至于超出正常浮点数的范围。
+    该函数可以很好地解决统计学中计算得到的事件概率过小（超过了正常浮点数表达的范围）的问题。
 
     .. math::
 
@@ -14,12 +14,8 @@ mindspore.mint.logaddexp
         这是一个实验性API，后续可能修改或删除。
 
     参数：
-        - **input** (Tensor) - 输入Tensor。其数据类型必须是float。
-        - **other** (Tensor) - 输入Tensor。其数据类型必须是float。如果 `input` 的shape不等于 `other` 的shape，它们必须被广播成相同shape。
+        - **input** (Tensor) - 输入tensor。
+        - **other** (Tensor) - 输入tensor。
 
     返回：
-        Tensor，数据类型与输入 `input` 和 `other` 相同。
-
-    异常：
-        - **TypeError** - `input` 或 `other` 不是Tensor。
-        - **TypeError** - `input` 或 `other` 的数据类型不是float。
+        Tensor
