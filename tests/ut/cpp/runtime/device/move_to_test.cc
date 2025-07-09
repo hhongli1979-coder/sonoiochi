@@ -90,7 +90,7 @@ TEST_F(MoveToTest, TestNoNeedMove) {
   std::vector<int64_t> input = {2, 2, 2, 2};
   TypePtr type = kInt64;
   auto src_tensor = std::make_shared<tensor::Tensor>(input, type);
-  auto ptr = std::make_shared<CPUDeviceAddress>(input.data(), input.size() * sizeof(int64_t));
+  auto ptr = std::make_shared<CPUDeviceAddress>(input.data(), input.size() * sizeof(int64_t), kCPUDevice);
   src_tensor->set_device_address(ptr);
   auto dst_tensor = tensor::empty(src_tensor->data_type(), src_tensor->shape(), device::DeviceType::kCPU);
   dst_tensor->set_device_address(nullptr);

@@ -188,7 +188,7 @@ void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
 }  // namespace
 
 DeviceAddressPtr CPUResManager::CreateDeviceAddress() const {
-  auto device_address = std::make_shared<CPUDeviceAddress>();
+  auto device_address = std::make_shared<CPUDeviceAddress>(nullptr, 0, kCPUDevice);
   device_address->SetDeviceType(res_key_.device_name_);
   device_address->set_device_id(res_key_.device_id_);
   return device_address;

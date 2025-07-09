@@ -110,12 +110,12 @@ void CPUKernelRuntime::AssignKernelOutputAddress(const session::KernelGraph *ker
 
 DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) const {
-  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id);
+  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, kCPUDevice);
 }
 
 DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id, const KernelWithIndex &node_index) const {
-  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index);
+  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index, kCPUDevice, 0);
 }
 
 tensor::TensorPtr CPUKernelRuntime::CreateTensorForOutput(session::KernelGraph *kernel_graph, const CNodePtr &node,

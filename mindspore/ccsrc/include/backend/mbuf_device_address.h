@@ -24,10 +24,9 @@ namespace mindspore {
 namespace device {
 class MbufDeviceAddress : public device::DeviceAddress {
  public:
-  MbufDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
   MbufDeviceAddress(void *ptr, size_t size, const ShapeVector &shape, TypeId type, const std::string &device_name,
                     uint32_t device_id)
-      : DeviceAddress(ptr, size) {
+      : DeviceAddress(ptr, size, device_name) {
     auto tensor_shape = std::make_shared<abstract::TensorShape>();
     tensor_shape->SetShapeVector(shape);
     auto tensor_type = std::make_shared<TensorType>(TypeIdToType(type));

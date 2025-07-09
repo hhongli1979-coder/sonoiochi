@@ -584,9 +584,8 @@ std::vector<void *> AscendResManager::AllocateContinuousMemory(const std::vector
 DeviceAddressPtr AscendResManager::CreateDeviceAddress() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_address = std::make_shared<AscendDeviceAddress>();
-  device_address->SetDeviceType(
-    device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET)));
+  auto device_address = std::make_shared<AscendDeviceAddress>(nullptr, 0, kAscendDevice);
+  device_address->SetDeviceType(device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET)));
   device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   return device_address;
 }

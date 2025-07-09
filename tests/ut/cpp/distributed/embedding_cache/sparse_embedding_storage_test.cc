@@ -49,7 +49,7 @@ TEST_F(TestSparseEmbeddingStorage, DISABLED_test_sparse_embedding_storage) {
   std::unique_ptr<float[]> embedding_table = std::make_unique<float[]>(capacity * embedding_dim);
 
   DeviceAddressPtr device_address =
-    std::make_shared<CPUDeviceAddress>(embedding_table.get(), capacity * embedding_dim * sizeof(float));
+    std::make_shared<CPUDeviceAddress>(embedding_table.get(), capacity * embedding_dim * sizeof(float), kCPUDevice);
   EXPECT_NE(device_address, nullptr);
   UserDataPtr user_data = std::make_shared<UserData>();
   user_data->set<CPUHashTable<int, float>>(kUserDataData,
@@ -123,7 +123,7 @@ TEST_F(TestSparseEmbeddingStorage, DISABLED_test_sparse_embedding_storage_export
   std::unique_ptr<float[]> embedding_table = std::make_unique<float[]>(capacity * embedding_dim);
 
   DeviceAddressPtr device_address =
-    std::make_shared<CPUDeviceAddress>(embedding_table.get(), capacity * embedding_dim * sizeof(float));
+    std::make_shared<CPUDeviceAddress>(embedding_table.get(), capacity * embedding_dim * sizeof(float), kCPUDevice);
   EXPECT_NE(device_address, nullptr);
   UserDataPtr user_data = std::make_shared<UserData>();
   user_data->set<CPUHashTable<int, float>>(kUserDataData,

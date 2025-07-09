@@ -32,8 +32,10 @@ class LaunchKernel;
 namespace ascend {
 class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public DeviceAddress {
  public:
-  AscendDeviceAddress() : DeviceAddress() { SetDevicePtrDeleter(); }
-  explicit AscendDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
+  explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &device_name)
+      : DeviceAddress(ptr, size, device_name) {
+    SetDevicePtrDeleter();
+  }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id)
       : DeviceAddress(ptr, size, device_name, device_id) {
     SetDevicePtrDeleter();
@@ -53,8 +55,9 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public DeviceAddress {
       : DeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {
     SetDevicePtrDeleter();
   }
-  explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id)
-      : DeviceAddress(ptr, size, format, type_id) {
+  explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
+                               const std::string &device_name)
+      : DeviceAddress(ptr, size, format, type_id, device_name) {
     SetDevicePtrDeleter();
   }
   ~AscendDeviceAddress() = default;
@@ -65,7 +68,6 @@ class ASCEND_RES_MANAGER_EXPORT AscendDeviceAddress : public DeviceAddress {
 
  private:
   friend class AscendResManager;
-
 };
 using AscendDeviceAddressPtr = std::shared_ptr<AscendDeviceAddress>;
 }  // namespace ascend

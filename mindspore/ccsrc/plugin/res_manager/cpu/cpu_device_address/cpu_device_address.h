@@ -29,17 +29,18 @@ namespace device {
 namespace cpu {
 class CPU_RES_MANAGER_EXPORT CPUDeviceAddress : public DeviceAddress {
  public:
-  CPUDeviceAddress() : DeviceAddress() { SetDevicePtrDeleter(); }
-
-  CPUDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
-
-  CPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
-      : DeviceAddress(ptr, size, format, type_id) {
+  CPUDeviceAddress(void *ptr, size_t size, const std::string &device_name) : DeviceAddress(ptr, size, device_name) {
     SetDevicePtrDeleter();
   }
 
-  CPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const KernelWithIndex &node_index)
-      : DeviceAddress(ptr, size, format, type_id, node_index) {
+  CPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name)
+      : DeviceAddress(ptr, size, format, type_id, device_name) {
+    SetDevicePtrDeleter();
+  }
+
+  CPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const KernelWithIndex &node_index,
+                   const std::string &device_name, uint32_t device_id)
+      : DeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {
     SetDevicePtrDeleter();
   }
 
@@ -59,7 +60,6 @@ class CPU_RES_MANAGER_EXPORT CPUDeviceAddress : public DeviceAddress {
   bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size, const std::string &device_name,
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
                         const UserDataPtr &user_data = nullptr) const override;
-
 };
 }  // namespace cpu
 }  // namespace device

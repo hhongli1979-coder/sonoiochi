@@ -30,14 +30,16 @@ namespace device {
 namespace gpu {
 class GPUDeviceAddress : public DeviceAddress {
  public:
-  GPUDeviceAddress() : DeviceAddress() { SetDevicePtrDeleter(); }
-  GPUDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
-  GPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id)
-      : DeviceAddress(ptr, size, format, type_id) {
+  GPUDeviceAddress(void *ptr, size_t size, const std::string &device_name) : DeviceAddress(ptr, size, device_name) {
     SetDevicePtrDeleter();
   }
-  GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const KernelWithIndex &node_index)
-      : DeviceAddress(ptr, size, format, type_id, node_index) {
+  GPUDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name)
+      : DeviceAddress(ptr, size, format, type_id, device_name) {
+    SetDevicePtrDeleter();
+  }
+  GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const KernelWithIndex &node_index,
+                   const std::string &device_name, uint32_t device_id)
+      : DeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {
     SetDevicePtrDeleter();
   }
   GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
@@ -51,7 +53,6 @@ class GPUDeviceAddress : public DeviceAddress {
     SetDevicePtrDeleter();
   }
   ~GPUDeviceAddress() = default;
-
 
   bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size, const std::string &device_name,
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,

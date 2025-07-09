@@ -62,7 +62,7 @@ constexpr auto kLiteDeviceName = "LiteDevice";
 
 class LiteDeviceAddress : public device::DeviceAddress {
  public:
-  LiteDeviceAddress(void *ptr, size_t size) : device::DeviceAddress(ptr, size) {}
+  LiteDeviceAddress(void *ptr, size_t size) { address_common_ = std::make_shared<AddressCommon>(ptr, size); }
   void SetData(void *data) { set_ptr(data); }
   void ClearDeviceMemory() override {}
 };

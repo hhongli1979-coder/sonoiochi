@@ -394,13 +394,11 @@ using GraphDataInfoPtr = std::shared_ptr<GraphDataInfo>;
 class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
  public:
   using DeviceAddressPtr = std::shared_ptr<DeviceAddress>;
-  DeviceAddress();
+  DeviceAddress() = delete;
   explicit DeviceAddress(const AddressCommonPtr &address_common);
 
-  explicit DeviceAddress(void *ptr, size_t size);
-  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id);
-  explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                         const KernelWithIndex &node_index);
+  explicit DeviceAddress(void *ptr, size_t size, const std::string &device_name);
+  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name);
 
   explicit DeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id);
   explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name,

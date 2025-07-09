@@ -445,7 +445,7 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
         ps_mode = ps::PSContext::instance()->is_ps_mode();
 #endif
         if (node->isa<CNode>() && !common::AnfAlgo::IsCommunicationOp(node) && !ps_mode) {
-          auto new_address = std::make_shared<device::gpu::GPUDeviceAddress>(nullptr, address->GetSize());
+          auto new_address = std::make_shared<device::gpu::GPUDeviceAddress>(nullptr, address->GetSize(), kGPUDevice);
           // If a nop node is output, its previous node should be set.
           if (common::AnfAlgo::IsNopNode(node)) {
             auto pre_node = common::AnfAlgo::GetPrevNodeOutput(node, 0, true);

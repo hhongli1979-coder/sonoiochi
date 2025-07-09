@@ -51,8 +51,8 @@ using session::KernelGraph;
 
 class TestDeviceAddress : public DeviceAddress {
  public:
-  TestDeviceAddress() : DeviceAddress() {}
-  TestDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
+  TestDeviceAddress(void *ptr, size_t size, const std::string &device_name = "CPU")
+      : DeviceAddress(ptr, size, device_name) {}
   TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
                     uint32_t device_id)
       : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}

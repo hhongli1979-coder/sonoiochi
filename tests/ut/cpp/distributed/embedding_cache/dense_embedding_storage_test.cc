@@ -46,7 +46,7 @@ TEST_F(TestDenseEmbeddingStorage, test_dense_embedding_storage) {
   std::unique_ptr<float[]> embedding_table = std::make_unique<float[]>(capacity * embedding_dim);
 
   DeviceAddressPtr device_address =
-    std::make_shared<CPUDeviceAddress>(embedding_table.get(), capacity * embedding_dim * sizeof(float));
+    std::make_shared<CPUDeviceAddress>(embedding_table.get(), capacity * embedding_dim * sizeof(float), kCPUDevice);
   EXPECT_NE(device_address, nullptr);
   EXPECT_NO_THROW(embed_storage.Initialize(device_address.get()));
 

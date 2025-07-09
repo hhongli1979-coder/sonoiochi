@@ -216,8 +216,8 @@ template <typename T>
 T GetDimValue(const std::vector<KernelTensor *> &inputs, const int index, const string kernel_name,
               const TypeId &dim_type) {
   size_t size = abstract::TypeIdSize(dim_type);
-  auto dim_gpu_addr =
-    std::make_shared<device::gpu::GPUDeviceAddress>(inputs[index]->device_ptr(), size, kOpFormat_DEFAULT, dim_type);
+  auto dim_gpu_addr = std::make_shared<device::gpu::GPUDeviceAddress>(inputs[index]->device_ptr(), size,
+                                                                      kOpFormat_DEFAULT, dim_type, kGPUDevice);
   int res = 0;
   device::ResKey res_key{device::DeviceType::kGPU, dim_gpu_addr->device_id()};
   auto res_manager = device::HalResManager::GetInstance().GetOrCreateResManager(res_key);
