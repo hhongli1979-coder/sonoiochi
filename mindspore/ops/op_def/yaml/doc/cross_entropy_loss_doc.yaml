@@ -45,7 +45,7 @@ cross_entropy_loss:
               Default: ``-100`` .
             - **label_smoothing** (float, optional) - Label smoothing values, a regularization tool used to prevent the model
               from overfitting when calculating Loss. This value must be 0.0 currently. Default: ``0.0`` .
-            - **lse_square_scalar_for_zloss** (float, optional) - The value range is [0.0, 1.0), not enabled for now, can only be 0.0. Default: ``0.0`` .
+            - **lse_square_scale_for_zloss** (float, optional) - The value range is [0.0, 1.0), not enabled for now, can only be 0.0. Default: ``0.0`` .
             - **return_zloss** (float, optional) - Not enabled for now, can only be ``False``. Default: ``False`` .
 
         Outputs:
@@ -58,7 +58,7 @@ cross_entropy_loss:
 
             - **log_prob** (Tensor) - the shape is :math:`(N, C)` with the same dtype as `input`.
             - **zloss** (Tensor) - the shape is :math:`(N,)` if `return_zloss` is True, or the shape is :math:`(0,)` with the same dtype as `input`. This parameter is disabled for now.
-            - **lse_for_zloss** (Tensor) - the shape is :math:`(N,)` if `lse_square_scalar_for_zloss` is not 0.0, or the shape is :math:`(0,)` with the same dtype as `input`. This parameter is disabled for now.
+            - **lse_for_zloss** (Tensor) - the shape is :math:`(N,)` if `lse_square_scale_for_zloss` is not 0.0, or the shape is :math:`(0,)` with the same dtype as `input`. This parameter is disabled for now.
 
 
         Raises:

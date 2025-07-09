@@ -24,6 +24,7 @@
 namespace mindspore {
 namespace ops {
 namespace {
+constexpr size_t kValidDim = 2;
 int64_t CrossEntropyLossCheckDimSame(const int64_t dim1, const int64_t dim2, const char *dim_name) {
   if (dim1 != abstract::Shape::kShapeDimAny && dim2 != abstract::Shape::kShapeDimAny && dim1 != dim2) {
     MS_EXCEPTION(ValueError) << "For 'CrossEntropyLoss', " << dim_name << "-dim of inputs should be the same, but got "
@@ -52,6 +53,10 @@ ShapeArray CrossEntropyLossFuncImpl::InferShape(const PrimitivePtr &primitive,
   ShapeVector input_shape = input->GetShape();
   ShapeVector target_shape = target->GetShape();
   ShapeVector weight_shape = !weight->IsNone() ? weight->GetShape() : ShapeVector{abstract::Shape::kShapeDimAny};
+  if (!IsDynamicRank(input_shape) && input_shape.size() != kValidDim) {
+    MS_EXCEPTION(ValueError) << "For 'CrossEntropyLoss', 'input' must be 2-D Tensor, but got " << input_shape.size()
+                             << "-D Tensor.";
+  }
   auto shape_info = CrossEntropyLossGetShapeInfo(input_shape, target_shape, weight_shape);
   auto N = shape_info[0];
   auto C = shape_info[1];

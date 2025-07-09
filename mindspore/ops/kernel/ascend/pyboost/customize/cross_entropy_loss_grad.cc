@@ -24,6 +24,7 @@
 #include "mindspore/ccsrc/pyboost/pyboost_utils.h"
 #include "kernel/ascend/pyboost/aclnn_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
+#include "pyboost/functions/auto_generate/functions.h"
 
 namespace mindspore {
 namespace kernel {
@@ -49,24 +50,45 @@ tensor::TensorPtr CrossEntropyLossGradAscendCustomize(
                                 lse_for_zloss);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
 
+  TensorPtr target_contiguous = target;
+  if (!target->is_contiguous()) {
+    MS_LOG(DEBUG) << "For CrossEntropyLossGrad, 'target' is not contiguous.";
+    target_contiguous = contiguous(target);
+  }
+  TensorPtr weight_contiguous = nullptr;
+  if (weight.has_value()) {
+    auto weight_tensor = weight.value();
+    if (!weight_tensor->is_contiguous()) {
+      MS_LOG(DEBUG) << "For CrossEntropyLossGrad, 'weight' is not contiguous.";
+      weight_contiguous = contiguous(weight_tensor);
+    } else {
+      weight_contiguous = weight_tensor;
+    }
+  }
+
   // Async
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
-    [op, grad_loss, log_prob, target, weight, grad_zloss, lse_for_zloss, reduction_value, ignore_index_imm,
-     label_smoothing_imm, lse_square_scale_for_zloss_imm]() {
+    [op, grad_loss, log_prob, target_contiguous, weight_contiguous, grad_zloss, lse_for_zloss, reduction_value,
+     ignore_index_imm, label_smoothing_imm, lse_square_scale_for_zloss_imm]() {
       MS_LOG(DEBUG) << "Run device task CrossEntropyLossGrad start";
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
+
+      std::optional<TensorPtr> weight_opt;
+      if (weight_contiguous) {
+        weight_opt = weight_contiguous;
+      }
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), grad_loss, log_prob, target, weight, grad_zloss,
+      PyBoostUtils::MallocOpInputs(op->device_context(), grad_loss, log_prob, target_contiguous, weight_opt, grad_zloss,
                                    lse_for_zloss);
       // Malloc for output tensors
       PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
-      LAUNCH_ACLNN(aclnnCrossEntropyLossGrad, device_context, op->stream_id(), grad_loss, log_prob, target, weight,
-                   grad_zloss, lse_for_zloss, reduction_value, ignore_index_imm, label_smoothing_imm,
-                   lse_square_scale_for_zloss_imm, outputs[0]);
+      LAUNCH_ACLNN(aclnnCrossEntropyLossGrad, device_context, op->stream_id(), grad_loss, log_prob, target_contiguous,
+                   weight_opt, grad_zloss, lse_for_zloss, reduction_value, ignore_index_imm, label_smoothing_imm,
+                   lse_square_scale_for_zloss_imm, outputs[kIndex0]);
       MS_LOG(DEBUG) << "Run device task CrossEntropyLossGrad end";
     }));
-  return op->outputs()[0];
+  return op->outputs()[kIndex0];
 }
 }  // namespace pyboost
 }  // namespace kernel
