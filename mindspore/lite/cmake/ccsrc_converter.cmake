@@ -24,8 +24,6 @@ if(MSLITE_ENABLE_CONVERTER)
             ${OPS_DIR}/kernel/common/kernel_factory.cc
             ${OPS_DIR}/kernel/common/format_utils.cc
             ${CCSRC_DIR}/utils/convert_utils.cc
-
-            ${SRC_DIR}/extendrt/lite_device_address.cc
             ${CCSRC_DIR}/runtime/device/res_manager/utils/convert_tensor_utils.cc
             )
 
