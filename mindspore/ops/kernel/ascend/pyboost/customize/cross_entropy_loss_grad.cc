@@ -63,10 +63,10 @@ tensor::TensorPtr CrossEntropyLossGradAscendCustomize(
       PyBoostUtils::MallocOpOutputs(op->device_context(), outputs);
       LAUNCH_ACLNN(aclnnCrossEntropyLossGrad, device_context, op->stream_id(), grad_loss, log_prob, target, weight,
                    grad_zloss, lse_for_zloss, reduction_value, ignore_index_imm, label_smoothing_imm,
-                   lse_square_scale_for_zloss_imm, outputs[0]);
+                   lse_square_scale_for_zloss_imm, outputs[kIndex0]);
       MS_LOG(DEBUG) << "Run device task CrossEntropyLossGrad end";
     }));
-  return op->outputs()[0];
+  return op->outputs()[kIndex0];
 }
 }  // namespace pyboost
 }  // namespace kernel
