@@ -13,11 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
+#include "infer/ops_func_impl/normal_float_tensor.h"
 #include <memory>
 #include <set>
 #include <string>
-#include "infer/ops_func_impl/normal_float_tensor.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ir/dtype.h"
 #include "utils/check_convert_utils.h"
