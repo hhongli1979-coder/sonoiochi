@@ -80,6 +80,10 @@ bool CondTensorToScalarPass::Run(const FuncGraphPtr &fg) {
         MS_LOG(ERROR) << cond_cnode_name << "'s shape is " << cond_cnode->Shape()->GetShapeVector() << " is not 1";
         return false;
       }
+      if (cond_cnode == nullptr) {
+        MS_LOG(WARNING) << cond_cnode_name << " is nullptr";
+        continue;
+      }
       auto reshape_node_name = cond_cnode->fullname_with_scope() + "_reshape";
       auto param_node = opt::BuildIntVecParameterNode(cur_fg, std::vector<int32_t>(), reshape_node_name);
       AnfNodePtrList inputs = {prim, cond_cnode, param_node};
