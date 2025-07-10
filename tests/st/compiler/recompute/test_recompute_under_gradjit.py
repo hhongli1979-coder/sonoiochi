@@ -182,6 +182,6 @@ def test_recompute_lazy_inline():
     net2 = Net()
     net1.blocks[0].recompute()
     x = Tensor(np.random.randint(low=0, high=64, size=(32, 32)).astype(np.float32))
-    grad1 = ops.grad(net1)(x)
-    grad2 = ops.grad(net2)(x)
+    grad1 = jit(ops.grad(net1), backend="ms_backend")(x)
+    grad2 = jit(ops.grad(net2), backend="ms_backend")(x)
     assert np.allclose(grad1, grad2)

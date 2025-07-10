@@ -346,7 +346,7 @@ bool IsEnableGraphPipeline() {
 #endif
 
   static bool enable_graph_pipeline = !common::IsDisableRuntimeConfig(common::kRuntimeGraphPipeline);
-  return enable_graph_pipeline && (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
+  return enable_graph_pipeline && JitPipelineCompiling();
 }
 
 size_t GetSystemMemorySize(const std::string &key) {
