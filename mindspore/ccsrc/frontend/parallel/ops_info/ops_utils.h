@@ -191,7 +191,8 @@ constexpr char CONCATINFO[] = "ConcatInfo";
 constexpr char STAND_ALONE_INFO[] = "StandAloneInfo";
 constexpr char GETNEXTINFO[] = "GetNextInfo";
 constexpr char VIRTUALDATASETINFO[] = "VirtualDatasetInfo";
-constexpr char FUNC_PARAM[] = "func_param";
+constexpr char PARAM_OUT_INDEX[] = "param_out_index";
+constexpr char INDEX_OPERATOR_INFO[] = "index_operator_info";
 constexpr char IN_LAYOUT[] = "in_layout";
 constexpr char OUT_LAYOUT[] = "out_layout";
 constexpr char DEVICE_MATRIX[] = "device_matrix";
@@ -458,6 +459,7 @@ constexpr char LOG_SOFTMAX[] = "LogSoftmax";
 constexpr char ACTIVATION[] = "Activation";
 constexpr char PRELU[] = "PReLU";
 constexpr char INDEX_INFO[] = "Index";
+constexpr char INDEX_ADD_EXT[] = "IndexAddExt";
 constexpr char FLOORDIV[] = "FloorDiv";
 constexpr char MAXPOOL[] = "MaxPool";
 constexpr char AVGPOOL[] = "AvgPool";
@@ -771,8 +773,10 @@ constexpr char GENERATOR[] = "Generator";
 constexpr char MEANEXT[] = "MeanExt";
 
 // pipeline
+constexpr int64_t DW_INDEX = 3;
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
 constexpr char MICRO[] = "micro";
+constexpr char VISITED[] = "visited";
 constexpr char SEQ_CHUNK[] = "seq_chunk";
 constexpr char ENABLE_PIPELINE_MEMORY_OPTIMIZE[] = "ENABLE_PIPELINE_MEMORY_OPTIMIZE";
 constexpr char DST_GLOBAL_RANK[] = "dst_global_rank";
@@ -786,6 +790,8 @@ constexpr char STAGE[] = "stage";
 constexpr auto MICRO_INTERLEAVED_TAG = "micro_interleaved_tag";
 constexpr char DEST_RANK[] = "dest_rank";
 constexpr char SRC_RANK[] = "src_rank";
+constexpr char ZBV[] = "zero_bubble_v";
+constexpr char V_SHAPE[] = "v_shape";
 constexpr char PIPELINE_PARAM[] = "pipeline_param";
 constexpr char PIPELINE_END[] = "pipeline_end";
 constexpr char PIPELINE_BEGIN[] = "pipeline_begin";
@@ -883,6 +889,7 @@ constexpr char ASCEND_QUANTV2[] = "QuantV2";
 constexpr char ASCEND_DEQUANT[] = "Dequant";
 constexpr char ANTI_QUANT[] = "AntiQuant";
 constexpr char MESHGRID[] = "Meshgrid";
+constexpr char FORWARD_TRANSPOSE_B[] = "forward_transpose_b";
 
 // Batch parallel black list
 constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";

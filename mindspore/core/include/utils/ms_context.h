@@ -124,7 +124,6 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_RECOVERY,
   MS_CTX_ENABLE_GE_HETEROGENOUS,
   MS_CTX_DISABLE_FORMAT_TRANSFORM,
-  MS_CTX_GRAD_COMM_OVERLAP,
   MS_CTX_RECOMPUTE_ALLGATHER_OVERLAP_FAGRAD,
   MS_CTX_ENABLE_TASK_OPT,
   MS_CTX_ENABLE_GRAD_COMM_OPT,
@@ -216,6 +215,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_OP_DEBUG_OPTION,
   MS_CTX_PP_1F1B_OVERLAP,
   MS_CTX_RECOMPUTE_COMM_OVERLAP,
+  MS_CTX_GRAD_COMM_OVERLAP,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -321,6 +321,9 @@ class MS_CORE_API MsContext {
   void set_jit_status(const JitStatus &status) { jit_status_ = status; }
   enum JitStatus jit_status() const { return jit_status_; }
 
+  void set_graph_pipeline_compiled(bool graph_pipeline_compiled) { graph_pipeline_compiled_ = graph_pipeline_compiled; }
+  bool graph_pipeline_compiled() const { return graph_pipeline_compiled_; }
+
  private:
   void RefreshExecutionMode();
   void RefreshMemoryOffload();
@@ -360,6 +363,7 @@ class MS_CORE_API MsContext {
   enum CellReuseLevel cell_reuse_level_ = CellReuseLevel::kNoCellReuse;
   bool not_convert_jit_{false};
   enum JitStatus jit_status_ = JitStatus::kNotJit;
+  bool graph_pipeline_compiled_ = false;
 
   std::optional<bool> enable_infer_boost_ = std::nullopt;
   std::set<std::string> ms_internal_enable_custom_kernel_list_;

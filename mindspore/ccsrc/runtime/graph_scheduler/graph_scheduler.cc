@@ -19,6 +19,7 @@
 #include <vector>
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/framework_ops.h"
+#include "mindspore/ops/op_def/math_op_name.h"
 #include "mindspore/core/mindrt/include/thread/threadpool.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
@@ -2245,11 +2246,11 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
   auto actor_name = graph_compiler_info.name_ + kDataPrepareActorNameSuffix;
   auto data_prepare_actor = std::make_shared<DataPrepareActor>(
     actor_name, memory_manager_aid_, debug_aid_, profiler_aid_, &graph_compiler_info, host_queue_ds_actor, host_queue);
+  MS_EXCEPTION_IF_NULL(data_prepare_actor);
   if (host_queue_ds_actor != nullptr) {
     data_prepare_actor->ref_device_tensors_ = host_queue_ds_actor->ref_device_tensors_;
   }
   MS_LOG(INFO) << "Create data prepare actor: " << actor_name;
-  MS_EXCEPTION_IF_NULL(data_prepare_actor);
   InsertActor(data_prepare_actor.get());
   return data_prepare_actor;
 }
@@ -2453,7 +2454,9 @@ bool IsNeedLinkControlArrowByMonad(const KernelGraphPtr &graph, const GraphCompi
 
   for (const auto &kernel : graph->execution_order()) {
     MS_EXCEPTION_IF_NULL(kernel);
-    if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName) {
+    if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName &&
+        common::AnfAlgo::GetCNodeName(kernel) != kMatmulReduceScatterOpName &&
+        common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatmulOpName) {
       MS_LOG(INFO) << "No need to link control arrow for graph:" << graph->ToString()
                    << " by kernel:" << kernel->fullname_with_scope();
       return false;
@@ -2490,7 +2493,9 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   for (const auto &kernel : execution_order) {
     MS_EXCEPTION_IF_NULL(kernel);
     MS_LOG(DEBUG) << "Graph " << graph->graph_id() << " execution order node: " << kernel->fullname_with_scope();
-    if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName) {
+    if (common::AnfAlgo::IsCommunicationOp(kernel) && common::AnfAlgo::GetCNodeName(kernel) != kMatMulAllReduceOpName &&
+        common::AnfAlgo::GetCNodeName(kernel) != kMatmulReduceScatterOpName &&
+        common::AnfAlgo::GetCNodeName(kernel) != kAllGatherMatmulOpName) {
       MS_LOG(DEBUG) << "Graph " << graph->graph_id()
                     << " execution order communication node: " << kernel->fullname_with_scope();
       (void)communication_nodes->emplace_back(kernel);

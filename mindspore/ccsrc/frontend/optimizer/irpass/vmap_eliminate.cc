@@ -660,8 +660,8 @@ AnfNodePtr HandleVmapCellList(const FuncGraphPtr &top_func_graph, const CNodePtr
                               ParamMappingVector *param_mapping_table) {
   AnfNodePtr vmap_fn_node = nullptr;
   auto cell_list_node = vmap_node->input(1);
-  CNodePtr cnode = cell_list_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cell_list_node);
+  CNodePtr cnode = cell_list_node->cast<CNodePtr>();
   auto inputs_size = cnode->size();
   if (inputs_size != (cell_size + 1)) {
     MS_EXCEPTION_WITH_NODE(ValueError, vmap_node)
@@ -1070,11 +1070,6 @@ bool ExpandVmapPrim::operator()(const FuncGraphPtr &, const OptimizerPtr &optimi
       vmap_fg_copy->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
       manager->AddFuncGraph(vmap_fg_copy);
       vmap_fn_node = NewValueNode(vmap_fg_copy);
-      if (parallel::IsPynativeParallel()) {
-        auto func_graph = GetValueNode<FuncGraphPtr>(vmap_fn_node);
-        MS_EXCEPTION_IF_NULL(func_graph);
-        func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, false);
-      }
 
       // get axis size, simultaneous correction the negative in_axes.
       auto vmap_app = user.first->cast<CNodePtr>();

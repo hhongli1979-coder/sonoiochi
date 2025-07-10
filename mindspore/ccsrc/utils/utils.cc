@@ -332,9 +332,10 @@ bool IsMemoryPoolRecycle() {
   static bool optimize_mem = !common::IsDisableAllocConfig(common::kAllocMemoryRecycle);
   static bool disable_ge_kernel = IsDisableGeKernel();
   auto context_ptr = MsContext::GetInstance();
-  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto is_ge = context_ptr->GetBackend() == kBackendGE;
   auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  return disable_ge_kernel && optimize_mem && mode == kGraphMode && task_sink;
+  return disable_ge_kernel && optimize_mem && is_ge && task_sink;
 }
 
 bool IsEnableGraphPipeline() {
@@ -494,6 +495,12 @@ bool GraphPipelineCompiling() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   return context->jit_status() == JitStatus::kGraphCompiling;
+}
+
+bool IsGraphPipelineCompiled() {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  return context->graph_pipeline_compiled();
 }
 
 bool JitRunning() {

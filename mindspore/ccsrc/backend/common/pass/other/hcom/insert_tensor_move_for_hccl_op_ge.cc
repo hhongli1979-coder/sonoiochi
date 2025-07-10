@@ -133,7 +133,8 @@ bool InsertTensorMoveForHcclOpGe::NeedInsertTensorMoveForSpecialCase(const AnfNo
   if (IsPrimitiveCNode(cur_node, prim::kPrimReceive)) {
     return false;
   }
-  if (IsPrimitiveCNode(cur_node, prim::kPrimAlltoAllVGE) || IsPrimitiveCNode(cur_node, prim::kPrimAllToAll)) {
+  if (IsOneOfPrimitiveCNode(cur_node, {prim::kPrimAlltoAllVGE, prim::kPrimAllToAll, prim::kPrimMatmulReduceScatter,
+                                       prim::kPrimAllGatherMatmul})) {
     return false;
   }
   // visited skip nop node.
@@ -157,11 +158,13 @@ bool InsertTensorMoveForHcclOpGe::NeedInsertTensorMove(const FuncGraphPtr &graph
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(input);
   MS_EXCEPTION_IF_NULL(cur_node);
+  MS_EXCEPTION_IF_NULL(input->abstract());
   auto tuple = input->abstract()->cast<abstract::AbstractTuplePtr>();
   if (tuple) {
     return false;
   }
-  if (IsPrimitiveCNode(cur_node, prim::kPrimAlltoAllVGE) || IsPrimitiveCNode(cur_node, prim::kPrimAllToAll)) {
+  if (IsOneOfPrimitiveCNode(cur_node, {prim::kPrimAlltoAllVGE, prim::kPrimAllToAll, prim::kPrimMatmulReduceScatter,
+                                       prim::kPrimAllGatherMatmul})) {
     return false;
   }
   if (IsNodeOutPutUsedByOtherRealKernel(graph, input, input_idx, cur_node)) {

@@ -31,6 +31,7 @@
 #include "base/base.h"
 #include "pipeline/jit/ps/action.h"
 #include "include/common/visible.h"
+#include "utils/ms_exception.h"
 
 namespace mindspore {
 // namespace to support pipeline structures definition
@@ -63,7 +64,11 @@ class JitCompilingScope {
 
 class GraphCompilingScope {
  public:
-  GraphCompilingScope() { MsContext::GetInstance()->set_jit_status(kGraphCompiling); }
+  GraphCompilingScope() {
+    MsContext::GetInstance()->set_jit_status(kGraphCompiling);
+    MsContext::GetInstance()->set_graph_pipeline_compiled(true);
+    UCEException::GetInstance().SetGraphPipelineCompiled(true);
+  }
   ~GraphCompilingScope() { MsContext::GetInstance()->set_jit_status(kNotJit); }
 };
 
@@ -135,7 +140,7 @@ void RecordIR(const size_t action_index, const size_t action_size, const std::st
 AbstractBasePtr ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden = false);
 void AddManagerForFuncGraphArgs(const ResourcePtr &resource, const ValuePtrList &arguments);
 void CheckInterpretNodeLineInfos();
-void SetHookForArgAbstract(const py::object &arg, abstract::AbstractBasePtr abs);
+void SetHookForArgAbstract(const ResourcePtr &resource, const py::object &arg, abstract::AbstractBasePtr abs);
 FRONTEND_EXPORT bool RunJitPipeline();
 FRONTEND_EXPORT void PreJit(const py::object &args, const py::object &kwargs);
 }  // namespace pipeline
