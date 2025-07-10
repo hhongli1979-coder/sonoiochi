@@ -184,7 +184,8 @@ int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &
     uint64_t sum_size = 0;
     while (index < params.size()) {
       auto &tensor = params[index];
-      if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
+      if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr ||
+          tensor->device_address()->GetDeviceType() == device::DeviceType::kCPU) {
         index += 1;
         continue;
       }
@@ -239,7 +240,8 @@ int ParamReplication::CopyParamsOneByOne(const std::vector<tensor::TensorPtr> &p
 
   for (size_t index = 0; index < params.size(); ++index) {
     auto &tensor = params[index];
-    if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr) {
+    if (tensor->device_address() == nullptr || tensor->device_address()->GetMutablePtr() == nullptr ||
+        tensor->device_address()->GetDeviceType() == device::DeviceType::kCPU) {
       MS_LOG(INFO) << "Device address is nullptr, skip copying parameter index = " << index << "/" << params.size()
                    << " " << (rank_id_ == src_rank ? " send" : " recv");
       continue;
