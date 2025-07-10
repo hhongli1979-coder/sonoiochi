@@ -38,7 +38,6 @@ struct AtomicWrapper {
     return *this;
   }
 
-  MS_LOG(INFO) << "MRTEST MSG";
   std::atomic<T> value_;
 };
 
@@ -74,6 +73,7 @@ class TaskIdOnStreamManager {
   }
 
   inline int64_t Query(uint32_t user_stream_id, uint32_t memory_stream_id) {
+    MS_LOG(INFO) << "MRTEST MSG";
     return status_[user_stream_id][memory_stream_id];
   }
 
