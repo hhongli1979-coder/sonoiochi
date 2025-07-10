@@ -1474,7 +1474,7 @@ class CustomOpBuilder:
             def __getattr__(self, op_name):
                 try:
                     op_func = getattr(self.module, op_name)
-                    return create_custom_prim("Custom" + op_name, op_func)
+                    return create_custom_prim("Custom_" + op_name, op_func)
                 except AttributeError:
                     raise AttributeError(f"Module '{self.mod_name}' has no attribute '{op_name}'")
 

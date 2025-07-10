@@ -108,6 +108,31 @@ def test_graphmode_add_import():
 
 
 @arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_graphmode_add_import_func():
+    """
+    Feature: CustomOpBuilder.
+    Description: Custom add op.
+    Expectation: success.
+    """
+    ms.set_device("Ascend")
+    ms.set_context(mode=ms.GRAPH_MODE, save_graphs=True, save_graphs_path="./graphs")
+    import graphmode_add
+    def func_add(x, y):
+        custom_mod = ModuleWrapper("graphmode_add", graphmode_add)
+        return custom_mod.add2(x, y, 1)
+
+    @ms.jit()
+    def add_net(x, y):
+        out = func_add(x, y)
+        return func_add(out, y)
+
+    x = np.array([1, 2, 3], dtype=np.float16)
+    y = np.array([4, 5, 6], dtype=np.float16)
+    output = add_net(ms.Tensor(x), ms.Tensor(y))
+    print(output)
+
+
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
 def test_graphmode_add_op_def():
     """
     Feature: CustomOpBuilder.
@@ -134,5 +159,7 @@ def test_graphmode_add_op_def():
     print(output)
 
 
-test_graphmode_add_op_def()
 # test_graphmode_add()
+test_graphmode_add_import()
+test_graphmode_add_import_func()
+# test_graphmode_add_op_def()
