@@ -59,6 +59,8 @@ constexpr size_t kIndex34 = 34;
 constexpr size_t kIndex35 = 35;
 constexpr size_t kIndex36 = 36;
 constexpr size_t kIndex37 = 37;
+constexpr size_t kIndex38 = 38;
+constexpr size_t kIndex39 = 39;
 // dim of shape
 constexpr size_t kDim0 = 0;
 constexpr size_t kDim1 = 1;
