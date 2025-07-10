@@ -200,7 +200,8 @@ int ParamReplication::CopyParamsInBatches(const std::vector<tensor::TensorPtr> &
 
       if (CALL_ASCEND_API(aclrtMemcpyAsync, dst_addr, tensor->Size(), src_addr, tensor->Size(),
                           ACL_MEMCPY_DEVICE_TO_DEVICE, stream_) != ACL_SUCCESS) {
-        MS_LOG(EXCEPTION) << "Copy data from device to device fail.";
+        MS_LOG(EXCEPTION) << "Async copy data from device to device fail," << " dst:" << dst_addr
+                          << " size:" << tensor->Size() << " src:" << src_addr << " size:" << tensor->Size();
       }
       sum_size += aligned_size;
       index += 1;
