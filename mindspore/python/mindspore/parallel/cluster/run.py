@@ -62,37 +62,64 @@ def get_args():
     """
     parser = ArgumentParser()
     parser.add_argument(
-        "--worker_num", type=int, default=8,
+        "--worker_num",
+        "--worker-num",
+        type=int,
+        default=8,
         help="the total number of nodes participating in the training, an integer variable, "
         "with a default value of 8."
     )
     parser.add_argument(
         "--local_worker_num",
-        type=int, default=8,
-        help="the number of nodes participating in local training, an integer variable, "
+        "--local-worker-num",
+        type=int,
+        default=8,
+        help="the number of workers participating in local training, an integer variable, "
         "with a default value of 8."
     )
     parser.add_argument(
+        "--nnodes",
+        type=int,
+        help="the number of nodes to start one distributed job, with a default value of 1."
+    )
+    parser.add_argument(
+        "--nproc_per_node",
+        "--nproc-per-node",
+        type=int,
+        help="the number of workers per node, with a default value of 8."
+    )
+    parser.add_argument(
         "--master_addr",
-        default="127.0.0.1", type=str,
+        "--master-addr",
+        default="127.0.0.1",
+        type=str,
         help="specifies the IP address or the host name of the scheduler and its data type is string."
         " Allowed values: valid IP addresses or valid host name."
     )
     parser.add_argument(
-        "--master_port", default=8118, type=int,
+        "--master_port",
+        "--master-port",
+        default=8118,
+        type=int,
         help="specifies the port number of the scheduler, and its data type is integer."
         " Allowed values: port numbers within the range of 1024 to 65535 that are not "
         "already in use."
     )
     parser.add_argument(
-        "--node_rank", default=-1, type=int,
+        "--node_rank",
+        "--node-rank",
+        default=-1,
+        type=int,
         help="specifies the rank of current physical node, and its data type is integer."
         " This parameter is used for rank id assignment for each process on the node."
         " If not set, MindSpore will assign rank ids automatically and"
         " rank id of each process on the same node will be continuous."
     )
     parser.add_argument(
-        "--log_dir", default="", type=str,
+        "--log_dir",
+        "--log-dir",
+        default="",
+        type=str,
         help="specifies the log output file path."
     )
     parser.add_argument(
@@ -105,6 +132,7 @@ def get_args():
     )
     parser.add_argument(
         "--cluster_time_out",
+        "--cluster-time-out",
         default=600,
         type=int,
         help="specifies time out window of cluster building procedure in second. "
@@ -114,6 +142,7 @@ def get_args():
     )
     parser.add_argument(
         "--bind_core",
+        "--bind-core",
         default=False,
         type=parse_and_validate_bind_core,
         help="specifies whether msrun should bind CPU cores to spawned processes. "
@@ -122,6 +151,7 @@ def get_args():
     )
     parser.add_argument(
         "--sim_level",
+        "--sim-level",
         default=-1,
         type=int,
         choices=[0, 1, 2, 3],
@@ -130,6 +160,7 @@ def get_args():
     )
     parser.add_argument(
         "--sim_rank_id",
+        "--sim-rank-id",
         default=-1,
         type=int,
         help="specifies simulation process's rank id. When this argument is set, only one process "
@@ -138,6 +169,7 @@ def get_args():
     )
     parser.add_argument(
         "--rank_table_file",
+        "--rank-table-file",
         default="",
         type=str,
         help="specifies rank table file path. This path is not used to initialize distributed job in "
@@ -145,6 +177,7 @@ def get_args():
     )
     parser.add_argument(
         "--worker_log_name",
+        "--worker-log-name",
         default="",
         type=str,
         help="Specifies the worker log file name as a string for current node; the default is worker_[rankid]. "
@@ -154,6 +187,7 @@ def get_args():
     )
     parser.add_argument(
         "--tail_worker_log",
+        "--tail-worker-log",
         default="-1",
         type=str,
         help="Only tail worker log to console when '--join=True' and the configured value should be within "
