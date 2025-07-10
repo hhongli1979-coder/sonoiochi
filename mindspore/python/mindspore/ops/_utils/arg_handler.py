@@ -16,8 +16,11 @@
 
 from mindspore.common import Tensor
 from mindspore.common import dtype as mstype
+from mindspore import ops
+from mindspore.ops.operations._sequence_ops import TensorToScalar
 
 from .arg_dtype_cast import DtypeToEnum, StringToEnum
+from . import arg_dtype_cast
 
 
 def arg_invalid_info(op_name, arg_name, arg_val):
@@ -126,6 +129,53 @@ def generator_handler(op_name, arg_name, inputs):
             new_inputs.append(input_)
     return tuple(new_inputs)
 
+
+_tensor_to_scalar = TensorToScalar()
+
+
+def scalar_tensor_to_scalar(op_name, arg_name, x):
+    """convert tensor to scalar"""
+    if isinstance(x, Tensor):
+        if len(x.shape) != 0:
+            raise ValueError(arg_invalid_info(op_name, arg_name, x),
+                             "Only support 0-dim tenor to scalar.")
+        if arg_dtype_cast.is_integral_mstype(x.dtype):
+            target_type = mstype.int64
+        elif arg_dtype_cast.is_floating_point_mstype(x.dtype):
+            target_type = mstype.float64
+        elif x.dtype == mstype.bool_:
+            target_type = mstype.bool_
+        else:
+            raise TypeError(arg_invalid_info(op_name, arg_name, x),
+                            "Only support integral, floating-point and bool tenor to scalar.")
+        return _tensor_to_scalar(ops.cast(x, target_type))
+    return x
+
+
+# xx_to_scalar, xx_to_int and etc. have different c++ implementation.
+# So a python interface for each is required.
+def scalar_tensor_to_int(op_name, arg_name, x):
+    """convert tensor to int"""
+    # type check is left to arg parser
+    return scalar_tensor_to_scalar(op_name, arg_name, x)
+
+
+def scalar_tensor_to_float(op_name, arg_name, x):
+    """convert tensor to float"""
+    return scalar_tensor_to_scalar(op_name, arg_name, x)
+
+
+def normalize_int_sequence(op_name, arg_name, data):
+    """Normalize mixed int sequence."""
+    if not isinstance(data, (tuple, list)):
+        data = (data,)
+    for item in data:
+        if isinstance(item, Tensor):
+            if not arg_dtype_cast.is_integral_mstype(item.dtype):
+                raise ValueError(arg_invalid_info(op_name, arg_name, data))
+        elif not isinstance(item, int):
+            raise TypeError(arg_invalid_info(op_name, arg_name, data))
+    return arg_dtype_cast.normalize_int_sequence(data)
 
 dtype_to_type_id = DtypeToEnum()
 
