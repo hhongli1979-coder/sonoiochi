@@ -1220,14 +1220,15 @@ class Cell(Cell_):
             ...             out = self.blocks[i](out)
             ...         return out
         """
-        if context._get_mode() == context.PYNATIVE_MODE:
-            raise ValueError("The Cell offload does not support PyNative mode now.")
-        if isinstance(backward_prefetch, str):
-            Validator.check_string(backward_prefetch, ['Auto'], 'backward_prefetch', self.cls_name)
-        else:
-            Validator.check_non_negative_int(backward_prefetch)
-        for prim in self._get_prims_recursively():
-            prim._offload(backward_prefetch=backward_prefetch)
+        # if context._get_mode() == context.PYNATIVE_MODE:
+        #     raise ValueError("The Cell offload does not support PyNative mode now.")
+        # if isinstance(backward_prefetch, str):
+        #     Validator.check_string(backward_prefetch, ['Auto'], 'backward_prefetch', self.cls_name)
+        # else:
+        #     Validator.check_non_negative_int(backward_prefetch)
+        # for prim in self._get_prims_recursively():
+        #     prim._offload(backward_prefetch=backward_prefetch)
+        self.__offload__ = True
 
     def shard(self, in_strategy, out_strategy=None, parameter_plan=None, device="Ascend", level=0):
         """

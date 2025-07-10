@@ -20,6 +20,8 @@
 #include <memory>
 #include <vector>
 #include <set>
+#include <regex>
+#include "utils/trace_base.h"
 #include "ir/core_ops_primitive.h"
 
 namespace mindspore {
@@ -42,6 +44,7 @@ struct NodeUserCompare {
 };
 
 using NodeUserCompareList = std::set<std::pair<size_t, AnfNodePtr>, NodeUserCompare>;
+using Registry = std::unordered_map<PrimitivePtr, PrimitivePtr, PrimitiveHasher, PrimitiveTotalEqual>;
 
 NodeUserCompareList CollectOrderedNodeUsers(const FuncGraphManagerPtr &mng, const AnfNodePtrList &topo_orders,
                                             const AnfNodePtr &node) {
@@ -93,6 +96,64 @@ std::vector<DetachInfo> CollectDetachInfo(const FuncGraphManagerPtr &mng, const 
     (void)detach_info_list.emplace_back(DetachInfo{user_node, node_to_depend_detach, nodes_before_detach});
   }
   return detach_info_list;
+}
+
+std::vector<FuncGraphPtr> CollectOffloadGraph(const AnfNodePtrList &nodes) {
+  std::vector<FuncGraphPtr> ret;
+  for (auto node : nodes) {
+    auto fg = GetValueNode<FuncGraphPtr>(node);
+    if (fg == nullptr || !fg->has_attr(kRemoteOffloadAttr)) {
+      continue;
+    }
+    (void)ret.emplace_back(fg);
+  }
+  return ret;
+}
+
+bool HasJitAnnotationRemoteFromComment(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (node->debug_info() == nullptr) {
+    return false;
+  }
+  const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
+  const auto &location = debug_info->location();
+  if (location == nullptr) {
+    MS_LOG(DEBUG) << "Location info is null, node: " << node->DebugString();
+    return false;
+  }
+  const auto &comments = location->comments();
+  if (comments.empty()) {
+    return false;
+  }
+  // Only use the last comment.
+  const auto &comment = comments.back();
+  std::regex regex("^#\\s*@jit.remote_memory:\\s*");
+  if (std::regex_match(comment, regex)) {
+    return true;
+  }
+  return false;
+}
+
+void AddRemoteAttributeToPrimitive(const AnfNodePtr &prim_node, Registry &prim_registry,
+                                   const FuncGraphManagerPtr &mng) {
+  auto prim = GetValueNode<PrimitivePtr>(prim_node);
+  if (prim == nullptr || !NeedActivationToRemote(prim, false)) {
+    return;
+  }
+  if (prim->HasAttr(remote_memory::kRemoteOffloadAttr)) {
+    return;
+  }
+  PrimitivePtr new_prim = nullptr;
+  auto iter = prim_registry.find(prim);
+  if (iter != prim_registry.end()) {
+    new_prim = iter->second;
+  } else {
+    new_prim = prim->Clone();
+    new_prim->AddAttr(remote_memory::kRemoteOffloadAttr, MakeValue(true));
+    prim_registry[prim] = new_prim;
+  }
+  auto new_node = NewValueNode(new_prim);
+  mng->Replace(prim_node, new_node);
 }
 }  // namespace
 
@@ -188,6 +249,46 @@ void InsertPrefetchForLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &f
     (void)tr.SetEdge(node, load_monad_index, update_node);
   }
   tr.Commit();
+}
+
+void AddRemoteOffloadAttrForGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  Registry prim_registry;
+  const auto &all_nodes = TopoSort(func_graph->output(), SuccDeeperSimple);
+  // When Cell has kRemoteOffloadAttr, mark all primitive of the Cell.
+  const auto &offload_graphs = CollectOffloadGraph(all_nodes);
+  for (auto cur_fg : offload_graphs) {
+    const auto &cur_all_nodes = TopoSort(cur_fg->output(), SuccDeeperSimple);
+    for (auto cur_node : cur_all_nodes) {
+      AddRemoteAttributeToPrimitive(cur_node, prim_registry, mng);
+    }
+  }
+}
+
+void AddRemoteOffloadAttrForNodeAnnotation(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph) {
+  Registry prim_registry;
+  const auto &all_nodes = TopoSort(func_graph->output(), SuccDeeperSimple);
+  for (auto node : all_nodes) {
+    if (!node->isa<CNode>() || !HasJitAnnotationRemoteFromComment(node)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    constexpr size_t prim_index = 0;
+    auto prim_node = cnode->input(prim_index);
+    MS_EXCEPTION_IF_NULL(prim_node);
+    if (!prim_node->isa<ValueNode>()) {
+      continue;
+    }
+    MS_LOG(ERROR) << "Get annotation for remote memory for node: " << node->DebugString();
+    if (GetValueNode<FuncGraphPtr>(prim_node) != nullptr) {
+      auto cur_fg = GetValueNode<FuncGraphPtr>(prim_node);
+      const auto &cur_fg_all_nodes = TopoSort(cur_fg->output(), SuccDeeperSimple);
+      for (auto cur_nodes : cur_fg_all_nodes) {
+        AddRemoteAttributeToPrimitive(cur_nodes, prim_registry, mng);
+      }
+    } else {
+      AddRemoteAttributeToPrimitive(prim_node, prim_registry, mng);
+    }
+  }
 }
 }  // namespace remote_memory
 }  // namespace mindspore
