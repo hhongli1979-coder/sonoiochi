@@ -540,6 +540,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   }
 
   std::shared_ptr<AddressAllocator> allocator() const { return address_common_->pointer_ref_count_->allocator(); }
+  bool remote() const { return remote_; }
+  void set_remote(bool remote) { remote_ = remote; }
 
  protected:
   virtual mindspore::tensor::TensorPtr LoadMemToHost(const std::string &tensor_name, const ShapeVector &host_shape,
@@ -627,6 +629,8 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   // heterogeneous info
   HeterogeneousInfoPtr hete_info_{nullptr};
   UserDataPtr user_data_{nullptr};
+
+  bool remote_{false};
 
   friend class KernelRuntime;
   friend class MemoryManager;
