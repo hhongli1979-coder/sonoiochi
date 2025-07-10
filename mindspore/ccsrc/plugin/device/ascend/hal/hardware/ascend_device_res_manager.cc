@@ -412,9 +412,6 @@ int AscendDeviceResManager::StressDetect() const {
 int AscendDeviceResManager::SendRecv(const std::vector<tensor::TensorPtr> &params, int src_rank, int dst_rank) const {
   ParamReplication replicator(this);
   replicator.Init();
-  for (const auto &param : params) {
-    MS_LOG(WARNING) << "parameter device address:" << param->device_address()->ToString();
-  }
   return replicator.SendRecv(params, src_rank, dst_rank);
 }
 
