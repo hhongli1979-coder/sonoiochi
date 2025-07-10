@@ -26,6 +26,7 @@
 #include "include/common/utils/tensor_py.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/ps/remote_memory.h"
 #include "frontend/operator/ops.h"
 #include "frontend/operator/composite/composite.h"
 #include "frontend/operator/composite/multitype_funcgraph.h"
@@ -987,6 +988,9 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
 
   PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
   func_graph->set_python_obj(python_obj);
+  if (py::hasattr(obj, "__offload__")) {
+    func_graph->set_attr(remote_memory::kRemoteOffloadAttr, MakeValue(true));
+  }
 
   if (forbid_reuse) {
     // The function may be set recomputed in parse.

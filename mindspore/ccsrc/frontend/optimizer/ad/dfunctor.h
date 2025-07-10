@@ -289,7 +289,7 @@ FuncGraphPtr KPrim::BpropToK(const T &primal, const FuncGraphPtr &bprop_fg, cons
     out_value = outer->NewCNode(transf_args);
   }
 
-  if (remote_memory::NeedActivationToRemote(primal)) {
+  if (remote_memory::NeedActivationToRemote(primal, true)) {
     out_value = remote_memory::ActivationToRemote(mng, outer, cloned_bprop_fg, out_value, dout, out_param);
   } else {
     (void)mng->Replace(out_param, out_value);

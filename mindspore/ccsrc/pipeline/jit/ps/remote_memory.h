@@ -24,17 +24,25 @@
 
 namespace mindspore {
 namespace remote_memory {
+constexpr auto kRemoteOffloadAttr = "__remote_offload__";
 void AddDetachToGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 
 template <typename T>
-bool NeedActivationToRemote(const T &primal) {
+bool NeedActivationToRemote(const T &primal, bool check_attr) {
   static const auto enable_remote = (common::GetCompileConfig("ENABLE_REMOTE") == "1");
   if (!enable_remote) {
     return false;
   }
   if constexpr (std::is_same<T, PrimitivePtr>::value) {
+    PrimitivePtr primitive = primal;
     // todo: do we only convert PrimitiveFunction?
-    return ops::IsPrimitiveFunction(primal->name());
+    if (!ops::IsPrimitiveFunction(primitive->name())) {
+      return false;
+    }
+    if (!check_attr) {
+      return true;
+    }
+    return primitive->HasAttr(kRemoteOffloadAttr);
   }
   return false;
 }
@@ -42,6 +50,8 @@ bool NeedActivationToRemote(const T &primal) {
 CNodePtr ActivationToRemote(const FuncGraphManagerPtr &mng, const FuncGraphPtr &fprop, const FuncGraphPtr &bprop,
                             const AnfNodePtr &out, const AnfNodePtr &dout, const AnfNodePtr &out_param);
 void InsertPrefetchForLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
+void AddRemoteOffloadAttrForGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
+void AddRemoteOffloadAttrForNodeAnnotation(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_graph);
 }  // namespace remote_memory
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_REMOTE_MEMORY_H_
