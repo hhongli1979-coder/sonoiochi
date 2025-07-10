@@ -373,8 +373,8 @@ void AscendKernelRuntime::GetShadowBackendNodeMap(const session::KernelGraph &gr
   }
 }
 
-DeviceAddressPtr AscendKernelRuntime::GetInternalDeviceAddress(const session::KernelGraph &graph,
-                                                               const AnfNodePtr &node) {
+KernelTensorPtr AscendKernelRuntime::GetInternalKernelTensor(const session::KernelGraph &graph,
+                                                             const AnfNodePtr &node) {
   auto front_node = graph.GetFrontNodeByInternalParameter(node);
   if (front_node.first == nullptr) {
     return nullptr;
@@ -390,10 +390,10 @@ DeviceAddressPtr AscendKernelRuntime::GetInternalDeviceAddress(const session::Ke
     if (!AnfAlgo::OutputAddrExist(graph_output.first, graph_output.second)) {
       return nullptr;
     }
-    auto output_device_address = AnfAlgo::GetMutableOutputAddr(graph_output.first, graph_output.second);
-    MS_EXCEPTION_IF_NULL(output_device_address);
-    if (output_device_address->GetDeviceType() == DeviceType::kAscend) {
-      return output_device_address;
+    auto output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(graph_output.first, graph_output.second);
+    MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+    if (output_kernel_tensor->GetDeviceType() == DeviceType::kAscend) {
+      return output_kernel_tensor;
     }
   }
   return nullptr;
