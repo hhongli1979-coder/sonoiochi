@@ -26,7 +26,6 @@ import inspect
 import importlib
 import platform
 import subprocess
-import tempfile
 import shutil
 import numpy as np
 import mindspore as ms
@@ -1299,7 +1298,6 @@ class CustomOpBuilder:
         self.build_dir = kwargs.get("build_dir")
         self.enable_atb = kwargs.get("enable_atb", False)
         self.debug_mode = kwargs.get("debug_mode", False)
-        self.temp_dir = tempfile.mkdtemp(prefix="custom_")
         self._ms_path = os.path.dirname(os.path.abspath(ms.__file__))
         if self.enable_atb:
             if backend is not None and backend != "Ascend":
@@ -1320,8 +1318,9 @@ class CustomOpBuilder:
     def get_op_def(self):
         if self.yaml is None:
             return []
-        yaml_path = os.path.join(self.temp_dir, "yaml")
-        op_def_path = os.path.join(self.temp_dir, "op_def")
+        build_path = self._get_build_directory()
+        yaml_path = os.path.join(build_path, "yaml")
+        op_def_path = os.path.join(build_path, "op_def")
         os.makedirs(yaml_path, exist_ok=True)
         os.makedirs(op_def_path, exist_ok=True)
 
@@ -1482,7 +1481,6 @@ class CustomOpBuilder:
         mod = self._import_module(module_path)
         mod = ModuleWrapper(self.name, mod)
         CustomOpBuilder._loaded_ops[self.name] = mod
-        shutil.rmtree(self.temp_dir)
         return mod
 
     def _import_module(self, module_path):

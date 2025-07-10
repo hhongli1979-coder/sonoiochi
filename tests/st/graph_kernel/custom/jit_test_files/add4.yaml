@@ -1,5 +1,5 @@
-#operator add_ext
-custom_add4:
+#operator add4
+add4:
   args:
     input:
       dtype: tensor
@@ -16,6 +16,6 @@ custom_add4:
     output:
       dtype: tensor
   class:
-    name: CustomAdd4
+    name: Add4
   dispatch:
     enable: True

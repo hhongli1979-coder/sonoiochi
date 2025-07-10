@@ -26,7 +26,7 @@ static inline bool IsIntegralBinaryType(TypeId t) {
          t == kNumberTypeUInt8 || t == kNumberTypeUInt16 || t == kNumberTypeUInt32 || t == kNumberTypeUInt64;
 }
 
-class OPS_API CustomAddOpFuncImpl4 : public OpFuncImpl {
+class OPS_API Add4OpFuncImpl : public OpFuncImpl {
  public:
   ShapeArray InferShape(const PrimitivePtr &primitive, const InferInfoPtrList &input_infos) const override {
     auto output_shape = input_infos[kInputIndex0]->GetShape();
@@ -70,18 +70,18 @@ class OPS_API CustomAddOpFuncImpl4 : public OpFuncImpl {
   bool GeneralInferRegistered() const override { return true; }
 };
 
-CustomAddOpFuncImpl4 gCustomAdd4FuncImplReal;
-OpFuncImpl &gCustomAdd4FuncImpl = gCustomAdd4FuncImplReal;
+Add4OpFuncImpl gAdd4FuncImplReal;
+OpFuncImpl &gCustom_Add4FuncImpl = gAdd4FuncImplReal;
 
 }  // namespace ops
 }  // namespace mindspore
 
 namespace mindspore {
 namespace kernel {
-class CustomAddAscend4 : public AclnnKernelMod {
+class Add4Ascend : public AclnnKernelMod {
  public:
-  CustomAddAscend4() : AclnnKernelMod(std::move("aclnnAdd")) {}
-  ~CustomAddAscend4() = default;
+  Add4Ascend() : AclnnKernelMod(std::move("aclnnAdd")) {}
+  ~Add4Ascend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     MS_EXCEPTION_IF_NULL(stream_ptr);
@@ -125,7 +125,7 @@ class CustomAddAscend4 : public AclnnKernelMod {
   ScalarPtr alpha_ = nullptr;
 };
 
-MS_ACLNN_KERNEL_FACTORY_REG(CustomAdd4, CustomAddAscend4);
+MS_ACLNN_KERNEL_FACTORY_REG(Custom_Add4, Add4Ascend);
 
 }  // namespace kernel
 }  // namespace mindspore
