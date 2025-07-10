@@ -38,7 +38,7 @@ struct AtomicWrapper {
     return *this;
   }
 
-  // mr test
+  MS_LOG(INFO) << "MRTEST MSG";
   std::atomic<T> value_;
 };
 
