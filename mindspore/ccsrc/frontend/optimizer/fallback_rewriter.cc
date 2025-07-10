@@ -2303,15 +2303,6 @@ class AfterOptARewriter : public BaseRewriter {
     return value_node;
   }
 
-  AnfNodePtr ConvertTypeToPyExecute(const FuncGraphPtr &fg, const ValueNodePtr &node, const TypePtr &type) const {
-    // Support convert type to PyExecute.
-    const auto py_type = ValueToPyData(type);
-    MS_LOG(DEBUG) << "py_type: " << py_type;
-    auto res = fallback::ConvertPyObjectToPyExecute(fg, py::str(py_type).cast<std::string>(), py_type, node, false);
-    fallback::SetRealType(res, type);
-    return res;
-  }
-
   AnfNodePtr ConvertClassTypeToPyExecute(const FuncGraphPtr &fg, const ValueNodePtr &node,
                                          const ClassTypePtr &class_type) const {
     // Support convert class type to PyExecute.
@@ -2476,9 +2467,7 @@ class AfterOptARewriter : public BaseRewriter {
       return ConvertNoneToPyExecute(fg);
     }
     if (fallback::GetJitSyntaxLevel() == kLax) {
-      if (value->isa<Type>()) {
-        return ConvertTypeToPyExecute(fg, value_node, value->cast<TypePtr>());
-      } else if (value->isa<parse::ClassType>()) {
+      if (value->isa<parse::ClassType>()) {
         auto class_type = GetValueNode<ClassTypePtr>(value_node);
         MS_EXCEPTION_IF_NULL(class_type);
         return ConvertClassTypeToPyExecute(fg, value_node, class_type);
