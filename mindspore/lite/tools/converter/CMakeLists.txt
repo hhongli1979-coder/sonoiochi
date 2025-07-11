@@ -456,7 +456,7 @@ endif()
 target_link_libraries(mindspore_converter
         ccsrc_debug_common_mid_
         mindir_proto_mid
-        _mindspore_transform_express_ir_obj)
+        _mindspore_common_express_ir_obj)
 
 if(NOT MSVC)
     target_link_libraries(mindspore_converter pthread)
