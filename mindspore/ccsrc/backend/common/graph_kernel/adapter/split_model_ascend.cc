@@ -228,6 +228,9 @@ class FuseMatMul : public FusePattern {
     std::sort(dom_users.begin(), dom_users.end(),
               [](const AreaPtr &a, const AreaPtr &b) { return a->area_outputs().size() < b->area_outputs().size(); });
     for (auto &a : dom_users) {
+      if (a->size() > 10) {
+        break;
+      }
       if (current_size + a->area_outputs().size() > MAX_FUSE_NUM) {
         break;
       }
