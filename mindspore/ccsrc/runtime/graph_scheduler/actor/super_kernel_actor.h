@@ -288,6 +288,7 @@ class SuperKernelActor : public DebugAwareActor {
   static std::vector<std::pair<size_t, void *>> streams_;
   static std::vector<DeviceEventPtr> events_;
   static std::vector<AsyncRQueuePtr> queues_;
+  static std::vector<AsyncRQueuePtr> check_weight_queue_;
 
   bool enable_infer_boost_{false};
 

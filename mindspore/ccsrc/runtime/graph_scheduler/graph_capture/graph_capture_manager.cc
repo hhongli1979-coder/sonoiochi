@@ -372,7 +372,7 @@ void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
   }
 }
 
-bool GraphCaptureManager::CheckWeightAndKVCacheNotChange(OpContext<KernelTensor> *const context, size_t stream_id) {
+void GraphCaptureManager::CheckWeightAndKVCacheNotChange(OpContext<KernelTensor> *const context, size_t stream_id) {
   for (const auto &weight_kv_addr : weight_kv_addrs_) {
     auto old_kernel_tensor = std::get<kIndex0>(weight_kv_addr.second);
     auto outer_idx = std::get<kIndex1>(weight_kv_addr.second);
@@ -382,11 +382,9 @@ bool GraphCaptureManager::CheckWeightAndKVCacheNotChange(OpContext<KernelTensor>
     if (kernel_tensor->GetSize() != old_kernel_tensor->GetSize() ||
         kernel_tensor->device_ptr() != old_kernel_tensor->device_ptr() ||
         kernel_tensor->GetShape() != old_kernel_tensor->GetShape()) {
-      MS_LOG(ERROR) << "KV or Weight device address has changed!!!";
-      return false;
+      MS_EXCEPTION(RuntimeError) << "KV or Weight device address has changed!!!";
     }
   }
-  return true;
 }
 
 void GraphCaptureManager::Finalize() {
