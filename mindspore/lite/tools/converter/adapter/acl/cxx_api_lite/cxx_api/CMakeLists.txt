@@ -94,7 +94,6 @@ endif()
 
 if((MODE_ASCEND_ACL) AND NOT BUILD_LITE)
     list(APPEND MSLIB_SRC
-        "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/backend_manager/backend_jit_config.cc"
         "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/pattern_engine.cc"
         "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/helper.cc"
         "${CMAKE_SOURCE_DIR}/mindspore/ccsrc/backend/common/optimizer/node_pass.cc"
@@ -168,11 +167,11 @@ if(ENABLE_D OR ENABLE_GPU)
     if(BUILD_LITE)
         target_link_libraries(mslite_shared_lib PRIVATE -Wl,--as-needed ${SECUREC_LIBRARY}
                 mindspore_ms_backend mindspore_core mindspore_ops mindspore_common mindspore_ops_kernel_common
-                mindspore_backend_common proto_input mindspore::protobuf mindspore_profiler mindspore_backend_manager)
+                mindspore_backend_common proto_input mindspore::protobuf mindspore_profiler)
     else()
         target_link_libraries(mindspore_shared_lib PRIVATE -Wl,--as-needed ${SECUREC_LIBRARY}
                 mindspore_ms_backend mindspore_core mindspore_ops mindspore_common mindspore_ops_kernel_common
-                mindspore_backend_common mindspore_profiler proto_input mindspore::protobuf mindspore_backend_manager)
+                mindspore_backend_common mindspore_profiler proto_input mindspore::protobuf)
     endif()
 else()
     if(BUILD_LITE)
@@ -180,7 +179,7 @@ else()
     else()
         target_link_libraries(mindspore_shared_lib PRIVATE ${PY3_LIBG} ${SECUREC_LIBRARY}
                 mindspore_ms_backend mindspore mindspore_core mindspore_ops mindspore_common mindspore_ops_kernel_common
-                mindspore_backend_common mindspore_profiler proto_input mindspore::protobuf mindspore_backend_manager)
+                mindspore_backend_common mindspore_profiler proto_input mindspore::protobuf)
     endif()
 endif()
 
