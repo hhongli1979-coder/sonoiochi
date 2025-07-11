@@ -116,6 +116,7 @@ class FRONTEND_EXPORT ExecutorPy : public std::enable_shared_from_this<ExecutorP
   void InitCompileCacheInfo(const ResourcePtr &resource, const std::string &phase);
   void InitCompileCacheResource(const ResourcePtr &resource, const std::string &phase);
   void set_process_id();
+  void ConvertSymbolicShape(const py::tuple &args, AbstractBasePtrList *args_abs);
 
   std::map<std::string, ExecutorInfoPtr> info_;
   std::string phase_;
@@ -157,7 +158,6 @@ class FRONTEND_EXPORT GraphExecutorPy : public ExecutorPy {
 
   void ConvertArgs(const py::tuple &args, const py::dict &kwargs, const ResourcePtr &resource, bool is_auto_parallel,
                    abstract::AbstractBasePtrList *args_abs, std::vector<ValuePtr> *arguments);
-  void ConvertSymbolicShape(const py::tuple &args, AbstractBasePtrList *args_abs);
   py::bytes GetOptimizeGraphProto(const std::string &phase);
 
   void BuildGraph(const py::dict &init_params, const std::string &phase) const;

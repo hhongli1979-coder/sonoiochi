@@ -1363,7 +1363,7 @@ void GraphExecutorPy::ConvertArgs(const py::tuple &args, const py::dict &kwargs,
   }
 }
 
-void GraphExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePtrList *args_abs) {
+void ExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePtrList *args_abs) {
   std::vector<symshape::SymbolInfoList> symbol_infos;
   symbol_infos.reserve(args_abs->size());
   bool has_dyn_shape = false;
