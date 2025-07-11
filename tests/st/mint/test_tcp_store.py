@@ -37,7 +37,8 @@ def test_TCPStore():
     Expectation: success
     """
     TCPStore()
-    TCPStore("11")
+    with pytest.raises(TypeError):
+        TCPStore("11")
 
 
 def test_TCPStore_TypeError():
@@ -46,7 +47,7 @@ def test_TCPStore_TypeError():
     Description: test tcp store in python native
     Expectation: success
     """
-    store = TCPStore("")
+    store = TCPStore(None)
     with pytest.raises(TypeError):
         store.set("key1", 1)
     with pytest.raises(TypeError):
@@ -133,5 +134,30 @@ def test_delete():
     barrier()
     if this_rank == 1:
         data = store.get("first_key")
+        assert data.decode() == ""
+    barrier()
+
+
+def test_ip_port():
+    """
+    Feature: test distributed op
+    Description: test tcp store in python native
+    Expectation: success
+    """
+    if this_rank == 0:
+        store = TCPStore("127.0.0.1", 22226, is_master=True)
+        store.set("test_ip_port", "value")
+        data = store.get("test_ip_port")
+        assert data.decode() == "value"
+    barrier()
+    if this_rank == 1:
+        store = TCPStore("127.0.0.1", 22226, is_master=False)
+        data = store.get("test_ip_port")
+        assert data.decode() == "value"
+        ret = store.delete_key("test_ip_port")
+        assert ret is True
+        ret = store.delete_key("test_ip_port")
+        assert ret is False
+        data = store.get("test_ip_port")
         assert data.decode() == ""
     barrier()

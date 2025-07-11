@@ -144,9 +144,10 @@ class TCPStore:
 
     Note:
         - The function is implemented by CPU and does not involve any hardware operations related to Ascend.
-        - Currently, all parameters provided by the TCPStore class constructor are not supported.
-          The master node and port number are uniformly specified by the MindSpore framework.
-          The following parameters are provided, currently not supported and settings are invalid.
+        - Currently, all parameters provided by the TCPStore class constructor are not supported
+          except for `host_name` and `port`, which are reserved parameters and invalid settings.
+          If host_name is set to ``None``, The master node and port number are uniformly specified
+          by the MindSpore framework.
         - The current TcpStore function is limited and only supports scenarios where the key is
           less than 4k and the value is less than 1G. Complex scenarios are to be supported.
         - The timeout interval for message sending and receiving in the TcpStore function is controlled by
@@ -154,13 +155,14 @@ class TCPStore:
           If a timeout occurs, the user needs to increase the configuration value.
 
     Args:
-        host_name (str, invalid, optional): The hostname or IP Address the server store should run on.
-            Default is ``None``.
-        port (int, invalid, optional): The port on which the server store should listen for incoming requests.
+        host_name (str, optional): The hostname or IP Address the server store should run on.
+            Default is ``None``, represents reusing the global communication master node.
+            Currently only supports user input ``None`` or IP addresses.
+        port (int, optional): The port on which the server store should listen for incoming requests.
             Default is ``None``.
         world_size (int, invalid, optional): The total number of store users (number of clients + 1 for the server).
             Default is ``None`` (``None`` indicates a non-fixed number of store users).
-        is_master (bool, invalid, optional): True when initializing the server store and False for client stores.
+        is_master (bool, optional): True when initializing the server store and False for client stores.
             Default is ``False``.
         timeout (timedelta, invalid, optional): Timeout used by the store during initialization, Unit: seconds.
             Default is ``300``.
@@ -196,8 +198,27 @@ class TCPStore:
 
     def __init__(self, host_name=None, port=None, world_size=None, is_master=False, timeout=300,
                  wait_for_workers=True, multi_tenant=False, master_listen_fd=None, use_libuv=True):
-        self.instance = TCPStoreClient.get_instance()
-
+        if host_name is None:
+            self.instance = TCPStoreClient("", 0, False)
+        else:
+            if not isinstance(host_name, str):
+                raise TypeError(
+                    "For 'TCPStore', the argument 'host_name' must be type of string, "
+                    "but got 'host_name' type : {}.".format(type(host_name))
+                )
+            if not isinstance(port, int):
+                raise TypeError(
+                    "For 'TCPStore', the argument 'port' must be type of int, "
+                    "but got 'port' type : {}.".format(type(port))
+                )
+            if not isinstance(is_master, bool):
+                raise TypeError(
+                    "For 'TCPStore', the argument 'is_master' must be type of bool, "
+                    "but got 'is_master' type : {}.".format(type(is_master))
+                )
+            self.instance = TCPStoreClient(host_name, port, is_master)
+            self.host = host_name
+            self.port = port
 
     def set(self, key, value):
         """

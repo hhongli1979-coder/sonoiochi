@@ -7,15 +7,15 @@ mindspore.mint.distributed.TCPStore
 
     .. note::
         - 该功能通过CPU实现，不涉及任何与Ascend相关的硬件操作。
-        - 目前TCPStore类构造函数提供的所有参数均不支持。主节点和端口号等都由MindSpore框架统一指定。以下为预留参数，目前不支持，设置无效。
+        - 目前TCPStore类构造函数除了 `host_name` 和 `port` ，其他提供的所有参数均不支持，为预留参数，设置无效。如果 `host_name` 设置为 ``None``  ，主节点和端口号等都由MindSpore框架统一指定。
         - 当前TcpStore功能受限，仅支持key小于4k、value小于1G场景，复杂场景待支持。
         - TcpStore功能中消息收发超时时间由 `MS_RECEIVE_MSG_TIMEOUT` 环境变量控制，单位：秒，默认值: ``15`` 。如果出现超时，用户需增加该配置值。
 
     参数：
-        - **host_name** (str，无效参数，可选) - 服务器存储应运行的主机名或 IP 地址。默认值为 ``None`` 。
-        - **port** (int，无效参数，可选) - 服务器存储应侦听传入请求的端口。默认值为 ``None`` 。
+        - **host_name** (str，可选) - 服务器存储应运行的主机名或 IP 地址。默认值为 ``None`` 表示复用全局通信主节点。当前仅支持用户传入 ``None`` 或者 IP 地址。
+        - **port** (int，可选) - 服务器存储应侦听传入请求的端口。默认值为 ``None`` 。
         - **world_size** (int，无效参数，可选) - 存储用户总数（客户端数量 + 服务器数量 ``1`` ）。默认值为 ``None`` （ ``None`` 表示存储用户数量不固定）。
-        - **is_master** (bool，无效参数，可选) - 初始化服务器存储时为 ``True`` ，初始化客户端存储时为 ``False`` 。默认值为 ``False`` 。
+        - **is_master** (bool，可选) - 初始化服务器存储时为 ``True`` ，初始化客户端存储时为 ``False`` 。默认值为 ``False`` 。
         - **timeout** (timedelta，无效参数，可选) - 初始化期间存储使用的超时时间，单位：秒。默认值为 ``300`` 。
         - **wait_for_workers** (bool，无效参数，可选) - 是否等待所有工作进程连接到服务器存储。这仅在 `world_size` 为固定值时适用。默认值为 ``True`` 。
         - **multi_tenant** (bool，无效参数，可选) - 如果为 True，则当前进程中具有相同主机/端口的所有 ``TCPStore`` 实例将使用相同的底层 ``TCPServer`` 。默认值为 ``False`` 。
