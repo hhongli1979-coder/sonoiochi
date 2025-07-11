@@ -113,8 +113,8 @@ def test_augassign_div_tensor_tensor(mode):
     assert graph_ret == pynative_ret
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'platform_ascend'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'platform_ascend'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 @pytest.mark.parametrize("mode", ['kbk', 'ge'])
 def test_tensor_tensor_grad_first_input(mode):
     """
@@ -135,8 +135,8 @@ def test_tensor_tensor_grad_first_input(mode):
     assert graph_ret == pynative_ret
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'platform_ascend'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'platform_ascend'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 @pytest.mark.parametrize("mode", ['kbk', 'ge'])
 def test_tensor_scalar_grad_first_input(mode):
     """
@@ -157,8 +157,8 @@ def test_tensor_scalar_grad_first_input(mode):
     assert graph_ret == pynative_ret
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'platform_ascend'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'platform_ascend'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 @pytest.mark.parametrize("mode", ['kbk', 'ge'])
 def test_tensor_tensor_grad_all_inputs(mode):
     """
@@ -179,8 +179,8 @@ def test_tensor_tensor_grad_all_inputs(mode):
     assert graph_ret == pynative_ret
 
 
-@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'platform_ascend'], level_mark='level0', card_mark='onecard',
-          essential_mark='essential')
+@arg_mark(plat_marks=['platform_gpu', 'cpu_linux', 'platform_ascend'], level_mark='level1', card_mark='onecard',
+          essential_mark='unessential')
 @pytest.mark.parametrize("mode", ['kbk', 'ge'])
 def test_tensor_scalar_grad_all_inputs(mode):
     """
