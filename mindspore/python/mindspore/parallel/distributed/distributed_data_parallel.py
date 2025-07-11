@@ -58,44 +58,67 @@ class DistributedDataParallel(nn.Cell):
     communication among data parallel group to overlap communication latency.
 
     Args:
-        module (nn.Cell): The module to be wrapped with DDP.
-        process_group: The comm group of data prallel
-        bucket_cap_mb (Optional[int]): Size of bucket,default is 25MiB.
-        average_in_collective(bool): True means allreduce sum within DP group firstly then scaling with dp size.
-        Otherwise scaling local rank grad first and then allreduce sum.
-        static_graph(bool):Net's parameter types are not changed during forward passes. For dynamic flow case,
-        parameters are changed in forward and backward pass for iteration steps, in this case, it is not static graph.
+        module (nn.Cell): the module to be wrapped with DDP.
+        init_sync (bool, optional): whether to sync params from rank0 of process_group when init. Default: ``True``.
+        process_group (str, optional): the comm group of data prallel. Default: ``None``.
+        bucket_cap_mb (int, optional): size of bucket in MB, default is 25MB if not set. Default: ``None``.
+        find_unused_parameters (bool, optional): whether to find unused params in the bucket. Default: ``False``.
+        average_in_collective (bool, optional): True means allreduce sum within DP group firstly then scaling with dp size.
+            Otherwise scaling local rank grad first and then allreduce sum. Default: ``False``.
+        static_graph (bool, optional): net's parameter types are not changed during forward passes. For dynamic flow case,
+            parameters are changed in forward and backward pass for iteration steps, in this case, it is not static graph.
+            If True, bucket will be reconstructed after first step to achieve better performance. Default: ``False``.
+        reducer_mode (str, optional): the backend to be used, coudl be "CppReducer" or "PythonReducer". Default: ``"CppReducer"``.
 
-    Outputs:
+    Returns:
         Model wrapped with DistributedDataParallel.
+
+    Supported Platforms:
+        ``Ascend``
 
     Examples:
         .. note:
-            Before running the following examples, you need to configure the communication environment variables.
-            For Ascend devices, it is recommended to use the msrun startup method
-            without any third-party or configuration file dependencies.
-        >>>    net = DistributedDataParallel(module=net,
-        ...                                 bucket_cap_mb=None,
-        ...                                 average_in_collective=True,
-        ...                                 static_graph=True)
-        >>>    optimizer = AdamW(net.trainable_params(), 1e-4)
-        >>>    loss_fn = nn.CrossEntropyLoss()
-        ...
-        >>>    def forward_fn(data, target):
-        >>>        logits = net(data)
-        >>>        loss = loss_fn(logits, target)
-        >>>        return loss, logits
-        ...
-        >>>    grad_fn = ms.value_and_grad(forward_fn, None, net.trainable_params(), has_aux=True)
-        ...
-        >>>    for epoch in range(1):
-        >>>        step = 0
-        >>>        for image, label in data_set:
-        >>>            (loss_value, _), grads = grad_fn(image, label)
-        >>>            optimizer(grads)
-        >>>            net.zero_grad()
-        >>>            step += 1
-        >>>            print("epoch: %s, step: %s, loss is %.15f" % (epoch, i, loss_value))
+            - current API does not support GPU/CPU version of MindSpore
+            - Before running the following examples, you need to configure the communication environment variables.
+              For Ascend devices, it is recommended to use the msrun startup method
+              without any third-party or configuration file dependencies.
+
+        >>> from mindspore.parallel.distributed import DistributedDataParallel
+        >>> from mindspore.mint.optim import AdamW
+        >>> from mindspore import Parameter, Tensor, ops, nn
+        >>> import mindspore as ms
+        >>> from mindspore.communication import init
+        >>> from mindspore.mint.distributed.distributed import init_process_group
+        >>> ms.set_context(mode=ms.PYNATIVE_MODE)
+        >>> init_process_group()
+        >>> # Define the network structure of LeNet5. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+        >>> net = LeNet5()
+        >>> net = DistributedDataParallel(module=net,
+        ...                              bucket_cap_mb=None,
+        ...                              average_in_collective=True,
+        ...                              static_graph=True)
+        >>> optimizer = AdamW(net.trainable_params(), 1e-4)
+        >>> loss_fn = nn.CrossEntropyLoss()
+        >>>
+        >>> def forward_fn(data, target):
+        ...     logits = net(data)
+        ...     loss = loss_fn(logits, target)
+        ...     return loss, logits
+        >>>
+        >>> grad_fn = ms.value_and_grad(forward_fn, None, net.trainable_params(), has_aux=True)
+        >>>
+        >>> # Create the dataset taking MNIST as an example. Refer to
+        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/mnist.py
+        >>> dataset = create_dataset()
+        >>> for epoch in range(1):
+        ...     step = 0
+        ...     for image, label in dataset:
+        ...         (loss_value, _), grads = grad_fn(image, label)
+        ...         optimizer(grads)
+        ...         net.zero_grad()
+        ...         step += 1
+        ...         print("epoch: %s, step: %s, loss is %.15f" % (epoch, step, loss_value))
     """
 
     def __init__(self, module, init_sync=True, process_group=None, bucket_cap_mb: Optional[int] = None,
