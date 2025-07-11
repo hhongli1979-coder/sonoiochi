@@ -110,6 +110,8 @@
 #include "tools/optimizer/fusion/reduce_same_op_in_horizon.h"
 #include "tools/optimizer/fusion/reshape_shape_fusion.h"
 #include "tools/optimizer/fusion/transpose_gather_fusion.h"
+#include "tools/optimizer/graph/if_to_partial_pass.h"
+#include "tools/optimizer/graph/cond_tensor_to_scalar.h"
 #ifndef ENABLE_CLOUD_FUSION_INFERENCE
 #include "tools/converter/adapter/acl/acl_pass.h"
 #endif
@@ -850,7 +852,10 @@ bool AnfTransform::StoreBuiltinPass(const std::shared_ptr<ConverterPara> &param)
     {"AdjustCol2imPass", std::make_shared<opt::AdjustCol2imPass>(), false},
     {"AdjustAscendQunatPass", std::make_shared<opt::AdjustAscendQunatPass>(), false},
     {"AddStreamLabelPass", std::make_shared<opt::AddStreamLabelPass>(param), false},
-    {"AdjustControlflowPass", std::make_shared<opt::AdjustControlflowPass>(), false}};
+    {"AdjustControlflowPass", std::make_shared<opt::AdjustControlflowPass>(), false},
+    {"ControlFlowPass", std::make_shared<opt::ControlFlowPass>(), false},
+    {"IfToPartialPass", std::make_shared<opt::IfToPartialPass>(), false},
+    {"CondTensorToScalarPass", std::make_shared<opt::CondTensorToScalarPass>(), false}};
   for (const auto &pass_info : pass_infos) {
     MS_CHECK_TRUE_RET(std::get<1>(pass_info) != nullptr, false);
     PassStorage::StorePass(std::get<0>(pass_info), std::get<1>(pass_info), std::get<opt::kInputIndexTwo>(pass_info));

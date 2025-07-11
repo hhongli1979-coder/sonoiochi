@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "tools/converter/parser/onnx/onnx_model_parser.h"
+#include <common/file_utils.h>
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -22,6 +23,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+
 #include "include/registry/node_parser_registry.h"
 #include "ir/func_graph.h"
 #include "mindspore/ops/op_def/nn_ops.h"
@@ -537,37 +539,6 @@ FuncGraphPtr ConvertGraph(api::FuncGraphPtr func_graph) {
   return std::dynamic_pointer_cast<FuncGraph>(impl);
 }
 
-STATUS RenameSubGraphInputName(const std::string &if_node_name, const std::vector<AnfNodePtr> &if_new_input_not_same,
-                               const std::vector<AnfNodePtr> &then_subgraph_extra_inputs,
-                               const std::vector<AnfNodePtr> &else_subgraph_extra_inputs) {
-  std::vector<AnfNodePtr> if_input_sub(if_new_input_not_same.begin() + kIndex4, if_new_input_not_same.end());
-  std::map<std::string, size_t> input_name_map;
-  for (size_t i = 0; i < if_input_sub.size(); i++) {
-    input_name_map[if_input_sub[i]->fullname_with_scope()] = i;
-  }
-  for (auto &sub_input : then_subgraph_extra_inputs) {
-    if (input_name_map.find(sub_input->fullname_with_scope()) == input_name_map.end()) {
-      MS_LOG(ERROR) << "Extra input name not in input name map, input name:" << sub_input->fullname_with_scope();
-      return RET_ERROR;
-    }
-    auto input_parameter = sub_input->cast<ParameterPtr>();
-    MS_CHECK_TRUE_MSG(input_parameter != nullptr, RET_ERROR, "subgraph input should be a parameter");
-    input_parameter->set_name(if_node_name + "_then_branch" + "_input_" +
-                              std::to_string(input_name_map[sub_input->fullname_with_scope()]) + "_parameter");
-  }
-  for (auto &sub_input : else_subgraph_extra_inputs) {
-    if (input_name_map.find(sub_input->fullname_with_scope()) == input_name_map.end()) {
-      MS_LOG(ERROR) << "Extra input name not in input name map, input name:" << sub_input->fullname_with_scope();
-      return RET_ERROR;
-    }
-    auto input_parameter = sub_input->cast<ParameterPtr>();
-    MS_CHECK_TRUE_MSG(input_parameter != nullptr, RET_ERROR, "subgraph input should be a parameter");
-    input_parameter->set_name(if_node_name + "_then_branch" + "_input_" +
-                              std::to_string(input_name_map[sub_input->fullname_with_scope()]) + "_parameter");
-  }
-  return RET_OK;
-}
-
 }  // namespace
 
 FuncGraphPtr OnnxModelParser::BuildBodyGraph(const onnx::NodeProto &loop_node, const onnx::GraphProto &subgraph_proto,
@@ -580,13 +551,19 @@ FuncGraphPtr OnnxModelParser::BuildBodyGraph(const onnx::NodeProto &loop_node, c
   auto act_outputs_num = node_outputs_num - (node_inputs_num - 2);
   auto loop_body_graph = std::make_shared<FuncGraph>();
   MS_CHECK_TRUE_MSG(loop_body_graph != nullptr, nullptr, "create loop_body_graph return nullptr");
-  std::unordered_map<std::string, AnfNodePtr> anf_nodes_map;
   std::vector<AnfNodePtr> gen_subgraph_inputs;
-  auto status = ConvertOnnxGraph(subgraph_proto, loop_body_graph, &anf_nodes_map, &gen_subgraph_inputs, loop_node_name);
+  auto loop_body_graph_tree_node = std::make_shared<FuncGraphTree>(loop_body_graph);
+  loop_body_graph_tree_node->anf_nodes_map_ = std::make_shared<std::unordered_map<std::string, AnfNodePtr>>();
+  loop_body_graph_tree_node->parent = func_graph_tree_;
+  func_graph_tree_ = loop_body_graph_tree_node;
+  auto status = ConvertOnnxGraph(subgraph_proto, loop_body_graph, func_graph_tree_->anf_nodes_map_.get(),
+                                 &gen_subgraph_inputs, loop_node_name);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "convert loop OnnxGraph: " << status;
     return nullptr;
   }
+  func_graph_tree_ = func_graph_tree_->parent;
+  func_graph_tree_->graph_control_flow_node_map.emplace(loop_body_graph_tree_node, loop_node_name);
   auto return_node = loop_body_graph->get_return();
   MS_CHECK_TRUE_MSG(return_node != nullptr, nullptr, "return node of subgraph is nullptr");
   MS_CHECK_TRUE_RET(return_node->size() == DIMENSION_2D, nullptr);
@@ -597,8 +574,8 @@ FuncGraphPtr OnnxModelParser::BuildBodyGraph(const onnx::NodeProto &loop_node, c
                            gen_subgraph_inputs.end());
 
   std::string max_trip_count_name = subgraph_proto.input(0).name();
-  status =
-    AddIterNumsUpdateEdge(loop_body_graph, &return_new_inputs, anf_nodes_map, max_trip_count_name, loop_node_name);
+  status = AddIterNumsUpdateEdge(loop_body_graph, &return_new_inputs, *(loop_body_graph_tree_node->anf_nodes_map_),
+                                 max_trip_count_name, loop_node_name);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "add iter nums update edge failed: " << status;
     return nullptr;
@@ -608,7 +585,7 @@ FuncGraphPtr OnnxModelParser::BuildBodyGraph(const onnx::NodeProto &loop_node, c
   std::vector<AnfNodePtr> body_graph_inputs;
   body_graph_inputs.reserve(subgraph_proto.input_size());
   for (int j = 0; j < subgraph_proto.input_size(); j++) {
-    body_graph_inputs.emplace_back(anf_nodes_map[subgraph_proto.input(j).name()]);
+    body_graph_inputs.emplace_back(loop_body_graph_tree_node->anf_nodes_map_->at(subgraph_proto.input(j).name()));
   }
   body_graph_inputs.insert(body_graph_inputs.end(), gen_subgraph_inputs.begin(), gen_subgraph_inputs.end());
   if (act_outputs_num != 0) {
@@ -631,7 +608,9 @@ FuncGraphPtr OnnxModelParser::BuildBodyGraph(const onnx::NodeProto &loop_node, c
     MS_CHECK_TRUE_RET(body_graph_inputs[j] != nullptr, nullptr);
     auto body_input = body_graph_inputs[j]->cast<ParameterPtr>();
     MS_CHECK_TRUE_RET(body_input != nullptr, nullptr);
-    body_input->set_name(body_graph_name + "_input_" + std::to_string(j) + "_parameter");
+    auto param_name = body_input->name();
+    func_graph_tree_->control_flow_node_inputs_map[root_while_node].emplace_back(param_name);
+    body_input->set_name(body_graph_name + "_" + param_name + "_input_" + std::to_string(j) + "_parameter");
   }
   for (size_t j = 1; j < return_new_inputs.size(); j++) {
     if (utils::isa<CNodePtr>(return_new_inputs[j])) {
@@ -685,8 +664,133 @@ STATUS CheckOnnxModel(const onnx::GraphProto &onnx_graph) {
 }
 }  // namespace
 
+STATUS RecursiveSetExtraInput(FuncGraphTreePtr child, std::string onnx_name, bool isMindIR) {
+  auto parent = child->parent;
+  MS_CHECK_TRUE_MSG(parent != nullptr, RET_ERROR, "parent is nullptr");
+  auto control_flow_node_name = parent->graph_control_flow_node_map[child];
+  auto control_node = parent->anf_nodes_map_->at(control_flow_node_name);
+  for (size_t i = 0; i < parent->control_flow_node_inputs_map[control_node].size(); i++) {
+    std::string name = parent->control_flow_node_inputs_map[control_node][i];
+    if (name == onnx_name) {
+      auto input_node = parent->anf_nodes_map_->at(onnx_name);
+      MS_CHECK_TRUE_MSG(input_node != nullptr, RET_ERROR, "name is not in anf_nodes");
+      std::string node_fullscope_with_name = GetValue<std::string>(child->graph->get_attr("graph_name")) + "_" +
+                                             onnx_name + "_" + std::to_string(i) + "_parameter";
+      child->anf_nodes_map_->at(onnx_name)->set_abstract(input_node->abstract());
+      child->anf_nodes_map_->at(onnx_name)->cast<ParameterPtr>()->set_name(node_fullscope_with_name);
+      return RET_OK;
+    }
+  }
+  if (parent->anf_nodes_map_->find(onnx_name) == parent->anf_nodes_map_->end()) {
+    auto ext_subgraph_input = parent->graph->add_parameter();
+    ext_subgraph_input->set_name(onnx_name);
+    parent->anf_nodes_map_->emplace(onnx_name, ext_subgraph_input);
+    auto status = RecursiveSetExtraInput(parent, onnx_name, isMindIR);
+    MS_CHECK_TRUE_RET(status == RET_OK, RET_ERROR);
+  } else if (parent->anf_nodes_map_->at(onnx_name)->abstract() == nullptr) {
+    auto status = RecursiveSetExtraInput(parent, onnx_name, isMindIR);
+    MS_CHECK_TRUE_RET(status == RET_OK, RET_ERROR);
+  }
+  auto input_node = parent->anf_nodes_map_->at(onnx_name);
+  auto is_has_default_parameter = input_node->isa<Parameter>() && input_node->cast<ParameterPtr>()->has_default();
+  std::string node_fullscope_with_name = "";
+  if (is_has_default_parameter) {
+    auto parameter = input_node->cast<ParameterPtr>();
+    auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+    auto copy_tensor_info =
+      CreateTensorInfo(tensor_info->data_c(), tensor_info->Size(), tensor_info->shape(), tensor_info->data_type());
+    if (copy_tensor_info == nullptr) {
+      MS_LOG(ERROR) << "memcpy failed.";
+      return RET_ERROR;
+    }
+    child->anf_nodes_map_->at(onnx_name)->cast<ParameterPtr>()->set_default_param(copy_tensor_info);
+    node_fullscope_with_name = GetValue<std::string>(child->graph->get_attr("graph_name")) + "_" + onnx_name;
+  } else {
+    control_node->cast<CNodePtr>()->add_input(input_node);
+    parent->control_flow_node_inputs_map[control_node].emplace_back(onnx_name);
+    node_fullscope_with_name = GetValue<std::string>(child->graph->get_attr("graph_name")) + "_" + onnx_name + "_" +
+                               std::to_string(parent->control_flow_node_inputs_map[control_node].size() - 1) +
+                               "_parameter";
+    // In loop, cond_graph need to pass output of body_graph to body_graph
+    // so cond_graph need to add body_graph new input, and body_graph needs add input to its output,
+    if (opt::CheckPrimitiveType(control_node, prim::kPrimWhile)) {
+      auto control_cnode = control_node->cast<CNodePtr>();
+      auto cond_graph = GetValueNode<std::shared_ptr<FuncGraph>>(control_cnode->input(1));
+      size_t name_index = cond_graph->get_inputs().size();
+      auto input_parameter = cond_graph->add_parameter();
+      MS_CHECK_TRUE_MSG(input_parameter != nullptr, RET_ERROR, "create input_parameter return nullptr");
+      input_parameter->set_name(cond_graph->get_attr("graph_name")->ToString() + "_input_" +
+                                std::to_string(name_index) + "_parameter");
+      auto input_abstract = CreateTensorAbstract({}, kNumberTypeInt32);
+      input_parameter->set_abstract(input_abstract);
+      auto return_node = child->graph->get_return();
+      auto return_tuple_cnode = return_node->input(1)->cast<CNodePtr>();
+      auto return_new_inputs = return_tuple_cnode->inputs();
+      return_new_inputs.emplace_back(child->anf_nodes_map_->at(onnx_name));
+      return_tuple_cnode->set_inputs(return_new_inputs);
+    }
+  }
+  child->anf_nodes_map_->at(onnx_name)->set_abstract(input_node->abstract());
+  child->anf_nodes_map_->at(onnx_name)->cast<ParameterPtr>()->set_name(node_fullscope_with_name);
+  return RET_OK;
+}
+
+STATUS OnnxModelParser::HandleGraphsInputs() {
+  std::queue<FuncGraphTreePtr> q;
+  std::vector<std::vector<FuncGraphTreePtr>> levelOrderTree;
+  std::vector root = {func_graph_tree_};
+  bool isMindIR = save_type_ == kMindIR;
+  levelOrderTree.emplace_back(root);
+  q.emplace(func_graph_tree_);
+  while (!q.empty()) {
+    std::vector<FuncGraphTreePtr> levelTreeNode = {};
+    int size = q.size();
+    for (auto i = 0; i < size; i++) {
+      auto &node = q.front();
+      for (auto &pair : node->graph_control_flow_node_map) {
+        levelTreeNode.emplace_back(pair.first);
+        q.emplace(pair.first);
+      }
+      q.pop();
+    }
+    if (!levelTreeNode.empty()) {
+      levelOrderTree.emplace_back(levelTreeNode);
+    }
+  }
+  std::reverse(levelOrderTree.begin(), levelOrderTree.end());
+  for (auto &node : levelOrderTree) {
+    for (auto &child : node) {
+      for (auto parameter : child->graph->parameters()) {
+        MS_EXCEPTION_IF_NULL(parameter);
+        MS_CHECK_TRUE_RET(parameter->isa<Parameter>(), RET_ERROR);
+        auto param = parameter->cast<ParameterPtr>();
+        if (param->abstract() != nullptr) continue;
+        auto name = param->name();
+        auto status = RecursiveSetExtraInput(child, name, isMindIR);
+        MS_CHECK_TRUE_RET(status == RET_OK, RET_ERROR);
+      }
+    }
+  }
+  return RET_OK;
+}
+
+size_t getInputsIndex(AnfNodePtr node) {
+  auto node_name = node->fullname_with_scope();
+  auto last_underline = node_name.find_last_of("_");
+  node_name = node_name.substr(0, last_underline);
+  last_underline = node_name.find_last_of("_");
+  try {
+    size_t index = static_cast<size_t>(std::stoi(node_name.substr(last_underline + 1)));
+    return index;
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Get node(" << node_name << ") index failed: " << e.what();
+    return RET_ERROR;
+  }
+}
+
 api::FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &flag) {
   auto model_file = flag.model_file;
+  save_type_ = flag.save_type;
   NotSupportOp::GetInstance()->set_fmk_type("ONNX");
   auto graph = std::make_shared<FuncGraph>();
   MS_CHECK_TRUE_MSG(graph != nullptr, nullptr, "create FuncGraph failed");
@@ -698,19 +802,31 @@ api::FuncGraphPtr OnnxModelParser::Parse(const converter::ConverterParameters &f
     return nullptr;
   }
   MS_ASSERT(onnx_root_graph_ != nullptr);
+  func_graph_tree_ = std::make_shared<FuncGraphTree>(graph);
 
   status = ConvertOnnxGraph(onnx_root_graph_, graph, &anf_nodes_map_, {}, "root_node");
+  func_graph_tree_->anf_nodes_map_ = std::make_shared<std::unordered_map<std::string, AnfNodePtr>>(anf_nodes_map_);
   if (RET_OK != status) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     MS_LOG(ERROR) << "convert onnx graph failed.";
     return nullptr;
   }
+
+  status = HandleGraphsInputs();
+  MS_CHECK_TRUE_RET(status == RET_OK, nullptr);
   static auto root_func_manager = Manage(graph);
 
   for (auto &subgraph : all_subgraphs_) {
     MS_CHECK_TRUE_RET(subgraph != nullptr, nullptr);
     subgraph->set_manager(root_func_manager);
     subgraph->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeOnnx)));
+    auto parameters = subgraph->parameters();
+    std::stable_partition(parameters.begin(), parameters.end(),
+                          [](AnfNodePtr node) { return !dyn_cast<Parameter>(node)->has_default(); });
+    auto input_size = subgraph->get_inputs().size();
+    std::sort(parameters.begin(), parameters.begin() + input_size,
+              [](const AnfNodePtr &a, const AnfNodePtr &b) { return getInputsIndex(a) < getInputsIndex(b); });
+    subgraph->set_parameters(parameters);
   }
   graph->set_attr("graph_name", MakeValue("main_graph"));
   graph->set_attr("fmk", MakeValue(static_cast<int>(converter::kFmkTypeOnnx)));
@@ -943,27 +1059,16 @@ STATUS OnnxModelParser::ConvertNodes(const onnx::GraphProto &onnx_graph, const F
 
 STATUS OnnxModelParser::ConvertIfSubgraph(const onnx::GraphProto &subgraph_proto, const FuncGraphPtr &subgraph,
                                           const std::string &subgraph_name, const std::string &if_node_name,
-                                          const std::string &root_node_name,
                                           std::vector<AnfNodePtr> *subgraph_extra_inputs) {
   MS_CHECK_TRUE_RET(subgraph != nullptr, RET_NULL_PTR);
-  std::unordered_map<std::string, AnfNodePtr> anf_nodes_map;
-  auto status = ConvertOnnxGraph(subgraph_proto, subgraph, &anf_nodes_map, subgraph_extra_inputs, if_node_name);
+  func_graph_tree_->anf_nodes_map_ = std::make_shared<std::unordered_map<std::string, AnfNodePtr>>();
+  auto status = ConvertOnnxGraph(subgraph_proto, subgraph, func_graph_tree_->anf_nodes_map_.get(),
+                                 subgraph_extra_inputs, if_node_name);
   if (status != RET_OK) {
     MS_LOG(ERROR) << "convert loop OnnxGraph failed";
     return status;
   }
   subgraph->set_attr("graph_name", MakeValue(subgraph_name));
-  // update subgraph in out name
-  for (int j = 0; j < subgraph_proto.input_size(); j++) {
-    auto input_anode_iter = anf_nodes_map.find(subgraph_proto.input(j).name());
-    if (input_anode_iter == anf_nodes_map.end()) {
-      MS_LOG(ERROR) << "cannot find input anode";
-      return RET_ERROR;
-    }
-    auto input_parameter = input_anode_iter->second->cast<ParameterPtr>();
-    MS_CHECK_TRUE_MSG(input_parameter != nullptr, RET_ERROR, "subgraph input should be a parameter");
-    input_parameter->set_name(subgraph_name + "_input_" + std::to_string(j) + "_parameter");
-  }
   auto return_node = subgraph->get_return();
   MS_CHECK_TRUE_MSG(return_node != nullptr, RET_ERROR, "subgraph has no return");
   MS_CHECK_GE(return_node->size(), kInputSize1, RET_ERROR);
@@ -1007,8 +1112,15 @@ STATUS OnnxModelParser::ConvertIfOnnxNode(const onnx::NodeProto &onnx_node,
       subgraph_name = if_node_name + "_then_branch";
       then_branch_graph = std::make_shared<FuncGraph>();
       MS_CHECK_TRUE_MSG(then_branch_graph != nullptr, RET_NULL_PTR, "create then_branch_graph return nullptr");
-      auto status = ConvertIfSubgraph(subgraph_proto, then_branch_graph, subgraph_name, if_node_name, root_node_name,
-                                      &then_subgraph_extra_inputs);
+      MS_LOG(WARNING) << "Start convert if then_branch subgraph " << subgraph_name << " finished";
+      auto then_graph_tree_node = std::make_shared<FuncGraphTree>(then_branch_graph);
+      then_graph_tree_node->parent = func_graph_tree_;
+      func_graph_tree_ = then_graph_tree_node;
+      auto status =
+        ConvertIfSubgraph(subgraph_proto, then_branch_graph, subgraph_name, if_node_name, &then_subgraph_extra_inputs);
+      func_graph_tree_ = func_graph_tree_->parent;
+      func_graph_tree_->graph_control_flow_node_map.emplace(then_graph_tree_node, if_node_name);
+      MS_LOG(WARNING) << "Convert if then_branch subgraph " << subgraph_name << " finished";
       if (status != RET_OK) {
         MS_LOG(ERROR) << "build if node else branch failed.";
       }
@@ -1016,13 +1128,18 @@ STATUS OnnxModelParser::ConvertIfOnnxNode(const onnx::NodeProto &onnx_node,
       subgraph_name = if_node_name + "_else_branch";
       else_branch_graph = std::make_shared<FuncGraph>();
       MS_CHECK_TRUE_MSG(else_branch_graph != nullptr, RET_NULL_PTR, "create else_branch_graph return nullptr");
-      auto status = ConvertIfSubgraph(subgraph_proto, else_branch_graph, subgraph_name, if_node_name, root_node_name,
-                                      &else_subgraph_extra_inputs);
+      MS_LOG(WARNING) << "Start convert if else_branch subgraph " << subgraph_name << " finished";
+      auto else_graph_tree_node = std::make_shared<FuncGraphTree>(else_branch_graph);
+      else_graph_tree_node->parent = func_graph_tree_;
+      func_graph_tree_ = else_graph_tree_node;
+      auto status =
+        ConvertIfSubgraph(subgraph_proto, else_branch_graph, subgraph_name, if_node_name, &else_subgraph_extra_inputs);
+      func_graph_tree_ = func_graph_tree_->parent;
+      func_graph_tree_->graph_control_flow_node_map.emplace(else_graph_tree_node, if_node_name);
+      MS_LOG(WARNING) << "Convert if else_branch subgraph " << subgraph_name << " finished";
       if (status != RET_OK) {
         MS_LOG(ERROR) << "build if node else branch failed.";
       }
-    } else {
-      continue;
     }
   }
   all_subgraphs_.emplace_back(then_branch_graph);
@@ -1037,19 +1154,14 @@ STATUS OnnxModelParser::ConvertIfOnnxNode(const onnx::NodeProto &onnx_node,
   if_new_inputs.insert(if_new_inputs.begin() + 1, {then_value_node, else_value_node});
 
   std::vector<AnfNodePtr> if_new_input_not_same{};
-  std::set<AnfNodePtr> if_set{};
+  std::set<std::string> if_set{};
   for (auto &input : if_new_inputs) {
-    if (if_set.find(input) != if_set.end()) {
+    if (if_set.find(input->fullname_with_scope()) != if_set.end()) {
       continue;
     }
+    MS_LOG(WARNING) << "if_new_inputs name: " << input->fullname_with_scope();
     if_new_input_not_same.push_back(input);
-    if_set.insert(input);
-  }
-  auto status = RenameSubGraphInputName(if_node_name, if_new_input_not_same, then_subgraph_extra_inputs,
-                                        else_subgraph_extra_inputs);
-  if (status != RET_OK) {
-    MS_LOG(ERROR) << "RenameSubGraphInputName failed!";
-    return RET_ERROR;
+    if_set.insert(input->fullname_with_scope());
   }
   root_if_node->set_inputs(if_new_input_not_same);
   return RET_OK;
@@ -1075,73 +1187,11 @@ STATUS OnnxModelParser::BuildCNode(const onnx::NodeProto &onnx_node, const FuncG
       op_inputs.push_back(anf_nodes_map->at(input_name));
     } else {
       // subgraph may refer root graph nodes
-      std::vector<CNodePtr> need_add_input_nodes;
       auto ext_subgraph_input = anf_graph->add_parameter();
       MS_CHECK_TRUE_MSG(ext_subgraph_input != nullptr, RET_NULL_PTR, "create parameter return nullptr");
-      ParameterPtr inner_extra_paramter = nullptr;
-      while (!loop_name.empty() && child_root_map_.find(loop_name) != child_root_map_.end()) {
-        auto cur_node_map = control_nodes_map_[loop_name];
-        CHECK_NULL_RETURN(cur_node_map);
-        if (cur_node_map->find(input_name) != cur_node_map->end()) {
-          auto outside_input_node = cur_node_map->at(input_name);
-          CHECK_NULL_RETURN(outside_input_node);
-          // copy outside input parameter value to inside subgraph
-          ext_subgraph_input->set_abstract(outside_input_node->abstract());
-          ext_subgraph_input->set_name(outside_input_node->fullname_with_scope());
-          if (outside_input_node->isa<Parameter>()) {
-            auto parameter = outside_input_node->cast<ParameterPtr>();
-            if (!parameter->has_default()) {
-              MS_LOG(ERROR) << "outside_input_node should has data! node name:" << onnx_node.name()
-                            << "outside input name:" << outside_input_node->fullname_with_scope()
-                            << " input name:" << input_name;
-              return RET_ERROR;
-            }
-            auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
-            CHECK_NULL_RETURN(tensor_info);
-            auto copy_tensor_info = CreateTensorInfo(tensor_info->data_c(), tensor_info->Size(), tensor_info->shape(),
-                                                     tensor_info->data_type());
-            if (copy_tensor_info == nullptr) {
-              MS_LOG(ERROR) << "memcpy failed.";
-              return RET_ERROR;
-            }
-            ext_subgraph_input->set_default_param(copy_tensor_info);
-          } else {
-            // output inside cnode need make extra input
-            CHECK_NULL_RETURN(graph_inputs);
-            graph_inputs->emplace_back(ext_subgraph_input);
-            if (cur_node_map->find(loop_name) != cur_node_map->end()) {
-              CHECK_NULL_RETURN(cur_node_map->at(loop_name));
-              auto control_node = cur_node_map->at(loop_name)->cast<CNodePtr>();
-              MS_CHECK_TRUE_RET(control_node != nullptr, RET_NULL_PTR);
-              control_node->add_input(outside_input_node);
-            } else {
-              MS_LOG(ERROR) << "loop node: " << loop_name << " not found in cur node map.";
-              return RET_ERROR;
-            }
-            for (auto &control_node : need_add_input_nodes) {
-              CHECK_NULL_RETURN(control_node);
-              auto func_graph = control_node->func_graph();
-              auto extra_input_parameter = func_graph->add_parameter();
-              MS_CHECK_TRUE_MSG(extra_input_parameter != nullptr, RET_NULL_PTR, "create parameter return nullptr");
-              extra_input_parameter->set_name(input_name);
-              extra_input_parameter->set_abstract(outside_input_node->abstract());
-              control_node->add_input(extra_input_parameter);
-            }
-          }
-          op_inputs.push_back(ext_subgraph_input);
-          anf_nodes_map->emplace(input_name, ext_subgraph_input);
-          break;
-        } else {
-          if (cur_node_map->find(loop_name) != cur_node_map->end()) {
-            CHECK_NULL_RETURN(cur_node_map->at(loop_name));
-            need_add_input_nodes.emplace_back(cur_node_map->at(loop_name)->cast<CNodePtr>());
-          } else {
-            MS_LOG(ERROR) << "loop node: " << loop_name << " not found in cur node map.";
-            return RET_ERROR;
-          }
-          loop_name = child_root_map_[loop_name];
-        }
-      }
+      ext_subgraph_input->set_name(input_name);
+      op_inputs.push_back(ext_subgraph_input);
+      anf_nodes_map->emplace(input_name, ext_subgraph_input);
     }
   }
   auto new_cnode = anf_graph->NewCNode(primitive_c, op_inputs);

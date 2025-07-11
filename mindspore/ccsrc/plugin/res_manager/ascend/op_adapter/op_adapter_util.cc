@@ -62,6 +62,7 @@ inline GeTensor ConvertAnyUtilTensor(const ValuePtr &value, const AnyTraits<mind
   // To-DO the format may read from ME tensor
   MS_EXCEPTION_IF_NULL(value);
   auto me_tensor = value->cast<MeTensorPtr>();
+  // auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_DEFAULT, !is_ref);
   auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_ND, !is_ref);
   return ge_tensor == nullptr ? GeTensor() : *ge_tensor;
 }
@@ -653,7 +654,7 @@ bool IsIfNode(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   CNodePtr switch_node = nullptr;
-  if (in_kg && IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
     switch_node = cnode;
   } else if (!in_kg && IsPrimitiveCNode(cnode->input(0), prim::kPrimSwitch)) {
     switch_node = cnode->input(0)->cast<CNodePtr>();

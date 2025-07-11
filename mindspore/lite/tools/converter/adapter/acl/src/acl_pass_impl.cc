@@ -107,6 +107,9 @@ constexpr auto kToNCHWFormatPass = "ToNCHWFormat";
 constexpr auto kInferShapePass = "InferShapePass";
 constexpr auto kConstFoldPass = "ConstFoldPass";
 constexpr auto kAdjustCol2imPass = "AdjustCol2imPass";
+constexpr auto kControlFlowPass = "ControlFlowPass";
+constexpr auto kIfToPartialPass = "IfToPartialPass";
+constexpr auto kCondTensorToScalarPass = "CondTensorToScalarPass";
 constexpr auto kAdjustControlFlowPass = "AdjustControlflowPass";
 constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kAdjustMatmulPass = "AdjustMatmulPass";
@@ -966,6 +969,11 @@ STATUS AclPassImpl::ConvertGraphToOm(const FuncGraphPtr &func_graph, Buffer *om_
     MS_LOG(ERROR) << "convert args to attr pass failed";
     return lite::RET_ERROR;
   }
+  if (!lite::RunOptimizerPass(func_graph, {kCondTensorToScalarPass, kIfToPartialPass})) {
+    MS_LOG(ERROR) << "kAdjustControlFlowPass failed!";
+    return lite::RET_ERROR;
+  }
+
   if (!lite::RunOptimizerPass(func_graph, {kAdjustControlFlowPass})) {
     MS_LOG(ERROR) << "kAdjustControlFlowPass failed!";
     return lite::RET_ERROR;

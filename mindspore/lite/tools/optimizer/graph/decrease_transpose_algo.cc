@@ -612,6 +612,7 @@ STATUS DecreaseTransposeAlgo::HandleGraphMultiNode(const FuncGraphPtr &func_grap
 
 int DecreaseTransposeAlgo::SetSubGraphInput(const CNodePtr &cnode, const FuncGraphPtr &sub_graph) {
   MS_ASSERT(cnode != nullptr && sub_graph != nullptr);
+  size_t start_index = CheckPrimitiveType(cnode, prim::kPrimWhile) ? kInputSizeThree : kInputSizeFour;
   auto sub_inputs = sub_graph->get_inputs();
   sub_inputs_map_[sub_graph] = sub_inputs;
   for (auto &node : sub_inputs) {
@@ -623,7 +624,7 @@ int DecreaseTransposeAlgo::SetSubGraphInput(const CNodePtr &cnode, const FuncGra
     last_underline = node_name.find_last_of("_");
     size_t index = 0;
     try {
-      index = std::stoi(node_name.substr(last_underline + 1)) + static_cast<int>(kInputSizeThree);
+      index = std::stoi(node_name.substr(last_underline + 1)) + static_cast<int>(start_index);
     } catch (const std::exception &e) {
       MS_LOG(ERROR) << "Get index failed: " << e.what();
       return lite::RET_ERROR;
@@ -883,6 +884,7 @@ bool DecreaseTransposeAlgo::Run(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   node_infer_shape_.Init(fmk_type_, train_flag_);
   transpose_strategy_.Init(fmk_type_, train_flag_);
+  sub_inputs_map_ = {};
   if (!delete_redundant_transpose_.Run(func_graph)) {
     MS_LOG(ERROR) << "Run delete-redundant-transpose pass failed.";
     return false;

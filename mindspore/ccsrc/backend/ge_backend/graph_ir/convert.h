@@ -95,14 +95,15 @@ using SetDynRefDataFunc = std::function<ShapeVector(const AnfNodePtr &, const Sh
 
 class BACKEND_EXPORT DfGraphConvertor {
  public:
-  explicit DfGraphConvertor(const AnfGraphPtr &anf_graph, const std::string &phase_prefix,
+  explicit DfGraphConvertor(const AnfGraphPtr &anf_graph, const std::string &phase_prefix, bool func_to_kernel = false,
                             RefModeFlag ref_mode_type = RefModeFlag::kRefModeEnv,
                             const std::vector<std::string> &extra_variables_names = {},
                             SetDynRefDataFunc dyn_ref_data_func = nullptr, bool offline_convert = false)
       : anf_graph_(anf_graph),
         extra_variables_names_(extra_variables_names),
         phase_prefix_(phase_prefix),
-        offline_convert_(offline_convert) {
+        offline_convert_(offline_convert),
+        func_to_kernel_(func_to_kernel) {
     MS_EXCEPTION_IF_NULL(anf_graph);
     if (ref_mode_type == RefModeFlag::kRefModeEnv) {
       ref_mode_ = true;
@@ -132,7 +133,7 @@ class BACKEND_EXPORT DfGraphConvertor {
     } else {
       ConfigManager::GetInstance().set_parallel_strategy(ParallelStrategy::ONE_DEVICE);
     }
-    is_kernel_graph_ = anf_graph_->type_name() == kKernelGraphTypeName;
+    is_kernel_graph_ = func_to_kernel ? true : anf_graph_->type_name() == kKernelGraphTypeName;
     df_graph_ = std::make_shared<DfGraph>(anf_graph_->ToString());
 
     std::string graph_type = is_kernel_graph_ ? "kernel_graph" : "func_graph";
@@ -232,6 +233,7 @@ class BACKEND_EXPORT DfGraphConvertor {
   OperatorPtr Convert(AnfNodePtr node);
   OperatorPtr ConvertCNode(CNodePtr node);
   OperatorPtr ConvertParameter(AnfNodePtr node);
+  OperatorPtr ConvertDefaultParameter(AnfNodePtr node);
   void SetNodeAbstract(const CNodePtr &node) const;
   Status TryConvertValueNodeToMultiConst(const ValueNodePtr node);
   OperatorPtr ConvertValueNode(ValueNodePtr node);
@@ -261,6 +263,7 @@ class BACKEND_EXPORT DfGraphConvertor {
   void UpdateOpDesc(AnfNodePtr node);
   void SetSubgraph(const AnfNodePtr &node);
   void ProcessSubgraph(const AnfNodePtr &node, const AnfNodePtr &branch_node, ParamIndexMap &branch_to_parent_node_map);
+  OperatorPtr CreateOperatorForSubgraph(const AnfNodePtr &node, const AnfNodePtr &param, size_t parent_index);
   void BuildSaveCheckpointGraph();
   void DrawCNode(const CNodePtr node, const OpAdapterPtr adpt);
   void UpdateDataOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const;
@@ -406,6 +409,7 @@ class BACKEND_EXPORT DfGraphConvertor {
 
   std::string phase_prefix_;
   bool offline_convert_ = false;
+  bool func_to_kernel_ = false;
   void AddInputInDataSink(std::vector<Operator> *inputs);
   void GenBranchToParentNodeMap(const size_t &index, const size_t &branch_call_input_size, const CNodePtr &bnode,
                                 const CNodePtr &cnode, size_t *node_input_index,

@@ -31,6 +31,7 @@
 #include "mindspore/ops/infer/switch.h"
 #include "mindspore/ops/infer/call.h"
 #include "mindspore/ops/infer/cxx_api/partial_fusion.h"
+#include "mindspore/ops/infer/partial.h"
 #include "nnacl/op_base.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -385,6 +386,16 @@ bool IsMakeTuple(const AnfNodePtr &node) {
 
 ValueNodePtr GetPartialFusionPrim() {
   auto partial_prim = std::make_shared<mindspore::ops::PartialFusion>();
+  MS_CHECK_TRUE_MSG(partial_prim != nullptr, nullptr, "partial_prim is nullptr");
+  auto partial_prim_c = partial_prim->GetPrim();
+  MS_CHECK_TRUE_MSG(partial_prim_c != nullptr, nullptr, "partial_prim_c is nullptr");
+  ValueNodePtr partial_anf_prim = NewValueNode(partial_prim_c);
+  MS_CHECK_TRUE_MSG(partial_anf_prim != nullptr, nullptr, "partial_anf_prim is nullptr");
+  return partial_anf_prim;
+}
+
+ValueNodePtr GetPartialPrim() {
+  auto partial_prim = std::make_shared<mindspore::ops::Partial>();
   MS_CHECK_TRUE_MSG(partial_prim != nullptr, nullptr, "partial_prim is nullptr");
   auto partial_prim_c = partial_prim->GetPrim();
   MS_CHECK_TRUE_MSG(partial_prim_c != nullptr, nullptr, "partial_prim_c is nullptr");

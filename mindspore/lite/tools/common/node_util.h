@@ -423,6 +423,8 @@ bool IsMakeTuple(const AnfNodePtr &node);
 
 ValueNodePtr GetPartialFusionPrim();
 
+ValueNodePtr GetPartialPrim();
+
 ValueNodePtr GetSwitchAnfPrim();
 
 ValueNodePtr GetCallAnfPrim();
