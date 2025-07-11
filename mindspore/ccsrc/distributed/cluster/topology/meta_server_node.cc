@@ -66,9 +66,17 @@ bool MetaServerNode::Initialize() {
   // Init metadata for the cluster.
   SetMetaData();
 
-  // Init the address of meta server node.
-  RETURN_IF_FALSE_WITH_LOG(FillMetaServerAddress(&meta_server_addr_),
-                           "Failed to init the address of meta server node.");
+  MS_LOG(DEBUG) << "Begin to Initialize TcpNodeBase.";
+  if (address_id_.empty()) {
+    MS_LOG(DEBUG) << "MetaServerNode address_id_ is None.";
+    // Init the address of meta server node.
+    RETURN_IF_FALSE_WITH_LOG(FillMetaServerAddress(&meta_server_addr_),
+                             "Failed to init the address of meta server node.");
+  } else {
+    MS_LOG(DEBUG) << "Begin to parse address_id.";
+    // Init the address of meta server node.
+    RETURN_IF_FALSE_WITH_LOG(ParseIPPort(address_id_, &meta_server_addr_), "Failed to Parse IP or Port.");
+  }
 
   // Init the TCP server.
   RETURN_IF_FALSE_WITH_LOG(InitTCPServer(), "Failed to create the TCP server.");
