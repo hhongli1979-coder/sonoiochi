@@ -20,7 +20,7 @@ import numpy as np
 import mindspore.nn as nn
 import mindspore as ms
 from mindspore import Tensor
-from mindspore.ops.operations.comm_ops import AllGatherV
+from mindspore.ops.operations import AllGatherV
 from mindspore.communication.management import init, get_group_size, get_rank
 from mindspore import context
 
