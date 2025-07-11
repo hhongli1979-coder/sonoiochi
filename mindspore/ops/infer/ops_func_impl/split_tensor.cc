@@ -18,6 +18,7 @@
 #include "utils/check_convert_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
 #include "ops_utils/op_constants.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -37,6 +38,14 @@ int64_t CaculateSplitSections(const AbstractBasePtr &input_abs) {
 }  // namespace
 BaseShapePtr SplitTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto jit_level = context_ptr->GetJitLevel();
+  auto execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (execution_mode == kGraphMode && (jit_level == "O0" || jit_level == "O1")) {
+    MS_LOG(EXCEPTION) << "For KBK, '" << primitive->name() << "' has not been supported in KBK mode.";
+  }
+
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
   auto dim_value = GetScalarValue<int64_t>(input_args[kIndex2]->GetValue());

@@ -22,6 +22,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/shape_utils.h"
 #include "mindspore/ops/ops_utils/op_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
@@ -74,6 +75,14 @@ ShapeVector CheckShapeValid(const ShapeVector &x_shape, const ShapeVector &input
 
 BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto jit_level = context_ptr->GetJitLevel();
+  auto execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (execution_mode == kGraphMode && (jit_level == "O0" || jit_level == "O1")) {
+    MS_LOG(EXCEPTION) << "For KBK, '" << primitive->name() << "' has not been supported in KBK mode.";
+  }
+
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto x_shape = input_args[kIndex0]->GetShape()->GetShapeVector();

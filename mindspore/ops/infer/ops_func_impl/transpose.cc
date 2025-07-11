@@ -26,6 +26,7 @@
 #include "ir/primitive.h"
 #include "abstract/dshape.h"
 #include "base/base.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::ops {
 namespace {
@@ -36,6 +37,14 @@ size_t NormalizeDimIdx(int64_t idx, size_t rank) {
 }  // namespace
 BaseShapePtr TransposeFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  auto jit_level = context_ptr->GetJitLevel();
+  auto execution_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (execution_mode == kGraphMode && (jit_level == "O0" || jit_level == "O1")) {
+    MS_LOG(EXCEPTION) << "For KBK, '" << primitive->name() << "' has not been supported in KBK mode.";
+  }
+
   auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
   auto perm_res = GetArrayValue<int64_t>(input_args[kInputIndex1]);
   if (MS_UNLIKELY(IsDynamicRank(x_shape))) {
