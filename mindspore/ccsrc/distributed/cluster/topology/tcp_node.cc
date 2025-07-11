@@ -1,0 +1,225 @@
+/**
+ * Copyright 2022 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "include/backend/distributed/cluster/topology/tcp_node.h"
+#include <utility>
+#include <random>
+#include <nlohmann/json.hpp>
+#include "utils/log_adapter.h"
+#include "utils/ms_exception.h"
+#include "include/backend/distributed/cluster/topology/common.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/distributed/constants.h"
+#include "proto/topology.pb.h"
+#include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/distributed/rpc/tcp/constants.h"
+#include "utils/convert_utils_base.h"
+
+namespace mindspore {
+namespace distributed {
+namespace cluster {
+namespace topology {
+bool TcpNodeBase::ReConnectWithTimeout(const std::function<bool(void)> &func, const std::string &error,
+                                       size_t time_out) {
+  size_t time_out_in_milli = time_out * 1000;
+  size_t start_tick = LongToSize(CURRENT_TIMESTAMP_MILLI.count());
+  bool success = false;
+  while (!success && LongToSize(CURRENT_TIMESTAMP_MILLI.count()) - start_tick <= time_out_in_milli) {
+    success = func();
+    if (!success) {
+      // Retry to reconnect to the meta server.
+      MS_LOG(WARNING) << error;
+      SleepBasedOnScale(kExecuteInterval);
+      (void)ReConnect();
+    }
+  }
+  return success;
+}
+
+bool TcpNodeBase::ReConnect() {
+  MS_ERROR_IF_NULL_W_RET_VAL(tcp_client_, false);
+  auto server_url = meta_server_addr_.GetUrl();
+  // Disconnect from meta server node firstly.
+  while (tcp_client_->IsConnected(server_url)) {
+    (void)tcp_client_->Disconnect(server_url);
+  }
+
+  // ReConnect to the meta server node.
+  if (!tcp_client_->IsConnected(server_url)) {
+    MS_LOG(INFO) << "Start reconnecting business client.";
+    (void)tcp_client_->Connect(server_url, kNoRetry);
+  }
+  return tcp_client_->IsConnected(server_url);
+}
+
+bool TcpNodeBase::RegisterTcpClient() {
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+  const auto &server_url = meta_server_addr_.GetUrl();
+  MS_LOG(INFO) << "Start connecting business client. the meta server node url: " << server_url;
+  if (!tcp_client_->IsConnected(server_url)) {
+    if (!tcp_client_->Connect(server_url, kNoRetry)) {
+      MS_LOG(WARNING) << "Failed to connect to the meta server node url: " << server_url;
+      return false;
+    }
+  }
+  return true;
+}
+
+bool TcpNodeBase::Finalize(bool force) {
+  // Release the TCP client.
+  bool enable_ssl = ps::PSContext::instance()->enable_ssl();
+  const auto &server_url = meta_server_addr_.GetUrl();
+  if (tcp_client_ != nullptr) {
+    if (!enable_ssl) {
+      (void)tcp_client_->Disconnect(server_url);
+    }
+    tcp_client_->Finalize();
+    tcp_client_.reset();
+  }
+  return true;
+}
+
+TcpNodeBase::~TcpNodeBase() {
+  if (!finalized_) {
+    try {
+      (void)Finalize(true);
+    } catch (std::exception &) {
+      MS_LOG(ERROR) << "Failed to finalize TcpNodeBase.";
+    }
+  }
+}
+
+bool TcpNodeBase::Initialized() {
+  // The cgn is initialized only when the cluster is ready, or there will be error message unexpected.
+  return topo_state_ == TopoState::kInitialized;
+}
+
+bool TcpNodeBase::Initialize() {
+  MS_LOG(DEBUG) << "Begin to Initialize TcpNodeBase.";
+  if (address_id_.empty()) {
+    MS_LOG(INFO) << "TcpNodeBase address is None.";
+    return false;
+  }
+  // Init the address of meta server node.
+  RETURN_IF_FALSE_WITH_LOG(ParseIPPort(address_id_, &meta_server_addr_), "Failed to Parse IP or Port.");
+  // Init the TCP client.
+  bool enable_ssl = ps::PSContext::instance()->enable_ssl();
+  tcp_client_ = std::make_unique<rpc::TCPClient>(enable_ssl);
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+  RETURN_IF_FALSE_WITH_LOG(tcp_client_->Initialize(), "Failed to create the TCP client.");
+
+  // Register itself to meta server node.
+  bool success = false;
+  if (!enable_ssl) {
+    success = ReConnectWithTimeout(std::bind(&TcpNodeBase::RegisterTcpClient, this),
+                                   "Failed to register and try to reconnect to the meta server.", topo_timeout_);
+  } else {
+    const auto &server_url = meta_server_addr_.GetUrl();
+    size_t retry = 10;
+    while (!success && retry-- > 0) {
+      success = RegisterTcpClient();
+      if (success) {
+        break;
+      }
+
+      if (tcp_client_ != nullptr) {
+        (void)tcp_client_->Disconnect(server_url);
+        tcp_client_->Finalize();
+        tcp_client_.reset();
+      }
+      tcp_client_ = std::make_unique<rpc::TCPClient>(enable_ssl);
+      MS_EXCEPTION_IF_NULL(tcp_client_);
+      RETURN_IF_FALSE_WITH_LOG(tcp_client_->Initialize(), "Failed to create the TCP client.");
+    }
+  }
+  if (!success) {
+    return false;
+  }
+  return true;
+}
+
+bool TcpNodeBase::SendMessageToMSN(const std::string msg_name, const std::string &msg_body, bool sync) {
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+
+  auto message = CreateMessage(meta_server_addr_.GetUrl(), msg_name, msg_body);
+  MS_EXCEPTION_IF_NULL(message);
+
+  if (sync) {
+    auto retval = tcp_client_->SendSync(std::move(message));
+    if (retval) {
+      return true;
+    } else {
+      return false;
+    }
+  } else {
+    (void)tcp_client_->SendSync(std::move(message));
+    return true;
+  }
+}
+
+bool TcpNodeBase::PutMetadata(const std::string &name, const void *value, const size_t &size) {
+  MetadataMessage metadata;
+  metadata.set_name(name);
+  metadata.set_value(value, size);
+  return SendMessageToMSN(std::to_string(static_cast<int>(MessageName::kWriteMetadata)), metadata.SerializeAsString());
+}
+
+std::string TcpNodeBase::GetMetadata(const std::string &name, uint32_t) {
+  MetadataMessage metadata;
+  metadata.set_name(name);
+
+  auto message = CreateMessage(meta_server_addr_.GetUrl(), std::to_string(static_cast<int>(MessageName::kReadMetadata)),
+                               metadata.SerializeAsString());
+  MS_EXCEPTION_IF_NULL(message);
+
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+  auto retval = tcp_client_->ReceiveSync(std::move(message));
+  if (retval != rpc::NULL_MSG && (retval->name == std::to_string(static_cast<int>(MessageName::kValidMetadata)))) {
+    (void)metadata.ParseFromArray(retval->body.c_str(), SizeToInt(retval->body.length()));
+    return metadata.value();
+  }
+  return "";
+}
+
+bool TcpNodeBase::DeleteMetadata(const std::string &name, uint32_t) {
+  MetadataMessage metadata;
+  metadata.set_name(name);
+
+  auto message =
+    CreateMessage(meta_server_addr_.GetUrl(), std::to_string(static_cast<int>(MessageName::kDeleteMetadata)),
+                  metadata.SerializeAsString());
+  MS_EXCEPTION_IF_NULL(message);
+
+  MS_EXCEPTION_IF_NULL(tcp_client_);
+  auto retval = tcp_client_->ReceiveSync(std::move(message));
+  if (retval != rpc::NULL_MSG && (retval->name == std::to_string(static_cast<int>(MessageName::kValidMetadata)))) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+bool TcpNodeBase::PutMetadata(const std::string &name, const std::string &value, bool sync) {
+  MetadataMessage metadata;
+  metadata.set_name(name);
+  metadata.set_value(value);
+  return SendMessageToMSN(std::to_string(static_cast<int>(MessageName::kWriteMetadata)), metadata.SerializeAsString(),
+                          sync);
+}
+
+}  // namespace topology
+}  // namespace cluster
+}  // namespace distributed
+}  // namespace mindspore
