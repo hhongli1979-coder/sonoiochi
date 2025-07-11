@@ -155,38 +155,6 @@ tensor::TensorPtr CPUResManager::GetSliceByPaddingShapeHandle(const tensor::Tens
   return tensor;
 }
 
-namespace {
-// Create user data content(such as CPU hash table) and set user data reference into device_address.
-void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
-  MS_EXCEPTION_IF_NULL(user_data);
-  MS_EXCEPTION_IF_NULL(device_address);
-
-  // Save reference of user data in device address.
-  device_address->set_user_data(user_data);
-
-  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
-  if (user_data_type == nullptr) {
-    return;
-  }
-  if (*user_data_type == UserDataType::kUserTypeHashTable) {
-    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
-    auto value_type = user_data->get<TypeId>(kHashTableValueType);
-    MS_EXCEPTION_IF_NULL(key_type);
-    MS_EXCEPTION_IF_NULL(value_type);
-    const auto &iter = cpu_hash_table_funcs.find({*key_type, *value_type});
-    if (iter != cpu_hash_table_funcs.end()) {
-      // Create CPU hash table and set into `user_data`.
-      return std::get<kCreateFuncIndex>(iter->second)(user_data);
-    } else {
-      MS_LOG(EXCEPTION) << "Unsupported hash table type, key type:" << TypeIdLabel(*key_type)
-                        << ", value type:" << TypeIdLabel(*value_type);
-    }
-  } else {
-    MS_LOG(EXCEPTION) << "Invalid user data type:" << *user_data_type;
-  }
-}
-}  // namespace
-
 DeviceAddressPtr CPUResManager::CreateDeviceAddress() const {
   auto device_address = std::make_shared<DeviceAddress>(nullptr, 0, kCPUDevice);
   device_address->SetDeviceType(res_key_.device_name_);
@@ -197,7 +165,7 @@ DeviceAddressPtr CPUResManager::CreateDeviceAddress() const {
 DeviceAddressPtr CPUResManager::CreateDeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector,
                                                     const Format &format, TypeId type_id,
                                                     const std::string &device_name, uint32_t device_id,
-                                                    uint32_t stream_id, const UserDataPtr &user_data) const {
+                                                    uint32_t stream_id) const {
   auto real_device_id = device_id;
   if (device_name.empty()) {
     real_device_id = res_key_.device_id_;
@@ -205,10 +173,6 @@ DeviceAddressPtr CPUResManager::CreateDeviceAddress(void *ptr, size_t size, cons
   }
   auto device_address =
     std::make_shared<DeviceAddress>(ptr, size, shape_vector, format, type_id, kCPUDevice, real_device_id, stream_id);
-
-  if (user_data != nullptr) {
-    FillUserData(user_data, device_address.get());
-  }
 
   return device_address;
 }
