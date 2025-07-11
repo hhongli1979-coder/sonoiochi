@@ -49,15 +49,15 @@ py::object DtypeToTypeId(const std::string &op_name, const std::string &arg_name
     return obj;
   }
   if (py::isinstance<mindspore::Type>(obj)) {
-    return std::make_optional(ToDtype(obj));
+    return obj;
   }
   if (obj.equal(py::type::of(py::bool_()))) {
     auto ms_bool_type = mindspore::Bool();
-    return std::make_optional(ToDtype(py::cast(ms_bool_type)));
+    return py::cast(ms_bool_type);
   }
   MS_LOG(EXCEPTION) << "For '" << op_name << "', the input '" << arg_name
                     << "' should be one of ['mindspore dtype', 'bool'], but got " << obj << ".";
-  return std::nullopt;
+  return py::none();
 }
 
 py::object StrToEnum(const std::string &op_name, const std::string &arg_name, const py::object &obj) {

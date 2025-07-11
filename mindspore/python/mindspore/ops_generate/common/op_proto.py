@@ -355,10 +355,11 @@ def get_op_args(op_name: str, op_data: dict) -> List[OpArg]:
         if arg_handler_key in args_dict[arg_name] and args_dict[arg_name][arg_handler_key] == 'dtype_to_type_id':
             is_type_id = True
 
+        no_auto_scalar_cast = args_dict[arg_name].get('no_auto_scalar_cast', False)
         # add default support of tensor to scalar
         if arg_dtype in ("tuple[int]", "list[int]") and not arg_handler and not prim_init:
             arg_handler = '_normalize_int_sequence'
-        elif 'tensor' not in type_cast and not arg_handler and not prim_init:
+        elif 'tensor' not in type_cast and not arg_handler and not prim_init and not no_auto_scalar_cast:
             # when type_cast: tensor is specified, single-element tensor cast to scalar is supported
             # by default, only 0-dim tensor is supported to cast to scalar
             if arg_dtype == 'int':
