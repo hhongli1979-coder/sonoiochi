@@ -330,6 +330,8 @@ class BACKEND_COMMON_EXPORT DeviceResManager {
 
   virtual std::shared_ptr<SwapManager> swap_manager() const;
 
+  virtual std::shared_ptr<AddressAllocator> pin_mem_allocator() const { return nullptr; }
+
   virtual std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
 
   virtual std::pair<std::vector<size_t>, std::vector<size_t>> AllocDeviceMemoryForTensorList(
