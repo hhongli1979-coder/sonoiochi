@@ -160,7 +160,7 @@ PyObject *RunGraph(const std::string &phase, const py::tuple &args, const std::s
     MS_LOG(INFO) << "Do GradJit";
     JitSyntaxLevelScope jit_syntax_level_scope;
     pynative::PyNativeAdapter::SetGraphPhase(phase);
-    ret = pynative::PyNativeAdapter::GradJit(args_tuple);
+    ret = pynative::PyNativeAdapter::GradJitAndRunForward(args_tuple);
   } else {
     ret = graph_executor->Run(args_tuple, py::str(phase));
   }

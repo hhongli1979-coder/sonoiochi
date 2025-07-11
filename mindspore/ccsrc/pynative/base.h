@@ -123,9 +123,9 @@ struct GradParam {
   bool is_jit_self_dynamic_shape{false};
 
   // For KPynativeWithFProp used
-  FuncGraphPtr fg{nullptr};
+  FuncGraphPtr forward_fg{nullptr};
   // grad func graph for jit or fg
-  FuncGraphPtr source_fg{nullptr};
+  FuncGraphPtr bprop_fg{nullptr};
   // Op forward output used in bprop graph
   std::string graph_cache_key;
   // Used for pyexecute

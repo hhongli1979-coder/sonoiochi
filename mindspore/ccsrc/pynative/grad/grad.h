@@ -72,8 +72,8 @@ class PYNATIVE_EXPORT GradExecutor {
       return CallCustomBprop(std::forward<decltype(PH1)>(PH1), std::forward<decltype(PH2)>(PH2),
                              std::forward<decltype(PH3)>(PH3));
     };
-  std::function<py::object(const py::args &)> GradJit = [this](auto &&PH1) {
-    return jit()->GradJit(std::forward<decltype(PH1)>(PH1));
+  std::function<py::object(const py::args &)> GradJitAndRunForward = [this](auto &&PH1) {
+    return jit()->GradJitAndRunForward(std::forward<decltype(PH1)>(PH1));
   };
   inline TopCellInfoPtr top_cell() const {
     MS_EXCEPTION_IF_NULL(top_cell_);

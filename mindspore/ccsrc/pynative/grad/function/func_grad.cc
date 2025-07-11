@@ -28,7 +28,7 @@
 #include "runtime/pipeline/pipeline.h"
 #include "pynative/grad/custom_function.h"
 #include "pynative/grad/grad_utils.h"
-#include "frontend/optimizer/ad/pynative_jit_grad.h"
+#include "frontend/optimizer/jit_grad/pynative_jit_grad.h"
 #include "pynative/grad/primitive_hook.h"
 #include "pynative/grad/function_py.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_c.h"
@@ -708,7 +708,7 @@ BackwardNodePtr SafeGetGradNodeImpl(const tensor::TensorPtr &tensor) {
 BackwardNodePtr BuildGraphBackwardNode(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
   grad_param->is_jit_graph = true;
-  auto [cache_hit, bprop_graph] = mindspore::ad::GetBpropGraph(grad_param);
+  auto [cache_hit, bprop_graph] = mindspore::opt::GetBpropGraph(grad_param);
   MS_LOG(DEBUG) << "Bprop Graph cache hit: " << cache_hit;
 
   CommonUtils::DumpGraphIR("call_graph.ir", bprop_graph);
@@ -913,7 +913,7 @@ ValuePtrList GraphBackwardNode::CallBackward(const ValuePtrList &grads) {
   MS_LOG(DEBUG) << "Begin GraphBackwardNode CallBackward ";
   MS_LOG(DEBUG) << PyNativeAlgo::Common::PrintDebugInfo(grads, "bprop cut input grads: ");
   const auto &need_grad_indexes = GetNeedGradIndexes(args_);
-  mindspore::ad::CheckBpropGraphHasInvalidDout(cache_key_, need_grad_indexes);
+  mindspore::opt::CheckBpropGraphHasInvalidDout(cache_key_, need_grad_indexes);
   auto graph_call_back = AutoGradUtil::CreateGraphCallBack(func_graph_, cache_key_, graph_call_condition_);
   // Add graph din
   const auto &device_target = DeviceManagerConf::GetInstance()->device_type();

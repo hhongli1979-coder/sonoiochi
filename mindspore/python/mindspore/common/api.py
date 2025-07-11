@@ -684,7 +684,7 @@ class _JitExecutor:
         else:
             jit_config_dict = JitConfig().jit_config_dict
         self._graph_executor.set_jit_config(jit_config_dict)
-        output = _pynative_executor.grad_jit(*new_inputs)
+        output = _pynative_executor.grad_jit_and_run_forward(*new_inputs)
         if jit_context():
             if is_stub_tensor(output):
                 output = output.stub_sync()
@@ -1732,7 +1732,7 @@ class _PyNativeExecutor:
         """
         self._executor.sync()
 
-    def grad_jit(self, *args):
+    def grad_jit_and_run_forward(self, *args):
         """
         Building grad graph decorated by jit.
 
@@ -1742,7 +1742,7 @@ class _PyNativeExecutor:
         Return:
             output: The output object of function or cell decorated by jit.
         """
-        output = self._executor.grad_jit(*args)
+        output = self._executor.grad_jit_and_run_forward(*args)
         return output
 
     def call_custom_bprop(self, obj, output, *args, **kwargs):

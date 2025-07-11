@@ -36,8 +36,7 @@ namespace pynative {
 class COMMON_EXPORT PyNativeAdapter {
   PyNativeAdapter();
   ~PyNativeAdapter();
-  HANDLER_DEFINE(bool, GetJitBpropGraph, const pipeline::ResourcePtr &, const std::string &);
-  HANDLER_DEFINE(py::object, GradJit, const py::args &);
+  HANDLER_DEFINE(py::object, GradJitAndRunForward, const py::args &);
   HANDLER_DEFINE(void, SetGraphPhase, const std::string &);
 };
 

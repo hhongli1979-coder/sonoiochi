@@ -75,7 +75,7 @@ class PYNATIVE_EXPORT PyNativeExecutor : public std::enable_shared_from_this<PyN
   void EndGraph(const py::object &obj, const py::object &out, const py::args &args) const;
   py::object RunGrad(const prim::GradOperationPtr &grad, const py::object &cell, const py::object &weights,
                      const py::object &grad_position, const py::object &has_aux, const py::args &args) const;
-  py::object GradJit(const py::args &args) const;
+  py::object GradJitAndRunForward(const py::args &args) const;
   py::object CallCustomBprop(const py::object &cell_obj, const py::object &out, const py::args &args) const;
   void set_forward_use_dynamic_shape_process(bool flag) const;
   void SetDynamicInput(const py::object &obj, const py::args &args) const;

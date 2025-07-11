@@ -296,46 +296,26 @@ FuncGraphPtr ExecutorPy::GetFuncGraph(const std::string &phase) {
   return it->second->func_graph;
 }
 
-void ExecutorPy::SetJitPrimalFuncGraph(const FuncGraphPtr &primal_func_graph, const std::string &phase) {
-  MS_EXCEPTION_IF_NULL(primal_func_graph);
-  const auto it = info_.find(phase);
-  if (it == info_.end()) {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, primal_func_graph->return_node())
-      << "No executor info. found for phase: " << phase;
-    return;
-  }
-  it->second->jit_primal_func_graph = primal_func_graph;
-}
-
-FuncGraphPtr ExecutorPy::GetJitPrimalFuncGraph(const std::string &phase) {
+FuncGraphPtr ExecutorPy::GetJitBpropGraph(const std::string &phase) {
   const auto it = info_.find(phase);
   if (it == info_.end()) {
     MS_LOG(INFO) << "No executor info. found for phase: " << phase;
     return nullptr;
   }
-  return it->second->jit_primal_func_graph;
+  return it->second->jit_bprop_graph;
 }
 
-FuncGraphPtr ExecutorPy::GetJitGradGraph(const std::string &phase) {
+void ExecutorPy::SetJitBpropGraph(const FuncGraphPtr &bprop_graph, const std::string &phase) {
+  MS_EXCEPTION_IF_NULL(bprop_graph);
   const auto it = info_.find(phase);
   if (it == info_.end()) {
-    MS_LOG(INFO) << "No executor info. found for phase: " << phase;
-    return nullptr;
-  }
-  return it->second->jit_grad_graph;
-}
-
-void ExecutorPy::SetJitGradGraph(const FuncGraphPtr &grad_graph, const std::string &phase) {
-  MS_EXCEPTION_IF_NULL(grad_graph);
-  const auto it = info_.find(phase);
-  if (it == info_.end()) {
-    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, grad_graph->return_node()) << "No executor info. found for phase: " << phase;
+    MS_LOG_WITH_NODE(INTERNAL_EXCEPTION, bprop_graph->return_node()) << "No executor info. found for phase: " << phase;
     return;
   }
-  if (it->second->jit_grad_graph != nullptr) {
+  if (it->second->jit_bprop_graph != nullptr) {
     MS_LOG(DEBUG) << "The grad graph has existed, phase is: " << phase;
   }
-  it->second->jit_grad_graph = grad_graph;
+  it->second->jit_bprop_graph = bprop_graph;
 }
 
 VmEvalPtr ExecutorPy::GetVmEvalFunc(const std::string &phase, const std::string &kind) {

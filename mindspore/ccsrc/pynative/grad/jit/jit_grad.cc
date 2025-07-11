@@ -31,7 +31,7 @@
 #include "include/common/pynative/adapter.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 #include "pynative/grad/function/func_grad.h"
-#include "frontend/optimizer/ad/pynative_jit_grad.h"
+#include "frontend/optimizer/jit_grad/pynative_jit_grad.h"
 
 namespace mindspore {
 namespace pynative {
@@ -141,7 +141,7 @@ bool JitOutputHasDict(const abstract::AbstractBasePtr &abs) {
 }  // namespace
 
 void Jit::ClearAutoGradCache() {
-  ad::ClearGradCache();
+  opt::ClearGradCache();
   AutoGradUtil::ClearAutoGradStaticCache();
 }
 
@@ -218,12 +218,11 @@ void Jit::MakeCNodeForJit(const FrontendOpRunInfoPtr &op_run_info, const GradExe
 }
 
 GradParamPtr Jit::CreateJitGradParam(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
-                                     const FuncGraphPtr &jit_forward_graph, const FuncGraphPtr &jit_grad_graph) {
+                                     const FuncGraphPtr &jit_forward_graph, const FuncGraphPtr &jit_bprop_graph) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(grad_executor);
   PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, jit_forward_graph);
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
-  op_run_info->op_grad_info->out_abs = jit_forward_graph->output()->abstract();
 
   auto grad_param = std::make_shared<GradParam>(op_run_info->op_grad_info);
   grad_param->is_jit_graph = true;
@@ -231,11 +230,10 @@ GradParamPtr Jit::CreateJitGradParam(const FrontendOpRunInfoPtr &op_run_info, co
   grad_param->is_control_flow = compile_info_.is_control_flow_;
   // As long as the jit is in the process of dynamic shape,
   // let it run actor execution to avoid backend pass
-  grad_param->is_jit_self_dynamic_shape = compile_info_.is_dynamic_shape_;
-  grad_param->fg = jit_grad_graph;
-  grad_param->source_fg = jit_forward_graph;
+  grad_param->is_jit_self_dynamic_shape = IsGraphDynamic(jit_forward_graph);
+  grad_param->bprop_fg = jit_bprop_graph;
+  grad_param->forward_fg = jit_forward_graph;
   grad_param->graph_cache_key = graph_phase_;
-  grad_param->jit_out_has_dict = JitOutputHasDict(op_run_info->op_grad_info->out_abs);
   return grad_param;
 }
 
@@ -258,8 +256,6 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
   MS_EXCEPTION_IF_NULL(grad_executor);
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   MS_EXCEPTION_IF_NULL(jit_forward_graph->output());
-  const auto &forward_output_abs = jit_forward_graph->output()->abstract();
-  MS_EXCEPTION_IF_NULL(forward_output_abs);
 
   // Step 1: Get jit op info
   const auto &top_cell = grad_executor->top_cell();
@@ -283,61 +279,13 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
   top_cell->set_jit_out_has_dict(grad_param->jit_out_has_dict);
 }
 
-bool Jit::GetJitGradGraph(const pipeline::ResourcePtr &resource, const std::string &phase) {
-  graph_phase_ = phase;
-  pipeline::ExecutorPyPtr graph_executor = pipeline::GetExecutor(graph_phase_);
-  MS_EXCEPTION_IF_NULL(graph_executor);
-  MS_LOG(DEBUG) << "The phase of current pipeline graph is: " << graph_phase_;
-  if (graph_phase_.find("export") == 0 || !GradState::Get().RequiresGrad()) {
-    MS_LOG(DEBUG) << "When exporting graph or only running forward process";
-    return true;
-  }
-
-  // Set Primal graph
-  MS_EXCEPTION_IF_NULL(resource);
-  auto jit_forward_graph = resource->func_graph();
-  MS_EXCEPTION_IF_NULL(jit_forward_graph);
-  auto primal_fg = BasicClone(jit_forward_graph);
-  graph_executor->SetJitPrimalFuncGraph(primal_fg, graph_phase_);
-  bool is_control_flow = PyNativeAlgo::Common::IsControlFlowGraph(jit_forward_graph);
-
-  // Get top cell recompute flag
-  py::object input = resource->source_input();
-  if (input != py::none() && py::hasattr(input, ad::kOutputNoRecompute)) {
-    MS_LOG(INFO) << "Top cell with recompute flag, do not do recompute again in gradjit, cell: " << py::str(input);
-    primal_fg->set_flag(ad::kTopCellWithRecompute, true);
-  }
-
-  // Using adgrad to generate fprop func graph for jit function in pynative mode
-  // Using cloned jit_forward_graph --> primal_fg as input
-  // Ensure that the primal graph found by fprop in GradJit is not affected by subsequent compilation passes.
-  bool is_view_inplace = resource->is_pynative_grad_view_inplace();
-  auto grad_graph = ad::Grad(primal_fg, opt::Optimizer::MakeEmptyOptimizer(resource), true,
-                             ad::BpropAutoMonadLevel::kLevelNone, is_view_inplace);
-  MS_EXCEPTION_IF_NULL(grad_graph);
-  graph_executor->SetJitGradGraph(grad_graph, graph_phase_);
-  // Set jit compile info
-  jit_compile_info_[graph_phase_] = JitCompileInfo();
-  jit_compile_info_[graph_phase_].is_control_flow_ = is_control_flow;
-  jit_compile_info_[graph_phase_].is_dynamic_shape_ = IsGraphDynamic(jit_forward_graph);
-  CommonUtils::DumpGraphIR("jit_modify_before_forward_graph.ir", jit_forward_graph);
-  MS_LOG(DEBUG) << "Func graph is control flow: " << jit_compile_info_[graph_phase_].is_control_flow_
-                << " , is dynamic shape: " << jit_compile_info_[graph_phase_].is_dynamic_shape_;
-
-  // Keep roots for only keeping forward func graph in resource.
-  auto manager = resource->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  manager->KeepRoots({jit_forward_graph});
-  return true;
-}
-
 void Jit::Reset() { graph_phase_.clear(); }
 
-py::object Jit::GradJit(const py::args &args) {
+py::object Jit::GradJitAndRunForward(const py::args &args) {
   if (graph_phase_.empty()) {
     MS_LOG(EXCEPTION) << "The graph phase is empty, can not obtain jit func graph.";
   }
-  MS_LOG(DEBUG) << "jit func graph phase: " << graph_phase_;
+  MS_LOG(INFO) << "Get jit func graph phase: " << graph_phase_;
   pipeline::ExecutorPyPtr executor = pipeline::GetExecutor(graph_phase_);
   MS_EXCEPTION_IF_NULL(executor);
   const auto &grad_executor = mindspore::pynative::PyNativeExecutor::grad_executor();
@@ -348,40 +296,20 @@ py::object Jit::GradJit(const py::args &args) {
     graph_phase_.clear();
     return ret;
   }
-  if (auto iter = jit_compile_info_.find(graph_phase_); iter != jit_compile_info_.end()) {
-    compile_info_ = iter->second;
-  } else {
-    MS_LOG(EXCEPTION) << "Can not find graph_phase_: " << graph_phase_ << " in jit_compile_info_. "
-                      << "Please check if the corresponding forward compilation process is missing.";
-  }
   // Get compiled forward graph and generate op_run_info
   FuncGraphPtr jit_forward_graph = executor->GetFuncGraph(graph_phase_);
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   CommonUtils::DumpGraphIR("jit_forward_graph.ir", jit_forward_graph);
-  // Get grad graph after adgrad
-  auto jit_grad_graph = executor->GetJitGradGraph(graph_phase_);
-  MS_EXCEPTION_IF_NULL(jit_grad_graph);
-  // Get primal graph
-  auto jit_primal_graph = executor->GetJitPrimalFuncGraph(graph_phase_);
-  MS_EXCEPTION_IF_NULL(jit_primal_graph);
-
-  py::object ret;
+  // Get optimized bprop graph
+  auto jit_bprop_graph = executor->GetJitBpropGraph(graph_phase_);
+  MS_EXCEPTION_IF_NULL(jit_bprop_graph);
   const auto &op_run_info = GetOpRunInfo(args, graph_phase_, jit_forward_graph);
-  MS_LOG(DEBUG) << "Start gradjit using forward primal graph and adgrad graph";
-  GradJitInner(op_run_info, grad_executor.get(), jit_primal_graph, jit_grad_graph);
+  MS_LOG(INFO) << "Start gradjit using forward primal graph and adgrad graph";
+  GradJitInner(op_run_info, grad_executor.get(), jit_forward_graph, jit_bprop_graph);
   MS_EXCEPTION_IF_NULL(op_run_info->real_out);
-  ret = py::reinterpret_steal<py::object>(tensor::Wrap(op_run_info->real_out));
+  py::object ret = py::reinterpret_steal<py::object>(tensor::Wrap(op_run_info->real_out));
   Reset();
   return ret;
 }
-
-struct JitGradRegister {
-  JitGradRegister() {
-    PyNativeAdapter::SetGetJitBpropGraphHandler(
-      [](const pipeline::ResourcePtr &resource, const std::string &phase) -> bool {
-        return pynative::PyNativeExecutor::GetInstance()->grad_executor()->jit()->GetJitGradGraph(resource, phase);
-      });
-  }
-} grad_jit_register;
 }  // namespace pynative
 }  // namespace mindspore
