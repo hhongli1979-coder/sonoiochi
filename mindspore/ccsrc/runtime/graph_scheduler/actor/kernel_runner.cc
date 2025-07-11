@@ -647,6 +647,19 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
         new_kernel_tensor->set_size(address_size);
       }
       new_device_address->set_tensor_storage_info(nullptr);
+
+      if (ActorDispatcher::enable_trace_dynamic_memory() || ActorDispatcher::enable_use_trace_memory()) {
+        MS_LOG(EXCEPTION)
+          << "The input[" << i << "] of kernel(" << kernel_->fullname_with_scope()
+          << ") got a non-contiguous memory layout tensor, and framework will automatically convert it "
+             "to contiguous memory layout, which involves temporary device memory allocation."
+             " The trace memory feature can not work in this case, please find the source of "
+             "non-contiguous input and convert it to contiguous memory layout, or disable trace memory "
+             "feature by export MS_ENABLE_TRACE_MEMORY=off. Note: Disabling the trace "
+             "memory feature will degrade memory management performance. Additionally, it will automatically disable "
+             "the kernel group launch(parallel launch) and graph capture features, which may reduce network execution "
+             "performance.";
+      }
       // Launch CopyInplace to make tensor contiguous.
       if (i >= depend_shape_input_list_.size() || !depend_shape_input_list_[i]) {
         if (!device_contexts_[0]->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
@@ -1123,8 +1136,10 @@ void KernelRunner::FetchOutputDeviceTensor(OpContext<KernelTensor> *const contex
 
   // May exist in the kernel which does not support the dynamic shape.
   if (output_kernel_tensors.size() != output_size_list.size()) {
-    std::string error_info = "The outputs number(" + std::to_string(output_size_list.size()) + ") is wrong, " +
-                             GetAID().Name() + " may not support the dynamic shape, please check.";
+    std::string error_info =
+      "For " + GetAID().Name() + ", the expected outputs number: " + std::to_string(output_kernel_tensors.size()) +
+      ", but the number of output size list after Resize: " + std::to_string(output_size_list.size()) +
+      ", this kernel may not support the dynamic shape, please check.";
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
   }
 
