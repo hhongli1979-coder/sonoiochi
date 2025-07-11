@@ -330,6 +330,7 @@ void GraphCaptureManager::FetchAllInputsBeforeCaptureGraph(
       }
     }
   }
+  MS_LOG(INFO) << "End fetch all kernels inputs before capture graph.";
 }
 
 void GraphCaptureManager::UpdateFixAddressBeforeReplayGraph(
