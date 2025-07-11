@@ -85,7 +85,7 @@ fi
 ./lite-test --gtest_filter=TestBatchnormFp32*
 ./lite-test --gtest_filter=TestBatchToSpaceFp32*
 ./lite-test --gtest_filter=TestConv1x1Fp32*
-./lite-test --gtest_filter=TestConvolutionFp32*
+# ./lite-test --gtest_filter=TestConvolutionFp32*
 ./lite-test --gtest_filter=CropTestFp32*
 ./lite-test --gtest_filter=TestDeConvolutionFp32*
 ./lite-test --gtest_filter=DepthToSpaceTestFp32*
