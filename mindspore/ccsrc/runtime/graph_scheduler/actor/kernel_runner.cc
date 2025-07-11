@@ -750,8 +750,12 @@ void KernelRunner::SetSomasMemory(OpContext<KernelTensor> *const context) const 
       MS_EXCEPTION_IF_NULL(output_device_tensor);
       if (somas_graph_output_indexes_.count(i) && (output_device_tensor->GetPtr() != nullptr)) {
         if (device_ptr != output_device_tensor->GetPtr()) {
-          MS_LOG(ERROR) << GetAID().Name() << " does not free address for graph output index: " << i
-                        << " kernel tensor:" << output_kernel_tensors_[i]->ToString();
+          // The device memory may not be released here and free it directly. When sink size>1, due to some problem on
+          // ref count, when the step is not the last step of the sink size, it cannot be released according to the ref
+          // count in the output actor. When sink size=1, there is no such problem, and ptr will be directly swapped to
+          // the new device address. The problem of ref count  will be fixed in next releases.
+          MS_LOG(INFO) << GetAID().Name() << " does not free address for graph output index: " << i
+                       << " kernel tensor:" << output_kernel_tensors_[i]->ToString();
           device_contexts_[0]->device_res_manager_->FreeMemory(output_device_tensor);
         }
       }
@@ -1874,7 +1878,7 @@ void KernelRunner::ResetState() {
     if (device_tensor->new_ref_count() == SIZE_MAX) {
       continue;
     }
-    if (device_tensor != nullptr && device_tensor->GetPtr() != nullptr) {
+    if (device_tensor != nullptr && device_tensor->IsPtrValid()) {
       auto held_by_nodes = device_tensor->held_by_nodes();
       if (held_by_nodes.empty()) {
         FreeMemoryByDeviceContext(kernel_tensor->device_address().get(), device_context);
@@ -1889,7 +1893,7 @@ void KernelRunner::ResetState() {
       continue;
     }
     auto device_tensor = kernel_tensor->device_address();
-    if (device_tensor != nullptr && device_tensor->GetPtr() != nullptr) {
+    if (device_tensor != nullptr && device_tensor->IsPtrValid()) {
       auto held_by_nodes = device_tensor->held_by_nodes();
       if (held_by_nodes.empty()) {
         FreeMemoryByDeviceContext(kernel_tensor->device_address().get(), device_context);

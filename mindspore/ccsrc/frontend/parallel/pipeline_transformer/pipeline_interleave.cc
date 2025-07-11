@@ -454,76 +454,108 @@ void PipelineInterleave::BroadCastGraphStage(const FuncGraphPtr &fg) {
   }
 }
 
+static bool IsNodeSkippable(const AnfNodePtr &node) {
+  return !node->isa<CNode>() || node->user_data<NodeStageInfo>() == nullptr ||
+         node->user_data<NodeStageInfo>()->stage() == -1 || IsPrimitiveCNode(node, prim::kPrimUpdateState);
+}
+
+struct StageChunkUpdate {
+  bool need_coloring;
+  int64_t new_chunk;
+};
+
+static StageChunkUpdate UpdateUserStageChunk(const std::shared_ptr<NodeStageInfo> &stage_info, const CNodePtr &cnode,
+                                             const CNodePtr &user_node, int64_t stage, int64_t chunk) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  MS_EXCEPTION_IF_NULL(user_node);
+  bool need_coloring = false;
+  auto user_stage_info = user_node->user_data<NodeStageInfo>();
+  if (user_stage_info == nullptr) {
+    user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(stage, chunk));
+    need_coloring = true;
+    user_node->AddPrimalAttr(CHUNK, MakeValue(chunk));
+    user_node->AddPrimalAttr(STAGE, MakeValue(stage));
+    return {need_coloring, chunk};
+  }
+
+  auto user_node_stage = user_stage_info->stage();
+  auto user_node_chunk = user_stage_info->chunk();
+  if (stage == user_node_stage) {
+    if (chunk > user_node_chunk) {
+      user_stage_info->set_chunk(chunk);
+      need_coloring = true;
+      user_node->AddPrimalAttr(CHUNK, MakeValue(chunk));
+      user_node->AddPrimalAttr(STAGE, MakeValue(user_node_stage));
+      return {need_coloring, chunk};
+    }
+    if (chunk < user_node_chunk) {
+      stage_info->set_chunk(user_node_chunk);
+      chunk = user_node_chunk;
+      need_coloring = true;
+      cnode->AddPrimalAttr(CHUNK, MakeValue(chunk));
+      cnode->AddPrimalAttr(STAGE, MakeValue(user_node_stage));
+      return {need_coloring, chunk};
+    }
+  }
+
+  if (stage > user_node_stage) {
+    const auto pc = parallel::ParallelContext::GetInstance();
+    if (!pc->pipeline_interleave_temp() && IsValueNode<FuncGraph>(user_node->input(0))) {
+      MS_LOG_WITH_NODE(EXCEPTION, user_node) << "The stage setting is incorrect. PreNode's stage:" << stage
+                                             << " is larger than NextNode's stage:" << user_node_stage;
+    }
+    if ((chunk >= user_node_chunk)) {
+      user_stage_info->set_chunk(chunk + 1);
+      need_coloring = true;
+      user_node->AddPrimalAttr(CHUNK, MakeValue(chunk + 1));
+      user_node->AddPrimalAttr(STAGE, MakeValue(user_node_stage));
+      return {need_coloring, chunk};
+    }
+  }
+
+  if ((stage < user_node_stage) && (chunk > user_node_chunk)) {
+    user_stage_info->set_chunk(chunk);
+    need_coloring = true;
+    user_node->AddPrimalAttr(CHUNK, MakeValue(chunk));
+    user_node->AddPrimalAttr(STAGE, MakeValue(user_node_stage));
+    return {need_coloring, chunk};
+  }
+
+  return {need_coloring, chunk};
+}
+
 void PipelineInterleave::BroadCastColoring() {
   auto need_coloring = true;
   auto all_nodes = shared_cell_->nodes();
   auto node_users = manager_->node_users();
+
   while (need_coloring) {
     need_coloring = false;
     for (auto node = all_nodes.cbegin(); node != all_nodes.cend(); ++node) {
-      auto stage_info = (*node)->user_data<NodeStageInfo>();
-      if (!(*node)->isa<CNode>() || stage_info == nullptr || stage_info->stage() == -1 ||
-          IsPrimitiveCNode(*node, prim::kPrimUpdateState)) {
+      if (IsNodeSkippable(*node)) {
         continue;
       }
+
+      auto stage_info = (*node)->user_data<NodeStageInfo>();
       auto cnode = (*node)->cast<CNodePtr>();
       auto stage = stage_info->stage();
       auto chunk = stage_info->chunk();
       for (auto &user_pair : node_users[*node]) {
         auto user_node = user_pair.first->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(user_node);
-        auto user_stage_info = user_node->user_data<NodeStageInfo>();
-        if (user_stage_info == nullptr) {
-          user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(stage, chunk));
+        const auto res = UpdateUserStageChunk(stage_info, cnode, user_node, stage, chunk);
+        if (res.need_coloring) {
           need_coloring = true;
-          user_node->AddPrimalAttr(CHUNK, MakeValue(chunk));
-          user_node->AddPrimalAttr(STAGE, MakeValue(stage));
-          continue;
         }
-        auto user_node_stage = user_stage_info->stage();
-        auto user_node_chunk = user_stage_info->chunk();
-        if (stage == user_node_stage) {
-          if (chunk > user_node_chunk) {
-            user_stage_info->set_chunk(chunk);
-            need_coloring = true;
-            user_node->AddPrimalAttr(CHUNK, MakeValue(chunk));
-            user_node->AddPrimalAttr(STAGE, MakeValue(user_node_stage));
-            continue;
-          }
-          if (chunk < user_node_chunk) {
-            stage_info->set_chunk(user_node_chunk);
-            chunk = user_node_chunk;
-            need_coloring = true;
-            cnode->AddPrimalAttr(CHUNK, MakeValue(chunk));
-            cnode->AddPrimalAttr(STAGE, MakeValue(user_node_stage));
-            continue;
-          }
-        }
-        if (stage > user_node_stage) {
-          if ((chunk >= user_node_chunk)) {
-            user_stage_info->set_chunk(chunk + 1);
-            need_coloring = true;
-            user_node->AddPrimalAttr(CHUNK, MakeValue(chunk + 1));
-            user_node->AddPrimalAttr(STAGE, MakeValue(user_node_stage));
-            continue;
-          }
-        }
-        if ((stage < user_node_stage) && (chunk > user_node_chunk)) {
-          user_stage_info->set_chunk(chunk);
-          need_coloring = true;
-          user_node->AddPrimalAttr(CHUNK, MakeValue(chunk));
-          user_node->AddPrimalAttr(STAGE, MakeValue(user_node_stage));
-        }
+        chunk = res.new_chunk;
       }
     }
   }
 
-  for (auto &fg : manager_->func_graphs()) {
-    auto stage = fg->stage();
-    if (stage < 0) {
-      continue;
+  for (const auto &fg : manager_->func_graphs()) {
+    if (fg->stage() >= 0) {
+      BroadCastGraphStage(fg);
     }
-    BroadCastGraphStage(fg);
   }
 }
 
@@ -858,6 +890,7 @@ void PipelineInterleave::InsertSendReceive(const AnfNodePtr &node, const AnfNode
 
 void PipelineInterleave::CutBorderForNode(const FuncGraphPtr &graph, const AnfNodePtr &node, int64_t *order) {
   auto stage_info = node->user_data<NodeStageInfo>();
+  MS_EXCEPTION_IF_NULL(stage_info);
   auto node_users = manager_->node_users()[node];
   AnfNodePtr receive = nullptr;
   auto pre_node = GetRealKernelNode(node, -1).first;
@@ -1533,6 +1566,7 @@ void PipelinePostProcess::HandleSendParam() {
       }
       auto base_shape = accu_parameter->Shape();
       auto shape_ptr = dyn_cast<abstract::Shape>(base_shape);
+      MS_EXCEPTION_IF_NULL(shape_ptr);
       auto slice_shape = shape_ptr->shape();
       auto prim = GetCNodePrimitive(cnode);
       MS_EXCEPTION_IF_NULL(prim);
@@ -1553,7 +1587,7 @@ void PipelinePostProcess::ElimGraphStage() {
   }
 }
 
-bool PipelineInterleave::HasNoUpdateParameter() {
+bool PipelineInterleave::IsNoUpdateParameterStage(const int64_t stage) {
   auto parameters = root_->parameters();
   for (auto &parameter : parameters) {
     if (ParameterIsCloned(parameter)) {
@@ -1566,7 +1600,7 @@ bool PipelineInterleave::HasNoUpdateParameter() {
     }
     auto stage_set = parameter_color_map_.at(parameter);
     auto requires_grad = param_info->requires_grad();
-    if (requires_grad && stage_set.count(stage_)) {
+    if (requires_grad && stage_set.count(stage)) {
       return false;
     }
   }
@@ -1574,12 +1608,12 @@ bool PipelineInterleave::HasNoUpdateParameter() {
 }
 
 void PipelineInterleave::FreezeGradient() {
+  if (IsNoUpdateParameterStage(0)) {
+    MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 trainable parameter. but got none. "
+                      << "One possible cause is that the @lazy_inline decorator is misplaced.";
+  }
   auto node_users_map = manager_->node_users();
-  if (HasNoUpdateParameter() && is_train_) {
-    if (stage_ == 0) {
-      MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 trainable parameter. but got none. "
-                        << "One possible cause is that the @lazy_inline decorator is misplaced.";
-    }
+  if (IsNoUpdateParameterStage(stage_) && is_train_) {
     root_->set_flag(NO_UPDATE, true);
     auto nodes = root_->nodes();
     for (auto &node : nodes) {
