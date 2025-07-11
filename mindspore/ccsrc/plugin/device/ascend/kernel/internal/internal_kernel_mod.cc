@@ -241,7 +241,22 @@ void InternalKernelMod::GetInternalKernel(const std::vector<KernelTensor *> &inp
   }
 }
 
+#include <chrono>
+inline int64_t GetTime() {
+  auto now_time = std::chrono::steady_clock::now();
+  int64_t us_time_stamp = std::chrono::duration_cast<std::chrono::nanoseconds>(now_time.time_since_epoch()).count();
+  return us_time_stamp;
+}
+
 int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  static int32_t cnt = 0;
+  static float total_time = 0.0;
+
+  // if (cnt >= 10 && (cnt % 20000) == 0) {
+  //   MS_LOG(ERROR) << "internal Resize time(AVG): " << total_time / (cnt - 10) << " us";
+  // }
+
+  auto t0 = GetTime();
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {
     MS_LOG(ERROR) << "Kernel " << kernel_name_ << " Resize failed";
@@ -295,6 +310,10 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   }
 
   GetOrGenerateTiling(inputs, outputs);
+  auto t1 = GetTime();
+  total_time += cnt >= 10 ? (t1 - t0) / 1000.0 : 0;
+  cnt++;
+  // MS_LOG(ERROR) << "internal Resize time: " << (t1 - t0) / 1000.0 << " us";
   return KRET_OK;
 }
 
@@ -318,9 +337,21 @@ void InternalKernelMod::UpdateAddr(const std::vector<KernelTensor *> &inputs,
 
 bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  static int32_t cnt = 0;
+  static float total_time = 0.0;
+
+  // if (cnt >= 10 && (cnt % 20000) == 0) {
+  //   MS_LOG(ERROR) << "internal Launch time(AVG): " << total_time / (cnt - 10) << " us";
+  // }
+
+  auto t0 = GetTime();
   UpdateAddr(inputs, outputs, workspace);
   internal::InternalStatus status =
     internal_op_->Launch(internal_inputs_addr_, internal_outputs_addr_, internal_wss_addr_, stream_ptr, fullname_);
+  auto t1 = GetTime();
+  // MS_LOG(ERROR) << "InternalKernelMod Launch time: " << (t1 - t0) / 1000.0 << " us";
+  total_time += cnt >= 10 ? (t1 - t0) / 1000.0 : 0;
+  cnt++;
   return (status == internal::InternalStatus::kInternalOk);
 }
 }  // namespace kernel

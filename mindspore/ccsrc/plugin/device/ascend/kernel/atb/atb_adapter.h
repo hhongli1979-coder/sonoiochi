@@ -28,9 +28,9 @@
 
 namespace mindspore::device::ascend {
 atb::Context *GetAtbContext(const aclrtStream &stream);
-uint64_t GetWorkSpaceSize(atb::Operation *operation, atb::VariantPack variant_pack, aclrtStream stream);
-void Launch(atb::Operation *operation, atb::VariantPack variant_pack, void *workspace_ptr,
-            std::vector<size_t> workpsace_size_list, aclrtStream stream);
+uint64_t GetWorkSpaceSize(atb::Operation *operation, const atb::VariantPack &variant_pack, aclrtStream stream);
+void Launch(atb::Operation *operation, const atb::VariantPack &variant_pack, void *workspace_ptr,
+            const std::vector<size_t> &workpsace_size_list, const aclrtStream &stream);
 void Launch(atb::Operation *op, atb::VariantPack variant_pack, void *workspace_ptr, size_t workpsace_size,
             aclrtStream stream);
 

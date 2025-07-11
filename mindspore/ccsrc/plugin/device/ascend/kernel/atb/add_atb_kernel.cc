@@ -28,6 +28,7 @@ void AddATBKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs
     hash_id_ = hash_id;
   }
   param_setter_.SetIndex({0, 1}, {0}).Input(inputs[0]).Input(inputs[1]).Output(outputs[0]);
+  // param_setter_.Update(inputs, outputs);
   UpdateWorkspace(device::ascend::GetWorkSpaceSize(op_, param_setter_.variant_pack, param_setter_.stream));
 }
 
@@ -37,4 +38,5 @@ bool AddATBKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const st
   device::ascend::Launch(op_, param_setter_.variant_pack, workspace[0]->device_ptr(), workspace_size_list_, stream_ptr);
   return true;
 }
+MS_ATB_KERNEL_FACTORY_REG(Add, AddATBKernelMod);
 }  // namespace mindspore::kernel
