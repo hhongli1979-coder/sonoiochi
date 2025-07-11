@@ -137,10 +137,10 @@ void EnableAoeOffline() { AoeUtil::GetInstance().SetOfflineEnvDumpGeGraph(); }
 // convert
 
 DfGraphConvertorPtr NewConverter(const FuncGraphPtr &graph, const std::string &phase_prefix, RefModeFlag ref_mode_type,
-                                 bool offline_convert) {
+                                 bool offline_convert, bool func_to_kernel) {
   std::vector<std::string> extra_variables_names = {};
   auto converter = std::make_shared<backend::ge_backend::DfGraphConvertor>(
-    graph, phase_prefix, ref_mode_type, extra_variables_names, nullptr, offline_convert);
+    graph, phase_prefix, func_to_kernel, ref_mode_type, extra_variables_names, nullptr, offline_convert);
   return converter;
 }
 
