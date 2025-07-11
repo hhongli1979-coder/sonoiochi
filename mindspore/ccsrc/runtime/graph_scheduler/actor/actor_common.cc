@@ -312,18 +312,22 @@ void ResetPipelineAndTraceMemoryStatus() {
 bool EnableKbkSubGraphExecute() {
   static bool disable_sub_graph_mode = common::IsDisableRuntimeConfig(common::kRuntimeKbkSubGraphMode);
   if (disable_sub_graph_mode) {
+    MS_LOG(WARNING) << "Disable subgraph execute";
     return false;
   }
 
   if (ActorDispatcher::disable_kbk_sub_graph_execute()) {
+    MS_LOG(WARNING) << "Disable subgraph execute";
     return false;
   }
 
   if (!EnableRuntimePipeline()) {
+    MS_LOG(WARNING) << "Disable subgraph execute";
     return false;
   }
 
   if (!ActorDispatcher::enable_sub_graph_execute_for_cur_actor_set()) {
+    MS_LOG(WARNING) << "Disable subgraph execute";
     return false;
   }
 
@@ -333,18 +337,22 @@ bool EnableKbkSubGraphExecute() {
 bool EnableInputOptimize() {
   static bool disable_input_optimize = common::IsDisableRuntimeConfig(common::kRuntimeInputOptimize);
   if (disable_input_optimize) {
+    MS_LOG(WARNING) << "Disable subgraph execute";
     return false;
   }
 
   if (!EnableKbkSubGraphExecute()) {
+    MS_LOG(WARNING) << "Disable subgraph execute";
     return false;
   }
 
   if (!ActorDispatcher::enable_input_optimize_for_cur_actor_set()) {
+    MS_LOG(WARNING) << "Disable subgraph execute";
     return false;
   }
 
   if (UCEException::IsEnableUCE() || UCEException::GetInstance().enable_arf()) {
+    MS_LOG(WARNING) << "Disable subgraph execute";
     return false;
   }
 
@@ -681,18 +689,18 @@ void MemoryTraceManager::AddKernelMemoryTraceBlock(const KernelMemoryTraceBlockP
   (*kernel_memory_trace_blocks_)[device_context].emplace_back(block);
 }
 
-const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetMergeBlocks() {
+const std::shared_ptr<std::map<const DeviceContext *, std::vector<MemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetMergeBlocks() {
   return merged_memory_trace_blocks_;
 }
 
-const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>>
-  &MemoryTraceManager::GetAllKernelBlocksnfo() {
+const std::shared_ptr<mindspore::HashMap<CNodePtr, std::vector<KernelMemoryTraceBlockPtr>>> &
+MemoryTraceManager::GetAllKernelBlocksnfo() {
   return kernel_to_block_;
 }
 
-const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>>
-  &MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
+const std::shared_ptr<HashMap<kernel::KernelTensor *, KernelMemoryTraceBlockPtr>> &
+MemoryTraceManager::GetKernelTensorToMemBlocksInfo() const {
   return kernel_tensor_to_kernel_mem_blocks_;
 }
 
