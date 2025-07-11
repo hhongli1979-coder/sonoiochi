@@ -237,10 +237,19 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
   const auto &origin_attrs = origin_prim->attrs();
   auto node_inputs = cnode->inputs();
   auto actual_input_num = node_inputs.size();
-  // skip when attr to arg conversion has been completed.
-  if ((prim_name == kStridedSliceOpName) && ((attrs_adjust.back().second + 1) == actual_input_num)) {
-    return RET_OK;
+  if (prim_name == kStridedSliceOpName) {
+      MS_LOG(ERROR) << "=========== StridedSlice attr-to-arg cnode: " << cnode->fullname_with_scope();
+      MS_LOG(ERROR) << "=========== StridedSlice attr-to-arg input number before conversion: " << actual_input_num;
+      MS_LOG(ERROR) << "=========== StridedSlice attr-to-arg start printing attrs, attr num: " << origin_attrs.size();
+      for (auto item : origin_attrs) {
+        MS_LOG(ERROR) << "=========== StdidedSlice attr: " << item.first;
+      }
   }
+  // skip when attr to arg conversion has been completed.
+  // if ((prim_name == kStridedSliceOpName) && ((attrs_adjust.back().second + 1) == actual_input_num)) {
+  //   MS_LOG(ERROR) << "=========== StridedSlice with 10 inputs, skip the rest.";
+  //   return RET_OK;
+  // }
   // Pad none for optional input, first input of cnode is Primitive, so an extra none is padded.
   if (attrs_adjust.begin()->second > actual_input_num) {
     auto pad_none_size = attrs_adjust.begin()->second - actual_input_num;
@@ -270,6 +279,15 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
       none_attribute->set_abstract(std::make_shared<abstract::AbstractNone>());
       manager->AddEdge(cnode, none_attribute);
     }
+  }
+
+  if (prim_name == kStridedSliceOpName) {
+      MS_LOG(ERROR) << "=========== StridedSlice attr-to-arg cnode: " << cnode->fullname_with_scope();
+      MS_LOG(ERROR) << "=========== StridedSlice attr-to-arg input number after conversion: " << cnode->inputs().size();
+      MS_LOG(ERROR) << "=========== StridedSlice attr-to-arg start printing attrs, attr num: " << GetValueNode<PrimitivePtr>(cnode->input(0))->attrs().size();
+      for (auto item : origin_attrs) {
+        MS_LOG(ERROR) << "=========== StdidedSlice attr: " << item.first;
+      }
   }
 
   if ((prim_name == kMatMulOpName || prim_name == kMatMulV2OpName) &&

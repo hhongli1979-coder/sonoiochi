@@ -62,6 +62,14 @@ bool ArgsToAttrPass::Run(const FuncGraphPtr &func_graph) {
       MS_LOG(DEBUG) << "cannot get op def for " << op_type;
       continue;
     }
+    if (op_type == "StridedSlice") {
+      MS_LOG(ERROR) << "=========== StridedSlice arg-to-attr cnode: " << cnode->fullname_with_scope();
+      MS_LOG(ERROR) << "=========== StridedSlice arg-to-attr input number before conversion: " << node_inputs.size();
+      MS_LOG(ERROR) << "=========== StridedSlice arg-to-attr attr number before conversion: " << prim->attrs().size();
+      for (auto item : prim->attrs()) {
+        MS_LOG(ERROR) << "=========== StdidedSlice arg-to-attr attr: " << item.first;
+      }
+    }
     for (auto arg : op_def->args_) {
       auto index_it = op_def->indexes_.find(arg.arg_name_);
       if (index_it == op_def->indexes_.end()) {
@@ -88,6 +96,14 @@ bool ArgsToAttrPass::Run(const FuncGraphPtr &func_graph) {
       dst_prim->AddAttr(arg.arg_name_, arg_value);
       ValueNodePtr value_node = cnode->input(0)->cast<ValueNodePtr>();
       value_node->set_value(dst_prim);
+    }
+    if (op_type == "StridedSlice") {
+      MS_LOG(ERROR) << "=========== StridedSlice arg-to-attr cnode: " << cnode->fullname_with_scope();
+      MS_LOG(ERROR) << "=========== StridedSlice arg-to-attr input number after conversion: " << new_node_inputs.size();
+      MS_LOG(ERROR) << "=========== StridedSlice arg-to-attr attr number after conversion: " << dst_prim->attrs().size();
+      for (auto item : dst_prim->attrs()) {
+        MS_LOG(ERROR) << "=========== StdidedSlice arg-to-attr attr: " << item.first;
+      }
     }
 
     auto new_node = func_graph->NewCNode(dst_prim, new_node_inputs);
