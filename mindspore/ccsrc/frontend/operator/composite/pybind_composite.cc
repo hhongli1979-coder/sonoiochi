@@ -176,6 +176,10 @@ void RegCompositeOpsGroup(const py::module *m) {
   // Reg Next
   (void)py::class_<Next, MetaFuncGraph, std::shared_ptr<Next>>(*m, "Next_").def(py::init<std::string &>());
 
+  // Reg SequenceConvert
+  (void)py::class_<SequenceConvert, MetaFuncGraph, std::shared_ptr<SequenceConvert>>(*m, "SequenceConvert_")
+    .def(py::init<std::string &>());
+
   // Reg VmapGeneralPreprocess
   (void)py::class_<VmapGeneralPreprocess, MetaFuncGraph, std::shared_ptr<VmapGeneralPreprocess>>(
     *m, "VmapGeneralPreprocess_")
