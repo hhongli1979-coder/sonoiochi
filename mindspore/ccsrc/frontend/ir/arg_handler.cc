@@ -44,16 +44,28 @@ Int64ImmPtr ConvertInt(const py::object &obj) {
   return PyCast<int64_t, Int64Imm>(obj);
 }
 
+Int64ImmPtr ToDtype(const py::object &obj) {
+  auto convert = ConvertInt(obj);
+  if (convert != nullptr) {
+    return convert;
+  }
+  if (py::isinstance<mindspore::Type>(obj)) {
+    TypePtr type = py::cast<mindspore::TypePtr>(obj);
+    return std::make_shared<Int64Imm>(static_cast<int>(type->type_id()));
+  }
+  return nullptr;
+}
+
 py::object DtypeToTypeId(const std::string &op_name, const std::string &arg_name, const py::object &obj) {
   if (py::isinstance<py::none>(obj)) {
     return obj;
   }
   if (py::isinstance<mindspore::Type>(obj)) {
-    return obj;
+    auto dtype = ToDtype(obj);
+    return dtype ? py::cast(dtype->value()) : py::none();
   }
   if (obj.equal(py::type::of(py::bool_()))) {
-    auto ms_bool_type = mindspore::Bool();
-    return py::cast(ms_bool_type);
+    return py::cast(static_cast<int>(kNumberTypeBool));
   }
   MS_LOG(EXCEPTION) << "For '" << op_name << "', the input '" << arg_name
                     << "' should be one of ['mindspore dtype', 'bool'], but got " << obj << ".";
