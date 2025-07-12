@@ -21,12 +21,23 @@ from mindspore.communication.management import _get_group
 from mindspore.communication._comm_helper import _get_group_rank_from_world_rank_from_cache_helper
 from mindspore.common.tensor import Tensor
 from mindspore._c_expression import TensorPy as Tensor_
+from mindspore._c_expression import CollectiveManager
 from mindspore.ops import ReduceOp, cat
 from mindspore.ops._primitive_cache import _get_cache_prim
-from mindspore.ops.primitive import _primexpr
+from mindspore.ops.primitive import _primexpr, constexpr
 from mindspore.ops.auto_generate.gen_ops_prim import (inner_comm_all_reduce_op, inner_comm_all_gather_op,
                                                       inner_comm_all_to_all_v_op, inner_comm_irecv_op,
                                                       inner_comm_isend_op, inner_comm_reduce_scatter_op)
+from mindspore.ops.auto_generate.gen_ops_prim import (
+    dist_comm_all_reduce_op,
+    dist_comm_isend_op,
+    dist_comm_reduce_scatter_tensor_op,
+    dist_comm_all_gather_into_tensor_op,
+    dist_comm_irecv_op,
+    dist_comm_all_gather_op,
+    dist_comm_reduce_scatter_op,
+    dist_comm_all_to_all_v_single_op,
+)
 from mindspore._c_expression import CommHandle as CommHandle_
 from mindspore._c_expression.typing import Type
 from mindspore import jit_class
@@ -36,7 +47,7 @@ __all__ = [
     'all_reduce',
     'all_gather_into_tensor',
     'all_to_all_with_output_shape',
-    'all_to_all_single_with_output_shape',
+    'all_to_all_single',
     'barrier',
     'broadcast',
     'gather_into_tensor',
@@ -49,11 +60,62 @@ __all__ = [
     'recv',
     'P2POp',
     'batch_isend_irecv',
+    'set_comm_ops_inplace',
+    'all_gather',
+    'reduce_scatter',
 ]
 
 import mindspore.ops.operations as P
 
 _GROPU_SIZE_CACHE = {}
+_GROPU_RANK_CACHE = {}
+_COMM_ENABLE_PLACE = False
+
+def set_comm_ops_inplace(is_enable=False):
+    """
+    Set comm op inplace attribute.
+    """
+    global _COMM_ENABLE_PLACE
+    _COMM_ENABLE_PLACE = is_enable
+
+@constexpr
+def _get_group_size(group=GlobalComm.WORLD_COMM_GROUP):
+    if not GlobalComm.INITED:
+        # If 'LOCAL_RANK' env is not set, return 0 as default value.
+        logger.info(f"You are invoking this interface without calling `init` method."
+                    "Return 'RANK_SIZE' env value instead. If 'RANK_SIZE' is not set, return 1 as default value.")
+        return int(os.getenv("RANK_SIZE", "1"))
+    size = CollectiveManager.get_instance().get_group_size(group)
+    return size
+
+@constexpr
+def _get_rank_helper(group=GlobalComm.WORLD_COMM_GROUP):
+    if not GlobalComm.INITED:
+        # If 'LOCAL_RANK' env is not set, return 0 as default value.
+        logger.info(f"You are invoking this interface without calling `init` method."
+                    "Return 'RANK_SIZE' env value instead. If 'RANK_SIZE' is not set, return 1 as default value.")
+        return int(os.getenv("RANK_SIZE", "1"))
+    rank_id = CollectiveManager.get_instance().get_rank_id(group)
+    return rank_id
+
+
+def _get_cache_group_size(group=GlobalComm.WORLD_COMM_GROUP):
+    """get cache group size."""
+    global _GROPU_SIZE_CACHE
+    if group not in _GROPU_SIZE_CACHE:
+        _GROPU_SIZE_CACHE[group] = _get_group_size(group)
+    group_size = _GROPU_SIZE_CACHE[group]
+    return group_size
+
+
+def _get_cache_group_rank(group=GlobalComm.WORLD_COMM_GROUP):
+    """get cache rank id."""
+    global _GROPU_RANK_CACHE
+    if group not in _GROPU_RANK_CACHE:
+        _GROPU_RANK_CACHE[group] = _get_rank_helper(group)
+    group_rank = _GROPU_RANK_CACHE[group]
+    return group_rank
+
 
 @jit_class
 class CommHandle(CommHandle_):
@@ -194,7 +256,7 @@ def _contiguous(tensor):
     return tensor
 
 
-def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async_op=False):
+def all_reduce(tensor, op=ReduceOp.SUM, group=None, async_op=False):
     """
     Reduce tensors across all devices in such a way that all deviceswill get the same final result,
     returns the tensor which is all reduced.
@@ -251,15 +313,33 @@ def all_reduce(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async
         raise TypeError("For all_reduce, the input tensor must be tensor")
     if not isinstance(op, str):
         raise TypeError("For all_reduce, the input op type must be str")
-    if op not in ('sum', 'prod', 'min', 'max'):
-        raise TypeError("For all_reduce, the input op value must be one of sum, prod, min, max")
-    group = _get_group(group)
-    tensor = _contiguous(tensor)
-    output = inner_comm_all_reduce_op(tensor, op, group)
-    return _deal_comm_outputs(output, async_op)
+    if op not in ("sum", "prod", "min", "max"):
+        raise TypeError(
+            "For all_reduce, the input op value must be one of sum, prod, min, max"
+        )
+
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
+
+    if not isinstance(group, str):
+        raise TypeError(
+            "The argument 'group' must be type of string, "
+            "but got 'group' type : {}.".format(type(group))
+        )
+    if not isinstance(async_op, bool):
+        raise TypeError(
+            f"The argument 'async_op' must be a bool, but got {type(async_op)}."
+        )
+
+    if _COMM_ENABLE_PLACE is True:
+        out = dist_comm_all_reduce_op(tensor, op, group)
+        _, handle = _deal_comm_outputs(out, async_op)
+        return handle
+    out = inner_comm_all_reduce_op(tensor, op, group)
+    return _deal_comm_outputs(out, async_op)
 
 
-def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP, async_op=False):
+def all_gather_into_tensor(output_tensor, input_tensor, group=None, async_op=False):
     """
     Gathers tensors from the specified communication group and returns the tensor which is all gathered.
 
@@ -314,20 +394,34 @@ def all_gather_into_tensor(tensor, group=GlobalComm.WORLD_COMM_GROUP, async_op=F
          [1. 1. 1. 1. 1. 1. 1. 1.]]
 
     """
-
-    if not isinstance(tensor, (Tensor, Tensor_)):
+    if not isinstance(input_tensor, (Tensor, Tensor_)):
         raise TypeError("For all_gather_into_tensor, the input tensor must be tensor")
-    group = _get_group(group)
-    global _GROPU_SIZE_CACHE
-    if group not in _GROPU_SIZE_CACHE:
-        _GROPU_SIZE_CACHE[group] = get_group_size(group)
-    group_size = _GROPU_SIZE_CACHE[group]
-    tensor = _contiguous(tensor)
-    output = inner_comm_all_gather_op(tensor, group_size, group)
+    if _COMM_ENABLE_PLACE is True and not isinstance(output_tensor, (Tensor, Tensor_)):
+        raise TypeError("For all_gather_into_tensor, the output tensor must be None or tensor")
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
+    if not isinstance(group, str):
+        raise TypeError(
+            "The argument 'group' must be type of string, "
+            "but got 'group' type : {}.".format(type(group))
+        )
+    if not isinstance(async_op, bool):
+        raise TypeError(
+            f"The argument 'async_op' must be a bool, but got {type(async_op)}."
+        )
+
+    group_size = _get_cache_group_size(group)
+    if _COMM_ENABLE_PLACE is True:
+        output = dist_comm_all_gather_into_tensor_op(
+            output_tensor, input_tensor, group_size, group
+        )
+        _, handle = _deal_comm_outputs(output, async_op)
+        return handle
+    output = inner_comm_all_gather_op(input_tensor, group_size, group)
     return _deal_comm_outputs(output, async_op)
 
 
-def reduce_scatter_tensor(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP, async_op=False):
+def reduce_scatter_tensor(output, input, op=ReduceOp.SUM, group=None, async_op=False):
     r"""
     Reduces and scatters tensors from the specified communication group and
     returns the tensor which is reduced and scattered.
@@ -385,16 +479,34 @@ def reduce_scatter_tensor(tensor, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_G
 
     """
 
-    if not isinstance(tensor, (Tensor, Tensor_)):
+    if not isinstance(input, (Tensor, Tensor_)):
         raise TypeError("For reduce_scatter_tensor, the input tensor must be tensor")
-    group = _get_group(group)
-    global _GROPU_SIZE_CACHE
-    if group not in _GROPU_SIZE_CACHE:
-        _GROPU_SIZE_CACHE[group] = get_group_size(group)
-    rank_size = _GROPU_SIZE_CACHE[group]
-    tensor = _contiguous(tensor)
-    output = inner_comm_reduce_scatter_op(tensor, rank_size, op, group)
-    return _deal_comm_outputs(output, async_op)
+    if _COMM_ENABLE_PLACE is True and not isinstance(output, (Tensor, Tensor_)):
+        raise TypeError("For reduce_scatter_tensor, the output tensor must be tensor")
+    if not isinstance(op, str):
+        raise TypeError("For reduce_scatter_tensor, the input op type must be str")
+    if op not in ("sum", "prod", "min", "max"):
+        raise TypeError(
+            "For reduce_scatter_tensor, the input op value must be one of sum, prod, min, max"
+        )
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
+    if not isinstance(group, str):
+        raise TypeError(
+            "The argument 'group' must be type of string, "
+            "but got 'group' type : {}.".format(type(group))
+        )
+    if not isinstance(async_op, bool):
+        raise TypeError(
+            f"The argument 'async_op' must be a bool, but got {type(async_op)}."
+        )
+    rank_size = _get_cache_group_size(group)
+    if _COMM_ENABLE_PLACE is True:
+        out = dist_comm_reduce_scatter_tensor_op(output, input, rank_size, op, group)
+        _, handle = _deal_comm_outputs(out, async_op)
+        return handle
+    out = inner_comm_reduce_scatter_op(input, rank_size, op, group)
+    return _deal_comm_outputs(out, async_op)
 
 
 def reduce(tensor, dst, op=ReduceOp.SUM, group=GlobalComm.WORLD_COMM_GROUP):
@@ -1057,7 +1169,7 @@ def recv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     return output
 
 
-def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
+def isend(tensor, dst=0, group=None, tag=0):
     """
     Send tensors to the specified dest_rank asynchronously.
 
@@ -1123,15 +1235,27 @@ def isend(tensor, dst=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
     """
     if not isinstance(tensor, (Tensor, Tensor_)):
         raise TypeError("For isend, the input tensor must be tensor")
-    group = _get_group(group)
+    if not isinstance(dst, int):
+        raise TypeError("For isend, the dst must be int")
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
+    if not isinstance(group, str):
+        raise TypeError(
+            "The argument 'group' must be type of string, "
+            "but got 'group' type : {}.".format(type(group))
+        )
+    if _get_cache_group_rank() == dst:
+        raise ValueError(
+            "Invalid destination rank: destination rank should not be the same as "
+            "the rank of the current process."
+        )
     _dst = _get_group_rank_from_world_rank_from_cache_helper(dst, group)
-    tensor = _contiguous(tensor)
-    output = inner_comm_isend_op(tensor, _dst, group, tag)
+    output = dist_comm_isend_op(tensor, _dst, group, tag)
     _, handle = _deal_comm_outputs(output, True)
     return handle
 
 
-def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
+def irecv(tensor, src=0, group=None, tag=0):
     """
     Receive tensors from src asynchronously.
 
@@ -1200,13 +1324,28 @@ def irecv(tensor, src=0, group=GlobalComm.WORLD_COMM_GROUP, tag=0):
         [[0.01  0.01]
          [0.01  0.01]]
     """
-    group = _get_group(group)
+    if not isinstance(tensor, (Tensor, Tensor_)):
+        raise TypeError("For irecv, the input tensor must be tensor")
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
+    if not isinstance(group, str):
+        raise TypeError(
+            "The argument 'group' must be type of string, "
+            "but got 'group' type : {}.".format(type(group))
+        )
+    if not isinstance(src, int):
+        raise TypeError("For irecv, the src must be int")
     _src = _get_group_rank_from_world_rank_from_cache_helper(src, group)
-    tensor = _contiguous(tensor)
+
+    if _COMM_ENABLE_PLACE is True:
+        output = dist_comm_irecv_op(tensor, tag, _src, group)
+        _, handle = _deal_comm_outputs(output, True)
+        return handle
     shape = tensor.shape
     dtype = tensor.dtype
     output = inner_comm_irecv_op(tag, _src, shape, group, dtype)
     return _deal_comm_outputs(output, True)
+
 
 
 def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=None, async_op=False):
@@ -1315,20 +1454,20 @@ def all_to_all_with_output_shape(output_shape_list, input_tensor_list, group=Non
 
 def _get_all_to_all_single_numel_list(tensor_shape, output_shape, output_split_sizes, input_split_sizes, group):
     """get numel list for all_to_all_single."""
-    global _GROPU_SIZE_CACHE
     if _is_split_sizes_empty(input_split_sizes):
-        if group not in _GROPU_SIZE_CACHE:
-            _GROPU_SIZE_CACHE[group] = get_group_size(group)
-        _world_size = _GROPU_SIZE_CACHE[group]
-        if tensor_shape[0] % _world_size != 0:
+        _world_size = _get_cache_group_size(group)
+        shape_dim_0 = None
+        if isinstance(tensor_shape, Tensor):
+            shape_dim_0 = tensor_shape.shape[0]
+        else:
+            shape_dim_0 = tensor_shape[0]
+        if shape_dim_0 % _world_size != 0:
             raise ValueError("input shape at dim 0 must be divided by world_size, "
-                             f"but got {tensor_shape[0]} and {_world_size}.")
-        _split_size = tensor_shape[0] // _world_size
+                             f"but got {shape_dim_0} and {_world_size}.")
+        _split_size = shape_dim_0 // _world_size
         input_split_sizes = (_split_size,) * _world_size
     if _is_split_sizes_empty(output_split_sizes):
-        if group not in _GROPU_SIZE_CACHE:
-            _GROPU_SIZE_CACHE[group] = get_group_size(group)
-        _world_size = _GROPU_SIZE_CACHE[group]
+        _world_size = _get_cache_group_size(group)
         shape_dim_0 = None
         if isinstance(output_shape, Tensor):
             shape_dim_0 = output_shape.shape[0]
@@ -1340,11 +1479,15 @@ def _get_all_to_all_single_numel_list(tensor_shape, output_shape, output_split_s
         _split_size = shape_dim_0 // _world_size
         output_split_sizes = (_split_size,) * _world_size
 
-    send_size_without_first_dim = _get_size(tensor_shape[1:])
-    send_numel_list = [size * send_size_without_first_dim for size in input_split_sizes]
-
+    send_size_without_first_dim = None
     recv_size_without_first_dim = None
     recv_shape_without_first_dim = None
+    if isinstance(tensor_shape, Tensor):
+        send_size_without_first_dim = _get_size(tensor_shape.shape[1:])
+    else:
+        send_size_without_first_dim = _get_size(tensor_shape[1:])
+    send_numel_list = [size * send_size_without_first_dim for size in input_split_sizes]
+
     if isinstance(output_shape, Tensor):
         recv_shape_without_first_dim = output_shape.shape[1:]
         recv_size_without_first_dim = _get_size(recv_shape_without_first_dim)
@@ -1357,38 +1500,37 @@ def _get_all_to_all_single_numel_list(tensor_shape, output_shape, output_split_s
 
 _ALL_TO_ALL_CACHE = {}
 
-
-def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes=None,
-                                        input_split_sizes=None, group=None, async_op=False):
+def all_to_all_single(output,
+                      input,
+                      output_split_sizes=None,
+                      input_split_sizes=None,
+                      group=None,
+                      async_op=False):
     """
-    Based on the slice size of the user input, the input `tensor` is sliced and sent to other devices
-    and receives the sliced chunks from the other devices, which are then merged into an output Tensor.
+    scatter and gather input with split size to/from all rank, and return result in a single tensor.
 
     Note:
-        'output_shape' and 'tensor' shape should be match across ranks.
-        Only support PyNative mode, Graph mode is not currently supported.
+        - Only support PyNative mode, Graph mode is not currently supported.
 
     Args:
-        output_shape (Union(Tensor, Tuple(int))): shape to indicate the shape
-          of tensor gathered concatenated from remote rank.
-        tensor (Tensor): tensor to be scattered to remote rank.
-        output_split_sizes (Union(Tuple(int), List(int))): output split size at dim 0. If set to None,
-            it means equally split by ``world_size``. Default: None.
-        input_split_sizes (Union(Tuple(int), List(int))): input split size at dim 0. If set to None,
-            it means equally split by ``world_size``. Default: None.
-        group (str, optional): The communication group to work on.
-            Default: None, which means "hccl_world_group" on Ascend, "nccl_world_group" on GPU.
+        output (Tensor): the output tensor is gathered concatenated from remote ranks.
+        input (Tensor): tensor to be scattered to remote rank.
+        output_split_sizes (Union(Tuple(int), List(int)), optional): output split size at dim 0. If set to None,
+            it means equally split by ``world_size``. Default: ``None``.
+        input_split_sizes (Union(Tuple(int), List(int)), optional): input split size at dim 0. If set to None,
+            it means equally split by ``world_size``. Default: ``None``.
+        group (str, optional): The communication group to work on. If ``None``, which means ``"hccl_world_group"`` in
+            Ascend. Default: ``None``.
         async_op (bool, optional): Whether this operator should be an async operator. Default: ``False`` .
 
     Returns:
-        Tuple(Tensor, CommHandle), the output tensor is gathered concatenated from remote ranks.
-        If the numel of tensor gathered from remote is zero, it will return a Tensor with shape `()`,
-        and value has no actual meanning. CommHandle is an async work handle, if `async_op` is set to True.
+        CommHandle, CommHandle is an async work handle, if `async_op` is set to True.
         CommHandle will be None, when `async_op` is False.
 
     Raises:
-        TypeError: If `tensor` is not tensor.
-        TypeError: If `output_shape` is not tuple or tensors.
+        TypeError: If `input` or `output` is not tensor. `group` is not a str, or async_op is not bool.
+        ValueError: When `input_split_sizes` is empty, input dim 0 can not be divided by ``world_size``.
+        ValueError: When `output_split_sizes` is empty, output dim 0 can not be divided by ``world_size``.
 
     Supported Platforms:
         ``Ascend``
@@ -1397,7 +1539,138 @@ def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes
         .. note::
             Before running the following examples, you need to configure the communication environment variables.
 
-            For Ascend/GPU/CPU devices, it is recommended to use the msrun startup method
+            For Ascend devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/en/master/parallel/msrun_launcher.html>`_
+            for more details.
+
+            This example should be run with 2 devices.
+
+        >>> import numpy as np
+        >>> import mindspore
+        >>> from mindspore.mint.distributed import init_process_group, get_rank
+        >>> from mindspore.mint.distributed import all_to_all_single
+        >>> from mindspore import Tensor
+        >>> from mindspore.ops import zeros
+        >>>
+        >>> init_process_group()
+        >>> this_rank = get_rank()
+        >>> if this_rank == 0:
+        ...     output = Tensor(np.zeros([3, 3]).astype(np.float32))
+        ...     tensor = Tensor([[0, 1, 2.], [3, 4, 5], [6, 7, 8]])
+        ...     result = all_to_all_single(output, tensor, [2, 1], [2, 1])
+        ...     print(output)
+        >>> if this_rank == 1:
+        ...     output = Tensor(np.zeros([2, 3]).astype(np.float32))
+        ...     tensor = Tensor([[9, 10., 11], [12, 13, 14]])
+        ...     result = all_to_all_single(output, tensor, [1, 1], [1, 1])
+        ...     print(output)
+        rank 0:
+        [[ 0.  1.  2.]
+         [ 3.  4.  5.]
+         [ 9. 10. 11.]]
+        rank 1:
+        [[ 6.  7.  8.]
+         [12. 13. 14.]]
+
+    """
+
+    _check_all_tensors([input])
+    if _COMM_ENABLE_PLACE is False:
+        _check_all_tensors_or_tuple([output])
+    else:
+        _check_all_tensors([output])
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
+    if not isinstance(group, str):
+        raise TypeError(
+            "The argument 'group' must be type of string, "
+            "but got 'group' type : {}.".format(type(group))
+        )
+    if not isinstance(async_op, bool):
+        raise TypeError(
+            f"The argument 'async_op' must be a bool, but got {type(async_op)}."
+        )
+
+    split_sizes_empty = _is_split_sizes_empty(output_split_sizes) and _is_split_sizes_empty(input_split_sizes)
+    send_numel_list, recv_numel_list, recv_shape_without_first_dim = \
+        _get_all_to_all_single_numel_list(input, output, output_split_sizes, input_split_sizes, group)
+    _input = input.reshape(-1)
+    rank_size = _get_cache_group_size(group)
+    if _COMM_ENABLE_PLACE is False:
+        result = inner_comm_all_to_all_v_op(
+            _input, group, send_numel_list, recv_numel_list, rank_size, split_sizes_empty)
+        result, handle = _deal_comm_outputs(result, async_op)
+        if any(recv_numel_list):
+            result = result.reshape((-1,) + recv_shape_without_first_dim)
+        return result, handle
+    result = dist_comm_all_to_all_v_single_op(
+        output,
+        _input,
+        group,
+        send_numel_list,
+        recv_numel_list,
+        rank_size,
+        split_sizes_empty,
+    )
+    _, handle = _deal_comm_outputs(result, async_op)
+    return handle
+
+
+def _check_group_tensor_list(tensor_list, group_size):
+    if not tensor_list or len(tensor_list) != group_size:
+        raise TypeError(
+            f"The argument list tensor len must be equal to group rank size, but got {len(tensor_list)}."
+        )
+
+
+@_primexpr
+def _check_output_shape(output, expected_shape, op_name):
+    if output.shape != expected_shape:
+        raise TypeError(
+            f"For {op_name}, the output shape should be {expected_shape}, "
+            f"but got {output.shape}.")
+
+
+@_primexpr
+def _check_output_dtype(output, expected_dtype, op_name):
+    if output.dtype != expected_dtype:
+        raise TypeError(
+            f"For {op_name}, the output dtype should be {expected_dtype}, "
+            f"but got {output.dtype}.")
+
+
+def all_gather(tensor_list, tensor, group=None, async_op=False):
+    """
+    Gathers tensors from the specified communication group and returns the tensor list which is all gathered.
+
+    Args:
+        tensor_list (list[Tensor]): Output list.
+        tensor (Tensor): The input tensor to be all gathered into tensor.
+        group (str, optional): The communication group to work on. If ``None``, which means ``"hccl_world_group"`` in
+            Ascend. Default: ``None``.
+        async_op (bool, optional): Whether this operator should be an async operator. Default: ``False`` .
+
+    Returns:
+        CommHandle,  CommHandle is an async work handle, if `async_op` is set to True.
+        CommHandle will be None, when `async_op` is False.
+
+    Raises:
+        TypeError: If the type of input `tensor` is not Tensor, `tensor_list` is not Tensor List,
+            `group` is not a str or async_op is not bool.
+        TypeError: If size of `tensor_list` is not equal to group size。
+        TypeError: If the type or shape of `tensor` not equal to the member of `tensor_list`。
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
+
+    Supported Platforms:
+        ``Ascend`` ``CPU``
+
+    Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For Ascend devices, it is recommended to use the msrun startup method
             without any third-party or configuration file dependencies.
             Please see the `msrun start up
             <https://www.mindspore.cn/tutorials/en/master/parallel/msrun_launcher.html>`_
@@ -1407,48 +1680,137 @@ def all_to_all_single_with_output_shape(output_shape, tensor, output_split_sizes
 
         >>> import numpy as np
         >>> import mindspore as ms
-        >>> import mindspore.communication as comm
+        >>> from mindspore.mint.distributed import init_process_group
+        >>> from mindspore.mint.distributed import all_gather
+        >>> from mindspore import Tensor
         >>>
-        >>> comm.init()
-        >>> rank = comm.get_rank()
-        >>> input = ms.Tensor([0, 1]) + rank * 2
-        >>> output_shape = (2,)
-        >>> result, _ = comm.comm_func.all_to_all_single_with_output_shape(output_shape, input)
-        >>> print(result)
-        rank 0:
-        [ 0.  2.]
-        rank 1:
-        [ 1.  3.]
+        >>> init_process_group()
+        >>> input_tensor = Tensor(np.ones([2, 8]).astype(np.float32))
+        >>> out_tensors = [Tensor(np.zeros([2, 8]).astype(np.float32)), Tensor(np.zeros([2, 8]).astype(np.float32))]
+        >>> output = all_gather(out_tensors, input_tensor)
+        >>> print(out_tensors)
+        [Tensor(shape=[2, 8], dtype=Float32, value=
+        [[ 1.00000000e+00,  1.00000000e+00,  1.00000000e+00 ...  1.00000000e+00,  1.00000000e+00,  1.00000000e+00],
+         [ 1.00000000e+00,  1.00000000e+00,  1.00000000e+00 ...  1.00000000e+00,  1.00000000e+00,  1.00000000e+00]]),
+        Tensor(shape=[2, 8], dtype=Float32, value=
+        [[ 1.00000000e+00,  1.00000000e+00,  1.00000000e+00 ...  1.00000000e+00,  1.00000000e+00,  1.00000000e+00],
+         [ 1.00000000e+00,  1.00000000e+00,  1.00000000e+00 ...  1.00000000e+00,  1.00000000e+00,  1.00000000e+00]])]
+
 
     """
-
-    _check_all_tensors([tensor])
-    _check_all_tensors_or_tuple([output_shape])
+    if _COMM_ENABLE_PLACE is False:
+        raise TypeError("For all_gather, only support inplace mode, user can set inplace mode by set_comm_ops_inplace")
+    _check_all_tensors(tensor_list)
+    _check_all_tensor_same_dtype(tensor_list)
+    if not isinstance(tensor, (Tensor, Tensor_)):
+        raise TypeError("For all_gather_into_tensor, the input tensor must be tensor")
     if group is None:
         group = GlobalComm.WORLD_COMM_GROUP
+    if not isinstance(group, str):
+        raise TypeError(
+            "The argument 'group' must be type of string, "
+            "but got 'group' type : {}.".format(type(group))
+        )
+    if not isinstance(async_op, bool):
+        raise TypeError(
+            f"The argument 'async_op' must be a bool, but got {type(async_op)}."
+        )
+    group_size = _get_cache_group_size(group)
+    _check_group_tensor_list(tensor_list, group_size)
+    rank_id = _get_group_rank_from_world_rank_from_cache_helper(_get_rank_helper(), group)
+    _check_output_shape(tensor, tensor_list[rank_id].shape, "all_gather")
+    _check_output_dtype(tensor, tensor_list[0].dtype, "all_gather")
+    result = dist_comm_all_gather_op(tensor_list, tensor, group_size, group)
+    _, handle = _deal_comm_outputs(result, async_op)
+    return handle
 
-    split_sizes_empty = _is_split_sizes_empty(output_split_sizes) and _is_split_sizes_empty(input_split_sizes)
-    if isinstance(output_split_sizes, list):
-        output_split_sizes = tuple(output_split_sizes)
-    if isinstance(input_split_sizes, list):
-        input_split_sizes = tuple(input_split_sizes)
-    global _ALL_TO_ALL_CACHE
-    tensor_shape = output_shape
-    cache_key = (tensor_shape, output_shape, output_split_sizes, input_split_sizes, group)
-    if cache_key not in _ALL_TO_ALL_CACHE:
-        _ALL_TO_ALL_CACHE[cache_key] = _get_all_to_all_single_numel_list(*cache_key)
-    send_numel_list, recv_numel_list, recv_shape_without_first_dim = _ALL_TO_ALL_CACHE[cache_key]
 
-    tensor = _contiguous(tensor)
-    _input = tensor.reshape(-1)
-    group = GlobalComm.WORLD_COMM_GROUP if group is None else _get_group(group)
-    global _GROPU_SIZE_CACHE
-    if group not in _GROPU_SIZE_CACHE:
-        _GROPU_SIZE_CACHE[group] = get_group_size(group)
-    rank_size = _GROPU_SIZE_CACHE[group]
-    result = inner_comm_all_to_all_v_op(_input, group, send_numel_list, recv_numel_list, rank_size, split_sizes_empty)
-    result, handle = _deal_comm_outputs(result, async_op)
-    if any(recv_numel_list):
-        result = result.reshape((-1,) + recv_shape_without_first_dim)
+def reduce_scatter(output, input_list, op=ReduceOp.SUM, group=None, async_op=False):
+    r"""
+    Reduces and scatters tensors from the specified communication group and
+    returns the tensor which is reduced and scattered.
 
-    return result, handle
+    Args:
+        output (Tensor): the output tensor.
+        input_list (list[Tensor]): List of tensors to reduce and scatter.
+        op (str, optional): Specifies an operation used for element-wise reductions,
+            like SUM and MAX. Default: ``ReduceOp.SUM`` .
+        group (str, optional): The communication group to work on. If ``None``, which means ``"hccl_world_group"`` in
+            Ascend. Default: ``None``.
+        async_op (bool, optional): Whether this operator should be an async operator. Default: ``False`` .
+
+    Returns:
+        CommHandle, CommHandle is an async work handle, if `async_op` is set to True.
+        CommHandle will be None, when `async_op` is False.
+
+    Raises:
+        TypeError: If the type of `output` parameter is not Tensor, `input_list` is not Tensor List.
+        TypeError: If any of `op` and `group` is not a str. async_op is not bool or 'op' is invalid.
+        TypeError: If size of `input_list` is not equal to group size.
+        TypeError: If the type or shape of `output` not equal to the member of `input_list`.
+        RuntimeError: If device target is invalid, or backend is invalid, or distributed initialization fails.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        .. note::
+            Before running the following examples, you need to configure the communication environment variables.
+
+            For Ascend devices, it is recommended to use the msrun startup method
+            without any third-party or configuration file dependencies.
+            Please see the `msrun start up
+            <https://www.mindspore.cn/tutorials/en/master/parallel/msrun_launcher.html>`_
+            for more details.
+
+            This example should be run with 2 devices.
+
+        >>> from mindspore import Tensor
+        >>> from mindspore.mint.distributed import init_process_group
+        >>> from mindspore.mint.distributed import reduce_scatter
+        >>> import numpy as np
+        >>>
+        >>> init_process_group()
+        >>> input_tensors = [Tensor(np.ones([4, 8]).astype(np.float32)), Tensor(np.ones([4, 8]).astype(np.float32))]
+        >>> output_tensor = Tensor(np.zeros([4, 8]).astype(np.float32))
+        >>> output = reduce_scatter(output_tensor ,input_tensors)
+        >>> print(output_tensor)
+        [[2. 2. 2. 2. 2. 2. 2. 2.]
+         [2. 2. 2. 2. 2. 2. 2. 2.]
+         [2. 2. 2. 2. 2. 2. 2. 2.]
+         [2. 2. 2. 2. 2. 2. 2. 2.]]
+
+    """
+    if _COMM_ENABLE_PLACE is False:
+        raise TypeError(f"For reduce_scatter, only support inplace mode, "
+                        f"user can set inplace mode by set_comm_ops_inplace")
+    _check_all_tensors(input_list)
+    _check_all_tensor_same_dtype(input_list)
+    if not isinstance(output, (Tensor, Tensor_)):
+        raise TypeError("For reduce_scatter, the output tensor must be tensor")
+    if group is None:
+        group = GlobalComm.WORLD_COMM_GROUP
+    if not isinstance(group, str):
+        raise TypeError(
+            "The argument 'group' must be type of string, "
+            "but got 'group' type : {}.".format(type(group))
+        )
+    if not isinstance(async_op, bool):
+        raise TypeError(
+            f"The argument 'async_op' must be a bool, but got {type(async_op)}."
+        )
+    if not isinstance(op, str):
+        raise TypeError("For reduce_scatter, the input op type must be str")
+    if op not in ("sum", "prod", "min", "max"):
+        raise TypeError(
+            "For reduce_scatter, the input op value must be one of sum, prod, min, max"
+        )
+    rank_size = _get_cache_group_size(group)
+    _check_group_tensor_list(input_list, rank_size)
+
+    rank_id = _get_group_rank_from_world_rank_from_cache_helper(_get_rank_helper(), group)
+    _check_output_shape(output, input_list[rank_id].shape, "reduce_scatter")
+    _check_output_dtype(output, input_list[0].dtype, "reduce_scatter")
+    result = dist_comm_reduce_scatter_op(output, input_list, rank_size, op, group)
+    _, handle = _deal_comm_outputs(result, async_op)
+    return handle
