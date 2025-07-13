@@ -397,7 +397,7 @@ def test_method_wrong_keyword_name():
 
     assert "match failed because incorrect keyword name: a" in str(raise_info.value)
     assert "Tensor.max()" in str(raise_info.value)
-    assert "Tensor.max(dim=<int,Tensor>, keepdim=<bool>)" in str(raise_info.value)
+    assert "Tensor.max(dim=<int>, keepdim=<bool>)" in str(raise_info.value)
     assert ("Tensor.max(axis=<int,Tensor,None>, keepdims=<bool>, *, initial=<number,Tensor,None>, where=<bool,Tensor>, "
             "return_indices=<bool>)") in str(raise_info.value)
 
@@ -418,7 +418,7 @@ def test_method_wrong_type():
     assert "    match failed because invalid types: (int, list<int>)" in str(raise_info.value)
     assert "                                              ~~~~~~~~~~~" in str(raise_info.value)
     assert "Tensor.max()" in str(raise_info.value)
-    assert "Tensor.max(dim=<int,Tensor>, keepdim=<bool>)" in str(raise_info.value)
+    assert "Tensor.max(dim=<int>, keepdim=<bool>)" in str(raise_info.value)
     assert ("Tensor.max(axis=<int,Tensor,None>, keepdims=<bool>, *, initial=<number,Tensor,None>, where=<bool,Tensor>, "
             "return_indices=<bool>)") in str(raise_info.value)
 
