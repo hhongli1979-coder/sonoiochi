@@ -96,8 +96,9 @@
 "mindspore/mindspore/ccsrc/plugin/res_manager/ascend/symbol_interface/acl_rt_allocator_symbol.cc"    "build/include_subdir"
 "mindspore/mindspore/ccsrc/plugin/res_manager/ascend/symbol_interface/acl_base_symbol.cc"    "build/include_subdir"
 "mindspore/mindspore/ccsrc/plugin/res_manager/ascend/symbol_interface/acl_compiler_symbol.cc"    "build/include_subdir"
-"mindspore/mindspore/ccsrc/plugin/res_manager/ascend/op_adapter/op_adapter.cc"                             "runtime/references"
-"mindspore/mindspore/ccsrc/plugin/res_manager/ascend/op_adapter/custom_op_infer.cc"                        "runtime/references"
+"mindspore/mindspore/ccsrc/plugin/res_manager/ascend/op_adapter/op_adapter.cc"                   "runtime/references"
+"mindspore/mindspore/ccsrc/plugin/res_manager/ascend/op_adapter/custom_op_infer.cc"              "runtime/references"
+"mindspore/mindspore/ops/kernel/cpu/grid_sampler_2d_grad_cpu_kernel.h"                           "legal/copyright"
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"
@@ -113,6 +114,7 @@
 "mindspore/mindspore/ccsrc/minddata/dataset/util"                                                  "build/include"
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv/image_process.h"                 "runtime/references"
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv/image_process.cc"                "runtime/references"
+"mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv/image_process.cc"                "legal/copyright"
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/lite_cv/lite_mat.h"                      "runtime/explicit"
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/resize_cubic_op.h"                       "runtime/references"
 "mindspore/mindspore/ccsrc/minddata/dataset/kernels/image/resize_cubic_op.cc"                      "runtime/references"
@@ -181,6 +183,7 @@
 "mindspore/mindspore/lite/tools/kernel_builder/ascend/ascendc/op_host/platform_ascendc.h"          "runtime/references"
 "mindspore/mindspore/lite/tools/kernel_builder/ascend/ascendc/op_host/prompt_kv_cache.cpp"         "runtime/references"
 "mindspore/mindspore/lite/tools/optimizer/fusion/flash_attention_fusion.cc"                        "runtime/string"
+"mindspore/mindspore/lite/src/litert/delegate/coreml/coreml_executor.h"                            "whitespace/parens"
 
 # ascend samples
 "mindspore/mindspore/lite/tools/kernel_builder/ascend/aicpu/sample/"                                "build/include_subdir"

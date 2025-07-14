@@ -182,7 +182,7 @@ class BACKEND_EXPORT GraphParameterStore {
   Tensor *FetchTensor(size_t args_index, const KernelWithIndex &node);
 
   // Record graph inputs and return whether is dynamic.
-  bool RecordGraphInputsAndIsDyn(const std::vector<size_t> &input_index, const std::vector<ParameterPtr> &parameters);
+  bool RecordGraphInputsAndIsDyn(const std::vector<size_t> &input_index, const std::vector<AnfNodePtr> &parameters);
 
   // Release input data at the end of run graph.
   void ReleaseData();
@@ -234,6 +234,8 @@ class BACKEND_EXPORT GraphParameterStore {
 
   std::vector<bool> is_weights_;
   size_t weight_num_{0};
+  // Subgraph non weight parameter num.
+  size_t non_weight_data_num_{0};
 
   // When front node to index failed, use the map to find real front node.
   std::map<KernelWithIndex, KernelWithIndex> node_to_real_front_node_;

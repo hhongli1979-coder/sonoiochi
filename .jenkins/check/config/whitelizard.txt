@@ -16,6 +16,7 @@ mindspore/mindspore/ccsrc/minddata/dataset/audio/kernels/audio_utils.h:mindspore
 mindspore/mindspore/lite/minddata/dataset/kernels/image/dvpp/utils/dvpp_image_utils.cc:mindspore::dataset::DvppConvertColor, mindspore::dataset::DvppErase, mindspore::dataset::DvppNormalize, mindspore::dataset::DvppPerspective, mindspore::dataset::DvppResizedCrop, mindspore::dataset::DvppRotate, mindspore::dataset::CreateAclTensor
 mindspore/mindspore/lite/minddata/dataset/kernels/image/dvpp/utils/dvpp_video.cc:DvppVideo::SaveYuvFile
 mindspore/mindspore/lite/minddata/dataset/engine/datasetops/data_queue_op.cc:mindspore::dataset::DataQueueOp::SendDataToAscend
+mindspore/mindspore/python/mindspore/dataset/engine/datasets.py:_worker_loop
 mindspore/mindspore/python/mindspore/mindrecord/filewriter.py:write_raw_data, _parallel_commit
 mindspore/mindspore/lite/tools/converter/graphdef_transform.cc:mindspore::lite::GraphDefTransform::Transform
 mindspore/mindspore/lite/providers/nnie_proposal/src/proposal.cc:mindspore::proposal::Rpn
@@ -25,6 +26,7 @@ mindspore/mindspore/core/include/ir/tensor.h:mindspore::tensor::NewData
 mindspore/mindspore/core/include/ir/tensor.h:mindspore::tensor::CopyData
 mindspore/mindspore/core/include/ir/tensor.h:mindspore::tensor::TensorStringifier::ToString
 mindspore/mindspore/core/include/ir/tensor.h:mindspore::tensor::MakeTensorData
+mindspore/mindspore/core/include/ir/dtype/number.h:mindspore::ToRealType
 mindspore/mindspore/core/ir/dtype_extends.cc:mindspore::UnitSizeInBytes
 mindspore/mindspore/ccsrc/frontend/optimizer/irpass.cc:mindspore::opt::irpass::OptimizeIRPassLib::OptimizeIRPassLib
 mindspore/mindspore/ccsrc/frontend/optimizer/ad/dfunctor.cc:mindspore::ad::DFunctor::MapValueObject
@@ -40,6 +42,7 @@ mindspore/mindspore/ccsrc/runtime/graph_scheduler/actor/super_kernel_actor.cc:mi
 mindspore/mindspore/ccsrc/runtime/graph_scheduler/actor/kernel_actor.cc:mindspore::runtime::KernelActor::CopyInputDeviceTensor
 mindspore/mindspore/ccsrc/runtime/graph_scheduler/actor/control_flow/exit_actor.cc:mindspore::runtime::ExitActor::CopyDeviceAddress
 mindspore/mindspore/ccsrc/runtime/graph_scheduler/actor/kernel_runner.cc:mindspore::runtime::KernelRunner::CopyInputDeviceTensor
+mindspore/mindspore/ccsrc/runtime/graph_scheduler/actor/super_kernel_actor.cc:mindspore::runtime::SuperKernelActor::LaunchKernel
 mindspore/mindspore/ccsrc/pybind_api/init.cc:PYBIND11_MODULE
 mindspore/mindspore/ccsrc/pipeline/jit/ps/parse/resolve.cc:mindspore::parse::Resolver::ResolveObjectToNode
 mindspore/mindspore/ccsrc/pipeline/jit/ps/parse/parse.cc:mindspore::parse::Parser::ParseIf

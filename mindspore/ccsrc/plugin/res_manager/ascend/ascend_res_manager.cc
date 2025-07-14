@@ -32,6 +32,7 @@
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/event/ascend_event.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
+#include "plugin/res_manager/ascend/capture_graph/ascend_capture_graph.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_pin_mem_pool.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_compiler_symbol.h"
 #include "plugin/res_manager/ascend/symbol_interface/acl_rt_symbol.h"
@@ -983,6 +984,8 @@ DeviceEventPtr AscendResManager::CreateRuntimeEvent(bool enable_blocking, bool e
   return std::make_shared<AscendEvent>(flag);
 }
 
+CaptureGraphPtr AscendResManager::CreateCaptureGraph() { return std::make_shared<AscendCaptureGraph>(); }
+
 DeviceEventPtr AscendResManager::CreateEventWithFlag(bool enable_timing, bool blocking, bool use_extensional_api) {
   auto flag = enable_timing ? (ACL_EVENT_TIME_LINE | ACL_EVENT_SYNC) : ACL_EVENT_SYNC;
   auto event = std::make_shared<AscendEvent>(flag, use_extensional_api);
@@ -1149,9 +1152,10 @@ void AscendResManager::InitializeForGe() const {
   if (initialized_ge) {
     return;
   }
+
+  MS_LOG(INFO) << "Start initializing for ge.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-
   if (ms_context->get_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT)) {
     return;
   }
@@ -1171,6 +1175,7 @@ void AscendResManager::InitializeForGe() const {
     }
   }
   initialized_ge = true;
+  MS_LOG(INFO) << "End initializing for ge.";
 }
 
 MS_REGISTER_HAL_RES_MANAGER(kAscendDevice, DeviceType::kAscend, AscendResManager);

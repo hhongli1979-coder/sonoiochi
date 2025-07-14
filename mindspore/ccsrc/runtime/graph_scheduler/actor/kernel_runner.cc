@@ -22,11 +22,13 @@
 #include <limits>
 
 #include "runtime/device/res_manager/hal_res_manager.h"
+#include "runtime/graph_scheduler/pipeline/runtime_pipeline.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/recorder_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/graph_scheduler/execution_order_check/kernel_cache.h"
+#include "runtime/graph_scheduler/graph_capture/graph_capture_manager.h"
 #include "async/async.h"
 #include "utils/log_adapter.h"
 #include "include/backend/mem_reuse/mem_tracker.h"
@@ -52,7 +54,8 @@ void CheckDryRun(const CNodePtr &kernel_) {
   static auto enabled_profile = common::GetCompileConfig("COMPILE_PROFILE") == "1";
   if (is_dry_run_mode && !enabled_profile) {
     MS_LOG_WITH_NODE(EXCEPTION, kernel_)
-      << "The dry run mode can not support dynamic shape graph which contains value depend or computing depend kernel:"
+      << "The dry run mode can not support dynamic shape graph which contains value depend or computing depend "
+         "kernel:"
       << kernel_->fullname_with_scope()
       << ", launch kernel is skipped for dry run mode, which leads to fail to GetValue for infer "
          "shape of these value depend or computing depend kernel. You can only simulate compile graph and not do "
@@ -499,8 +502,8 @@ void KernelRunner::InitOutputInfo() {
 
 void KernelRunner::InitWorkspaceInfo() {
   MS_EXCEPTION_IF_NULL(kernel_info_);
-  // The size of workspace maybe changed in dynamic shape, so put workspace_address in the end of memory_alloc_list_ and
-  // memory_free_list_, for the operation of dynamic_shape condition in FetchWorkspaceDeviceTensor.
+  // The size of workspace maybe changed in dynamic shape, so put workspace_address in the end of memory_alloc_list_
+  // and memory_free_list_, for the operation of dynamic_shape condition in FetchWorkspaceDeviceTensor.
   const auto &workspace_kernel_tensor_list = kernel_info_->workspace_kernel_tensor_list();
   const auto &somas_workspace = kernel_info_->somas_workspace_result();
   bool workspace_need_somas = false;
@@ -644,6 +647,19 @@ void KernelRunner::ConvertInputContiguous(OpContext<KernelTensor> *const context
         new_kernel_tensor->set_size(address_size);
       }
       new_device_address->set_tensor_storage_info(nullptr);
+
+      if (ActorDispatcher::enable_trace_dynamic_memory() || ActorDispatcher::enable_use_trace_memory()) {
+        MS_LOG(EXCEPTION)
+          << "The input[" << i << "] of kernel(" << kernel_->fullname_with_scope()
+          << ") got a non-contiguous memory layout tensor, and framework will automatically convert it "
+             "to contiguous memory layout, which involves temporary device memory allocation."
+             " The trace memory feature can not work in this case, please find the source of "
+             "non-contiguous input and convert it to contiguous memory layout, or disable trace memory "
+             "feature by export MS_ENABLE_TRACE_MEMORY=off. Note: Disabling the trace "
+             "memory feature will degrade memory management performance. Additionally, it will automatically disable "
+             "the kernel group launch(parallel launch) and graph capture features, which may reduce network execution "
+             "performance.";
+      }
       // Launch CopyInplace to make tensor contiguous.
       if (i >= depend_shape_input_list_.size() || !depend_shape_input_list_[i]) {
         if (!device_contexts_[0]->GetKernelExecutor()->ExecuteKernelTask(runtime::KernelTaskType::kCONTIGUOUS_TASK,
@@ -750,8 +766,12 @@ void KernelRunner::SetSomasMemory(OpContext<KernelTensor> *const context) const 
       MS_EXCEPTION_IF_NULL(output_device_tensor);
       if (somas_graph_output_indexes_.count(i) && (output_device_tensor->GetPtr() != nullptr)) {
         if (device_ptr != output_device_tensor->GetPtr()) {
-          MS_LOG(ERROR) << GetAID().Name() << " does not free address for graph output index: " << i
-                        << " kernel tensor:" << output_kernel_tensors_[i]->ToString();
+          // The device memory may not be released here and free it directly. When sink size>1, due to some problem on
+          // ref count, when the step is not the last step of the sink size, it cannot be released according to the ref
+          // count in the output actor. When sink size=1, there is no such problem, and ptr will be directly swapped to
+          // the new device address. The problem of ref count  will be fixed in next releases.
+          MS_LOG(INFO) << GetAID().Name() << " does not free address for graph output index: " << i
+                       << " kernel tensor:" << output_kernel_tensors_[i]->ToString();
           device_contexts_[0]->device_res_manager_->FreeMemory(output_device_tensor);
         }
       }
@@ -803,14 +823,20 @@ void *KernelRunner::GetSomasDevicePtr(size_t offset) const {
 }
 
 void KernelRunner::TraceDynamicMemory() {
+  bool enable_capture_graph = GraphCaptureManager::GetInstance().GetEnableGraphCapture();
   for (size_t i = 0; i < output_kernel_tensors_.size(); i++) {
     const auto &kernel_tensor = output_kernel_tensors_[i];
-    if (!is_output_kernel_[i] && kernel_tensor->pointer_ref_count()->new_ref_count() != SIZE_MAX) {
-      MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(
-        std::make_shared<KernelMemoryTraceBlock>(kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(),
-                                                 kOutputMem, i, kernel_tensor.get()),
-        device_contexts_[0]);
+    // If enable kernel launch capture, the kernel output as graph output will be captured and can not changed, so need
+    // trace the graph output kernel tensor device address, which device memory will be allocated and released with the
+    // whole graph.
+    if ((is_output_kernel_[i] && !enable_capture_graph) ||
+        kernel_tensor->pointer_ref_count()->new_ref_count() == SIZE_MAX) {
+      continue;
     }
+    MemoryTraceManager::GetInstance().AddKernelMemoryTraceBlock(
+      std::make_shared<KernelMemoryTraceBlock>(kernel_, kernel_tensor->device_ptr(), kernel_tensor->size(), kOutputMem,
+                                               i, kernel_tensor.get()),
+      device_contexts_[0]);
   }
 
   for (size_t i = 0; i < workspace_kernel_tensors_.size(); i++) {
@@ -1130,8 +1156,10 @@ void KernelRunner::FetchOutputDeviceTensor(OpContext<KernelTensor> *const contex
 
   // May exist in the kernel which does not support the dynamic shape.
   if (output_kernel_tensors.size() != output_size_list.size()) {
-    std::string error_info = "The outputs number(" + std::to_string(output_size_list.size()) + ") is wrong, " +
-                             GetAID().Name() + " may not support the dynamic shape, please check.";
+    std::string error_info =
+      "For " + GetAID().Name() + ", the expected outputs number: " + std::to_string(output_kernel_tensors.size()) +
+      ", but the number of output size list after Resize: " + std::to_string(output_size_list.size()) +
+      ", this kernel may not support the dynamic shape, please check.";
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
   }
 
@@ -1161,7 +1189,14 @@ void KernelRunner::ExecuteInferShapeTask(OpContext<KernelTensor> *const context,
     InferShape();
   }
 
-  Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this, high_perf);
+  if (EnableRuntimeNewPipeline()) {
+    auto resize_task = [context, this, high_perf]() {
+      KernelAsyncResizeActor::GetInstance()->ResizeKernelModV2(context, this, high_perf);
+    };
+    RuntimePipeline::GetInstance().resize_queue()->Push(std::move(resize_task));
+  } else {
+    Async(kernel_async_resize_aid_, &KernelAsyncResizeActor::ResizeKernelModV2, context, this, high_perf);
+  }
 }
 
 void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const context, bool high_perf) {
@@ -1191,9 +1226,19 @@ void KernelRunner::ExecuteResizeKernelModTask(OpContext<KernelTensor> *const con
   }
 
   if (high_perf) {
-    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2HP, context, this);
+    if (EnableRuntimeNewPipeline()) {
+      auto launch_task = [context, this]() { KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2HP(context, this); };
+      RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+    } else {
+      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2HP, context, this);
+    }
   } else {
-    Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+    if (EnableRuntimeNewPipeline()) {
+      auto launch_task = [context, this]() { KernelAsyncLaunchActor::GetInstance()->LaunchKernelV2(context, this); };
+      RuntimePipeline::GetInstance().launch_queue()->Push(std::move(launch_task));
+    } else {
+      Async(kernel_async_launch_aid_, &KernelAsyncLaunchActor::LaunchKernelV2, context, this);
+    }
   }
 }
 
@@ -1874,7 +1919,7 @@ void KernelRunner::ResetState() {
     if (device_tensor->new_ref_count() == SIZE_MAX) {
       continue;
     }
-    if (device_tensor != nullptr && device_tensor->GetPtr() != nullptr) {
+    if (device_tensor != nullptr && device_tensor->IsPtrValid()) {
       auto held_by_nodes = device_tensor->held_by_nodes();
       if (held_by_nodes.empty()) {
         FreeMemoryByDeviceContext(kernel_tensor->device_address().get(), device_context);
@@ -1889,7 +1934,7 @@ void KernelRunner::ResetState() {
       continue;
     }
     auto device_tensor = kernel_tensor->device_address();
-    if (device_tensor != nullptr && device_tensor->GetPtr() != nullptr) {
+    if (device_tensor != nullptr && device_tensor->IsPtrValid()) {
       auto held_by_nodes = device_tensor->held_by_nodes();
       if (held_by_nodes.empty()) {
         FreeMemoryByDeviceContext(kernel_tensor->device_address().get(), device_context);
