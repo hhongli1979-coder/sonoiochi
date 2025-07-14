@@ -58,9 +58,10 @@ void DistCommAllGatherIntoTensorAscendCustomize(const std::shared_ptr<OpRunner> 
     other_tensor->set_shape(op->output(0)->shape_c());
     MS_LOG(WARNING) << "liuzihan debug input shape 2 " << input_tensor->shape_c() << " op output " << op->output(0)->shape_c() << " other shape " << other_tensor->shape_c();
     enable_atb = LaunchAtb("all_gather", &param, op->device_context(), op->stream_id(), {input_tensor}, {other_tensor});
+    MS_LOG(WARNING) << "liuzihan debug input shape 2 " << input_tensor->shape_c() << " op output " << op->output(0)->shape_c() << " other shape " << other_tensor->shape_c();
 
+    other_tensor->set_shape(other_shape);
   #endif
-  other_tensor->set_shape(other_shape);
   if (enable_atb) {
     MS_LOG(WARNING) << "liuzihan debug atb done";
     return;

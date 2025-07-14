@@ -38,7 +38,7 @@ class HcomAllGatherKernel : public HcclKernel {
   AllGatherFunPtr lccl_all_gather_func_;
 #endif
 };
-MS_HCCL_REG_KERNEL(AllGather, HcomAllGatherKernel);
+// MS_HCCL_REG_KERNEL(AllGather, HcomAllGatherKernel);
 }  // namespace kernel
 }  // namespace mindspore
 

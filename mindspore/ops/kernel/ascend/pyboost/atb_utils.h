@@ -72,12 +72,14 @@ bool LaunchAtbSync(const std::string &atb_name, ParamType *param, const device::
                                          atb_name, false);
   static bool is_load_ = false;
   static std::shared_ptr<ATBRunnerBase> atb_runner = nullptr;
+  MS_LOG(WARNING) << "liuzihan debug launch atb ";
   if (!is_load_) {
     is_load_ = true;
     // try load so file
     std::string cur_so_path;
     (void)plugin_loader::PluginLoader::GetPluginPath(&cur_so_path);
     auto target_so_path = cur_so_path + "/ascend/" + "libmindspore_pyboost_atb_kernels.so";
+    MS_LOG(WARNING) << "liuzihan debug pyboost so path " << target_so_path;
     auto ret = dlopen(target_so_path.c_str(), RTLD_LAZY | RTLD_LOCAL);
     auto err_msg = dlerror();
     if (!ret) {

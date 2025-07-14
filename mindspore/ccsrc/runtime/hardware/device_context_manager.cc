@@ -192,6 +192,7 @@ bool PluginLoader::LoadDynamicLib(const std::string &plugin_file, std::map<std::
   handle = LoadLibraryEx(plugin_file.c_str(), NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
   err_msg_str = std::to_string(GetLastError());
 #else
+  MS_LOG(WARNING) << "liuzihan debug load plugin file " << plugin_file;
   handle = dlopen(plugin_file.c_str(), RTLD_LAZY | RTLD_LOCAL);
   err_msg_str = GetDlErrorMsg();
 #endif

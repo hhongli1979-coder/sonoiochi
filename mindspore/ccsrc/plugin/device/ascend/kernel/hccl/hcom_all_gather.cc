@@ -33,22 +33,6 @@ bool HcomAllGatherKernel::Init(const std::vector<KernelTensor *> &inputs, const 
     MS_EXCEPTION_IF_NULL(lccl_all_gather_func_);
   }
 #endif
-#ifdef ENABLE_ATB
-  atb::infer::AllGatherParam param;
-  param.rank = distributed::collective::CollectiveManager::instance()->local_rank_id();
-  param.rankSize = inputs[kIndex2]->GetOptionalValueWithCheck<int64_t>();
-  param.rankRoot = 0;
-  param.backend = "lccl";
-
-  uint64_t hash_id = device::ascend::AtbHash(param, op_name_);
-  if (hash_id != hash_id_) {
-    atb::CreateOperation(param, &op_);
-    hash_id_ = hash_id;
-  }
-  param_setter_.SetIndex({0}, {0}).Input(inputs[0]).Output(outputs[0]);
-  UpdateWorkspace(device::ascend::GetWorkSpaceSize(op_, param_setter_.variant_pack, param_setter_.stream));
-  // enable_atb = LaunchAtbSync("all_gather", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
-#endif
   return true;
 }
 
@@ -63,7 +47,6 @@ bool HcomAllGatherKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-
 #ifdef ENABLE_INTERNAL_KERNELS
   if (use_lccl_) {
     auto lccl_result = lccl_all_gather_func_(lccl_ptr_, inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_,
@@ -78,10 +61,6 @@ bool HcomAllGatherKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
                                group_, stream_ptr);
   }
 #else
-#ifdef ENABLE_ATB
-  param_setter_.Update(inputs, outputs);
-  device::ascend::Launch(op_, param_setter_.variant_pack, workspace[0]->device_ptr(), workspace_size_list_, stream_ptr);
-#endif
   auto comm_lib = distributed::collective::CollectiveManager::instance()->device_comm_lib();
   return comm_lib->AllGather(inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_, inputs[0]->dtype_id(),
                              group_, stream_ptr);

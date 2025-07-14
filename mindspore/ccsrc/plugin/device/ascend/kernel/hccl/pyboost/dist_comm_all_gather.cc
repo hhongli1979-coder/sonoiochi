@@ -46,7 +46,9 @@ namespace pyboost {
   PyBoostUtils::PrepareOpOutputs(op->device_context(), kDefaultStreamIndex, op->outputs());
   auto rank_size_imm = GetValue<int64_t>(rank_size);
   bool enable_atb = false;
+  MS_LOG(WARNING) << "liuzihan debug all gather pyboost start";
   #ifdef ENABLE_ATB
+    MS_LOG(WARNING) << "liuzihan debug all gather pyboost atb";
     PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor);
     PyBoostUtils::MallocOpOutputs(op->device_context(), gather_tensors);
     PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
@@ -55,7 +57,21 @@ namespace pyboost {
     param.rankSize = rank_size_imm;
     param.rankRoot = 0;
     param.backend = "lccl";
+    MS_LOG(WARNING) << "liuzihan debug all gather input shape " << input_tensor->shape();
+    ShapeVector ori_shape = input_tensor->shape();
+    ShapeVector atb_shape = ori_shape;
+    atb_shape.push_back(0);
+    for (size_t i = atb_shape.size(); i > 0; --i) {
+      atb_shape[i] = atb_shape[i - 1];
+    }
+    atb_shape[0] = rank_size_imm;
+    MS_LOG(WARNING) << "liuzihan debug all gather output shape " << op->output(0)->shape();
+    op->output(0)->set_shape(atb_shape);
+    MS_LOG(WARNING) << "liuzihan debug all gather output shape " << op->output(0)->shape();
+
+
     enable_atb = LaunchAtbSync("all_gather", &param, op->device_context(), op->stream_id(), {input_tensor}, {op->output(0)});
+    op->output(0)->set_shape(ori_shape);
   #endif
   if (enable_atb) {
     const auto &op_name = op->primitive()->name();

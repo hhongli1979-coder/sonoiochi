@@ -168,11 +168,13 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     std::string opname = common::AnfAlgo::GetCNodeName(kernel);
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     auto kernel_type = AnfAlgo::GetKernelType(kernel);
+    MS_LOG(WARNING) << "liuzihan debug select kernel " << kernel_type;
     if (kernel_type == KernelType::ACL_KERNEL) {
       kernel_mod_ptr = kernel::AclOpBuild(kernel);
     } else if (kernel_type == KernelType::HOST_KERNEL) {
       kernel_mod_ptr = kernel::HostOpBuild(kernel);
     } else if (kernel_type == KernelType::HCCL_KERNEL) {
+      MS_LOG(WARNING) << "liuzihan debug select hccl kernel";
       if (common::IsExecuteSimulation()) {
         kernel_mod_ptr = kernel::SimuOpBuild(kernel);
       } else {
@@ -187,6 +189,7 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     } else if (kernel_type == KernelType::INTERNAL_KERNEL) {
       kernel_mod_ptr = kernel::InternalKernelBuild(kernel);
     } else if (kernel_type == KernelType::ATB_KERNEL) {
+      MS_LOG(WARNING) << "liuzihan debug select atb kernel";
       kernel_mod_ptr = kernel::AtbKernelBuild(kernel);
     } else {
       MS_LOG_WITH_NODE(EXCEPTION, kernel)
