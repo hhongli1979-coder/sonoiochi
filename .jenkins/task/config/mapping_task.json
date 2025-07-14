@@ -38,7 +38,14 @@
       "requirements.txt",
       "mindspore/lite/tools/kernel_builder/ascend/scripts",
       "third_party/patch",
-      "config"
+      "config",
+      "mindspore/lite/include/registry/opencl_runtime_wrapper.h",
+      "OWNERS",
+      "mindspore/ccsrc/plugin/OWNERS",
+      "mindspore/ccsrc/plugin/device/cpu/hal/OWNERS",
+      "tests/OWNERS",
+      "mindspore/ccsrc/plugin/device/gpu/hal/OWNERS",
+      "mindspore/ccsrc/backend/OWNERS"
     ],
     "ENVIRONMENT": "BASE"
   },
