@@ -387,7 +387,6 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
   MS_EXCEPTION_IF_NULL(somas_info);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  MS_EXCEPTION_IF_NULL(op_context);
 
   std::vector<void *> keep_addrs;
   for (auto &output_address : somas_info->graph_output_device_addresses_) {
@@ -407,7 +406,10 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
     for (auto &merged_base_address : somas_info->merged_base_addresses_) {
       if (merged_base_address.second != nullptr) {
         std::string error_info = " There should have no megred block base address for " + from_aid.Name();
-        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+        if (op_context != nullptr) {
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+        }
+        MS_LOG(EXCEPTION) << error_info;
       }
     }
   } else {
@@ -416,7 +418,10 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
     for (auto &merged_base_address : somas_info->merged_base_addresses_) {
       if (merged_base_address.second == nullptr) {
         std::string error_info = " There should have megred block base address for " + from_aid.Name();
-        SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+        if (op_context != nullptr) {
+          SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+        }
+        MS_LOG(EXCEPTION) << error_info;
       }
       (void)free_addrs.emplace_back(merged_base_address.second);
       merged_base_address.second = nullptr;
