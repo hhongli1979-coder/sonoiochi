@@ -137,6 +137,21 @@ class PIJitCaptureContext:
         pi_jit_set_context(None)
         jit_mode_pi_disable()
 
+    @staticmethod
+    def enable_msadapter() -> None:
+        """
+        This method should be called by `msadapter`, to enable msadapter support inside pijit.
+
+        Note:
+            - It must be called **before** msadapter monkey-patches the Tensor methods.
+            - If it is not called, pijit cannot correctly handle the APIs of msadapter and torch (usually resulting in
+            many graph breaks).
+        """
+        # This import will trigger pijit to record all Tensor methods into a dict. It will be used during graph capture.
+        # Ensure that all original Tensor methods are recorded before msadapter performs any monkey-patching on them.
+        from mindspore._extends.pijit.tensor_func_list import tensor_method_id_to_name
+
+        assert tensor_method_id_to_name, "Tensor methods are not loaded correctly!"
 
 def _get_skip_files():
     """
