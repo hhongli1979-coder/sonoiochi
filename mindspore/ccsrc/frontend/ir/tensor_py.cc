@@ -35,7 +35,6 @@
 #include "include/backend/mbuf_device_address.h"
 #include "utils/ordered_set.h"
 #include "runtime/device/move_to.h"
-#include "ir/base_tensor.h"
 
 namespace mindspore {
 namespace tensor {
@@ -810,7 +809,7 @@ void TensorPybind::Pin(const TensorPy &tensor) {
   tensor.GetTensor()->set_data(pin_tensor_data);
 }
 
-void TensorPybind::SetDeviceAddress(const TensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
+void TensorPybind::SetDeviceAddress(const BaseTensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
                                     const TypePtr type_ptr) {
   if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
     MS_LOG(EXCEPTION) << "set_device_address now only support Ascend backend!";
