@@ -99,7 +99,10 @@ class PointerRefCount {
   // Get raw pointer.
   void *ptr() const { return ptr_; }
   // Set raw pointer.
-  void set_ptr(void *ptr) { ptr_ = ptr; }
+  void set_ptr(void *ptr) {
+    MS_LOG(WARNING) << "set_ptr: " << ptr;
+    ptr_ = ptr;
+  }
 
   // Get whether pointer in PointerRefCount is allocated from the memory pool.
   bool from_mem_pool() const { return from_mem_pool_; }
