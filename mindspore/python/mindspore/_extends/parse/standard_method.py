@@ -1114,7 +1114,7 @@ def copy_(self, src, non_blocking=False):
     """
     Copies the elements from src into self tensor and returns self.
     """
-    return inplace_copy_op(self, src)
+    return inplace_copy_op(self, src, non_blocking)
 
 
 def max(input, axis=None, keepdims=False, *, initial=None,  # pylint: disable=redefined-builtin
@@ -3707,6 +3707,13 @@ def bernoulli(input, *, generator=None):
     Randomly draws binary numbers from a Bernoulli distribution.
     """
     return F.bernoulli_ext(input, generator=generator)
+
+
+def bernoulli_(input, p=0.5, *, generator=None):
+    """
+    Randomly draws binary numbers from a Bernoulli distribution.
+    """
+    return F.bernoulli_(input, p, generator=generator)
 
 
 def gather_nd(input_x, indices):

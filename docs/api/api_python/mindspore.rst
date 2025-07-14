@@ -35,10 +35,6 @@ mindspore
     :toctree: mindspore
 
     mindspore.dtype
-    mindspore.dtype_to_nptype
-    mindspore.dtype_to_pytype
-    mindspore.pytype_to_dtype
-    mindspore.get_py_obj_dtype
     mindspore.QuantDtype
     mindspore.common.np_dtype
 
@@ -153,6 +149,7 @@ mindspore
     mindspore.ms_memory_recycle
     mindspore.mutable
     mindspore.constexpr
+    mindspore.enable_dynamic
     mindspore.lazy_inline
     mindspore.no_inline
     mindspore.set_recursion_limit

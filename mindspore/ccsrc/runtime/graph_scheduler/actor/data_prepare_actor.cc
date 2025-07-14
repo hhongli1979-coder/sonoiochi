@@ -332,77 +332,6 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
                << device_address_size;
   device_address->SetSize(device_address_size);
 }
-
-void RecordGraphInputsForInputOptimize(const GraphCompilerInfo *graph_compiler_info, const VectorRef &args,
-                                       bool has_dynamic_shape, bool has_continuous_memory) {
-  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "RecordGraphInputsForInputOptimize",
-                            true);
-  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
-  MS_EXCEPTION_IF_NULL(graph_parameter_store);
-  if (EnableKbkSubGraphExecute()) {
-    std::vector<size_t> input_index;
-    std::vector<ParameterPtr> parameters;
-    size_t non_weight_parameter_num = graph_parameter_store->GetNonWeightParameterNum();
-    size_t current_data_num = 0;
-    for (size_t i = 0; i < graph_compiler_info->origin_parameters_order_.size(); ++i) {
-      if (current_data_num == non_weight_parameter_num) {
-        break;
-      }
-      // The input data is front of the parameter weight.
-      if (graph_parameter_store->GetPositionWeight(i)) {
-        MS_LOG(DEBUG) << "Skip the prepare host data for parameter: "
-                      << graph_compiler_info->origin_parameters_order_[i]->fullname_with_scope();
-        continue;
-      }
-      const auto &origin_parameter = graph_compiler_info->origin_parameters_order_[i];
-      MS_EXCEPTION_IF_NULL(origin_parameter);
-      const auto parameter = origin_parameter->cast<ParameterPtr>();
-      if (i >= args.size()) {
-        MS_LOG(DEBUG) << "Arg index out of args range, index is " << i << " and args size is " << args.size();
-        continue;
-      }
-      input_index.emplace_back(i);
-      parameters.emplace_back(parameter);
-      ++current_data_num;
-
-      std::vector<tensor::TensorPtr> flatten_tensors;
-      AnfAlgo::FlattenInputArg(args[i], origin_parameter, &flatten_tensors);
-      // Push flatten tensors into store buffers.
-      graph_parameter_store->FillBuffer(i, flatten_tensors);
-    }
-    auto isDyn = graph_parameter_store->RecordGraphInputsAndIsDyn(input_index, parameters);
-    if (has_dynamic_shape) {
-      MS_LOG(INFO) << "The run actor set: " << graph_compiler_info->name_ << " by static shape: " << (!isDyn);
-      ActorDispatcher::set_enable_static_shape(!isDyn);
-      const auto &phase = graph_compiler_info->graph_phase_;
-      bool is_increment_graph = (phase.find("increment") != std::string::npos);
-      if (EnableTraceMemory() && is_increment_graph) {
-        if (has_continuous_memory) {
-          MS_LOG(EXCEPTION)
-            << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
-        }
-        if (!ActorDispatcher::enable_static_shape()) {
-          ActorDispatcher::set_enable_trace_dynamic_memory(true);
-        } else {
-          ActorDispatcher::set_enable_use_trace_memory(true);
-          ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
-          if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
-            MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: " << graph_compiler_info->name_
-                         << ", graph phase: " << graph_compiler_info->graph_phase_;
-          }
-        }
-      }
-    }
-
-    if (EnableRuntimeNewPipeline() && ActorDispatcher::enable_static_shape() &&
-        ActorDispatcher::enable_runtime_multi_pipeline()) {
-      // Not need infer and resize queue work in spin state when convert dynamic shape to static shape.
-      RuntimePipeline::GetInstance().infer_queue()->Pause();
-      RuntimePipeline::GetInstance().resize_queue()->Pause();
-      ActorDispatcher::set_enable_runtime_multi_pipeline(false);
-    }
-  }
-}
 }  // namespace
 
 std::atomic<size_t> DataPrepareActor::execution_count_ = 0;
@@ -438,6 +367,7 @@ void DataPrepareActor::Init() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   is_enable_infer_boost_ = ms_context->IsEnableInferBoost();
+  enable_trace_memory_ = EnableTraceMemory();
 }
 
 void DataPrepareActor::UpdateDynamicShapeAndSize(const AnfNodePtr &input_node, const TensorPtr &input_tensor) const {
@@ -552,6 +482,81 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
   }
 }
 
+void DataPrepareActor::RecordGraphInputsForInputOptimize(const VectorRef &args) {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, "RecordGraphInputsForInputOptimize",
+                            true);
+  auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+  MS_EXCEPTION_IF_NULL(graph_parameter_store);
+  if (!EnableKbkSubGraphExecute()) {
+    return;
+  }
+  if (inference_input_indexes_.empty()) {
+    size_t non_weight_parameter_num = graph_parameter_store->GetNonWeightParameterNum();
+    size_t current_data_num = 0;
+    for (size_t i = 0; i < graph_compiler_info_->origin_parameters_order_.size(); ++i) {
+      if (current_data_num == non_weight_parameter_num) {
+        break;
+      }
+      // The input data is front of the parameter weight.
+      if (graph_parameter_store->GetPositionWeight(i)) {
+        MS_LOG(DEBUG) << "Skip the prepare host data for parameter: "
+                      << graph_compiler_info_->origin_parameters_order_[i]->fullname_with_scope();
+        continue;
+      }
+      const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[i];
+      MS_EXCEPTION_IF_NULL(origin_parameter);
+      if (i >= args.size()) {
+        MS_LOG(DEBUG) << "Arg index out of args range, index is " << i << " and args size is " << args.size();
+        continue;
+      }
+      inference_input_indexes_.emplace_back(i);
+      inference_parameters_.emplace_back(origin_parameter);
+      ++current_data_num;
+    }
+  }
+  for (size_t i = 0; i < inference_input_indexes_.size(); ++i) {
+    auto index = inference_input_indexes_[i];
+    std::vector<tensor::TensorPtr> flatten_tensors;
+    AnfAlgo::FlattenInputArg(args[index], inference_parameters_[i], &flatten_tensors);
+    // Push flatten tensors into store buffers.
+    graph_parameter_store->FillBuffer(index, flatten_tensors);
+  }
+  auto isDyn = graph_parameter_store->RecordGraphInputsAndIsDyn(inference_input_indexes_, inference_parameters_);
+  MS_LOG(INFO) << "Prepare for actor set: " << graph_compiler_info_->name_ << ", convert static shape: " << (!isDyn)
+               << ", dynamic shape: " << has_dynamic_shape_ << ", enable trace memory: " << enable_trace_memory_
+               << ", enable parallel dispatch: " << EnableParallelDispatchKernel()
+               << ", graph phase: " << graph_compiler_info_->graph_phase_;
+  if (has_dynamic_shape_) {
+    ActorDispatcher::set_enable_static_shape(!isDyn);
+    const auto &phase = graph_compiler_info_->graph_phase_;
+    bool is_increment_graph = (phase.find("increment") != std::string::npos);
+    if (enable_trace_memory_ && is_increment_graph) {
+      if (has_continuous_memory()) {
+        MS_LOG(EXCEPTION)
+          << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";
+      }
+      if (!ActorDispatcher::enable_static_shape()) {
+        ActorDispatcher::set_enable_trace_dynamic_memory(true);
+      } else {
+        ActorDispatcher::set_enable_use_trace_memory(true);
+        ActorDispatcher::set_enable_parallel_dispatch_kernel_for_cur_actor_set(EnableParallelDispatchKernel());
+        if (ActorDispatcher::enable_parallel_dispatch_kernel_for_cur_actor_set()) {
+          MS_LOG(INFO) << "Enable parallel dispatch kernel for current actor set: " << graph_compiler_info_->name_
+                       << ", graph phase: " << graph_compiler_info_->graph_phase_;
+        }
+      }
+    }
+  }
+
+  if (EnableRuntimeNewPipeline() && ActorDispatcher::enable_static_shape() &&
+      ActorDispatcher::enable_runtime_multi_pipeline()) {
+    // Not need infer and resize queue work in spin state when convert dynamic shape to static shape.
+    RuntimePipeline::GetInstance().infer_queue()->Pause();
+    RuntimePipeline::GetInstance().resize_queue()->Pause();
+    ActorDispatcher::set_enable_runtime_multi_pipeline(false);
+  }
+}
+
 void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                                       const VectorRef &args, OpContext<KernelTensor> *const context,
                                                       uint64_t start_time) {
@@ -566,7 +571,7 @@ void DataPrepareActor::PrepareDataBeforeInputOptimize(const std::vector<std::vec
   first_step_ = false;
 
   if (is_enable_infer_boost_) {
-    RecordGraphInputsForInputOptimize(graph_compiler_info_, args, has_dynamic_shape_, has_continuous_memory());
+    RecordGraphInputsForInputOptimize(args);
   }
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
@@ -904,6 +909,7 @@ void DataPrepareActor::RecordGraphInputs(const std::vector<TensorPtr> &host_tens
     const auto &origin_parameter = graph_compiler_info_->origin_parameters_order_[param_index];
     // host_tensor must not be nullptr
     llm_manager.add_graph_input(origin_parameter->fullname_with_scope(), host_tensor->data_ptr());
+    MS_LOG(DEBUG) << "Add input tensor data for input parameter: " << origin_parameter->fullname_with_scope();
   }
 }
 
@@ -911,12 +917,17 @@ void DataPrepareActor::RecordInputAndConvertStatic(const std::vector<TensorPtr> 
                                                    const std::vector<size_t> &host_param_indexes, bool isDyn) {
   if (is_enable_infer_boost_ && EnableKbkSubGraphExecute()) {
     RecordGraphInputs(host_tensors, host_param_indexes);
+    MS_LOG(INFO) << "[Run into old runtime procedure] Prepare for actor set: " << graph_compiler_info_->name_
+                 << ", convert static shape: " << (!isDyn) << ", dynamic shape: " << has_dynamic_shape_
+                 << ", enable trace memory: " << enable_trace_memory_
+                 << ", enable parallel dispatch: " << EnableParallelDispatchKernel()
+                 << ", graph phase: " << graph_compiler_info_->graph_phase_;
     if (has_dynamic_shape_) {
       ActorDispatcher::set_enable_static_shape(!isDyn);
 
       const auto &phase = graph_compiler_info_->graph_phase_;
       bool is_increment_graph = (phase.find("increment") != std::string::npos);
-      if (EnableTraceMemory() && is_increment_graph) {
+      if (enable_trace_memory_ && is_increment_graph) {
         if (has_continuous_memory()) {
           MS_LOG(EXCEPTION)
             << "Can not support continuous memory allocate in dynamic shape graph when enable trace memory.";

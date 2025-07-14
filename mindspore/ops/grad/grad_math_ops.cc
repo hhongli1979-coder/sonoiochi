@@ -2103,7 +2103,7 @@ REG_BPROP_BUILDER("AssignAdd").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib
 REG_BPROP_BUILDER("AssignSub").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(i0);
   auto y = ib->GetInput(i1);
-  auto dout = ib->GetInput(i2);
+  auto dout = ib->GetInput(i3);
   NodePtr dx = nullptr;
   NodePtr dy = nullptr;
   if (x->need_compute_grad_out()) {
@@ -3636,6 +3636,21 @@ REG_BPROP_BUILDER("BernoulliExt").FreeUselessValues_IO({i0, i1, i2}, {}).SetBody
   auto dx = ib->Emit("ZerosLikeExt", {x, ib->Value(static_cast<int64_t>(ib->GetDtypeId(x)))});
   return {dx, ib->OutZeros(seed), ib->OutZeros(offset)};
 });
+
+NodePtrList InplaceBernoulliGrad(BpropBuilder *ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto p = ib->GetInput(kIndex1);
+  auto seed = ib->GetInput(kIndex2);
+  auto offset = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  NodePtr dx = nullptr;
+  if (x->need_compute_grad_out()) {
+    dx = ib->Emit("ZerosLikeExt", {dout, ib->EmitValue(kNone)});
+  }
+  return {dx, ib->OutZeros(p), ib->OutZeros(seed), ib->OutZeros(offset)};
+}
+REG_BPROP_BUILDER("InplaceBernoulliTensor").FreeUselessValues_IO({i0, i1, i2, i3}, {}).SetBody(InplaceBernoulliGrad);
+REG_BPROP_BUILDER("InplaceBernoulliScalar").FreeUselessValues_IO({i0, i1, i2, i3}, {}).SetBody(InplaceBernoulliGrad);
 
 REG_BPROP_BUILDER("ReduceSum").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(i0);
@@ -5890,7 +5905,7 @@ REG_BPROP_BUILDER("StdMean").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(dim), ib->OutZeros(correction), ib->OutZeros(keepdim)};
 });
 
-REG_BPROP_BUILDER("VarMean").FreeUselessValues_IO({}, {}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("VarMean").FreeUselessValues_O({}).SetBody(BODYFUNC(ib) {
   auto input = ib->GetInput(i0);
   auto dim = ib->GetInput(i1);
   auto correction = ib->GetInput(i2);

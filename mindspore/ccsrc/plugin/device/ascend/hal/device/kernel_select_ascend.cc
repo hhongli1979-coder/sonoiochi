@@ -345,7 +345,7 @@ bool SetMatchKernelInfo(const CNodePtr &kernel_node, const std::vector<kernel::K
 }
 
 static std::set<std::string> lcoc_support_kernels = {"AllGatherMatmul", "MatMulAllReduce", "MatmulReduceScatter"};
-bool isSupportLcoc(const std::string &group_name, const std::string &op_name) {
+bool IsSupportLcoc(const std::string &group_name, const std::string &op_name) {
 #ifdef ENABLE_INTERNAL_KERNELS
   if (group_name.empty()) {
     return false;
@@ -402,7 +402,7 @@ bool ReadAclnnEnableEnv(const std::string &op_name, const std::string &group_nam
                                                      "AlltoAllAllGatherBatchMatMul",
                                                      "BatchMatMulReduceScatterAlltoAll"};
   //  In the current kbk, MatMulAllReduce can also be implemented using LCCL operator.
-  if (isSupportLcoc(group_name, op_name)) {
+  if (IsSupportLcoc(group_name, op_name)) {
     return false;
   }
 
@@ -473,20 +473,7 @@ inline bool NeedTransDataWhenInferBoost(const CNodePtr &kernel, const KernelType
     return kernel_type == KernelType::INTERNAL_KERNEL ||
            IsOneOfPrimitiveCNode(kernel, {prim::kPrimReshapeExt, prim::kPrimReshape, prim::kPrimGroupedMatmul});
   } else if (soc_version == kAscendVersion910b || soc_version == kAscendVersion910_93) {
-    if (IsOneOfPrimitiveCNode(kernel, {prim::kPrimGroupedMatmulV4})) {
-      auto x_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel, 0);
-      auto weight_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel, 1);
-      if (x_dtype == kNumberTypeInt8 && (weight_dtype == kNumberTypeInt8 || weight_dtype == kNumberTypeInt4)) {
-        auto x_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel, 0);
-        auto weight_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel, 1);
-        constexpr auto kRankTwo = 2;
-        constexpr auto kRankThree = 3;
-        if (x_shape.size() == kRankTwo && weight_shape.size() == kRankThree) {
-          // only trans weight to NZ when trans_a and tras_b is false
-          return x_shape[1] == weight_shape[1] && weight_shape[1] != weight_shape[2];
-        }
-      }
-    }
+    return true;
   }
 
   return false;
