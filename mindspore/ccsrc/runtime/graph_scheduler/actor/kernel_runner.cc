@@ -126,17 +126,11 @@ void AddNodeToGraphTracker(const CNodePtr cnode, const std::string &actor_name) 
     std::vector<uint32_t> comm_ranks;
     if (group_name == "hccl_world_group") {
       uint32_t rank_size = 1;
-#if !defined(BUILD_LITE)
       rank_size = distributed::collective::CollectiveManager::instance()->global_rank_size();
-#endif
       comm_ranks.resize(rank_size);
       std::iota(comm_ranks.begin(), comm_ranks.end(), 0);
     } else {
-#if !defined(BUILD_LITE)
       comm_ranks = distributed::collective::CollectiveManager::instance()->GetGroupRanks(group_name);
-#else
-      comm_ranks = {0};
-#endif
     }
     std::string comm_ranks_str = std::accumulate(
       comm_ranks.begin(), comm_ranks.end(), std::string(),
@@ -941,7 +935,7 @@ void KernelRunner::SetMemInfoForRdr() {
 }
 
 void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t input_index,
-                                         OpContext<KernelTensor> *const context, bool parallel_dispatch_param) {
+                                         OpContext<KernelTensor> *const context, bool inference_param) {
   // The ignored input address that is not used in the kernel launch and no need copy.
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   auto device_tensor = kernel_tensor->device_address().get();
@@ -966,7 +960,7 @@ void KernelRunner::CopyInputDeviceTensor(KernelTensorPtr kernel_tensor, size_t i
       device_tensor->type_id() == real_input_info->type_id_) {
     return;
   }
-  if (parallel_dispatch_param) {
+  if (inference_param) {
     MS_LOG(EXCEPTION) << GetAID().Name()
                       << " not support copy parameter input for parallel dispatch, input index: " << input_index;
   }
