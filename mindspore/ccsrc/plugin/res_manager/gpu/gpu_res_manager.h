@@ -100,6 +100,8 @@ class GPUResManager : public HalResBase {
                        const std::vector<size_t> &keep_addr_sizes) const override;
 
   bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const;
+  bool AllocateMemory(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
+  bool AllocateMemoryImpl(DeviceAddress *const &address, uint32_t stream_id = UINT32_MAX) const override;
 
   // Relevant function to manage memory statistics
   size_t GetTotalMemStatistics() const override;
