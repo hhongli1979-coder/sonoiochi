@@ -22,7 +22,6 @@
 #include "mindspore/ops/op_def/ascend_op_name.h"
 #include "mindspore/ops/op_def/other_ops.h"
 #include "include/common/utils/signal_util.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "utils/ms_context.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/collective/ascend_collective_comm_lib.h"
@@ -98,8 +97,7 @@ struct TbeLaunchKernelModRegister {
         auto runtime_instance = KernelRuntimeManager::Instance().GetSingleKernelRuntime(kAscendDevice, device_id);
         MS_EXCEPTION_IF_NULL(runtime_instance);
         for (auto size : workspace_size_list) {
-          auto device_address_ptr =
-            std::make_shared<ascend::AscendDeviceAddress>(nullptr, size, kAscendDevice, device_id);
+          auto device_address_ptr = std::make_shared<DeviceAddress>(nullptr, size, kAscendDevice, device_id);
           device_address_ptr->set_is_ptr_persisted(true);
           auto ret = runtime_instance->GetMemoryManager()->MallocMemFromMemPool(device_address_ptr, size);
           if (!ret) {
@@ -301,7 +299,7 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto ascend_device_address_ptr =
-    std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, kAscendDevice, device_id);
+    std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, kAscendDevice, device_id);
   MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
   ascend_device_address_ptr->set_is_ptr_persisted(true);
   return ascend_device_address_ptr;
@@ -441,7 +439,7 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
       MS_EXCEPTION_IF_NULL(runtime_instance);
 
       for (auto size : workspace_size_list) {
-        auto device_address_ptr = std::make_shared<AscendDeviceAddress>(nullptr, size, kAscendDevice, device_id);
+        auto device_address_ptr = std::make_shared<DeviceAddress>(nullptr, size, kAscendDevice, device_id);
         MS_EXCEPTION_IF_NULL(device_address_ptr);
         device_address_ptr->set_is_ptr_persisted(true);
         auto device_ptr = runtime_instance->MallocMem(MemType::kDynamicMem, size, device_address_ptr);

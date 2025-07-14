@@ -29,7 +29,6 @@
 #include "hccl/hccl.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_memory_manager.h"
 #include "plugin/res_manager/ascend/mem_manager/ascend_vmm_adapter.h"
-#include "plugin/res_manager/ascend/ascend_device_address/ascend_device_address.h"
 #include "plugin/res_manager/ascend/device_context_conf/op_debug_conf.h"
 #include "plugin/res_manager/ascend/event/ascend_event.h"
 #include "plugin/res_manager/ascend/hccl_adapter/hccl_adapter.h"
@@ -117,8 +116,7 @@ Format GetFormat(const tensor::TensorPtr &tensor) {
     auto const device_address = std::dynamic_pointer_cast<const DeviceAddress>(temp_device_address);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetDeviceType() != device::DeviceType::kCPU) {
-      auto const src_device_address = std::dynamic_pointer_cast<const AscendDeviceAddress>(temp_device_address);
-      MS_EXCEPTION_IF_NULL(src_device_address);
+      auto const src_device_address = device_address;
       format = FromStrToEnum(src_device_address->format());
     } else {
       auto cpu_tensor = tensor->cpu();
@@ -584,7 +582,7 @@ std::vector<void *> AscendResManager::AllocateContinuousMemory(const std::vector
 DeviceAddressPtr AscendResManager::CreateDeviceAddress() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_address = std::make_shared<AscendDeviceAddress>(nullptr, 0, kAscendDevice);
+  auto device_address = std::make_shared<DeviceAddress>(nullptr, 0, kAscendDevice);
   device_address->SetDeviceType(device::GetDeviceTypeByName(ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET)));
   device_address->set_device_id(ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   return device_address;
@@ -594,18 +592,15 @@ DeviceAddressPtr AscendResManager::CreateDeviceAddress(void *ptr, size_t size, c
                                                        const Format &format, TypeId type_id,
                                                        const std::string &device_name, uint32_t device_id,
                                                        uint32_t stream_id, const UserDataPtr &user_data) const {
-  auto real_device_name = device_name;
   auto real_device_id = device_id;
   if (device_name.empty()) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     real_device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    real_device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    MS_LOG(DEBUG) << "Create device address with real device name: " << real_device_name
-                  << ", real device id: " << real_device_id;
+    MS_LOG(DEBUG) << "Create device address with real device id: " << real_device_id;
   }
-  auto device_address = std::make_shared<AscendDeviceAddress>(ptr, size, shape_vector, format, type_id,
-                                                              real_device_name, real_device_id, stream_id);
+  auto device_address =
+    std::make_shared<DeviceAddress>(ptr, size, shape_vector, format, type_id, kAscendDevice, real_device_id, stream_id);
   if (user_data) {
     device_address->new_graph_data_info();
     device_address->set_user_data(user_data);

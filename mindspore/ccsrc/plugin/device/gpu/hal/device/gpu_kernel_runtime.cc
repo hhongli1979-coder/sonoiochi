@@ -20,7 +20,6 @@
 #include "mindspore/ops/op_def/framework_op_name.h"
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "include/common/debug/anf_dump_utils.h"
-#include "plugin/res_manager/gpu/device/gpu_device_address.h"
 #include "plugin/res_manager/gpu/device/cuda_driver.h"
 #include "plugin/res_manager/gpu/device/gpu_event.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
@@ -117,12 +116,12 @@ bool GPUKernelRuntime::MemcpyAsync(void *dst, const void *src, uint64_t size, in
 
 DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) const {
-  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, kGPUDevice);
+  return std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, kGPUDevice);
 }
 
 DeviceAddressPtr GPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id, const KernelWithIndex &node_index) const {
-  return std::make_shared<GPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index, kGPUDevice, 0);
+  return std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, node_index, kGPUDevice, 0);
 }
 
 bool GPUKernelRuntime::InitDevice() {

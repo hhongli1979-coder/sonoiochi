@@ -74,7 +74,6 @@
 #include "runtime/device/kernel_runtime_manager.h"
 #include "plugin/res_manager/gpu/device/cuda_driver.h"
 #include "include/backend/distributed/init.h"
-#include "plugin/res_manager/gpu/device/gpu_device_address.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/config_manager.h"
 #include "utils/ms_context.h"
@@ -89,6 +88,7 @@
 
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_a.h"
+#include "runtime/device/res_manager/hal_res_manager.h"
 
 namespace mindspore {
 namespace session {
@@ -445,7 +445,7 @@ void GPUSession::UpdateOutputTensors(const VectorRef *outputs,
         ps_mode = ps::PSContext::instance()->is_ps_mode();
 #endif
         if (node->isa<CNode>() && !common::AnfAlgo::IsCommunicationOp(node) && !ps_mode) {
-          auto new_address = std::make_shared<device::gpu::GPUDeviceAddress>(nullptr, address->GetSize(), kGPUDevice);
+          auto new_address = std::make_shared<device::DeviceAddress>(nullptr, address->GetSize(), kGPUDevice);
           // If a nop node is output, its previous node should be set.
           if (common::AnfAlgo::IsNopNode(node)) {
             auto pre_node = common::AnfAlgo::GetPrevNodeOutput(node, 0, true);

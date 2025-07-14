@@ -1558,8 +1558,8 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
       MS_LOG(EXCEPTION) << "input_addr_list.size() or output_addr_list.size() is invalid, input_addr_list.size():"
                         << input_addr_list.size() << ", output_addr_list.size():" << output_addr_list.size();
     }
-    if (std::dynamic_pointer_cast<device::cpu::CPUDeviceAddress>(input_addr_list[0]) != nullptr &&
-        std::dynamic_pointer_cast<device::cpu::CPUDeviceAddress>(output_addr_list[0]) != nullptr) {
+    if (input_addr_list[0] != nullptr && input_addr_list[0]->GetDeviceType() == device::DeviceType::kCPU &&
+        output_addr_list[0] != nullptr && output_addr_list[0]->GetDeviceType() == device::DeviceType::kCPU) {
       // for unrefmode, the output is on host, just copy the device ptr
       output_addr_list[0]->set_ptr(input_addr_list[0]->GetMutablePtr());
     } else {

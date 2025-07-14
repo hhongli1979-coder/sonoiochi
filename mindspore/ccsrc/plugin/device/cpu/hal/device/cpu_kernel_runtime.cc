@@ -25,7 +25,6 @@
 #include "common/kernel.h"
 #include "kernel/framework_utils.h"
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "plugin/res_manager/cpu/cpu_device_address/cpu_device_address.h"
 #include "plugin/res_manager/cpu/cpu_mem_manager/cpu_memory_manager.h"
 #include "runtime/device/res_manager/hal_res_manager.h"
 #include "utils/ms_context.h"
@@ -110,12 +109,12 @@ void CPUKernelRuntime::AssignKernelOutputAddress(const session::KernelGraph *ker
 
 DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id) const {
-  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, kCPUDevice);
+  return std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, kCPUDevice);
 }
 
 DeviceAddressPtr CPUKernelRuntime::CreateDeviceAddress(void *device_ptr, size_t device_size, const string &format,
                                                        TypeId type_id, const KernelWithIndex &node_index) const {
-  return std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id, node_index, kCPUDevice, 0);
+  return std::make_shared<DeviceAddress>(device_ptr, device_size, format, type_id, node_index, kCPUDevice, 0);
 }
 
 tensor::TensorPtr CPUKernelRuntime::CreateTensorForOutput(session::KernelGraph *kernel_graph, const CNodePtr &node,
