@@ -9,3 +9,4 @@ clone:
     dispatch:
         enable: True
         Ascend: CloneAscend
+        CPU: CloneCPU
