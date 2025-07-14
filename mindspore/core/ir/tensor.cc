@@ -682,17 +682,5 @@ bool PinMemoryTensorData::copy(void *data) {
 ssize_t PinMemoryTensorData::itemsize() const {
   return static_cast<ssize_t>(abstract::TypeIdSize(data_type_));
 }
-
-std::string ShapeToString(const ShapeVector &shape) {
-  std::string str = "[";
-  const size_t count = shape.size();
-  for (size_t i = 0; i < count; ++i) {
-    if (i > 0) {
-      str.append(", ");
-    }
-    str.append(std::to_string(shape[i]));
-  }
-  return str.append("]");
-}
 }  // namespace tensor
 }  // namespace mindspore
