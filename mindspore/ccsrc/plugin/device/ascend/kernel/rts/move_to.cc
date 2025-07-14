@@ -129,6 +129,8 @@ bool MoveTo::Init(const AnfNodePtr &anf_node) {
   if (!GetToValue(anf_node, kToInputIndex) || !GetBlockingValue(anf_node, kBlockInputIndex)) {
     return false;
   }
+  name_ = anf_node->fullname_with_scope();
+  debug_ = anf_node->DebugString();
   return UpdateSizeList(anf_node);
 }
 
@@ -240,6 +242,7 @@ bool MoveTo::MoveFromDToH(const KernelTensor *dst_tensor, const KernelTensor *sr
   MS_EXCEPTION_IF_NULL(device_ptr);
 
   // Get dst host ptr.
+  MS_LOG(WARNING) << "ld_log: inside MoveFromDToH, dst_tensor = " << dst_tensor;
   const auto &hete_info = dst_tensor->heterogeneous_info();
   MS_EXCEPTION_IF_NULL(hete_info);
   const auto &host_ptr = hete_info->host_ptr_;
@@ -385,6 +388,7 @@ bool MoveTo::EmptyMove(const KernelTensor *, const KernelTensor *, void *) {
 
 bool MoveTo::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  MS_LOG(WARNING) << "Start launch " << name_ << ", debug string" << debug_;
   const auto input = inputs[0];
   MS_EXCEPTION_IF_NULL(input);
   const auto output = outputs[0];

@@ -200,9 +200,8 @@ class FRONTEND_EXPORT TensorPybind {
   static void SetDeviceAddress(const BaseTensorPtr &tensor, uintptr_t addr, const ShapeVector &shape,
                                const TypePtr type_ptr);
 
-  static uintptr_t DataPtr(const TensorPtr &tensor);
+  static uintptr_t DataPtr(const BaseTensorPtr &tensor);
 
-  static std::shared_ptr<StorageBase> GetStorage(const TensorPtr &tensor);
   static TensorPtr MakePinMemoryTensor(const TensorPy &tensor);
 
   struct TensorPyUserData {
