@@ -251,6 +251,10 @@ void RePreLaunchSendRecv(int32_t device_id) {
   MS_LOG(WARNING) << "Pre-launch send recv success";
 }
 
+void SetMindIoInstallPath(const std::string &path) {
+  mindspore::debug::tft::TFTWaitSem::GetInstance().SetPath(path);
+}
+
 void RegTFT(py::module *m) {
   (void)m->def("_stop_device", &mindspore::StopDevice, "Stop the device.");
   (void)m->def("_repair_device", &mindspore::UceMemRepair, "Repair the device.");
@@ -274,5 +278,6 @@ void RegTFT(py::module *m) {
   (void)m->def("_rebuild_world_group", &RebuildHcclWorldGroup, "Rebuild comm.");
   (void)m->def("is_reboot_node", &IsRebootNode, "Get reboot node flag.");
   (void)m->def("_pre_launch_send_recv", &RePreLaunchSendRecv, "PreLaunch Send Recv before launch graph.");
+  (void)m->def("_set_mindio_path", &SetMindIoInstallPath, "Set mindio-ttp package install path.");
 }
 }  // namespace mindspore
