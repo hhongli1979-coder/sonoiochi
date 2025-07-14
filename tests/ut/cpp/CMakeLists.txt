@@ -177,7 +177,6 @@ file(GLOB_RECURSE MINDSPORE_ASCEND_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_dynamic_mem_adapter.cc"
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/event/ascend_event.cc"
         "../../../mindspore/ccsrc/plugin/res_manager/ascend/mem_manager/ascend_gmem_adapter.cc"
-        "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_kernel_runtime.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_kernel.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_mul.cc"
         "../../../mindspore/ccsrc/plugin/device/ascend/hal/device/ascend_launch_transdata.cc"
@@ -330,5 +329,5 @@ foreach(comp ${ALL_UT_COMPS})
                 ${PYTHON_LIBRARIES})
     endif()
     target_link_libraries(ut_${comp}_tests PRIVATE mindspore::glog)
-    target_link_libraries(ut_${comp}_tests PRIVATE securec mindspore::grpc++)
+    target_link_libraries(ut_${comp}_tests PRIVATE mindspore::securec mindspore::grpc++)
 endforeach()
