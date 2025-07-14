@@ -27,7 +27,7 @@ BufferSampleKernelMod::BufferSampleKernelMod()
 
 BufferSampleKernelMod::~BufferSampleKernelMod() {
   if (devStates_ != nullptr) {
-    device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(static_cast<void *>(devStates_));
+    device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(static_cast<void *>(devStates_));
   }
 }
 
@@ -63,7 +63,7 @@ int BufferSampleKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   if (unique_) indexes_size = capacity_;
   // Keep the device memory for curandstate
   const size_t cap_state_size = sizeof(curandState) * indexes_size;
-  void *dev_state = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(cap_state_size);
+  void *dev_state = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(cap_state_size);
   if (dev_state == nullptr) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', failed to alloc dev_state, size is " << cap_state_size;
   }

@@ -27,7 +27,7 @@
 #include "plugin/device/gpu/hal/device/kernel_info_setter.h"
 #include "plugin/device/gpu/hal/device/gpu_kernel_build.h"
 #include "plugin/res_manager/gpu/device/gpu_memory_manager.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 #include "plugin/device/gpu/hal/device/gpu_stream_assign.h"
 #include "include/backend/distributed/init.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
@@ -124,7 +124,7 @@ void GPUDeviceContext::Initialize() {
     if (!device_res_manager_->BindDeviceToCurrentThread(false)) {
       MS_LOG(EXCEPTION) << "BindDeviceToCurrentThread failed.";
     }
-    GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
+    GPUMemoryPool::GetInstance().CheckMaxDeviceMemory();
     return;
   }
 

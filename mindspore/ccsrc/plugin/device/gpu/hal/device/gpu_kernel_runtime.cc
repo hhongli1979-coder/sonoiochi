@@ -25,7 +25,7 @@
 #include "plugin/res_manager/gpu/device/gpu_event.h"
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "plugin/res_manager/gpu/device/gpu_device_manager.h"
-#include "plugin/res_manager/gpu/device/gpu_memory_allocator.h"
+#include "plugin/res_manager/gpu/device/gpu_memory_pool.h"
 #include "include/backend/distributed/init.h"
 #include "include/common/utils/convert_utils.h"
 #include "utils/ms_context.h"
@@ -84,7 +84,7 @@ bool GPUKernelRuntime::Init() {
       CHECK_OP_RET_WITH_EXCEPT(CudaDriver::SetDevice(UintToInt(device_id_)), "Failed to set device id");
       cur_thread_device_inited = true;
     }
-    GPUMemoryAllocator::GetInstance().CheckMaxDeviceMemory();
+    GPUMemoryPool::GetInstance().CheckMaxDeviceMemory();
     return true;
   }
   bool ret = InitDevice();
@@ -304,17 +304,17 @@ void GPUKernelRuntime::FetchMemUnitSize(const session::KernelGraph *graph) {
       current_sum_size = 0;
     }
   }
-  if (max_sum_size > GPUMemoryAllocator::GetInstance().MemAllocUnitSize()) {
+  if (max_sum_size > GPUMemoryPool::GetInstance().MemAllocUnitSize()) {
     size_t unit_size = (max_sum_size / kDynamicMemAllocUnitSize + 1) * kDynamicMemAllocUnitSize;
     if (unit_size < kDynamicMemAllocUnitSize) {
       MS_LOG(WARNING) << "Current memory unit size [" << unit_size << "] is too small.";
       return;
     }
-    size_t free_mem_size = GPUMemoryAllocator::GetInstance().free_mem_size();
+    size_t free_mem_size = GPUMemoryPool::GetInstance().free_mem_size();
     constexpr float kValidMemoryRatio = 0.9;
     free_mem_size = kValidMemoryRatio * free_mem_size;
     unit_size = std::min(unit_size, free_mem_size);
-    GPUMemoryAllocator::GetInstance().SetMemAllocUintSize(unit_size);
+    GPUMemoryPool::GetInstance().SetMemAllocUintSize(unit_size);
   }
 }
 

@@ -116,7 +116,7 @@ class EighGpuKernelMod : public NativeGpuKernelMod {
       cusolverDnDsyevd_bufferSize(cusolver_handle_, jobz_, uplo_, m_, inout_A_addr, lda_, output_addr, &lwork);
     }
 
-    void *d_work = device::gpu::GPUMemoryAllocator::GetInstance().AllocTensorMem(sizeof(T) * lwork);
+    void *d_work = device::gpu::GPUMemoryPool::GetInstance().AllocTensorMem(sizeof(T) * lwork);
     if constexpr (std::is_same_v<T, float>) {
       cusolverDnSsyevd(cusolver_handle_, jobz_, uplo_, m_, w_v_addr, lda_, output_addr, reinterpret_cast<T *>(d_work),
                        lwork, devInfo);
@@ -134,7 +134,7 @@ class EighGpuKernelMod : public NativeGpuKernelMod {
       CHECK_CUDA_STATUS(status, "Transpose called by " + kernel_name_);
     }
 
-    device::gpu::GPUMemoryAllocator::GetInstance().FreeTensorMem(d_work);
+    device::gpu::GPUMemoryPool::GetInstance().FreeTensorMem(d_work);
     int info_gpu = 0;
     CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(&info_gpu, devInfo, sizeof(int), cudaMemcpyDeviceToHost,
                                                        reinterpret_cast<cudaStream_t>(stream_ptr)),

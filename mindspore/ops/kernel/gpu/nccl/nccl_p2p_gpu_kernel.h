@@ -82,7 +82,7 @@ class NcclP2PGpuKernel : public NcclGpuKernelMod {
         size *= LongToSizeClipNeg(shape[j]);
       }
       // Framework memory allocation ensures memory alignment.
-      input_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+      input_size_ += device::gpu::GPUMemoryPool::GetInstance().AlignMemorySize(size);
     }
     for (size_t i = 0; i < output_num; ++i) {
       auto shape = outputs[i]->GetDeviceShapeVector();
@@ -96,7 +96,7 @@ class NcclP2PGpuKernel : public NcclGpuKernelMod {
       }
       output_size_list_.push_back(size);
       // Framework memory allocation ensures memory alignment.
-      output_size_ += device::gpu::GPUMemoryAllocator::GetInstance().AlignMemorySize(size);
+      output_size_ += device::gpu::GPUMemoryPool::GetInstance().AlignMemorySize(size);
     }
 
     group_name_ = GetValue<std::string>(primitive_->GetAttr(kAttrGroup));
