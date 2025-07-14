@@ -542,10 +542,6 @@ bool MsContext::IsKByKExecutorMode() {
     return false;
   }
 
-  if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable kernelbykernel executor by mem offload.");
-    return true;
-  }
 
   if (jit_level == kAttrJitLevelO2) {
     PrintJitLevelAndExecMode(is_jit_level_changed, jit_level, "enable graph_sink executor.");
