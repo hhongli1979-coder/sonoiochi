@@ -5,8 +5,10 @@ select_ext_view:
             dtype: tensor
         dim:
             dtype: int
+            no_auto_scalar_cast: True
         index:
             dtype: int
+            no_auto_scalar_cast: True
     returns:
         output:
             dtype: tensor

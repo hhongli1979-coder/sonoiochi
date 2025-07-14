@@ -5,6 +5,7 @@ max_dim:
       dtype: tensor
     dim:
       dtype: int
+      no_auto_scalar_cast: True
     keepdim:
       dtype: bool
       default: False
