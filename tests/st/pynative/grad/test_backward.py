@@ -106,6 +106,7 @@ Tensor.retain_grad = retain_grad
 Tensor.grad_fn = grad_fn
 Tensor.output_nr = output_nr
 
+
 @arg_mark(plat_marks=['cpu_linux'],
           level_mark='level0',
           card_mark='onecard',
@@ -233,11 +234,11 @@ def test_backward_get_grad():
     Description: Test backward api accumulate
     Expectation: Success.
     """
-    x = Tensor([3], mindspore.float32)
+    x = Tensor([3], ms.float32)
     assert x.grad is None
     x.requires_grad_()
     assert x.grad is None
-    y = Tensor([5], mindspore.float32)
+    y = Tensor([5], ms.float32)
     y.requires_grad_()
     z = x * y
     z.backward()
@@ -255,7 +256,7 @@ def test_backward_set_grad_none():
     Description: Test backward api set grad none
     Expectation: Success.
     """
-    x = Tensor([3], mindspore.float32)
+    x = Tensor([3], ms.float32)
     x.grad = None
     x.requires_grad_()
     y = Tensor([5], ms.float32)
@@ -467,7 +468,7 @@ def test_backward_retain_grad():
     assert np.allclose(y.grad.asnumpy(), np.array([9.0, 3.0], dtype=np.float32), 0.00001, 0.00001)
 
 
-@arg_mark(plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
@@ -489,7 +490,7 @@ def test_backward_retain_grad_inplace():
     assert np.allclose(y.grad.asnumpy(), np.array([12.0, 8.0], dtype=np.float32), 0.00001, 0.00001)
 
 
-@arg_mark(plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
@@ -594,7 +595,7 @@ def test_backward_grad_fn():
     assert z_next_edges[1][1] == 0
 
 
-@arg_mark(plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
@@ -781,13 +782,17 @@ def test_backward_grad_fn_register_post_hook_leaf():
     assert np.allclose(y.grad.asnumpy(), np.array([4.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
 
 
+@arg_mark(plat_marks=['cpu_linux'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
 def test_backward_with_inputs():
     """
     Feature: Test backward api
     Description: Test backward api with inputs
     Expectation: Success.
     """
-    x = Tensor([2.0, 1.0], mindspore.float32)
+    x = Tensor([2.0, 1.0], ms.float32)
     x.requires_grad = True
     y = x * x
     y *= 2.0
@@ -798,4 +803,3 @@ def test_backward_with_inputs():
     with pytest.raises(RuntimeError) as err:
         y.sum().backward()
     assert "Try to backward the graph twice" in str(err.value)
-
