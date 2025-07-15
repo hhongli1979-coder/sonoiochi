@@ -32,6 +32,7 @@
 "mindspore/mindspore/core/load_mindir/load_model.cc"                                                  "stlIfStrFind"
 "mindspore/mindspore/ccsrc/frontend/optimizer/ad/bprop_utils.cc"                                      "stlIfStrFind"
 "mindspore/mindspore/ccsrc/frontend/optimizer/ad/kpynative.cc"                                        "containerOutOfBounds"
+"mindspore/mindspore/ccsrc/frontend/parallel/parallel_processer.cc"                                   "mismatchingContainerExpression"
 "mindspore/mindspore/ccsrc/pipeline/jit/ps/action.cc"                                                 "unreadVariable"
 "mindspore/mindspore/ccsrc/plugin/device/gpu/hal/hardware/gpu_device_context.c"                       "unreadVariable"
 "mindspore/mindspore/ccsrc/frontend/parallel/graph_util/graph_splitter.cc"                            "knownConditionTrueFalse"
