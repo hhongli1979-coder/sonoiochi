@@ -215,7 +215,9 @@ class PYBOOST_API OpRunner : public std::enable_shared_from_this<OpRunner> {
 
   void UpdateOutputShape(const TensorPtr &tensor, const ShapeVector &shape) {
     tensor->set_shape(shape);
-    std::static_pointer_cast<device::DeviceAddress>(tensor->device_address())->address_common()->shape_vector_ = shape;
+    auto device_address = std::static_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    MS_EXCEPTION_IF_NULL(device_address);
+    device_address->SetShapeVector(shape);
   }
 
   void CreateOutputSimpleInfo() {

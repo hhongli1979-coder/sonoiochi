@@ -26,12 +26,11 @@ class MbufDeviceAddress : public device::DeviceAddress {
  public:
   MbufDeviceAddress(void *ptr, size_t size, const ShapeVector &shape, TypeId type, const std::string &device_name,
                     uint32_t device_id)
-      : DeviceAddress(ptr, size, device_name) {
+      : DeviceAddress(ptr, size, shape, kernel::GetFormatFromStrToEnum("DefaultFormat"), type, device_name, device_id,
+                      0) {
     auto tensor_shape = std::make_shared<abstract::TensorShape>();
     tensor_shape->SetShapeVector(shape);
     auto tensor_type = std::make_shared<TensorType>(TypeIdToType(type));
-    address_common_ = std::make_shared<AddressCommon>(ptr, size, shape, kernel::GetFormatFromStrToEnum("DefaultFormat"),
-                                                      type, device::GetDeviceTypeByName(device_name), device_id, 0);
   }
   void SetData(void *data) { set_ptr(data); }
   void ClearDeviceMemory() override {}

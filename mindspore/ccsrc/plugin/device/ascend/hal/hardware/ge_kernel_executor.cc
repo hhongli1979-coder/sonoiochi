@@ -1502,8 +1502,8 @@ void CustomizeCopyAscendInner(device::DeviceContext *device_context, const devic
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
-  const auto &input_storage_info = input_addr->address_common()->tensor_storage_info_;
-  const auto &output_storage_info = output_addr->address_common()->tensor_storage_info_;
+  const auto &input_storage_info = input_addr->GetTensorStorageInfo();
+  const auto &output_storage_info = output_addr->GetTensorStorageInfo();
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
                 << ", output_storage_info:" << (output_storage_info == nullptr ? "" : output_storage_info->ToString())
                 << ", input address size:" << input_addr->GetSize()
@@ -1595,8 +1595,8 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
   }
-  const auto &input_storage_info = input_addr->address_common()->tensor_storage_info_;
-  const auto &output_storage_info = output_addr->address_common()->tensor_storage_info_;
+  const auto &input_storage_info = input_addr->GetTensorStorageInfo();
+  const auto &output_storage_info = output_addr->GetTensorStorageInfo();
   MS_LOG(DEBUG) << "Input_storage_info:" << (input_storage_info == nullptr ? "" : input_storage_info->ToString())
                 << ", output_storage_info:" << (output_storage_info == nullptr ? "" : output_storage_info->ToString())
                 << ", input address size:" << input_addr->GetSize()
