@@ -23,6 +23,7 @@
 #include "utils/ms_context.h"
 #include "include/common/runtime_conf/runtime_conf.h"
 #include "mindspore/ops/op_def/other_ops.h"
+#include "mindspore/ops/op_def/math_op_name.h"
 
 namespace mindspore {
 namespace opt {
@@ -53,6 +54,13 @@ bool IsNeedInsertForInput(const AnfNodePtr &communication_op, const AnfNodePtr &
 
 constexpr auto kSingleNum = 1;
 
+bool IsSkipInsertTensorMoveNode(const AnfNodePtr &node) {
+  return common::AnfAlgo::GetCNodeName(node) == kMatMulAllReduceOpName ||
+         common::AnfAlgo::GetCNodeName(node) == kAlltoAllVOpName ||
+         common::AnfAlgo::GetCNodeName(node) == kAllGatherMatmulOpName ||
+         common::AnfAlgo::GetCNodeName(node) == kMatmulReduceScatterOpName;
+}
+
 bool InsertTensorMoveForCommunication::Run(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(graph);
@@ -61,9 +69,7 @@ bool InsertTensorMoveForCommunication::Run(const FuncGraphPtr &graph) {
   std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
   std::vector<CNodePtr> communication_op_list;
   for (auto &node : node_list) {
-    if (node == nullptr || !common::AnfAlgo::IsCommunicationOp(node) ||
-        common::AnfAlgo::GetCNodeName(node) == kMatMulAllReduceOpName ||
-        common::AnfAlgo::GetCNodeName(node) == kAlltoAllVOpName) {
+    if (node == nullptr || !common::AnfAlgo::IsCommunicationOp(node) || IsSkipInsertTensorMoveNode(node)) {
       continue;
     }
     auto communication_op = node->cast<CNodePtr>();
