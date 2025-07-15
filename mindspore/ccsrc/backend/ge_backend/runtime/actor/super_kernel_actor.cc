@@ -390,6 +390,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const KernelTensorPtr &input
 
   if (copy_input_kernel_tensors_[i] == nullptr) {
     MS_EXCEPTION_IF_NULL(node_kernel_tensor);
+    MS_LOG(DEBUG) << "test";
     auto address_common = node_kernel_tensor->address_common();
     MS_EXCEPTION_IF_NULL(address_common);
     // create device address with correct context.
