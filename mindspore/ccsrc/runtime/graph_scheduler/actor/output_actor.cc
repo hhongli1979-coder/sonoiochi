@@ -252,13 +252,13 @@ void OutputActor::FetchParameterInput(OpContext<KernelTensor> *const context) {
       kernel_tensor->SetShape(parameter_kernel_tensor->GetShape());
       kernel_tensor->set_stream_id(device_tensor->stream_id());
       kernel_tensor->set_tensor_storage_info(device_tensor->GetTensorStorageInfo());
+      auto tensor_device_address = kernel_tensor->device_address();
+      MS_EXCEPTION_IF_NULL(tensor_device_address);
       if (device_tensor->GetTensorStorageInfo() != nullptr) {
-        kernel_tensor->address_common()->shape_vector_ = parameter_kernel_tensor->address_common()->shape_vector_;
+        tensor_device_address->SetShapeVector(device_tensor->GetShapeVector());
       }
       // SetShape will calculate a default size by host shape, need to set real device size for special format.
       kernel_tensor->set_size(device_tensor->GetSize());
-      auto tensor_device_address = kernel_tensor->device_address();
-      MS_EXCEPTION_IF_NULL(tensor_device_address);
       MS_VLOG(VL_RUNTIME_FRAMEWORK_DEVICE_ADDRESS)
         << "Create kernel tensor:" << kernel_tensor->ToString() << " output node:" << output_node->fullname_with_scope()
         << " output position:" << output_position << ", origin output device tensor: " << device_tensor;

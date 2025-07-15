@@ -29,8 +29,9 @@ device::DeviceAddressPtr CreateTempDeviceAddress(const device::DeviceAddressPtr 
                                                  const DeviceContext *device_context) {
   ShapeVector shape = {static_cast<int64_t>(device_address->size())};
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    device_address->GetMutablePtr(), device_address->size(), shape, device_address->address_common()->format_,
-    device_address->type_id(), device::GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id(),
+    device_address->GetMutablePtr(), device_address->size(), shape,
+    kernel::GetFormatFromStrToEnum(device_address->format()), device_address->type_id(),
+    device::GetDeviceNameByType(device_address->GetDeviceType()), device_address->device_id(),
     device_address->stream_id(), nullptr);
   new_device_address->set_from_mem_pool(false);
   return new_device_address;
@@ -99,7 +100,7 @@ void StorageBase::InplaceCopy(const StorageBasePtr &src, bool non_blocking) {
     device_context->Initialize();
     auto dst_address = device_data_;
     auto src_address = src->device_data_;
-    if (device_data_->address_common()->shape_vector_ != src->device_data_->address_common()->shape_vector_) {
+    if (device_data_->GetShapeVector() != src->device_data_->GetShapeVector()) {
       dst_address = CreateTempDeviceAddress(dst_address, device_context);
       src_address = CreateTempDeviceAddress(src_address, device_context);
     }
