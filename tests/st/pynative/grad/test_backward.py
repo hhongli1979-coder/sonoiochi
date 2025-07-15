@@ -21,7 +21,7 @@ from mindspore import _Function
 from mindspore import Tensor, jit, _no_grad
 from mindspore.common.api import _pynative_executor
 from mindspore.ops import stop_gradient
-from mindspore._c_expression import run_backward
+from mindspore._c_expression import run_backward, pyboost_detach
 from tests.mark_utils import arg_mark
 
 _pynative_executor.set_grad_flag(True)
@@ -88,6 +88,13 @@ def retain_grad(self):
     return self._retain_grad()
 
 
+def detach(self):
+    """
+    detach the tensor.
+    """
+    return pyboost_detach(self)
+
+
 def backward(self, gradient=None, retain_graph=None, create_graph=False, inputs=None):
     if isinstance(inputs, list):
         inputs = tuple(inputs)
@@ -105,6 +112,7 @@ Tensor.retains_grad = retains_grad
 Tensor.retain_grad = retain_grad
 Tensor.grad_fn = grad_fn
 Tensor.output_nr = output_nr
+Tensor.detach = detach
 
 
 @arg_mark(plat_marks=['cpu_linux'],
@@ -803,3 +811,27 @@ def test_backward_with_inputs():
     with pytest.raises(RuntimeError) as err:
         y.sum().backward()
     assert "Try to backward the graph twice" in str(err.value)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_backward_detach():
+    """
+    Feature: Test backward api
+    Description: Test backward api detach
+    Expectation: Success.
+    """
+    x = Tensor([2.0, 1.0], ms.float32)
+    x.requires_grad = True
+    x_d = x.detach()
+
+    assert not x_d.requires_grad
+    x_d += 1.0
+    assert x._version == 1
+
+    y = x + 2.0
+    z = y.detach() + x * x
+    z.sum().backward()
+    assert np.allclose(x.grad.asnumpy(), np.array([6.0, 4.0], dtype=np.float32), 0.00001, 0.00001)
