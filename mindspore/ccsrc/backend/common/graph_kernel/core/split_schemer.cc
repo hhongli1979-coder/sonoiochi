@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 #include "backend/common/graph_kernel/core/split_schemer.h"
+
+#include <sstream>
+
 #include "mindspore/ops/op_def/sequence_ops.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_m.h"
 namespace mindspore::graphkernel {
@@ -22,6 +25,29 @@ bool SplitSchemer::NeedInline(size_t group_id) const {
     MS_LOG(EXCEPTION) << "The group_id " << group_id << " is out of range of group num " << need_inline_.size();
   }
   return need_inline_[group_id] != 0;
+}
+
+std::string SplitSchemer::Dump() const {
+  std::ostringstream oss;
+  oss << "=== Detailed Split Plan ===" << std::endl;
+  oss << "Total groups: " << split_plan_.size() << std::endl;
+  oss << std::endl;
+
+  for (size_t i = 0; i < split_plan_.size(); ++i) {
+    oss << "Group " << i << " (inline=" << (NeedInline(i) ? "true" : "false") << "):" << std::endl;
+    oss << "  Nodes count: " << split_plan_[i].size() << std::endl;
+    oss << "  Nodes:" << std::endl;
+
+    for (size_t j = 0; j < split_plan_[i].size(); ++j) {
+      auto node = split_plan_[i][j];
+      if (node) {
+        oss << "    [" << j << "] " << node->ToString() << std::endl;
+      }
+    }
+    oss << std::endl;
+  }
+
+  return oss.str();
 }
 
 size_t CommonSplitSchemer::AddGroup(AnfNodePtrList &&nodes, bool need_inline) {
