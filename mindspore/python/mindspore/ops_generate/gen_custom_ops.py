@@ -24,6 +24,8 @@ cur_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, cur_dir)
 from resources.resource_manager import ResourceManager
 from op_def.ops_def_cc_generator import CustomOpsDefCcGenerator
+from op_def_py.op_prim_py_generator import CustomOpPrimPyGenerator
+from op_def_py.op_def_py_generator import CustomOpDefPyGenerator
 from common.op_proto import CustomOpProtoLoader
 from resources.resource_list import ResourceType
 
@@ -31,22 +33,27 @@ from resources.resource_list import ResourceType
 def get_config():
     """get config from user"""
     parser = argparse.ArgumentParser()
+    parser.add_argument("-m", "--module_name", type=str, required=True)
     parser.add_argument("-i", "--yaml_dir_path", type=str, required=True)
     parser.add_argument("-o", "--output_path", type=str, required=True)
     return parser.parse_args()
 
 
-def generate_custom_op_def(input_path, output_path):
+def generate_custom_op_def(module_name, input_path, output_path):
     resource_mgr = ResourceManager()
     resource_mgr.register_resource(CustomOpProtoLoader(input_path))
     op_protos = resource_mgr.get_resource(ResourceType.OP_PROTO)
     generator = CustomOpsDefCcGenerator()
     generator.generate(output_path, op_protos)
+    generator = CustomOpPrimPyGenerator()
+    generator.generate(output_path, module_name, op_protos, {}, "gen")
+    generator = CustomOpDefPyGenerator()
+    generator.generate(output_path, op_protos, {}, "gen")
 
 
 def main():
     args = get_config()
-    generate_custom_op_def(args.yaml_dir_path, args.output_path)
+    generate_custom_op_def(args.module_name, args.yaml_dir_path, args.output_path)
 
 
 if __name__ == "__main__":
