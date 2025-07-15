@@ -64,8 +64,9 @@ class CustomOpPrimPyGenerator(BaseOpPrimPyGenerator):
             # add __call__ method code
             call_method = self._generate_call_code(args_handlers, init_args, inputs_args, inputs_default, op_proto)
 
+            class_name = "Custom_" + op_proto.op_class.name
             # generate op prim class define
-            op_prim_class_define = self.op_prim_class_define_template.replace(class_name=op_proto.op_class.name,
+            op_prim_class_define = self.op_prim_class_define_template.replace(class_name=class_name,
                                                                               class_desc=class_desc,
                                                                               signature_code=signature_code,
                                                                               deprecated_code=deprecated_code,
@@ -76,7 +77,7 @@ class CustomOpPrimPyGenerator(BaseOpPrimPyGenerator):
 
             # add prim_op_object
             if not init_args:
-                gen_py += f"\n\n{op_proto.op_name}_op={op_proto.op_class.name}({module_name}.{op_proto.op_name})\n"
+                gen_py += f"\n\n{op_proto.op_name}_op={class_name}({module_name}.{op_proto.op_class.name})\n"
 
         custom_import_header = f"import {module_name}"
         res_str = template.PY_LICENSE_STR + \
