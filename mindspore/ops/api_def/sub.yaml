@@ -1,18 +1,18 @@
 sub:
-  - op_yaml: sub_scalar_op.yaml
-    py_method: tensor_sub_ext
-    kwonlyargs: alpha
-    Ascend: pyboost
-    CPU: py_method
-    GPU: py_method
-    interface: tensor, function
-
   - op_yaml: sub_ext_op.yaml
     py_method: tensor_sub_ext # callback to python function "def tensor_sub_ext"
     kwonlyargs: alpha
     Ascend: pyboost
     CPU: pyboost
     GPU: pyboost
+    interface: tensor, function
+
+  - op_yaml: sub_scalar_op.yaml
+    py_method: tensor_sub_ext
+    kwonlyargs: alpha
+    Ascend: pyboost
+    CPU: py_method
+    GPU: py_method
     interface: tensor, function
 
   - op_yaml: deprecated/sub_method.yaml
