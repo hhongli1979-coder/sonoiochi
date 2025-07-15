@@ -68,13 +68,6 @@ def parallel_layout(op_name):
                 result = distribute_op.parallel_op_func(self, *args, **kwargs)
             else:
                 result = func(self, *args, **kwargs)
-            if isinstance(result, (tuple, list)):
-                for tensor in result:
-                    if tensor.layout is not None:
-                        return result
-            else:
-                if result.layout is not None:
-                    return result
 
             # Step 3: Collect input layouts from DTensors
             input_layouts = []

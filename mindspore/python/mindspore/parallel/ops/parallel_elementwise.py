@@ -45,13 +45,20 @@ class ElementWiseDistributedOp(DistributedOp):
             return None
 
         # Verify all layouts are the same
+
+        layout_key = ""
+        for layout in layouts:
+            if layout is not None:
+                layout_key += layout.compact_str
+        if layout_key in self.output_layout_map:
+            return self.output_layout_map[layout_key]
         first_layout = None
-        for i, layout in enumerate(layouts):
+        for layout in layouts:
             if first_layout is None and layout is not None:
                 first_layout = layout
             if layout is not None and first_layout is not None and layout != first_layout:
                 raise ValueError(
                     f"Element-wise operation {self.op_name} requires all tensor inputs to have the same layout. "
                     f"Input a: {first_layout}, Input b: {layout}")
-
+        self.output_layout_map[layout_key] = (first_layout,)
         return (first_layout,)

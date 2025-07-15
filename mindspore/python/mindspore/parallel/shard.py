@@ -18,9 +18,34 @@ import copy
 import numpy as np
 import mindspore as ms
 from mindspore import log as logger
-from mindspore.communication import create_group
 from mindspore._c_expression import Shard_
 
+
+def _tensor_strategy(dev_mat, tensor_map):
+    """
+    Get split strategy by device arrangement and tensor map.
+
+    Args:
+        dev_mat (list): The device matrix.
+        tensor_map (list): The map relation between tensor and devices.
+
+    Returns:
+        List, the split strategy with the same size of np_tensor.
+    """
+    tensor_strategy = []
+    for dim in tensor_map:
+        if isinstance(dim, (tuple, list)):
+            acc_stra = 1
+            for i in dim:
+                if i != -1:
+                    acc_stra *= dev_mat[len(dev_mat) - i - 1]
+            tensor_strategy.append(acc_stra)
+        else:
+            if dim == -1:
+                tensor_strategy.append(1)
+            else:
+                tensor_strategy.append(dev_mat[-dim - 1])
+    return tensor_strategy
 
 class _DistributedTensorInfo:
     """
@@ -197,6 +222,7 @@ class Layout:
                 raise ValueError(f'The axis {ele} has been set more than one in {self._alias_name}')
             self._tensor_map += (len(self._alias_name) - 1 - self._alias_name.index(ele),)
             writed_map += (ele,)
+        self._compact_str = self._to_compact_string()
         return copy.deepcopy(self)
 
     def to_dict(self):
@@ -211,6 +237,26 @@ class Layout:
         return {"device_matrix": self._device_shape, "tensor_map": self._tensor_map,
                 "interleaved_parallel": interleaved_parallel, "alias_name": self._alias_name,
                 "rank_list": self._rank_list}
+
+    @property
+    def rank_list(self):
+        """rank list"""
+        return self._rank_list
+
+    @property
+    def device_matrix(self):
+        """device matrix"""
+        return self._device_shape
+
+    @property
+    def alias_name(self):
+        """alias name"""
+        return self._alias_name
+
+    @property
+    def tensor_map(self):
+        """tensor map"""
+        return self._tensor_map
 
     def get_devices_for_axis(self, axis, rank):
         """
@@ -266,7 +312,7 @@ class Layout:
             return self._group_map[(axis, rank)]
         rank_list = self.get_devices_for_axis(axis, rank)
         group = "-".join(str(x) for x in rank_list)
-        create_group(group, rank_list)
+        ms.communication.create_group(group, rank_list)
         self._group_map[(axis, rank)] = group
         return group
 
@@ -342,6 +388,22 @@ class Layout:
     def __repr__(self):
         """__repr__"""
         return f"<Layout at {hex(id(self))}>"
+
+    def __eq__(self, other):
+        """
+        __eq__
+        """
+        if not isinstance(other, Layout):
+            return False
+
+        if (self._device_shape != other.device_matrix or
+                self._alias_name != other.alias_name or
+                self._rank_list != other.rank_list):
+            return False
+
+        if self._tensor_map is None or other.tensor_map is None:
+            return self._tensor_map is other.tensor_map
+        return self._tensor_map == other.tensor_map
 
 
 class Shard(Shard_):

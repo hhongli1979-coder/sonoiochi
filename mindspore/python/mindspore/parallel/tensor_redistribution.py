@@ -15,10 +15,10 @@
 """shard"""
 
 import mindspore as ms
-from mindspore.parallel._tensor import _get_tensor_strategy
+from mindspore.parallel.shard import _tensor_strategy
 from mindspore._c_expression import TensorTransform
 from mindspore import log as logger
-from mindspore.communication import get_rank, get_group_size, create_group
+from mindspore.communication import get_rank, create_group
 
 _tensor_transform = TensorTransform.get_instance()
 
@@ -72,7 +72,7 @@ def _construct_layout_tuple_for_transform_operator_list(from_layout, to_layout, 
     from_full_shape = ()
     from_layout_dict = from_layout.to_dict()
     to_layout_dict = to_layout.to_dict()
-    param_strategy = _get_tensor_strategy(from_layout_dict["device_matrix"], from_layout_dict["tensor_map"])
+    param_strategy = _tensor_strategy(from_layout_dict["device_matrix"], from_layout_dict["tensor_map"])
     for i, item in enumerate(from_slice_shape):
         from_full_shape += (item * param_strategy[i],)  # TODO: Solve layout split multi dim
 
@@ -98,29 +98,36 @@ class TensorRedistribution:
         self.rank_id = None # current rank_lid
         self._transform_cache = {}
 
-    def redistribution(self, x, from_layout, to_layout):
+    def redistribution(self, x, to_layout):
         """ tensor redistribution """
+        from_layout = x.layout
         if not self.is_init:
             self.rank_id = get_rank()
-            self.rank_list = list(range(get_group_size()))  # TODO: 修改为stage内的设备数
+            self.rank_list = from_layout.rank_list
+            if self.rank_list != to_layout.rank_list:
+                raise ValueError(f"The from_layout rank list: {self.rank_list} is not equal to "
+                                 f"to_layout rank list: {to_layout.rank_list}")
             self.is_init = True
 
         from_slice_shape = x.shape
-        from_layout_tuple, to_layout_tuple = \
-            _construct_layout_tuple_for_transform_operator_list(from_layout, to_layout, from_slice_shape)
-        transform_operator_list = self._infer_transform_operator_list(from_layout_tuple, to_layout_tuple)
-        print_transform_operator(transform_operator_list)
+
+        transform_operator_list = self._infer_transform_operator_list(from_layout, to_layout, from_slice_shape)
+        # print_transform_operator(transform_operator_list)
         if not transform_operator_list:
             return x
         for transform_operator in transform_operator_list:
             x = _construct_op_operator[transform_operator[0]](x, *transform_operator[1])
-        x.layout = to_layout
-        logger.warning(f"========redistribution finish========\n")
+        if x.layout is None:
+            x.layout = to_layout
         return x
 
-    def _infer_transform_operator_list(self, from_layout_tuple, to_layout_tuple):
-        key = str(from_layout_tuple) + str(to_layout_tuple) + str(self.rank_list) + str(self.rank_id)
+    def _infer_transform_operator_list(self, from_layout, to_layout, from_slice_shape):
+        """infer transform operator list"""
+        key = from_layout.compact_str + to_layout.compact_str + str(from_slice_shape) + \
+              str(self.rank_id)
         if key not in self._transform_cache:
+            from_layout_tuple, to_layout_tuple = \
+                _construct_layout_tuple_for_transform_operator_list(from_layout, to_layout, from_slice_shape)
             self._transform_cache[key] = \
                 _tensor_transform.transform_tensor_sharding(from_layout_tuple, to_layout_tuple, self.rank_list,
                                                             False, self.rank_id)

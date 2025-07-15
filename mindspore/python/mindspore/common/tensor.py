@@ -38,6 +38,7 @@ from mindspore._checkparam import is_stub_tensor, check_hook_fn
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common.symbol import Symbol
 from mindspore._c_expression import is_reboot_node
+from mindspore.parallel.tensor_redistribution import _tensor_redistribution
 
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
@@ -3913,6 +3914,10 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.mint.triangular_solve`.
         """
         return tensor_operator_registry.get('triangular_solve')(self, A, upper, transpose, unitriangular)
+
+    def redistribute(self, dst_layout):
+        out = _tensor_redistribution.redistribution(self, dst_layout)
+        return out
 
 
 def _vm_compare(*args):

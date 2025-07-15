@@ -26,6 +26,9 @@ from common.op_proto import OpProto
 from common.template import Template
 from pyboost import pyboost_utils
 
+dist_ops_list = ["add_ext", "add", "relu", "sub_ext", "sub", "matmul_ext", "mul", "div", "floor_div",
+                 "real_div", "add_scalar", "sub_scalar"]
+
 
 class OpPrimPyGenerator(BaseGenerator):
     """
@@ -281,8 +284,7 @@ class OpPrimPyGenerator(BaseGenerator):
         for name in inputs_args:
             call_args.append(f"{name}={inputs_default[name]}" if name in inputs_default else name)
         call_method_args_str = ", ".join(call_args)
-        if op_proto.op_name in ["add_ext", "add", "relu", "sub_ext", "sub", "matmul_ext", "mul", "div", "floor_div",
-                                "real_div"]:
+        if op_proto.op_name in dist_ops_list:
             call_code_str += f"    @parallel_layout(op_name='{op_proto.op_name}')\n"
         call_method_body_str = self._get_call_method_body_str(args_handlers, init_args, inputs_args, inputs_default,
                                                               op_proto)

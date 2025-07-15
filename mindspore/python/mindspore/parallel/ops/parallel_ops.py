@@ -30,6 +30,7 @@ class DistributedOp:
     """
     def __init__(self, op_name):
         self.op_name = op_name
+        self.output_layout_map = {}
         register_distributed_op(op_name, self)
 
     def need_replace_op(self, *args, **kwargs):

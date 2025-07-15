@@ -99,6 +99,9 @@ class MatMulDistributedOp(DistributedOp):
         Returns:
             tuple: Layout for output tensor
         """
+        layout_key = x_layout.compact_str + w_layout.compact_str
+        if layout_key in self.output_layout_map:
+            return self.output_layout_map[layout_key]
         x_dict = x_layout.to_dict()
         w_dict = w_layout.to_dict()
         if x_dict["device_matrix"] != w_dict["device_matrix"]:
@@ -151,4 +154,5 @@ class MatMulDistributedOp(DistributedOp):
             rank_list=x_dict["rank_list"]
         )
         out_layout = output_layout(*output_map)
+        self.output_layout_map[layout_key] = (out_layout,)
         return (out_layout,)

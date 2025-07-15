@@ -58,7 +58,7 @@ from mindspore.parallel._utils import _init_auto_parallel_context, _clear_auto_p
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common._register_for_recompute import recompute_registry
 from mindspore.common.jit_config import JitConfig
-from mindspore.parallel.tensor_redistribution import _tensor_redistribution
+
 
 _global_buffer_registration_hooks: Dict[int, Callable] = OrderedDict()
 _EXTRA_STATE_KEY_SUFFIX = "_extra_state"
@@ -1316,9 +1316,8 @@ class Cell(Cell_):
             # TODO: 支持kwargs
             new_args = []
             for i, _ in enumerate(args):
-                from_layout = args[i].layout
                 to_layout = self.in_layout[i]
-                new_args.append(_tensor_redistribution.redistribution(args[i], from_layout, to_layout))
+                new_args.append(args[i].redistribute(to_layout))
             args = new_args
         return args
 
@@ -1332,14 +1331,13 @@ class Cell(Cell_):
                                  f"{len(self.out_layout)}")
             new_outputs = []
             for i, _ in enumerate(outputs):
-                from_layout = outputs[i].layout
                 to_layout = self.out_layout[i]
-                new_outputs.append(_tensor_redistribution.redistribution(outputs[i], from_layout, to_layout))
+                new_outputs.append(outputs[i].redistribute(to_layout))
             return tuple(new_outputs)
         if len(self.out_layout) != 1:
             raise ValueError(f"The size of outputs and out_layout must be equal, but got 1 and "
                              f"{len(self.out_layout)}")
-        return _tensor_redistribution.redistribution(outputs, outputs.layout, self.out_layout[0])
+        return outputs.redistribute(self.out_layout[0])
 
     def __call__(self, *args, **kwargs):
         # Run in Graph mode.

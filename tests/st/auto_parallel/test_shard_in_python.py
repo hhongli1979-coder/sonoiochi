@@ -19,6 +19,8 @@ import mindspore.communication.management as D
 from mindspore import nn, Tensor
 from mindspore.parallel import Layout
 
+from mindspore.ops.auto_generate import add_scalar_op
+
 
 def setup_module():
     ms.context.set_context(mode=ms.context.PYNATIVE_MODE, device_target="Ascend")
@@ -28,7 +30,7 @@ class SimpleNet(nn.Cell):
     def construct(self, x, w):
         x = ms.mint.matmul(x, w)
         x = ms.mint.nn.ReLU()(x)
-        x = x + 1
+        x = add_scalar_op(x, 1)
         return x
 
 def create_dtensor(data, layout):
