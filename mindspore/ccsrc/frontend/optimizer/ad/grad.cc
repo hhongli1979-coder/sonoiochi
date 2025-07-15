@@ -321,7 +321,7 @@ bool ViewInplacePrepare(const FuncGraphPtr &func_graph, const opt::OptimizerPtr 
   }
 
   // Old method, pass dout with mask information included
-  MS_LOG(INFO) << "Choose old view inplace grad scheme for func_graph:" << func_graph->ToString();
+  MS_LOG(ERROR) << "Choose old view inplace grad scheme for func_graph:" << func_graph->ToString();
   mindspore::pipeline::ViewInplaceBeforeGradProcessPass(resources, func_graph,
                                                         opt::irpass::ViewInplacePassType::OnlyDoInplace);
   if (NeedCheckInvalidViewInplaceDout(opt::irpass::kCheckDoutLevelSceneTwo)) {
@@ -335,7 +335,7 @@ bool ViewInplacePrepare(const FuncGraphPtr &func_graph, const opt::OptimizerPtr 
 
 FuncGraphPtr InsertVirtualOpsProcess(const FuncGraphPtr &func_graph, const opt::OptimizerPtr &optimizer) {
   const auto &resources = optimizer->resource();
-  MS_LOG(INFO) << "Choose new view inplace grad scheme for func_graph:" << func_graph->ToString();
+  MS_LOG(ERROR) << "Choose new view inplace grad scheme for func_graph:" << func_graph->ToString();
   mindspore::pipeline::ViewInplaceBeforeGradProcessPass(resources, func_graph,
                                                         opt::irpass::ViewInplacePassType::VirtualOpsInsert);
 
