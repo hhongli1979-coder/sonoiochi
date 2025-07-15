@@ -510,7 +510,9 @@ class TensorDataImpl : public TensorData {
     if (data_size_ > INT32_MAX) {
       MS_LOG(WARNING) << "Try to alloca a large memory, size is:" << data_size_ * sizeof(T);
     }
+
     // Lazy allocation.
+    MS_LOG(WARNING) << "Try to allocate memory for TensorData, size " << data_size_;
     data_ = std::make_unique<T[]>(data_size_);
 
     // Load data from file
@@ -941,7 +943,11 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get Tensor data pointer for c++ type
   ///
   /// \return The pointer to the object
-  void *data_c() { return data().data(); }
+  void *data_c() {
+    MS_LOG(WARNING) << "Tensor's id is " << id();
+    MS_LOG(WARNING) << "TensorData address " << data().const_data();
+    return data().data();
+  }
 
   /// \brief Get Tensor data byte-size for c++ type
   ///

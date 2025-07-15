@@ -730,6 +730,8 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
 }
 
 void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
+  MS_LOG(WARNING) << "Tenosr's id " << tensor->id();
+  MS_LOG(WARNING) << "TensorData address " << tensor->data().const_data();
   py::gil_scoped_release gil_release;
   if (release) {
     const auto &device_sync = tensor->device_address();
@@ -760,6 +762,8 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
     // Release device address of graph output tensor.
     const_cast<TensorPtr &>(tensor)->set_device_address(nullptr);
   }
+  MS_LOG(WARNING) << "Tenosr's id " << tensor->id();
+  MS_LOG(WARNING) << "TensorData address " << tensor->data().const_data();
 }
 
 void TensorPybind::Load(const Tensor &tensor) {

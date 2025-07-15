@@ -414,7 +414,13 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
 
     // Need execute callback when update host value of Tensor.
     ExecuteUpdateValueCallback();
+
+    MS_LOG(WARNING) << "Tensor's id is " << id();
+    MS_LOG(WARNING) << "TensorData address " << data().const_data();
   }
+
+  MS_LOG(WARNING) << "Tensor's id is " << id();
+  MS_LOG(WARNING) << "TensorData address " << data().const_data();
   return *this;
 }
 
