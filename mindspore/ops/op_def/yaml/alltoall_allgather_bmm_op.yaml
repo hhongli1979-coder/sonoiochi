@@ -1,0 +1,45 @@
+alltoall_allgather_bmm:
+  args:
+    x:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    group_ep:
+      dtype: str
+    group_ep_worldsize:
+      dtype: int
+    group_tp:
+      dtype: str
+    group_tp_worldsize:
+      dtype: int
+    bias:
+      dtype: tensor
+      default: None
+    shard_type:
+      dtype: int
+      default: 0
+    act_type:
+      dtype: str
+      default: "None"
+    need_allgather_out:
+      dtype: bool
+      default: False
+    need_activation_feature:
+      dtype: bool
+      default: False
+  returns:
+    y1Out:
+      dtype: tensor
+    y2OutOptional:
+      dtype: tensor
+    y3OutOptional:
+      dtype: tensor
+  function:
+    disable: True # 这里为啥不生成functional接口，因为自动生成的接口，args和key_args中间没有*号
+  class:
+    name: AlltoAllAllGatherBatchMatMul
+  dispatch:
+    enable: True
+    Ascend: AlltoAllAllGatherBatchMatMulAscend
+    CPU: None
+    GPU: None

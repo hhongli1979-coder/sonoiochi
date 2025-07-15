@@ -126,10 +126,13 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
 
 #define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                   \
   do {                                                                                                            \
+    MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 1";                                                                \
     static auto simu = common::IsCompileSimulation();                                                             \
+    MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 2";                                                                \
     if (simu) {                                                                                                   \
       break;                                                                                                      \
     }                                                                                                             \
+    MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 3";                                                                \
     static const std::string aclnn_name = #aclnn_api;                                                             \
     static std::unordered_map<uint64_t, std::list<CacheTuple>::iterator> hash_map_;                               \
     static std::list<CacheTuple> hash_cache_;                                                                     \
@@ -137,11 +140,13 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     static std::mutex mutex_;                                                                                     \
     static int64_t capaticy_from_user = ops::GetCacheCapaticy();                                                  \
     static bool not_set_capaticy = true;                                                                          \
+    MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 4";                                                                \
     if (capaticy_from_user >= 0 && not_set_capaticy) {                                                            \
       capacity_ = LongToSize(capaticy_from_user);                                                                 \
       not_set_capaticy = false;                                                                                   \
       MS_LOG(INFO) << "Set aclnn cache queue length of pyboost to " << capacity_;                                 \
     }                                                                                                             \
+    MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 5";                                                                \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                  \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);     \
     auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);                                  \
@@ -150,21 +155,30 @@ using CacheTuple = std::tuple<uint64_t, mindspore::device::ascend::aclOpExecutor
     auto executor_handle = std::get<1>(return_values);                                                            \
     auto release_function = std::get<3>(return_values);                                                           \
     auto update_function = std::get<4>(return_values);                                                            \
+    MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 6";                                                                \
     if (ws_size == 0) {                                                                                           \
+      MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 7";                                                              \
       DISPATCH_LAUNCH_KERNEL_NO_WS(device_context, aclnn_name, executor_handle, stream_ptr, release_function,     \
                                    update_function);                                                              \
     } else {                                                                                                      \
+      MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 8";                                                              \
       auto work_ptr = std::make_shared<kernel::pyboost::MemBlock>(device_context, ws_size, stream_id);            \
       DISPATCH_LAUNCH_KERNEL(device_context, aclnn_name, work_ptr->ptr_, ws_size, executor_handle, stream_ptr,    \
                              release_function, update_function);                                                  \
     }                                                                                                             \
+    MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 9";                                                                \
     auto sync = runtime::RuntimeConf::GetInstance()->launch_blocking();                                           \
+    MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 10";                                                               \
     if (sync) {                                                                                                   \
+      MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 11";                                                             \
       if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {                                     \
         MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                           \
       }                                                                                                           \
+      MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 12";                                                             \
     } else {                                                                                                      \
+      MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 13";                                                             \
       runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, __VA_ARGS__); \
+      MS_LOG(WARNING) << "WZB Debug LAUNCH_ACLNN 14";                                                             \
     }                                                                                                             \
   } while (false)
 

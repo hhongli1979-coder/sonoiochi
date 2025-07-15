@@ -1872,6 +1872,43 @@ def matmul_reduce_scatter(
     raise NotImplementedError('matmul_reduce_scatter only supports Ascend.')
 
 
+def alltoall_allgather_bmm(
+        x,
+        weight,
+        group_ep,
+        group_ep_worldsize,
+        group_tp,
+        group_tp_worldsize,
+        *,
+        bias=None,
+        shard_type=0,
+        act_type="None",
+        need_allgather_out=False,
+        need_activation_feature=False
+    ):
+    """
+    For details, please refer to :func:`mindspore.ops.alltoall_allgather_bmm`.
+    """
+    raise NotImplementedError('alltoall_allgather_bmm only supports Ascend.')
+
+
+def bmm_reducescatter_alltoall(
+        x,
+        weight,
+        group_ep,
+        group_ep_worldsize,
+        group_tp,
+        group_tp_worldsize,
+        *,
+        bias=None,
+        shard_type=0,
+    ):
+    """
+    For details, please refer to :func:`mindspore.ops.bmm_reducescatter_alltoall`.
+    """
+    raise NotImplementedError('bmm_reducescatter_alltoall only supports Ascend.')
+
+
 # 1030
 def tensor_log_(input):
     return inplace_log_op(input)

@@ -1,0 +1,8 @@
+alltoall_allgather_bmm:
+  op_yaml: alltoall_allgather_bmm_op.yaml
+  py_method: alltoall_allgather_bmm
+  kwonlyargs: bias, shard_type, act_type, need_allgather_out, need_activation_feature
+  Ascend: pyboost
+  CPU: pyboost
+  GPU: pyboost
+  interface: function

@@ -1,0 +1,32 @@
+bmm_reducescatter_alltoall:
+  args:
+    x:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    group_ep:
+      dtype: str
+    group_ep_worldsize:
+      dtype: int
+    group_tp:
+      dtype: str
+    group_tp_worldsize:
+      dtype: int
+    bias:
+      dtype: tensor
+      default: None
+    shard_type:
+      dtype: int
+      default: 0
+  returns:
+    out:
+      dtype: tensor
+  function:
+    disable: True # 这里为啥不生成functional接口，因为自动生成的接口，args和key_args中间没有*号
+  class:
+    name: BatchMatMulReduceScatterAlltoAll
+  dispatch:
+    enable: True
+    Ascend: BatchMatMulReduceScatterAlltoAllAscend
+    CPU: None
+    GPU: None
