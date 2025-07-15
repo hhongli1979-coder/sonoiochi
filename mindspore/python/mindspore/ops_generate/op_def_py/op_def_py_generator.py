@@ -22,7 +22,7 @@ import common.gen_constants as K
 import common.gen_utils as gen_utils
 
 # refactored
-import common.template as template
+import common.template_utils as template
 
 from common.base_generator import BaseGenerator
 

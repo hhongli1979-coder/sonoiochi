@@ -20,10 +20,10 @@ import os
 
 import common.gen_constants as K
 import common.gen_utils as gen_utils
-import common.template as template
+import common.template_utils as template
 from common.base_generator import BaseGenerator
 from common.op_proto import OpProto
-from common.template import Template
+from common.template_utils import Template
 from pyboost import pyboost_utils
 
 
