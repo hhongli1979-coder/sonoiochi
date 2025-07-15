@@ -85,20 +85,18 @@ def test_storage_copy():
 
 
 @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_storage_no_device_exception():
+def test_storage_init_tensor():
     """
     Feature: get_storage
     Description: Verify the result of get_storage
     Expectation: success
     """
     a = Tensor(2.0)
-
-    with pytest.raises(RuntimeError, match="The current Storage does not yet support CPU"):
-        a.untyped_storage()
+    assert a.untyped_storage().size() == 4
 
 
 @arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
-def test_storage_cpu_exception():
+def test_storage_cpu_after_compute():
     """
     Feature: get_storage
     Description: Verify the result of get_storage
@@ -108,5 +106,57 @@ def test_storage_cpu_exception():
     a = Tensor(2.0)
     a = a * 1
 
-    with pytest.raises(RuntimeError, match="The current Storage does not yet support CPU"):
-        a.untyped_storage()
+    assert a.untyped_storage().size() == 4
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_storage_resize_cpu():
+    """
+    Feature: get_storage
+    Description: Verify the result of get_storage
+    Expectation: success
+    """
+    ms.set_context(device_target="CPU")
+    a = Tensor(1.0)
+    b = a * 1
+    storage = b.untyped_storage()
+
+    assert storage.size() == 4
+    assert storage.nbytes() == 4
+
+    storage.resize_(0)
+
+    assert storage.size() == 0
+    assert storage.nbytes() == 0
+    assert storage.data_ptr() == 0
+
+    storage.resize_(4)
+    assert storage.size() == 4
+    assert storage.nbytes() == 4
+    assert storage.data_ptr() != 0
+
+    storage.resize_(12)
+    assert storage.size() == 12
+    assert storage.nbytes() == 12
+    assert storage.data_ptr() != 0
+
+
+@arg_mark(plat_marks=['cpu_linux'], level_mark='level0', card_mark='onecard', essential_mark='essential')
+def test_storage_copy_cpu():
+    """
+    Feature: get_storage
+    Description: Verify the result of get_storage
+    Expectation: success
+    """
+    ms.set_context(device_target="CPU")
+    a = Tensor(2.0)
+    b = a * 1
+    c = a * 3
+    storage_b = b.untyped_storage()
+    storage_c = c.untyped_storage()
+
+    assert b.item() == 2.0
+
+    storage_b.copy_(storage_c)
+
+    assert b.item() == 6.0
