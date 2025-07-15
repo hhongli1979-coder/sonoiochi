@@ -24,7 +24,7 @@ cur_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, cur_dir)
 from resources.resource_manager import ResourceManager
 from op_def.ops_def_cc_generator import CustomOpsDefCcGenerator
-from op_def_py.op_prim_py_generator import CustomOpPrimPyGenerator
+from op_def_py.custom_op_prim_py_generator import CustomOpPrimPyGenerator
 from op_def_py.op_def_py_generator import CustomOpDefPyGenerator
 from common.op_proto import CustomOpProtoLoader
 from resources.resource_list import ResourceType

@@ -1338,7 +1338,7 @@ class CustomOpBuilder:
             dest_path = os.path.join(yaml_path, filename)
             shutil.copy2(file_path, dest_path)
 
-        generate_custom_op_def(yaml_path, op_def_path)
+        generate_custom_op_def(self.name, yaml_path, op_def_path)
         return [os.path.join(op_def_path, "gen_custom_ops_def.cc")]
 
     def get_sources(self):
