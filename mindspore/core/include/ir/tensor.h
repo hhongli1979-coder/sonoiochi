@@ -418,10 +418,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   // deprecated api.
   void set_to_device(std::function<bool()> &&to_device_callback) { to_device_callback_ = to_device_callback; }
 
-  /// \brief To synchronize data with the device, you need to wait for the data to be valid.
-  ///
-  void data_sync(bool need_wait = true, bool inpalce = true, bool sync_on_demand = false) const;
-
   size_t DataSize() const { return SizeOf(shape_); }
 
   ssize_t DataItemSize() const {

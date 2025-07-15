@@ -579,21 +579,6 @@ bool Tensor::to_device() {
   return ret;
 }
 
-void Tensor::data_sync(bool need_wait, bool inpalce, bool sync_on_demand) const {
-  if (need_wait) {
-    ExecuteLazyTask();
-  }
-
-  if (device_sync_ == nullptr || device_sync_->GetMutablePtr() == nullptr) {
-    return;
-  }
-
-  if (device_sync_->GetDeviceType() == device::DeviceType::kCPU) {
-    MS_LOG(DEBUG) << "Already cpu device address. Skip data_sync.";
-    return;
-  }
-}
-
 std::string Tensor::DataToString(bool use_comma) const {
   if (device_sync_ == nullptr) {
     return "<uninitialized>";
