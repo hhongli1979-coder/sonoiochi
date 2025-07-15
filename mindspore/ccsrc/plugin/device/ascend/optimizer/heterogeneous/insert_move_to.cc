@@ -30,11 +30,6 @@ namespace opt {
 constexpr auto kParamterDiskUserDataName = "parameter_device";
 
 bool InsertMoveTo::Run(const FuncGraphPtr &graph) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (!ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
-    return false;
-  }
   Init(graph);
   // 1. Insert MoveTo and MoveAssign for offloaded parameter.
   bool changed = HandleParameter();
@@ -95,6 +90,15 @@ void InsertMoveTo::CollectOffloadedParameter() {
       std::string device_str = py::cast<std::string>(user_data->obj);
       if (device_str.empty() || device_str == "Npu") {
         continue;
+      }
+      if (IsPrimitiveCNode(cnode->input(idx), prim::kPrimLoad)) {
+        const auto &load_node = cnode->input(idx)->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(load_node);
+        const auto &last_input = load_node->input(load_node->inputs().size() - 1);
+        if (IsPrimitiveCNode(last_input, prim::kPrimUpdateState)) {
+          cnode->add_input(last_input);
+          MS_LOG(INFO) << "Set monad " << last_input->DebugString() << " for " << cnode->DebugString();
+        }
       }
       const auto is_side_effect = common::AnfAlgo::HasNodeAttr(GRAPH_FLAG_SIDE_EFFECT_MEM, cnode) &&
                                   common::AnfAlgo::GetNodeAttr<bool>(cnode, GRAPH_FLAG_SIDE_EFFECT_MEM);
