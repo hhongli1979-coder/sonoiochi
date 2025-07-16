@@ -436,7 +436,7 @@ std::string Tensor::ToStringRepr() const {
   return buf.str();
 }
 
-DeviceSyncPtr Tensor::device_address() const { return device_sync_; }
+const DeviceSyncPtr &Tensor::device_address() const { return device_sync_; }
 
 void Tensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count) {
   device_sync_ = device_sync;
@@ -448,7 +448,7 @@ void Tensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_upda
   }
 }
 
-const TensorStorageInfoPtr Tensor::storage_info() const {
+TensorStorageInfoPtr Tensor::storage_info() const {
   if (device_sync_ != nullptr) {
     return device_sync_->GetTensorStorageInfo();
   }
@@ -632,7 +632,7 @@ bool Tensor::Offload(const std::string &file_path) {
   return true;
 }
 
-const std::string Tensor::GetOffloadFilePath() const { return offload_file_; }
+const std::string &Tensor::GetOffloadFilePath() const { return offload_file_; }
 
 bool Tensor::CheckStub() {
 #if defined(WITH_BACKEND)

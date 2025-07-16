@@ -399,7 +399,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get the tensor's shape for C++
   ///
   /// \return [ShapeVector]
-  ShapeVector shape_c(void) const { return shape(); }
+  const ShapeVector &shape_c() const { return shape(); }
 
   /// \brief Get Tensor data pointer for c++ type
   ///
@@ -489,7 +489,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get the device address.
   ///
   /// \return The device address.
-  DeviceSyncPtr device_address() const;
+  const DeviceSyncPtr &device_address() const;
 
   /// \brief Set the device address.
   ///
@@ -511,7 +511,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get the id of this Tensor.
   ///
   /// \return The id of this Tensor.
-  std::string id() const { return id_; }
+  const std::string &id() const { return id_; }
 
   /// \brief Set lazy callback function to this Tensor
   ///
@@ -550,7 +550,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get tensor storage info.
   ///
   /// \return Tensor storage info, the value is nullptr default.
-  const TensorStorageInfoPtr storage_info() const;
+  TensorStorageInfoPtr storage_info() const;
 
   /// \brief Set tensor storage info.
   ///
@@ -656,7 +656,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get the cast dtype of this Tensor.
   ///
   /// \return The cast dtype of this Tensor.
-  TypePtr cast_dtype() { return cast_dtype_; }
+  const TypePtr &cast_dtype() { return cast_dtype_; }
 
   /// \brief Set the cast dtype of this Tensor.
   ///
@@ -688,7 +688,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get the pointer of cache tensor.
   ///
   /// \return The pointer of cache tensor.
-  std::shared_ptr<Tensor> cache_tensor_ptr() const { return cache_tensor_ptr_; }
+  const std::shared_ptr<Tensor> &cache_tensor_ptr() const { return cache_tensor_ptr_; }
 
   /// \brief Set the pointer of cache tensor.
   ///
@@ -767,7 +767,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get tensor offload file path.
   ///
   /// \return offload file path, or empty string if tensor has not offload.
-  const std::string GetOffloadFilePath() const;
+  const std::string &GetOffloadFilePath() const;
 
   /// \brief pin tensor memory.
   ///
