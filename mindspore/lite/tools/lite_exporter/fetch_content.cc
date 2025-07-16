@@ -62,7 +62,10 @@ STATUS GetShapeVectorFromStringTensor(const tensor::TensorPtr &tensor_info, Shap
   std::string shape_size_str;
   *offset = 0;
   size_t cnt = 0;
-  for (; *offset < tensor_info->device_address()->GetSize(); (*offset)++) {
+  MS_EXCEPTION_IF_NULL(tensor_info->device_address());
+  MS_EXCEPTION_IF_NULL(tensor_info->device_address()->data());
+  auto tensor_info_nbytes = static_cast<size_t>(tensor_info->device_address()->data()->nbytes());
+  for (; *offset < tensor_info_nbytes; (*offset)++) {
     if (tensor_data[*offset] == ',') {
       (*offset)++;
       break;
@@ -76,7 +79,7 @@ STATUS GetShapeVectorFromStringTensor(const tensor::TensorPtr &tensor_info, Shap
   constexpr int kBase = 10;
   size_t shape_size = static_cast<size_t>(std::strtol(shape_size_str.c_str(), nullptr, kBase));
   MS_CHECK_TRUE_RET(shape_size != 0, RET_ERROR);
-  for (; *offset < tensor_info->device_address()->GetSize(); (*offset)++) {
+  for (; *offset < tensor_info_nbytes; (*offset)++) {
     if (tensor_data[*offset] == ',') {
       cnt++;
       int64_t shape = 0;
@@ -159,9 +162,11 @@ int FetchFromTensorValue(const ValueNodePtr &value_node, converter::FmkType fmk_
 
   // process weight tensor
   if (copy_data) {
-    data_info->data_.resize(data->device_address()->GetSize());
-    if (data->device_address()->GetSize() > 0 && memcpy_s(data_info->data_.data(), data->device_address()->GetSize(),
-                                                          data->data_c(), data->device_address()->GetSize()) != EOK) {
+    MS_EXCEPTION_IF_NULL(data->device_address());
+    MS_EXCEPTION_IF_NULL(data->device_address()->data());
+    auto data_nbytes = static_cast<size_t>(data->device_address()->data()->nbytes());
+    data_info->data_.resize(data_nbytes);
+    if (data_nbytes > 0 && memcpy_s(data_info->data_.data(), data_nbytes, data->data_c(), data_nbytes) != EOK) {
       MS_LOG(ERROR) << "memcpy_s error.";
       return RET_ERROR;
     }
@@ -261,11 +266,14 @@ int SetTensorData(const tensor::TensorPtr &tensor_info, DataInfo *data_info, Typ
                   bool copy_data) {
   MS_CHECK_TRUE_RET(data_info != nullptr, RET_NULL_PTR);
   MS_CHECK_TRUE_RET(tensor_info != nullptr, RET_NULL_PTR);
-  if (data_type == kObjectTypeTensorType && tensor_info->device_address()->GetSize() >= kTensorListMinSize) {
-    data_info->data_.resize(tensor_info->device_address()->GetSize() - offset);
+  MS_EXCEPTION_IF_NULL(tensor_info->device_address());
+  MS_EXCEPTION_IF_NULL(tensor_info->device_address()->data());
+  auto tensor_info_nbytes = static_cast<size_t>(tensor_info->device_address()->data()->nbytes());
+  if (data_type == kObjectTypeTensorType && tensor_info_nbytes >= kTensorListMinSize) {
+    data_info->data_.resize(tensor_info_nbytes - offset);
     if (EOK != common::huge_memcpy(data_info->data_.data(), data_info->data_.size(),
                                    static_cast<uint8_t *>(tensor_info->data_c()) + offset,
-                                   tensor_info->device_address()->GetSize() - offset)) {
+                                   tensor_info_nbytes - offset)) {
       MS_LOG(ERROR) << "memcpy_s failed.";
       return RET_ERROR;
     }
@@ -273,10 +281,10 @@ int SetTensorData(const tensor::TensorPtr &tensor_info, DataInfo *data_info, Typ
   // common node with const data
   if (data_type != kObjectTypeTensorType) {
     if (copy_data) {
-      data_info->data_.resize(tensor_info->device_address()->GetSize() - offset);
+      data_info->data_.resize(tensor_info_nbytes - offset);
       if (EOK != common::huge_memcpy(data_info->data_.data(), data_info->data_.size(),
                                      static_cast<uint8_t *>(tensor_info->data_c()) + offset,
-                                     tensor_info->device_address()->GetSize() - offset)) {
+                                     tensor_info_nbytes - offset)) {
         MS_LOG(ERROR) << "memcpy_s failed.";
         return RET_ERROR;
       }
@@ -310,7 +318,10 @@ int FetchFromDefaultParam(const ParameterPtr &param_node, const converter::FmkTy
   }
   std::vector<int32_t> dims(shape_vector.begin(), shape_vector.end());
   data_info->shape_ = dims;
-  if (tensor_info != nullptr && tensor_info->device_address()->GetSize() != 0) {
+  MS_EXCEPTION_IF_NULL(tensor_info->device_address());
+  MS_EXCEPTION_IF_NULL(tensor_info->device_address()->data());
+  auto tensor_info_nbytes = static_cast<size_t>(tensor_info->device_address()->data()->nbytes());
+  if (tensor_info != nullptr && tensor_info_nbytes != 0) {
     // tensor_list tensor
     status = SetTensorData(tensor_info, data_info, data_type, offset, copy_data);
     if (status != RET_OK) {
@@ -445,10 +456,12 @@ int FetchDataFromCNode(const CNodePtr &cnode, size_t index, DataInfo *data_info)
     }
     auto tensor_value = tensor_info->cast<tensor::TensorPtr>();
     MS_CHECK_TRUE_MSG(tensor_value != nullptr, RET_ERROR, "cast ptr failed");
-    if (tensor_value->device_address()->GetSize() >= kTensorListMinSize) {
-      data_info->data_.resize(tensor_value->device_address()->GetSize());
-      if (memcpy_s(data_info->data_.data(), tensor_value->device_address()->GetSize(), tensor_value->data_c(),
-                   tensor_value->device_address()->GetSize()) != EOK) {
+    MS_EXCEPTION_IF_NULL(tensor_value->device_address());
+    MS_EXCEPTION_IF_NULL(tensor_value->device_address()->data());
+    auto tensor_value_nbytes = static_cast<size_t>(tensor_value->device_address()->data()->nbytes());
+    if (tensor_value_nbytes >= kTensorListMinSize) {
+      data_info->data_.resize(tensor_value_nbytes);
+      if (memcpy_s(data_info->data_.data(), tensor_value_nbytes, tensor_value->data_c(), tensor_value_nbytes) != EOK) {
         MS_LOG(ERROR) << "memcpy data failed.";
         return RET_ERROR;
       }
@@ -510,10 +523,12 @@ int FetchDataFromAbstract(const AbstractBasePtr &abstract, DataInfo *data_info) 
     }
     auto tensor_value = tensor_info->cast<tensor::TensorPtr>();
     MS_CHECK_TRUE_MSG(tensor_value != nullptr, RET_ERROR, "cast ptr failed");
-    if (tensor_value->device_address()->GetSize() >= kTensorListMinSize) {
-      data_info->data_.resize(tensor_value->device_address()->GetSize());
-      if (memcpy_s(data_info->data_.data(), tensor_value->device_address()->GetSize(), tensor_value->data_c(),
-                   tensor_value->device_address()->GetSize()) != EOK) {
+    MS_EXCEPTION_IF_NULL(tensor_value->device_address());
+    MS_EXCEPTION_IF_NULL(tensor_value->device_address()->data());
+    auto tensor_value_nbytes = static_cast<size_t>(tensor_value->device_address()->data()->nbytes());
+    if (tensor_value_nbytes >= kTensorListMinSize) {
+      data_info->data_.resize(tensor_value_nbytes);
+      if (memcpy_s(data_info->data_.data(), tensor_value_nbytes, tensor_value->data_c(), tensor_value_nbytes) != EOK) {
         MS_LOG(ERROR) << "memcpy data failed.";
         return RET_ERROR;
       }
