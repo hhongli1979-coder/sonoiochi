@@ -151,7 +151,7 @@ def test_graphmode_add_op_def():
                                           backend="Ascend", yaml=["jit_test_files/add4.yaml"]).load()
 
         def construct(self, x, y):
-            return self.my_ops.Add4(x, y, 1)
+            return self.my_ops.add4(x, y, 1)
 
     x = np.array([1, 2, 3], dtype=np.float16)
     y = np.array([4, 5, 6], dtype=np.float16)
@@ -184,5 +184,5 @@ def test_graphmode_add_offline():
 # test_graphmode_add()
 # test_graphmode_add_import()
 # test_graphmode_add_import_func()
-# test_graphmode_add_op_def()
+test_graphmode_add_op_def()
 test_graphmode_add_offline()

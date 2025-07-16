@@ -24,4 +24,18 @@ namespace ops {
 }  // namespace ops
 }  // namespace mindspore
 
+#define MS_CUSTOM_OP_REGISTER(OpName, OpFuncImplClass, KernelClass) \
+  namespace mindspore {                                             \
+  namespace ops {                                                   \
+  static OpFuncImplClass g##OpName##FuncImplReal;                   \
+  OpFuncImpl &gCustom_##OpName##FuncImpl = g##OpName##FuncImplReal; \
+  } /* namespace ops */                                             \
+  } /* namespace mindspore */                                       \
+                                                                    \
+  namespace mindspore {                                             \
+  namespace kernel {                                                \
+  MS_ACLNN_KERNEL_FACTORY_REG(Custom_##OpName, KernelClass);        \
+  } /* namespace kernel */                                          \
+  } /* namespace mindspore */
+
 #endif  // MINDSPORE_CCSRC_EXTENSION_COMMON_UTILS_H_

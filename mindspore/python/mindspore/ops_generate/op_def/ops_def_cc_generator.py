@@ -175,7 +175,7 @@ class CustomOpsDefCcGenerator(OpsDefCcGenerator):
 
         for op_proto in op_protos:
             operator_name = op_proto.op_name
-            class_name = "Custom_" + op_proto.op_class.name
+            class_name = "Custom_" + op_proto.op_name
             func_impl_declaration_str = self.func_impl_declaration_template.replace(class_name=class_name)
             func_impl_define = self.func_impl_define_template.replace(class_name=class_name)
 

@@ -19,8 +19,7 @@
 #include "ms_extension/api.h"
 #include "module.h"
 
-namespace mindspore {
-namespace ops {
+namespace mindspore::ops {
 static inline bool IsIntegralBinaryType(TypeId t) {
   return t == kNumberTypeInt8 || t == kNumberTypeInt16 || t == kNumberTypeInt32 || t == kNumberTypeInt64 ||
          t == kNumberTypeUInt8 || t == kNumberTypeUInt16 || t == kNumberTypeUInt32 || t == kNumberTypeUInt64;
@@ -67,21 +66,21 @@ class OPS_API Add4OpFuncImpl : public OpFuncImpl {
     }
     return {input};
   }
+
   bool GeneralInferRegistered() const override { return true; }
 };
 
-Add4OpFuncImpl gAdd4FuncImplReal;
-OpFuncImpl &gCustom_Add4FuncImpl = gAdd4FuncImplReal;
-
-}  // namespace ops
-}  // namespace mindspore
+}  // namespace mindspore::ops
 
 namespace mindspore {
 namespace kernel {
+
 class Add4Ascend : public AclnnKernelMod {
  public:
   Add4Ascend() : AclnnKernelMod(std::move("aclnnAdd")) {}
+
   ~Add4Ascend() = default;
+
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     MS_EXCEPTION_IF_NULL(stream_ptr);
@@ -124,10 +123,9 @@ class Add4Ascend : public AclnnKernelMod {
 
   ScalarPtr alpha_ = nullptr;
 };
-
-MS_ACLNN_KERNEL_FACTORY_REG(Custom_Add4, Add4Ascend);
-
 }  // namespace kernel
 }  // namespace mindspore
 
-REG_GRAPH_MODE_OP(Add4);
+MS_CUSTOM_OP_REGISTER(add4, Add4OpFuncImpl, Add4Ascend)
+
+REG_GRAPH_MODE_OP(add4);
