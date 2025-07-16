@@ -1203,6 +1203,7 @@ void ClearKernelActorDataForUce(ActorSet *const actor_set) {
       }
       kernel_actor->ResetState();
     }
+    super_kernel_actor->ResetState();
   }
   MS_LOG(INFO) << "End to clean kernel actors data.";
 }
