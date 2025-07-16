@@ -1496,7 +1496,7 @@ REG_BPROP_BUILDER("Dense").FreeUselessValues_IO({i2}, {}).SetBody(BODYFUNC(ib) {
   }
   if (x->need_compute_grad_out()) {
     w = ib->Reshape(w, w_2d_shape);
-    dx = no_bias ? ib->MatMulExt(dout, w) : ib->MatMul(dout, w, false, false);
+    dx = ib->MatMulExt(dout, w);
     if (is_complex) {
       dx = ib->Emit("Conj", {dx});
     }
@@ -1507,8 +1507,10 @@ REG_BPROP_BUILDER("Dense").FreeUselessValues_IO({i2}, {}).SetBody(BODYFUNC(ib) {
 
   if (w->need_compute_grad_out()) {
     x = ib->Reshape(x, x_2d_shape);
-    dw = no_bias ? ib->MatMulExt(ib->Emit("Transpose", {dout, ib->Value(ShapeVector{1, 0})}), x)
-                 : ib->MatMul(dout, x, true, false);
+    // dw = no_bias ? ib->MatMulExt(ib->Emit("Transpose", {dout, ib->Value(ShapeVector{1, 0})}), x)
+    //              : ib->MatMul(dout, x, true, false);
+    dw = no_bias ? ib->Transpose(ib->MatMulExt(ib->Transpose(x, {1, 0}), dout), {1, 0})
+                 : ib->MatMulExt(ib->Transpose(dout, {1, 0}), x);
     if (is_complex) {
       dw = ib->Emit("Conj", {dw});
     }
