@@ -38,6 +38,7 @@ from mindspore._checkparam import is_stub_tensor, check_hook_fn
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common.symbol import Symbol
 from mindspore._c_expression import is_reboot_node
+from mindspore.parallel.tensor_redistribution import _tensor_redistribution
 
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
@@ -547,6 +548,42 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
             >>> x._dtensor_info = distributed_info
         """
         self._dist_tensor_info = input_dtensor_info
+
+    @property
+    def layout(self):
+        """
+        Return the distributed layout information. For details,
+        please refer to :class:`mindspore.parallel.Layout`.
+
+        Examples:
+            >>> from mindspore import Tensor
+            >>> import numpy as np
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> print(x.layout)
+            None
+        """
+        if not hasattr(self, '_layout'):
+            self._layout = None
+        return self._layout
+
+    @layout.setter
+    def layout(self, input_layout):
+        """
+        Set the distributed layout to current tensor.
+
+        Args:
+            input_layout (Layout): The distributed layout information.
+
+        Examples:
+            >>> from mindspore import Tensor, Layout
+            >>> import numpy as np
+            >>> layout = Layout((2, 2), ("dp", "mp"))
+            >>> src_layout = layout("dp", "mp")
+            >>> x = Tensor(np.array([[1, 2], [3, 4]]))
+            >>> x.layout = src_layout
+        """
+        self._layout = input_layout
+
 
     @property
     def shape(self):
@@ -3877,6 +3914,10 @@ class Tensor(TensorPy_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.mint.triangular_solve`.
         """
         return tensor_operator_registry.get('triangular_solve')(self, A, upper, transpose, unitriangular)
+
+    def redistribute(self, dst_layout):
+        out = _tensor_redistribution.redistribution(self, dst_layout)
+        return out
 
 
 def _vm_compare(*args):
