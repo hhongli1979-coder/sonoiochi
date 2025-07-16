@@ -541,5 +541,35 @@ PyObject *Wrap(const ValuePtr &value) {
 PyTypeObject *getTensorPyType() { return TensorPy_Type; }
 
 void setTensorPyType(PyTypeObject *TensorPyType) { TensorPy_Type = TensorPyType; }
+
+// dlpack
+TensorPtr TensorPy::FromDLPack(const py::object &dlpack_capsule) {
+  DLManagedTensor *dlpack = static_cast<DLManagedTensor *>(PyCapsule_GetPointer(dlpack_capsule.ptr(), "dltensor"));
+  if (dlpack == nullptr) {
+    MS_LOG(EXCEPTION) << "from_dlpack received an invalid capsule. Note that DLTensor capsules can be consumed only "
+                         "once, so you might have already constructed a tensor from it once.";
+  }
+  PyCapsule_SetName(dlpack_capsule.ptr(), "used_dltensor");
+  return DLPackUtils::FromDLPack(dlpack);
+}
+
+static void DLPackDestructor(PyObject *data) {
+  if (MS_LIKELY(!PyCapsule_IsValid(data, "dltensor"))) {
+    return;
+  }
+  DLManagedTensor *dlMTensor = (DLManagedTensor *)PyCapsule_GetPointer(data, "dltensor");
+  dlMTensor->deleter(dlMTensor);
+}
+
+py::object TensorPy::ToDLPack(const py::object &src) {
+  TensorPtr tensor;
+  if (IsStubTensor(src)) {
+    tensor = ConvertStubTensor(src);
+  } else {
+    tensor = py::cast<TensorPtr>(src);
+  }
+  DLManagedTensor *dlpack = DLPackUtils::ToDLPack(*tensor);
+  return py::reinterpret_steal<py::object>(PyCapsule_New(dlpack, "dltensor", DLPackDestructor));
+}
 }  // namespace tensor
 }  // namespace mindspore
