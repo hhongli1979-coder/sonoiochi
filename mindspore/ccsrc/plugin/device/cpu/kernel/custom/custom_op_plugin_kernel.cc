@@ -57,6 +57,7 @@ bool CustomOpPluginCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   kernel_name_ = primitive_->name();
   SetKernelPath();
 
+#if !defined(_WIN32) && !defined(_WIN64)
   if (!handle_) {
     handle_ = dlopen(file_path_.c_str(), RTLD_LAZY | RTLD_LOCAL);
     if (!handle_) {
@@ -110,6 +111,10 @@ bool CustomOpPluginCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                        [](auto &str) { return str.c_str(); });
 
   return true;
+#else
+  MS_LOG(EXCEPTION) << "Custom AOT Operator doesn't support Windows currently";
+  return false;
+#endif
 }
 
 bool CustomOpPluginCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
