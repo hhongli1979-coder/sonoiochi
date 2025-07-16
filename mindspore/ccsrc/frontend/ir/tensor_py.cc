@@ -757,7 +757,7 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
     MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address->ToString()
                  << ", the tensor's size is : " << device_address->GetSize() << ", clear device address memory.";
     MS_LOG(WARNING) << "Skip SyncDeviceToHost, data_c: " << tensor->data_c();
-//    device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c());
+    device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c());
     device_address->ClearDeviceMemory();
   } else {
     tensor->data_sync();
