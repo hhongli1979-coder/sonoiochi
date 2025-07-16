@@ -732,6 +732,7 @@ py::array TensorPybind::AsNumpy(const Tensor &tensor) {
 void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
   MS_LOG(WARNING) << "Tenosr's id " << tensor->id();
   MS_LOG(WARNING) << "TensorData address " << tensor->data().const_data();
+  MS_LOG(WARNING) << "TensorData from numpy: " << tensor->data().is_from_numpy();
   py::gil_scoped_release gil_release;
   if (release) {
     const auto &device_sync = tensor->device_address();
