@@ -35,6 +35,20 @@ def execute_command(cmd_list):
         raise RuntimeError(f"Failed to execute command, because {e}.")
 
 
+def _adapt_to_dict(affinity_cpu_list):
+    """
+    Adapt to dict type affinity_cpu_list.
+    """
+    if not isinstance(affinity_cpu_list, dict):
+        return affinity_cpu_list
+
+    logical_device_id = context.get_context("device_id")
+    simulation_level = os.getenv("MS_SIMULATION_LEVEL", "").strip()
+    physical_device_id = _get_physical_device_id(logical_device_id, simulation_level)
+    device_key = f"device{physical_device_id}"
+    return affinity_cpu_list.get(device_key, False)
+
+
 def _validate_affinity_cpu_list(affinity_cpu_list):
     """
     Validate the user-configured affinity_cpu_list.
