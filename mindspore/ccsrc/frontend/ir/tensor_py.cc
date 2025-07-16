@@ -755,15 +755,16 @@ void TensorPybind::Offload(const TensorPtr &tensor, bool release) {
       return;
     }
     MS_LOG(INFO) << "Tensor Offload start, the tensor's device_address is : " << device_address->ToString()
-                 << ", the tensor's size is : " << device_address->GetSize();
-    device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c());
+                 << ", the tensor's size is : " << device_address->GetSize() << ", clear device address memory.";
+    MS_LOG(WARNING) << "Skip SyncDeviceToHost, data_c: " << tensor->data_c();
+//    device_address->SyncDeviceToHost(device_address->GetSize(), tensor->data_c());
     device_address->ClearDeviceMemory();
   } else {
     tensor->data_sync();
     // Release device address of graph output tensor.
     const_cast<TensorPtr &>(tensor)->set_device_address(nullptr);
   }
-  MS_LOG(WARNING) << "Tenosr's id " << tensor->id();
+  MS_LOG(WARNING) << "Tensor's id " << tensor->id();
   MS_LOG(WARNING) << "TensorData address " << tensor->data().const_data();
 }
 
