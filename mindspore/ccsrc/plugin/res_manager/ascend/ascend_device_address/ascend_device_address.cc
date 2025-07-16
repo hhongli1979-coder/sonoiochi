@@ -301,7 +301,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
 }
 
 void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, aclrtMemcpyKind kind,
-                                     const tensor::TensorDataPtr &tensor_data, bool sync_on_demand) const {
+                                     const tensor::TensorDataPtr &tensor_data, bool sync_on_demand, bool skip) const {
   if (size == 0) {
     return;
   }
@@ -326,12 +326,16 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
       }
     }
     if (!common::IsCompileSimulation()) {
-      MS_LOG(WARNING) << "Before aclrtMemcpy: " << GetCurMemUsage();
-      auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
-      if (ret_rt_memcpy != ACL_SUCCESS) {
-        MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+      if (skip) {
+        MS_LOG(WARNING) << "Skip aclrtMemcpy " << GetCurMemUsage();
+      } else {
+        MS_LOG(WARNING) << "Before aclrtMemcpy: " << GetCurMemUsage();
+        auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+        if (ret_rt_memcpy != ACL_SUCCESS) {
+          MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+        }
+        MS_LOG(WARNING) << "After aclrtMemcpy: " << GetCurMemUsage();
       }
-      MS_LOG(WARNING) << "After aclrtMemcpy: " << GetCurMemUsage();
     }
   } else {
     if (tensor_data == nullptr) {
@@ -520,16 +524,18 @@ void AscendDeviceAddress::DeviceToDevice(void *dst, void *src, size_t size, size
   }
 }
 
-bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
+bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr, bool skip) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
-  MS_LOG(WARNING) << "Start SyncDeviceToHost: " << GetCurMemUsage();
+  MS_LOG(WARNING) << "Start SyncDeviceToHost: " << GetCurMemUsage() << ", skip: " << skip;
   BindDevice();
   SyncStream();
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
   }
-  CopyDeviceToHost(host_ptr, size);
+  MS_LOG(WARNING) << "Start CopyDeviceToHost: " << GetCurMemUsage() << ", skip: " << skip;
+  CopyDeviceToHost(host_ptr, size, false, skip);
+  MS_LOG(WARNING) << "End CopyDeviceToHost: " << GetCurMemUsage() << ", skip: " << skip;
   return true;
 }
 
@@ -985,7 +991,7 @@ void AscendDeviceAddress::ClearDeviceMemory() {
   }
 }
 
-void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_on_demand) const {
+void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_on_demand, bool skip) const {
   MS_EXCEPTION_IF_NULL(dst);
   if (hete_info_ != nullptr) {
     if (hete_info_->host_ptr_ == nullptr) {
@@ -995,14 +1001,14 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size, bool sync_o
         MS_LOG(EXCEPTION) << "Illegal heterogeneous info: empty file name and host ptr.";
       }
     }
-    MS_LOG(WARNING) << "Before SyncMemory: " << GetCurMemUsage();
-    SyncMemory(dst, hete_info_->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST, nullptr, sync_on_demand);
-    MS_LOG(WARNING) << "After SyncMemory: " << GetCurMemUsage();
+    SyncMemory(dst, hete_info_->host_ptr_, size, ACL_MEMCPY_HOST_TO_HOST, nullptr, sync_on_demand, skip);
   } else {
     if (GetDevicePtr() == nullptr) {
       MS_LOG(EXCEPTION) << "Invalid device ptr for device address:" << this;
     }
-    SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, nullptr, sync_on_demand);
+    MS_LOG(WARNING) << "Before SyncMemory: " << GetCurMemUsage() << ", skip: " << skip;
+    SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, nullptr, sync_on_demand, skip);
+    MS_LOG(WARNING) << "After SyncMemory: " << GetCurMemUsage();
   }
 }
 
