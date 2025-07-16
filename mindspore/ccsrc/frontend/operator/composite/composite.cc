@@ -52,6 +52,7 @@
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_p.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_s.h"
 #include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_t.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -2854,8 +2855,8 @@ AnfNodePtr BpropOutToRemote::InsertToRemoteAndDetachRecursively(const FuncGraphP
     }
     return fg->NewCNode(make_sequence_inputs);
   }
-  auto to_remote_node = fg->NewCNode({NewValueNode(prim::kPrimToRemote), node});
-  auto detach_node = fg->NewCNode({NewValueNode(prim::kPrimDetach), node});
+  auto to_remote_node = fg->NewCNode({NewValueNode(prim::kPrimUpdateDeviceToRemote), node});
+  auto detach_node = fg->NewCNode({NewValueNode(prim::kPrimDetachDevice), node});
   auto detach_depend_node = fg->NewCNode({NewValueNode(prim::kPrimDepend), detach_node, to_remote_node});
   auto depend_node = fg->NewCNode({NewValueNode(prim::kPrimDepend), node, detach_depend_node});
   return depend_node;
@@ -2895,7 +2896,7 @@ AnfNodePtr BpropInputPrefetch::InsertPrefetchRecursively(const FuncGraphPtr &fg,
     }
     return fg->NewCNode(make_sequence_inputs);
   }
-  auto prefetch_node = fg->NewCNode({NewValueNode(prim::kPrimPrefetch), node});
+  auto prefetch_node = fg->NewCNode({NewValueNode(prim::kPrimUpdateRemoteToDevice), node});
   auto depend_node = fg->NewCNode({NewValueNode(prim::kPrimDepend), node, prefetch_node});
   return depend_node;
 }

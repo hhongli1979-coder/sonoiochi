@@ -21,6 +21,8 @@
 #include <vector>
 #include <set>
 #include "ir/core_ops_primitive.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_u.h"
+#include "mindspore/ops/op_def/auto_generate/gen_ops_primitive_d.h"
 
 namespace mindspore {
 namespace remote_memory {
@@ -59,7 +61,7 @@ std::vector<DetachInfo> CollectDetachInfo(const FuncGraphManagerPtr &mng, const 
   MS_EXCEPTION_IF_NULL(mng);
   std::vector<DetachInfo> detach_info_list;
   for (const auto &node : all_nodes) {
-    if (!IsPrimitiveCNode(node, prim::kPrimToRemote)) {
+    if (!IsPrimitiveCNode(node, prim::kPrimUpdateDeviceToRemote)) {
       continue;
     }
     const auto &node_users = mng->node_users()[node];
@@ -67,7 +69,7 @@ std::vector<DetachInfo> CollectDetachInfo(const FuncGraphManagerPtr &mng, const 
       MS_LOG(EXCEPTION) << "ToRemote node " << node->DebugString() << " should only have one user node.";
     }
     AnfNodePtr user_node = node_users.front().first;
-    if (IsPrimitiveCNode(user_node, prim::kPrimDetach)) {
+    if (IsPrimitiveCNode(user_node, prim::kPrimDetachDevice)) {
       MS_LOG(INFO) << "Detach node is already added for node " << node->DebugString();
       continue;
     }
@@ -79,7 +81,7 @@ std::vector<DetachInfo> CollectDetachInfo(const FuncGraphManagerPtr &mng, const 
     AnfNodePtrList nodes_before_detach{NewValueNode(prim::kPrimMakeTuple)};
     for (const auto &pair : candidate_nodes_infos) {
       auto cur_node = pair.second;
-      if (IsPrimitiveCNode(cur_node, prim::kPrimPrefetch)) {
+      if (IsPrimitiveCNode(cur_node, prim::kPrimUpdateRemoteToDevice)) {
         break;
       }
       (void)nodes_before_detach.emplace_back(cur_node);
@@ -112,7 +114,8 @@ void AddDetachToGraph(const FuncGraphManagerPtr &mng, const FuncGraphPtr &func_g
     auto tuple_abs = std::make_shared<abstract::AbstractTuple>(tuple_elements_abs);
     tuple_node_before_detach->set_abstract(tuple_abs);
     auto user_node = detach_info.user_node_;
-    auto detach_node = func_graph->NewCNode({NewValueNode(prim::kPrimDetach), user_node, tuple_node_before_detach});
+    auto detach_node =
+      func_graph->NewCNode({NewValueNode(prim::kPrimDetachDevice), user_node, tuple_node_before_detach});
     auto detach_node_abs = std::make_shared<abstract::AbstractScalar>(kValueAny, kBool);
     detach_node->set_abstract(detach_node_abs);
     auto node_to_depend_detach = detach_info.depend_detach_node_;
@@ -130,7 +133,7 @@ CNodePtr ActivationToRemote(const FuncGraphManagerPtr &mng, const FuncGraphPtr &
   // -->
   // %to_remote = ToRemote(%out)
   // %new_out_value = Depend(%out, %to_remote)
-  AnfNodePtrList out_to_remote_inputs{NewValueNode(prim::kPrimToRemote), out};
+  AnfNodePtrList out_to_remote_inputs{NewValueNode(prim::kPrimUpdateDeviceToRemote), out};
   auto out_to_remote = fprop->NewCNode(out_to_remote_inputs);
   AnfNodePtrList new_out_value_input{NewValueNode(prim::kPrimDepend), out, out_to_remote};
   CNodePtr new_out = fprop->NewCNode(new_out_value_input);
@@ -140,7 +143,7 @@ CNodePtr ActivationToRemote(const FuncGraphManagerPtr &mng, const FuncGraphPtr &
   // %prefetch = Prefetch(%out)
   // %prefetch_depend = Depend(%prefetch, %dout)
   // %new_out = Depend(%out, %prefetch_depend)
-  AnfNodePtrList prefetch_inputs{NewValueNode(prim::kPrimPrefetch), new_out};
+  AnfNodePtrList prefetch_inputs{NewValueNode(prim::kPrimUpdateRemoteToDevice), new_out};
   auto prefetch_node = bprop->NewCNodeInFront(prefetch_inputs);
   AnfNodePtrList prefetch_depend_inputs{NewValueNode(prim::kPrimDepend), prefetch_node, dout};
   auto prefetch_depend_node = bprop->NewCNode(prefetch_depend_inputs);
@@ -159,7 +162,7 @@ CNodePtr ActivationToRemote(const FuncGraphManagerPtr &mng, const FuncGraphPtr &
 
   // Add Detach after activation is used
   auto make_tuple_node = bprop->NewCNode(make_tuple_inputs);
-  auto detach_node = bprop->NewCNode({NewValueNode(prim::kPrimDetach), bprop_out_node, make_tuple_node});
+  auto detach_node = bprop->NewCNode({NewValueNode(prim::kPrimDetachDevice), bprop_out_node, make_tuple_node});
   auto new_output = bprop->NewCNode({NewValueNode(prim::kPrimDepend), bprop->output(), detach_node});
   bprop->set_output(new_output);
   return new_out;
@@ -181,7 +184,7 @@ void InsertPrefetchForLoad(const FuncGraphManagerPtr &mng, const FuncGraphPtr &f
     MS_EXCEPTION_IF_NULL(cur_fg);
     auto ref_input = cnode->input(load_ref_index);
     auto monad_input = cnode->input(load_monad_index);
-    AnfNodePtrList prefetch_inputs{NewValueNode(prim::kPrimPrefetch), ref_input, monad_input};
+    AnfNodePtrList prefetch_inputs{NewValueNode(prim::kPrimUpdateRemoteToDevice), ref_input, monad_input};
     auto prefetch_node = cur_fg->NewCNode(prefetch_inputs);
     AnfNodePtrList update_input{NewValueNode(prim::kPrimUpdateState), NewValueNode(kUMonad), prefetch_node};
     auto update_node = cur_fg->NewCNode(update_input);

@@ -14,25 +14,22 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_PREFETCH_H_
-#define MINDSPORE_CORE_OPS_PREFETCH_H_
-#include <map>
-#include <memory>
-#include <string>
-#include <vector>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "infer/ops_func_impl/update_remote_to_device.h"
+
+#include "mindspore/ops/op_def/op_name.h"
+#include "mindspore/ops/ops_utils/op_utils.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNamePrefetch = "Prefetch";
-class OPS_API Prefetch : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(Prefetch);
-  Prefetch() : BaseOperator(kNamePrefetch) { InitIOName({"x"}, {"output"}); }
-  void Init() const {}
-};
+ShapeArray UpdateRemoteToDeviceFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                    const InferInfoPtrList &input_infos) const {
+  ShapeVector out_shape = {1};
+  return {out_shape};
+}
+
+std::vector<TypeId> UpdateRemoteToDeviceFuncImpl::InferType(const PrimitivePtr &primitive,
+                                                            const InferInfoPtrList &input_infos) const {
+  return {kNumberTypeBool};
+}
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_PREFETCH_H_

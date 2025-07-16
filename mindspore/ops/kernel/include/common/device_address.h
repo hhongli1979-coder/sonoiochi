@@ -395,6 +395,20 @@ class OPS_KERNEL_COMMON_API DeviceAddress : public mindspore::DeviceSync {
   virtual bool CopyDeviceToHost(void *dst, const void *src, const size_t &size) const { return true; }
   virtual bool CopyHostToDevice(void *dst, const void *src, const size_t &size) const { return true; }
 
+  // sync/async copy between remote memory and device.
+  virtual bool UpdateRemoteToDevice(int32_t device_id, void *addr, size_t size, void *stream_ptr, size_t offset = 0,
+                                    bool sync = false) const {
+    return true;
+  }
+
+  virtual bool UpdateDeviceToRemote(int32_t device_id, void *addr, size_t size, void *stream_ptr, size_t offset = 0,
+                                    bool sync = false) const {
+    return true;
+  }
+
+  // Detach device address for a UVM.
+  virtual bool DetachDevice(int32_t device_id, void *addr, bool free_device = true) const { return true; }
+
   const void *GetPtr() const;
   void set_ptr(void *ptr);
   size_t GetSize() const;
