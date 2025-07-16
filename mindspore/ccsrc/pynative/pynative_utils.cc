@@ -1380,8 +1380,17 @@ void PyBoost::DoGrad(const kernel::pyboost::OpPtr &op, const OpGradInfoPtr &grad
 }
 
 void PyBoost::MarkSideEffect(const py::object &arg) {
-  tensor::PyType<tensor::TensorPy> *tensor = tensor::ConvertPyObject2TensorPyType(arg);
-  tensor->value.set_has_side_effect(true);
+  if (tensor::IsTensorPy(arg)) {
+    tensor::PyType<tensor::TensorPy> *tensor = tensor::ConvertPyObject2TensorPyType(arg);
+    tensor->value.set_has_side_effect(true);
+    return;
+  }
+  if (py::isinstance<py::tuple>(arg)) {
+    py::tuple args = py::cast<py::tuple>(arg);
+    for (size_t i = 0; i < args.size(); ++i) {
+      MarkSideEffect(args[i]);
+    }
+  }
 }
 
 void PyBoost::MarkPyBoostInputs(const OpGradInfoPtr &op_grad_info) {
