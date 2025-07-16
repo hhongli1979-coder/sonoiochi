@@ -24,6 +24,7 @@
 #include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
 #include "ir/func_graph_cloner.h"
+#include "mindspore/ops/op_def/sequence_ops.h"
 
 namespace mindspore {
 using mindspore::abstract::AbstractFunction;
@@ -251,7 +252,103 @@ void FuncGraph::GenerateDefaultValue(const FuncGraphPtr &specialized_graph,
   }
 }
 
+void FuncGraph::ApplyCellHooks(const AbstractBasePtrList &args_abs_list) {
+  FuncGraphPtr forward_pre_hook_func = get_forward_pre_hook();
+  FuncGraphPtr forward_hook_func = get_forward_hook();
+  if (forward_pre_hook_func == nullptr && forward_hook_func == nullptr) {
+    return;
+  }
+
+  std::vector<AnfNodePtr> inputs{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> kw_inputs{NewValueNode(prim::kPrimMakeDict)};
+  std::vector<AnfNodePtr> kw_name{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AnfNodePtr> kw_value{NewValueNode(prim::kPrimMakeTuple)};
+  for (size_t i = 0; i < args_abs_list.size(); ++i) {
+    auto param_abs = args_abs_list[i];
+    if (param_abs->isa<abstract::AbstractKeywordArg>()) {
+      auto kwarg = param_abs->cast<abstract::AbstractKeywordArgPtr>();
+      (void)kw_name.emplace_back(NewValueNode(kwarg->get_key()));
+      (void)kw_value.emplace_back(parameters()[i]);
+    } else {
+      (void)inputs.emplace_back(parameters()[i]);
+    }
+  }
+  auto key_node = NewCNodeInFront(kw_name);
+  auto value_node = NewCNodeInFront(kw_value);
+  AddNode(key_node);
+  AddNode(value_node);
+  (void)kw_inputs.emplace_back(key_node);
+  (void)kw_inputs.emplace_back(value_node);
+  auto args = NewCNodeInFront(inputs);
+  auto kwargs = NewCNodeAfter(key_node, kw_inputs);
+  AddNode(args);
+  AddNode(kwargs);
+
+  auto pre_hooked_input = ApplyForwardPreHook(forward_pre_hook_func, args, kwargs, kw_name);
+  ApplyForwardHook(forward_hook_func, pre_hooked_input.first, pre_hooked_input.second);
+}
+
+std::pair<AnfNodePtr, AnfNodePtr> FuncGraph::ApplyForwardPreHook(const FuncGraphPtr &forward_pre_hook_func,
+                                                                 const AnfNodePtr &args, const AnfNodePtr &kwargs,
+                                                                 const AnfNodePtrList &keys) {
+  if (forward_pre_hook_func == nullptr) {
+    return {args, kwargs};
+  }
+  auto cargs = args->cast<CNodePtr>();
+  auto ckwargs = kwargs->cast<CNodePtr>();
+
+  forward_pre_hook_func->set_manager(manager());
+  forward_pre_hook_func->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+  forward_pre_hook_func->set_flag(FUNC_GRAPH_FLAG_FORWARD_PRE_HOOK, true);
+
+  auto pre_hooked_input = NewCNodeAfter(kwargs, {NewValueNode(forward_pre_hook_func), args, kwargs});
+  AddNode(pre_hooked_input);
+  constexpr int64_t args_position = 0;
+  constexpr int64_t kwargs_position = 1;
+  auto new_args = NewCNodeAfter(pre_hooked_input,
+                                {NewValueNode(prim::kPrimTupleGetItem), pre_hooked_input, NewValueNode(args_position)});
+  auto new_kwargs = NewCNodeAfter(
+    pre_hooked_input, {NewValueNode(prim::kPrimTupleGetItem), pre_hooked_input, NewValueNode(kwargs_position)});
+  AddNode(new_args);
+  AddNode(new_kwargs);
+  size_t key_position = 1;
+  for (size_t i = 0; i < cargs->size() - 1 + keys.size() - 1; ++i) {
+    auto users_sub = manager()->node_users()[parameters()[i]];
+    AnfNodePtr getitem_cnode;
+    if (i < cargs->size() - 1) {
+      getitem_cnode =
+        NewCNodeAfter(new_args, {NewValueNode(prim::kPrimTupleGetItem), new_args, NewValueNode(SizeToLong(i))});
+    } else {
+      getitem_cnode = NewCNodeAfter(new_kwargs, {NewValueNode(prim::kPrimDictGetItem), new_kwargs, keys[key_position]});
+      key_position += 1;
+    }
+    AddNode(getitem_cnode);
+    for (const auto &user_sub : users_sub) {
+      auto user_subc = user_sub.first->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(user_subc);
+      user_subc->set_input(user_sub.second, getitem_cnode);
+    }
+  }
+
+  return {new_args, new_kwargs};
+}
+
+void FuncGraph::ApplyForwardHook(const FuncGraphPtr &forward_hook_func, const AnfNodePtr &hook_input_node,
+                                 const AnfNodePtr &kwargs) {
+  if (forward_hook_func == nullptr) {
+    return;
+  }
+  forward_hook_func->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+
+  forward_hook_func->set_manager(manager());
+
+  auto output_node = output();
+  auto hook_cnode = NewCNodeInOrder({NewValueNode(forward_hook_func), hook_input_node, kwargs, output_node});
+  set_output(hook_cnode);
+}
+
 FuncGraphPtr FuncGraph::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  ApplyCellHooks(args_abs_list);
   if (has_attr(FUNC_GRAPH_FLAG_PROXY_GRAPH)) {
     MS_LOG(DEBUG) << "proxy function graph: " << ToString();
     auto original_params_size = parameters().size();
@@ -285,9 +382,11 @@ FuncGraphPtr FuncGraph::GenerateFuncGraph(const AbstractBasePtrList &args_abs_li
   if (fv_param_count_ > arguments_count) {
     MS_LOG(INTERNAL_EXCEPTION) << "The number of parameters in funcgraph cannot exceed the number of arguments.";
   }
+  constexpr auto kFlagIsBootstrapGraph = "is_bootstrap_graph";
+  bool is_bootstrap_graph = has_flag(kFlagIsBootstrapGraph);
   for (size_t i = 0; i < arguments_count - fv_param_count_; i++) {
     MS_EXCEPTION_IF_NULL(args_abs_list[i]);
-    if (args_abs_list[i]->isa<abstract::AbstractKeywordArg>()) {
+    if (args_abs_list[i]->isa<abstract::AbstractKeywordArg>() && !is_bootstrap_graph) {
       kwarg_list.push_back(args_abs_list[i]->cast<abstract::AbstractKeywordArgPtr>());
     } else {
       pos_arg_indexes.push_back(i);

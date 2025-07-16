@@ -1002,11 +1002,17 @@ AnfNodePtr DFunctor::ApplyBackwardHook(const AdjointPtr &node_adjoint) {
   hook_func->set_manager(primal_graph_->manager());
   hook_func->set_flag(mindspore::kFuncGraphFlagBackPropEntry, true);
   hook_func->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
-
-  AnfNodePtrList hook_inputs{NewValueNode(hook_func), node_adjoint->dout(), dout_};
+  constexpr int64_t args_position = 0;
+  constexpr int64_t kwargs_position = 1;
+  auto args =
+    tape_->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), node_adjoint->dout(), NewValueNode(args_position)});
+  auto kwargs = tape_->NewCNodeInOrder(
+    {NewValueNode(prim::kPrimTupleGetItem), node_adjoint->dout(), NewValueNode(kwargs_position)});
+  AnfNodePtrList hook_inputs{NewValueNode(hook_func), args, dout_};
   auto hooked_dins = tape_->NewCNodeInOrder(hook_inputs);
-  node_adjoint->RegisterDoutUser(hooked_dins, 1);
-  return hooked_dins;
+  auto grad_inputs = tape_->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), hooked_dins, kwargs});
+  node_adjoint->RegisterDoutUser(args, 1);
+  return grad_inputs;
 }
 
 bool StopGradientForScalar(const CNodePtr &cnode) {

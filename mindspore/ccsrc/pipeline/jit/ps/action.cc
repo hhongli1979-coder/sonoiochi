@@ -648,6 +648,7 @@ bool BootstrapAction(const ResourcePtr &resource) {
   FuncGraphManagerPtr manager = resource->manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->AddFuncGraph(top_graph);
+  top_graph->set_flag(kFlagIsBootstrapGraph, true);
   return true;
 }
 
