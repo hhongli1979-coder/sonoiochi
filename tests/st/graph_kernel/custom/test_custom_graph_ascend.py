@@ -159,7 +159,30 @@ def test_graphmode_add_op_def():
     print(output)
 
 
+@arg_mark(plat_marks=['platform_ascend910b'], level_mark='level1', card_mark='onecard', essential_mark='essential')
+def test_graphmode_add_offline():
+    """
+    Feature: CustomOpBuilder.
+    Description: Custom add op.
+    Expectation: success.
+    """
+    ms.set_device("Ascend")
+    ms.set_context(mode=ms.GRAPH_MODE, save_graphs=True, save_graphs_path="./graphs")
+    from kernel_meta.graphmode_add.op_def.gen_ops_def import add4
+
+    @ms.jit()
+    def add_net(x, y):
+        out = add4(x, y)
+        return add4(out, y)
+
+    x = np.array([1, 2, 3], dtype=np.float16)
+    y = np.array([4, 5, 6], dtype=np.float16)
+    output = add_net(ms.Tensor(x), ms.Tensor(y))
+    print(output)
+
+
 # test_graphmode_add()
 # test_graphmode_add_import()
 # test_graphmode_add_import_func()
-test_graphmode_add_op_def()
+# test_graphmode_add_op_def()
+test_graphmode_add_offline()

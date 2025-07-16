@@ -169,6 +169,6 @@ class CustomOpDefPyGenerator(OpDefPyGenerator):
 
         gen_py = self._generate_func_code(op_protos, doc_dict)
         res_str = template.PY_LICENSE_STR + \
-                  template.OPS_PY_DEF_HEADER + gen_py[:-len(template.NEW_LINE)]
+                  template.CUSTOM_OPS_PY_DEF_HEADER + gen_py[:-len(template.NEW_LINE)]
         file_name = f"{file_pre}_ops_def.py"
         gen_utils.save_file(work_path, file_name, res_str)
