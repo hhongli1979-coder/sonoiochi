@@ -614,26 +614,38 @@ void Pipeline::Run() {
   ProfileExecute(MsProfile::GetProfile(), [this, &user_graph, &last_compile_action, &already_print_profile]() {
     size_t i = 0;
     for (auto &action : actions_) {
+      MS_LOG(WARNING) << "Action " << action.first << " start";
+      auto t0 = GetTime();
+      auto t = GetTime();
       std::string action_name = action.first;
       MsProfileStatGuard stat_guard(std::move(action_name), "compile_action", true);
+      MS_LOG(WARNING) << "MsProfileStatGuard cost time " << GetTime() - t << " s";
 #ifdef ENABLE_TIMELINE
+      t = GetTime();
       DumpTime &dump_time = DumpTime::GetInstance();
       dump_time.Record(action.first, GetTime(), true);
+      MS_LOG(WARNING) << "DumpTime cost time " << GetTime() - t << " s";
 #endif
+      t = GetTime();
       ProcessStatus::GetInstance().RecordStart(action.first);
+      MS_LOG(WARNING) << "RecordStart cost time " << GetTime() - t << " s";
       uint64_t start_time = profiler::GetClockSyscnt();
       bool result = true;
       ProfileExecute(MsProfile::GetProfile()->Step(action.first), [&result, &action, this]() {
         MS_LOG(INFO) << "Status record: start " << action.first << " action.";
+        auto t = GetTime();
         result = action.second(resource_);
+        MS_LOG(WARNING) << "Action execute cost time " << GetTime() - t << " s";
         MS_LOG(INFO) << "Status record: end " << action.first << " action.";
         if (IS_OUTPUT_ON(mindspore::kInfo)) {
+          t = GetTime();
           auto func_graph = resource_->func_graph();
           MS_EXCEPTION_IF_NULL(func_graph);
           auto manager = func_graph->manager();
           MS_EXCEPTION_IF_NULL(manager);
           MS_LOG(INFO) << "Extra status record: total func graphs: " << manager->func_graphs().size()
                        << ", total nodes: " << manager->all_nodes().size();
+          MS_LOG(WARNING) << "Info log cost time " << GetTime() - t << " s";
         }
         if (common::GetCompileConfig("CHECK_PASS_NODE_SCOPE") == "1") {
           const auto &new_all_nodes = TopoSort(resource_->func_graph()->return_node(), SuccDeeperSimple);
@@ -642,46 +654,68 @@ void Pipeline::Run() {
           }
         }
       });
+      t = GetTime();
       (void)profiler::CollectHostInfo(kCompiler, action.first, action.first, start_time, profiler::GetClockSyscnt(), 0);
+      MS_LOG(WARNING) << "CollectHostInfo cost time " << GetTime() - t << " s";
+      t = GetTime();
       ProcessStatus::GetInstance().RecordEnd();
+      MS_LOG(WARNING) << "RecordEnd cost time " << GetTime() - t << " s";
+
       if (!result) {
         MS_LOG(INTERNAL_EXCEPTION) << "Pipeline running to end, failed in step:" << action.first;
       }
 
       if (EnabledProfile() && compile_profile_finish_action == action.first) {
+        t = GetTime();
         ProfileExecuteBreak(MsProfile::GetProfile());
         MsProfile::Print();
         already_print_profile = true;
+        MS_LOG(WARNING) << "ProfileExecuteBreak cost time " << GetTime() - t << " s";
       }
 
       if (action.first == kTaskEmit) {
+        t = GetTime();
         SetLoopCount(resource_);
+        MS_LOG(WARNING) << "SetLoopCount cost time " << GetTime() - t << " s";
       } else if (action.first == last_compile_action) {
+        t = GetTime();
         CheckInterpretNodeLineInfos();
         CacheFuncGraph(resource_);
+        MS_LOG(WARNING) << "CacheFuncGraph cost time " << GetTime() - t << " s";
 #ifdef WITH_BACKEND
         MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
         if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+          t = GetTime();
           const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
             {kAscendDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
           MS_EXCEPTION_IF_NULL(device_context);
           MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
           device_context->GetDeprecatedInterface()->DumpProfileParallelStrategy(resource_->func_graph());
+          MS_LOG(WARNING) << "WITH_BACKEND cost time " << GetTime() - t << " s";
         }
 #endif
+        t = GetTime();
         ResetId(resource_);
+        MS_LOG(WARNING) << "ResetId cost time " << GetTime() - t << " s";
       }
       FuncGraphPtr graph = resource_->func_graph();
 #ifdef ENABLE_DUMP_IR
+      t = GetTime();
       std::string filename = GetBaseNameForIR(SizeToLong(i), action.first);
       RDRRecordGraph(i, actions_.size(), filename, graph);
       RecordIR(i, actions_.size(), action.first, graph, &user_graph);
+      MS_LOG(WARNING) << "RecordIR cost time " << GetTime() - t << " s";
 #endif
+      t = GetTime();
       SaveGraphForReadability(action.first, graph, resource_);
+      MS_LOG(WARNING) << "SaveGraphForReadability cost time " << GetTime() - t << " s";
       i++;
 #ifdef ENABLE_TIMELINE
+      t = GetTime();
       dump_time.Record(action.first, GetTime(), false);
+      MS_LOG(WARNING) << "dump_time.Record() cost time " << GetTime() - t << " s";
 #endif
+      MS_LOG(WARNING) << "Action " << action.first << " finish! cost time " << GetTime() - t0 << " s";
     }
   });
 
