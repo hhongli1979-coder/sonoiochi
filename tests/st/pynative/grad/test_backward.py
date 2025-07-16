@@ -540,7 +540,7 @@ def test_backward_version():
     assert x._version == 2
 
 
-@arg_mark(plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
@@ -570,7 +570,7 @@ class ReturnSelfOps(_Function):
         return grads
 
 
-@arg_mark(plat_marks=['cpu_linux'],
+@arg_mark(plat_marks=['platform_ascend'],
           level_mark='level0',
           card_mark='onecard',
           essential_mark='essential')
@@ -596,7 +596,7 @@ def test_backward_grad_fn():
     z = y1 * y
     assert z.grad_fn is not None
 
-    z_next_edges = z.grad_fn.next_edges
+    z_next_edges = z.grad_fn.next_functions
     assert z_next_edges[0][0] is not None
     assert z_next_edges[0][1] == 1
     assert z_next_edges[1][0] is not None
@@ -659,9 +659,9 @@ def test_backward_grad_fn_register_pre_hook():
 
     z = x * y
     z_grad_fn = z.grad_fn
-    handle1 = z_grad_fn.register_pre_hook(pre_hook1)
-    handle2 = z_grad_fn.register_pre_hook(pre_hook2)
-    z_grad_fn.register_pre_hook(pre_hook3)
+    handle1 = z_grad_fn.register_prehook(pre_hook1)
+    handle2 = z_grad_fn.register_prehook(pre_hook2)
+    z_grad_fn.register_prehook(pre_hook3)
     z.sum().backward(retain_graph=True)
     assert counter[0] == 3
     assert np.allclose(x.grad.asnumpy(), np.array([3.0, 9.0], dtype=np.float32), 0.00001, 0.00001)
@@ -698,13 +698,13 @@ def test_backward_grad_fn_register_pre_hook_return_error():
     y.requires_grad = True
 
     z = x * y
-    z.grad_fn.register_pre_hook(pre_hook1)
+    z.grad_fn.register_prehook(pre_hook1)
     with pytest.raises(RuntimeError) as err:
         z.backward()
     assert "hook pre_hook1 should return a tuple of grad." in str(err.value)
 
     z = x + y
-    z.grad_fn.register_pre_hook(pre_hook2)
+    z.grad_fn.register_prehook(pre_hook2)
     with pytest.raises(RuntimeError) as err:
         z.backward()
     assert "hook pre_hook2 returned incorrect length 2, expected 1." in str(err.value)
@@ -743,9 +743,9 @@ def test_backward_grad_fn_register_post_hook():
     z = x + y
     out = z * x
     out_grad_fn = out.grad_fn
-    out_grad_fn.register_post_hook(post_hook1)
-    handle2 = out_grad_fn.register_post_hook(post_hook2)
-    out_grad_fn.register_post_hook(post_hook3)
+    out_grad_fn.register_hook(post_hook1)
+    handle2 = out_grad_fn.register_hook(post_hook2)
+    out_grad_fn.register_hook(post_hook3)
 
     out.sum().backward(retain_graph=True)
     assert counter[0] == 3
@@ -781,8 +781,8 @@ def test_backward_grad_fn_register_post_hook_leaf():
 
         return post_hook
 
-    x.grad_fn.register_post_hook(make_param_post_hook(x))
-    y.grad_fn.register_post_hook(make_param_post_hook(y))
+    x.grad_fn.register_hook(make_param_post_hook(x))
+    y.grad_fn.register_hook(make_param_post_hook(y))
 
     out = x * y
     out.sum().backward()
@@ -835,3 +835,25 @@ def test_backward_detach():
     z = y.detach() + x * x
     z.sum().backward()
     assert np.allclose(x.grad.asnumpy(), np.array([6.0, 4.0], dtype=np.float32), 0.00001, 0.00001)
+
+
+@arg_mark(plat_marks=['platform_ascend'],
+          level_mark='level0',
+          card_mark='onecard',
+          essential_mark='essential')
+def test_grad_api():
+    """
+    Feature: Test grad api
+    Description: Test grad api
+    Expectation: Success.
+    """
+    x = Tensor([2.0, 1.0], ms.float32)
+    x.requires_grad = True
+    y = Tensor([2.0, 2.0], ms.float32)
+    y.requires_grad = True
+    z = x * x
+    grads = run_backward((z,), None, keep_graph=False, create_graph=False, inputs=(x, y),
+                         allow_unreachable=True,
+                         accumulate_grad=False)
+    assert np.allclose(grads[0].asnumpy(), np.array([4.0, 2.0], dtype=np.float32), 0.00001, 0.00001)
+    assert grads[1] is None
