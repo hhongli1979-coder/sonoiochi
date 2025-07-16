@@ -147,8 +147,8 @@ def test_graphmode_add_op_def():
             super(MyNet, self).__init__()
             self.my_ops = CustomOpBuilder("graphmode_add",
                                           ["jit_test_files/graphmode_add4.cpp",
-                                           "jit_test_files/module.cpp"], ["jit_test_files/add4.yaml"],
-                                          backend="Ascend").load()
+                                           "jit_test_files/module.cpp"],
+                                          backend="Ascend", yaml=["jit_test_files/add4.yaml"]).load()
 
         def construct(self, x, y):
             return self.my_ops.Add4(x, y, 1)

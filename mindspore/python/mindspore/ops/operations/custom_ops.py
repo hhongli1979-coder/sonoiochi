@@ -1234,6 +1234,22 @@ class Custom(ops.PrimitiveWithInfer):
         return ops.primitive._run_op(self, self.name, args)
 
 
+class ModuleWrapper:
+    def __init__(self, mod_name, module):
+        self.mod_name = mod_name
+        self.module = module
+
+    def __getattr__(self, op_name):
+        try:
+            op_func = getattr(self.module, op_name)
+            return create_custom_prim("Custom_" + op_name, op_func)
+        except AttributeError:
+            raise AttributeError(f"Module '{self.mod_name}' has no attribute '{op_name}'")
+
+
+setattr(ModuleWrapper, '__ms_class__', True)
+
+
 class CustomOpBuilder:
     r"""
     CustomOpBuilder is used to initialize and configure custom operators for MindSpore.
@@ -1287,10 +1303,9 @@ class CustomOpBuilder:
     """
     _loaded_ops = {}
 
-    def __init__(self, name, sources, yaml=None, backend=None, include_paths=None, cflags=None, ldflags=None, **kwargs):
+    def __init__(self, name, sources, backend=None, include_paths=None, cflags=None, ldflags=None, **kwargs):
         self.name = name
         self.source = sources
-        self.yaml = yaml
         self.backend = backend
         self.include_paths = include_paths
         self.cflags = cflags
@@ -1298,6 +1313,7 @@ class CustomOpBuilder:
         self.build_dir = kwargs.get("build_dir")
         self.enable_atb = kwargs.get("enable_atb", False)
         self.debug_mode = kwargs.get("debug_mode", False)
+        self.yaml = kwargs.get("yaml")
         self._ms_path = os.path.dirname(os.path.abspath(ms.__file__))
         if self.enable_atb:
             if backend is not None and backend != "Ascend":
@@ -1464,19 +1480,6 @@ class CustomOpBuilder:
         if self.name in CustomOpBuilder._loaded_ops:
             return CustomOpBuilder._loaded_ops[self.name]
 
-        @ms.jit_class
-        class ModuleWrapper:
-            def __init__(self, mod_name, module):
-                self.mod_name = mod_name
-                self.module = module
-
-            def __getattr__(self, op_name):
-                try:
-                    op_func = getattr(self.module, op_name)
-                    return create_custom_prim("Custom_" + op_name, op_func)
-                except AttributeError:
-                    raise AttributeError(f"Module '{self.mod_name}' has no attribute '{op_name}'")
-
         module_path = self.build()
         mod = self._import_module(module_path)
         mod = ModuleWrapper(self.name, mod)
@@ -1501,19 +1504,3 @@ class CustomOpBuilder:
         if not os.path.exists(self.build_dir):
             os.makedirs(self.build_dir, exist_ok=True)
         return self.build_dir
-
-
-class ModuleWrapper:
-    def __init__(self, mod_name, module):
-        self.mod_name = mod_name
-        self.module = module
-
-    def __getattr__(self, op_name):
-        try:
-            op_func = getattr(self.module, op_name)
-            return create_custom_prim("Custom_" + op_name, op_func)
-        except AttributeError:
-            raise AttributeError(f"Module '{self.mod_name}' has no attribute '{op_name}'")
-
-
-setattr(ModuleWrapper, '__ms_class__', True)
