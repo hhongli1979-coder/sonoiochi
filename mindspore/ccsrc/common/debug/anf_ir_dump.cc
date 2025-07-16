@@ -17,6 +17,7 @@
 #if defined(_WIN32) || defined(_WIN64)
 #include <stdlib.h>
 #endif
+#include <sys/file.h>  // 添加 flock 头文件
 #include <fstream>
 #include <iomanip>
 #include <nlohmann/json.hpp>
@@ -1388,18 +1389,43 @@ void SaveIRFile(const std::string &filename, const std::string &str, const std::
   }
 
   ChangeFileMode(realpath.value(), S_IWUSR);
-  std::ofstream fout(realpath.value());
-  if (!fout.is_open()) {
-    MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+  
+  // 使用低级文件描述符 API 实现文件锁
+  int fd = open(realpath->c_str(), O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+  if (fd == -1) {
+    MS_LOG(ERROR) << "Open dump file '" << *realpath << "' failed! " << ErrnoToString(errno);
     return;
   }
 
-  // Output all content.
-  fout << str;
-  fout.close();
-  // Set file mode to read only by user
+  // 获取独占锁 (阻塞直到获取锁)
+  if (flock(fd, LOCK_EX) == -1) {
+    MS_LOG(ERROR) << "Lock file failed: " << ErrnoToString(errno);
+    close(fd);
+    return;
+  }
+
+  // 将文件描述符关联到文件流
+  FILE* fstream = fdopen(fd, "w");
+  if (fstream == nullptr) {
+    MS_LOG(ERROR) << "Convert fd to FILE* failed: " << ErrnoToString(errno);
+    flock(fd, LOCK_UN);  // 解锁
+    close(fd);
+    return;
+  }
+
+  // 输出内容
+  if (fwrite(str.data(), 1, str.size(), fstream) != str.size()) {
+    MS_LOG(ERROR) << "Write file failed: " << ErrnoToString(errno);
+  }
+
+  // 清理资源
+  fclose(fstream);  // 同时会关闭 fd
+  // 注意：fclose 会自动释放文件锁，因为文件描述符已关闭
+
+  // 设置文件只读权限
   ChangeFileMode(realpath.value(), S_IRUSR);
 }
+
 
 #ifdef ENABLE_DUMP_IR
 nlohmann::ordered_json ToJson(const CNodePtr &para_node, const int64_t global_rank_id,
