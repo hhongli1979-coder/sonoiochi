@@ -692,44 +692,44 @@ STATUS RecursiveSetExtraInput(FuncGraphTreePtr child, std::string onnx_name, boo
     MS_CHECK_TRUE_RET(status == RET_OK, RET_ERROR);
   }
   auto input_node = parent->anf_nodes_map_->at(onnx_name);
-  auto is_has_default_parameter = input_node->isa<Parameter>() && input_node->cast<ParameterPtr>()->has_default();
+  // auto is_has_default_parameter = input_node->isa<Parameter>() && input_node->cast<ParameterPtr>()->has_default();
   std::string node_fullscope_with_name = "";
-  if (is_has_default_parameter) {
-    auto parameter = input_node->cast<ParameterPtr>();
-    auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
-    auto copy_tensor_info =
-      CreateTensorInfo(tensor_info->data_c(), tensor_info->Size(), tensor_info->shape(), tensor_info->data_type());
-    if (copy_tensor_info == nullptr) {
-      MS_LOG(ERROR) << "memcpy failed.";
-      return RET_ERROR;
-    }
-    child->anf_nodes_map_->at(onnx_name)->cast<ParameterPtr>()->set_default_param(copy_tensor_info);
-    node_fullscope_with_name = GetValue<std::string>(child->graph->get_attr("graph_name")) + "_" + onnx_name;
-  } else {
-    control_node->cast<CNodePtr>()->add_input(input_node);
-    parent->control_flow_node_inputs_map[control_node].emplace_back(onnx_name);
-    node_fullscope_with_name = GetValue<std::string>(child->graph->get_attr("graph_name")) + "_" + onnx_name + "_" +
-                               std::to_string(parent->control_flow_node_inputs_map[control_node].size() - 1) +
-                               "_parameter";
-    // In loop, cond_graph need to pass output of body_graph to body_graph
-    // so cond_graph need to add body_graph new input, and body_graph needs add input to its output,
-    if (opt::CheckPrimitiveType(control_node, prim::kPrimWhile)) {
-      auto control_cnode = control_node->cast<CNodePtr>();
-      auto cond_graph = GetValueNode<std::shared_ptr<FuncGraph>>(control_cnode->input(1));
-      size_t name_index = cond_graph->get_inputs().size();
-      auto input_parameter = cond_graph->add_parameter();
-      MS_CHECK_TRUE_MSG(input_parameter != nullptr, RET_ERROR, "create input_parameter return nullptr");
-      input_parameter->set_name(cond_graph->get_attr("graph_name")->ToString() + "_input_" +
-                                std::to_string(name_index) + "_parameter");
-      auto input_abstract = CreateTensorAbstract({}, kNumberTypeInt32);
-      input_parameter->set_abstract(input_abstract);
-      auto return_node = child->graph->get_return();
-      auto return_tuple_cnode = return_node->input(1)->cast<CNodePtr>();
-      auto return_new_inputs = return_tuple_cnode->inputs();
-      return_new_inputs.emplace_back(child->anf_nodes_map_->at(onnx_name));
-      return_tuple_cnode->set_inputs(return_new_inputs);
-    }
+  // if (is_has_default_parameter) {
+  //   auto parameter = input_node->cast<ParameterPtr>();
+  //   auto tensor_info = parameter->default_param()->cast<tensor::TensorPtr>();
+  //   auto copy_tensor_info =
+  //     CreateTensorInfo(tensor_info->data_c(), tensor_info->Size(), tensor_info->shape(), tensor_info->data_type());
+  //   if (copy_tensor_info == nullptr) {
+  //     MS_LOG(ERROR) << "memcpy failed.";
+  //     return RET_ERROR;
+  //   }
+  //   child->anf_nodes_map_->at(onnx_name)->cast<ParameterPtr>()->set_default_param(copy_tensor_info);
+  //   node_fullscope_with_name = GetValue<std::string>(child->graph->get_attr("graph_name")) + "_" + onnx_name;
+  // } else {
+  control_node->cast<CNodePtr>()->add_input(input_node);
+  parent->control_flow_node_inputs_map[control_node].emplace_back(onnx_name);
+  node_fullscope_with_name = GetValue<std::string>(child->graph->get_attr("graph_name")) + "_" + onnx_name + "_" +
+                             std::to_string(parent->control_flow_node_inputs_map[control_node].size() - 1) +
+                             "_parameter";
+  // In loop, cond_graph need to pass output of body_graph to body_graph
+  // so cond_graph need to add body_graph new input, and body_graph needs add input to its output,
+  if (opt::CheckPrimitiveType(control_node, prim::kPrimWhile)) {
+    auto control_cnode = control_node->cast<CNodePtr>();
+    auto cond_graph = GetValueNode<std::shared_ptr<FuncGraph>>(control_cnode->input(1));
+    size_t name_index = cond_graph->get_inputs().size();
+    auto input_parameter = cond_graph->add_parameter();
+    MS_CHECK_TRUE_MSG(input_parameter != nullptr, RET_ERROR, "create input_parameter return nullptr");
+    input_parameter->set_name(cond_graph->get_attr("graph_name")->ToString() + "_input_" + std::to_string(name_index) +
+                              "_parameter");
+    auto input_abstract = CreateTensorAbstract({}, kNumberTypeInt32);
+    input_parameter->set_abstract(input_abstract);
+    auto return_node = child->graph->get_return();
+    auto return_tuple_cnode = return_node->input(1)->cast<CNodePtr>();
+    auto return_new_inputs = return_tuple_cnode->inputs();
+    return_new_inputs.emplace_back(child->anf_nodes_map_->at(onnx_name));
+    return_tuple_cnode->set_inputs(return_new_inputs);
   }
+  // }
   child->anf_nodes_map_->at(onnx_name)->set_abstract(input_node->abstract());
   child->anf_nodes_map_->at(onnx_name)->cast<ParameterPtr>()->set_name(node_fullscope_with_name);
   return RET_OK;

@@ -62,8 +62,8 @@ inline GeTensor ConvertAnyUtilTensor(const ValuePtr &value, const AnyTraits<mind
   // To-DO the format may read from ME tensor
   MS_EXCEPTION_IF_NULL(value);
   auto me_tensor = value->cast<MeTensorPtr>();
-  // auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_DEFAULT, !is_ref);
-  auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_ND, !is_ref);
+  auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_DEFAULT, !is_ref);
+  // auto ge_tensor = TransformUtil::ConvertTensor(me_tensor, kOpFormat_ND, !is_ref);
   return ge_tensor == nullptr ? GeTensor() : *ge_tensor;
 }
 GeTensor ConvertAnyUtilWithRef(const ValuePtr &value, const AnyTraits<mindspore::tensor::Tensor> &traits) {
