@@ -34,6 +34,7 @@
 #include "utils/temp_file_manager.h"
 #include "utils/ms_context.h"
 #include "ir/device_address_maker.h"
+#include "utils/stream_guard.h"
 
 namespace mindspore {
 namespace tensor {
@@ -562,21 +563,10 @@ TensorPtr Tensor::cpu() const {
   }
   auto dst = MakeDeviceAddress(data_type_, shape_, true);
   MS_EXCEPTION_IF_NULL(dst);
-  if (!SyncCopy(dst, device_address, device_address->stream_id())) {
+  if (!SyncCopy(dst, device_address, CurrentStream::id())) {
     MS_LOG(EXCEPTION) << "SyncCopy failed for " << ToString();
   }
   return std::make_shared<Tensor>(data_type_, shape_, dst);
-}
-
-bool Tensor::to_device() {
-  if (to_device_callback_ == nullptr) {
-    MS_LOG(DEBUG) << "No callback found.";
-    return true;
-  }
-  MS_LOG(DEBUG) << "Run callback.";
-  bool ret = to_device_callback_();
-  to_device_callback_ = nullptr;
-  return ret;
 }
 
 std::string Tensor::DataToString(bool use_comma) const {
