@@ -168,12 +168,12 @@ def test_graphmode_add_offline():
     """
     ms.set_device("Ascend")
     ms.set_context(mode=ms.GRAPH_MODE, save_graphs=True, save_graphs_path="./graphs")
-    from kernel_meta.graphmode_add.op_def.gen_ops_def import add4
+    import custom_ops
 
     @ms.jit()
     def add_net(x, y):
-        out = add4(x, y)
-        return add4(out, y)
+        out = custom_ops.add4(x, y)
+        return custom_ops.add4(out, y)
 
     x = np.array([1, 2, 3], dtype=np.float16)
     y = np.array([4, 5, 6], dtype=np.float16)

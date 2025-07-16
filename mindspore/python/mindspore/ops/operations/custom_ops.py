@@ -1320,7 +1320,7 @@ class CustomOpBuilder:
             return []
         build_path = self._get_build_directory()
         yaml_path = os.path.join(build_path, "yaml")
-        op_def_path = os.path.join(build_path, "op_def")
+        op_def_path = os.path.join(build_path, "auto_generate")
         os.makedirs(yaml_path, exist_ok=True)
         os.makedirs(op_def_path, exist_ok=True)
 
