@@ -1007,7 +1007,8 @@ void UpdateDynamicShapeAndSize(tensor::Tensor *input_tensor, DeviceTensor *devic
 }
 
 void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::Tensor *tensor,
-                                OpContext<DeviceTensor> *const context, const AID &from_aid, const AnfNodePtr &node) {
+                                OpContext<DeviceTensor> *const context, const AID &from_aid, const AnfNodePtr &node,
+                                bool sync_copy) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData, from_aid.Name());
   MS_EXCEPTION_IF_NULL(context);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -1063,6 +1064,18 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
                                                              tensor->device_info().host_format_)) {
       MS_LOG(EXCEPTION) << "Fetch parameter async host to device failed.";
     }
+    static const std::string kSyncCopyInput = "sync_copy_input";
+    static bool sync_copy_input =
+      common::IsEnableRuntimeConfig(kSyncCopyInput) || runtime::RuntimeConf::GetInstance()->launch_blocking();
+    if (sync_copy_input || sync_copy) {
+      if (!device_context->device_res_manager_->SyncStream(kDefaultStreamIndex)) {
+        MS_LOG(EXCEPTION) << "Synchronize stream failed, device tensor: " << device_tensor->PrintInfo()
+                          << ", tensor size: " << tensor_size
+                          << ", tensor type: " << TypeIdToString(tensor->data_type())
+                          << ", tensor format: " << tensor->device_info().host_format_
+                          << ", tensor data ptr: " << tensor->data_ptr()->data();
+      }
+    }
     if (!in_callback) {
       graph_parameter_store->InsertTensorDataIntoCallback(tensor->data_ptr());
       in_callback = true;
@@ -1072,7 +1085,7 @@ void SyncHostToDeviceFromTensor(size_t outer_index, size_t inner_index, tensor::
 
 void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, const DeviceTensorPtr &tensor_address,
                                        tensor::Tensor *tensor, OpContext<DeviceTensor> *const context,
-                                       const AID &from_aid, const AnfNodePtr &node) {
+                                       const AID &from_aid, const AnfNodePtr &node, bool sync_copy) {
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kKernelPrepareData, from_aid.Name());
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(tensor_address);
@@ -1126,6 +1139,15 @@ void SyncDeviceTensorsInParameterStore(size_t outer_index, size_t inner_index, c
       MS_LOG(EXCEPTION) << "Sync src addr: " << tensor_address.get() << ", to dst addr: " << device_tensor
                         << " failed.";
     }
+    static const std::string kSyncCopyInput = "sync_copy_input";
+    static bool sync_copy_input =
+      common::IsEnableRuntimeConfig(kSyncCopyInput) || runtime::RuntimeConf::GetInstance()->launch_blocking();
+    if (sync_copy_input || sync_copy) {
+      if (!device_context->device_res_manager_->SyncStream(kDefaultStreamIndex)) {
+        MS_LOG(EXCEPTION) << "Synchronize stream failed, device tensor: " << device_tensor->PrintInfo()
+                          << ", tensor address: " << tensor_address->PrintInfo();
+      }
+    }
     if (!in_callback) {
       graph_parameter_store->InsertDeviceTensorIntoCallback(tensor_address);
       in_callback = true;
@@ -1145,7 +1167,7 @@ void SetMaxRefCountByStoreIndex(size_t outer_index, size_t inner_index) {
 
 DeviceTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size_t> &parameter_index, Tensor *tensor,
                                            const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
-                                           const AID &from_aid) {
+                                           const AID &from_aid, bool sync_copy) {
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
   auto inner_index = parameter_index.first.second;
@@ -1186,7 +1208,7 @@ DeviceTensorPtr PrepareForNonTensorAddress(const std::pair<KernelWithIndex, size
   }
   auto front_node = parameter_index.first;
   MS_EXCEPTION_IF_NULL(front_node.first);
-  SyncHostToDeviceFromTensor(outer_index, inner_index, tensor, context, from_aid, front_node.first);
+  SyncHostToDeviceFromTensor(outer_index, inner_index, tensor, context, from_aid, front_node.first, sync_copy);
   if (front_node.first->isa<Parameter>() &&
       (common::AnfAlgo::IsParameterWeight(front_node.first->cast<ParameterPtr>()) ||
        common::AnfAlgo::HasAbstractRef(front_node.first))) {
@@ -1237,9 +1259,26 @@ bool IsSimilarDeviceAddress(const DeviceTensorPtr &device_tensor1, const DeviceT
          device_tensor1->type_id() == device_tensor2->type_id();
 }
 
+void CheckInputSize(const DeviceTensorPtr &device_tensor, Tensor *tensor, size_t outer_index, size_t inner_index) {
+  static bool sync_copy_input = runtime::RuntimeConf::GetInstance()->launch_blocking();
+  if (sync_copy_input && device_tensor != nullptr && tensor != nullptr) {
+    auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
+    if (!graph_parameter_store->IsPositionDynamic(outer_index, inner_index) &&
+        (device_tensor->format() == kOpFormat_DEFAULT || device_tensor->format() == kOpFormat_ND)) {
+      MS_LOG(DEBUG) << "Outer index: " << outer_index << ", inner index: " << inner_index << ", dynamic is "
+                    << graph_parameter_store->IsPositionDynamic(outer_index, inner_index) << device_tensor->PrintInfo();
+      if (device_tensor->GetTensorStorageInfo() == nullptr && device_tensor->kernel_tensor() &&
+          device_tensor->kernel_tensor()->size() != tensor->Size()) {
+        MS_LOG(ERROR) << "The tensor size " << tensor->Size() << " is different from kernel tensor size "
+                      << device_tensor->kernel_tensor()->size();
+      }
+    }
+  }
+}
+
 DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                                const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
-                               const AID &from_aid) {
+                               const AID &from_aid, bool sync_copy) {
   // Check parameter prepared for concurrent
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
   auto outer_index = parameter_index.second;
@@ -1255,6 +1294,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
                 << ", inner index:" << inner_index << ", front node: " << front_node.first->DebugString();
   auto tensor = graph_parameter_store->FetchTensor(outer_index, front_node);
   MS_EXCEPTION_IF_NULL(tensor);
+  CheckInputSize(device_tensor, tensor, outer_index, inner_index);
   auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(tensor->device_address());
   try {
     // Prepare data if got tensor address.
@@ -1266,7 +1306,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
       graph_parameter_store->SetDeviceTensorPrepared(outer_index, inner_index, true);
       if (tensor_address->GetPtr() == nullptr) {
         // Tensor address may not from runtime, sync data with tensor.
-        SyncHostToDeviceFromTensor(outer_index, inner_index, tensor, context, from_aid, front_node.first);
+        SyncHostToDeviceFromTensor(outer_index, inner_index, tensor, context, from_aid, front_node.first, sync_copy);
         MS_EXCEPTION_IF_NULL(device_tensor);
         tensor->set_device_address(device_tensor);
         UpdateRefCount(device_tensor.get(), true);
@@ -1286,7 +1326,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         UpdateRefCount(tensor_address.get(), true);
         if (graph_parameter_store->HasHeter(outer_index, inner_index)) {
           SyncDeviceTensorsInParameterStore(outer_index, inner_index, tensor_address, tensor, context, from_aid,
-                                            front_node.first);
+                                            front_node.first, sync_copy);
         }
         return tensor_address.get();
       }
@@ -1303,7 +1343,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
         device_tensor = tensor_address;
       }
       SyncDeviceTensorsInParameterStore(outer_index, inner_index, tensor_address, tensor, context, from_aid,
-                                        front_node.first);
+                                        front_node.first, sync_copy);
       if (IsParameter(front_node.first)) {
         SetMaxRefCountByStoreIndex(outer_index, inner_index);
       }
@@ -1319,7 +1359,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
     }
 
     // Prepare data for device tensor not from tensor.
-    device_tensor = PrepareForNonTensorAddress(parameter_index, tensor, device_context, context, from_aid);
+    device_tensor = PrepareForNonTensorAddress(parameter_index, tensor, device_context, context, from_aid, sync_copy);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
     std::string error_info =
@@ -1335,7 +1375,7 @@ DeviceTensor *PrepareParameter(const std::pair<KernelWithIndex, size_t> &paramet
 
 DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter_index,
                              OpContext<DeviceTensor> *const context, const DeviceContext *device_context,
-                             const AID &from_aid) {
+                             const AID &from_aid, bool sync_copy) {
   auto front_node = parameter_index.first.first;
   MS_EXCEPTION_IF_NULL(front_node);
   auto graph_parameter_store = ParameterStore::GetInstance().GetGraphParameterStore();
@@ -1372,7 +1412,7 @@ DeviceTensor *FetchParameter(const std::pair<KernelWithIndex, size_t> &parameter
 
   read_lock.unlock();
   std::unique_lock<std::shared_mutex> write_lock(mtx);
-  auto prepared_device_tensor = PrepareParameter(parameter_index, real_device_context, context, from_aid);
+  auto prepared_device_tensor = PrepareParameter(parameter_index, real_device_context, context, from_aid, sync_copy);
   MS_EXCEPTION_IF_NULL(prepared_device_tensor);
   bool is_non_weight_parameter =
     front_node->isa<Parameter>() && (!common::AnfAlgo::IsParameterWeight(front_node->cast<ParameterPtr>()));
