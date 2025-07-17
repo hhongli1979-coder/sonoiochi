@@ -176,6 +176,7 @@ class TensorDataNumpy : public TensorData {
 
   ~TensorDataNumpy() override {
     py::gil_scoped_acquire acquire;
+    MS_LOG(WARNING) << "tensor destroy: " << this << ", host ptr: " << data();
     buffer_.reset();
   }
 
