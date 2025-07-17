@@ -125,7 +125,7 @@ Status KLDivLossInfo::InferForwardCommunication() {
   forward_op_.clear();
   if (reduction_ == MEAN) {
     auto element_type = outputs_dtype_->cast<mindspore::TensorTypePtr>()->element();
-    forward_op_ = CreateReduceMeanForwardOp(group_list_, element_type);
+    forward_op_ = CreateAllReduceMeanForwardOp(group_list_[0], element_type);
   } else {
     (void)forward_op_.emplace_back(CreateAllReduceOp(REDUCE_OP_SUM, group_list_[0].name()));
     if (reduction_ == BATCH_MEAN) {
